@@ -3,6 +3,7 @@
 // (strict-sdk.test.js): one driver, compiled once in a strict realm and once in Node, makes the same calls on both sides,
 // and `compareWithNode` runs every step through both and reports what differs. Only strings cross between a realm and the
 // host.
+const { PLUGIN_ROOT } = require('../../../scripts/tests/helpers/plugin-root.js');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,7 +12,7 @@ const vm = require('node:vm');
 const { readCorpus } = require('../../../scripts/tests/helpers/app-spec-contract-corpus.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
 
-const PLUGIN_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', '.plugin', 'plugin.json'), 'utf8')).version;
+const PLUGIN_VERSION = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, '.plugin', 'plugin.json'), 'utf8')).version;
 
 // The host's URL parser, as the engine's url service answers it (engine/ports/url.js): the eleven facts as JSON text (a
 // primitive, so nothing of Node crosses), 'null' where the URL Standard says parsing fails.
@@ -68,8 +69,8 @@ const DRIVER = `(function (engineApi, services) {
   };
 })`;
 function steps() {
-  const { PROFILES } = require('../../index.js');
-  const { VALIDATION_PROFILES } = require('../../operations/spec-validate.js');
+  const { PROFILES } = require('#model-apps/engine/index.js');
+  const { VALIDATION_PROFILES } = require('#model-apps/engine/operations/spec-validate.js');
   const corpus = readCorpus();
   // Every 50th corpus spec: valid and invalid ones, legacy and current, a few seconds' work.
   const specs = corpus.specs.filter((_, i) => i % 50 === 0).map((text) => JSON.parse(text));
@@ -120,7 +121,7 @@ async function compareWithNode(realm, { engineApi }) {
   const services = realm.evaluate(REALM_SERVICES, { filename: 'realm-services.js', owner: 'driver' })(hostUrl, PLUGIN_VERSION);
   const inRealm = realm.evaluate(DRIVER, { filename: 'driver.js', owner: 'driver' })(engineApi, services);
   const nodeServices = { url: { parse: nodeUrlFacts }, facts: { pluginVersion: PLUGIN_VERSION } };
-  const inNode = vm.runInThisContext(DRIVER, { filename: 'driver.js' })(require('../../index.js'), nodeServices);
+  const inNode = vm.runInThisContext(DRIVER, { filename: 'driver.js' })(require('#model-apps/engine/index.js'), nodeServices);
   const all = steps();
   const differ = [];
   const kinds = new Set();

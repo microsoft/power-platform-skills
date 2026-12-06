@@ -8,16 +8,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { witness, SPEC, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
-const { engineBuildDeps } = require('../host/engine-build-deps.js');
-const { inlineVerifyReader } = require('../build-model-app.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { isolatedReaderFor } = require('../verify-model-app.js');
+const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
+const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeBuildBases } = require('../host/build-root-bases.js');
-const { requestClientOf } = require('../../engine/transport/dataverse-requests.js');
+const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
 const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

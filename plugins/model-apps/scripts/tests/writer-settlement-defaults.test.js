@@ -7,6 +7,7 @@
 // first used them are not made by loading the writer (a build that never settles a declared rule loads no rule settlement).
 
 // A temp folder of this file's own, before anything reads os.tmpdir(): the builds below make throwaway workspaces (helpers/own-temp-folder.js).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 // Required at the top, so its removal of the folders the tests make runs when the file's tests are done (helpers/temp-dirs.js).
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -17,9 +18,9 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 
 // A library binding that moved, unchanged, to scripts/host/ is read there.
-const libOrHost = (file) => (fs.existsSync(path.join(__dirname, '..', 'lib', `${file}.js`)) ? `../lib/${file}.js` : `../host/${file}.js`);
+const libOrHost = (file) => (fs.existsSync(path.join(PLUGIN_ROOT, 'scripts', 'lib', `${file}.js`)) ? `../lib/${file}.js` : `../host/${file}.js`);
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 
 // Run `body` (source text) in a node process of its own, with the engine's two factories counted from before the writer loads.
 function inFreshProcess(body) {
@@ -117,8 +118,8 @@ const CALLED_ON = { createManagedTablePublisher: 'module' };
 const TAKEN_AT_LOAD = new Set(['reconcileDeclaredForm', ...Object.keys(SUPPLIED.dashboardSettlement)]);
 
 test('each settlement the Node composition hands is the library binding\'s export as the old part took it: at load, or when called', () => {
-  const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
-  const { nodeWriterDefaults } = require('../host/sdk-build.js');
+  const { WRITER_DEFAULTS } = require('#model-apps/engine/ports/writer.js');
+  const { nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
   for (const [group, methods] of Object.entries(SUPPLIED)) {
     assert.deepEqual(Object.keys(methods), [...WRITER_DEFAULTS[group]], group);
     for (const [method, file] of Object.entries(methods)) {
@@ -162,7 +163,7 @@ const FORWARDERS = [
 ];
 
 test('every other forwarder of the Node composition passes every argument on, as many as it was given', () => {
-  const { nodeWriterDefaults, nodeWriterPorts } = require('../host/sdk-build.js');
+  const { nodeWriterDefaults, nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
   const of = { defaults: nodeWriterDefaults, ports: nodeWriterPorts() };
   for (const [where, at, file, name] of FORWARDERS) {
     const binding = require(libOrHost(file));
@@ -176,7 +177,7 @@ test('every other forwarder of the Node composition passes every argument on, as
     }
     assert.deepEqual(seen.map((s) => [s.self === binding, s.args.length, ...s.args]), [[true, 3, 'a', 'b', undefined]], at.join('.'));
   }
-  const scratch = require('../host/node/ports/scratch.js');
+  const scratch = require('#model-apps/scripts/host/node/ports/scratch.js');
   const real = scratch.scratchPort;
   const seen = [];
   scratch.scratchPort = () => ({ make: (...args) => seen.push(['make', ...args]), remove: (...args) => seen.push(['remove', ...args]) });
@@ -208,11 +209,11 @@ test('calling a settlement first loads its binding then, over the process\'s one
 // hand one builds what does not use it, as before; a build that will use one is refused at the entry, typed and naming it, never
 // retried, before its first request — here an SDK that answers nothing, so any request would end the build at the solution step.
 test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
-  const { PHASES } = require('../../engine/support/stages.js');
-  const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
+  const { PHASES } = require('#model-apps/engine/support/stages.js');
+  const { RETRY, retryPolicyFor } = require('#model-apps/engine/transport/retry-policy.js');
   const base = {
     schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
     entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
@@ -263,9 +264,9 @@ test('a composition that does not hand a settlement builds what does not use it,
 // handed what was checked (engine/build/writer/entry.js) — so a family that answered nothing at the check is built as nothing, never
 // refused after the build's first writes because a later read of the same spec answered entries.
 test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
   const { AS, SPEC, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
   const { workflowSettlement: _, ...without } = nodeWriterDefaults;
   const entry = () => entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) }).createEngineEntry();
@@ -281,10 +282,10 @@ test('the entry and the phases read the declarations through one view: a family 
 // failed loads are the Node default's own (its module's load made to throw), one of them a frozen error, which comes back as itself too.
 test('the stable creates\' refusal of a createIdentity is the making\'s own: a missing port or a failed load passes on as it is', async (t) => {
   const Module = require('node:module');
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
-  const { PHASES } = require('../../engine/support/stages.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
+  const { PHASES } = require('#model-apps/engine/support/stages.js');
   const spec = Object.freeze({
     schemaVersion: 2, minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
     entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
@@ -328,9 +329,9 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
 // declares no configuration included. Each input ends as the full composition ends it, with as many SDK calls — or is refused at the
 // entry, naming what is missing, with none.
 test('an apply needs the view recovery, the configuration runtime and the protected hookup only where their parts will call them', async () => {
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
   const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
   const base = {
     schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },

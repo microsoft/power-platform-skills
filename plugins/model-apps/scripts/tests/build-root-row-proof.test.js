@@ -7,10 +7,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createRowProof } = require('../../engine/build/row-proof.js');
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { createRowProof } = require('#model-apps/engine/build/row-proof.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { serve } = require('./helpers/write-root-probe.js');
 const { witness, answer: emptyAnswer, failure } = require('./helpers/build-root-witness.js');
 

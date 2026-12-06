@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { sitemapGenPages, sitemapGenPageIds, navigationGenPageIds, liveNavEntries, fetchSitemap, fetchAppsForPages, rescanWhileUnreadable, decodeXmlEntities, appNavigationMatchesSitemap, navigationProof } = require('../../engine/features/app/sitemap-pages.js');
+const { sitemapGenPages, sitemapGenPageIds, navigationGenPageIds, liveNavEntries, fetchSitemap, fetchAppsForPages, rescanWhileUnreadable, decodeXmlEntities, appNavigationMatchesSitemap, navigationProof } = require('#model-apps/engine/features/app/sitemap-pages.js');
 
 const GP_OVERVIEW = '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8';
 const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';

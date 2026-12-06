@@ -10,8 +10,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { validateAppSpec } = require('../host/app-spec.js');
-const { verifySpec } = require('../host/verify-spec.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
 
 // --- AB#6689110: a requested row summary must not verify clean when it does not exist ------------
 
@@ -121,7 +121,7 @@ test('AB#6689110 follow-up: a spec with NO `ai` block is not checked for row sum
   // A descriptive column is what makes the entity an auto-candidate — without one this test would
   // pass against the broken code too, which is the trap the original fixture fell into.
   s.entities[0].columns = [{ schemaName: 'contoso_notes', displayName: 'Notes', type: 'Memo' }];
-  const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
+  const { selectSummaryTables } = require('#model-apps/engine/contract/ai-candidates.js');
   assert.deepStrictEqual(selectSummaryTables(s), ['contoso_workitem'],
     'precondition: the candidate selector DOES return this table — the gate is the only thing stopping it');
 
@@ -136,7 +136,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   // rather than a candidate selector (teardown gated on `spec.ai.summaries` and planned no removal
   // for an `appFeatures`-only spec, stranding a row summary that then blocked the table delete).
   // Pin the predicate itself so the next caller cannot invent a third spelling.
-  const { specOptsIntoAi } = require('../host/ai-app-settings.js');
+  const { specOptsIntoAi } = require('#model-apps/scripts/host/ai-app-settings.js');
   assert.strictEqual(specOptsIntoAi({ ai: { appFeatures: { formFill: true } } }), true);
   assert.strictEqual(specOptsIntoAi({ ai: {} }), true, 'an empty ai block is still an opt-in');
   assert.strictEqual(specOptsIntoAi({}), false);
@@ -144,7 +144,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   assert.strictEqual(specOptsIntoAi(undefined), false);
 
   // And that teardown agrees with the build for the shape that regressed: `appFeatures` only.
-  const { planTeardown } = require('../host/sdk-teardown.js');
+  const { planTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'new' },
     app: { name: 'A' },
@@ -159,7 +159,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   // …and plans nothing when the spec opts out entirely.
   assert.deepStrictEqual(planTeardown({ ...spec, ai: undefined }).filter((s) => s.kind === 'aiSummary'), []);
 });
-const selectSummaryTablesFor = (s) => require('../../engine/contract/ai-candidates.js').selectSummaryTables(s).map((x) => String(x).toLowerCase());
+const selectSummaryTablesFor = (s) => require('#model-apps/engine/contract/ai-candidates.js').selectSummaryTables(s).map((x) => String(x).toLowerCase());
 
 // --- AB#6688906: an SVG in the legacy raster `icon` slot -----------------------------------------
 
@@ -213,7 +213,7 @@ test('AB#6688906: a platform icon PATH ending .svg is not flagged', () => {
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 

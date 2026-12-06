@@ -7,6 +7,7 @@
 // chain of requires, a cycle between engine modules, a require between two families, between state and gates or
 // between two folders of the lowest tier (other than contract, codec or ports requiring support, the leaf) unless that
 // one require is enumerated, and a folder or root file it has no rule for. These fixtures break each rule once; architecture-ratchets.test.js holds the real tree to its baseline.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -326,7 +327,7 @@ test('planted: a require into an engine folder or root file with no rule is repo
 // without a written rule is.
 test('engine/compat is gone: it has no rule, and a module put back there is unruled', () => {
   assert.equal(arch.ENGINE_GRAPH_RULES.compat, undefined);
-  assert.equal(fs.existsSync(path.join(__dirname, '..', '..', 'engine', 'compat')), false);
+  assert.equal(fs.existsSync(path.join(MODEL_APPS_PLUGIN_ROOT, 'engine', 'compat')), false);
   assert.deepEqual(found(tree({ ...CLEAN, 'engine/compat/older-shape.js': '' })), ['unruled engine/compat/']);
 });
 

@@ -14,7 +14,7 @@
 // environment would recreate it having silently lost controls while reporting success.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
+const { notRoundTrippedSummary, notRoundTrippedWarning } = require('#model-apps/scripts/download-model-app.js');
 
 const inventory = (over = {}) => ({
   forms: [{ id: 'f1', name: 'Project', entity: 'contoso_project' }, { id: 'f2', name: 'Baseline', entity: 'contoso_projectbaseline' }],
@@ -149,7 +149,7 @@ test("the note's promise is TRUE: a downloaded spec plans no form/view/chart mut
   // whose spec declares an EXPLICIT layout (unreachable with `forms: []`), and the views phase
   // enriches a table's stock Active/Inactive views (skipped because download flags every recovered
   // table `existing: true`).
-  const { planFor, enrichesDefaultViews } = require('../host/sdk-build.js');
+  const { planFor, enrichesDefaultViews } = require('#model-apps/scripts/host/sdk-build.js');
   const downloaded = {
     solution: { uniqueName: 's', publisherPrefix: 'p' },
     app: { name: 'A' },
@@ -196,7 +196,7 @@ test('the report is stable whatever order Dataverse returns rows in', () => {
 // recovered, so the download SUCCEEDS and the spec looks complete while carrying the SDK's flattened
 // single-language `displayName` — every other language gone. That is the same silent-loss shape the
 // localized-label feature exists to end, so the failure is recorded and reported.
-const { readEntityWithDescriptions, entityFromMetadata } = require('../download-model-app.js');
+const { readEntityWithDescriptions, entityFromMetadata } = require('#model-apps/scripts/download-model-app.js');
 
 const labelSdk = (get) => ({
   fetchEntityMetadata: async (l) => ({ logicalName: l, displayName: 'Ticket', primaryNameAttribute: 'new_name', attributes: [] }),
@@ -270,7 +270,7 @@ test('a TABLE-level failure is not overwritten by a later column failure', async
 // --- the command-bar customisations of the app's tables -------------------------------------------------------------------------
 // readDescriptionInventory reads them (readCommandInventory) when it is given the app's tables: the unmanaged `appaction` rows bound to
 // those tables, 20 tables to a request, kept when table-scoped or scoped to this app, and not a Group container or an inactive row.
-const { readDescriptionInventory } = require('../download-model-app.js');
+const { readDescriptionInventory } = require('#model-apps/scripts/download-model-app.js');
 const APP = '11111111-0000-4000-8000-000000000001';
 const OTHER_APP = '11111111-0000-4000-8000-0000000000ff';
 // No app layer to read: the forms, views and charts are reported as unknown, which these tests do not look at.
@@ -334,7 +334,7 @@ test('a failed command read is reported as UNKNOWN, not as an app with no comman
   }
 });
 // --- the managed download's report seam (host/managed-restore-report.js) ---------------------------------------------------------
-const { subtractRestored, omission, REASONS } = require('../host/managed-restore-report.js');
+const { subtractRestored, omission, REASONS } = require('#model-apps/scripts/host/managed-restore-report.js');
 
 test('subtractRestored drops the restored rows by normalized id only, drops a class it empties, and leaves everything else as it was', () => {
   const V1 = '0a0a0a0a-0000-4000-8000-000000000001';
@@ -363,7 +363,7 @@ test('omission carries safe identity and the fixed reason of its code, never tex
 // --- field security profiles: reported, never declared -------------------------------------------------------------------------
 // A profile is shared security policy and no binding store family proves one is this app's, so the download names the custom profiles
 // it finds (in the app's solution, or holding a permission on a column the download secures) and declares none of them.
-const { fieldSecurityProfileOmissions, fieldSecurityProfilesNote } = require('../download-model-app.js');
+const { fieldSecurityProfileOmissions, fieldSecurityProfilesNote } = require('#model-apps/scripts/download-model-app.js');
 const SOL_ID = '50505050-0000-4000-8000-000000000001';
 const ADMIN = '572329c1-a042-4e22-be47-367c6374ea45';
 const P_HR = '70707070-0000-4000-8000-000000000001';

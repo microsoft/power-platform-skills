@@ -14,13 +14,14 @@
 // WHY a child process: the planted source must be compiled before anything requires it, and product modules take their dependencies
 // apart when they load (`const { mapLimit } = require('./map-limit.js')`), so a change made after the fact would not reach them; and a
 // planted module must never be cached in the test runner's own process.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const Module = require('node:module');
 const path = require('node:path');
 
-const LIB = path.resolve(__dirname, '..', '..', 'lib');
+const LIB = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
 // Plants name a file by its name alone, so `<plant>/<file>` stays one path segment; a planted file that has moved into engine/, or a
 // part host/sdk-build.js was cut into (lib/build-writer/), is found where it now lives.
-const ENGINE = path.resolve(__dirname, '..', '..', '..', 'engine');
+const ENGINE = path.resolve(PLUGIN_ROOT, 'engine');
 const MOVED = {
   'map-limit.js': path.join(ENGINE, 'support', 'map-limit.js'),
   'http-client.js': path.join(ENGINE, 'transport', 'http-client.js'),

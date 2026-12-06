@@ -4,13 +4,14 @@
 // removes) and the maker SDK module (host/maker-sdk.js, read when an isolate is made) are replaced, before anything loads them, by
 // the scenarios' memory world, so no folder is made and no SDK is built. A process of its own because those replacements are
 // process-wide. Prints the answers as JSON; `--write <file>` writes them there instead.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const V = require('../../../engine/tests/helpers/dashboard-vectors.js');
 
 async function main() {
   const world = V.dashboardWorld();
-  const lib = path.join(__dirname, '..', '..', 'lib');
+  const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib');
   require(path.join(lib, '..', 'host', 'temp-workspace.js')).makeTempWorkspace = (prefix) => world.make(prefix);
   const rmSync = fs.rmSync;
   fs.rmSync = (dir, options) => {

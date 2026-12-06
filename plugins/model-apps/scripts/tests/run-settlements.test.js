@@ -3,12 +3,13 @@
 // as a build drives them: through the sealed engine entry over the memory composition's writer ports and ITS settlements, against
 // the fake workflow service — not through recording doubles, which take whatever they are handed and so cannot miss an argument.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const { nodeWriterDefaults } = require('../host/sdk-build.js');
+const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+const { nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { AS, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
 
@@ -41,7 +42,7 @@ for (const kind of ['rule', 'bpf']) {
 // Every member of every group, generically: each instance the run settlements make is a recorder here, so whatever a member hands
 // its settlement is seen as it was handed — every argument, as many as given (a trailing undefined included), and `this` as the part's
 // own call of the library export had it (a method of the publisher, else a bare function).
-const ENGINE = path.resolve(__dirname, '..', '..', 'engine');
+const ENGINE = path.resolve(PLUGIN_ROOT, 'engine');
 const FACTORIES = [
   ['managed/managed-feature-contract.js', 'createManagedFeatureContract'],
   ['context/workflow-effect-gate.js', 'createWorkflowEffectKit'],
@@ -53,8 +54,8 @@ const FACTORIES = [
   ['features/process-flows/bpf-settlement.js', 'createBpfSettlement'],
 ];
 test('every run settlement passes every argument on, as many as it was given, and calls its settlement as the part called it', (t) => {
-  const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
-  const { createRunSettlements } = require('../../engine/build/run-settlements.js');
+  const { WRITER_DEFAULTS } = require('#model-apps/engine/ports/writer.js');
+  const { createRunSettlements } = require('#model-apps/engine/build/run-settlements.js');
   const calls = [];
   const instances = new Map();
   for (const [file, factory] of FACTORIES) {
@@ -86,12 +87,12 @@ test('every run settlement passes every argument on, as many as it was given, an
 // host/workflow-effect-context.js). So an ambient enter refuses unsent (RUN_SCOPE_MISSING), and a run carries its receipt and its
 // effect on its requests — no observer can read another's receipt and no run host another's effect, in one run host or two.
 const { createHash } = require('node:crypto');
-const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
 function runHost() {
   const memory = createMemoryWriterPorts();
   return createRunSettlements({ clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: (x) => x });
 }
-const { createRunSettlements } = require('../../engine/build/run-settlements.js');
+const { createRunSettlements } = require('#model-apps/engine/build/run-settlements.js');
 async function madeOf(s) {
   try { await s.formSettlement.reconcileDeclaredForm({}); } catch { /* not a settlement's arguments: only the instances are wanted */ }
   return s.made();
@@ -111,7 +112,7 @@ function receiptOf(token, notes) {
 }
 
 test('a second send observer never reads the first one\'s create receipt: in one run host, and across two', async () => {
-  const { NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
+  const { NO_AMBIENT_SLOT } = require('#model-apps/engine/context/run-scope-gates.js');
   for (const [what, hosts] of [['one run host', (h) => [h, h]], ['two run hosts', (h) => [h, runHost()]]]) {
     const [one, other] = hosts(runHost());
     const a = (await madeOf(one)).contract.createAttemptSendObserver();
@@ -149,7 +150,7 @@ test('a settle wait waits on the run\'s own clock: the memory clock until it is 
   assert.equal(done, false, 'pending before the clock is advanced');
   memory.time.advance(40);
   assert.equal(await waited, undefined);
-  const { createNodeClock } = require('../host/node/clock.js');
+  const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
   const node = (await madeOf(createRunSettlements(hostOf(memory, { clock: createNodeClock() })))).contract;
   const from = Date.now();
   assert.equal(await node.settleSleep(undefined)(30), undefined);
@@ -175,8 +176,8 @@ test('the run settlements read each port once, and refuse a missing or throwing 
 test('the effect kit decodes a request body\'s bytes from any realm as text', async (t) => {
   const vm = require('node:vm');
   let decodeText;
-  const real = require('../../engine/context/workflow-effect-gate.js').createWorkflowEffectKit;
-  t.mock.method(require('../../engine/context/workflow-effect-gate.js'), 'createWorkflowEffectKit', (host) => { decodeText = host.decodeText; return real(host); });
+  const real = require('#model-apps/engine/context/workflow-effect-gate.js').createWorkflowEffectKit;
+  t.mock.method(require('#model-apps/engine/context/workflow-effect-gate.js'), 'createWorkflowEffectKit', (host) => { decodeText = host.decodeText; return real(host); });
   await madeOf(createRunSettlements(hostOf(createMemoryWriterPorts())));
   assert.equal(decodeText(vm.runInNewContext('new Uint8Array([104, 105])')), 'hi');
   assert.equal(decodeText(new Uint8Array([104, 105])), 'hi');
@@ -190,8 +191,8 @@ test('the effect kit decodes a request body\'s bytes from any realm as text', as
 test('the one effect kit answers as a run transport\'s own kit did: its text, its bytes, no body, any other value refused, and a path by its pathname', async (t) => {
   const vm = require('node:vm');
   const host = {};
-  const real = require('../../engine/context/workflow-effect-gate.js').createWorkflowEffectKit;
-  t.mock.method(require('../../engine/context/workflow-effect-gate.js'), 'createWorkflowEffectKit', (h) => { Object.assign(host, h); return real(h); });
+  const real = require('#model-apps/engine/context/workflow-effect-gate.js').createWorkflowEffectKit;
+  t.mock.method(require('#model-apps/engine/context/workflow-effect-gate.js'), 'createWorkflowEffectKit', (h) => { Object.assign(host, h); return real(h); });
   const memory = createMemoryWriterPorts();
   await madeOf(createRunSettlements(hostOf(memory)));
   assert.equal(host.decodeText(null), '');

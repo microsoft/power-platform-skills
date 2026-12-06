@@ -9,17 +9,17 @@
 // memory host, bound to the same publication barrier the store holds the scope in, and is mirrored to the wire once sent.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createBuildDispatch } = require('../../engine/gates/build-dispatch.js');
-const { createWriteRoot } = require('../../engine/gates/write-root.js');
+const { createBuildDispatch } = require('#model-apps/engine/gates/build-dispatch.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
-const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
+const { readSystemFormPublication, systemFormLayerSha256 } = require('#model-apps/engine/managed/systemform-published.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
-const { publishManagedScope } = require('../host/managed-feature-contract.js');
-const { createPublicationBarrier, describeWithheld } = require('../host/publication-barrier.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { publishManagedScope } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier, describeWithheld } = require('#model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

@@ -9,6 +9,7 @@
 // sweep by any concurrent run takes such a live workspace as a killed run's leftover, and the child's own sweep works through other
 // runs' leftovers — either changes the seeded run's file history. Measured alongside the other replay files: with the shared directory
 // a check differed (only in the random part of a temporary name) in each of three runs; with a private directory, in none of three.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,7 +47,7 @@ test('the process id is masked in the fields and temporary names that carry it, 
 
 for (const pid of PLANTED) {
   test(`every recorded replay gives its recorded trace when the run's process id is ${pid}`, { timeout: 10 * 60 * 1000, skip }, () => {
-    const plugin = path.join(__dirname, '..', '..');
+    const plugin = path.join(PLUGIN_ROOT);
     const tmp = makeTempDir(`planted-pid-${pid}-`);
     const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'planted-pid-preload.js'), path.join(__dirname, 'record-schedule-replays.js'), '--check'], {
       cwd: plugin,

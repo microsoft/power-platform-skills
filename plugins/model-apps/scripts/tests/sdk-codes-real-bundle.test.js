@@ -17,23 +17,24 @@
 // the catalog folder of an SDK checkout) and MODEL_APPS_SDK_TRIAL_VENDOR (a directory holding an SDK core and adapters built from that
 // checkout), the last case enumerates that source, holds that bundle's own table and its `toSafeError` to it, and lists — without
 // failing — what the engine's pin would have to change. Unset, it is skipped with its reason, never passed silently.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('../_vendor-build/sdk-codes.js');
-const { CODES_TABLE, CORE_FILE, codeListText } = require('../_vendor-build/build-sdk.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('#model-apps/scripts/_vendor-build/sdk-codes.js');
+const { CODES_TABLE, CORE_FILE, codeListText } = require('#model-apps/scripts/_vendor-build/build-sdk.js');
 const { projectionDifferences } = require('./helpers/safe-error-projection.js');
-const SDK = require('../host/sdk-bundle.js');
+const SDK = require('#model-apps/scripts/host/sdk-bundle.js');
 
 const ts = loadVendoredTypeScript();
-const VENDOR = path.join(__dirname, '..', 'vendor');
+const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const TABLE = JSON.parse(fs.readFileSync(CODES_TABLE, 'utf8'));
 const PROVENANCE = JSON.parse(fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.provenance.json'), 'utf8'));
-const PIN = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'sdk-safe-codes.json'), 'utf8'));
+const PIN = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'sdk-safe-codes.json'), 'utf8'));
 const SCANNED = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sdk-error-codes.json'), 'utf8'));
 
 // Thrown codes the bundle scan cannot see: in the minified bundle they appear only as object KEYS (the safe-error table and the

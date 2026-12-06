@@ -11,12 +11,13 @@
 // The limit this closes is pinned as it stands in build-root-shared-workspace.test.js: a same-origin retargeted `t` handed straight
 // to `bind` IS sent. The front itself cannot tell; only the absence of any other route to `bind` makes that safe.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(PLUGIN_ROOT);
 // The modules that compose a gate run's views (and gate-run.js itself, whose header shows a derive). The build's root composes its
 // leases' views in engine/build/apply-root-leases.js (made over a host by the Node binding at build-root-leases.js).
 const OWNERS = new Set(['engine/gates/gate-run.js', 'engine/gates/session-root.js', 'engine/gates/theme-read-session.js', 'engine/build/apply-root.js', 'engine/build/apply-root-leases.js']);
@@ -94,7 +95,7 @@ function scan(read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')) {
 }
 
 test('gate-run.js exports its factory only: `bind` is reachable only as the argument of a derive', () => {
-  assert.deepEqual(Object.keys(require('../../engine/gates/gate-run.js')), ['createGateRun']);
+  assert.deepEqual(Object.keys(require('#model-apps/engine/gates/gate-run.js')), ['createGateRun']);
 });
 
 test('only owner modules write a derive that receives `bind`; no producer requires the gate run', () => {

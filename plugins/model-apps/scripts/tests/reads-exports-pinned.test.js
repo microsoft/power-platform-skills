@@ -4,6 +4,7 @@
 // inputs their callers pass and the odd ones a caller could (helpers/reads-export-vectors.js). The golden was recorded from the
 // scripts as they were before the move; it is not regenerated to accept a change (an export that must change says so in its own test).
 // Recording: READS_EXPORTS_RECORD_FROM=<prefix> loads `scripts/<prefix><name>.js` (an earlier copy) and writes the golden.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ const path = require('node:path');
 const { runVectors } = require('./helpers/reads-export-vectors.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'reads-exports-pins.json');
-const SCRIPTS = path.join(__dirname, '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 
 test('the read scripts\' exports answer what they answered before the move', async () => {
   const prefix = process.env.READS_EXPORTS_RECORD_FROM;

@@ -7,6 +7,7 @@
 // Each case runs in a fresh child process whose preload records require.cache at exit, so the check counts what that process
 // loaded. It measures no time. The children write only under a temp folder, and the preload refuses child processes and sockets,
 // so an entry that does not read `--help` as usage cannot reach anything.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,8 +15,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
-const SCRIPTS_DIR = path.join(PLUGIN, 'scripts');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const SCRIPTS_DIR = path.join(PLUGIN_ROOT, 'scripts');
 const rel = (file) => path.relative(PLUGIN, file).split(path.sep).join('/');
 
 // Every entry script in scripts/ — a new one is checked without being registered — except the three whose `--help` is not a usage

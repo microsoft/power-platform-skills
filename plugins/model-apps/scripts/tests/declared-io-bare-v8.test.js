@@ -91,7 +91,7 @@ test('the store reader answers in bare V8 what it answers on Node, over the same
       calls,
     });
   };
-  const onNode = run(require('../../engine/managed/declared-store-read.js'));
+  const onNode = run(require('#model-apps/engine/managed/declared-store-read.js'));
   assert.equal(onNode.verify.value.groups[0].consumerState.children[0], 'c');
   assert.deepEqual(run(loadBare({ storeRead: MODULES.storeRead }).exports.storeRead), onNode);
 });

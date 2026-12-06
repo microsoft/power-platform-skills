@@ -7,10 +7,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('../host/managed-create-transport.js');
-const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('../host/managed-create-batch.js');
-const { createManagedCreateContext } = require('../host/managed-create-context.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('#model-apps/scripts/host/managed-create-transport.js');
+const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('#model-apps/scripts/host/managed-create-batch.js');
+const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
 const { ENV, SOL, H, API, REQ, API_KEY, open } = require('./helpers/managed-rows.js');
 const {
   API9, BATCH_URL, NEW_REQ, NEW_RESP, OTHER, BATCH_ID, CS_ID, RB_ID, RC_ID, HELD, SAVED, NOT_FOUND, rootBody, reqBody, respBody, rootOp, reqOp, respOp,

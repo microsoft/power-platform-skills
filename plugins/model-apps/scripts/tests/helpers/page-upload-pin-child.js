@@ -17,12 +17,13 @@
 //   sigint   the interrupt delivered at the case's first write, and whether the process had a listener for it.
 // The emit and telemetry calls are recorded with what they were given; telemetry is not sent. Ids the fake or the script mint at random
 // are renamed in order of first appearance, and the case's folder is written <RUN>, so the trace is the same on every run and machine.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
 if (process.argv[2] === '--hold') {
-  const { acquireAppPagesLease, applyWorkspaceOf } = require('../../host/app-operation-lease.js');
+  const { acquireAppPagesLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
   const held = acquireAppPagesLease(applyWorkspaceOf({ appDir: process.argv[3] }), process.argv[4]);
   process.stdout.write('held\n');
   process.stdin.resume();
@@ -32,7 +33,7 @@ if (process.argv[2] === '--hold') {
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
-const SCRIPTS = path.resolve(__dirname, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const client = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');

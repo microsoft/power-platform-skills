@@ -17,8 +17,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { capturePrior, readForDownload } = require('../host/app-read-download.js');
-const { OPERATIONS } = require('../../engine/operations/registry.js');
+const { capturePrior, readForDownload } = require('#model-apps/scripts/host/app-read-download.js');
+const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });

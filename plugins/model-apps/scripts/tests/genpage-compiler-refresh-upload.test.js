@@ -4,16 +4,17 @@
 // file it is given, and that marker sits beside the page's own source file (`.page.tsx.genpage-base.json`), where the download or the earlier upload wrote it —
 // the proposed file has none. So uploading the proposed file itself is refused (`no-base`), and the step that works is: copy the approved proposal over the
 // page's source file, and upload that file. These run both through the REAL vendored SDK, and hold the skill's text to the step that works.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-const { COMPILER_REFRESH_MARKER } = require('../host/compiler-refresh.js');
-const { markerPath, readMarker } = require('../host/genpage-base.js');
-const uploadMain = require('../genpage-upload.js').main;
-const verbsMain = require('../genpage.js').main;
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { COMPILER_REFRESH_MARKER } = require('#model-apps/scripts/host/compiler-refresh.js');
+const { markerPath, readMarker } = require('#model-apps/scripts/host/genpage-base.js');
+const uploadMain = require('#model-apps/scripts/genpage-upload.js').main;
+const verbsMain = require('#model-apps/scripts/genpage.js').main;
 const { FakeGenPageServer, INSTANCE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Stock</div>; }\n";
@@ -73,7 +74,7 @@ test('REAL BUNDLE: the proposal copied over the page\'s source file is uploaded 
 });
 
 test('genpage SKILL.md: the compiler-refresh step names the file that is uploaded — the proposal copied over the page\'s source file — and says the proposal itself is refused', () => {
-  const skill = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  const skill = fs.readFileSync(path.join(PLUGIN_ROOT, 'skills', 'genpage', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
   const start = skill.indexOf('**Compiler refresh**');
   assert.ok(start > 0, 'the step is there');
   const step = skill.slice(start, skill.indexOf('\n#### ', start)).replace(/\s+/g, ' ');

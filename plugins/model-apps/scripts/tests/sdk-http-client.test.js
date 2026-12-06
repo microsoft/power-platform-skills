@@ -1,7 +1,7 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient, retryAfterMs, isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus, isColumnCreateBatch, batchRetryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('../host/sdk-http-client.js');
+const { createAzHttpClient, retryAfterMs, isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus, isColumnCreateBatch, batchRetryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 // A fake transport that records the last request and returns a scripted response.
 function fakeTransport(scripted) {
@@ -376,9 +376,9 @@ test('a failure that is not a blip — an unknown host, a refused connection, a 
 
 // There is ONE definition of "a blip": the client's and the policy's are written apart (the client is copied into the pcf plugin, which has no policy), so this holds them together.
 test('the transport failures this client sends again are exactly the ones host/retry-policy.js calls a blip — a message either decides the same way', () => {
-  const { judgeFailure } = require('../host/retry-policy.js');
+  const { judgeFailure } = require('#model-apps/scripts/host/retry-policy.js');
   const blip = (words) => judgeFailure(Object.assign(new Error(`Transport failure reaching https://org.crm.dynamics.com/api/data/v9.0/x: Request failed: ${words}`), { code: 'CONNECTION_ERROR', statusCode: 0, url: 'https://org.crm.dynamics.com/api/data/v9.0/x' })).transport;
-  const { isTransientTransportFailure } = require('../host/sdk-http-client.js');
+  const { isTransientTransportFailure } = require('#model-apps/scripts/host/sdk-http-client.js');
   for (const words of [...TRANSIENT_TRANSPORT_FAILURES, ...CERTIFICATE_FAILURES, 'getaddrinfo ENOTFOUND contoso.invalid', 'connect ECONNREFUSED 127.0.0.1:443', 'boom']) {
     assert.strictEqual(isTransientTransportFailure(words), blip(words), words);
   }
@@ -424,7 +424,7 @@ test('Node\'s own verification error for a certificate whose alternative name sp
 });
 
 test('a transient code is sent again whatever the words say — the six the module treats as transient — and any other code is final even when the words sound transient', async () => {
-  const { TRANSIENT_TRANSPORT_CODES } = require('../host/sdk-http-client.js');
+  const { TRANSIENT_TRANSPORT_CODES } = require('#model-apps/scripts/host/sdk-http-client.js');
   assert.deepStrictEqual([...TRANSIENT_TRANSPORT_CODES].sort(), ['EAI_AGAIN', 'ECONNABORTED', 'ECONNRESET', 'EPIPE', 'ESOCKETTIMEDOUT', 'ETIMEDOUT']);
   for (const code of TRANSIENT_TRANSPORT_CODES) {
     const slept = [];
@@ -465,9 +465,9 @@ test('the error the client throws for a failed request carries Node\'s code besi
 
 // The client and the build's policy are written apart (the client is copied into the pcf plugin, which has no policy), so these hold them together for the code, as the test above holds the words: a failure either calls a blip is a blip for both.
 test('the client and host/retry-policy.js decide a failure alike by its code — with the words beside it, whatever they quote', () => {
-  const { judgeFailure, TRANSPORT_CODES } = require('../host/retry-policy.js');
-  const { ConnectionError } = require('../host/maker-sdk.js');
-  const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('../host/sdk-http-client.js');
+  const { judgeFailure, TRANSPORT_CODES } = require('#model-apps/scripts/host/retry-policy.js');
+  const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('#model-apps/scripts/host/sdk-http-client.js');
   const url = 'https://org.crm.dynamics.com/api/data/v9.0/x';
   // What the SDK does with the error the client throws: a ConnectionError of status 0 that keeps it as its cause (cds-maker-sdk DataverseClient.send).
   const blip = (words, code) => {
@@ -527,7 +527,7 @@ test('a 500 that is NOT a deadlock victim, or a $batch, still gets exactly one r
 const DIAGNOSTIC = (number) => ` CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: ${number}`;
 const QUOTING = (number, name = 'Sql Number: 1205') => ` Sql error: Violation of UNIQUE KEY constraint 'ndx_name'. Cannot insert duplicate key. The duplicate key value is (${name}).${DIAGNOSTIC(number)}`;
 test('the deadlock signature is the LAST SQL number an answer gives — a maker\'s name that quotes 1205 cannot make a unique-key violation a deadlock victim, nor hide a real one', () => {
-  const { SQL_DEADLOCK_VICTIM } = require('../host/sdk-http-client.js');
+  const { SQL_DEADLOCK_VICTIM } = require('#model-apps/scripts/host/sdk-http-client.js');
   const victims = [
     ['the platform\'s own answer', ` Sql error: Generic SQL error.${DIAGNOSTIC(1205)}`],
     ['the number alone', 'Sql Number: 1205'],
@@ -1482,7 +1482,7 @@ test('retryAfterMs and batchRetryAfterMs cap what they read at RETRY_AFTER_CAP_M
 // gives one (`deps.throttle`; the pcf plugin, which keeps a copy of this file, has none, and a client made without one waits exactly as it always did). A budgeted client waits what the service asked WHOLE — the cap of a minute is for
 // the client's own bound, which the budget now is — and a wait that does not fit is not taken: the throttled answer comes back as it came, as when the sends run out, and the budget is told what the service asked. What is not
 // throttling keeps its own schedule and is never drawn: a 5xx (a customization lock, a SQL deadlock, a gateway), a transport failure. Every wait here runs on a clock the wait moves, as a real one does.
-const { makeThrottleBudget, refusedWait } = require('../../engine/transport/throttle-budget.js');
+const { makeThrottleBudget, refusedWait } = require('#model-apps/engine/transport/throttle-budget.js');
 const ORG = 'https://org.crm.dynamics.com';
 const READ = `${ORG}/api/data/v9.2/accounts`;
 const CLOCK_START = Date.parse('2026-09-30T10:00:00Z');
@@ -1808,7 +1808,7 @@ test('sendOnce names a request by its method and URL, so a record DELETE it does
 // is not shown to have changed nothing, and an accepted re-send of one was measured publishing old content. Only the two answers that prove the platform never
 // started it are answered with a second send: a 401 (the token is refreshed) and a 429 of the service protection limits, whose documented codes ask for it.
 // A deadlock victim is re-sent by the layer above (the SDK's publishXml, or engine/codec/publish-xml.js), never here (sdk-resend-layers.test.js counts the layers).
-const { scrub: scrubToken, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal } = require('../host/sdk-http-client.js');
+const { scrub: scrubToken, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal } = require('#model-apps/scripts/host/sdk-http-client.js');
 const PUBLISH = `${ORG}/api/data/v9.2/PublishXml`;
 const PUBLISH_BODY = { ParameterXml: '<importexportxml><entities><entity>contoso_task</entity></entities></importexportxml>' };
 const PUBLISH_TOKEN = 'eyJ0eXAiOiJKV1QifQ.eyJhdWQiOiJodHRwczovL2NvbnRvc28ifQ.c2lnbmF0dXJlLW9mLXRoZS10b2tlbg';
@@ -1943,7 +1943,7 @@ test('publish once: the service protection codes are the three the api-limits pa
 
 // A failure's body carries the history of the sends that led to it, so a caller that would read a later answer as a definitive refusal (the business-rule gate in
 // host/sdk-build.js) can tell it is not one when an earlier send of the same request may have run. The marker is not enumerable: nothing that compares or prints a body sees it.
-const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('#model-apps/scripts/host/sdk-http-client.js');
 const MEMBER_POST = 'https://org.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
 const REFUSED = { statusCode: 400, headers: {}, body: '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}' };
 const clientOver = (scripted) => {
@@ -2007,7 +2007,7 @@ test('a success carries no history', async () => {
 });
 
 // The ledger is bounded, and never by forgetting: past the bound every later failure reports an ambiguous earlier send, so the business-rule gate halts instead of skipping.
-const { MAX_AMBIGUOUS_SENDS } = require('../host/sdk-http-client.js');
+const { MAX_AMBIGUOUS_SENDS } = require('#model-apps/scripts/host/sdk-http-client.js');
 const ambiguousUrl = (i) => `https://org.crm.dynamics.com/api/data/v9.0/ambiguous${i}`;
 const overflowedClient = async () => {
   const { http, calls } = clientOver((opts) => (opts.url.includes('/ambiguous') ? { statusCode: 503, headers: {}, body: '' } : REFUSED));
@@ -2054,8 +2054,8 @@ test('repeating one ambiguous request does not grow the ledger toward the bound'
 // A ROW CREATE — an unconditional POST to the organisation's `savedqueries` or `systemforms` collection — is sent at most once
 // on an answer that may mean it was applied: the service may hold the row, and a second send would make it twice or be refused
 // against it. It is sent again only on evidence that it never left, or on an answer that proves the service did not run it.
-const { createLegacyRequest } = require('../../engine/transport/legacy-request.js');
-const { isRowCreate, provedNotDispatched, mayResend, mayResendSafeRead, stampAnswerEvidence } = require('../../engine/transport/answer-evidence.js');
+const { createLegacyRequest } = require('#model-apps/engine/transport/legacy-request.js');
+const { isRowCreate, provedNotDispatched, mayResend, mayResendSafeRead, stampAnswerEvidence } = require('#model-apps/engine/transport/answer-evidence.js');
 const ROW_CREATES = [`${ORG}/api/data/v9.2/savedqueries`, `${ORG}/api/data/v9.0/savedqueries?$select=savedqueryid`, `${ORG}/api/data/v9.2/systemforms`,
   `${ORG}/api/data/v9.0/systemforms/?$select=formid`, `${ORG}/api/data/v9.2/SavedQueries`];
 const NEAR_MISSES = [
@@ -2146,7 +2146,7 @@ test('the near misses of a row create — a keyed row, an action, a navigation p
 const BULK_CREATES = [`${ORG}/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple`, `${ORG}/api/data/v9.2/contoso_things/microsoft.dynamics.crm.createmultiple`,
   `${ORG}/api/data/v9.2/contoso_things/CreateMultiple`];
 test('a bulk create (CreateMultiple) that may have been applied is sent once — a gateway, a lock, a reset, a timeout, a cut answer — and is re-sent only on proof it did not run', async () => {
-  const { isBulkCreate } = require('../../engine/transport/answer-evidence.js');
+  const { isBulkCreate } = require('#model-apps/engine/transport/answer-evidence.js');
   for (const url of BULK_CREATES) {
     assert.strictEqual(isBulkCreate('POST', new URL(url).pathname, []), true, url);
     for (const [what, failure] of MAYBE_APPLIED) {
@@ -2233,7 +2233,7 @@ test('the row-create rule is read from the method and the path alone; the older 
 // after its status qualifies; anything that proves nothing left, ended by a local clock or cancellation, or already said how it ended
 // (a refusal's status), and any request that is not the exact unconditional collection create, is thrown unmarked as before.
 const LOST_MARK = Symbol.for('cds-maker-sdk.createAnswerLost');
-const { createAnswerLost } = require('../../engine/transport/answer-evidence.js');
+const { createAnswerLost } = require('#model-apps/engine/transport/answer-evidence.js');
 const markOf = (err) => Object.getOwnPropertyDescriptor(err, LOST_MARK);
 async function thrownBy(failure, send, deps = {}) {
   const { request, calls } = fakeTransport(failure);
@@ -2315,9 +2315,9 @@ test('over the engine socket the mark follows the port\u2019s evidence: a reset 
 });
 
 test('the mark costs no URL parse on a healthy call and at most one on a lost answer after headers', async () => {
-  const engine = require('../../engine/transport/http-client.js');
-  const { dataverseOrigin, tokenFailureMessage } = require('../host/dataverse-auth.js');
-  const { parseUrlFacts } = require('../host/contract-host.js');
+  const engine = require('#model-apps/engine/transport/http-client.js');
+  const { dataverseOrigin, tokenFailureMessage } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
   const parses = async (answer, url) => {
     let n = 0;
     const host = {
@@ -2340,9 +2340,9 @@ test('the mark costs no URL parse on a healthy call and at most one on a lost an
 // A failure costs no URL parse a healthy send of the same request does not: the path is read once per call, where the origin is
 // checked, and the failure branches reuse it — for every POST, a row create or not, retried or sent once.
 test('a failing POST parses its URL exactly as often as a healthy one, a row create or not, retried or sent once', async () => {
-  const engine = require('../../engine/transport/http-client.js');
-  const { dataverseOrigin, tokenFailureMessage } = require('../host/dataverse-auth.js');
-  const { parseUrlFacts } = require('../host/contract-host.js');
+  const engine = require('#model-apps/engine/transport/http-client.js');
+  const { dataverseOrigin, tokenFailureMessage } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
   const parses = async (answer, url, once) => {
     let n = 0;
     const host = {
@@ -2432,8 +2432,8 @@ test('the older socket\u2019s TLS or connect reset and its local timeouts are no
 // that arrived — a 2xx or a refusal cut off in its body — an answer too large to read, a port verdict, a timeout, a cancellation or a
 // connection never made is not, so the client throws it unmarked and every caller meets it as before. Narrower than the SDK's row-create
 // mark (createAnswerLost above), which still takes a 2xx cut off after its status as lost.
-const { writeAnswerLost } = require('../../engine/transport/answer-evidence.js');
-const evidenced = (words, evidence) => require('../../engine/transport/answer-evidence.js').stampAnswerEvidence({ ...words }, evidence);
+const { writeAnswerLost } = require('#model-apps/engine/transport/answer-evidence.js');
+const evidenced = (words, evidence) => require('#model-apps/engine/transport/answer-evidence.js').stampAnswerEvidence({ ...words }, evidence);
 const WRITE_ANSWER_GRID = [
   // [what, answer, marked]
   ['evidence: a reset before the headers', () => evidenced({ error: 'socket hang up', code: 'ECONNRESET' }, { kind: 'no-answer', cause: 'reset', phase: 'before-headers' }), true],

@@ -10,11 +10,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { PREFIX } = require('../host/managed-bindings.js');
-const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../../engine/read/omissions-report.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { PREFIX } = require('#model-apps/scripts/host/managed-bindings.js');
+const { notRoundTrippedSummary, notRoundTrippedWarning } = require('#model-apps/engine/read/omissions-report.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 
@@ -126,7 +126,7 @@ test('the managed download asks the read of the app to defer the not-round-tripp
 
 test('a store rewritten while the managed download reads it stops the download before anything is written', async () => {
   const { org, dir, built, flags } = await builtApp();
-  const { validateAppSpec } = require('../host/app-spec.js');
+  const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
   const file = storeFileOf(dir);
   let touched = false;
   const out = newDir();
@@ -149,7 +149,7 @@ test('a store rewritten while the managed download reads it stops the download b
 
 // --- managed views -----------------------------------------------------------------------------------------------------------------
 
-const { viewDeclarationFromLive } = require('../host/declared-view-io.js');
+const { viewDeclarationFromLive } = require('#model-apps/scripts/host/declared-view-io.js');
 const VIEW_KEY = 'contoso_item/Declared Items';
 // A declared view using every part a declaration can say: widths, a joined-table column, sort on the join and the base table, the
 // default active filter, an `in` list written partly as a label, a condition with no value, one on the join, and the join's own filter.
@@ -333,8 +333,8 @@ test('viewDeclarationFromLive refuses a view whose query a declaration cannot sa
 });
 // --- managed charts ----------------------------------------------------------------------------------------------------------------
 
-const { chartDeclarationFromLive } = require('../host/declared-chart-io.js');
-const { readSavedQueryLayerRows } = require('../../engine/managed/savedquery-published.js');
+const { chartDeclarationFromLive } = require('#model-apps/scripts/host/declared-chart-io.js');
+const { readSavedQueryLayerRows } = require('#model-apps/engine/managed/savedquery-published.js');
 const CHART_KEY = 'contoso_item/By Kind';
 const chartWrites = (calls) => nonGet(calls).filter((c) => /savedqueryvisualization/i.test(c.path));
 const API = (org) => `${org.origin}/api/data/v9.2`;

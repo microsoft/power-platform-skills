@@ -9,11 +9,12 @@
 //   - the globals given in `globals` — each one recorded in `injected`, so a test can list every capability the realm was handed.
 // A `require` of anything else (a Node built-in, a file not handed in) throws in the realm and is recorded in `refused`, so a test sees a path that
 // reached for Node even when the caller swallowed the error.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 
 // The loader, as source: it is evaluated in the realm, so the functions it makes are the realm's own, and nothing of the host's leaks in through it.
 const LOADER = `(function (texts, builtins) {

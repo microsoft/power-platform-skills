@@ -2,11 +2,12 @@
 // engine/features/views/assignment.js: which declared views share a name and need a row each, who owns which row, which rows of the name a read
 // identified, and whether distinct rows can satisfy the declarations nobody can attribute (#845). The matcher is held to a
 // brute-force oracle over every 3x3 graph, with and without rows already held.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows, INCOMPLETE } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'views', 'assignment.js'));
+const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows, INCOMPLETE } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'views', 'assignment.js'));
 
 const ID1 = '6f9619ff-8b86-d011-b42d-00c04fc964f1';
 const ID2 = '6f9619ff-8b86-d011-b42d-00c04fc964f2';

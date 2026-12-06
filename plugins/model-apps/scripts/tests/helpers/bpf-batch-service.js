@@ -2,9 +2,9 @@
 // A business process flow whose edit is written in ONE `$batch` change set, over a fake service — for the tests that drive the REAL vendored SDK and the production az-token HTTP client through a change set the
 // service refuses as a whole (HTTP 200, with the one part that failed). Shared by the test file and by the child process of helpers/token-boundary-child.js, which is why it requires no test runner.
 const assert = require('node:assert');
-const { createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
-const { bpfDef, inspectBpfStages, applyBpfStages } = require('../../host/sdk-build.js');
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { bpfDef, inspectBpfStages, applyBpfStages } = require('#model-apps/scripts/host/sdk-build.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 const { INSTANCE } = require('./fake-genpage-server.js');
 const { TOKEN, NL } = require('./synthetic-token.js');
 

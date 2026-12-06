@@ -6,15 +6,16 @@
 // prose instructions get silently ignored. Rendering deterministically from app-spec.json means the
 // document is (a) complete, (b) always in sync, and (c) regenerable. These tests pin that contract.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
+const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
 
-const CLI = path.join(__dirname, '..', 'write-app-spec-doc.js');
+const CLI = path.join(PLUGIN_ROOT, 'scripts', 'write-app-spec-doc.js');
 
 // A realistic multi-entity, multi-persona, multi-page spec. Kept in one factory so a single test can
 // mutate a copy without perturbing the others. Matches the /app-builder authoring flow's shape.
@@ -299,8 +300,8 @@ test('CLI warnings equal designGaps(spec) — the JSON echo of the callouts in t
   // The orchestrator surfaces warnings in chat rather than making the user open the file, so the
   // JSON `warnings` array MUST match designGaps exactly (order and text). Pinning the equality
   // prevents the two from drifting when a new gap is added to only one side.
-  const { designGaps } = require('../write-app-spec-doc.js');
-  const { migrateAppSpec } = require('../host/app-spec.js');
+  const { designGaps } = require('#model-apps/scripts/write-app-spec-doc.js');
+  const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 
   // A spec that trips all three gaps: no personas, no pages. (`personas` empty implies no jobs.)
   const s = realisticSpec();
@@ -356,7 +357,7 @@ test('main() called in-process reports a refused write as it always did: printed
   fs.mkdirSync(target);
   const link = path.join(dir, 'linked');
   fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
-  const { main } = require('../write-app-spec-doc.js');
+  const { main } = require('#model-apps/scripts/write-app-spec-doc.js');
   const EXITED = new Error('process.exit');
   const saved = { argv: process.argv, exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };
   const exits = [];
@@ -531,7 +532,7 @@ test('command-bar buttons are rendered, including flyout children', () => {
 test('the CLI reports design gaps instead of crashing on a malformed personas block', () => {
   // designGaps() was unguarded while the renderer was guarded, so the CLI wrote the document and
   // THEN exited 1 with a raw stack — the caller saw a crash next to a file that looked fine.
-  const { designGaps } = require('../write-app-spec-doc.js');
+  const { designGaps } = require('#model-apps/scripts/write-app-spec-doc.js');
   for (const spec of [
     {}, null, undefined,
     { personas: {} }, { personas: [null] },
@@ -551,7 +552,7 @@ test('every committed fixture spec renders with its real values, not empty cells
   // (real: {attr,dir}). Each rendered an empty or wrong cell while every hand-written test passed,
   // because the tests used the same wrong names as the code. Rendering the REAL committed fixtures
   // and asserting their REAL values appear is what catches that class of mistake.
-  const fixturesDir = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'app-builder', 'fixtures');
+  const fixturesDir = path.resolve(REPO_ROOT, 'evals', 'model-apps', 'app-builder', 'fixtures');
   const dirs = fs.readdirSync(fixturesDir, { withFileTypes: true }).filter((d) => d.isDirectory());
   assert.ok(dirs.length >= 3, `expected real fixtures, found ${dirs.length}`);
 

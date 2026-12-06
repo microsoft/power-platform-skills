@@ -7,6 +7,7 @@
 // doubles an embedder could supply (helpers/managed-bindings-inspect-guards-child.js); the stock Node stats throw from none of these.
 //
 //   node managed-bindings-inspect-guards.test.js --write <plugin root>   records the fixture from that plugin
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,6 +33,6 @@ if (process.argv[2] === '--write') {
   require('./helpers/own-temp-folder.js');
   test('each lstat double is asked what it was asked, and answered as it was answered, before the cut', () => {
     const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-    assert.deepEqual(answersOf(path.join(__dirname, '..', '..')), recorded);
+    assert.deepEqual(answersOf(path.join(PLUGIN_ROOT)), recorded);
   });
 }

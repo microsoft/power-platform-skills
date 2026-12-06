@@ -7,17 +7,17 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
-const { runManagedFeature } = require('../host/managed-feature-contract.js');
+const { createEngineEntry, openBuildBindingGroups } = require('#model-apps/scripts/host/sdk-build.js');
+const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
 const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
 const { TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { savedQueryLayerSha256 } = require('../../engine/managed/savedquery-published.js');
+const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+const { savedQueryLayerSha256 } = require('#model-apps/engine/managed/savedquery-published.js');
 
 const SPEC = Object.freeze({
   solution: { uniqueName: 'ContosoStable', displayName: 'Contoso Stable', publisherPrefix: 'contoso' },

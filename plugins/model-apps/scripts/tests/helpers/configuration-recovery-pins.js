@@ -22,16 +22,17 @@
 // Normalised per scenario: its temp folder (as made, and as fs.realpathSync.native answers it, raw and JSON-escaped) to <tmp>,
 // separators to '/', CRLF to LF, ids to <g1>, <g2>, ..., hashes to <h1>, ..., times to <time>, a process id to <pid>; a field whose
 // JSON is longer than LONG characters is kept as its hash and length.
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
-const GOLDEN = path.join(PLUGIN, 'scripts', 'tests', 'golden', 'configuration-recovery-pins.json');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const GOLDEN = path.join(TESTS_ROOT, 'scripts', 'tests', 'golden', 'configuration-recovery-pins.json');
 // A unit prepared and never sent, cancelled (unsentState): a golden of its own, so the whole command's stays as it was recorded.
-const UNSENT_GOLDEN = path.join(PLUGIN, 'scripts', 'tests', 'golden', 'configuration-recovery-unsent.json');
+const UNSENT_GOLDEN = path.join(TESTS_ROOT, 'scripts', 'tests', 'golden', 'configuration-recovery-unsent.json');
 const SCRIPT = path.join(PLUGIN, 'scripts', 'configuration-recovery.js');
 const DISPATCHER = path.join(PLUGIN, 'scripts', 'modelapps.js');
 const PRELOAD = path.join(__dirname, 'configuration-recovery-pin-preload.js');
@@ -363,10 +364,10 @@ function rawTexts(records) {
 // receipt such a build leaves when it stops between recording the unit and sending its first request; read against that build's org.
 const UNSENT_API = 'contoso_Unsent';
 async function unsentState(tmpRoot, secrets = null) {
-  const A = require('../../host/configuration-artifacts.js');
-  const P = require('../../host/configuration-create-plan.js');
-  const S = require('../../host/configuration-create-state.js');
-  const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+  const A = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const P = require('#model-apps/scripts/host/configuration-create-plan.js');
+  const S = require('#model-apps/scripts/host/configuration-create-state.js');
+  const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
   const state = await faultedState(tmpRoot, 'lost', 2, secrets);
   const spec = { ...state.spec, customApis: [...state.spec.customApis, { ...state.spec.customApis[0], uniqueName: UNSENT_API }] };
   const appDir = path.join(state.caseDir, 'unsent');

@@ -1,12 +1,13 @@
 'use strict'; // @test area=genpage layer=entry kind=behaviour
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { validatePageOutput, stampPageTarget } = require('../genpage-worker-output.js');
+const { validatePageOutput, stampPageTarget } = require('#model-apps/scripts/genpage-worker-output.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 function write(code) {
@@ -78,7 +79,7 @@ test('validatePageOutput accepts a complete TSX module', () => {
 // no default export, and the page was sent to the inline rewrite. The CLI is what the skill runs.
 test('the CLI accepts a page whose default export is a generic arrow, and still refuses one cut off before its body', () => {
   const { spawnSync } = require('node:child_process');
-  const script = path.join(__dirname, '..', 'genpage-worker-output.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'genpage-worker-output.js');
   const run = (code) => spawnSync(process.execPath, [script, '--file', write(code)], { encoding: 'utf8' });
   for (const code of [
     'type Props<T> = { items: T[] };\nexport default <T,>(props: Props<T>) => {\n  return <div>{props.items.length}</div>;\n};\n',
@@ -105,7 +106,7 @@ test('the CLI accepts a page whose default export is a generic arrow, and still 
 // the inline fallback. A missing or empty file is output that failed, never a pass.
 test('the CLI accepts with exit 0 and sends a failed page to the fallback with exit 3', () => {
   const { spawnSync } = require('node:child_process');
-  const script = path.join(__dirname, '..', 'genpage-worker-output.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'genpage-worker-output.js');
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
   const good = run('--file', write('export default function GeneratedComponent() {\n  return <div>ok</div>;\n}\n'));
   assert.equal(good.status, 0, good.stdout);
@@ -232,7 +233,7 @@ test('a dispatch stamp that cannot be trusted fails closed, and a linked stamp p
   assert.equal(fs.readFileSync(elsewhere, 'utf8'), '{}', 'and the check leaves the other name alone');
   fs.rmSync(sidecar);
   const { spawnSync } = require('node:child_process');
-  const cli = spawnSync(process.execPath, [path.join(__dirname, '..', 'genpage-worker-output.js'), '--stamp', '--file', page], { encoding: 'utf8' });
+  const cli = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'genpage-worker-output.js'), '--stamp', '--file', page], { encoding: 'utf8' });
   assert.equal(cli.status, 0, cli.stdout);
   assert.deepEqual(JSON.parse(cli.stdout), { ok: true, action: 'stamp', filePath: page, existed: true });
 });
@@ -301,7 +302,7 @@ test('elided code is rejected, but the same words as UI copy are not', () => {
 // Corpus: every committed sample and captured page is a complete page, so the gate must accept each
 // one — six of them carry "Loading…"-style copy, and an earlier draft of this gate refused all six.
 test('every committed sample and fixture page passes the worker-output gate', (t) => {
-  const repoRoot = path.join(__dirname, '..', '..', '..', '..');
+  const repoRoot = path.join(REPO_ROOT);
   const { spawnSync } = require('node:child_process');
   const ls = spawnSync('git', ['ls-files', '--', 'plugins/model-apps/samples/*.tsx', 'evals/model-apps/genpage/fixtures/*.tsx', 'evals/model-apps/genpage/fixtures/**/*.tsx'],
     { cwd: repoRoot, encoding: 'utf8' });

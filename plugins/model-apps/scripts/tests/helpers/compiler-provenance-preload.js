@@ -3,12 +3,13 @@
 // (scripts/vendor/typescript/PROVENANCE.json) is unavailable as PROVENANCE_FAULT says, as on an install that lost, denied or
 // half-wrote that one file: `missing` (ENOENT), `denied` (EACCES), `invalid-json` (not JSON), `no-minified` (JSON without the
 // `minified` hashes the loader checks the compiler's bytes against). Every other file reads as it does.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
 // MANIFEST_ROOT: another plugin folder whose provenance to change instead of this one's (a command line exported from another commit
 // reads its own, record-download-oracle.js --scripts).
-const ROOT = process.env.MANIFEST_ROOT ? path.resolve(process.env.MANIFEST_ROOT) : path.resolve(__dirname, '..', '..', '..');
+const ROOT = process.env.MANIFEST_ROOT ? path.resolve(process.env.MANIFEST_ROOT) : path.resolve(PLUGIN_ROOT);
 const PROVENANCE = path.join(ROOT, 'scripts', 'vendor', 'typescript', 'PROVENANCE.json').toLowerCase();
 const FAULT = process.env.PROVENANCE_FAULT;
 const readFileSync = fs.readFileSync;

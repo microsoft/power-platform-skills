@@ -4,7 +4,7 @@
 // `rows` sets the size: 30,000 rows make a text of about 3.5 MB, far more than a pipe holds at once (64 KiB on Linux); 2 rows make one a pipe takes at once. The texts are built by the functions exported here, so the test
 // computes the bytes it expects from the same parameters. Only the plugin's own code prints: `emitResult` and, for `fatal`, the output guard's printer of an error that ends the process (host/output-redaction.js). It
 // requires no test runner: a test runner prints its own report on stdout when the process ends.
-const { emitResult, getAuthToken } = require('../../host/dataverse-auth.js');
+const { emitResult, getAuthToken } = require('#model-apps/scripts/host/dataverse-auth.js');
 const { TOKEN } = require('./synthetic-token.js');
 
 const NOTE = 'The platform answered with a diagnostic that says nothing about credentials.';

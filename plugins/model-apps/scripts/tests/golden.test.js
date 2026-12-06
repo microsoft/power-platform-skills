@@ -2,10 +2,11 @@
 // Golden snapshot regression tests: lock today's correct deterministic output so future changes
 // can't silently drift it. Regenerate intentionally with `UPDATE_GOLDENS=1 node --test …golden.test.js`
 // (review the diff before committing the updated golden).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { planFor, PHASES, appDef } = require('../host/sdk-build.js');
+const { planFor, PHASES, appDef } = require('#model-apps/scripts/host/sdk-build.js');
 const { assertGolden } = require('./helpers/golden.js');
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
 // `spec.app.icon` or generates an SVG web resource, and `appDef` passes its id as
@@ -21,7 +22,7 @@ const { assertGolden } = require('./helpers/golden.js');
 // silent fallback. A synthetic id is right here — the mock transport never dereferences it.
 const APP_ICON_ID = '11111111-2222-3333-4444-555555555555';
 
-const sample = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', `app-spec.${n}.json`), 'utf8'));
+const sample = (n) => JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', `app-spec.${n}.json`), 'utf8'));
 
 for (const name of ['project-tracker', 'support-desk']) {
   test(`build-plan golden: ${name}`, () => {
@@ -33,7 +34,7 @@ for (const name of ['project-tracker', 'support-desk']) {
 }
 
 test('sitemap-XML golden: area + subarea icons', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
   const os = require('node:os');
   const spec = {
     solution: { uniqueName: 'GoldA', publisherPrefix: 'new' },

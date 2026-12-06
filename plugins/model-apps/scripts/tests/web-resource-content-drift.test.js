@@ -13,10 +13,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor } = require('../verify-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 
 const dirs = [];

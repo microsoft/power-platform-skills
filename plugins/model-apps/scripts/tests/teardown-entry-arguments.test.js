@@ -7,6 +7,7 @@
 // --spec and a positional spec are given, --spec is the one read: the last rows name specs that do not exist, so the file the error
 // names shows which was read.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const ENTRY = path.resolve(__dirname, '..', 'teardown-model-app.js');
+const ENTRY = path.resolve(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js');
 const USAGE =
   'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n' +
   '  Note: --workspace names the build\'s workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.';

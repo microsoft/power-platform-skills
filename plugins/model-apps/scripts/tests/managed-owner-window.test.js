@@ -7,15 +7,15 @@
 // Over a real write root on the memory host, the real binding store and the real publication barrier.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createBuildDispatch, DISPATCH_CODES: C } = require('../../engine/gates/build-dispatch.js');
-const { createWriteRoot } = require('../../engine/gates/write-root.js');
+const { createBuildDispatch, DISPATCH_CODES: C } = require('#model-apps/engine/gates/build-dispatch.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext, CODES } = require('../host/managed-bindings.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { openManagedContext, CODES } = require('#model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature, createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

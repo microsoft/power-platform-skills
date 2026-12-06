@@ -10,9 +10,9 @@ const {
   guardAppThemeReads, markThemeReadGuarded, isThemeReadGuarded, assertThemeReadGuard, withThemeReadScope, ambientThemeReads, isReadIncomplete,
   assertThemeIdentityConstraint, readThemeSettingIdentity, READ_INCOMPLETE, IDENTITY_UNPROVEN, MAX_PAGES, KEY_ATTRIBUTES,
   themeReadFacets,
-} = require('../host/app-theme-reads.js');
-const { scopedClient } = require('../../engine/context/request-scope.js');
-const { runScoped } = require('../../engine/context/run-scope-gates.js');
+} = require('#model-apps/scripts/host/app-theme-reads.js');
+const { scopedClient } = require('#model-apps/engine/context/request-scope.js');
+const { runScoped } = require('#model-apps/engine/context/run-scope-gates.js');
 
 const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const APP = '11111111-1111-4111-8111-111111111111';
@@ -356,7 +356,7 @@ test('readThemeSettingIdentity observes where the app\'s theme row is now, or re
 // done through ONE base, so they stay with it across leases, retries and the inline verify; the setting row key is a fact about
 // the environment, so the bases answered with the SAME client object (the root's one Dataverse session) share it, and bases
 // answered with different objects (each SDK's own `.dataverse`, which differ even over one HTTP client) share nothing.
-const { themeRunsOver, THEME_BASES } = require('../host/app-theme-reads.js');
+const { themeRunsOver, THEME_BASES } = require('#model-apps/scripts/host/app-theme-reads.js');
 const themePort = () => Object.freeze({ guarded: () => true, open: (sdk, _descriptor, work) => work({}, sdk) });
 
 test('per-base theme runs: two bases answered with the same client object share the key proof and nothing else; different objects share nothing', () => {
@@ -426,7 +426,7 @@ test('per-base theme runs: a base name that is not the root\'s, or a port that i
 test('bare V8: the engine policy over a handed url port answers as the command line\'s guard on Node', async () => {
   const path = require('node:path');
   const { loadLibBare, PLUGIN } = require('./helpers/bare-lib.js');
-  const { createNodeUrl } = require('../host/node/url.js');
+  const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
   const bare = loadLibBare(path.join(PLUGIN, 'engine', 'features', 'app', 'app-theme-reads.js'), [], {}).exports;
   const link = (n) => `${ROOT}/appsettings?$skiptoken=${n}`;
   const row = (id) => ({ appsettingid: id, value: 'v', _settingdefinitionid_value: THEME_DEF });
@@ -454,7 +454,7 @@ test('bare V8: the engine policy over a handed url port answers as the command l
   };
   const url = createNodeUrl();
   for (const scene of SCENES) {
-    const onNode = await run(require('../host/app-theme-reads.js'), guardAppThemeReads, scene);
+    const onNode = await run(require('#model-apps/scripts/host/app-theme-reads.js'), guardAppThemeReads, scene);
     assert.deepEqual(await run(bare, bare.guardThemeReadsOver({ url }), scene), onNode, scene[0]);
   }
   assert.equal(bare.guardThemeReadsOver({ url }).length, guardAppThemeReads.length);
@@ -473,7 +473,7 @@ test('bare V8: the engine policy over a handed url port answers as the command l
   const counted = { get url() { reads.push('url'); return { get parse() { reads.push('parse'); return url.parse; } }; } };
   const once = bare.guardThemeReadsOver(counted);
   assert.deepEqual(reads, ['url', 'parse']);
-  for (const scene of SCENES) assert.deepEqual(await run(bare, once, scene), await run(require('../host/app-theme-reads.js'), guardAppThemeReads, scene), scene[0]);
+  for (const scene of SCENES) assert.deepEqual(await run(bare, once, scene), await run(require('#model-apps/scripts/host/app-theme-reads.js'), guardAppThemeReads, scene), scene[0]);
   assert.deepEqual(reads, ['url', 'parse'], 'the guard reads the port set only when it is made');
 });
 
@@ -541,7 +541,7 @@ function probedClient(touched, name) {
 }
 
 test('ambientThemeRunFor: the SDK\'s client is a key only — no member of it is read or called on any path through the key proof', () => {
-  const { ambientThemeRunFor } = require('../host/app-theme-reads.js');
+  const { ambientThemeRunFor } = require('#model-apps/scripts/host/app-theme-reads.js');
   const touched = [];
   const one = probedClient(touched, 'one');
   const other = probedClient(touched, 'other');
@@ -568,9 +568,9 @@ test('ambientThemeRunFor: the SDK\'s client is a key only — no member of it is
 });
 
 test('ambientThemeRunFor over the real SDK: two SDKs made over one HTTP client have two clients and share no key proof', () => {
-  const { ambientThemeRunFor } = require('../host/app-theme-reads.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-  const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
+  const { ambientThemeRunFor } = require('#model-apps/scripts/host/app-theme-reads.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { disposeSdk } = require('#model-apps/engine/transport/sdk-lifetime.js');
   const httpClient = { get: async () => { throw new Error('no request expected'); } };
   const make = () => createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('theme-key-')), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });
   const first = make();

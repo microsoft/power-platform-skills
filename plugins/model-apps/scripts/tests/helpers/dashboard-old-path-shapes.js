@@ -3,6 +3,7 @@
 // whether it is constructible and whether it is an async function by the native predicate (util.types.isAsyncFunction: a function bound
 // from an async one keeps the AsyncFunction tag a constructor-name check reads, yet is no async function). The test compares this against
 // the record; `node helpers/dashboard-old-path-shapes.js --write <file>` records it, run in a checkout of the code before the move.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { types } = require('node:util');
@@ -15,7 +16,7 @@ const shapeOf = (value) => (typeof value === 'function'
   ? ['function', value.length, value.name, constructible(value), types.isAsyncFunction(value)]
   : [typeof value]);
 
-function shapes(root = path.join(__dirname, '..', '..', '..'), place = (file) => file) {
+function shapes(root = path.join(PLUGIN_ROOT), place = (file) => file) {
   const out = {};
   for (const file of PATHS) {
     const mod = require(path.join(root, place(file)));

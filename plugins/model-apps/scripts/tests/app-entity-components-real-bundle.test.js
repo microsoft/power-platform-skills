@@ -13,14 +13,15 @@
 //
 // Every guarantee below is one the ENGINE depends on but no mock-based test can see, because the
 // mocks in sdk-build.test.js stub `pushArtifact` wholesale. These drive the real vendored bundle.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const { appDef } = require('../host/sdk-build.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
 // `spec.app.icon` or generates an SVG web resource, and `appDef` passes its id as
 // `iconWebResourceId`. These tests drive the SDK directly, so they must supply one too or they are

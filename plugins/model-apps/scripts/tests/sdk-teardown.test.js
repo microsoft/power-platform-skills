@@ -2,14 +2,15 @@
 // Teardown engine coverage: the pure plan (order + omissions), dry-run purity, and the
 // resolve→delete execution against a stateful mock SDK — happy path, not-found skips, the
 // table not-found tolerance, appaction cascade 404s, and best-effort continue-on-error.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
-const { planTeardown, runTeardown: engineTeardown, deleteStep, odataStr, KIND_HANDLERS } = require(path.join(__dirname, '..', 'host', 'sdk-teardown.js'));
+const { planTeardown, runTeardown: engineTeardown, deleteStep, odataStr, KIND_HANDLERS } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-teardown.js'));
 const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
-const { appUniqueName } = require(path.join(__dirname, '..', 'host', 'sdk-build.js'));
-const { SDK_ROLE_MARKER } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { appUniqueName } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-build.js'));
+const { SDK_ROLE_MARKER } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
 const pageWorkspaces = [];
 function pageWorkspace() {
@@ -19,7 +20,7 @@ function pageWorkspace() {
 }
 test.after(() => { for (const dir of pageWorkspaces) fs.rmSync(dir, { recursive: true, force: true }); });
 
-const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+const desk = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
 // A spec exercising every teardown kind (app, dashboards, commands, web resources, tables, solution).
 function fullSpec() {
@@ -2340,7 +2341,7 @@ test('planTeardown omits ai-summaries steps when the spec has no `ai` block at a
 // over the identical set, which is the property that was violated, and a one-off existence check
 // would not catch the next divergence (`default: 'off'` plus a per-table opt-in, say).
 test('teardown plans a row-summary removal for a spec with ai.appFeatures and NO summaries block', () => {
-  const { selectSummaryTables } = require(path.join(__dirname, '..', '..', 'engine', 'contract', 'ai-candidates.js'));
+  const { selectSummaryTables } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'ai-candidates.js'));
   const spec = {
     solution: { uniqueName: 'AiTest', publisherPrefix: 'new' },
     app: { name: 'AiApp' },
@@ -3082,7 +3083,7 @@ test('the teardown filter does NOT depend on businessRuleFilter\'s spelling', as
   // what changed, and a naive source scan matched that prose — a test that fails on its own
   // documentation is worse than no test.
   // The runner is its Node host module and the pure half the host module hands the Node ports (engine/teardown/apply.js): both are read.
-  const raw = [['scripts', 'host', 'sdk-teardown.js'], ['engine', 'teardown', 'apply.js']].map((file) => fs.readFileSync(path.join(__dirname, '..', '..', ...file), 'utf8')).join('\n');
+  const raw = [['scripts', 'host', 'sdk-teardown.js'], ['engine', 'teardown', 'apply.js']].map((file) => fs.readFileSync(path.join(PLUGIN_ROOT, ...file), 'utf8')).join('\n');
   const code = raw
     .split(/\r?\n/)
     // No `$` anchor: this file is CRLF, and in JS `.` does not match `\r`, so `.*$` never reached the
@@ -3361,7 +3362,7 @@ async function runMainFormTeardown(sdk, spec = mainFormSpec()) {
   const events = [];
   const counts = { ok: 0, skip: 0, error: 0 };
   const lines = [];
-  const logEmit = require(path.join(__dirname, '..', 'teardown-model-app.js')).cliEmit((line) => lines.push(line), { apply: true, counts });
+  const logEmit = require(path.join(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js')).cliEmit((line) => lines.push(line), { apply: true, counts });
   const res = await runTeardown(spec, { apply: true }, { sdk, emit: (e) => { events.push(e); logEmit(e); } });
   return { res, events, counts, lines };
 }
@@ -3491,7 +3492,7 @@ test('a table with several Main forms is unchanged: every form is deleted explic
 // meaning is unknown, so the run neither stops nor tells the maker to re-run (a re-run is refused the same way, for ever). It is
 // settled by the table's delete exactly as today: the same result, the same lines, the same deletes — after one fetch.
 test('on a guarded SDK the refusal of a table\'s only Main form settles with its table as today\'s does: one run, the same lines, no stop', async () => {
-  const { markGuardedDeletes } = require(path.join(__dirname, '..', '..', 'engine', 'transport', 'push-result.js'));
+  const { markGuardedDeletes } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'push-result.js'));
   const guardedWorld = (opts) => {
     const sdk = mainFormWorld(opts);
     sdk.fetchArtifact = async (type, id) => { sdk.calls.push({ method: 'fetchArtifact', type, id }); return {}; };

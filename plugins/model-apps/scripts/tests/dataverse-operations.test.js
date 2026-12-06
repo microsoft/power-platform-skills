@@ -8,8 +8,8 @@
 // descriptor is refused, never repaired; and a refusal names a fixed code and a fixed sentence, never the text it was given.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const ops = require('../../engine/contract/dataverse-operations.js');
-const { statableBindings } = require('../host/page-bindings.js');
+const ops = require('#model-apps/engine/contract/dataverse-operations.js');
+const { statableBindings } = require('#model-apps/scripts/host/page-bindings.js');
 
 const WHO_AM_I = {
   name: 'WhoAmI',

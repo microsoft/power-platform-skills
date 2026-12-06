@@ -31,10 +31,10 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { appDef, applyAppHeader, applyAppHeaderText, applyAppAiDescription, pushAppHeader, runSdkBuild } = require('../host/sdk-build.js');
-const { requireSuccessfulPush } = require('../host/entity-provision.js');
-const { SdkError } = require('../host/maker-sdk.js');
-const { isTransientHalt } = require('../build-model-app.js');
+const { appDef, applyAppHeader, applyAppHeaderText, applyAppAiDescription, pushAppHeader, runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { requireSuccessfulPush } = require('#model-apps/scripts/host/entity-provision.js');
+const { SdkError } = require('#model-apps/scripts/host/maker-sdk.js');
+const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 const NOT_PLAIN = 'APP_HEADER_NOT_PLAIN_TEXT';
@@ -58,7 +58,7 @@ test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, for
 // The SDK is made through host/maker-sdk.js, as every script makes its SDK: the client it is handed is the one the plugin's scripts get, with the
 // header guard of engine/transport/app-header-writes.js. `state.fault` fails the SDK's own comparison read of the header (failComparisonRead).
 async function freshSdk({ name = 'Probe', description = 'Tickets', headerStatus = 204, existingIcon = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-header-text-'));
   tempDirs.push(dir);
   const writes = [];

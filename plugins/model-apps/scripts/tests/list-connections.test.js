@@ -1,4 +1,5 @@
 'use strict'; // @test area=cli layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -6,13 +7,13 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
 
-const scriptPath = path.join(__dirname, '..', 'list-connections.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'list-connections.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 
 test('reads connection references (ready-to-bind first)', () => {
   assert.match(scriptSrc, /connectionreferences\?\$select=connectionreferencelogicalname,connectorid,connectionid/);
   // The ordering moved with the rows into the engine read operation connection.list (engine/features/app/connection-list.js).
-  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'connection-list.js'), 'utf8'), /readyToBind/);
+  assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'connection-list.js'), 'utf8'), /readyToBind/);
 });
 
 test('invokes pac connection list', () => {
@@ -696,7 +697,7 @@ function driveDiscovery({ pac, refs, refsError }) {
   const queries = [];
   const emitted = [];
   const sdkAsked = [];
-  const real = require('../host/dataverse-auth.js');
+  const real = require('#model-apps/scripts/host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv: [ENV_URL],
     requires: {

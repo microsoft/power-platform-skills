@@ -19,13 +19,14 @@
 // (decided by the token before the slash, the usual heuristic) and bracket depth. It does not parse JavaScript
 // and does not need to: every rule here is about a token and its neighbours.
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isBuiltin } = require('node:module');
 const { writeGenerated } = require('./write-generated.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
-const BASELINE_DIR = path.join(PLUGIN_ROOT, 'scripts', 'tests', 'architecture-baselines');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
+const BASELINE_DIR = path.join(TESTS_ROOT, 'scripts', 'tests', 'architecture-baselines');
 const LOWER_COMMAND = 'node scripts/tests/helpers/architecture.js --lower';
 
 // A module whose transitive requires reach one of these can touch the machine it runs on (files, processes,

@@ -7,13 +7,14 @@
 // The vendored compiler is TypeScript's `lib/typescript.js` alone, without its `lib.*.d.ts` files, so the check runs with
 // `noLib` and the few global types the consumer needs (MINIMAL_LIB). The port modules are plain JavaScript read with `allowJs`:
 // only the consumer is checked, the modules supply their JSDoc types.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../../scripts/host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 
-const PORTS = path.join(__dirname, '..', 'ports');
+const PORTS = path.join(PLUGIN_ROOT, 'engine', 'ports');
 const CONSUMER = path.join(PORTS, '__consumer__.ts');
 const LIB = path.join(PORTS, '__lib__.d.ts');
 

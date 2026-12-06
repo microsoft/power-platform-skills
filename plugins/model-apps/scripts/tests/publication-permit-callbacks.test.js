@@ -6,8 +6,8 @@
 // cases to the corrected behaviour, every other one to exactly what the barrier did before the callback order changed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { withRequestScope } = require('../../engine/context/request-scope.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
 const { SCENARIOS } = require('./helpers/permit-callback-scenarios.js');
 
 // The scenarios publish inside `withSendPermit(args, fn)` through their world's one client. The barrier carries no permit beside

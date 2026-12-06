@@ -5,14 +5,15 @@
 // identity where the module is loaded with the facade, else forwarded at each call); and making and taking the Node set loads none of
 // the modules a default build must not load. Apart from writer-ports.test.js because its conformance loads those very modules here.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { takeWriterPorts } = require('../../engine/ports/writer.js');
-const { takeStoreMembers } = require('../../engine/ports/managed-bindings-store.js');
+const { takeWriterPorts } = require('#model-apps/engine/ports/writer.js');
+const { takeStoreMembers } = require('#model-apps/engine/ports/managed-bindings-store.js');
 const { PAGE_VIEWS_CASES } = require('./helpers/page-views-contract.js');
 const { SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { registerMakerSdkConformance } = require('../../engine/tests/port-conformance/maker-sdk.js');
@@ -21,16 +22,16 @@ const { registerManagedBindingsConformance } = require('../../engine/tests/port-
 const { registerRefusedViewCreatesConformance, recordOf: refusalOf } = require('../../engine/tests/port-conformance/refused-view-creates.js');
 const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts } = require('../host/sdk-build.js');
+const { nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
 // A write masks only the tokens this process obtained (host/output-redaction.js redactFileData), so the conformance names one.
-const { noteToken } = require('../host/output-redaction.js');
+const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
 
 const fakeSdk = () => Object.freeze({ createMakerSdk: () => ({}), createNodeWorkspaceStorage: () => ({}), SdkError: class SdkError extends Error {} });
 let missingAt = 0;
 const neverMade = (root) => path.join(root, `never-made-${++missingAt}`);
 
 // pageViews: the page views contract (helpers/page-views-contract.js), the memory set over the vendored compiler.
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 for (const [name, views] of [['node', () => nodeWriterPorts().pageViews], ['memory', () => createMemoryWriterPorts({ ts: loadVendoredTypeScript() }).ports.pageViews]]) {
   for (const c of PAGE_VIEWS_CASES) test(`${name} writer ports: pageViews: ${c.name}`, () => c.run({ views }));
 }
@@ -98,8 +99,8 @@ registerWriterFilesConformance('memory writer ports', async () => {
 
 registerManagedBindingsConformance('node writer ports', async () => {
   const root = makeTempDir('writer-bindings');
-  const { storeFileName } = require('../host/managed-bindings.js');
-  const { environmentFingerprint } = require('../host/page-ownership-records.js');
+  const { storeFileName } = require('#model-apps/scripts/host/managed-bindings.js');
+  const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
   const fileOf = (s) => path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName));
   let n = 0;
   return {
@@ -162,8 +163,8 @@ registerRefusedViewCreatesConformance('memory writer ports', async () => {
 });
 
 test('the Node pageViews are the library binding\'s own functions, and the binding store of record\'s file store is the Node one, in every composition', () => {
-  const views = require('../host/typescript-views.js');
-  const { managedBindingsStore } = require('../host/node/managed-bindings-store.js');
+  const views = require('#model-apps/scripts/host/typescript-views.js');
+  const { managedBindingsStore } = require('#model-apps/scripts/host/node/managed-bindings-store.js');
   for (const ports of [nodeWriterPorts(), nodeWriterPorts()]) {
     assert.equal(ports.pageViews.guessedPageViews, views.guessedPageViews);
     assert.equal(ports.stores.managedBindings, managedBindingsStore);
@@ -172,15 +173,15 @@ test('the Node pageViews are the library binding\'s own functions, and the bindi
 
 test('the Node makerSdk, scratch, view continuation records and refused view create companions forward to their modules at each call', (t) => {
   const { stores, makerSdk, scratch } = nodeWriterPorts();
-  assert.equal(makerSdk.load(), require('../host/maker-sdk.js'));
+  assert.equal(makerSdk.load(), require('#model-apps/scripts/host/maker-sdk.js'));
 
-  const scratchKey = require('../host/node/ports/scratch.js');
+  const scratchKey = require('#model-apps/scripts/host/node/ports/scratch.js');
   const seen = [];
   t.mock.method(scratchKey, 'scratchPort', () => ({ make: (prefix) => { seen.push(['make', prefix]); return '/made'; }, remove: (dir) => { seen.push(['remove', dir]); } }));
   assert.equal(scratch.make('writer-'), '/made');
   assert.equal(scratch.remove('/made'), undefined);
 
-  const continuations = require('../host/ordinary-view-continuation.js');
+  const continuations = require('#model-apps/scripts/host/ordinary-view-continuation.js');
   for (const name of ['readRecord', 'amendRecord', 'holdsDraftFile']) t.mock.method(continuations, name, (...args) => { seen.push([name, ...args]); return name; });
   const change = () => null;
   assert.equal(stores.viewContinuations.readRecord('/ws', 'f.json'), 'readRecord');
@@ -188,7 +189,7 @@ test('the Node makerSdk, scratch, view continuation records and refused view cre
   assert.equal(stores.viewContinuations.holdsDraftFile('/ws', 'id'), 'holdsDraftFile');
   assert.deepEqual(seen, [['make', 'writer-'], ['remove', '/made'], ['readRecord', '/ws', 'f.json'], ['amendRecord', '/ws', 'f.json', change], ['holdsDraftFile', '/ws', 'id']]);
 
-  const refusals = require('../host/stable-view-refusal.js');
+  const refusals = require('#model-apps/scripts/host/stable-view-refusal.js');
   const at = { root: '/ws', name: 'f.json' };
   seen.length = 0;
   for (const name of ['placeOf', 'readAt', 'underLease', 'fileOf']) t.mock.method(refusals, name, (...args) => { seen.push([name, ...args]); return name; });
@@ -199,7 +200,7 @@ test('the Node makerSdk, scratch, view continuation records and refused view cre
 // What a process has loaded of the plugin after each step (a child process of its own: this file's conformance loads these modules).
 function loadedAfter(steps) {
   const { spawnSync } = require('node:child_process');
-  const plugin = path.resolve(__dirname, '..', '..');
+  const plugin = path.resolve(PLUGIN_ROOT);
   const script = `
     const path = require('node:path');
     const plugin = ${JSON.stringify(plugin)};

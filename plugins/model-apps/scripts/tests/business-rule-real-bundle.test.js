@@ -32,13 +32,14 @@
 //     which reads exactly like "the actions are absent" if the status is not checked.
 //   * The three actions are BOUND to `workflow`. Probing them as UNBOUND posts returns 404 and
 //     proves nothing about whether they exist.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const dirs = [];
 
 async function sdkWithCapture() {

@@ -1,10 +1,11 @@
 'use strict'; // @test area=architecture layer=unit kind=guard
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8');
 
 test('app-builder and genpage both define unattended authoring behavior', () => {
@@ -84,7 +85,7 @@ test('the genpage unattended markers satisfy the evaluator patterns they are pin
 // documented approval line must still satisfy it. Counterpart: evals/model-apps/genpage/lib/assertions-layer-1.js
 // (PLAN_APPROVAL_RECORD, read by the EnterPlanMode workflow assertion).
 test('the documented semantic default record never stands in for the plan-approval record', () => {
-  const { WORKFLOW_ASSERTIONS } = require(path.join(PLUGIN, '..', '..', 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js'));
+  const { WORKFLOW_ASSERTIONS } = require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js'));
   const check = WORKFLOW_ASSERTIONS.get('Phase 1 (Planner): The plan is presented via EnterPlanMode and user approval is requested');
   const skill = read('skills', 'genpage', 'SKILL.md');
   const template = /`(Unattended default: <assumption id> \/ <question id> → <answer> \(<reason>\))`/.exec(skill);

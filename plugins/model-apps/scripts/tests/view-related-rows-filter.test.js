@@ -9,16 +9,17 @@
 //   - a download carries no view at all — `views[]` is emitted empty and each deployed view is only named in the report of
 //     what the spec leaves out — so a filter the typed tree cannot show is never half-emitted.
 // If a later bundle fills the typed tree, or a later download reads a view's query, these are the tests to look at again.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
+const { readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedWarning } = require('#model-apps/scripts/download-model-app.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
 const { currentReadSdk, APP, CURRENT } = require('./helpers/app-membership-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const VIEW_ID = '00000000-0000-4000-8000-0000000000bb';
 const VIEW_NAME = 'Accounts with a reachable contact';
 

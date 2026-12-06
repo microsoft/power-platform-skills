@@ -6,8 +6,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createNodeStaging } = require('../host/node/staging.js');
-const { baselinePath } = require('../host/deployed-baseline.js');
+const { createNodeStaging } = require('#model-apps/scripts/host/node/staging.js');
+const { baselinePath } = require('#model-apps/scripts/host/deployed-baseline.js');
 const { registerStagingConformance } = require('../../engine/tests/port-conformance/staging.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -85,7 +85,7 @@ async function nodeFixture({ limits } = {}) {
     fs: fault.fs,
     writeBaseline: (...args) => {
       if (fault.armedAt() === 'baseline') { fault.arm(null); throw ioError('EIO'); }
-      return require('../host/deployed-baseline.js').writeBaseline(...args);
+      return require('#model-apps/scripts/host/deployed-baseline.js').writeBaseline(...args);
     },
   });
   return {
@@ -345,7 +345,7 @@ test('node staging: a second download into the same folder cannot publish while 
 });
 
 test('node staging: a publication lock left by a download proven gone does not block the next one', async () => {
-  const { ownerStamp } = require('../host/process-owner.js');
+  const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
   const owner = { probe: () => 'gone' };
   const { outDir, host, done } = nodeHost({ leaseDeps: { attempts: 1, owner } });
   try {

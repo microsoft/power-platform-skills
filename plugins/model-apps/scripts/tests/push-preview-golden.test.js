@@ -28,7 +28,7 @@ const vectorText = (v) => `${[
 // before the module is loaded (it may take it at load), and fs.rmSync is replaced for the case's own folder only.
 function nodeObserver() {
   const observe = { trace: [] };
-  const temp = require('../host/temp-workspace.js');
+  const temp = require('#model-apps/scripts/host/temp-workspace.js');
   let n = 0;
   temp.makeTempWorkspace = (prefix) => {
     n += 1;
@@ -48,7 +48,7 @@ function nodeObserver() {
 
 test('the push preview findings, projections, SDK calls and throwaway folder match the golden (Node)', async () => {
   const observe = nodeObserver();
-  assertGolden(NAME, vectorText(await pushPreviewVectors(require('../host/push-preview.js'), pushPreviewCases(), observe)));
+  assertGolden(NAME, vectorText(await pushPreviewVectors(require('#model-apps/scripts/host/push-preview.js'), pushPreviewCases(), observe)));
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
@@ -66,7 +66,7 @@ test('the golden compares the same under a CRLF checkout', () => {
 // globals only), where neither fs, a temp folder nor the SDK bundle is there to be reached for.
 test('the push preview over plain ports matches the golden (Node, the engine module)', async () => {
   const { pushPreviewPortVectors } = require('../../engine/tests/helpers/push-preview-vectors.js');
-  assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('../../engine/build/push-preview.js'), pushPreviewCases())));
+  assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('#model-apps/engine/build/push-preview.js'), pushPreviewCases())));
 });
 
 // Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
@@ -76,7 +76,7 @@ test('the push preview reads each port once, when it is made', async () => {
   let reads;
   const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
   const { pushPreviewPortVectors } = require('../../engine/tests/helpers/push-preview-vectors.js');
-  assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('../../engine/build/push-preview.js'), pushPreviewCases(), wrap)));
+  assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('#model-apps/engine/build/push-preview.js'), pushPreviewCases(), wrap)));
   assert.deepEqual(readAgain(reads), []);
 });
 
@@ -91,7 +91,7 @@ test('the push preview over plain ports matches the golden (bare V8)', async () 
 });
 
 test('a host that hands the push preview too few ports is refused by name, before any folder is made', () => {
-  const { createPushPreview } = require('../../engine/build/push-preview.js');
+  const { createPushPreview } = require('#model-apps/engine/build/push-preview.js');
   const calls = [];
   const scratch = { make: () => { calls.push('scratch.make'); return 'dir'; }, remove: () => { calls.push('scratch.remove'); } };
   const loadMakerSdk = () => { calls.push('loadMakerSdk'); return {}; };
@@ -106,7 +106,7 @@ test('a host that hands the push preview too few ports is refused by name, befor
 // The SDK module is loaded only when a preview is prepared without the test seam, after the items are checked and the folder made, and
 // once per preparation; items that fail the check load nothing and make no folder.
 test('the push preview loads the SDK module only when it prepares without the seam, after the folder is made', async () => {
-  const { createPushPreview } = require('../../engine/build/push-preview.js');
+  const { createPushPreview } = require('#model-apps/engine/build/push-preview.js');
   const calls = [];
   const scratch = { make: (prefix) => { calls.push(`make ${prefix}`); return 'dir'; }, remove: (dir) => { calls.push(`remove ${dir}`); } };
   const loadMakerSdk = () => {

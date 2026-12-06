@@ -10,13 +10,14 @@
 //
 // The SDK's own Jest suite cannot run here (its `canvas` native module is built for the Node-20 ABI),
 // which makes this the only executable check of the shipped bundle's behavior on this path.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 const APP = 'co_supportdesk';
 const APP_ID = '11111111-1111-1111-1111-111111111111';
@@ -277,7 +278,7 @@ test('REAL BUNDLE: a malformed appModuleId is rejected up front', async () => {
 // Pinned against the real bundle for every feature in BOTH directions, so a re-vendor that starts
 // re-mapping explicit values fails here instead of silently writing the wrong state.
 test('REAL BUNDLE: every feature\u2019s encoded On/Off value is written verbatim and proven', async () => {
-  const { AI_APP_SETTING, AI_SETTING_CODEC, encodeAiFlags } = require('../host/ai-app-settings.js');
+  const { AI_APP_SETTING, AI_SETTING_CODEC, encodeAiFlags } = require('#model-apps/scripts/host/ai-app-settings.js');
   const features = Object.keys(AI_APP_SETTING);
   assert.deepStrictEqual(Object.keys(AI_SETTING_CODEC).sort(), [...features].sort(), 'every per-app setting has a codec entry');
   for (const feature of features) {
@@ -315,7 +316,7 @@ test('REAL BUNDLE: an encoded OFF that did not persist is not blamed on an org g
   // The same gap from the other side: the SDK reads any non-zero value as enabling, so an absent
   // override for grid search Off ('1') with its gate off comes back `skipped`, telling an admin to
   // enable the feature. The build re-buckets it before anything reads the result.
-  const { encodeAiFlags, rebucketNonEnablingSkips } = require('../host/ai-app-settings.js');
+  const { encodeAiFlags, rebucketNonEnablingSkips } = require('#model-apps/scripts/host/ai-app-settings.js');
   const encoded = encodeAiFlags({ nlSearch: false });
   const { sdk } = await freshSdk({ gate: '0', effective: '0', overrideRows: [] });
   const r = await sdk.setAppAiFeatures(APP, encoded, FAST);
@@ -369,7 +370,7 @@ test('REAL BUNDLE: a row already in force carries no pendingPublish', async () =
 });
 
 test('REAL BUNDLE: the build files a pendingPublish outcome outside `applied`, and a settled one stays where it is', async () => {
-  const { rebucketPendingPublish } = require('../host/ai-app-settings.js');
+  const { rebucketPendingPublish } = require('#model-apps/scripts/host/ai-app-settings.js');
   const { sdk } = await freshSdk({ gate: '2', effective: '2', overrideRows: [{ value: '2', componentstate: 1 }] });
   const pending = rebucketPendingPublish(await sdk.setAppAiFeatures(APP, { formFill: true }, { ...FAST, appModuleId: APP_ID }));
   assert.deepStrictEqual([pending.applied, pending.pendingPublish], [[], ['formFill']]);
@@ -383,7 +384,7 @@ test('REAL BUNDLE: the build files a pendingPublish outcome outside `applied`, a
 });
 
 test('rebucketPendingPublish moves only the flagged features, once, and tolerates results with no detail', () => {
-  const { rebucketPendingPublish } = require('../host/ai-app-settings.js');
+  const { rebucketPendingPublish } = require('#model-apps/scripts/host/ai-app-settings.js');
   const result = {
     applied: ['formFill', 'nlSearch', 'm365'], skipped: [], notPersisted: [], unverified: [], failed: [],
     outcomes: [

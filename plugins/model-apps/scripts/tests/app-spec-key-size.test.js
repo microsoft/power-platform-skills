@@ -10,8 +10,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { KEY_BYTES_LIMIT, PRIMARY_NAME_MAX_LENGTH, keyBytesAtLeast, keyCannotFitAt, keyHasRoomOnlyAfterLength, maxLengthSent } = require('../host/app-spec.js');
-const { SDK_COLUMN_TYPE } = require('../host/entity-provision.js');
+const { KEY_BYTES_LIMIT, PRIMARY_NAME_MAX_LENGTH, keyBytesAtLeast, keyCannotFitAt, keyHasRoomOnlyAfterLength, maxLengthSent } = require('#model-apps/scripts/host/app-spec.js');
+const { SDK_COLUMN_TYPE } = require('#model-apps/scripts/host/entity-provision.js');
 
 const entity = (primaryAttribute = { schemaName: 'new_Name', maxLength: 120 }, columns = [{ schemaName: 'new_code', type: 'Text' }]) => ({ schemaName: 'new_t', primaryAttribute, columns });
 const key = (columns, extra = {}) => ({ schemaName: 'new_k', columns, ...extra });

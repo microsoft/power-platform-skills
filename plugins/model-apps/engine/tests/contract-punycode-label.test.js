@@ -7,9 +7,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { domainToUnicode } = require('node:url');
-const CORPUS = require('../support/url-facts.corpus.json');
+const CORPUS = require('#model-apps/engine/support/url-facts.corpus.json');
 const { loadBare } = require('./helpers/bare-vm.js');
-const { decodePunycode, aceLabelsDecode } = require('../contract/punycode-label.js');
+const { decodePunycode, aceLabelsDecode } = require('#model-apps/engine/contract/punycode-label.js');
 
 // RFC 3492 section 7.1 sample strings: the encoded form and the code points it decodes to.
 const RFC_SAMPLES = [

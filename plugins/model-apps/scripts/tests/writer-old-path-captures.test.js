@@ -6,6 +6,7 @@
 //
 // Each replacement forwards to the export it replaced, so the build is the same build whichever is called; the probe reads which was.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
@@ -13,7 +14,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 
 // [module, export, the build that calls it]: the guard every apply, the runtime a spec with a solution version, its sweep one without.
 const CAPTURED = [

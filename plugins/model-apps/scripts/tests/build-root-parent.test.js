@@ -8,7 +8,7 @@
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): a set the lease ran
 // through it would be counted.
-const MCT = require('../host/managed-create-transport.js');
+const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
 const realSet = MCT.runWithManagedCreateSet;
 let todayCalls = 0;
 MCT.runWithManagedCreateSet = function runWithManagedCreateSet(...args) {
@@ -20,17 +20,17 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
-const B = require('../host/configuration-create-bindings.js');
-const E = require('../host/configuration-value-entrance.js');
+const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
+const E = require('#model-apps/scripts/host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass } = require('./helpers/protected-config-harness.js');
-const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { leaseParent, isLeaseParent } = require('../../engine/gates/build-operations.js');
-const { createConfigurationInput, familyAnswer, selectLeasePort } = require('../host/build-create-drivers.js');
-const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
-const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { makeBuildBases } = require('../host/build-root-bases.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { leaseParent, isLeaseParent } = require('#model-apps/engine/gates/build-operations.js');
+const { createConfigurationInput, familyAnswer, selectLeasePort } = require('#model-apps/scripts/host/build-create-drivers.js');
+const { createTerminalOpener } = require('#model-apps/engine/build/apply-lease-ports.js');
+const { protectedLeasePort } = require('#model-apps/scripts/host/configuration-protected-sets.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { witness, TERMINAL, failure } = require('./helpers/build-root-witness.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

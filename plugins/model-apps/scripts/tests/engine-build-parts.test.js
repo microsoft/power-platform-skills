@@ -4,6 +4,7 @@
 // sending nothing when it is made; the terminal part is the configuration family's own value POST, removal code and value entrance,
 // and the managed feature runner (host/managed-feature-contract.js) itself;
 // and the production factory refuses a composition that leaves a part out, before anything is sent.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,29 +12,29 @@ const https = require('node:https');
 // Before any part loads: the ambient route's Azure CLI session (host/sdk-http-client.js createAzHttpClient, the client an ambient
 // makeSdk builds its SDKs over) and the ambient socket it sends on (host/dataverse-auth.js makeRequest) are counted, and the socket
 // refuses, so a part that makes a session beside the root's is seen however it imports it and never reaches the network.
-const auth = require('../host/dataverse-auth.js');
+const auth = require('#model-apps/scripts/host/dataverse-auth.js');
 const ambient = { sessions: 0, requests: 0 };
 auth.makeRequest = async () => { ambient.requests += 1; throw new Error('the ambient socket was reached'); };
-const sdkHttp = require('../host/sdk-http-client.js');
+const sdkHttp = require('#model-apps/scripts/host/sdk-http-client.js');
 const AMBIENT_CLIENT = sdkHttp.createAzHttpClient;
 sdkHttp.createAzHttpClient = (...args) => { ambient.sessions += 1; return AMBIENT_CLIENT(...args); };
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createBuildHost } = require('../host/build-root.js');
-const { engineBuildHost } = require('../host/engine-build-host.js');
-const { makeBuildBases } = require('../host/build-root-bases.js');
-const { makers: PRODUCTION_MAKERS } = require('../../engine/build/lease-makers.js');
-const { FAMILIES } = require('../host/build-root-leases.js');
-const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { createBuildHost } = require('#model-apps/scripts/host/build-root.js');
+const { engineBuildHost } = require('#model-apps/scripts/host/engine-build-host.js');
+const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const { makers: PRODUCTION_MAKERS } = require('#model-apps/engine/build/lease-makers.js');
+const { FAMILIES } = require('#model-apps/scripts/host/build-root-leases.js');
+const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const bindings = require('../host/configuration-create-bindings.js');
-const entrance = require('../host/configuration-value-entrance.js');
-const contract = require('../host/managed-feature-contract.js');
-const context = require('../host/managed-create-context.js');
-const protectedModule = require('../host/configuration-protected.js');
-const { checkedRunOf } = require('../host/managed-checked-run.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const bindings = require('#model-apps/scripts/host/configuration-create-bindings.js');
+const entrance = require('#model-apps/scripts/host/configuration-value-entrance.js');
+const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+const context = require('#model-apps/scripts/host/managed-create-context.js');
+const protectedModule = require('#model-apps/scripts/host/configuration-protected.js');
+const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, answer } = require('./helpers/build-root-witness.js');
 
@@ -304,12 +305,12 @@ test('the local draft check answers true only for a pending create whose draft h
 // The private reader of an engine-route activation reclaim (engine/features/process-flows/workflow-reclaim-workspace.js, composed here). Every SDK and storage
 // it makes, and every disposal, is seen through the modules the part calls at each use; every file, socket and process call made
 // while an operation runs is recorded, so a scratch SDK that touched a disk, opened its own transport or ran a process is caught.
-const makerSdk = require('../host/maker-sdk.js');
-const memoryStorage = require('../../engine/support/memory-storage.js');
-const lifetime = require('../../engine/transport/sdk-lifetime.js');
+const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
+const memoryStorage = require('#model-apps/engine/support/memory-storage.js');
+const lifetime = require('#model-apps/engine/transport/sdk-lifetime.js');
 const { createWorkflowWire, ORIGIN: WF_ORIGIN } = require('./helpers/workflow-wire.js');
 const { clientOver } = require('./helpers/managed-wire.js');
-const { compileRuleIntent } = require('../host/rule-settlement.js');
+const { compileRuleIntent } = require('#model-apps/scripts/host/rule-settlement.js');
 
 const WRITE_LIKE = /write|append|mkdir|mkdtemp|rm|unlink|rename|copy|cp$|truncate|symlink|link|utimes|chmod|chown|open/i;
 async function trapped(work) {
@@ -381,7 +382,7 @@ test('each reclaim operation is one fresh SDK over bounded memory storage and th
     assert.ok(!Object.isFrozen(projection) && Object.values(projection).every((v) => typeof v !== 'function'), 'a detached copy, with nothing callable');
     for (const [what, run] of [['the read', missing], ['the preparation', prepared]]) {
       assert.deepEqual(run.seen.filter((s) => !/^fs/.test(s) || WRITE_LIKE.test(s.split(' ')[0].split('.').pop())), [], `${what}: no socket, process or file write`);
-      assert.deepEqual(run.seen.filter((s) => /^fs/.test(s) && !s.includes(require('node:path').join(__dirname, '..', '..'))), [], `${what}: no file outside the plugin's own code is read`);
+      assert.deepEqual(run.seen.filter((s) => /^fs/.test(s) && !s.includes(require('node:path').join(PLUGIN_ROOT))), [], `${what}: no file outside the plugin's own code is read`);
     }
     assert.deepEqual(calls.map((c) => c.split(' ')[0]), calls.map(() => 'get'), 'GETs only');
     assert.ok(missing.out.error && /does not exist|not found|404/i.test(`${missing.out.error.code} ${missing.out.error.message}`), 'a missing row is the SDK\'s own failure, thrown as it is');

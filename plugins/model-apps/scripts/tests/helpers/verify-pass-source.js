@@ -8,10 +8,11 @@
 //   const { registerViews } = require('./view-checks.js');
 // (a require of a module outside engine/verify/ — '../features/…' — is not followed: those modules are not the pass). A file that is
 // missing throws when it is read, so a scan whose target moved fails instead of finding nothing.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VERIFY_DIR = path.join(__dirname, '..', '..', '..', 'engine', 'verify');
+const VERIFY_DIR = path.join(PLUGIN_ROOT, 'engine', 'verify');
 const COORDINATOR = 'verify-spec.js';
 
 function verifyPassFiles() {

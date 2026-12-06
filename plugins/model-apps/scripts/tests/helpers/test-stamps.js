@@ -13,13 +13,14 @@
 // file carries one, so every file belongs to exactly one area and the areas together select the whole suite: an unstamped
 // file runs in the full run but in no --area run, which is how the older files once went unselected.
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pluginTestFiles } = require('../../run-tests.js');
 const { LABELS, TEMPLATE, readStamp } = require('./test-stamp.js');
 const { writeGenerated } = require('./write-generated.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const DOC = path.join(PLUGIN_ROOT, 'docs', 'architecture', 'test-map.md');
 
 // Every test file the suite runs (scripts/run-tests.js's own discovery), as plugin-relative paths with forward slashes.

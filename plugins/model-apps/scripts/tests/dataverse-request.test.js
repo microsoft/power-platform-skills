@@ -1,4 +1,5 @@
 'use strict'; // @test area=hosts layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,8 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const scriptPath = path.join(__dirname, '..', 'dataverse-request.js');
-const authPath = path.join(__dirname, '..', 'host', 'dataverse-auth.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'dataverse-request.js');
+const authPath = path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js');
 const tempDirs = [];
 
 test.after(() => {

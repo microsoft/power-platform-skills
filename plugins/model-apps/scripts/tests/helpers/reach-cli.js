@@ -4,12 +4,13 @@
 // token and back-off of the HTTP client (host/sdk-http-client.js keeps its retries, change sets and scrubber). Everything between
 // — the entry's argument handling, its fences and barriers, the SDK and the engine — is the production code, so a gate the
 // entry wires is the gate this drive meets. No child process is started, so there is none to reap.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
 const { installDouble } = require('./scoped-double.js');
 
-const SCRIPTS = path.join(__dirname, '..', '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const realHttp = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
 const TOKEN = 'fake-token-0123456789abcdef';

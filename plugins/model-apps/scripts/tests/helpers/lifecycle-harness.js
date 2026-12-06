@@ -7,22 +7,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
-const { createPublicationBarrier } = require('../../host/publication-barrier.js');
-const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
 const { buildModelApp } = require('./build-host-for-test.js');
-const { verifySpec } = require('../../host/verify-spec.js');
-const { readerFor } = require('../../verify-model-app.js');
-const { appUniqueName, protectedConfigurationInPlay } = require('../../host/sdk-build.js');
-const { createDeferredManagedCreateGate, composeWriteGates } = require('../../host/managed-create-transport.js');
-const { createDeferredWorkflowGate } = require('../../host/deferred-workflow-gate.js');
-const { configurationSendOnce } = require('../../host/configuration-transport.js');
-const { usesConfiguration } = require('../../host/configuration-artifacts.js');
-const { connectionRowFromSdk } = require('../../list-connections.js');
-const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
-const { PHASES } = require('../../../engine/support/stages.js');
-const download = require('../../download-model-app.js');
-const { teardownModelApp } = require('../../teardown-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+const { appUniqueName, protectedConfigurationInPlay } = require('#model-apps/scripts/host/sdk-build.js');
+const { createDeferredManagedCreateGate, composeWriteGates } = require('#model-apps/scripts/host/managed-create-transport.js');
+const { createDeferredWorkflowGate } = require('#model-apps/scripts/host/deferred-workflow-gate.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { usesConfiguration } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { connectionRowFromSdk } = require('#model-apps/scripts/list-connections.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { PHASES } = require('#model-apps/engine/support/stages.js');
+const download = require('#model-apps/scripts/download-model-app.js');
+const { teardownModelApp } = require('#model-apps/scripts/teardown-model-app.js');
 
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
 const TOKEN = 'lifecycle-matrix-token-0123456789';

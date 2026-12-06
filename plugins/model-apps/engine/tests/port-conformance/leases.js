@@ -6,7 +6,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { LEASE_METHODS, LEASE_CODES, requireLeases } = require('../../ports/leases.js');
+const { LEASE_METHODS, LEASE_CODES, requireLeases } = require('#model-apps/engine/ports/leases.js');
 
 const codeOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return (e && e.code) || e; } };
 const rejectionOf = (p) => Promise.resolve(p).then(() => 'ok', (e) => (e && e.code) || e);

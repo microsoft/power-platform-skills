@@ -12,12 +12,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../host/managed-create-transport.js');
-const MCB = require('../host/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../host/managed-feature-contract.js');
-const { apiPath } = require('../host/workflow-effect-context.js');
+const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
+const MCB = require('#model-apps/scripts/host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
 
 // A create of a managed create set over a gated session, its row sealed by the set's real store, and a dispatch observer
 // that pins the create while it is told of the attempt (the run's code may install a pin there). The seal is the one mark

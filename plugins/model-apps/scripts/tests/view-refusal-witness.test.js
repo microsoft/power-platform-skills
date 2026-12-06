@@ -7,11 +7,11 @@
 // (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits). The build-level cases are in stable-view-refused-create.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { canonicalJson } = require('../../engine/contract/canonical.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { viewCreateWitnesses } = require('../../engine/gates/view-create-refusal.js');
-const { ownsReceipt: ownsViewCreate } = require('../../engine/gates/receipt-evidence.js');
-const { transferRequestScope } = require('../../engine/context/request-scope.js');
+const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
+const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { viewCreateWitnesses } = require('#model-apps/engine/gates/view-create-refusal.js');
+const { ownsReceipt: ownsViewCreate } = require('#model-apps/engine/gates/receipt-evidence.js');
+const { transferRequestScope } = require('#model-apps/engine/context/request-scope.js');
 
 const ID = 'bd34515b-569b-550d-8f23-413b82a4cdc2';
 const BODY = { savedqueryid: ID, name: 'Open Projects', returnedtypecode: 'contoso_project', fetchxml: '<fetch/>' };
@@ -21,7 +21,7 @@ const post = (collection, body = BODY, root = '/api/data/v9.0') => ({ method: 'P
 const SP429 = { statusCode: 429, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }) };
 
 test('today: a view witness notes only its own exact create\'s service protection 429, on its own window, and calls no dashboard note', async () => {
-  const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+  const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
   const notes = [];
   // A store with no dashboard note methods at all: a view witness neither calls nor needs them.
   const store = { noteAttemptDispatch: () => undefined, noteAttemptNotStarted: (token, epoch) => notes.push(`${token}@${epoch}`) };

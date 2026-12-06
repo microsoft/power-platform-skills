@@ -8,8 +8,8 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 const {
   STAMP_VERSION, processAlive, probeProcess, parseProcStat, ownerStamp, isOwnerStamp, ownerState, describeOwner,
-} = require('../host/process-owner.js');
-const { processAlive: storesProcessAlive } = require('../host/apply-snapshot-store.js');
+} = require('#model-apps/scripts/host/process-owner.js');
+const { processAlive: storesProcessAlive } = require('#model-apps/scripts/host/apply-snapshot-store.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 const killsWith = (t, code) => t.mock.method(process, 'kill', () => { throw Object.assign(new Error(`kill ${code}`), { code }); });
 

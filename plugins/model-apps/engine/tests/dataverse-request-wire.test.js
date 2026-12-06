@@ -5,16 +5,17 @@
 // order, the body, the request-scope facet it carries, and the call entry it was opened under — and so is every error (code, status,
 // URL, message). The trail is compared with the one recorded from the code before the engine moved to the SDK's own request call, so
 // a request that changes in any of those fails here, before it reaches a recorder of whole command lines.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createMakerSdkFactory } = require('../transport/sdk-facade.js');
-const { withRequestScope, facetOf } = require('../context/request-scope.js');
+const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
+const { withRequestScope, facetOf } = require('#model-apps/engine/context/request-scope.js');
 const { memoryStorage } = require('./helpers/strict-sdk-realms.js');
 
-const VENDOR = path.join(__dirname, '..', '..', 'scripts', 'vendor');
+const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const SDK_NODE_PATH = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install what the hosted core needs at load, then the core.
 const SDK_CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))) : null;
@@ -338,7 +339,7 @@ const PRODUCERS = [
 // it, except the two the verify port never reaches (the Node wait, the copy memory): an engine test may not load a Node host
 // adapter, and the host module's wait is one. A part the verify did reach would throw here, not wait.
 function protectedVerifyPortOf() {
-  const { createConfigurationProtected } = require('../features/configuration/configuration-protected.js');
+  const { createConfigurationProtected } = require('#model-apps/engine/features/configuration/configuration-protected.js');
   const host = (file) => require(`../../scripts/host/${file}`);
   const sets = host('configuration-protected-sets.js');
   const unreached = (name) => () => { throw new Error(`the protected verify reached ${name}`); };
@@ -412,12 +413,12 @@ test('every call kind of the raw client reaches the transport as pinned', { skip
 });
 
 test('the SDK\'s request call, through the engine\'s request seam, sends every call kind as the raw client did', { skip }, async () => {
-  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
   assert.deepEqual(await trailsOf(requestClientOf), pinned());
 });
 
 test('a holder without a request port answers its own raw client', () => {
-  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
   const dataverse = { get: () => {} };
   assert.equal(requestClientOf({ dataverse }), dataverse);
   assert.equal(requestClientOf(undefined), undefined);
@@ -426,7 +427,7 @@ test('a holder without a request port answers its own raw client', () => {
 
 // A reader that keys what it proved on its client finds it again: one request client per SDK, as there was one raw client.
 test('an SDK answers one request client, and one plain client below it', { skip }, () => {
-  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
   const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: 'S' });
   assert.equal(requestClientOf(sdk), requestClientOf(sdk));
   assert.equal(requestClientOf(sdk).withoutSolution(), requestClientOf(sdk).withoutSolution());
@@ -437,7 +438,7 @@ test('an SDK answers one request client, and one plain client below it', { skip 
 // An empty solution name sends no solution header on either client, and the raw client's `withoutSolution()` still answers a
 // client whose name is `undefined`, not the same client with ''.
 test('an empty solution name: withoutSolution answers a client without a name, as the raw client did', { skip }, () => {
-  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
   const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: '' });
   const facts = (client) => ({ name: client.solutionName, unique: client.solutionUniqueName, same: client.withoutSolution() === client });
   assert.deepEqual(facts(requestClientOf(sdk).withoutSolution()), facts(raw(sdk).withoutSolution()));
@@ -477,7 +478,7 @@ const readerError = (code, message) => Object.assign(new Error(message), { code 
 // One reader row on a fresh SDK: without logical calls (`calls` null: every read through the SDK itself), or with them (each read
 // opened as a logical call whose SDK is a view of its own, as the session root's are), on a gated SDK or not.
 async function readerRowOf(call, { transport = recordingTransport, calls = false, gated = false } = {}) {
-  const { readOnlyFacade } = require('../transport/read-only-session.js');
+  const { readOnlyFacade } = require('#model-apps/engine/transport/read-only-session.js');
   const trail = [];
   const events = [];
   const entry = {

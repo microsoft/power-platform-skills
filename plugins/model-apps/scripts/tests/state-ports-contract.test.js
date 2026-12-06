@@ -2,6 +2,7 @@
 // The ports of the workspace-state modules (engine/state/*.js and the feature halves), run against both implementations: Node's
 // (scripts/host/node/state-files.js, state-locks.js, through the one factory scripts/host/node/ports.js) and the in-memory one. The
 // contract itself is helpers/state-ports-contract.js, so any other implementation can run it the same way.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { stateFilesContract, stateLocksContract, stateModulesContract } = require('./helpers/state-ports-contract.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
-const { nodePorts } = require('../host/node/ports.js');
+const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
 
 const nodeMake = () => {
   const root = makeTempDir('state-ports-');
@@ -37,7 +38,7 @@ stateModulesContract(test, 'memory state modules', () => createMemoryStatePorts(
 
 // The state modules' logic, now under engine/ (the engine's file rule, checked by the architecture tests, holds them to its core: no
 // `process`, no clock or randomness of their own, no host global, require only the engine).
-const ENGINE_DIR = path.join(__dirname, '..', '..', 'engine');
+const ENGINE_DIR = path.join(PLUGIN_ROOT, 'engine');
 const STATE_MODULES = [
   'state/apply-snapshot.js', 'state/attempt-state.js', 'state/build-journal.js', 'state/dashboard-creation-records.js',
   'state/deployed-baseline.js', 'state/genpage-base.js', 'state/hashing.js', 'state/page-ownership-records.js',

@@ -12,8 +12,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { enumerateSdkCodes, pinnedProjection, pinDifferences, EnumerationError } = require('../_vendor-build/sdk-codes.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { enumerateSdkCodes, pinnedProjection, pinDifferences, EnumerationError } = require('#model-apps/scripts/_vendor-build/sdk-codes.js');
 
 const ts = loadVendoredTypeScript();
 

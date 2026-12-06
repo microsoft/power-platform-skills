@@ -1,5 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -7,10 +8,10 @@ const path = require("node:path");
 const https = require("node:https");
 const { EventEmitter } = require("node:events");
 
-const resolver = require("../lib/telemetry/resolver");
+const resolver = require("#model-apps/scripts/lib/telemetry/resolver.js");
 const { makeTempDir } = require("./helpers/temp-dirs");
 
-const SHIPPED_IKEY = path.join(__dirname, "..", "lib", "telemetry", "ikey.json");
+const SHIPPED_IKEY = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'ikey.json');
 const ORG_ID = "00000000-0000-0000-0000-0000000000aa";
 
 const REGIONS = {

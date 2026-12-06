@@ -21,7 +21,7 @@
 //     ready    where the child says it is ready: a file, written whole by a rename. A child that has no IPC channel — one started in a console of its own — has no other way; with none given the
 //              message goes over the channel.
 const fs = require('node:fs');
-const { onProcessEnd } = require('../../host/node/exit-cleanup.js');
+const { onProcessEnd } = require('#model-apps/scripts/host/node/exit-cleanup.js');
 
 const { marker, ending, owner, ready, plain, releaseFrom } = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 

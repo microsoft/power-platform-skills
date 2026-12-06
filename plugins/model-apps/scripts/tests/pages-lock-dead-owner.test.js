@@ -8,9 +8,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { acquireAppPagesLease } = require('../host/sdk-build.js');
-const { ownerStamp, probeProcess } = require('../host/process-owner.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { acquireAppPagesLease } = require('#model-apps/scripts/host/sdk-build.js');
+const { ownerStamp, probeProcess } = require('#model-apps/scripts/host/process-owner.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 const { startTarget, tempEnv, privateTempRoot, deadPid, removeWhenTestEnds } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
@@ -353,7 +353,7 @@ test('a link or a junction at the lock\'s name or at its claim\'s is still refus
 // real ACL on a file this test made, and is lifted again before the folder is removed.
 test('on Windows, a claim this user may not read is refused as pages-locked and build-locked naming that claim and its access, where it cannot be inspected', { skip: process.platform !== 'win32' && 'needs Windows ACLs' }, async (t) => {
   const { execFileSync } = require('node:child_process');
-  const { withAppBuildLease } = require('../host/app-operation-lease.js');
+  const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
   // Both tools by absolute path (helpers/windows-system-tools.js): by name alone, a machine with Git's tools on PATH — the GitHub-hosted
   // Windows runners are one — runs Git's GNU `whoami`, which rejects `/user`.
   const { systemTool } = require('./helpers/windows-system-tools.js');

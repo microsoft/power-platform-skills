@@ -26,11 +26,11 @@ const { makeTempDir, withoutPath } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
-const { sha256 } = require('../../engine/support/hash.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
-const { dashboardNameKey } = require('../host/app-spec.js');
-const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../host/dashboard-create-journal.js');
-const { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions } = require('../../engine/features/forms/dashboard-create-projection.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
+const { dashboardNameKey } = require('#model-apps/scripts/host/app-spec.js');
+const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('#model-apps/scripts/host/dashboard-create-journal.js');
+const { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions } = require('#model-apps/engine/features/forms/dashboard-create-projection.js');
 
 const BOARD = 'Ops Overview';
 const SOLUTION = 'ContosoBoards';
@@ -243,9 +243,9 @@ test('a recorded publish settled over a solution-bound SDK: the same requests as
   fault.lift();
   const [id] = dashboardId(env.org);
   assert.deepEqual([recorded(env).state, recorded(env).pub, recorded(env).mem], ['created', 'may-have-been-applied', 'done']);
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
   const wire = [];
   const transport = async (req) => {
     const where = decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');
@@ -691,8 +691,8 @@ test('a window seen closed at the settlement read and open again afterwards: no 
 
 // --- the invocation, retried: what one attempt lost or decided holds for every later attempt of the same build command ---------------------------------
 
-const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
-const { openDashboardJournal } = require('../host/dashboard-create-journal.js');
+const { openPlainDashboardPublication } = require('#model-apps/scripts/host/dashboard-plain-publication.js');
+const { openDashboardJournal } = require('#model-apps/scripts/host/dashboard-create-journal.js');
 const TABS = '<form><tabs><tab id="{1}" name="General" showlabel="true"><columns><column width="100%"><sections><section id="{2}" name="S" showlabel="false"><labels><label description="Status" languagecode="1033" /></labels><rows /></section></sections></column></columns></tab></tabs></form>';
 const declared = () => ({ name: BOARD, tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] });
 const createBody = (formid) => ({ formid, name: BOARD, description: '', formxml: TABS, istabletenabled: false, type: '0' });

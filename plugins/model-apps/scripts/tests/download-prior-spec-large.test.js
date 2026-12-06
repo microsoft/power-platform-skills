@@ -9,10 +9,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { constants } = require('node:buffer');
-const { main } = require('../download-model-app.js');
-const { MAX_SOURCE_BYTES } = require('../../engine/ports/sources.js');
-const { LOCAL_PRIOR_SPEC_MAX_BYTES } = require('../../engine/read/prior-snapshot.js');
-const { capturePrior } = require('../host/app-read-download.js');
+const { main } = require('#model-apps/scripts/download-model-app.js');
+const { MAX_SOURCE_BYTES } = require('#model-apps/engine/ports/sources.js');
+const { LOCAL_PRIOR_SPEC_MAX_BYTES } = require('#model-apps/engine/read/prior-snapshot.js');
+const { capturePrior } = require('#model-apps/scripts/host/app-read-download.js');
 
 test('the local bound on the earlier spec is no more than the longest string this Node decodes, and more than the port\'s own', () => {
   assert.ok(LOCAL_PRIOR_SPEC_MAX_BYTES <= constants.MAX_STRING_LENGTH);

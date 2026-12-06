@@ -6,6 +6,7 @@
 //
 // The create pin (host/dashboard-plain-publication.js) writes and reads back its `prepared` record entry exactly once before the one
 // physical create leaves, and is told the transport's own answer once, before the SDK's push settles.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,13 +16,13 @@ const path = require('node:path');
 const asyncHooks = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createMakerSdk } = require('../host/maker-sdk.js');
-const { runSdkBuild } = require('../host/sdk-build.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const TOKEN = 'dashboard-plain-today-token-0123456789';
 const BOARD = 'Status board';
 const spec = () => ({

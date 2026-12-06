@@ -6,13 +6,14 @@
 //     relative or unparsable URL must get the same yes / no from whatever parser answers for it;
 //   - a command's control ids are fresh v4 ids, one drawn per control, depth first, before the control's web resource is checked:
 //     the order and number of draws decide which id each control gets when the ids come from a fixed sequence (a replay, a recorder).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const { isBusinessRuleMemberUrl } = require('../../engine/build/writer/business-rules.js');
-const { createNodeUrl } = require('../host/node/url.js');
+const { isBusinessRuleMemberUrl } = require('#model-apps/engine/build/writer/business-rules.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 
 const MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
@@ -164,7 +165,7 @@ const MISSING_WORDS = "command \"B\" references web resource 'missing.js' which 
 // The Node host's entropy port takes `randomUUID` out of node:crypto when it loads, so the counter is swapped in for a fresh load of
 // it (and of the part) alone.
 function loadCommandsWithCounter() {
-  const files = [path.join(__dirname, '..', '..', 'engine', 'build', 'writer', 'commands.js'), path.join(__dirname, '..', 'host', 'node', 'entropy.js')];
+  const files = [path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'commands.js'), path.join(PLUGIN_ROOT, 'scripts', 'host', 'node', 'entropy.js')];
   const counter = { draws: 0 };
   const real = crypto.randomUUID;
   crypto.randomUUID = () => id(++counter.draws);

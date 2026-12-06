@@ -12,15 +12,16 @@
 // So the expectation here is not hand-written: every case is compiled by the real compiler,
 // serialized by the real bundle, and must then verify. The negative control proves the oracle is
 // not vacuous — the same pipeline with one span tampered must FAIL.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const ai = require('../../engine/features/forms/artifact-intent.js');
-const { verifySpec } = require('../host/verify-spec.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
 
 const META = { new_ticket: { new_name: 'String', new_notes: 'Memo', new_code: 'String', new_area: 'String', new_customerid: 'Lookup' } };
 const NOTES_CLASS_ID = '06375649-C143-495E-A496-C962E5B4488E';

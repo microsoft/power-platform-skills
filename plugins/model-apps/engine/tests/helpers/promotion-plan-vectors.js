@@ -181,7 +181,7 @@ async function promotionPlanVectors(pp, options) {
 // (one byte per char code of the text, the bytes Buffer.from(text, 'latin1') holds), and a codec of the test's own whose base64 is
 // the engine's pure encoder, a bare host's (bundled into the realm: the test names support/base64.js among its entries).
 function bareHostOptions() {
-  const { encodeBase64 } = require('../../support/base64.js');
+  const { encodeBase64 } = require('#model-apps/engine/support/base64.js');
   const bytesOf = (text) => { const out = new Uint8Array(text.length); for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0xff; return out; };
   return { bytesOf, codec: Object.freeze({ inflateRaw: () => new Uint8Array(0), sha256: () => '0'.repeat(64), encodeBase64 }) };
 }

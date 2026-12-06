@@ -26,6 +26,7 @@
 // THE CLOCK. The HTTP client's backoff waits elapse on a logical clock, and what each asked to wait is written to
 // <work>/route-sleeps.json (helpers/route-parity-clock.js); installed first, before anything here loads the node clock. With the
 // evidence sidecar on, every jitter draw and wait (the whole build's too) is written there as well.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -38,14 +39,14 @@ if (!config || typeof config.events !== 'string') throw new Error('engine-route-
 require('./route-parity-clock.js').installRouteClock({ Module: require('node:module'), pluginDir: config.pluginDir, workDir: path.dirname(config.events), logical: true, epoch: require('./route-oracle-recorder.js').FIXED.time, globals: globalThis, evidence: global.__modelAppsRouteOracleEvidence || null, supply: config.supply || null });
 
 const selections = [];
-const SELECTOR = path.join(__dirname, '..', '..', '..', 'engine', 'build', 'host-select.js');
-const PLAN_HOST = path.join(__dirname, '..', '..', 'host', 'build-plan-host.js');
+const SELECTOR = path.join(PLUGIN_ROOT, 'engine', 'build', 'host-select.js');
+const PLAN_HOST = path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-plan-host.js');
 // THE OLD ROUTE'S CONSTRUCTION. An apply on the engine host, and a plan or a preview on the plan host, makes no az client: every send
 // goes through the engine's ports. Its constructor is counted as its module loads (before anything destructures it), each call handed
 // to the real one with its arguments and its answer unchanged, so a run that constructs one is seen even if it sends nothing through it.
 const seam = { clients: 0 };
 const COUNTED = [
-  { file: path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
+  { file: path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
 ];
 // The plan host's identity, read off the module cache only: the selection's own `plan` callback loads it, and this never calls it.
 const planHostOf = () => { const m = require.cache[PLAN_HOST]; return m && m.exports ? m.exports.planBuildHost : undefined; };
@@ -87,7 +88,7 @@ Module._load = function witnessedLoad(request, parent, isMain) {
   return exported;
 };
 
-const transport = require(path.join(__dirname, '..', '..', 'host', 'node-transport.js'));
+const transport = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'node-transport.js'));
 const evidenced = transport.evidencedEngineHttp;
 const made = [];
 const evidenceOut = global.__modelAppsRouteOracleEvidence || null;

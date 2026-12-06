@@ -8,14 +8,14 @@ const crypto = require('node:crypto');
 
 async function run({ kind, file, size }) {
   if (kind === 'encode') {
-    const { encodeBase64 } = require('../../../engine/support/base64.js');
+    const { encodeBase64 } = require('#model-apps/engine/support/base64.js');
     const bytes = new Uint8Array(size);
     for (let i = 0; i < size; i += 1) bytes[i] = (i * 2654435761) >>> 24;
     const text = encodeBase64(bytes);
     return { length: text.length, sha256: crypto.createHash('sha256').update(text).digest('hex') };
   }
-  const { planFromFlags } = require('../../plan-app-promotion.js');
-  const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+  const { planFromFlags } = require('#model-apps/scripts/plan-app-promotion.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const requests = [];
   const request = async ({ url, method }) => { requests.push(`${method} ${url}`); return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{}' }; };
   const token = 'x'.repeat(48);

@@ -3,11 +3,12 @@
 // evaluates it. Shared by the split test (scripts/tests/vendor-sdk-split.test.js) and the engine's strict SDK check
 // (engine/tests/strict-sdk.test.js), so both host the core the same way.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const nodeCrypto = require('node:crypto');
 
-const VENDOR = path.resolve(__dirname, '..', '..', 'vendor');
+const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
 const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');
 const PROVENANCE = path.join(VENDOR, 'cds-maker-sdk.provenance.json');
 

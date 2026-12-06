@@ -7,6 +7,7 @@
 // (exit 1, one fixed line, when it cannot be read or is not exactly the reviewed pair — a widened catalogue is the producer's failure, not an offer).
 // A failure writes nothing on stdout. Each exit makes its streams blocking before it writes: on Linux and macOS a pipe's writes are queued, and the
 // process ends right after them (helpers/queued-stdio-preload.js, helpers/write-order-preload.js).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const SCRIPTS = path.join(__dirname, '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const SCRIPT = path.join(SCRIPTS, 'list-dataverse-operations.js');
 const NO_SERVICE = path.join(__dirname, 'helpers', 'no-service-preload.js');
 const FAKE = path.join(__dirname, 'helpers', 'fake-dataverse-operations-preload.js');

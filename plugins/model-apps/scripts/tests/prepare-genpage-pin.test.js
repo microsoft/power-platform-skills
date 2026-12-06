@@ -6,18 +6,19 @@
 // codes, compiler messages and the vendored compiler's version only, so the golden is the same on every machine.
 //
 // The golden (fixtures/prepare-genpage-pin.json) is written with PREPARE_GENPAGE_PIN_RECORD=1; it is never re-recorded to make a change pass.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const prepareModule = require('../host/prepare-genpage.js');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
+const prepareModule = require('#model-apps/scripts/host/prepare-genpage.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
 
 const GOLDEN = path.join(__dirname, 'fixtures', 'prepare-genpage-pin.json');
 const RECORD = process.env.PREPARE_GENPAGE_PIN_RECORD === '1';
-const COMPILER = path.join(__dirname, '..', 'host', 'typescript-compiler.js');
+const COMPILER = path.join(PLUGIN_ROOT, 'scripts', 'host', 'typescript-compiler.js');
 
 const PAGE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 const TYPES = 'declare namespace RuntimeTypes { interface account { name: string } }\n';

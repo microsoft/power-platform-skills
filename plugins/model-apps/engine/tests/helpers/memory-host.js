@@ -115,20 +115,20 @@ const { createHash } = require('node:crypto');
 const { createStrictWebApi } = require('./strict-web-api.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
 const { seeded } = require('./support-corpus.js');
-const { createCancelController, takeCancel } = require('../../ports/cancel.js');
-const { uuidV4FromBytes } = require('../../ports/entropy.js');
+const { createCancelController, takeCancel } = require('#model-apps/engine/ports/cancel.js');
+const { uuidV4FromBytes } = require('#model-apps/engine/ports/entropy.js');
 const {
   takeLeaseOptions, lockNames, leaseCovers, leaseNameProblem, LEASE_FAMILIES, LEASE_HOLDERS, LEASE_TABLE, RECORD_UNREADABLE_KINDS,
   CONFIGURATION_STATE_RECORD, recordRule, takeRecords, unguardedAllows, identityProblem, PUBLISH_ACTIONS, RECORD_NAMESPACE, ownerExpired,
   exclusiveCreateProblem,
-} = require('../../ports/records.js');
-const { readableBytes, plainDataCopy } = require('../../ports/shape.js');
-const { takeClaimRequest, takeSettleOutcome } = require('../../ports/authority.js');
-const { takeSinkEntry, ANY_SINK_CODE } = require('../../ports/sinks.js');
-const { stagingKeyOf, stagingOverLimit } = require('../../ports/staging.js');
-const { confinePortableName } = require('../../support/logical-path.js');
-const { isLogicalPath, isLogicalPrefix, isSourcePath, isSourcePrefix, takeSourceRequest, checkSourceListing, MAX_SOURCE_FILES, MAX_SOURCE_BYTES } = require('../../ports/sources.js');
-const { createMemoryStoragePort } = require('../../transport/memory-storage-port.js');
+} = require('#model-apps/engine/ports/records.js');
+const { readableBytes, plainDataCopy } = require('#model-apps/engine/ports/shape.js');
+const { takeClaimRequest, takeSettleOutcome } = require('#model-apps/engine/ports/authority.js');
+const { takeSinkEntry, ANY_SINK_CODE } = require('#model-apps/engine/ports/sinks.js');
+const { stagingKeyOf, stagingOverLimit } = require('#model-apps/engine/ports/staging.js');
+const { confinePortableName } = require('#model-apps/engine/support/logical-path.js');
+const { isLogicalPath, isLogicalPrefix, isSourcePath, isSourcePrefix, takeSourceRequest, checkSourceListing, MAX_SOURCE_FILES, MAX_SOURCE_BYTES } = require('#model-apps/engine/ports/sources.js');
+const { createMemoryStoragePort } = require('#model-apps/engine/transport/memory-storage-port.js');
 
 const START = Date.UTC(2025, 0, 1);
 const ORIGIN = 'https://contoso.crm.dynamics.com';

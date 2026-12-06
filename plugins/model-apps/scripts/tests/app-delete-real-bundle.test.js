@@ -16,14 +16,15 @@
 // every read it cannot trust: the app must carry an ETag and the sitemap's by-id read must return its
 // ROW token (so each DELETE can be conditional on the row actually inspected). Shared or changed links
 // are refused; a name-fallback candidate must still carry the app's name.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 
 const APP_ID = '11111111-1111-1111-1111-111111111111';

@@ -2,6 +2,7 @@
 // The cases reads-pinned.test.js runs beyond the output goldens' own (helpers/cli-cases-env-*.js, cli-cases-host-tools.js): answers the
 // goldens' fakes were never asked to give — a read that succeeds, an empty answer, a continuation, metadata the discovery refuses — so the
 // pins hold what each read script sends and prints when the environment answers, not only when it refuses.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { write, copy } = require('./cli-case-kit.js');
 const { zipOf } = require('./translation-export.js');
@@ -9,7 +10,7 @@ const { zipOf } = require('./translation-export.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const TARGET = 'https://fabrikam.crm.dynamics.com';
 const preload = (name) => path.join(__dirname, name);
-const SPEC = path.resolve(__dirname, '..', '..', '..', 'samples', 'app-spec.support-desk.json');
+const SPEC = path.resolve(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
 
 // A run over the generic fake Power Platform (fake-power-platform-preload.js) with the real Dataverse request code: a request no rule
 // answers is left unanswered, as cli-cases-env-reads.js's own `dv` cases are.

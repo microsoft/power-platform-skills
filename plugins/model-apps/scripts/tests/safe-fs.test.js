@@ -3,13 +3,14 @@
 // outside the folder the caller named. These tests pin the one confinement primitive every
 // caller shares: the final component must be a real directory or a regular file, and a write
 // replaces the directory entry instead of following a link.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe, appendFileSafe, removeFileSafe, removeTreeWithRetry } = require('../host/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe, appendFileSafe, removeFileSafe, removeTreeWithRetry } = require('#model-apps/scripts/host/safe-fs.js');
 
 const dirs = [];
 test.after(() => {
@@ -605,7 +606,7 @@ test('a link that answered EEXIST after it was made — NFS, when the reply of a
   fs.rmSync(thirdName);
   fs.rmSync(target);
   // AGENTS.md says what the check requires: the same file, and exactly its two names.
-  const agents = fs.readFileSync(path.join(__dirname, '..', '..', 'AGENTS.md'), 'utf8').replace(/\s+/g, ' ');
+  const agents = fs.readFileSync(path.join(PLUGIN_ROOT, 'AGENTS.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(agents, /is read as published when the target is the sibling's own file — the same device and file id — and the sibling has exactly its two names \(a link count of two: a file id alone is not proof, since ReFS, a Windows Dev Drive, does not guarantee its 64-bit ids unique\)/);
 });
 

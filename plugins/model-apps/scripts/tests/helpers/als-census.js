@@ -48,12 +48,13 @@
 // process is thrown away after. The script reaches the installed census through activeCensus().
 //
 // Test-only: nothing in product code knows this exists.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const hooks = require('node:async_hooks');
 const { syncBuiltinESMExports } = require('node:module');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 // The gate stores the census tells apart, by id: none now (they were C configuration-transport, W workflow-effect-context,
 // T app-theme-reads, R creates-stable-build, M managed-create-transport, D managed-feature-contract, P publication-barrier).
 const STORES = Object.freeze({});

@@ -9,12 +9,13 @@
 //   deep    valid JSON 135 levels deep: under `local` the input budget counts nodes, not depth (engine/profiles/local.json)
 //   plan    a raw offline plan with options.profile "structural", which runBuildCommand takes for a dry run
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 
 function cases() {
   const spec = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json'), 'utf8'));

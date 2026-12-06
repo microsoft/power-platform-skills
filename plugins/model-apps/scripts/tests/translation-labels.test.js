@@ -6,10 +6,11 @@
 // "what is the caption of this tab or section, in this language": the workbook the export holds is read by the plugin's strict XML reader and by rules
 // of its own, and ANYTHING it does not recognise — a structure, a type, a reference, a row it cannot place — is "not readable", never a guess. These
 // tests drive the whole path with synthesized exports (helpers/translation-export.js), from the answer of the request down to a cell.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('../host/translation-labels.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('#model-apps/scripts/host/translation-labels.js');
 const { workbookXml, zipOf, exportZip, exportAnswer, EXPORT_PATH, SPREADSHEET_NAMESPACE } = require('./helpers/translation-export.js');
 
 const TAB = '0a0a0a0a-0000-4000-8000-000000000001';
@@ -311,7 +312,7 @@ test('readTranslationLabels: a small export nested deep answers "not readable" i
   const path = require('node:path');
   // In its own process, with a 64 MB heap, so that the failure this guards against — the end of the process — cannot touch the test runner's.
   const script = `
-    const { readTranslationLabels } = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'translation-labels.js'))});
+    const { readTranslationLabels } = require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'translation-labels.js'))});
     const { exportZip, exportAnswer, workbookXml, SPREADSHEET_NAMESPACE } = require(${JSON.stringify(path.join(__dirname, 'helpers', 'translation-export.js'))});
     const nest = (depth, name) => ('<' + name + '>').repeat(depth) + ('</' + name + '>').repeat(depth);
     const cases = {

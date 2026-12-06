@@ -13,7 +13,7 @@ const path = require('node:path');
 // the module there is nothing to replace, and the importer makes its copy as it did.
 let privateFolder = null;
 try {
-  privateFolder = require('../../host/private-folder.js');
+  privateFolder = require('#model-apps/scripts/host/private-folder.js');
 } catch (error) {
   if (error.code !== 'MODULE_NOT_FOUND') throw error;
 }

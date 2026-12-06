@@ -2,6 +2,7 @@
 // Tests for the single structural nav oracle (pageref-resolver.js).
 // All tests must pass for every nav-related change — this module is the correctness spine
 // of forward resolution, reverse-normalization, and verification.
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -12,11 +13,11 @@ const { loadTypescriptOracle, loadBaseLexer } = require('./helpers/typescript-or
 const { tokenVocabulary } = require('./helpers/angle-frames.js');
 const { RESOLVED_PAGES, REFUSED_PAGES, HIDDEN_CLOSING_TAG_PAGES, TYPE_HEAD_PAGES, TYPE_HEAD_HIDDEN_PAGES } = require('./helpers/live-shaped-pages.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES, FUNCTION_TYPE_CALL_LINE, LONG_KEY, lookBehindPage, runnable } = require('./helpers/misread-page.js');
-const { AMBIGUITY_KINDS } = require('../../engine/features/pages/source-literals.js');
-const { pageStructureProblems } = require('../host/page-structure.js');
+const { AMBIGUITY_KINDS } = require('#model-apps/engine/features/pages/source-literals.js');
+const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require('../host/typescript-views.js').setParserCheck(false);
+require('#model-apps/scripts/host/typescript-views.js').setParserCheck(false);
 const {
   extractNavTargets,
   navReferencedKeys,
@@ -31,7 +32,7 @@ const {
   navigationFrontier,
   frontierNote,
   PAGEREF_RULE,
-} = require(path.join(__dirname, '..', 'host', 'pageref-resolver.js'));
+} = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'pageref-resolver.js'));
 
 // Helper: produces a realistic generative navigateTo call with a given pageId token.
 const NAV = (id) => `Xrm.Navigation.navigateTo({ pageType: "generative", pageId: ${id}, data: {} });`;
@@ -866,8 +867,8 @@ test('quoted property names decode escapes without executing source text', () =>
 
 test('lexer and resolver source do not evaluate page source while scanning', () => {
   const fs = require('node:fs');
-  const resolver = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'pageref-resolver.js'), 'utf8');
-  const lexer = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'source-literals.js'), 'utf8');
+  const resolver = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'pageref-resolver.js'), 'utf8');
+  const lexer = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'source-literals.js'), 'utf8');
   for (const [file, text] of [['pageref-resolver.js', resolver], ['source-literals.js', lexer]]) {
     assert.doesNotMatch(text, /\bFunction\s*\(|\beval\s*\(|new\s+Function\b|\bvm\./, file);
   }
@@ -1587,7 +1588,7 @@ test('every value the oracle calls a literal is the bare literal to TypeScript, 
 // has to be one the build accepts: a token in the double-quoted canonical form, at a call the resolver reads, and nowhere else outside
 // a comment. A sample that spelled it another way gave every page built from it a halt before any upload.
 test('every committed sample page uses PAGEREF_ tokens only in a form the build accepts', () => {
-  const root = path.resolve(__dirname, '..', '..', '..', '..');
+  const root = path.resolve(REPO_ROOT);
   const samples = execFileSync('git', ['ls-files', '-z', 'plugins/model-apps/samples/*.tsx'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
   assert.ok(samples.length >= 8, `expected the committed samples, found ${samples.length}`);
   const offenders = [];

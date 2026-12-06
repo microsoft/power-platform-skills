@@ -386,8 +386,8 @@ test('planted: a failure while building an answer is not a completed reply, and 
 });
 
 // ---- port mode: the byte face as the engine's `http` port (ports/http.js) ----------------------------------------------
-const { createCancelController } = require('../ports/cancel.js');
-const { checkHttpOutcome, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES } = require('../ports/http.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
+const { checkHttpOutcome, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES } = require('#model-apps/engine/ports/http.js');
 
 // A hand-stepped clock and timer queue: `now` is the port's clock, the timers are the ones the fake waits on.
 function manualTime(start = 1_000_000) {

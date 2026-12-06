@@ -5,12 +5,13 @@
 // (`--code-file D:\Work Projects\…` became two arguments). So every `<…>` value in a command template is
 // single-quoted — the rule stated once under "Instructions" in skills/genpage/SKILL.md. Nothing executes these
 // templates in a test, so without this a template could drift back unseen.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DIR = path.join(__dirname, '..', '..', 'skills', 'genpage');
+const DIR = path.join(PLUGIN_ROOT, 'skills', 'genpage');
 const FILES = ['SKILL.md', 'edit-flow.md', 'verify-flow.md'];
 
 // The command text of a skill document, line by line:

@@ -123,7 +123,7 @@ test('a store that changes while read, or is not a store, fails the download bef
 // least one case, so a target added without a case to need it fails here, and so does a case that reads one the list lacks.
 // WhoAmI is the sign-in probe, sent before and outside the session, so neither policy is asked about it.
 test('the managed read targets are exactly the ones the managed goldens read beyond a plain download', () => {
-  const { readShapeRefusal, MANAGED_READ_ADDITIONS } = require('../../engine/transport/read-policy.js');
+  const { readShapeRefusal, MANAGED_READ_ADDITIONS } = require('#model-apps/engine/transport/read-policy.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const added = new Map([
     ...MANAGED_READ_ADDITIONS.entitySets, ...Object.keys(MANAGED_READ_ADDITIONS.boundFunctions), ...Object.keys(MANAGED_READ_ADDITIONS.unboundFunctions),

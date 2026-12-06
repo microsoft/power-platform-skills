@@ -9,9 +9,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { withConfigurationWriteView, configurationSendOnce } = require('../host/configuration-transport.js');
-const { runWithWorkflowEffect, withWorkflowEffectView, createWorkflowEffectGate, currentWorkflowEffect, currentWorkflowContext } = require('../host/workflow-effect-context.js');
-const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+const { withConfigurationWriteView, configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { runWithWorkflowEffect, withWorkflowEffectView, createWorkflowEffectGate, currentWorkflowEffect, currentWorkflowContext } = require('#model-apps/scripts/host/workflow-effect-context.js');
+const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
 const S = require('./helpers/request-scope-scenarios.js');
 
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');

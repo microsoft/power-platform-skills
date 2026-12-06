@@ -16,7 +16,7 @@ const { loadBare } = require('./helpers/bare-vm.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { planSpec } = require('./helpers/plan-files.js');
 const { applyPorts } = require('./helpers/apply-files.js');
-const nodeEngine = require('../index.js');
+const nodeEngine = require('#model-apps/engine/index.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const asData = (abs, source) => (abs.endsWith('.json') ? `module.exports = ${source};` : source);
@@ -171,7 +171,7 @@ const OPTION_VALUES = {
 };
 
 test('app.build admits or refuses every member of its options at admission: the plan-only ones in any value, with no port reached', async () => {
-  const { PLAN_OPTIONS } = require('../operations/app-plan.js');
+  const { PLAN_OPTIONS } = require('#model-apps/engine/operations/app-plan.js');
   assert.deepEqual(Object.keys(OPTION_VALUES).sort(), Object.keys(PLAN_OPTIONS).sort(), 'the table covers every member of the options');
   for (const [name, { admit, refuse }] of Object.entries(OPTION_VALUES)) {
     for (const value of refuse) {
@@ -287,7 +287,7 @@ test('app.build refuses a spec naming source files without options.appDir, befor
 // A direct apply with no phases selected runs the command line's default list (the one stagePhasesOrResolve answers with no selector),
 // so its journal and status file record the phases the command's would; a list the caller selected is kept as given.
 test('app.build without options.phases hands the apply the command line\'s default phase list', async () => {
-  const { stagePhasesOrResolve } = require('../support/stages.js');
+  const { stagePhasesOrResolve } = require('#model-apps/engine/support/stages.js');
   for (const [options, want] of [[{ apply: true }, stagePhasesOrResolve({})], [{ apply: true, phases: null }, stagePhasesOrResolve({})], [{ apply: true, phases: ['solution'] }, ['solution']]]) {
     const seen = [];
     const ports = applyPorts({ build: (spec, opts) => { seen.push(opts.phases); return { ok: true, applied: true, errors: [], warnings: [] }; } });

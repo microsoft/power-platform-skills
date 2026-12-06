@@ -7,13 +7,14 @@
 // The lease is the operation's (`files.appLease`), as a host that calls app.build holds none: the command's own taking of it, the one
 // call that names no `buildLease` (main), is let through without one. A call that names one (the build entry's buildModelApp, borrowing
 // the operation's lease) is the real lease's. Only the entry's own requires are answered here; every other module is the real one.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
 
 const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
-const ENTRY = fold(path.join(__dirname, '..', '..', 'build-model-app.js'));
-const HOST = path.join(__dirname, '..', '..', 'host', 'engine-node-host.js');
+const ENTRY = fold(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
+const HOST = path.join(PLUGIN_ROOT, 'scripts', 'host', 'engine-node-host.js');
 
 // The command's apply input, as the engine's request: the options are the command's, less the lease (the operation's own), the two
 // members only a dry run honours (app.build refuses them in any value; the command sets `livePlan` on every run), and the environment,

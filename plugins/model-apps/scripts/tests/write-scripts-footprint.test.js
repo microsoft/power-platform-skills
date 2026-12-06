@@ -10,6 +10,7 @@
 // a host port the operation never takes). The engine's fixed core (about 2 MiB at the smallest heap limits) is inside the budget;
 // nothing that grows with the input is.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,7 +18,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const MiB = 1024 * 1024;
 
 // What the engine may add over the reference: its core (errors, policy, profiles, snapshot, envelope, services, bindings), the request

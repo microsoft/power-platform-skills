@@ -17,13 +17,13 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
+const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-const flow = require('../host/changed-only-flow.js');
-const store = require('../host/apply-snapshot-store.js');
-const { sha256 } = require('../../engine/support/hash.js');
-const { ownerStamp } = require('../host/process-owner.js');
-const { ConnectionError } = require('../host/maker-sdk.js');
+const flow = require('#model-apps/scripts/host/changed-only-flow.js');
+const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
+const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
@@ -432,7 +432,7 @@ test('a lock or a claim another build is deleting while a third has it open is a
 // --clear-workspace holds that lease from its checks through the move of the folder, so no build can start in a folder about to move, and the clear's
 // look at the build locks, made under it, sees every build already running. The doubles here are the lease's own seams: `sleep` is the wait between
 // two tries, counted, and nothing waits for real.
-const leases = require('../host/app-operation-lease.js');
+const leases = require('#model-apps/scripts/host/app-operation-lease.js');
 const workspaceLease = (dir) => path.join(dir, store.LEASE_FILE);
 const CLEARING = (dir, app = APP) => `a --clear-workspace of this workspace is in progress — refusing to start an apply of '${app}' in a folder that is being removed. Re-run the same command once that teardown has finished; if no teardown of this workspace is running, inspect ${workspaceLease(dir)} and ${workspaceLease(dir)}.reclaim and remove them only if they are abandoned.`;
 const BUSY_HEAD = (dir) => `the workspace lease ${workspaceLease(dir)} is still held by another writer of this workspace after ${leases.WORKSPACE_TAKE_ATTEMPTS} tries (`;

@@ -8,12 +8,12 @@
 // touches it. Every module's surface is a frozen object, and the old paths export it name for name.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createConfigurationValueEntrance } = require('../../engine/features/configuration/configuration-value-entrance.js');
-const { createConfigurationCreateWriter } = require('../../engine/features/configuration/configuration-create-writer.js');
-const { createConfigurationCreateGuard } = require('../../engine/features/configuration/configuration-create-guard.js');
-const { createConfigurationBuild } = require('../../engine/features/configuration/configuration-build.js');
-const { createConfigurationProtected } = require('../../engine/features/configuration/configuration-protected.js');
-const { createDeclaredConfigurationIo } = require('../../engine/managed/declared-configuration-io.js');
+const { createConfigurationValueEntrance } = require('#model-apps/engine/features/configuration/configuration-value-entrance.js');
+const { createConfigurationCreateWriter } = require('#model-apps/engine/features/configuration/configuration-create-writer.js');
+const { createConfigurationCreateGuard } = require('#model-apps/engine/features/configuration/configuration-create-guard.js');
+const { createConfigurationBuild } = require('#model-apps/engine/features/configuration/configuration-build.js');
+const { createConfigurationProtected } = require('#model-apps/engine/features/configuration/configuration-protected.js');
+const { createDeclaredConfigurationIo } = require('#model-apps/engine/managed/declared-configuration-io.js');
 
 // A host member whose every read throws: an operation that took it fails with this, not with its own answer.
 const untouchable = (names, base = {}) => {
@@ -38,43 +38,43 @@ const fn = () => () => {};
 const MODULES = {
   'configuration-value-entrance': {
     make: createConfigurationValueEntrance,
-    made: () => ({ bindings: require('../host/configuration-create-bindings.js') }),
+    made: () => ({ bindings: require('#model-apps/scripts/host/configuration-create-bindings.js') }),
     onUse: [],
   },
   'configuration-create-writer': {
     make: createConfigurationCreateWriter,
-    made: () => ({ plan: require('../host/configuration-create-plan.js'), bindings: require('../host/configuration-create-bindings.js'), state: require('../host/configuration-create-state.js'), withConfigurationWriteView: fn() }),
+    made: () => ({ plan: require('#model-apps/scripts/host/configuration-create-plan.js'), bindings: require('#model-apps/scripts/host/configuration-create-bindings.js'), state: require('#model-apps/scripts/host/configuration-create-state.js'), withConfigurationWriteView: fn() }),
     onUse: ['wait'],
     // The create bridge has a module of its own with no requires; the old path re-exports it beside the writer.
     alongside: ['attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
   },
   'configuration-create-guard': {
     make: createConfigurationCreateGuard,
-    made: () => ({ BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
+    made: () => ({ BuildHalt: require('#model-apps/scripts/host/entity-provision.js').BuildHalt, RETRY: require('#model-apps/scripts/host/retry-policy.js').RETRY }),
     onUse: ['files', 'parseUrl', 'createRecovery', 'createState', 'createPlan', 'configurationArtifacts', 'pageBindingTargets', 'pageBindings'],
     // The guard's whole-workspace check takes these, in this order: the file system by the members it reads first.
     clearTakes: ['files.resolve', 'files.lstat', 'files.readdir', 'createRecovery', 'createState', 'createPlan', 'parseUrl', 'configurationArtifacts', 'pageBindingTargets', 'pageBindings'],
   },
   'configuration-build': {
     make: createConfigurationBuild,
-    made: () => ({ artifacts: require('../host/configuration-artifacts.js'), BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
+    made: () => ({ artifacts: require('#model-apps/scripts/host/configuration-artifacts.js'), BuildHalt: require('#model-apps/scripts/host/entity-provision.js').BuildHalt, RETRY: require('#model-apps/scripts/host/retry-policy.js').RETRY }),
     onUse: ['createWriter', 'createState', 'createPlan', 'bodyCreates', 'createRecovery', 'parseUrl'],
   },
   'configuration-protected': {
     make: createConfigurationProtected,
     made: () => ({
-      bindings: require('../host/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../host/configuration-artifacts.js'),
+      bindings: require('#model-apps/scripts/host/configuration-create-bindings.js'), entrance: require('#model-apps/scripts/host/configuration-value-entrance.js'), artifacts: require('#model-apps/scripts/host/configuration-artifacts.js'),
       defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(),
       setThroughPort: fn(), portSetRefusal: fn(), sealOperationSeam: fn(), leaseBindingsOf: fn(), sealLeasePorts: fn(), portValuePair: fn(), portCheckedAnswer: fn(),
       // A value, read once when the module is made: refused last, with the rest, when absent.
-      pendingCode: require('../host/managed-bindings.js').CODES.pending,
+      pendingCode: require('#model-apps/scripts/host/managed-bindings.js').CODES.pending,
     }),
     onUse: ['wait', 'copyMemory'],
   },
   'declared-configuration-io': {
     make: createDeclaredConfigurationIo,
     made: () => ({
-      readManagedFormFile: fn(), bindings: require('../host/configuration-create-bindings.js'), protectedConfiguration: require('../host/configuration-protected.js'),
+      readManagedFormFile: fn(), bindings: require('#model-apps/scripts/host/configuration-create-bindings.js'), protectedConfiguration: require('#model-apps/scripts/host/configuration-protected.js'),
       omission: fn(), compareVersions: fn(), isPluginVersion: fn(), namedByPages: fn(), connectionInventory: fn(), pagesStatingBindings: fn(),
     }),
     onUse: [],
@@ -150,7 +150,7 @@ test('protected configuration\'s port takes one argument: a second one is ignore
   const leases = [];
   const host = { ...MODULES['configuration-protected'].made(), wait: fn(), copyMemory: fn(), leaseBindingsOf: (given) => { leases.push(given); return given; } };
   const forged = { configurationPort: { claimValue: fn(), valueWrite: fn() }, managedPort: { set: fn() } };
-  for (const surface of [createConfigurationProtected(host), require('../host/configuration-protected.js')]) {
+  for (const surface of [createConfigurationProtected(host), require('#model-apps/scripts/host/configuration-protected.js')]) {
     const port = surface.protectedConfigurationPort;
     assert.equal(port.length, 1);
     assert.equal(typeof port({}, 'not bindings'), 'object', 'a second argument that is no lease is not refused: it is not read');
@@ -161,7 +161,7 @@ test('protected configuration\'s port takes one argument: a second one is ignore
 });
 
 test('an entry called with no options fails as it always did once its members are taken', async () => {
-  const lib = require('../host/configuration-protected.js');
+  const lib = require('#model-apps/scripts/host/configuration-protected.js');
   const textOf = async (call) => { try { await call(); } catch (e) { return `${e.name}: ${e.message}`; } return 'no error'; };
   assert.equal(await textOf(() => lib.preflightProtectedConfiguration()), 'TypeError: Cannot destructure property \'spec\' of \'undefined\' as it is undefined.');
   assert.equal(await textOf(() => lib.protectedConfigurationPort()), 'TypeError: Cannot destructure property \'spec\' of \'undefined\' as it is undefined.');

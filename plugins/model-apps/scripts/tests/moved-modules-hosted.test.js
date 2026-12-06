@@ -5,6 +5,7 @@
 // break the hosted bundle: the bundler wraps each module in `function (exports, require, module)`, so a local binding named
 // `require`, `module`, `exports`, `__dirname` or `__filename` is refused there, and a load-time read of a host global shows
 // up only in that realm.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const path = require('node:path');
 const { readMoves } = require('./helpers/module-history.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const moved = () => [...new Set([...readMoves().values()].filter((to) => to.startsWith('engine/') && to.endsWith('.js')))].sort();
 
 test('modules moved into the engine (control: an empty list would hold nothing)', () => {

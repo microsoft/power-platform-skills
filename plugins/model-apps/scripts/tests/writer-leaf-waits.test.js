@@ -6,8 +6,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { setupSharedPageScan } = require('../../engine/build/writer/pages-shared-scan.js');
-const { setupFormGrids } = require('../../engine/build/writer/run-form-grids.js');
+const { setupSharedPageScan } = require('#model-apps/engine/build/writer/pages-shared-scan.js');
+const { setupFormGrids } = require('#model-apps/engine/build/writer/run-form-grids.js');
 
 const PAGE = '11111111-1111-4111-8111-111111111111';
 const SITEMAP = '5111e0f2-0000-4000-8000-000000000001';

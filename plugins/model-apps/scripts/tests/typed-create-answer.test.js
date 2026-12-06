@@ -8,12 +8,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-require('../vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
-const { createPushResultAdapter } = require('../../engine/transport/push-result.js');
-const { ConnectionError } = require('../host/maker-sdk.js');
-const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
-const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../host/push-outcome.js');
+require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const { createPushResultAdapter } = require('#model-apps/engine/transport/push-result.js');
+const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+const { retryPolicyFor, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('#model-apps/scripts/host/push-outcome.js');
 
 const A = createPushResultAdapter(SDK_CORE, { typed: true });
 const ENV = 'https://contoso.crm.dynamics.com/api/data/v9.2';

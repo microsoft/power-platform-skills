@@ -3,6 +3,7 @@
 // helpers/app-sitemap-org.js) it writes only last-applied.json there and makes no throwaway SDK workspace. The makeDownloadSdk tests are of the older
 // read's SDK factory, which no product path takes any more.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -11,12 +12,12 @@ const path = require('node:path');
 
 const {
   main,
-} = require('../download-model-app.js');
+} = require('#model-apps/scripts/download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
-const { writeBaseline } = require('../host/deployed-baseline.js');
+const { writeBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
 const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const APP_UNIQUE = 'new_workspaceprobe';

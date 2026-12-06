@@ -14,6 +14,7 @@
 // Calls are passed through unchanged: the probe observes, it never changes what a store holds. Install it before the
 // modules under test are loaded (a module may keep a method of its store) and restore it when the file is done; node --test
 // runs each test file in its own process, so no other file sees it.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
@@ -27,7 +28,7 @@ const STORES = {
   'publication-barrier.js': 'permits',
 };
 const NAMES = Object.values(STORES);
-const LIB = path.join(__dirname, '..', '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const PROTO = AsyncLocalStorage.prototype;
 const SELF = __filename;
 
@@ -88,7 +89,7 @@ function installStoreProbe() {
   const labels = new WeakMap();
   const counts = Object.fromEntries(NAMES.map((name) => [name, { entered: 0, readValue: 0, readEmpty: 0, carried: 0 }]));
   // Wrapped on the module's exports before the gate modules load and take them (each takes them once, as it loads).
-  const gates = require('../../../engine/context/run-scope-gates.js');
+  const gates = require('#model-apps/engine/context/run-scope-gates.js');
   const realFacets = { gateFacet: gates.gateFacet, requestFacet: gates.requestFacet };
   for (const [fn, real] of Object.entries(realFacets)) {
     gates[fn] = function probedFacet(carrier, name, ...rest) {

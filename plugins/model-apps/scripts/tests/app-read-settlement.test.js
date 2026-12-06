@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordDownload, hostAnswering, runInNode, stagedBytes } = require('./helpers/app-read-replay.js');
-const appRead = require('../../engine/operations/app-read.js');
+const appRead = require('#model-apps/engine/operations/app-read.js');
 
 let recording = null;
 const recorded = async () => (recording ||= recordDownload({ root: makeTempDir('app-read-settlement-') }));

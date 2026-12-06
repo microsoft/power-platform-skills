@@ -10,7 +10,7 @@
 // A request's run scope (engine/context/request-scope.js) rides from its options onto the request the gate judges, as the
 // production client hands it (engine/transport/http-client.js withRequestScope): a publish sent through a permit's view is
 // judged by that permit.
-const { transferRequestScope } = require('../../../engine/context/request-scope.js');
+const { transferRequestScope } = require('#model-apps/engine/context/request-scope.js');
 
 function gatedClient(org, barrier, observer = null) {
   const text = (b) => (b == null ? '' : typeof b === 'string' ? b : JSON.stringify(b));

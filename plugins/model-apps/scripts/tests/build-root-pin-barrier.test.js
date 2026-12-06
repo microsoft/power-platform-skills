@@ -7,12 +7,12 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 const { witness } = require('./helpers/build-root-witness.js');
-const { createDryOpener } = require('../../engine/build/dry-opener.js');
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { createDryOpener } = require('#model-apps/engine/build/dry-opener.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
 const G = require('./helpers/gate-pairs.js');
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-pin-barrier';
 const sources = () => ({ dataverse: { audience: 'dataverse', getToken: () => TOKEN } });

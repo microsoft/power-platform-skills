@@ -1,11 +1,12 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { renderAppPreview } = require('../../engine/features/app/preview.js');
+const { renderAppPreview } = require('#model-apps/engine/features/app/preview.js');
 
-const sample = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', `app-spec.${n}.json`), 'utf8'));
+const sample = (n) => JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', `app-spec.${n}.json`), 'utf8'));
 
 test('renderAppPreview renders every design section for the support-desk sample', () => {
   const out = renderAppPreview(sample('support-desk'));

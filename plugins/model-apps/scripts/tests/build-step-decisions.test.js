@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
 const APP = '11111111-0000-4000-8000-000000000001';
@@ -296,7 +296,7 @@ test('a halt\'s debts are settled once: the barrier is asked once for each table
 test('a retried build halting twice on the same error object owes the second attempt\'s publishes, and its settlement publishes them', async () => {
   const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-  const { ConnectionError } = require('../host/maker-sdk.js');
+  const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
   const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
   const { sdk, calls } = loggedMockSdk([]);
   const unavailable = new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/savedqueryvisualizations', 503, 'Service Unavailable', {});

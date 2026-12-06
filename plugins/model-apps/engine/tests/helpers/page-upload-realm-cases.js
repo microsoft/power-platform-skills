@@ -3,18 +3,19 @@
 // ports (helpers/page-upload-memory.js), and the planted Node globals the proof must catch. The planted proofs are dealt over files
 // by operation (MUTANT_GROUPS): each plant bundles a copy of the engine, and all six in one file took most of its time, about a
 // minute projected on a slow Windows runner.
+const { PLUGIN_ROOT } = require('../../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sameInRealmAsOnNode } = require('./write-realm.js');
 const { registeredEngine } = require('./registered-engine.js');
-const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
-const { PAGE_COMMAND_PORTS } = require('../../contract/page-command-ports.js');
+const { PAGE_UPLOAD_PORTS } = require('#model-apps/engine/contract/page-upload-ports.js');
+const { PAGE_COMMAND_PORTS } = require('#model-apps/engine/contract/page-command-ports.js');
 const memory = require('./page-upload-memory.js');
 
 const TESTS = path.resolve(__dirname, '..');
-const ENGINE = path.resolve(TESTS, '..');
+const ENGINE = path.resolve(PLUGIN_ROOT, 'engine');
 
 // The realm's ports carry JSON texts, so the source is handed as its text: the rule's sourceText takes text or bytes alike.
 const asText = (port, name) => (port === 'files' && name === 'readBytes' ? () => memory.SOURCE : null);

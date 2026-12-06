@@ -4,6 +4,7 @@
 // follow its schedule fails, that a replay is byte-identical when repeated, that each invariant catches the violation it is about, and
 // how the recording command classifies a change. The lifecycle itself is replayed in schedule-replay-in-order.test.js and
 // schedule-replay-seeded.test.js.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { createReplay, seededChooser, scheduleText, parseSchedule } = require('./helpers/schedule-replay.js');
 const determinism = require('./helpers/replay-determinism.js');
 const test = require('node:test');
@@ -542,7 +543,7 @@ test('late work: an environment that never answers fails the replay, naming the 
 
 test('isolation: the replay controls refuse a shared test process, a product module loaded first, and replaced controls', () => {
   const det = require.resolve('./helpers/replay-determinism.js');
-  const product = path.join(__dirname, '..', '..', 'engine', 'support', 'map-limit.js');
+  const product = path.join(PLUGIN_ROOT, 'engine', 'support', 'map-limit.js');
   const child = require('node:child_process').spawnSync(process.execPath, ['-e', `require(${JSON.stringify(product)}); require(${JSON.stringify(det)})`], { encoding: 'utf8' });
   assert.notEqual(child.status, 0);
   assert.match(child.stderr, /product modules were loaded before the replay controls.*map-limit\.js/);
@@ -551,7 +552,7 @@ test('isolation: the replay controls refuse a shared test process, a product mod
   assert.throws(() => determinism.assertIsolated({ cache: {}, execArgv: ['--test-isolation', 'none'], nodeOptions: '' }), /runs test files without isolation/);
   assert.throws(() => determinism.assertIsolated({ cache: {}, execArgv: [], nodeOptions: '--max-old-space-size=4096 --experimental-test-isolation none' }), /runs test files without isolation/);
   assert.doesNotThrow(() => determinism.assertIsolated({ cache: {}, execArgv: ['--test-isolation', 'process'], nodeOptions: '' }));
-  const engineModule = path.join(__dirname, '..', '..', 'engine', 'core', 'any.js');
+  const engineModule = path.join(PLUGIN_ROOT, 'engine', 'core', 'any.js');
   assert.throws(() => determinism.assertIsolated({ cache: { [engineModule]: {} }, execArgv: [], nodeOptions: '' }), /product modules were loaded before the replay controls.*engine/);
   assert.doesNotThrow(() => determinism.assertIsolated({ cache: {}, execArgv: [], nodeOptions: '' }));
   const random = Math.random;

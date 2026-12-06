@@ -4,6 +4,7 @@
 // learns the names of a CommonJS module by reading its source (it does not run it first), so a binding that builds `module.exports`
 // by spreading or re-exporting another module hides the names; the binding writes them out. The lists below were read, the same way,
 // from each released module before it moved; `default` and `module.exports` are what Node adds to every CommonJS module.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -226,15 +227,15 @@ const ORDER = {
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
-    assert.deepEqual(Object.keys(require(path.join(__dirname, '..', '..', file))), names);
+    assert.deepEqual(Object.keys(require(path.join(PLUGIN_ROOT, file))), names);
   });
 }
 
 for (const [file, names] of Object.entries(RELEASED)) {
   test(`an ES-module importer of ${file} finds the named exports it found before the move`, async () => {
-    const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', file)).href);
+    const namespace = await import(pathToFileURL(path.join(PLUGIN_ROOT, file)).href);
     assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), LEXED[file] || names);
-    assert.deepEqual(Object.keys(require(path.join(__dirname, '..', '..', file))).sort(), names);
+    assert.deepEqual(Object.keys(require(path.join(PLUGIN_ROOT, file))).sort(), names);
   });
 }
 
@@ -394,7 +395,7 @@ const ASYNC = {
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
-    const mod = require(path.join(__dirname, '..', '..', file));
+    const mod = require(path.join(PLUGIN_ROOT, file));
     const asyncNames = Object.keys(mod).filter((k) => typeof mod[k] === 'function' && mod[k].constructor && mod[k].constructor.name === 'AsyncFunction').sort();
     assert.deepEqual(asyncNames, names);
   });
@@ -408,7 +409,7 @@ const shapeOf = (v) => {
 
 for (const [file, shapes] of Object.entries(SHAPES)) {
   test(`every export of ${file} is the kind of value, of the length and name, it was before the move`, () => {
-    const mod = require(path.join(__dirname, '..', '..', file));
+    const mod = require(path.join(PLUGIN_ROOT, file));
     assert.deepEqual(Object.fromEntries(Object.keys(mod).sort().map((k) => [k, shapeOf(mod[k])])), shapes);
   });
 }

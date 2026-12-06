@@ -9,9 +9,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { createManagedBindings } = require('../../engine/managed/managed-bindings.js');
-const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
-const { managedBindingsStore } = require('../host/node/managed-bindings-store.js');
+const { createManagedBindings } = require('#model-apps/engine/managed/managed-bindings.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('#model-apps/engine/ports/managed-bindings-store.js');
+const { managedBindingsStore } = require('#model-apps/scripts/host/node/managed-bindings-store.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

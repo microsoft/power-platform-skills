@@ -13,19 +13,19 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { noRootReads } = require('./helpers/build-root-witness.js');
 // The engine host's own readers part: a reclaim of a refused activation reads and replans in its private workspace (workflowReclaim).
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
-const { runSdkBuild, openBuildBindingGroups } = require('../host/sdk-build.js');
-const { workflowLifecycleRunner } = require('../host/workflow-drive.js');
-const { isTransientHalt } = require('../build-model-app.js');
-const rules = require('../host/rule-settlement.js');
-const flows = require('../host/bpf-settlement.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('#model-apps/scripts/host/deferred-workflow-gate.js');
+const { runSdkBuild, openBuildBindingGroups } = require('#model-apps/scripts/host/sdk-build.js');
+const { workflowLifecycleRunner } = require('#model-apps/scripts/host/workflow-drive.js');
+const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+const rules = require('#model-apps/scripts/host/rule-settlement.js');
+const flows = require('#model-apps/scripts/host/bpf-settlement.js');
 // The two routes' builds of one declared rule or flow (`engineBuild`, `todayBuild`), shared with the hard-cut child.
 const { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen } = require('./helpers/workflow-reclaim-cut.js');
 
@@ -536,7 +536,7 @@ for (const kind of ['rule', 'bpf']) {
   test(`today's route over a ${kind} activation refused 412 and its rerun reads no new member, never loads the reclaim and makes no private workspace`, async (t) => {
     // Both settlements require the reclaim workspace's module (its privateDraft), so its load proves nothing: what the engine host's
     // private reader makes, one fresh memory storage per operation, is what today's route must never make.
-    const made = t.mock.method(require('../../engine/support/memory-storage.js'), 'createMemoryStorage');
+    const made = t.mock.method(require('#model-apps/engine/support/memory-storage.js'), 'createMemoryStorage');
     const seen = { store: new Set(), observer: new Set(), opts: new Set(), loads: new Set() };
     let run = 0;
     const today = await activationThenRerun((at) => (run += 1) === 1 ? todayBuild(as, at) : todayRecorded(as, at, seen), REFUSED_412);
@@ -633,7 +633,7 @@ async function reclaimLedger(t, as, { second = null, run = engineBuild, around =
   const seed = envelopes[from - 1];
   return { engine, seed, ledger: transitionsOf(envelopes.slice(from - 1), as).map((l) => l.replace(/"[0-9a-f]{64}"/g, '<sha>')) };
 }
-const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
+const { fingerprint } = require('#model-apps/engine/managed/managed-activation-reclaim.js');
 // Another owner of the same workspace: a handle of its own, opened fresh so it reads the store as the disk now holds it.
 const otherStore = (as, dir) => openBuildBindingGroups({ ...SPEC, ...as.extra }, { apply: true, env: ORIGIN, workspaceDir: dir, appDir: dir, barrier: createPublicationBarrier() }).store;
 const pendingOf = (store, as) => store.snapshot().envelope.attempts.find((a) => a.family === as.family && a.key === as.key);
@@ -818,7 +818,7 @@ for (const kind of ['rule', 'bpf']) {
 // maker's durable workspace is written exactly as today's route writes it. Observed here: the real readers part, its private
 // reader's operations timed against the wire (`windows`), every file system call any of them makes (`touched`), and the
 // durable workspace's artifact writes (`copyOps`).
-const memoryStorage = require('../../engine/support/memory-storage.js');
+const memoryStorage = require('#model-apps/engine/support/memory-storage.js');
 const FS_CALLS = ['open', 'readFile', 'writeFile', 'appendFile', 'rename', 'unlink', 'rm', 'rmdir', 'mkdir', 'mkdtemp', 'stat', 'lstat', 'readdir', 'access', 'copyFile', 'opendir', 'realpath'];
 function observedReaders(t, wireOf, { prepare = null } = {}) {
   const seen = { windows: [], touched: [], made: [], inside: 0 };

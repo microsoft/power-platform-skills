@@ -5,6 +5,7 @@
 // every call made through it. Each scenario runs in its own Node process, so each starts with an empty module cache: the order the
 // bindings are first required in is the scenario. The same probe runs on any checkout of the plugin (`root`), so the table recorded
 // from the barrier before it moved into the engine (scripts/tests/record-publication-barrier-adapters.js) pins its binding now.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
@@ -100,7 +101,7 @@ const sent = [];
 `;
 
 /** The table for the plugin checkout at `root`: { [scenario]: { makes: [[tag, moment]], steps: [{ step, answer, reads }], sent } }. */
-function adapterTable(root = path.resolve(__dirname, '..', '..', '..')) {
+function adapterTable(root = path.resolve(PLUGIN_ROOT)) {
   const table = {};
   for (const [name, order] of Object.entries(SCENARIOS)) {
     const out = execFileSync(process.execPath, ['-e', CHILD, JSON.stringify([order, BINDINGS, ORIGIN])], {

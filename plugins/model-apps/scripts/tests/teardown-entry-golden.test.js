@@ -15,6 +15,7 @@
 // request as its method and URL with a digest of its header lines and body, each call above the socket as a digest, each file as a
 // digest, stdout and stderr in full — so one byte changed anywhere fails, and the golden stays readable. A command line refused
 // before it opens a client is run as the plugin's own script, with no socket at all.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,13 +26,13 @@ const { assertGolden, GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runOn } = require('./helpers/teardown-socket-run.js');
-const { workspaceParent } = require('../host/temp-workspace.js');
+const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
 const { scenarios, ENVIRONMENT } = require('./helpers/teardown-entry-scenarios.js');
 
 const NAME = 'teardown-entry-vectors.json';
 const ENTRY_SCENARIOS = require.resolve('./helpers/teardown-entry-scenarios.js');
 const ROLLBACK = require.resolve('./helpers/teardown-rollback-scenarios.js');
-const SCRIPT = path.join(__dirname, '..', 'teardown-model-app.js');
+const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js');
 
 const digest = (value) => crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex').slice(0, 16);
 // runOn's folders are nested (`{ 'name/': { … } }`, null for a folder that is not there); argumentCases' are flat. Both are written

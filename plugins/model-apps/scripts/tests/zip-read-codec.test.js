@@ -7,6 +7,7 @@
 //   - every archive the suite's existing archive tests read: those tests are run again with tests/helpers/pure-codec-preload.js,
 //     which makes host/zip-read.js inflate with the pure codec, and must pass unchanged; each archive they read is recorded,
 //     and read again with zlib and in the bare context, which must answer what the pure codec answered.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,10 +17,10 @@ const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
 const { loadBare } = require('./helpers/bare-context.js');
-const shim = require('../host/zip-read.js');
-const engine = require('../../engine/codec/zip-read.js');
+const shim = require('#model-apps/scripts/host/zip-read.js');
+const engine = require('#model-apps/engine/codec/zip-read.js');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(PLUGIN_ROOT);
 const CODEC_FILES = ['engine/codec/inflate.js', 'engine/codec/zip-read.js'].map((file) => path.join(ROOT, file));
 const GOLDEN = JSON.parse(fs.readFileSync(path.join(__dirname, 'golden', 'zip-read-corpus.json'), 'utf8'));
 const CASES = corpus();

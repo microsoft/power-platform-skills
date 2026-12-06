@@ -10,7 +10,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { PLAN_PORTS } = require('../../contract/app-plan-ports.js');
+const { PLAN_PORTS } = require('#model-apps/engine/contract/app-plan-ports.js');
 
 const SPEC = () => ({
   solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, app: { name: 'Tasks' },

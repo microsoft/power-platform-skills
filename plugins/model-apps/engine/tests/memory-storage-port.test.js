@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const v8 = require('node:v8');
 const vm = require('node:vm');
 
-const { createMemoryStoragePort } = require('../transport/memory-storage-port.js');
+const { createMemoryStoragePort } = require('#model-apps/engine/transport/memory-storage-port.js');
 
 const MB = 1024 * 1024;
 const CLEAN = { opened: 0, released: 0, allocated: 0, live: 0 };

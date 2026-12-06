@@ -49,7 +49,7 @@ const { registerPageCases } = require('./records-pages.js');
 const {
   checkRecords, checkRecordRead, checkRecordProbe, checkRecordWrite, checkRecordList, checkLeaseOutcome, LEASE_TABLE,
   takeRecordPublish, takeOwnerName, takeOwnerStamp, takeOwnerVerdict, OWNER_EXPIRY_MS,
-} = require('../../ports/records.js');
+} = require('#model-apps/engine/ports/records.js');
 
 const SNAPSHOT = 'apply-snapshot.json';
 const STATE = 'configuration-create-state.v1.json';

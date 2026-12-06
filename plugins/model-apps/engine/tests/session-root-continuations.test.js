@@ -8,12 +8,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { composeHost } = require('../ports/capabilities.js');
-const { createSessionRoot } = require('../gates/session-root.js');
-const { createRunTransport } = require('../transport/run-transport.js');
-const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED } = require('../transport/continuation-chain.js');
-const { collectionRows } = require('../managed/app-components.js');
-const { readSystemFormLayer } = require('../managed/systemform-inventory.js');
+const { composeHost } = require('#model-apps/engine/ports/capabilities.js');
+const { createSessionRoot } = require('#model-apps/engine/gates/session-root.js');
+const { createRunTransport } = require('#model-apps/engine/transport/run-transport.js');
+const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED } = require('#model-apps/engine/transport/continuation-chain.js');
+const { collectionRows } = require('#model-apps/engine/managed/app-components.js');
+const { readSystemFormLayer } = require('#model-apps/engine/managed/systemform-inventory.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = '/api/data/v9.2';

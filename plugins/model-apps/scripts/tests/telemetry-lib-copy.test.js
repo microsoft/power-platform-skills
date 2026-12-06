@@ -15,6 +15,7 @@
 // This plugin's own `ikey.json` is deliberately NOT compared: each plugin provisions its own key and
 // event stream, and copying another plugin's is exactly the mistake the repo rules forbid.
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,8 +23,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
-const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
+const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT, '.');
 const PLUGIN_LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'lib');
 const SHARED_LIB = path.join(REPO_ROOT, 'shared', 'telemetry', 'lib');
 

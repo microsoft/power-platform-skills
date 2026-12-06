@@ -15,17 +15,17 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const bundle = require('../host/sdk-bundle.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { runTeardown } = require('../host/sdk-teardown.js');
-const { findExistingTable, provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { runTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { findExistingTable, provisionDataModel, BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, annotateLivePlan, planFor } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, annotateLivePlan, planFor } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor } = require('../verify-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

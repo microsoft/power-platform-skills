@@ -2,13 +2,14 @@
 // scripts/genpage-shared-check.js: the check the /genpage edit flow runs before it uploads an edit — the other apps whose navigation shows the page. The backend's own scan is tested in
 // genpage-sdk-verbs.test.js (`sharedWith`); this file says what the SCRIPT does with each answer: what it asks, what it prints, and — the point of it — the exit status, which is how the skill
 // tells "ask the user" (2) from "could not tell" (1) from "nothing to say" (0).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { main, parseCommand, decide, unconfirmedMessage, UsageError, UNCONFIRMED_EXIT } = require('../genpage-shared-check.js');
+const { main, parseCommand, decide, unconfirmedMessage, UsageError, UNCONFIRMED_EXIT } = require('#model-apps/scripts/genpage-shared-check.js');
 
-const SCRIPT = path.join(__dirname, '..', 'genpage-shared-check.js');
+const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'genpage-shared-check.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = '22222222-0000-4000-8000-0000000000bb';
 const P1 = '11111111-0000-4000-8000-000000000001';
@@ -190,7 +191,7 @@ test('exit statuses: 0 for a page nobody else shows, 2 for a question, 1 for a f
 
 const fs = require('node:fs');
 const PHASE6 = (() => {
-  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'edit-flow.md'), 'utf8');
+  const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'skills', 'genpage', 'edit-flow.md'), 'utf8');
   const start = text.indexOf('## Edit Phase 6:');
   return text.slice(start, text.indexOf('## Edit Phase 7:', start)).replace(/\s+/g, ' ');
 })();
@@ -216,7 +217,7 @@ test('edit flow, Phase 6: it says the check is a point-in-time scan, not a lock,
 
 // ── the verification fix-up is another upload of the same page ──────────────────────────────────────────────────
 
-const SKILL_DIR = path.join(__dirname, '..', '..', 'skills', 'genpage');
+const SKILL_DIR = path.join(PLUGIN_ROOT, 'skills', 'genpage');
 const flat = (file) => fs.readFileSync(path.join(SKILL_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
 const SECTION_75 = (() => {
   const text = flat('verify-flow.md');

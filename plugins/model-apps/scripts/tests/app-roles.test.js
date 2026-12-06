@@ -7,10 +7,10 @@
 // platform answered a list with nothing in it — a draft that was never published, a refused read and an answer that is no list are each "not checked".
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
-const roles = require('../../engine/features/app/app-roles.js');
+const roles = require('#model-apps/engine/features/app/app-roles.js');
 
 const { appIdFor, appRoleIdsFor, appRolesOf } = roles;
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -43,7 +43,7 @@ function fakeSdk({ appRows = [{ appmoduleid: APP_ID }], resolve, rows = [], body
 // --- verify's readers, moved ----------------------------------------------------------------------------------------------------------
 
 test('appIdFor and appRoleIdsFor are verify-model-app.js\u2019s own exports, now defined here', () => {
-  const verify = require('../verify-model-app.js');
+  const verify = require('#model-apps/scripts/verify-model-app.js');
   assert.strictEqual(verify.appIdFor, appIdFor);
   assert.strictEqual(verify.appRoleIdsFor, appRoleIdsFor);
 });
@@ -198,7 +198,7 @@ test('REAL BUNDLE: a draft app — saved, never published — is not absent: it 
   assert.strictEqual(answer.state, 'read', JSON.stringify(answer));
   assert.deepStrictEqual(answer.roles.map((r) => r.name), ['Viewer']);
   assert.deepStrictEqual(org.writes(), []);
-  const { listApps } = require('../apps.js');
+  const { listApps } = require('#model-apps/scripts/apps.js');
   const listed = await listApps(ORIGIN, {}, client(org));
   assert.deepStrictEqual(listed.apps.map((a) => [a.uniqueName, a.published, a.unpublishedChanges]), [['contoso_pm', false, true]], 'the same app, as the plugin\u2019s own listing sees it');
 });

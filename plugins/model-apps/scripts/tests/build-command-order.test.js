@@ -8,14 +8,14 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 const { appFiles, command, json, watch } = require('./helpers/build-command-capture.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { spec } = require('./helpers/route-oracle-org.js');
-const store = require('../host/apply-snapshot-store.js');
-const journal = require('../host/build-journal.js');
-const engine = require('../host/sdk-build.js');
-const changedOnly = require('../host/changed-only-flow.js');
-const verify = require('../host/verify-spec.js');
-const pages = require('../host/genpage-sdk.js');
-const maker = require('../host/maker-sdk.js');
-const http = require('../host/sdk-http-client.js');
+const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const journal = require('#model-apps/scripts/host/build-journal.js');
+const engine = require('#model-apps/scripts/host/sdk-build.js');
+const changedOnly = require('#model-apps/scripts/host/changed-only-flow.js');
+const verify = require('#model-apps/scripts/host/verify-spec.js');
+const pages = require('#model-apps/scripts/host/genpage-sdk.js');
+const maker = require('#model-apps/scripts/host/maker-sdk.js');
+const http = require('#model-apps/scripts/host/sdk-http-client.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
 
 function pageSpec() {
@@ -425,7 +425,7 @@ test('today a halt reported from a pending write halts the journal, keeps approv
 test('today an early auth refusal opens no gates, SDK or journal and the next invocation in that workspace can build', async (t) => {
   let calls = 0;
   const f = fixture(t, { authVerdict: () => ++calls === 1 ? { ok: false, error: 'sign in first' } : { ok: true } });
-  watch(t, require('../host/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
+  watch(t, require('#model-apps/scripts/host/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
   // No `createAttemptSendObserver` watch: the engine route never makes that observer (its send windows are opened by its dispatch
   // facets, host/dispatch-facets.js), so a watch on it could not show it was live in the positive control below.
   const first = await f.run(['--verify']);

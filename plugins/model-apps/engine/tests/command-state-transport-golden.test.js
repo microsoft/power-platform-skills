@@ -22,13 +22,13 @@ test('the recording covers accepted and refused roots, reads, continuations and 
 });
 
 test('scripts/host/command-state-contract.js says the recorded vocabulary', () => {
-  assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(require('../../scripts/host/command-state-contract.js'))), recorded.vocabulary);
+  assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(require('#model-apps/scripts/host/command-state-contract.js'))), recorded.vocabulary);
 });
 
 test('engine/contract/command-state-contract.js says the recorded vocabulary, and the library re-exports its very values', () => {
-  const engine = require('../contract/command-state-contract.js');
+  const engine = require('#model-apps/engine/contract/command-state-contract.js');
   assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(engine)), recorded.vocabulary);
-  const lib = require('../../scripts/host/command-state-contract.js');
+  const lib = require('#model-apps/scripts/host/command-state-contract.js');
   for (const name of ['BAR_BY_LOCATION', 'UNSUPPORTED_BAR', 'ROW_VERSION', 'REASONS', 'CODE_BY_REASON', 'codeForReasons', 'guidOf', 'CommandStateError']) {
     assert.equal(lib[name], engine[name], `scripts/lib re-exports the engine's ${name}`);
   }
@@ -47,7 +47,7 @@ const urlTableText = () => {
 };
 
 test('engine/features/commands/command-state-transport.js over a url port gives every case the recorded answer', async () => {
-  const engine = require('../features/commands/command-state-transport.js');
+  const engine = require('#model-apps/engine/features/commands/command-state-transport.js');
   assert.deepEqual(JSON.parse(await runCommandStateTransportCases(engine, urlTableText())), recorded.transport);
 });
 
@@ -58,7 +58,7 @@ test('on the hosting worker\'s bare V8 the engine transport gives every case the
 });
 
 test('a host that hands the engine transport no url port is refused by name, before the client or the API root is asked anything', () => {
-  const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+  const { createCommandStateTransport } = require('#model-apps/engine/features/commands/command-state-transport.js');
   const asked = [];
   const client = { get get() { asked.push('client.get'); return async () => ({}); } };
   const apiUrl = (path) => { asked.push('apiUrl'); return `https://contoso.crm.dynamics.com/api/data/v9.0${path}`; };

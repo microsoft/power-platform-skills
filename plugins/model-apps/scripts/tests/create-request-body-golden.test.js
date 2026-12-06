@@ -8,11 +8,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/create-request-body-golden.json');
 const V = require('../../engine/tests/helpers/create-request-body-vectors.js');
-const crb = require('../host/create-request-body.js');
+const crb = require('#model-apps/scripts/host/create-request-body.js');
 
 // Today's route reaches the throwaway opener through host/throwaway-sdk.js, required when it is called: a stand-in in the require
 // cache is what it finds, so the scripted workspace is used without making a folder or loading the SDK bundle.
-const TW = require.resolve('../host/throwaway-sdk.js');
+const TW = require.resolve('#model-apps/scripts/host/throwaway-sdk.js');
 function withStandIn(fn) {
   const before = require.cache[TW];
   const expectedWith = (withThrowawaySdk) => {
@@ -37,7 +37,7 @@ test('the create body each scripted push answers, and every call made to work it
 // the realm's own prototypes.
 test('the same capture, worked by the engine alone in a bare-V8 realm, is exactly as recorded and touches nothing outside it', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
-  const { parse } = require('../host/node/url.js');
+  const { parse } = require('#model-apps/scripts/host/node/url.js');
   const hosted = createHostedRealm({ entries: { crb: 'managed/create-request-body.js' }, helpers: { vectors: 'create-request-body-vectors.js' } });
   const bodies = (withThrowawaySdk) => hosted.engine.crb.createRequestBodies({ url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) });
   const refused = () => { throw new Error('today\'s route asked for the throwaway opener'); };
@@ -48,7 +48,7 @@ test('the same capture, worked by the engine alone in a bare-V8 realm, is exactl
 });
 
 test('a host that hands no url parse or no throwaway opener is refused by name before anything is worked out', () => {
-  const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
+  const { createRequestBodies } = require('#model-apps/engine/managed/create-request-body.js');
   const opened = [];
   const throwawaySdk = () => { opened.push('throwaway'); return {}; };
   const cases = [
@@ -67,8 +67,8 @@ test('a host that hands no url parse or no throwaway opener is refused by name b
 // backed by getters, or one that changes between reads, cannot pass the check and then hand the run something else after a
 // throwaway SDK was opened or a draft pushed.
 test('each port and the url parse are read once, when the readers are made, and never again while a body is worked out', async () => {
-  const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
-  const { parse } = require('../host/node/url.js');
+  const { createRequestBodies } = require('#model-apps/engine/managed/create-request-body.js');
+  const { parse } = require('#model-apps/scripts/host/node/url.js');
   const reads = { url: 0, parse: 0, throwawaySdk: 0 };
   const stale = () => { throw new Error('a port was read again'); };
   const urlPort = { get parse() { reads.parse += 1; return reads.parse === 1 ? parse : stale; } };
@@ -93,7 +93,7 @@ test('each port and the url parse are read once, when the readers are made, and 
 });
 
 test('a null port, or one whose getter throws, is refused by name as a missing one', () => {
-  const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
+  const { createRequestBodies } = require('#model-apps/engine/managed/create-request-body.js');
   const throws = () => { throw new Error('unreadable'); };
   const cases = [
     [null, ['url.parse', 'throwawaySdk']],

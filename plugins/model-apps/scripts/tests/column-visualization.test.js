@@ -12,16 +12,17 @@
 //      `controlconfigurations` set. That must SKIP, not fail the data-model phase.
 //   4. VERIFY — reconciliation is by VALUE. An existence-only check would pass a column deployed
 //      with the wrong renderer.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../host/app-spec.js');
-const { provisionDataModel, isVisualizationUnsupported } = require('../host/entity-provision.js');
-const { verifySpec } = require('../host/verify-spec.js');
+const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('#model-apps/scripts/host/app-spec.js');
+const { provisionDataModel, isVisualizationUnsupported } = require('#model-apps/scripts/host/entity-provision.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 
 function specWith(columns) {
   return {

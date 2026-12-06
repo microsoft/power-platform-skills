@@ -5,14 +5,15 @@
 // -> drop the seed tab; sub-grids/quick-views as control cells; events at /bag/c), capturing the real
 // serialized wire payloads. The mock-based sdk-build.test.js covers the ENGINE orchestration; these
 // lock the COMPILER<->ADAPTER contract that the mock cannot (real formxml, adapter defaulting, 412).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const ai = require('../../engine/features/forms/artifact-intent.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
 const { formFacts } = require('./wire-facts.js');
 
 const SUBGRID_CLASS_ID = 'E7A81278-8635-4D9E-8D4D-59480B391C5B';

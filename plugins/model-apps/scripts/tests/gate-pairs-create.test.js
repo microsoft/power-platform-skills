@@ -572,14 +572,14 @@ test('create set pairs: the witnesses fail when the explicit side answers the PA
 // expectedCreateBody): replaced here, before host/creates-stable-build.js is loaded (it takes the function when it loads), by
 // the scenario's fake SDK's own answer, which both sides then read — the ambient hook through the module, the explicit
 // one through the host's `prepare` below.
-const CRB_PATH = require.resolve('../host/create-request-body.js');
-const CSB_PATH = require.resolve('../host/creates-stable-build.js');
+const CRB_PATH = require.resolve('#model-apps/scripts/host/create-request-body.js');
+const CSB_PATH = require.resolve('#model-apps/scripts/host/creates-stable-build.js');
 assert.equal(require.cache[CSB_PATH], undefined, 'creates-stable-build.js is loaded after the stub below, not before');
 require(CRB_PATH).expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 const { createStableCreates } = require(CSB_PATH);
-const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
+const { readLocalCreateState } = require('#model-apps/engine/managed/creates-local.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { intentSha256 } = require('#model-apps/engine/contract/declared-reconcile.js');
 
 // The protected families, as host/creates-stable-build.js FAMILY names their collection and id field.
 const FAMILIES = Object.freeze({

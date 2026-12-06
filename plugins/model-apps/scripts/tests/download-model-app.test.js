@@ -1,12 +1,13 @@
 'use strict'; // @test area=download layer=entry kind=behaviour
 // Also guards https://github.com/microsoft/power-platform-skills/issues/494 — download did not read
 // artifact descriptions back, so a downloaded spec silently lost every description on rebuild.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { untypedColumnNames, collectGlobalChoices, finalizeGlobalChoices, resolveAppId, collectSitemap, parseDownloadedPages, entityFromMetadata, readEntityWithDescriptions, readDescriptionInventory, iconWebResources, readDashboards, readRelationships, droppedSubareaCount, preserveAuthoredLanguageCode } = require('../download-model-app.js');
+const { untypedColumnNames, collectGlobalChoices, finalizeGlobalChoices, resolveAppId, collectSitemap, parseDownloadedPages, entityFromMetadata, readEntityWithDescriptions, readDescriptionInventory, iconWebResources, readDashboards, readRelationships, droppedSubareaCount, preserveAuthoredLanguageCode } = require('#model-apps/scripts/download-model-app.js');
 const { currentReadSdk, APP: COMPONENT_APP_ID, CURRENT: COMPONENT_LAYER_ID } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
@@ -1107,20 +1108,20 @@ test('readDashboards withholds a dashboard whose name cannot be read, instead of
 });
 
 // ── assignPageKeys + missingDownloads + full round-trip ──────────────
-const { assignPageKeys, missingDownloads, recoverAppSolution, appComponentEntities } = require('../download-model-app.js');
+const { assignPageKeys, missingDownloads, recoverAppSolution, appComponentEntities } = require('#model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
-const { reconcilePageIds, buildManifest } = require('../../engine/features/pages/manifest.js');
+const { reconcilePageIds, buildManifest } = require('#model-apps/engine/features/pages/manifest.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
-const { validateAppSpec } = require('../host/app-spec.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 // `enrichesDefaultViews` gates the destructive default-view rewrite; a DOWNLOADED table is flagged
 // `existing: true` because ownership is unprovable, so it must never trigger that rewrite.
-const { enrichesDefaultViews } = require('../host/sdk-build.js');
-const { appUniqueName } = require('../host/sdk-build.js');
-const { resolvePageRefs, reverseResolveNavIds } = require('../host/pageref-resolver.js');
+const { enrichesDefaultViews } = require('#model-apps/scripts/host/sdk-build.js');
+const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+const { resolvePageRefs, reverseResolveNavIds } = require('#model-apps/scripts/host/pageref-resolver.js');
 const { OBJECT_DIVISION_PAGE, LONG_KEY, lookBehindPage } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../host/typescript-views.js');
+const { setParserCheck } = require('#model-apps/scripts/host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 test('runDownload translates a fail-closed app read into a graceful error, not a raw SDK throw', async () => {
@@ -1651,10 +1652,10 @@ test('runDownload replaces the pages tree as a whole — a page deleted since th
 // folders were made, to check nothing is written or removed through them.
 
 const { spawnSync } = require('node:child_process');
-const { generatedFolders } = require('../download-model-app.js');
-const { writePageTree } = require('../host/node/page-tree-swap.js');
+const { generatedFolders } = require('#model-apps/scripts/download-model-app.js');
+const { writePageTree } = require('#model-apps/scripts/host/node/page-tree-swap.js');
 // The guarded-fs table is data: taken from the Node host that owns it, so the download script hands the read no module's data.
-const { GUARDED_FS_METHODS } = require('../host/node/page-tree-swap.js');
+const { GUARDED_FS_METHODS } = require('#model-apps/scripts/host/node/page-tree-swap.js');
 const { freshRenameWaitTotal } = require('./helpers/short-rename-wait.js');
 const { SWAP_A, SWAP_B, DOWNLOADED_A, seedEditedPages, treeBytes, swapGenpage, swapDownload } = require('./helpers/page-swap.js');
 
@@ -2229,7 +2230,7 @@ test('a download that replaces pages/ writes the same tree as before and leaves 
 
 // ── the CLI: every download stages its page tree and publishes it only after everything that can still stop it (#814) ──────────────────
 
-const { main: downloadMain } = require('../download-model-app.js');
+const { main: downloadMain } = require('#model-apps/scripts/download-model-app.js');
 
 // The app the CLI tests download: two generative pages, built on a fake environment (helpers/fake-lifecycle-org.js) and downloaded
 // through the command line's own route, the engine read. The first page navigates to the second, so the download rewrites its page.tsx
@@ -2873,7 +2874,7 @@ test('generatedFolders: each guarded fs method is refused on a path in a folder 
 });
 
 test('writePageTree, the staged readback and their helpers make no raw fs read, write, mkdir, rename or removal: each one in a folder they made goes through the one guarded fs (#814)', () => {
-  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
+  const read = (file) => fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', file), 'utf8').replace(/\r\n/g, '\n');
   // A top-level function, from its `function` line to its closing brace (the first line that is just `}`).
   const body = (text, name) => {
     const start = text.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
@@ -3302,7 +3303,7 @@ test('runDownload does not guess a publisher prefix when the candidate solutions
   const APP_UNIQUE = 'contoso_disagree';
   // One with a foreign prefix, and one that still has the name the build generated under its real prefix —
   // which must be carried too: omitted, a rebuild under the placeholder prefix generated another and created it twice.
-  const { manyToManySchemaName } = require('../host/app-spec.js');
+  const { manyToManySchemaName } = require('#model-apps/scripts/host/app-spec.js');
   const generated = manyToManySchemaName({ entity1: 'contoso_item', entity2: 'contoso_item' }, 'contoso');
   const manyToMany = [
     { SchemaName: 'fabrikam_ItemItemLink', Entity1LogicalName: 'contoso_item', Entity2LogicalName: 'contoso_item', IsCustomRelationship: true },
@@ -3400,7 +3401,7 @@ test('entityFromMetadata reports a NULL primaryAttribute rather than synthesizin
 test('a downloaded entity WITH real metadata validates as an App Spec entity', () => {
   // Guards the regression the null-signalling above could otherwise introduce: the normal path must
   // still produce a spec that actually validates and can be rebuilt.
-  const { validateAppSpec } = require('../host/app-spec.js');
+  const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
   const account = entityFromMetadata({ logicalName: 'account', schemaName: 'Account', displayName: 'Account', primaryNameAttribute: 'name' }, 'account');
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'co' },
@@ -3509,7 +3510,7 @@ test('appComponentEntities is best-effort — every failure path yields [] so do
 // export (the Node wrapper, host/app-components.js) still writes each note as a WARNING line on stderr when handed none.
 test('appComponentEntities: the engine reader needs a warn; the exported one writes its notes to stderr as before', async () => {
   const failing = { dataverse: { get: async () => { throw new Error('layer read refused'); } }, queryRecords: async () => [] };
-  const engine = require('../../engine/managed/app-components.js');
+  const engine = require('#model-apps/engine/managed/app-components.js');
   await assert.rejects(engine.appComponentEntities(failing, COMPONENT_APP_ID), TypeError);
   const handed = [];
   assert.deepStrictEqual(await engine.appComponentEntities(failing, COMPONENT_APP_ID, (m) => handed.push(m)), []);
@@ -3738,7 +3739,7 @@ test('a corrupt or invalid previous spec is ignored rather than failing the down
 // The fixtures below are the exact SHAPES measured on a live environment after a build — attribute
 // order, casing and the platform's own default block. The role GUID is synthetic: this repo is
 // public, and the test asserts nothing about the id's value.
-const { isRoleRestrictedFormXml } = require('../download-model-app.js');
+const { isRoleRestrictedFormXml } = require('#model-apps/scripts/download-model-app.js');
 
 const XML_RESTRICTED = '<form><tabs /><DisplayConditions Order="2" FallbackForm="false"><Role Id="{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}" /></DisplayConditions></form>';
 const XML_EVERYONE = '<form><tabs /><DisplayConditions Order="0" FallbackForm="true"><Everyone /></DisplayConditions></form>';
@@ -3973,7 +3974,7 @@ test('#514: readAppShellSettings decodes the header tri-state, where 1 means DIS
   // THE trap. HeaderAndNavigationRefresh is a Number tri-state: 2 = on, 1 = OFF, 0 = platform
   // default. A truthy read reports 1 as enabled, which is the same class of mistake that made
   // `ai.appFeatures: false` silently disable a live app's features.
-  const { readAppShellSettings } = require('../download-model-app.js');
+  const { readAppShellSettings } = require('#model-apps/scripts/download-model-app.js');
   const sdk = (headerValue, newLookValue) => ({
     queryRecords: async (entity) => {
       if (entity === 'settingdefinition') {
@@ -4001,7 +4002,7 @@ test('#514: the appsetting read is bound by setting DEFINITION, so $top cannot d
   // row means "inherits the environment", so a shell override pushed off the page round-trips as
   // inheritance and the rebuilt app silently reverts to the classic shell — the exact loss #514 fixed.
   // Bounding the query by the two definitions makes the result at most one row each, whatever the cap.
-  const { readAppShellSettings } = require('../download-model-app.js');
+  const { readAppShellSettings } = require('#model-apps/scripts/download-model-app.js');
   let appsettingOpts = null;
   const sdk = {
     queryRecords: async (entity, opts) => {
@@ -4026,7 +4027,7 @@ test('#514: a brace-wrapped id on either side of the join still resolves the set
   // spec with no error — so both sides are normalized. Measured live, Dataverse returns these ids
   // bare, so this guards the caller-supplied `appId` and any future formatting drift, not an observed
   // mismatch.
-  const { readAppShellSettings } = require('../download-model-app.js');
+  const { readAppShellSettings } = require('#model-apps/scripts/download-model-app.js');
   let appsettingOpts = null;
   const sdk = {
     queryRecords: async (entity, opts) => {
@@ -4041,7 +4042,7 @@ test('#514: a brace-wrapped id on either side of the join still resolves the set
 
 test('#514: a tenant without the setting definitions still downloads cleanly', async () => {
   // Best-effort: losing an optional shell setting must never fail a download.
-  const { readAppShellSettings } = require('../download-model-app.js');
+  const { readAppShellSettings } = require('#model-apps/scripts/download-model-app.js');
   const noDefs = { queryRecords: async () => [] };
   assert.deepStrictEqual(await readAppShellSettings(noDefs, 'app-1'), {});
   const throws = { queryRecords: async () => { throw new Error('no access to appsettings'); } };
@@ -4057,7 +4058,7 @@ test('#564 a downloaded spec carrying Choice/MultiChoice types still passes vali
   // obliges the column to carry options[] or a globalChoice, and a spec that fails its own gate is
   // useless. This is the positive counterpart to the long-standing "must not claim a type it cannot
   // substantiate" test — now that we CAN substantiate it, the result still has to validate.
-  const { validateAppSpec: validate } = require('../host/app-spec.js');
+  const { validateAppSpec: validate } = require('#model-apps/scripts/host/app-spec.js');
   const sdk = sdkWithOptionSets({
     attributes: [
       { logicalName: 'new_status', displayName: 'Status', attributeType: 'Picklist', isCustomAttribute: true },
@@ -4084,7 +4085,7 @@ test('#564 a downloaded spec carrying Choice/MultiChoice types still passes vali
 });
 
 test('#564 roundTrippedAware stops the report claiming a DECLARED global choice was left behind', () => {
-  const { roundTrippedAware: aware } = require('../download-model-app.js');
+  const { roundTrippedAware: aware } = require('#model-apps/scripts/download-model-app.js');
   const inventory = { globalChoices: [{ name: 'shared_stage' }, { name: 'untouched_set' }], forms: [{ name: 'F', entity: 'new_ticket' }] };
   const decls = new Map([['shared_stage', { name: 'shared_stage', options: ['Draft'] }]]);
   // The set the spec now declares IS carried forward, so reporting it as lost would be false. Every
@@ -4317,7 +4318,7 @@ test('a cross-language AMBIGUOUS option set leaves the column untyped instead of
   assert.strictEqual(col.options, undefined, 'and must not carry the invalid options[]');
   assert.deepStrictEqual(untypedColumnNames([e]), ['pp_t.pp_status'], 'it is named in the untyped warning instead');
   // The whole point: the emitted spec must still validate.
-  const { validateAppSpec: validate } = require('../host/app-spec.js');
+  const { validateAppSpec: validate } = require('#model-apps/scripts/host/app-spec.js');
   const res = validate({ solution: { uniqueName: 'S', publisherPrefix: 'pp' }, app: { name: 'A' }, entities: [e], appShell: { areas: [] } }, { profile: 'plan', reconstructed: true });
   assert.deepStrictEqual(res.errors, [], res.errors.join(' | '));
 });
@@ -4335,7 +4336,7 @@ test('duplicate PLAIN labels are still typed (they are a warning, not an error)'
 });
 
 test('the untyped-column warning names a label clash as the cause where that is it, and words every other column as before', () => {
-  const { untypedColumnWarnings } = require('../download-model-app.js');
+  const { untypedColumnWarnings } = require('#model-apps/scripts/download-model-app.js');
   const before = 'WARNING: 1 column(s) were captured WITHOUT a type (pp_t.pp_unread) — most likely Choice/MultiChoice columns whose option set could not be read. Rebuilding this spec into an environment that already has the table is unaffected, but rebuilding into a FRESH environment would create them as single-line Text. Add the type and options[] (or a globalChoice reference) by hand before a cross-environment rebuild.\n';
   assert.deepStrictEqual(untypedColumnWarnings(['pp_t.pp_unread']), [before], 'no clash: the warning it always was');
   assert.deepStrictEqual(untypedColumnWarnings([]), []);
@@ -4538,7 +4539,7 @@ test('runDownload emits ONLY referenced globalChoices (drives the real wiring, n
     assert.deepStrictEqual(((res.spec.descriptionInventory || {}).globalChoices || []).map((g) => g.name).sort(), ['bound_set', 'orphan_set']);
     // And tearing down this downloaded spec RETAINS the set it declares, as it retains the tables —
     // an org-wide option set this download cannot prove the app created (#587 item 6).
-    const { planTeardown } = require('../host/sdk-teardown.js');
+    const { planTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
     const gcSteps = planTeardown(res.spec).filter((s) => s.kind === 'globalChoice');
     assert.deepStrictEqual(gcSteps.map((s) => [s.target.name, s.target.existing]), [['bound_set', true]]);
     // And the emitted spec must still validate.
@@ -4760,7 +4761,7 @@ test('readRelationships carries a divergent N:N SchemaName, and omits it when it
   assert.strictEqual(nn[0].schemaName, 'new_CustomTicketTagLink', 'a deployed name a rebuild could not guess must be carried');
 
   // 2. The GENERATED default -> omitted, so the spec stays minimal and the build composes it.
-  const { manyToManySchemaName } = require('../host/app-spec.js');
+  const { manyToManySchemaName } = require('#model-apps/scripts/host/app-spec.js');
   const auto = manyToManySchemaName({ entity1: 'new_ticket', entity2: 'new_tag' }, 'new');
   const matching = await readRelationships(mk(auto), ['new_ticket', 'new_tag'], 'new');
   const nn2 = (matching.relationships || []).filter((r) => r.type === 'ManyToMany');

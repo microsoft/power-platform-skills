@@ -8,6 +8,7 @@
 // must do: the sequences the ambient route cannot reach (a seal held at the close, a pin set after its create ended,
 // a scope opened from a closed one) and the wiring faults it refuses.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,14 +16,14 @@ const os = require('node:os');
 const path = require('node:path');
 const S = require('../../engine/tests/helpers/scope-fixtures.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../host/managed-create-transport.js');
-const MCB = require('../host/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../host/managed-feature-contract.js');
-const { apiPath } = require('../host/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const CB = require('../host/configuration-create-bindings.js');
-const CA = require('../host/configuration-artifacts.js');
-const { createManagedCreateContext } = require('../host/managed-create-context.js');
+const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
+const MCB = require('#model-apps/scripts/host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const CB = require('#model-apps/scripts/host/configuration-create-bindings.js');
+const CA = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
 const B = require('./helpers/managed-batch.js');
 const HP = require('../../engine/tests/helpers/hand-off-points.js');
 const {
@@ -914,7 +915,7 @@ test('gate hand-off points: every point the facets\' source has is a row of the 
 });
 
 test('gate hand-off points: negative control — an outside call or an await added to a facet module is a point no row covers yet', () => {
-  const GATES = path.join(__dirname, '..', '..', 'engine', 'gates');
+  const GATES = path.join(PLUGIN_ROOT, 'engine', 'gates');
   const edits = {
     'managed-create-set.js': ['    s.sealing = true;\n', '    store.flush();\n    s.sealing = true;\n'],
     'create-run.js': ['    const pin = pinCreate(', '    await settle();\n    const pin = pinCreate('],
@@ -933,7 +934,7 @@ test('gate hand-off points: negative control — an outside call or an await add
 // An await of an exempt call is not the exempt call: `await authority(view)` before the pin gives control away after the
 // last check, and neither the exemption of `authority` nor a row of the synchronous call stands in for it.
 test('gate hand-off points: negative control — awaiting an exempt call, or a plain value, in a create is a point no row covers', () => {
-  const GATES = path.join(__dirname, '..', '..', 'engine', 'gates');
+  const GATES = path.join(PLUGIN_ROOT, 'engine', 'gates');
   const anchor = '    const after = authority(view);\n';
   for (const [inserted, point] of [['    const after = await authority(view);\n', 'await authority'], ['    await 0;\n    const after = authority(view);\n', 'await 0']]) {
     const read = (file) => {

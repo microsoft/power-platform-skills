@@ -3,14 +3,15 @@
 // engine host's app.build (helpers/engine-app-build-direct.js), each a child process recorded by the route oracle's recorder against the
 // same answering Dataverse — the committed cold build's scenario (fixtures/route-oracle/build/scenarios.js `cold-representative`) — and
 // what each run sent, signed with, wrote and printed, with the run's folder spelled the same way on every machine (helpers/run-folder.js).
+const { PLUGIN_ROOT, TESTS_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const recorder = require('./route-oracle-recorder.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths } = require('./run-folder.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
-const RECORDINGS = path.resolve(PLUGIN, '..', '..', 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
-const SCENARIOS = path.join(PLUGIN, 'scripts', 'tests', 'fixtures', 'route-oracle', 'build', 'scenarios.js');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const RECORDINGS = path.resolve(REPO_ROOT, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
+const SCENARIOS = path.join(TESTS_ROOT, 'scripts', 'tests', 'fixtures', 'route-oracle', 'build', 'scenarios.js');
 const DIRECT = 'scripts/tests/helpers/engine-app-build-direct.js';
 const TWO_LINKS = path.join(__dirname, 'journal-two-links-preload.js');
 

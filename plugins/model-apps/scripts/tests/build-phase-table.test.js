@@ -3,13 +3,14 @@
 // The table fixes the order of the steps and nothing else; each step decides for itself, when reached, whether it does anything
 // (build-step-decisions.test.js pins those decisions). One call of runSdkBuild is one attempt: the caller that retries a halted build
 // (build-model-app.js) shares some of its objects with every attempt by reference and makes a new options bag for each.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { BUILD_STEPS, driveBuildSteps } = require('../host/sdk-build.js');
-const { PHASES } = require('../../engine/support/stages.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { mapLimit } = require('../../engine/support/map-limit.js');
+const { BUILD_STEPS, driveBuildSteps } = require('#model-apps/scripts/host/sdk-build.js');
+const { PHASES } = require('#model-apps/engine/support/stages.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { mapLimit } = require('#model-apps/engine/support/map-limit.js');
 
 test('the step table names each step, its phase and its function, in the order the build runs them', () => {
   assert.deepEqual(BUILD_STEPS.map(({ id, phase, run }) => [id, phase, run.name]), [
@@ -88,7 +89,7 @@ test('a step whose work is one call returns that call\'s own promise', () => {
   // the step in its defaults (host/sdk-build.js nodeWriterDefaults provisioning): a fresh process stands one in before the build loads
   // and compares what the step returns with what it returned.
   const { execFileSync } = require('node:child_process');
-  const lib = path.join(__dirname, '..', 'lib');
+  const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib');
   const probe = `const ep = require(${JSON.stringify(path.join(lib, '..', 'host', 'entity-provision.js'))});
 const pending = Promise.resolve('provisioned');
 ep.provisionSolution = () => pending;
@@ -181,11 +182,11 @@ test('two attempts of one retrying build: the caller shares its own objects with
 // the HTTP client the policy reads its answers through.
 test('requiring the phase list loads neither the retry policy nor the HTTP client', () => {
   const { execFileSync } = require('node:child_process');
-  const probe = `require(${JSON.stringify(path.join(__dirname, '..', '..', 'engine', 'support', 'stages.js'))});`
+  const probe = `require(${JSON.stringify(path.join(PLUGIN_ROOT, 'engine', 'support', 'stages.js'))});`
     + "console.log(JSON.stringify(Object.keys(require.cache).map((k) => require('path').basename(k))));";
   const loaded = JSON.parse(execFileSync(process.execPath, ['-e', probe], { encoding: 'utf8' }));
   assert.ok(loaded.includes('stages.js'));
   assert.deepEqual(loaded.filter((name) => ['retry-policy.js', 'sdk-http-client.js', 'http-client.js'].includes(name)), []);
-  const { resolvePhases } = require('../../engine/support/stages.js');
+  const { resolvePhases } = require('#model-apps/engine/support/stages.js');
   assert.throws(() => resolvePhases({ only: ['nope'] }), (err) => err.transient === false && /unknown phase\(s\): nope/.test(err.message));
 });

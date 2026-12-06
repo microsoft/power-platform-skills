@@ -12,6 +12,7 @@
 // writer's call there (host/sdk-build.js nodeWriterDefaults viewRecovery and configuration.protectedConfigurationFor), which the run calls
 // at that moment (writer-settlement-defaults.test.js). The two values in the table (RESET_WORKSPACE, NOT_FOUND_CODE) are read, not called:
 // the first is taken at load like the functions beside it, the second is read where the hookup factory runs.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,12 +20,12 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { rows } = require('./fixtures/writer-library-calls.json');
 
-const { runSdkBuild, nodeWriterDefaults } = require('../host/sdk-build.js');
+const { runSdkBuild, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
 const { mainRun, ok, ruleSpec, workflowsOn } = require('./helpers/engine-entry-route.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 // The table names each module where it was when it was recorded; one a recorded move took elsewhere (helpers/module-history.js)
 // is loaded where it is now.
 const MOVES = require('./helpers/module-history.js').readMoves();
@@ -110,10 +111,10 @@ test('a dry run that previews its push looks the preview up when it runs it, and
 test('the view recovery and the protected hookup are looked up when the run asks for them, each called as the run called it', () => {
   // Each export is replaced after the writer has loaded by a probe that notes its receiver; the probes answer stand-ins, so nothing below
   // reaches a store or a service. The receivers are the table's.
-  const recovery = require('../host/view-publication-recovery.js');
-  const context = require('../host/managed-create-context.js');
-  const codes = require('../host/configuration-create-bindings.js');
-  const protectedMaker = require('../host/configuration-protected.js');
+  const recovery = require('#model-apps/scripts/host/view-publication-recovery.js');
+  const context = require('#model-apps/scripts/host/managed-create-context.js');
+  const codes = require('#model-apps/scripts/host/configuration-create-bindings.js');
+  const protectedMaker = require('#model-apps/scripts/host/configuration-protected.js');
   const real = [recovery.visit, context.protectedConfigurationFor, codes.NOT_FOUND_CODE, protectedMaker.createProtectedConfiguration];
   const receivers = {};
   const receiverOf = (self, binding) => (self === undefined ? 'bare' : self === binding ? 'module' : 'other');

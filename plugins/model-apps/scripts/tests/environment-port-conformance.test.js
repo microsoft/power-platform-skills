@@ -9,8 +9,8 @@
 // port serves (its `socket` hook). A backoff is Node's own setTimeout, so it is recorded and made to elapse at once while a request runs.
 const { registerEnvironmentConformance } = require('../../engine/tests/port-conformance/environment.js');
 const { createMemoryEnvironment } = require('../../engine/tests/helpers/memory-environment.js');
-const { createNodeEnvironment } = require('../host/node/environment.js');
-const { dataverseRequest, ensureOk } = require('../host/dataverse-auth.js');
+const { createNodeEnvironment } = require('#model-apps/scripts/host/node/environment.js');
+const { dataverseRequest, ensureOk } = require('#model-apps/scripts/host/dataverse-auth.js');
 
 registerEnvironmentConformance('node', ({ origin, answers, token, refreshedToken }) => {
   const scripted = createMemoryEnvironment({ origin, answers });

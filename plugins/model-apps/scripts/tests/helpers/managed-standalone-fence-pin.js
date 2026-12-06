@@ -15,11 +15,12 @@
 // Paths are written against the scenario root, read both as made and as `fs.realpathSync.native` answers it (a temp folder can be
 // reached through a link: /var → /private/var, an 8.3 short name), with `/` separators; GUIDs, long hex digests and the POSIX
 // `-<uid>` of the plugin's temp folder are normalised, so the golden is the same on every platform.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const LIB = path.join(PLUGIN, 'scripts', 'lib');
 const GOLDEN = path.resolve(__dirname, '..', 'fixtures', 'managed-standalone-fence-pin.json');
 const PARTS = ['routes', 'before', 'after'];

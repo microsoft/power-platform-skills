@@ -15,6 +15,7 @@
 // The record is the golden `temp-workspace-default-path.json`. It must be what the module did before strict allocation existed: where the commit
 // before it can be read (a clone with history — CI checks out shallow, and skips this visibly), the old module is run through the same scenarios and
 // must produce the golden too. Regenerate with UPDATE_GOLDENS=1 only for an intended change of the default path, and say why in the commit.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
@@ -24,11 +25,11 @@ const path = require('node:path');
 const Module = require('node:module');
 const { assertGolden, GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 
-const LIB = path.join(__dirname, '..', 'host', 'temp-workspace.js');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'host', 'temp-workspace.js');
 // The last commit whose temp-workspace.js had no strict allocation.
 const BASE = '3f81a92aff12072e25bb670f2ffc2cfc3f142e25';
 const GOLDEN = 'temp-workspace-default-path.json';
-const { PARENT_NAME } = require('../host/temp-workspace.js');
+const { PARENT_NAME } = require('#model-apps/scripts/host/temp-workspace.js');
 const PID = 4242;
 const DEAD = 999;
 const OWNER = { pid: PID, hostname: () => 'host-a', platform: 'win32', now: () => 1700000000000, probe: (pid) => (pid === PID ? 'alive' : 'gone') };

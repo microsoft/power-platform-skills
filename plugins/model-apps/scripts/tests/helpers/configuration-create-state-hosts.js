@@ -75,7 +75,7 @@ function readOnce(ports) {
 // A url port that answers what Node's answered when `record` ran, from JSON text, for a hosted realm that has no URL of its own:
 // `record()` answers the table's text after a run over Node's parse.
 function recordedUrl() {
-  const { createNodeUrl } = require('../../host/node/url.js');
+  const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
   const node = createNodeUrl();
   const table = {};
   return {
@@ -107,7 +107,7 @@ const RUN = `(function (world, V, RV, recovery, kind, tableText) {
 async function hostedAnswers(kind) {
   const { createHostedRealm } = require('../../../engine/tests/helpers/hosted-realm.js');
   const { createRecoveryVectors } = require('./configuration-create-recovery-vectors.js');
-  const { createConfigurationCreateRecovery } = require('../../../engine/features/configuration/configuration-create-recovery.js');
+  const { createConfigurationCreateRecovery } = require('#model-apps/engine/features/configuration/configuration-create-recovery.js');
   const url = recordedUrl();
   const w = memoryWorld({ url: url.port });
   if (kind === 'state') V.createStateVectors({ S: w.S, host: w.host, entropy: w.entropy });

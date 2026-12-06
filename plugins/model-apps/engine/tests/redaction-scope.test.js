@@ -9,8 +9,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { createRedactionScope } = require('../redaction.js');
-const { createEngine, CODES } = require('../index.js');
+const { createRedactionScope } = require('#model-apps/engine/redaction.js');
+const { createEngine, CODES } = require('#model-apps/engine/index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { withVerifyRun } = require('./helpers/verify-environment.js');
 

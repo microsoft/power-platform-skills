@@ -9,8 +9,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions, PREFIX } = require('../host/page-publish-records.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions, PREFIX } = require('#model-apps/scripts/host/page-publish-records.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const OTHER_ENV = 'https://fabrikam.crm.dynamics.com';
@@ -237,7 +237,7 @@ test('sameFileVersions: only the very same rows with the very same versions are 
 
 test('the page-ownership readers do not see it: a record of what was published is not a receipt, and blocks nothing', (t) => {
   const dir = workspace(t);
-  const { readPageOwnership, checkPageOwnershipClearable } = require('../host/page-ownership-records.js');
+  const { readPageOwnership, checkPageOwnershipClearable } = require('#model-apps/scripts/host/page-ownership-records.js');
   writePublishedPages(dir, APP, ENV, new Map([[ONE, entry(HASH_A)]]));
   assert.deepStrictEqual(readPageOwnership(dir, APP, ENV), { created: [], teardown: [] });
   assert.deepStrictEqual(checkPageOwnershipClearable(dir), { ok: true }, 'it keeps --clear-workspace from clearing nothing');

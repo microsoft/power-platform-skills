@@ -4,16 +4,17 @@
 // double that records every call, so each case can say exactly which reads and writes reached it and in what order: a create,
 // an adoption that waits for its approval, a settlement that stops the build (never retried), the receipt of an unconfirmed
 // publication, and an undeclared resource that keeps the old path.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../host/web-resource-records.js');
-const { RETRY } = require('../host/retry-policy.js');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { verifySpec } = require('../host/verify-spec.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('#model-apps/scripts/host/web-resource-records.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -392,7 +393,7 @@ test('verify: a declared web resource whose deployed content differs says to bui
 // What build-model-app.js's main() hands the engine for these `--authorize` keys (authorizationKeys): a view's or chart's
 // approval and a web resource's are kept apart, so one family's flag can never write the other's artifact.
 function approvals(spec, ...keys) {
-  const { authorizationKeys } = require('../build-model-app.js');
+  const { authorizationKeys } = require('#model-apps/scripts/build-model-app.js');
   const a = authorizationKeys(keys.flatMap((k) => ['--authorize', k]), spec);
   assert.equal(a.error, null);
   return {
@@ -405,7 +406,7 @@ function approvals(spec, ...keys) {
 
 test('the CLI hands the engine a web resource\'s approvals in their own sets, never as a view\'s or chart\'s', async () => {
   const { loadCli } = require('./helpers/cli-harness.js');
-  const scriptsDir = path.join(__dirname, '..');
+  const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wr-declared-cli-'));
   dirs.push(dir);
   const spec = JSON.parse(fs.readFileSync(path.join(scriptsDir, '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
@@ -414,7 +415,7 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
   const engines = [];
   // A plan runs on the plan host (host/build-plan-host.js): the engine is the invocation's entry runner, and the SDKs are made where
   // loadCli's `requires` do not reach (helpers/plan-host-maker-sdk.js puts the stand-in there).
-  const sdkBuild = require('../host/sdk-build.js');
+  const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan', '--authorize', 'adopt:webresource:new_/scripts/case.js', '--authorize=overwrite:webresource:NEW_/scripts/Case.js'],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
@@ -436,7 +437,7 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
 // A declared view `script` of contoso_case and a declared web resource named contoso_case/script, built by the real vendored
 // SDK against the stateful fake environment (helpers/fake-app-build-org.js), so what is asserted is what reached the wire.
 function realBundle({ emptyAsNull = false, displace = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
   // `emptyAsNull`: answer an empty row as the platform does — the property present, its value null. `displace`: a content read
   // of a row holding a saved change replaces that change, as measured on the platform.
@@ -493,7 +494,7 @@ test('real SDK: a view\'s approval never writes the web resource of the same nam
   assert.deepEqual([both.wrPatches.length, both.viewPatches.length], [0, 1], 'the web resource already holds the spec\'s content');
 });
 test('real SDK: emptying a declared web resource halts naming --allow-destructive, and following that halt writes it empty', async () => {
-  const { remedyFor } = require('../../engine/contract/declared-reconcile.js');
+  const { remedyFor } = require('#model-apps/engine/contract/declared-reconcile.js');
   assert.match(remedyFor('web-resource-clear-not-authorized'), /destructive approval/);
   const { spec, build } = realBundle();
   assert.equal((await build(spec)).err, undefined);

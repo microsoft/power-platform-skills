@@ -7,6 +7,7 @@
 // The child is shut off from every service (helpers/no-service-preload.js: no az, no pac, no connection), so the apply stops at its sign-in
 // check; a passive witness (helpers/selection-witness-preload.js) notes what the product's own selection chose and every look-up of a
 // build-route variable name, by anyone in the process.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ENTRY = path.join(__dirname, '..', 'build-model-app.js');
+const ENTRY = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
 const NO_SERVICE = path.join(__dirname, 'helpers', 'no-service-preload.js');
 const WITNESS = path.join(__dirname, 'helpers', 'selection-witness-preload.js');
 const VARIABLE = 'POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE';

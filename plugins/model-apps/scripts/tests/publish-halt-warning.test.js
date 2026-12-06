@@ -9,20 +9,21 @@
 //
 // The first half drives the REAL vendored SDK against the stateful fake Dataverse (helpers/fake-dataverse.js), so the line is compared with
 // the rows the platform actually holds unpublished (`fake.unpublished()`); the second half drives the CLI wiring (build-model-app.js).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnWorkspace(runSdkBuildInPlace);
-const { validateAppSpec } = require('../host/app-spec.js');
-const { STAGES } = require('../../engine/support/stages.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { STAGES } = require('#model-apps/engine/support/stages.js');
 const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
@@ -236,7 +237,7 @@ test('a settle with no warning callback and no client still never throws', async
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const quietState = { collision: { appExists: false, solutionExists: false }, forms: [], sitemap: null };
-const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+const desk = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
 const DESK_TABLES = ['new_customer', 'new_ticket', 'new_comment'];
 const owing = (message, owedPublishes) => Object.defineProperties(new Error(message), { owedPublishes: { value: owedPublishes } });
 

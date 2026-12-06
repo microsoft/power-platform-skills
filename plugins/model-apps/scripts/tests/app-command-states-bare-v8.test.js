@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registeredEngine } = require('../../engine/tests/helpers/registered-engine.js');
 const { engineRealm } = require('../../engine/tests/helpers/strict-sdk-realms.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const { engineDir } = registeredEngine();
 
@@ -36,7 +36,7 @@ function composeCommands(engineApi, http, outer) {
 }
 
 test('app.commandStates in a bare V8 host sends the GETs the command line sends and answers what it prints, for the same input', async () => {
-  const { listCommandStates } = require('../list-command-states.js');
+  const { listCommandStates } = require('#model-apps/scripts/list-command-states.js');
   const { createCommandStateOrg, commandRow, ORIGIN, APP_ID } = require('./helpers/command-state-org.js');
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
   const NOTE = '44444444-4444-4444-8444-444444444444';

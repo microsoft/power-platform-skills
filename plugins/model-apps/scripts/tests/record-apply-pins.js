@@ -16,6 +16,7 @@
 //
 // Record from the code being pinned; --check runs everything again and compares. The sweep takes a few minutes.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -23,7 +24,7 @@ const { spawnSync } = require('child_process');
 const recorder = require('./helpers/route-oracle-recorder.js');
 const { runFolderNormaliser } = require('./helpers/run-folder.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const OUT = path.join(__dirname, 'fixtures', 'apply-pins');
 const SCENARIOS = path.join(OUT, 'scenarios.js');
 const REPLAY_SEED = 20250101;
@@ -174,7 +175,7 @@ function exportsSection() {
 // The replay must still equal its recording (the probe is passive), and the table it leaves beside the run is the pin.
 const CAPTURE_SCENARIOS = Object.freeze(['cold-representative', 'full-reapply-unchanged', 'changed-only-unchanged', 'whole-build-retry', 'refused-write', 'managed-create-retry', 'page-changed']);
 async function captures() {
-  const recordings = path.resolve(PLUGIN, '..', '..', 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
+  const recordings = path.resolve(REPO_ROOT, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-capture-'));
   const out = {};
   for (const name of CAPTURE_SCENARIOS) {

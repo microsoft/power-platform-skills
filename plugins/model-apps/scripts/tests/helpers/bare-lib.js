@@ -11,11 +11,12 @@
 //
 //   const { exports, load } = loadLibBare(path.join(PLUGIN, 'scripts', 'lib', 'configuration-transport.js'));
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadBare } = require('./bare-context.js');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const SHIMS = path.join(__dirname, '__bare-node__');
 const SHA256 = path.join(PLUGIN, 'engine', 'support', 'sha256.js');
 const KEPT = new Set(['node:async_hooks']);

@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 const { APP, PUBLISHED, FORM_A, FORM_B, META } = require('./app-membership-sdk.js');
 
 const SITEMAP = '55555555-0000-4000-8000-000000000001';

@@ -3,7 +3,7 @@
 // every doubt reads as "changed". The behaviour against the real bundle is pinned in rebuild-writes-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+const { hasUnsyncedEdits } = require('#model-apps/engine/support/unsynced-edits.js');
 
 const sdkWith = (diff) => ({ diffArtifact: async (type, id) => (typeof diff === 'function' ? diff(type, id) : diff) });
 

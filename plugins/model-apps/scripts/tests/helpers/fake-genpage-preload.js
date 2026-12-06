@@ -17,9 +17,10 @@
 //     workspaces: [{ dir, exists }] }
 // `workspaces` are the throwaway folders the process made (`fs.mkdtempSync`) and whether each still existed AT EXIT: the script must have removed what it made before it
 // reports, because reporting ends the process.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { FakeGenPageServer, ACCOUNT_TABLE, appTransport } = require('./fake-genpage-server.js');
 
 const made = [];

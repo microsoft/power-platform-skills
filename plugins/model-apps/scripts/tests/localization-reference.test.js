@@ -4,12 +4,13 @@
 // regions, Persian, Urdu, Pashto and more — rendered left-to-right. Direction now comes from the `rtl`
 // field of scripts/list-languages.js (which read PAC's RTL column before that script replaced `pac model
 // list-languages`), with a script-based fallback; these tests pin that fallback's data against culture metadata.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DOC = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'localization.md'), 'utf8');
+const DOC = fs.readFileSync(path.join(PLUGIN_ROOT, 'references', 'localization.md'), 'utf8');
 
 // Every SPECIFIC right-to-left culture in Windows culture metadata (CultureInfo.GetCultures filtered on
 // TextInfo.IsRightToLeft). Neutral cultures are left out on purpose: Windows' neutral `ku` is Central
@@ -52,7 +53,7 @@ test('the script fallback in the reference classifies every right-to-left cultur
 // closure, so the reference resolves the UI language in a top-level resolvePageLanguage() and makes translate() top
 // level too. These tests run that ACTUAL code — transpiled with the vendored TypeScript, a transpile and not a type
 // check — against a stand-in Xrm global.
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 
 const blocksOf = (text) => [...text.replace(/\r\n/g, '\n').matchAll(/```(?:typescript|tsx)\n([\s\S]*?)\n```/g)].map((match) => match[1]);
 function localizedPage(dictionary) {

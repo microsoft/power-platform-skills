@@ -13,17 +13,18 @@
 // Records are made comparable across runs and platforms by helpers/configuration-fold-vectors.js caseNormaliser: ids become <g1>,
 // <g2>, ... in the order a case first meets them, clock times <time>, the case's temporary folders <tmp>, with forward slashes.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const V = require('./configuration-fold-vectors.js');
 const { createConfigOrg } = require('./fake-config-org.js');
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
-const { configurationSendOnce } = require('../../host/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('../../host/managed-create-transport.js');
-const { createManagedCreateContext } = require('../../host/managed-create-context.js');
-const { openManagedBindings } = require('../../host/managed-bindings.js');
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('#model-apps/scripts/host/managed-create-transport.js');
+const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
 
 const SOL = 'ContosoSol';
 const APP = 'contoso_configured';
@@ -33,8 +34,8 @@ const SECRETS = ['v1.contoso.com', 'v2.contoso.com', 'conn-1', 'conn-2'];
 // The library modules are read through their old paths at each use, so a capture probe that replaces an export sees each read. A
 // module since moved from scripts/lib to scripts/host is read at its new path.
 const lib = (name) => {
-  const old = path.join(__dirname, '..', '..', 'lib', `${name}.js`);
-  return require(fs.existsSync(old) ? old : path.join(__dirname, '..', '..', 'host', `${name}.js`));
+  const old = path.join(PLUGIN_ROOT, 'scripts', 'lib', `${name}.js`);
+  return require(fs.existsSync(old) ? old : path.join(PLUGIN_ROOT, 'scripts', 'host', `${name}.js`));
 };
 
 // The App Spec of a protected build: every protected kind, each with a field the deployment settings bind.
@@ -331,7 +332,7 @@ const ROOT_LISTS = { 'env-definition': 'environmentVariables', 'connection-refer
 // The read-only recovery command (scripts/configuration-recovery.js) as a maker runs it, over the case's org; every request it sends
 // is recorded with its answer.
 async function recoveryRun(h, norm, argv) {
-  const { runRecoveryCommand } = require('../../configuration-recovery.js');
+  const { runRecoveryCommand } = require('#model-apps/scripts/configuration-recovery.js');
   const mark = h.org.requests.length;
   const httpClient = (origin) => createAzHttpClient(origin, { getToken: () => 'test-token-0123456789abcdef', request: (r) => h.org.request(r), sleep: async () => {} });
   const warned = [];

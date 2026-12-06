@@ -4,8 +4,8 @@
 // command line's download does not use it: it captures through the theme reads port its read session hands the engine's app.read
 // (`themes.app`, engine/gates/session-root.js), which download-theme-route.test.js runs. The ambient route (host/app-theme-reads.js)
 // stays for the build and verify, which open their theme scopes around work that is not a read.
-const { createThemeReadSession } = require('../../../engine/gates/theme-read-session.js');
-const { createRunWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
+const { createThemeReadSession } = require('#model-apps/engine/gates/theme-read-session.js');
+const { createRunWorkflowEffectGate } = require('#model-apps/scripts/host/workflow-effect-context.js');
 
 // A managed binding store that holds no workflow effect and no attempt (host/managed-bindings.js has the envelope's shape): the
 // screen every client of a run is given finds nothing to dispatch, so each request the download sends passes it as a read does.
@@ -20,7 +20,7 @@ const noEffectStore = () => ({ snapshot: () => NO_EFFECTS });
  */
 function openDownloadThemeReads(transport, makeClient) {
   const socket = transport && transport.request;
-  const { SdkError } = require('../../host/maker-sdk.js');
+  const { SdkError } = require('#model-apps/scripts/host/maker-sdk.js');
   return createThemeReadSession({
     socket,
     makeClient,

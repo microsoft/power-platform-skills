@@ -10,21 +10,22 @@
 // request by request: method, path with query, the headers that change what Dataverse does,
 // and the WHOLE body (GUIDs numbered in order of first appearance, timestamps masked). Every difference the facade does not
 // remove is listed in KNOWN_DIFFERENCES with the SDK change that explains it; anything else fails.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { withVendoredCompiler } = require('../host/maker-sdk.js');
-const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
-const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { withVendoredCompiler } = require('#model-apps/scripts/host/maker-sdk.js');
+const { compileViewIntent, viewCreateArtifact } = require('#model-apps/engine/managed/view-reconcile.js');
+const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
 
-const SDK_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.node.cjs');
+const SDK_NODE_PATH = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
 const SDK_NODE = fs.existsSync(SDK_NODE_PATH) ? require(SDK_NODE_PATH) : null;
-const SDK_CORE = SDK_NODE ? require(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
+const SDK_CORE = SDK_NODE ? require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
 const skip = SDK_CORE ? false : 'the SDK bundle is not vendored (build it with _vendor-build/build.js)';
 
 // The headers that change what Dataverse does with a request. Transport bookkeeping (authorization, user agent, request ids, accept,
@@ -431,7 +432,7 @@ const compatSdk = (org, dir, instanceUrl = 'https://contoso.crm.dynamics.com', m
 });
 
 test('a scan of three other apps asks for each collection name once, through the SDK and its views alike; a view\'s wrap never sees a remembered lookup', { skip }, async () => {
-  const { fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');
+  const { fetchAppsForPages } = require('#model-apps/engine/features/app/sitemap-pages.js');
   const dir = makeTempDir('sdk-facade-set-names-');
   try {
     const org = appsOrg();

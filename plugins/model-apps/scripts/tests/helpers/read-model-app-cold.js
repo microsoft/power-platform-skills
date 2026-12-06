@@ -41,10 +41,10 @@ const HELD_OUT = 'HELD-OUT-FOLDER'; // as download-read-model-app.test.js names 
 const withoutParser = process.argv.includes('no-parser');
 const lazyParser = process.argv.includes('lazy-parser');
 // Only now is the download loaded, so whatever it reads lazily while it runs is seen.
-const { readModelApp, priorSpecReaders, nodeReadServices } = require('../../download-model-app.js');
+const { readModelApp, priorSpecReaders, nodeReadServices } = require('#model-apps/scripts/download-model-app.js');
 const { pagesApp, SWAP_A, SWAP_B } = require('./page-swap.js');
 const { fakeGenpage } = require('./fake-genpage.js');
-const { loadVendoredTypeScript, VENDOR_DIR } = require('../../host/typescript-compiler.js');
+const { loadVendoredTypeScript, VENDOR_DIR } = require('#model-apps/scripts/host/typescript-compiler.js');
 // The compiler this "host" hands in, loaded through the loader's test seam (another spelling of the vendor folder is never cached), so
 // the loader's own cache stays empty: a download that loaded the vendored compiler itself would have to read it from disk.
 const ts = loadVendoredTypeScript({ dir: VENDOR_DIR + path.sep });

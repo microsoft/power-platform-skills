@@ -8,6 +8,7 @@
 //
 //   node scripts/tests/helpers/page-dispatch-pins.js --check     run both routes, compare each with the record (exit 1 on a difference)
 //   node scripts/tests/helpers/page-dispatch-pins.js --write     record it again from the scripts (only for an intended change)
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -19,7 +20,7 @@ const { runFolderNormaliser, slashRunPaths, withoutUid, workspacesLeftIn } = req
 const GOLDEN = path.resolve(__dirname, '..', 'golden', 'page-dispatch-pins.json');
 const CHILD = path.join(__dirname, 'page-dispatch-pin-child.js');
 const HOLDER = path.join(__dirname, 'page-upload-pin-child.js');
-const SAMPLES = path.resolve(__dirname, '..', '..', '..', 'samples');
+const SAMPLES = path.resolve(PLUGIN_ROOT, 'samples');
 const ENV = 'https://contoso.crm.dynamics.com';
 const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const P2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -56,7 +57,7 @@ const TURN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const UPDATE = [...UPLOAD, '--app-id', APP_ID, '--page-id', P1, '--app-dir', 'app'];
 const marked = (deployed) => (dir) => {
   files(dir);
-  const { writeMarker, pageHash } = require('../../host/genpage-base.js');
+  const { writeMarker, pageHash } = require('#model-apps/scripts/host/genpage-base.js');
   const code = path.join(dir, 'page.tsx');
   writeMarker(code, { pageId: P1, appId: APP_ID, deployedSha256: pageHash(deployed), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
 };

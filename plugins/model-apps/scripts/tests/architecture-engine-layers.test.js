@@ -5,6 +5,7 @@
 // architecture-engine-graph.test.js). The folder fixtures here are checked through it, and the file rule is
 // shown to report none of them. The rule passes today whether engine/ exists or not, and the fixtures below
 // prove each part of it bites.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -265,7 +266,7 @@ test('no engine test of the plugin reaches the Node ports', () => {
 // Every host binds the engine through this one factory, so its shape is what they share: one export, and a fresh frozen set of
 // ports per call, one property per port. Which ports it holds is not pinned: a change that needs one adds it.
 test('the shared Node ports factory is plain: one export, nodePorts, answering a fresh frozen object of ports', () => {
-  const ports = require('../host/node/ports.js');
+  const ports = require('#model-apps/scripts/host/node/ports.js');
   assert.deepEqual(Object.keys(ports), ['nodePorts']);
   const a = ports.nodePorts();
   const b = ports.nodePorts();
@@ -279,13 +280,13 @@ test('the shared Node ports factory is plain: one export, nodePorts, answering a
 // every key module has that shape, and every key nodePorts hands out is a line of its tables with its own module (nodePortsFactoryShape),
 // so a key written inline in ports.js, lazily or on request, fails here.
 test('each key module of the factory exports one function, <key>Port, answering a frozen port; a composed key is the factory\'s', () => {
-  const dir = path.join(__dirname, '..', 'host', 'node', 'ports');
+  const dir = path.join(PLUGIN_ROOT, 'scripts', 'host', 'node', 'ports');
   const keys = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
   assert.ok(keys.length > 0);
   // What a key present only on request needs (ports.js GIVEN); every other key ignores it.
   const options = { languageReads: { load: () => ({}), request: async () => null } };
-  const composed = require('../host/node/ports.js').nodePorts(options);
-  const shape = nodePortsFactoryShape(path.join(__dirname, '..', '..'));
+  const composed = require('#model-apps/scripts/host/node/ports.js').nodePorts(options);
+  const shape = nodePortsFactoryShape(path.join(PLUGIN_ROOT));
   assert.deepEqual(shape.findings, []);
   for (const key of Object.keys(composed)) {
     assert.ok(shape.keys.includes(key) && keys.includes(key), `nodePorts hands out ${key}: it must be a KEYS or GIVEN line with its module ports/${key}.js`);
@@ -354,7 +355,7 @@ const purityFindings = (c, { touches, loads, loadTouches, problems }, allowed = 
 ];
 test('each Node port maker the operation closure excuses is pure: it makes a frozen port, does no I/O and loads only what it is listed to', { timeout: 60000 }, () => {
   const { OPS_PROFILE } = require('./helpers/op-closure.js');
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(PLUGIN_ROOT);
   const keys = fs.readdirSync(path.join(root, 'scripts', 'host', 'node', 'ports')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
   const listed = Object.entries(OPS_PROFILE.portMakers).flatMap(([rel, makers]) => Object.keys(makers).map((name) => `${rel}#${name}`));
   const expected = ['scripts/host/node/ports.js#nodePorts', 'scripts/host/node/clock.js#createNodeClock', 'scripts/host/node/url.js#createNodeUrl',

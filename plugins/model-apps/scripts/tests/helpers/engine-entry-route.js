@@ -12,12 +12,13 @@
 //   - the sign-in check sends its WhoAmI through the engine bootstrap's request, answered by the same organisation (as
 //     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033].
 // What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');
 const https = require('node:https');
-const realAuth = require('../../host/dataverse-auth.js');
-const realSdkBuild = require('../../host/sdk-build.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { appFolder, command, settle } = require('./build-command-harness.js');
@@ -25,7 +26,7 @@ const { makeOrg, spec: orgSpec, ENVIRONMENT } = require('./route-oracle-org.js')
 const { createCloud } = require('./fake-power-platform.js');
 const capture = require('./build-command-capture.js');
 const { loadCli } = require('./cli-harness.js');
-const powerAppsClient = require('../../host/power-apps-service-client.js');
+const powerAppsClient = require('#model-apps/scripts/host/power-apps-service-client.js');
 
 const POWER_APPS = 'https://service.powerapps.com/';
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;
@@ -216,7 +217,7 @@ function todayInventory(t, orgOf, send) {
   for (const [name, audience] of [['getAuthTokenAsync', ENVIRONMENT], ['getPowerAppsTokenAsync', POWER_APPS]]) t.mock.method(realAuth, name, async () => tokenFor(audience));
   const create = powerAppsClient.createPowerAppsServiceClient;
   t.mock.method(powerAppsClient, 'createPowerAppsServiceClient', (deps = {}) => create({ ...deps, getToken: () => tokenFor(POWER_APPS), request: send }));
-  const reader = loadCli(path.join(__dirname, '..', '..', 'list-connections.js'), { requires: { './host/node-transport.js': { nodeTransport(env) {
+  const reader = loadCli(path.join(PLUGIN_ROOT, 'scripts', 'list-connections.js'), { requires: { './host/node-transport.js': { nodeTransport(env) {
     assert.strictEqual(env, orgOf.origin);
     return { request: send, getToken: () => tokenFor(ENVIRONMENT), sleep: async () => {} };
   } } } });

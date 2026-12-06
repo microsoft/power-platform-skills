@@ -22,8 +22,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, diffContents } = require('./helpers/lifecycle-harness.js');
-const { createApp } = require('../apps.js');
-const { validateAppSpec } = require('../host/app-spec.js');
+const { createApp } = require('#model-apps/scripts/apps.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 
 // The app apps.js makes, around a page made beforehand, as a maker does with /genpage.
 const MADE_UNIQUE = 'contoso_accountmetrics';

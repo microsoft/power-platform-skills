@@ -4,6 +4,7 @@
 // The retired bundle is no longer vendored (its trail and the workspace it left are recorded as test fixtures), and nothing that ships
 // may name it — a copy put back beside the SDK's files would load: two bundles in one process have two sets of error classes, so an
 // `instanceof` in the plugin would stop matching what the SDK throws, and a path to it would bypass every guard of the SDK.
+const { REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const PLUGINS = path.resolve(__dirname, '..', '..', '..');
+const PLUGINS = path.resolve(REPO_ROOT, 'plugins');
 const MODEL_APPS = path.join(PLUGINS, 'model-apps');
 const PCF = path.join(PLUGINS, 'pcf');
 // What ships and runs: the plugins' scripts, hooks and engine. Tests, the vendored bundles themselves and the bundle's build

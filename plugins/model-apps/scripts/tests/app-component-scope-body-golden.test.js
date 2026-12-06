@@ -10,8 +10,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { makeAppComponentScope } = require('../host/app-component-scope.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'app-component-scope-bodies.json');
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';

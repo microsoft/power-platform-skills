@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const runner = require('../host/process-runner.js');
+const runner = require('#model-apps/scripts/host/process-runner.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
 
 const scratchDirs = [];
@@ -832,7 +832,7 @@ test('a process whose call settled while something it started still holds the pi
   // The program that makes the call, and then does nothing: it ends when nothing it holds is left open — which is the point.
   const driver = path.join(dir, 'driver.js');
   fs.writeFileSync(driver, [
-    `const runner = require(${JSON.stringify(require.resolve('../host/process-runner.js'))});`,
+    `const runner = require(${JSON.stringify(require.resolve('#model-apps/scripts/host/process-runner.js'))});`,
     `const gated = require(${JSON.stringify(require.resolve('./helpers/started-clock.js'))}).clockStartedWith(${JSON.stringify(reported)});`,
     'let timers = 0;',
     'const clock = { setTimeout: (fn, ms) => gated.setTimeout(fn, (timers += 1) === 1 ? ms : 300), clearTimeout: gated.clearTimeout };',

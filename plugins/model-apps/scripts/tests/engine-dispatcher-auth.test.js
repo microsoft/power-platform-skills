@@ -3,6 +3,7 @@
 // whole batch (engine/tokens.js through host/node/engine-node-tokens.js), where five processes start it five times. Real child processes, a fake
 // `az` alone on PATH (helpers/fake-pac.js) that counts its starts, and the real HTTP client talking to a fake Dataverse
 // (helpers/auth-transport-preload.js) that records the bearer each request carried.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { installFakePac, envWithOnlyOnPath } = require('./helpers/fake-pac.js');
 
-const SCRIPTS = path.resolve(__dirname, '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const SAMPLE = path.resolve(SCRIPTS, '..', 'samples', 'app-spec.project-tracker.json');
 const PRELOAD = path.resolve(__dirname, 'helpers', 'auth-transport-preload.js');
 const CONTOSO = 'https://contoso.crm.dynamics.com';

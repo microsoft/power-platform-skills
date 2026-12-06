@@ -1,9 +1,10 @@
 // @test area=engine-core layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
-const { buildSeedGroup } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+const { validateAppSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+const { buildSeedGroup } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
 
 function base() {
   return {
@@ -833,7 +834,7 @@ test('form layout: a non-array fields inside columns[] is caught, not thrown on'
 // none of them. No marker can make an already-released consumer reject a spec. What this buys is a
 // machine-checkable requirement from here on, inherited by every future consumer.
 test('minimumPluginVersion refuses a spec that needs a newer plugin than the one running', () => {
-  const { version } = require('../../.plugin/plugin.json');
+  const { version } = require('#model-apps/.plugin/plugin.json');
   const bump = (v, by) => { const p = String(v).split('.').map((n) => parseInt(n, 10) || 0); p[0] += by; return p.join('.'); };
   const spec = (v) => Object.assign(base(), v === undefined ? {} : { minimumPluginVersion: v });
   const gateErrors = (s) => validateAppSpec(s, { profile: 'plan' }).errors.filter((e) => /requires model-apps|minimumPluginVersion/.test(e));
@@ -888,13 +889,13 @@ test('minimumPluginVersion refuses a spec that needs a newer plugin than the one
   // requirement neither satisfied nor overridden. Driven by making BOTH manifest reads throw.
   const fs = require('node:fs');
   const realRead = fs.readFileSync;
-  delete require.cache[require.resolve('../host/app-spec.js')];
+  delete require.cache[require.resolve('#model-apps/scripts/host/app-spec.js')];
   fs.readFileSync = function (p, ...rest) {
     if (String(p).includes('plugin.json')) { const e = new Error('EACCES'); e.code = 'EACCES'; throw e; }
     return realRead.call(this, p, ...rest);
   };
   try {
-    const isolated = require('../host/app-spec.js');
+    const isolated = require('#model-apps/scripts/host/app-spec.js');
     const r = isolated.validateAppSpec(Object.assign(base(), { minimumPluginVersion: '99.0.0' }), { profile: 'plan' });
     assert.strictEqual(r.ok, false, 'an unreadable manifest must not satisfy a declared minimum');
     assert.ok(r.errors.some((e) => /could not be read/.test(e)),
@@ -904,7 +905,7 @@ test('minimumPluginVersion refuses a spec that needs a newer plugin than the one
       'a spec with no minimumPluginVersion must still validate when the manifest is unreadable');
   } finally {
     fs.readFileSync = realRead;
-    delete require.cache[require.resolve('../host/app-spec.js')];
+    delete require.cache[require.resolve('#model-apps/scripts/host/app-spec.js')];
   }
 });
 

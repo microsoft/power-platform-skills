@@ -7,14 +7,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
-const { createWriteRoot, WRITE_ROOT_CODES: C } = require('../../engine/gates/write-root.js');
-const { compatTarget, COMMAND_READS, ROW_VERSION, EXPORT_ACTION } = require('../../engine/gates/roles.js');
+const { createWriteRoot, WRITE_ROOT_CODES: C } = require('#model-apps/engine/gates/write-root.js');
+const { compatTarget, COMMAND_READS, ROW_VERSION, EXPORT_ACTION } = require('#model-apps/engine/gates/roles.js');
 const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
 const S = require('../../engine/tests/helpers/scope-fixtures.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { canonicalJson } = require('../../engine/contract/canonical.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { HTTP_SEND_HISTORY } = require('../../engine/transport/http-client.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
+const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { HTTP_SEND_HISTORY } = require('#model-apps/engine/transport/http-client.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -134,7 +134,7 @@ test('compat: its own Power Apps client, GET only, on the service hosts only —
 });
 
 test('the role table\'s compat hosts are the ones the Power Apps service client allows', () => {
-  const { isAllowedHost } = require('../../engine/transport/power-apps-service-client.js');
+  const { isAllowedHost } = require('#model-apps/engine/transport/power-apps-service-client.js');
   for (const host of ['api.bap.microsoft.com', 'test.api.bap.microsoft.com', 'api.powerapps.com', 'westus.api.powerapps.com', 'api.powerapps.com.contoso.com', 'contoso.crm.dynamics.com', 'xapi.powerapps.com']) {
     const facts = { protocol: 'https:', port: '', username: '', password: '', hostname: host };
     assert.equal(compatTarget(facts), isAllowedHost(host), host);
@@ -287,8 +287,8 @@ test('an unread frame outlives a send nested in its host send: during it the out
 // afresh over a run transport whose `createWriteTransport` keeps the `http` it is given — the module cache is swapped for that
 // one load only, so the root under test has no hook of its own.
 function rootWithItsPort() {
-  const transportPath = require.resolve('../../engine/transport/run-transport.js');
-  const rootPath = require.resolve('../../engine/gates/write-root.js');
+  const transportPath = require.resolve('#model-apps/engine/transport/run-transport.js');
+  const rootPath = require.resolve('#model-apps/engine/gates/write-root.js');
   const real = require(transportPath);
   const saved = { transport: require.cache[transportPath], root: require.cache[rootPath] };
   const captured = { port: null };
@@ -971,7 +971,7 @@ test('a theme scope\'s count of writes counts what any client of the run wrote i
 
 test('a write connection is never made without its operation\'s workflow effect store: the run transport refuses it, and the root does before it is made', () => {
   const host = createMemoryHost({ credentials: 'engine' });
-  const { createWriteTransport } = require('../../engine/transport/run-transport.js');
+  const { createWriteTransport } = require('#model-apps/engine/transport/run-transport.js');
   const transport = createWriteTransport({
     http: host.ports.http, clock: host.ports.clock, entropy: host.ports.entropy, url: host.ports.url, cancel: host.ports.cancel,
     getToken: () => TOKEN, dataverseOrigin: (text) => (text.replace(/\/+$/, '') === ORIGIN ? ORIGIN : null),
@@ -985,13 +985,13 @@ test('a write connection is never made without its operation\'s workflow effect 
 });
 
 test('the role table\'s resources are the modules\' own: the command-state reads and row version, and the export action the translation reader posts', () => {
-  const { READ_PATHS } = require('../../engine/features/commands/command-state-transport.js');
-  const contract = require('../../engine/contract/command-state-contract.js');
+  const { READ_PATHS } = require('#model-apps/engine/features/commands/command-state-transport.js');
+  const contract = require('#model-apps/engine/contract/command-state-contract.js');
   // The reader's own rule, bound to a url port only: deciding which request is the export reads no archive and decodes no text,
   // so the codec and the decoder refuse if reached.
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
   const unreached = (name) => () => { throw new Error(`${name} was reached`); };
-  const { isTranslationExport } = require('../../engine/verify/translation-labels.js').createTranslationLabels({
+  const { isTranslationExport } = require('#model-apps/engine/verify/translation-labels.js').createTranslationLabels({
     url: { parse: (text) => nodeUrlFacts(text) }, codec: { inflateRaw: unreached('inflateRaw') }, utf8: { decodeFatal: unreached('decodeFatal') },
   });
   assert.deepEqual(COMMAND_READS.map(String), READ_PATHS.map(String));
@@ -1000,7 +1000,7 @@ test('the role table\'s resources are the modules\' own: the command-state reads
 });
 
 test('OPTIONS and HEAD are admitted by no role of the root: each role\'s rule refuses them before the gate admits anything, and no client of the root has a method that sends them', async () => {
-  const { ROLES, rolePolicy } = require('../../engine/gates/roles.js');
+  const { ROLES, rolePolicy } = require('#model-apps/engine/gates/roles.js');
   const refuse = { method: (why) => Object.assign(new Error(why), { code: C.METHOD_REFUSED }), target: (why) => Object.assign(new Error(why), { code: C.TARGET_REFUSED }) };
   const parse = (url) => { try { const u = new URL(url); return { origin: u.origin }; } catch { return null; } };
   for (const role of Object.keys(ROLES)) {
@@ -1017,7 +1017,7 @@ test('OPTIONS and HEAD are admitted by no role of the root: each role\'s rule re
 
 // ---- the end's outcome, the host's answers adopted once, and the ports taken once ----
 
-const { createWriteTransport, createRunTransport, SESSION_CLOSED } = require('../../engine/transport/run-transport.js');
+const { createWriteTransport, createRunTransport, SESSION_CLOSED } = require('#model-apps/engine/transport/run-transport.js');
 const sleepsOf = (host) => host.events.filter((e) => e.port === 'clock' && e.op === 'sleep');
 // `p`'s value, or 'still pending' once `ms` passed: an end that never completes is a failed assertion, never a hung test.
 function within(p, ms = 2000) {
@@ -1161,9 +1161,9 @@ test('the write transport opens only gated write connections over a workflow eff
 
 // The teardown root (createTeardownRoot) and its write root's fixed construction path: no option of createWriteRoot reaches it,
 // and what it fixes — a teardown write transport's throttle waits, a workflow effect store of its own — is no caller's to hand in.
-const writeRootModule = require('../../engine/gates/write-root.js');
+const writeRootModule = require('#model-apps/engine/gates/write-root.js');
 const { createTeardownRoot } = writeRootModule;
-const { RETRY_AFTER_CAP_MS } = require('../../engine/transport/http-client.js');
+const { RETRY_AFTER_CAP_MS } = require('#model-apps/engine/transport/http-client.js');
 const teardownTransport = (host, http) => ({
   http, clock: host.ports.clock, entropy: host.ports.entropy, url: host.ports.url, cancel: host.ports.cancel,
   dataverseOrigin: (text) => (text.replace(/\/+$/, '') === ORIGIN ? ORIGIN : null),
@@ -1216,7 +1216,7 @@ test('an ordinary write root takes no throttle option: a part saying throttleBud
 
 test('an ordinary write transport reads no third argument of openWriteSession: settings saying throttleBudget false, or a proxy that throws on any read, are never asked', () => {
   const host = createMemoryHost({ credentials: 'engine' });
-  const { createWriteTransport } = require('../../engine/transport/run-transport.js');
+  const { createWriteTransport } = require('#model-apps/engine/transport/run-transport.js');
   const transport = createWriteTransport({ ...teardownTransport(host, host.ports.http), getToken: () => TOKEN });
   const asked = [];
   const trap = new Proxy({}, Object.fromEntries(['get', 'has', 'getOwnPropertyDescriptor', 'ownKeys', 'getPrototypeOf'].map((k) => [k, () => { asked.push(k); throw new Error('read'); }])));
@@ -1231,7 +1231,7 @@ test('an ordinary write transport reads no third argument of openWriteSession: s
 // The exported teardown transport, called as any module could call it: it serves one Dataverse connection over its own store.
 test('the exported teardown write transport serves no other use: one open, the dataverse client only, over its own effect store — another role, a store or a send-once rule handed in and a second open are refused', () => {
   const host = createMemoryHost({ credentials: 'engine' });
-  const { createTeardownWriteTransport } = require('../../engine/transport/run-transport.js');
+  const { createTeardownWriteTransport } = require('#model-apps/engine/transport/run-transport.js');
   const parts = { ...teardownTransport(host, host.ports.http), getToken: () => TOKEN };
   assert.deepEqual(Object.keys(createTeardownWriteTransport(parts)), Object.keys(createWriteTransport(parts)));
   const options = { admitSend: () => {}, report: () => {} };
@@ -1283,9 +1283,9 @@ test('a teardown root sends the delete of a workflow whose earlier change is unc
 // cache is swapped for that one load only. A store, envelope or list hoisted to module level (one for every root) is caught
 // here, while nothing about it is exported; so is a screen that passes a DELETE without reading its store.
 function teardownRootKeepingStores() {
-  const kitPath = require.resolve('../../engine/context/workflow-effect-gate.js');
-  const transportPath = require.resolve('../../engine/transport/run-transport.js');
-  const rootPath = require.resolve('../../engine/gates/write-root.js');
+  const kitPath = require.resolve('#model-apps/engine/context/workflow-effect-gate.js');
+  const transportPath = require.resolve('#model-apps/engine/transport/run-transport.js');
+  const rootPath = require.resolve('#model-apps/engine/gates/write-root.js');
   const real = require(kitPath);
   const saved = [kitPath, transportPath, rootPath].map((p) => require.cache[p]);
   const stores = [];

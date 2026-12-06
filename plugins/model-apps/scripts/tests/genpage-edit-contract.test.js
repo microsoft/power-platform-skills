@@ -1,13 +1,14 @@
 'use strict'; // @test area=genpage layer=root kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { verifyPlanProvenance } = require('../genpage-plan-provenance.js');
+const { verifyPlanProvenance } = require('#model-apps/scripts/genpage-plan-provenance.js');
 
 const PAGE = '11111111-1111-4111-8111-111111111111';
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const approved = (changes = '1. Add a status filter\n2. Keep the current sort') =>
   `## Genpage Edit Plan\n\n### Current State\n- **File:** ${PAGE}/page.tsx\n\n### Proposed Changes\n${changes}\n\n### Preservation Constraints\n- Keep existing columns\n`;
 const written = (changes = '1. Add a status filter\n2. Keep the current sort') =>

@@ -3,12 +3,13 @@
 // same functions (so every evaluator and every plugin reader agree), and their behaviour is pinned on the plan shapes the
 // schema documents — level-two headings only, any letter case, the first table with the named columns, rows to the first
 // non-row line.
+const { REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const sections = require('../../engine/features/pages/plan-sections.js');
-const PLAN_EVIDENCE = path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'lib', 'plan-evidence.js');
+const sections = require('#model-apps/engine/features/pages/plan-sections.js');
+const PLAN_EVIDENCE = path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'plan-evidence.js');
 
 test('the eval harness re-exports the plugin\'s plan-section primitives, the same functions', () => {
   const evals = require(PLAN_EVIDENCE);

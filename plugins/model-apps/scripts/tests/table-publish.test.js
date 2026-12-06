@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {
   specTables, appWriteTables, appPushTables, preAppTables, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents,
   tableList, publishTablesXml, readSavedNotPublished, describeSavedNotPublished,
-} = require('../../engine/managed/table-publish.js');
+} = require('#model-apps/engine/managed/table-publish.js');
 
 // --- tableList ---------------------------------------------------------------------------------------------------------------
 

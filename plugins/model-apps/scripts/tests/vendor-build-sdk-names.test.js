@@ -6,6 +6,7 @@
 // package.json when the build runs, the checkout is found through a variable named for what it is, and the banner the build writes
 // into a bundle says what the file is without the package's name. These tests hold each of those, and that the names the build
 // makes from a scope are the ones it would have matched had the scope been written out.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,8 +14,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const BUILD_DIR = path.resolve(__dirname, '..', '_vendor-build');
-const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules } = require('../_vendor-build/sdk-package.js');
+const BUILD_DIR = path.resolve(PLUGIN_ROOT, 'scripts', '_vendor-build');
+const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules } = require('#model-apps/scripts/_vendor-build/sdk-package.js');
 
 // A folder laid out like an SDK checkout: the package's package.json and, when asked, the two built entries build.js looks for.
 function checkout(packageJson, { entries = false, projects } = {}) {

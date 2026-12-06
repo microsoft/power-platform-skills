@@ -6,16 +6,17 @@
 // The seam is not on the port: the port's own `run` and `update` under a handed port are still refused unsent, whatever
 // they are given, and with no port they are today's.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { API, configSpec, configHarness, withContext, configPass, shapeOf, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');
-const { withManagedCreateSetView } = require('../host/managed-create-transport.js');
+const { withManagedCreateSetView } = require('#model-apps/scripts/host/managed-create-transport.js');
 const { sendingIn } = require('./helpers/sdk-views.js');
-const { protectedOperationSeam, protectedLeasePort } = require('../host/configuration-protected-sets.js');
-const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
-const { checkedRunOf } = require('../host/managed-checked-run.js');
+const { protectedOperationSeam, protectedLeasePort } = require('#model-apps/scripts/host/configuration-protected-sets.js');
+const { createEngineConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
+const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
 
 const ADDS_A_CHILD = { ...API, description: 'Adds two numbers', requestParameters: [...API.requestParameters, { uniqueName: 'B', type: 'string' }] };
 const failureText = (err) => `${err && err.code} ${err && err.message} ${JSON.stringify(err)}`;
@@ -234,7 +235,7 @@ test('the entry the opener is handed runs once, only while that opener is pendin
 });
 
 test('an operation\'s opener is spent once: a second opening is refused and only one push runs', async () => {
-  const { sealOperationSeam } = require('../host/configuration-protected-sets.js');
+  const { sealOperationSeam } = require('#model-apps/scripts/host/configuration-protected-sets.js');
   const port = {};
   let current = null;
   const opened = [];
@@ -336,7 +337,7 @@ test('lease bindings of any other shape are refused typed as the port is made, w
 });
 
 test('the module\'s exported port maker takes one argument: lease bindings handed beside it are ignored, so only the sealed accessor makes a lease\'s port', async () => {
-  const P = require('../host/configuration-protected.js');
+  const P = require('#model-apps/scripts/host/configuration-protected.js');
   const h = await configHarness();
   const ctxPort = portOver();
   const later = withContext(h, ctxPort.make);
@@ -461,7 +462,7 @@ test('an edit\'s proof sink is called once after each exact read of its bound ro
 });
 
 test('the seam\'s read is the port\'s own exact-id reader over the solution reader the port was made with, its answer unchanged', async () => {
-  const B = require('../host/configuration-create-bindings.js');
+  const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
   const h = await configHarness();
   await configPass(h, configSpec());
   const later = withContext(h, null);
@@ -615,7 +616,7 @@ test('the engine\'s configuration runtime explains a preflight stop with the pub
 // such input into a lease's checked set, is scanned the same way: the root's leases module, which hands that set to its own lease's
 // managed maker, is the one other file that may name it.
 test('only the protected configuration step and the root\'s create drivers name the lease-port accessor, and only the root\'s hookup cell the drivers\' function lending it, and only the root\'s leases the drivers\' managed set reader; only the protected configuration step seals it', () => {
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(PLUGIN_ROOT);
   const found = { protectedLeasePort: [], sealLeasePorts: [], leaseBindingsOf: [], selectLeasePort: [], managedSetOf: [] };
   const drivers = 'scripts/host/build-create-drivers.js';
   const whole = [];
@@ -655,7 +656,7 @@ test('only the protected configuration step and the root\'s create drivers name 
 // members); the root's create drivers, which select that port, are the one file besides its own that may name it. Every
 // other requirer of the module takes named members it lists, so a name scan sees every reach.
 test('only the configuration runtime\'s own module and the root\'s create drivers name the engine\'s configuration entry; every other requirer takes listed members', () => {
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(PLUGIN_ROOT);
   const own = 'scripts/host/configuration-build.js';
   const allowed = new Set([own, 'engine/features/configuration/configuration-build.js', 'scripts/host/build-create-drivers.js']);
   const naming = [];
@@ -678,7 +679,7 @@ test('only the configuration runtime\'s own module and the root\'s create driver
 });
 
 test('only the protected configuration step requires the seam\'s and the checked run\'s modules (and the root\'s create drivers, once they exist); the context\'s own module only seals its checked run', () => {
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(PLUGIN_ROOT);
   // The create drivers' and the hookup cell's rules (made over a host by the Node binding at each path the plugin always loaded) name the
   // seam and the checked run in their prose and as host ports only: they require neither, and are handed the checked run's brand.
   const ruleFiles = ['engine/build/apply-create-drivers.js', 'engine/build/apply-protected-hookup.js'];

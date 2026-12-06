@@ -4,13 +4,14 @@
 // helpers/managed-bindings-captures.js --write). An embedder that wraps a library export or replaces a global sees the same thing: the
 // record lease's and the atomic write's exports are taken when the store's module loads, the clock when a handle opens, the file system,
 // hashing, ids and URL parsing at each call; the folder and fingerprint helpers are called bare.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { captureTable, FIXTURE } = require('./helpers/managed-bindings-captures.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 const now = captureTable(PLUGIN);
 

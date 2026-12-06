@@ -8,8 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { faultedState, copyApp, runOnce, normaliser, filesUnder, payloadOf } = require('./configuration-recovery-pins.js');
 const { TABLES } = require('./configuration-recover-cases.js');
-const { OPERATIONS } = require('../../../engine/operations/registry.js');
-const { undeclared } = require('../../../engine/contract/result-schema.js');
+const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { undeclared } = require('#model-apps/engine/contract/result-schema.js');
 
 const PINNED = ['status', 'requests', 'effects', 'files'];
 

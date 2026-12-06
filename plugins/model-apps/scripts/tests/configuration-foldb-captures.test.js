@@ -23,13 +23,14 @@
 // loaded (the receipt guard's page bindings, read at each call), and exports that change while the module loads (the pending code
 // protected configuration halts with, and the create bridge the writer re-exports).
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-foldb-captures.json');
 const RECORD = process.env.CONFIGURATION_FOLDB_CAPTURES_RECORD === '1';
 

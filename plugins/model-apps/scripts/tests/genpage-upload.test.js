@@ -11,19 +11,20 @@
 //   Was it quote wrapped? No, be sure to wrap values that contain spaces.
 // The dangerous "fix" is to EDIT the approved prompt until it parses, which deploys text the user never approved. So the prompt is read
 // from a FILE and handed to the backend as a value: no command line is composed at all.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const uploadMod = require('../genpage-upload.js');
+const uploadMod = require('#model-apps/scripts/genpage-upload.js');
 const { notPlainFile } = uploadMod;
-const realBase = require('../host/genpage-base.js');
+const realBase = require('#model-apps/scripts/host/genpage-base.js');
 const { pageHash, writeMarker, readMarker, markerPath, deployedCopyPath } = realBase;
 // How a path appears in a command a message suggests: bare when plain, single-quoted otherwise (a Windows temp path has backslashes).
-const { commandArg } = require('../host/cli-failure.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { commandArg } = require('#model-apps/scripts/host/cli-failure.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID: REAL_APP, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
@@ -1677,13 +1678,13 @@ test('the check an UPDATE suggests is the one for a deployed page: with the Grif
   const command = /`node scripts\/check-griffel-styles\.js ([^`]+)`/.exec(warning)[1];
   assert.strictEqual(command, `--file ${commandArg(file)} --existing`);
   fs.writeFileSync(file, deployed.replace("borderWidth: '1px'", "borderTopWidth: '1px'"));
-  const res = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'check-griffel-styles.js'), '--file', file, '--existing'], { encoding: 'utf8' });
+  const res = require('node:child_process').spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'check-griffel-styles.js'), '--file', file, '--existing'], { encoding: 'utf8' });
   assert.strictEqual(res.status, 0, res.stdout + res.stderr);
   const out = JSON.parse(res.stdout);
   assert.deepStrictEqual(out.problems, []);
   assert.deepStrictEqual(out.notes.map((n) => n.code), ['no-scroll-context']);
   // The same file run without --existing — what a create is told to run — is held to the scroll rule as a new page.
-  const strict = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'check-griffel-styles.js'), '--file', file], { encoding: 'utf8' });
+  const strict = require('node:child_process').spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'check-griffel-styles.js'), '--file', file], { encoding: 'utf8' });
   assert.strictEqual(strict.status, 3, strict.stdout);
 });
 
@@ -2326,7 +2327,7 @@ function serverTransport(server, refuse = () => undefined) {
 // A publish the budget has no room to wait for comes AFTER the create has committed, so a run of the same command again would create a second page. The HTTP client's line on stderr is the fact alone — what the service asked, and that the
 // request was not sent again — and the way to finish is the result's: the same command with the page that was saved named. These run it as a caller would, against the service once it answers.
 test('REAL SDK: a publish the budget has no room to wait for is said on stderr with no advice — the result names the page that was saved, and its advice, run as given, finishes that page and makes no second', async (t) => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const server = serverWithAccount();
   let throttled = true;
   const slept = [];

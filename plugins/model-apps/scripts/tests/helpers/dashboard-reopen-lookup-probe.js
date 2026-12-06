@@ -3,11 +3,12 @@
 // export is replaced by a getter whose function notes each call in the file DASHBOARD_REOPEN_PROBE names and then does what the
 // export did. Before the dashboard modules moved, host/dashboard-reconcile.js looked reopenedDraft up on that module at each call, so
 // a replacement made after load is the one a build calls; the note proves the library path still looks it up there.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 
-const target = path.join(__dirname, '..', '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js');
+const target = path.join(PLUGIN_ROOT, 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js');
 const notes = process.env.DASHBOARD_REOPEN_PROBE;
 const load = Module._load;
 let done = false;

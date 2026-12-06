@@ -3,6 +3,7 @@
 // run the same runner the same way, read recordings the same way and hold every recording to the same well-formedness, so a
 // rule added for one operation is a rule for all of them.
 
+const { PLUGIN_ROOT, TESTS_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -13,7 +14,7 @@ const { readFixture, MAX_BYTES, SCENARIOS } = require('../record-route-oracle.js
 const { recordingsDir } = require('./recordings-dir.js');
 const { removeTreeSync } = require('./remove-tree.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const RUNNER = path.join(__dirname, '..', 'record-route-oracle.js');
 const ORACLE = recordingsDir('route-oracle');
 
@@ -95,30 +96,33 @@ function assertRecordingsWellFormed(operation, { offerless = {} } = {}) {
   }
 }
 
-// An archive-like tree with no git above it, including the eval recordings beside (not inside) the plugin.
+// An archive-like tree with no git above it, laid out as the repository is: the plugin, the suite's test folder where it sits in
+// the repository (helpers/plugin-root.js TESTS_ROOT), the repository's package.json (the '#model-apps/*' alias the tests require
+// the product through) and the eval recordings beside (not inside) the plugin.
 // The recorder, runner and the one driver referenced by a recording come along, but not the tests or scenario modules.
 function copyPlugin(t, root = tempDir(t, 'copy')) {
   const copy = path.join(root, 'plugins', 'model-apps');
-  const tests = path.join(PLUGIN, 'scripts', 'tests');
-  fs.cpSync(PLUGIN, copy, {
-    recursive: true,
-    // Node 20 hands the filter each path namespaced on Windows (`\\?\D:\a\…\scripts\tests\x.test.js`), which path.relative
-    // does not take to be under `tests`, so the whole test folder came along; the path is compared without that prefix.
-    filter: (given) => {
-      const src = process.platform === 'win32' ? given.replace(/^\\\\\?\\/, '') : given;
-      if (['.git', '.maker-workspace', 'node_modules', 'scenarios.js'].includes(path.basename(src))) return false;
-      const rel = path.relative(tests, src);
-      if (rel.startsWith('..') || path.isAbsolute(rel) || rel === '') return true;
-      const top = rel.split(path.sep);
-      return top[0] === 'helpers' || top[0] === 'record-route-oracle.js' || (top[0] === 'fixtures' && (top.length === 1 || top[1] === 'route-oracle'));
-    },
-  });
+  const tests = path.join(TESTS_ROOT, 'scripts', 'tests');
+  const testsCopy = path.join(root, path.relative(REPO_ROOT, tests));
+  // Node 20 hands the filter each path namespaced on Windows (`\\?\D:\a\…\scripts\tests\x.test.js`), which path.relative
+  // does not take to be under `tests`, so the whole test folder came along; the path is compared without that prefix.
+  const filter = (given) => {
+    const src = process.platform === 'win32' ? given.replace(/^\\\\\?\\/, '') : given;
+    if (['.git', '.maker-workspace', 'node_modules', 'scenarios.js'].includes(path.basename(src))) return false;
+    const rel = path.relative(tests, src);
+    if (rel.startsWith('..') || path.isAbsolute(rel) || rel === '') return true;
+    const top = rel.split(path.sep);
+    return top[0] === 'helpers' || top[0] === 'record-route-oracle.js' || (top[0] === 'fixtures' && (top.length === 1 || top[1] === 'route-oracle'));
+  };
+  fs.cpSync(PLUGIN, copy, { recursive: true, filter });
+  if (!fs.existsSync(testsCopy)) fs.cpSync(tests, testsCopy, { recursive: true, filter });
+  fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(root, 'package.json'));
   fs.cpSync(ORACLE, recordingsDir('route-oracle', copy), { recursive: true });
-  return { root, copy, runnerPath: path.join(copy, 'scripts', 'tests', 'record-route-oracle.js') };
+  return { root, copy, runnerPath: path.join(testsCopy, 'record-route-oracle.js') };
 }
 
 // Planted faults are files `--require`d after the recorder; these wrap the socket every request of a run goes out on.
-const lib = (...p) => JSON.stringify(path.join(PLUGIN, 'scripts', ...p));
+const lib = (...p) => JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', ...p));
 const wrapTransport = (body) => `'use strict';
 const transport = require(${lib('host', 'node-transport.js')});
 const make = transport.nodeTransport;

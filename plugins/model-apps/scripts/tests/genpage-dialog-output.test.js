@@ -7,19 +7,20 @@
 //   - the rule's dialog snippet and caller snippet, read from rules.md itself, type-check against those types with no error;
 //   - a page written with the pattern passes the checks every page upload makes (Griffel, the navigation scan) and the transpile the SDK compiles a page with.
 // The type check is the vendored TypeScript (scripts/vendor/typescript) with no default library: a few global declarations stand in for lib.d.ts, which the plugin does not ship.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
-const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../host/pageref-resolver.js');
-const { pageStructureProblems } = require('../host/page-structure.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { griffelStyleProblems } = require('#model-apps/engine/features/pages/griffel-styles.js');
+const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('#model-apps/scripts/host/pageref-resolver.js');
+const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
 
 // rules.md is read with its line ends normalized: a Windows checkout gives it CRLF (git's core.autocrlf), and the snippets are found by LF patterns — the section's
 // end, the code fences — and joined into a page line by line.
-const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
+const RULES = fs.readFileSync(path.join(PLUGIN_ROOT, 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
 const SECTION = '### Dialog output (`setPageOutput`)';
 
 // The globals a page's types touch, in place of lib.d.ts (`noLib`): the ones the compiler itself needs, and those the generated types and the snippets name.

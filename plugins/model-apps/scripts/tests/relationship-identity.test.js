@@ -10,18 +10,19 @@
 // empty body (or without the intersect table) after a create collided on the name; and, for an N:N, a complete answer
 // on another intersect table than the spec names. The first group is the rule itself; the next groups drive the build,
 // the dry run and verify with the fakes those shapes need; the last runs the real vendored bundle over a stub transport.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeRunner, provisionDataModel, relationshipExists } = require('../host/entity-provision.js');
-const { compareRelationship, sameRelationship } = require('../../engine/features/tables/relationship-metadata.js');
-const { annotateLivePlan } = require('../host/sdk-build.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor } = require('../verify-model-app.js');
-const { isTransientHalt } = require('../build-model-app.js');
+const { makeRunner, provisionDataModel, relationshipExists } = require('#model-apps/scripts/host/entity-provision.js');
+const { compareRelationship, sameRelationship } = require('#model-apps/engine/features/tables/relationship-metadata.js');
+const { annotateLivePlan } = require('#model-apps/scripts/host/sdk-build.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const SCHEMA = 'contoso_project_contoso_task';
 
 const ONE_TO_MANY = {

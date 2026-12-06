@@ -3,12 +3,13 @@
 // a set of ports keeps each port it gave, which reads it makes when a port is called rather than when it is made (tests replace
 // the clock, the entropy and the scrub), and how its two options change the file and lock ports. The bindings that take their scratch
 // folder from the Node host keep their exports, in order.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
 
-const { nodePorts } = require('../host/node/ports.js');
+const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
 
 test('the factory hands out its keys in one order, a fresh frozen set per call, and the same port on every read of a set', () => {
   const a = nodePorts();
@@ -43,7 +44,7 @@ test('the clock, the entropy and the scrub are looked up when they are called, n
   assert.equal(ports.entropy.uuid(), 'stubbed-id');
   assert.throws(() => ports.entropy.bytes(-1), { name: 'TypeError', message: 'entropy.bytes: n is a whole number, 0 or more' });
   assert.equal(ports.entropy.bytes(3).length, 3);
-  const redaction = require('../host/output-redaction.js');
+  const redaction = require('#model-apps/scripts/host/output-redaction.js');
   t.mock.method(redaction, 'redactOutput', (text) => `scrubbed:${text}`);
   assert.equal(ports.redact.text('x'), 'scrubbed:x');
   assert.equal(ports.hash.sha256Hex('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
@@ -62,8 +63,8 @@ test('beside a caller\'s own fs the files port reads through it and the locks po
 });
 
 test('the bindings that make a throwaway folder keep their exports, in order', () => {
-  assert.deepEqual(Object.keys(require('../host/throwaway-sdk.js')), ['withThrowawaySdk']);
-  assert.deepEqual(Object.keys(require('../host/sdk-first.js')), ['sdkFirst', 'connectivity', 'connectivityRefusal', 'connectivityCloudOf',
+  assert.deepEqual(Object.keys(require('#model-apps/scripts/host/throwaway-sdk.js')), ['withThrowawaySdk']);
+  assert.deepEqual(Object.keys(require('#model-apps/scripts/host/sdk-first.js')), ['sdkFirst', 'connectivity', 'connectivityRefusal', 'connectivityCloudOf',
     'connectivityRouteRefusal', 'connectivityPreflight', 'powerAppsPreflight', 'CONNECTIVITY_REFUSALS']);
 });
 
@@ -71,7 +72,7 @@ test('the bindings that make a throwaway folder keep their exports, in order', (
 // test's requires are in its module cache).
 function loadedAfter(steps) {
   const { spawnSync } = require('node:child_process');
-  const plugin = path.resolve(__dirname, '..', '..');
+  const plugin = path.resolve(PLUGIN_ROOT);
   const script = `
     const path = require('node:path');
     const plugin = ${JSON.stringify(plugin)};

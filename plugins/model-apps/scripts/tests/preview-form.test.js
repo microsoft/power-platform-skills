@@ -1,4 +1,5 @@
 'use strict'; // @test area=engine-core layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const scriptPath = path.join(__dirname, '..', 'preview-form.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'preview-form.js');
 const tempDirs = [];
 
 test.after(() => {

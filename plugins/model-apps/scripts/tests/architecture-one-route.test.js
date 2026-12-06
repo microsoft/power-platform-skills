@@ -2,6 +2,7 @@
 // The one-route list (architecture-baselines/one-route.json, measured by helpers/one-route.js): what is left of the old build route
 // and of the constructions beside the engine's, held at today's truth so it can only shrink, and the read / write table of the
 // transport-only entry scripts. When the old route is gone, its groups are empty and this stays as the rule that keeps them so.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -111,7 +112,7 @@ test('what is removed for good stays removed even if the list is edited to allow
 });
 
 test('the download entry makes no SDK of its own and exports no handed-SDK read: its read is the engine\'s, through scripts/host', () => {
-  const download = require('../download-model-app.js');
+  const download = require('#model-apps/scripts/download-model-app.js');
   for (const name of ['runDownload', 'downloadApp', 'makeDownloadSdk']) assert.equal(Object.hasOwn(download, name), false, name);
   const { groups } = measureOneRoute();
   assert.deepEqual(Object.keys(groups.construction).filter((key) => NO_OWN_CONSTRUCTION.has(key.split(' ')[0])), []);
@@ -126,10 +127,10 @@ test('the product has one build route: no old host, no selector, no route choice
   assert.deepEqual(groups.oldRouteNames, {}, 'a product module names the old route again');
   // The build command and the Node engine host's app.build (host/build-apply-node.js) are the two callers of the one engine build host.
   assert.deepEqual(Object.keys(groups.hostImporters), ['scripts/host/engine-build-host.js <- scripts/build-model-app.js', 'scripts/host/engine-build-host.js <- scripts/host/build-apply-node.js']);
-  assert.equal(fs.existsSync(path.join(__dirname, '..', 'host', 'ambient-build-host.js')), false, 'the old build host is a product file again');
+  assert.equal(fs.existsSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'ambient-build-host.js')), false, 'the old build host is a product file again');
   // By prefix, not by name: this file's own naming of the seam's files is what `seamUsers` counts.
   assert.deepEqual(fs.readdirSync(path.join(__dirname, 'helpers')).filter((f) => f.startsWith('old-route-')), [], 'the old build route is back as test code');
-  const select = require('../../engine/build/host-select.js');
+  const select = require('#model-apps/engine/build/host-select.js');
   assert.equal(Object.hasOwn(select, 'selectBuildHost'), false, 'the host choice exports a selector between two routes again');
   assert.deepEqual(groups.testSeam, {}, 'the build command hands a seam its own edges again');
   // The two left only name the seam: the scanner (helpers/one-route.js) lists its opt-ins and files to count them, and this file's

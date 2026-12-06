@@ -40,6 +40,7 @@
 // must answer exactly as that difference's expected record (matchesApproved). The theme's two approved strengthenings (a continuation
 // to another collection is refused; the capture waits for its reads in flight and a settled failure stays) are already the command
 // line's, so its goldens carry them and the switch must keep them.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
@@ -66,7 +67,7 @@ const { makeTestCertificate } = require('./test-certificate.js');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
 const { recordingsDir } = require('./recordings-dir.js');
 
-const SCRIPTS = path.resolve(__dirname, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const DOWNLOAD = path.join(SCRIPTS, 'download-model-app.js');
 const SPY = path.join(__dirname, 'socket-spy-preload.js');
 const ONE_SOCKET = path.join(__dirname, 'download-oracle-preload.js');
@@ -497,7 +498,7 @@ const CONFIGURATION_SETTINGS = {
   ConnectionReferences: [{ LogicalName: 'contoso_sp', ConnectionId: 'contoso-connection-1', ConnectorId: SP }],
 };
 function configurationBuild(spec) {
-  const { readDeploymentBindings } = require('../../host/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
   const configurationBindings = readDeploymentBindings(CONFIGURATION_SETTINGS, spec);
   assert.deepEqual(configurationBindings.errors, [], 'the settings bind the spec');
   return { configurationBindings, connections: [{ connectionId: 'contoso-connection-1', connectorId: SP, displayName: 'SharePoint' }] };
@@ -514,7 +515,7 @@ const WORKFLOW_GATE = () => ({ workflowGate: true });
 // from the command line's own managed read before it moved onto the engine's app.read.
 const DECLARED_API = { uniqueName: 'contoso_Ping', binding: 'global', requestParameters: [{ uniqueName: 'In', type: 'string' }], responseProperties: [{ uniqueName: 'Out', type: 'string' }] };
 function customApiBuild(spec) {
-  const { readDeploymentBindings } = require('../../host/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
   const configurationBindings = readDeploymentBindings({}, spec);
   assert.deepEqual(configurationBindings.errors, [], 'no settings bind the spec');
   return { configurationBindings };

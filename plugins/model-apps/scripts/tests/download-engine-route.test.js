@@ -6,6 +6,7 @@
 // `{ request }` transport becomes the engine's http port (host/request-http.js) with makeRequest's failures read as the Node socket
 // reads them. The record of what the route prints, writes and sends is download-oracle.test.js. Where it differs from the older read
 // it replaced, the older read's outcome is golden/older-read/download-engine-route.json, recorded on that read before it was removed.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -14,12 +15,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { main } = require('../download-model-app.js');
-const { requestHttp } = require('../host/request-http.js');
-const { REFUSED_DOUBLES } = require('../host/app-read-download.js');
-const { readBaseline } = require('../host/deployed-baseline.js');
-const { dataverseOrigin } = require('../host/dataverse-auth.js');
-const { recordedContentSha } = require('../host/content-hash.js');
+const { main } = require('#model-apps/scripts/download-model-app.js');
+const { requestHttp } = require('#model-apps/scripts/host/request-http.js');
+const { REFUSED_DOUBLES } = require('#model-apps/scripts/host/app-read-download.js');
+const { readBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
+const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { recordedContentSha } = require('#model-apps/scripts/host/content-hash.js');
 const { plant } = require('./helpers/inherited-send-names-preload.js');
 const { byIdOrder } = require('./helpers/app-read-replay.js');
 const OLDER = require('./golden/older-read/download-engine-route.json');
@@ -122,7 +123,7 @@ function olderReadSeamNames(root) {
 }
 
 test('no product path and no test names the older read\'s seam', () => {
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(PLUGIN_ROOT);
   const found = olderReadSeamNames(root);
   const unlisted = Object.entries(found).filter(([rel, n]) => !(rel in OLDER_READ_SEAM_NAMES) || n > OLDER_READ_SEAM_NAMES[rel]).map(([rel, n]) => `${rel}: ${n}`);
   assert.deepEqual(unlisted, [], 'a file that takes the older read, which no product path and no other test may');

@@ -5,13 +5,14 @@
 // lifecycle takes. The trace now masks those values (helpers/replay-trace.js OWNER_STAMP); this checks the mask on the records ownerStamp
 // itself writes for other machines and platforms, and the whole check under a planted host name, with a temporary directory of its own
 // for the reason schedule-replay-pid.test.js gives.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { masker } = require('./helpers/replay-trace.js');
-const { ownerStamp } = require('../host/process-owner.js');
+const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const skip = recordingsSkip('schedule-replay');
@@ -35,7 +36,7 @@ test('an owner record reads the same from any machine, and nothing else that nam
 });
 
 test('every recorded replay gives its recorded trace when the machine has another host name', { timeout: 10 * 60 * 1000, skip }, () => {
-  const plugin = path.join(__dirname, '..', '..');
+  const plugin = path.join(PLUGIN_ROOT);
   const tmp = makeTempDir('planted-host-');
   const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'planted-host-preload.js'), path.join(__dirname, 'record-schedule-replays.js'), '--check'], {
     cwd: plugin,

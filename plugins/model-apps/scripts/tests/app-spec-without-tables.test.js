@@ -7,7 +7,7 @@
 // real bundle in lifecycle-no-tables-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAppSpec, VALIDATION_PROFILES } = require('../host/app-spec.js');
+const { validateAppSpec, VALIDATION_PROFILES } = require('#model-apps/scripts/host/app-spec.js');
 
 const REFUSAL = /^at least one entity is required/;
 const oneGroup = (...subAreas) => ({ areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas }] }] });

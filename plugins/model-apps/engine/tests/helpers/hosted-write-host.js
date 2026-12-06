@@ -34,7 +34,7 @@ const { createRealmCopy } = require('./realm-copy.js');
 const { createStrictWebApi } = require('./strict-web-api.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
 const { createWriteVerbs } = require('./write-verbs.js');
-const { createCancelController } = require('../../ports/cancel.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'hosted-write-token-0123456789abcdef';

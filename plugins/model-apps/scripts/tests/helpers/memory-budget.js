@@ -20,6 +20,7 @@
 // web resource of that many MiB), pages (200 pages of 200,000-byte sources), pages3 (three small pages), pw31, pw48 (pages3 and an
 // SVG web resource of that many MiB of base64; a download of either applies pages3 first, so its earlier spec bears pages) and small
 // (the base spec alone).
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -32,7 +33,7 @@ const makeTestCertificate = (options) => require('./test-certificate.js').makeTe
 const makeTempDir = (prefix) => require('./temp-dirs.js').makeTempDir(prefix);
 const createLifecycleOrg = (options) => require('./fake-lifecycle-org.js').createLifecycleOrg(options);
 
-const PLUGIN_DIR = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_DIR = path.resolve(PLUGIN_ROOT);
 const PRELOAD = path.join(__dirname, 'memory-budget-preload.js');
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const APP_NAME = 'contoso_memoryreview';

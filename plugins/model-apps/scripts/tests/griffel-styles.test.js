@@ -6,6 +6,7 @@
 // and a text search that cannot tell a key from a string, a comment or an inline `style={{ … }}`. These tests pin what replaced it. That the docs run it before every
 // transpile and upload is asserted in genpage-dispatch-contract.test.js.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,12 +14,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('../../engine/features/pages/griffel-styles.js');
-const { checkGriffelStyles } = require('../check-griffel-styles.js');
+const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('#model-apps/engine/features/pages/griffel-styles.js');
+const { checkGriffelStyles } = require('#model-apps/scripts/check-griffel-styles.js');
 
-const SCRIPT = path.join(__dirname, '..', 'check-griffel-styles.js');
-const PLUGIN = path.join(__dirname, '..', '..');
-const REPO = path.join(PLUGIN, '..', '..');
+const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'check-griffel-styles.js');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const REPO = path.join(REPO_ROOT, '.');
 const IMPORT = "import { makeStyles, tokens } from '@fluentui/react-components';\n";
 
 // Griffel's UNSUPPORTED_CSS_PROPERTIES (packages/core/src/constants.ts of @griffel/core 1.19 and 1.20), each with the longhands CSS defines for it.
@@ -609,7 +610,7 @@ test('griffel-styles: what follows a cast\'s type is code again, and a read of a
 // never anywhere else. And the forms it reads (`const`, a name with or without type arguments) are read exactly, before what can follow a type.
 test('griffel-styles: the type of an assertion ends where TypeScript\'s parser ends it', { skip: !process.env.TYPESCRIPT_ORACLE_PATH && 'TYPESCRIPT_ORACLE_PATH is not set' }, () => {
   const { loadTypescriptOracle } = require('./helpers/typescript-oracle.js');
-  const { assertedTypeEnd } = require('../../engine/features/pages/griffel-styles.js');
+  const { assertedTypeEnd } = require('#model-apps/engine/features/pages/griffel-styles.js');
   const ts = loadTypescriptOracle();
   const TYPES = ['number', 'string', 'boolean', 'any', 'unknown', 'object', 'null', 'undefined', 'void', 'never', 'bigint', 'symbol', 'true', 'false', 'this', 'const',
     'number.A', 'number.A<B>', 'T', 'A.B', 'A.B.C<D>', 'Record<string, number>',
@@ -654,7 +655,7 @@ test('griffel-styles: the type of an assertion ends where TypeScript\'s parser e
 
 // The decisions that settle where a member ends, without the oracle: a form the check reads ends where TypeScript ends it, and anything else is not read (-1).
 test('griffel-styles: an assertion\'s type ends where TypeScript ends it — the cases that decide where a member ends', () => {
-  const { assertedTypeEnd } = require('../../engine/features/pages/griffel-styles.js');
+  const { assertedTypeEnd } = require('#model-apps/engine/features/pages/griffel-styles.js');
   const typeOf = (code) => {
     const from = code.indexOf(' as ') + 3;
     const end = assertedTypeEnd(code, from);
@@ -1509,7 +1510,7 @@ test('check-griffel-styles CLI: a failure inside the scroll check is a note and 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'griffel-scroll-throw-'));
   try {
     const preload = path.join(dir, 'break-scroll.js');
-    fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, '..', 'host', 'page-scroll.js'))}).pageScrollProblems = () => { throw new Error('boom'); };\n`);
+    fs.writeFileSync(preload, `require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-scroll.js'))}).pageScrollProblems = () => { throw new Error('boom'); };\n`);
     withPage(unscrolledPage(), (file) => {
       const res = spawnSync(process.execPath, ['-r', preload, SCRIPT, '--file', file], { encoding: 'utf8' });
       assert.equal(res.status, 0, res.stdout);
@@ -1525,7 +1526,7 @@ test('check-griffel-styles CLI: a failure inside the scroll check is a note and 
 
 test('check-griffel-styles CLI: a vendored compiler that is missing or corrupt is a visible note, never a silent clean result, and the Griffel exit stands', () => {
   // A real copy of the CLI, its lib and its vendored compiler, with the compiler damaged on disk the way a broken install would be.
-  const scripts = path.join(__dirname, '..');
+  const scripts = path.join(PLUGIN_ROOT, 'scripts');
   const damages = [['missing', (file) => fs.rmSync(file)], ['corrupt', (file) => fs.writeFileSync(file, Buffer.from('not a brotli stream'))]];
   for (const [damage, breakIt] of damages) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'griffel-scroll-compiler-'));
@@ -1536,7 +1537,7 @@ test('check-griffel-styles CLI: a vendored compiler that is missing or corrupt i
       fs.copyFileSync(SCRIPT, cli);
       fs.cpSync(path.join(scripts, 'lib'), path.join(dir, 'scripts', 'lib'), { recursive: true });
       fs.cpSync(path.join(scripts, 'host'), path.join(dir, 'scripts', 'host'), { recursive: true });
-      fs.cpSync(path.join(scripts, '..', 'engine'), path.join(dir, 'engine'), { recursive: true });
+      fs.cpSync(path.join(PLUGIN_ROOT, 'engine'), path.join(dir, 'engine'), { recursive: true });
       fs.cpSync(path.join(scripts, 'vendor', 'typescript'), path.join(dir, 'scripts', 'vendor', 'typescript'), { recursive: true });
       breakIt(path.join(dir, 'scripts', 'vendor', 'typescript', 'typescript.min.js.br'));
       withPage(unscrolledPage(), (file) => {

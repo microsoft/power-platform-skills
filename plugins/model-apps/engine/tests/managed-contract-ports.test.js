@@ -6,11 +6,11 @@
 // members later is never read again, so the verification read after an acknowledged create still goes out.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createManagedFeatureContract } = require('../managed/managed-feature-contract.js');
-const { createDashboardCreateAnswers } = require('../managed/dashboard-create-answers.js');
-const { createWorkflowEffectContext, withWorkflowEffectView } = require('../managed/workflow-effect-context.js');
-const { sha256Hex } = require('../support/sha256.js');
-const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
+const { createManagedFeatureContract } = require('#model-apps/engine/managed/managed-feature-contract.js');
+const { createDashboardCreateAnswers } = require('#model-apps/engine/managed/dashboard-create-answers.js');
+const { createWorkflowEffectContext, withWorkflowEffectView } = require('#model-apps/engine/managed/workflow-effect-context.js');
+const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
 
 const answerPorts = () => ({ sha256Hex, bytesText: (b) => decodeUtf8(b, UTF8_MODES.REPLACE), absolutePathname: (u) => new URL(u).pathname });
 const ANSWER_MEMBERS = ['notStartedAnswer', 'dataverseErrorCode', 'receiptOwns', 'createAnswered', 'receiptRefused', 'plainGuid'];

@@ -5,6 +5,7 @@
 // pinned by engine-facade-goldens.test.js). A successful run is recorded where a fake the plugin's own tests use can drive the script as a
 // child process (helpers/fake-genpage-preload.js, helpers/data-fix-org-preload.js); otherwise the failure paths the generic fake Power
 // Platform can answer are recorded (a refused sign-in, a missing resource, a throttled answer, no answer at all), and with no `az` on PATH.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { write, copy, withBom, contract } = require('./cli-case-kit.js');
@@ -12,7 +13,7 @@ const { ENV, dvFailures } = require('./cli-cases-env-reads.js');
 const { APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./fake-genpage-server.js');
 
 const HELPERS = __dirname;
-const PLUGIN = path.resolve(HELPERS, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const SAMPLES = path.join(PLUGIN, 'samples');
 const SPEC = path.join(SAMPLES, 'app-spec.support-desk.json');
 const preload = (name) => path.join(HELPERS, name);
@@ -118,7 +119,7 @@ function genpageUpload() {
     fake('fake/create', base, { pages: [] }),
     fake('fake/update', [...base, '--app-id', APP_ID, '--page-id', P2], { pages: PAGES, app: { published: [P2] } }, (ctx) => {
       // An update goes ahead only on a base: the marker a download left beside the file, naming the page as the fake deploys it.
-      const { writeMarker, pageHash } = require('../../host/genpage-base.js');
+      const { writeMarker, pageHash } = require('#model-apps/scripts/host/genpage-base.js');
       const code = path.join(ctx.run, 'page.tsx');
       writeMarker(code, { pageId: P2, appId: APP_ID, deployedSha256: pageHash(SEEDED_SOURCE), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
     }),

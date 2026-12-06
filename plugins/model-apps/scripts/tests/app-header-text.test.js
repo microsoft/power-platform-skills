@@ -7,12 +7,12 @@
 // for each way the comparison read can fail, is in app-header-text-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const appHeaderWrites = require('../../engine/transport/app-header-writes.js');
-const { parseUrlFacts } = require('../host/contract-host.js');
+const appHeaderWrites = require('#model-apps/engine/transport/app-header-writes.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
 // The guard as every SDK is given it (engine/transport/sdk-session.js): reading addresses with the host's url port.
 const guardAppHeaderWrites = (client, makeError) => appHeaderWrites.guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
 const { nonPlainHeaderTexts, describeHeldAppText, APP_HEADER_NOT_PLAIN_TEXT } = appHeaderWrites;
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const APP = '11111111-2222-3333-4444-555555555555';
@@ -189,7 +189,7 @@ test('a text that is not plain reads as what it is — a text per language, or t
 // --- the wiring: every SDK a script makes ------------------------------------------------------------------------------------------------------------------
 
 test('every SDK the plugin makes is given the guarded client, the bundle\'s own SdkError is the refusal, and a caller that names no client gets none', async () => {
-  const { withVendoredCompiler, SdkError } = require('../host/maker-sdk.js');
+  const { withVendoredCompiler, SdkError } = require('#model-apps/scripts/host/maker-sdk.js');
   const create = withVendoredCompiler((options) => options);
   const { client, calls } = recordingClient();
   const made = create({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client });
@@ -210,7 +210,7 @@ test('every SDK the plugin makes is given the guarded client, the bundle\'s own 
   const neither = { post: async () => 1 };
   assert.strictEqual(create({ httpClient: neither }).httpClient, neither);
   // A client the caller guarded itself, both ways, is not guarded again.
-  const { guardTableLists } = require('../../engine/transport/collection-answers.js');
+  const { guardTableLists } = require('#model-apps/engine/transport/collection-answers.js');
   const mine = guardAppHeaderWrites(guardTableLists(client));
   assert.strictEqual(create({ httpClient: mine }).httpClient, mine);
 });

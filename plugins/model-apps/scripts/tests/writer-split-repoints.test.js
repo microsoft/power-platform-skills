@@ -5,12 +5,13 @@
 // one of those from the engine instead would lose the default the library route relies on. This pins each such name to the binding's
 // export by identity, so a binding that starts wrapping one of them fails here instead of silently changing what the build does.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 // engine half (plugin-relative) → its Node binding at the old library path.
 const SPLITS = {
   'engine/features/tables/entity-provision.js': 'scripts/host/entity-provision.js',

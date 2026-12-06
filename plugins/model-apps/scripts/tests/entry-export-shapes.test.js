@@ -3,6 +3,7 @@
 // type and, for a function, its name, arity, constructibility and identity (a library function the entry passes on is THE library
 // function, not a forwarder standing in for it). The golden was recorded from the entries as they were before they loaded lazily
 // (helpers/entry-export-shapes.js --write, run against that code); it is not re-recorded to make a change pass.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,7 +23,7 @@ test('every entry script exports what it exported before it loaded lazily', asyn
 test('an entry keeps the page-reader switch its process had when the entry loaded', () => {
   const path = require('node:path');
   const { spawnSync } = require('node:child_process');
-  const scripts = path.resolve(__dirname, '..');
+  const scripts = path.resolve(PLUGIN_ROOT, 'scripts');
   for (const entry of ['build-model-app.js', 'verify-model-app.js', 'download-model-app.js']) {
     const script = `delete process.env.MODEL_APPS_LEXER_ALONE;
       require(${JSON.stringify(path.join(scripts, entry))});

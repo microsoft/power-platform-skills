@@ -4,8 +4,8 @@
 // (genpage-sdk.js `delete`) is held to it here through the SDK stand-in; the reads it costs are pinned, and so is that nothing else reads a form.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { embeddedPageReferences, pageDeletionReferences, assertPageDeletionSafe, readAllFormLayers, MAX_FORMS_PER_LAYER, MAX_READS_PER_LAYER } = require('../../engine/features/forms/page-reference-guard.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { embeddedPageReferences, pageDeletionReferences, assertPageDeletionSafe, readAllFormLayers, MAX_FORMS_PER_LAYER, MAX_READS_PER_LAYER } = require('#model-apps/engine/features/forms/page-reference-guard.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

@@ -7,6 +7,7 @@
 // used, so what never reads the codes (a non-store environment, an absent file, every family but the pending chart's, a form
 // restore) answers the same, and the pending chart faults where it faulted before (a TypeError; the words differ: the engine names
 // the missing port, PORT_MISSING, where Node read `null.pending`).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,7 +16,7 @@ const path = require('node:path');
 
 const { copyFixture } = require('./helpers/digest-fixture-names.js');
 
-const LIB = path.join(__dirname, '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const SOURCE = path.join(__dirname, 'fixtures', 'shipped-declared-store');
 // The store's real file name; the fixture keeps it under a shorter one (helpers/digest-fixture-names.js says why).
 const STORE_FILE = 'managed-bindings.cd77119e0068d9c421c6992a2daeb0c67a7b9e57af16408bca264a8f67f81656.json';

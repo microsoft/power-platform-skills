@@ -3,6 +3,7 @@
 // A symbolic link, a directory junction, or a hard link would make the write land on some
 // other file. These tests pin each sink: refuse, leave the other name unchanged, and keep
 // writing a normal folder exactly as before.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,13 +11,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { openJournal } = require('../host/build-journal.js');
-const { assertPlainFileTarget } = require('../host/safe-fs.js');
-const { main: downloadMain } = require('../download-model-app.js');
+const { openJournal } = require('#model-apps/scripts/host/build-journal.js');
+const { assertPlainFileTarget } = require('#model-apps/scripts/host/safe-fs.js');
+const { main: downloadMain } = require('#model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
-const { readerFor } = require('../verify-model-app.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 const { withDefaultRunner } = require('./helpers/build-host-for-test.js');
-const { buildModelApp } = withDefaultRunner(require('../build-model-app.js'));
+const { buildModelApp } = withDefaultRunner(require('#model-apps/scripts/build-model-app.js'));
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { engineAnswer } = require('./helpers/engine-answer.js');
@@ -215,7 +216,7 @@ test('a junction at the build-status.json name warns once and is not followed', 
 
 // --- app spec doc ------------------------------------------------------------------
 
-const DOC_CLI = path.join(__dirname, '..', 'write-app-spec-doc.js');
+const DOC_CLI = path.join(PLUGIN_ROOT, 'scripts', 'write-app-spec-doc.js');
 const DOC_SPEC = {
   solution: { uniqueName: 'ContosoSupport', publisherPrefix: 'new' },
   app: { name: 'Support Desk', uniqueName: 'contoso_support' },
@@ -610,8 +611,8 @@ test('download refuses a junction at .maker-workspace before writing the baselin
 
 // --- build workspace and approval record -------------------------------------------
 
-const BUILD_CLI = path.join(__dirname, '..', 'build-model-app.js');
-const realAuth = require('../host/dataverse-auth.js');
+const BUILD_CLI = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
 
 // emitResult lives in a required module, so it sees the real process.exit. A stub that throws
 // keeps the test runner alive and still proves the CLI halted.
@@ -712,14 +713,14 @@ test('build still constructs the SDK for an explicit real --workspace directory'
 test('verify refuses a junction workspace before the SDK factory is called', async () => {
   const base = tmp();
   const specPath = path.join(base, 'app-spec.json');
-  fs.copyFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), specPath);
+  fs.copyFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), specPath);
   const real = path.join(base, 'real-ws');
   fs.mkdirSync(real);
   fs.writeFileSync(path.join(real, 'marker'), KEEP);
   const ws = path.join(base, 'verify-junc');
   fs.symlinkSync(real, ws, 'junction');
   let factoryCalls = 0;
-  const cli = loadCli(path.join(__dirname, '..', 'verify-model-app.js'), {
+  const cli = loadCli(path.join(PLUGIN_ROOT, 'scripts', 'verify-model-app.js'), {
     argv: ['--env', ENV, '--spec', '@' + specPath, '--workspace', ws],
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
@@ -750,7 +751,7 @@ test('verify refuses a junction workspace before the SDK factory is called', asy
 });
 
 test('build refuses a symlink, a junction, and a hard link at destructive-approval.json', async (t) => {
-  const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+  const desk = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
   const cell = (fn) => ({ control: { fieldName: fn } });
   const formOf = (fields) => ({ tabs: [{ columns: [{ sections: [{ rows: fields.map((f) => ({ cells: [cell(f)] })) }] }] }] });
   const state = {
@@ -957,7 +958,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
       },
       // Offline: the real language resolution acquires a token for the environment.
       './host/entity-provision.js': {
-        ...require('../host/entity-provision.js'),
+        ...require('#model-apps/scripts/host/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
       ...engine.host().modules,

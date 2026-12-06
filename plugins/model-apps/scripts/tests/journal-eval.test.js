@@ -2,6 +2,7 @@
 // Layer 3 eval: lock the runtime phase/step SEQUENCE of a build (as tee'd into the build journal).
 // Unlike the dry-run plan golden, this captures what actually executes — idempotency skips, the
 // default-view enrichment step, publish, etc. A drift here means the build's behavior changed.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +13,7 @@ const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { assertGolden } = require('./helpers/golden.js');
 
-const sample = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', `app-spec.${n}.json`), 'utf8'));
+const sample = (n) => JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', `app-spec.${n}.json`), 'utf8'));
 
 async function captureSequence(spec, opts) {
   const { sdk } = makeSimpleMockSdk();

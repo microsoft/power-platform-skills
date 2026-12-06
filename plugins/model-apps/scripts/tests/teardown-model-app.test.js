@@ -2,17 +2,18 @@
 // Thin wiring test for teardown-model-app.js: the validation gate, dry-run purity, that apply
 // threads through to the teardown engine, and the phase-grouped [n/total] log + summary. The
 // engine's per-kind behavior is covered exhaustively in sdk-teardown.test.js.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { teardownModelApp: engineTeardownModelApp, cliEmit } = require(path.join(__dirname, '..', 'teardown-model-app.js'));
+const { teardownModelApp: engineTeardownModelApp, cliEmit } = require(path.join(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js'));
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
-const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { validateAppSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 
-const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+const desk = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
 // An SDK that reports every artifact as present (one id each) so apply performs deletes.
 // Stateful for tables so the table delete flow simulates the SDK cosmetic-404 (deleteTable
@@ -376,7 +377,7 @@ function loadTeardownCli({
   // #807: the error the app build lease is refused with, or null when it is free.
   leaseRefusal = null,
 }) {
-  const scriptPath = path.join(__dirname, '..', 'teardown-model-app.js');
+  const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js');
   // The entry as the command line runs it (main), with the teardown root stood in for below: this file pins the apply's wiring
   // around the root — its SDK workspace, lease and clear — and a preview, which ignores the host.
   const source = fs.readFileSync(scriptPath, 'utf8');
@@ -404,15 +405,15 @@ function loadTeardownCli({
     if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
-        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
     // The real module: the script makes this sandbox's stand-in streams blocking before a last write, and a stand-in has no handle to change.
-    if (id === './host/output-redaction.js') return require('../host/output-redaction.js');
+    if (id === './host/output-redaction.js') return require('#model-apps/scripts/host/output-redaction.js');
     if (id === './host/app-spec.js') {
       return {
-        ...require('../host/app-spec.js'),
+        ...require('#model-apps/scripts/host/app-spec.js'),
         validateAppSpec: () => validation,
         migrateAppSpec: (spec) => {
           events.push({ type: 'migrateAppSpec', spec });
@@ -423,8 +424,8 @@ function loadTeardownCli({
     // The managed fence of the app's workspace (host/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
     // store there, which is what every case here is about, and records the workspace it was asked about.
     if (id === './host/managed-standalone-fence.js') {
-      const { createPublicationBarrier } = require('../host/publication-barrier.js');
-      return { ...require('../host/managed-standalone-fence.js'), openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
+      const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+      return { ...require('#model-apps/scripts/host/managed-standalone-fence.js'), openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
     }
     // The app build lease works on the real file system, which the harness's workspace paths are not: it stands in for the lease with a
     // recorded call around the held work.
@@ -438,9 +439,9 @@ function loadTeardownCli({
       };
     }
     // The entry loads its heavier libraries at their first use through this helper; the requires it makes come back here, so each stub above still answers.
-    if (id === '../engine/support/lazy-functions.js') return require('../../engine/support/lazy-functions.js');
-    if (id === '../engine/contract/app-unique-name.js') return require('../../engine/contract/app-unique-name.js');
-    if (id === '../engine/teardown/delete-outcomes.js') return require('../../engine/teardown/delete-outcomes.js');
+    if (id === '../engine/support/lazy-functions.js') return require('#model-apps/engine/support/lazy-functions.js');
+    if (id === '../engine/contract/app-unique-name.js') return require('#model-apps/engine/contract/app-unique-name.js');
+    if (id === '../engine/teardown/delete-outcomes.js') return require('#model-apps/engine/teardown/delete-outcomes.js');
     if (id === './host/configuration-create-guard.js') {
       return {
         assertTeardownClear: (dir) => {
@@ -451,16 +452,16 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './host/configuration-artifacts.js') return require('../host/configuration-artifacts.js');
-    if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
-    if (id === '../engine/teardown/lines.js') return require('../../engine/teardown/lines.js');
-    if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');
-    if (id === './host/engine-node-core.js') return require('../host/engine-node-core.js');
-    if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
-    if (id === './host/dashboard-create-journal.js') return require('../host/dashboard-create-journal.js');
-    if (id === './host/ordinary-view-continuation.js') return require('../host/ordinary-view-continuation.js');
-    if (id === './host/teardown-arguments.js') return require('../host/teardown-arguments.js');
-    if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');
+    if (id === './host/configuration-artifacts.js') return require('#model-apps/scripts/host/configuration-artifacts.js');
+    if (id === './host/teardown-apply-end.js') return require('#model-apps/scripts/host/teardown-apply-end.js');
+    if (id === '../engine/teardown/lines.js') return require('#model-apps/engine/teardown/lines.js');
+    if (id === './host/teardown-app-run.js') return require('#model-apps/scripts/host/teardown-app-run.js');
+    if (id === './host/engine-node-core.js') return require('#model-apps/scripts/host/engine-node-core.js');
+    if (id === './host/teardown-records.js') return require('#model-apps/scripts/host/teardown-records.js');
+    if (id === './host/dashboard-create-journal.js') return require('#model-apps/scripts/host/dashboard-create-journal.js');
+    if (id === './host/ordinary-view-continuation.js') return require('#model-apps/scripts/host/ordinary-view-continuation.js');
+    if (id === './host/teardown-arguments.js') return require('#model-apps/scripts/host/teardown-arguments.js');
+    if (id === '../engine/features/tables/field-security.js') return require('#model-apps/engine/features/tables/field-security.js');
     if (id === './host/sdk-teardown.js') {
       return {
         runTeardown: async (spec, opts, deps) => {
@@ -989,8 +990,8 @@ test('teardown CLI entrypoint reports SDK startup failures after removing the th
 
 // ---- #changed-only snapshot lifecycle: tombstone-before-delete + delete-after-clean-teardown ----------
 const os = require('node:os');
-const snap = require('../host/apply-snapshot.js');
-const snapStore = require('../host/apply-snapshot-store.js');
+const snap = require('#model-apps/scripts/host/apply-snapshot.js');
+const snapStore = require('#model-apps/scripts/host/apply-snapshot-store.js');
 
 function eligibleSnap(ws, appId) {
   const env = snap.makeEnvelope({ orgId: 'o', envUrl: 'https://e', appUniqueName: 'a', appId }, { generation: 'g' });

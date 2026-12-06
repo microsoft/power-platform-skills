@@ -8,11 +8,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createNodeRecordReader } = require('../host/node/records-reader.js');
-const { createNodeRecords } = require('../host/node/records.js');
-const { createNodeClock } = require('../host/node/clock.js');
-const { composeHost } = require('../../engine/ports/capabilities.js');
-const { takeAnyRecords } = require('../../engine/ports/records-reader.js');
+const { createNodeRecordReader } = require('#model-apps/scripts/host/node/records-reader.js');
+const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
+const { composeHost } = require('#model-apps/engine/ports/capabilities.js');
+const { takeAnyRecords } = require('#model-apps/engine/ports/records-reader.js');
 
 const BASE = makeTempDir('node-records-reader-');
 const clock = createNodeClock();
@@ -284,7 +284,7 @@ test('a denial — on the folder, or while listing it — is the port\'s "denied
 // judges them by. Each variant is installed ALONE, and the listing is held to the spelling this volume actually enumerated: a volume
 // that stored it under the canonical spelling is a record, any other spelling that may fold onto one is listed as unknown.
 test('a receipt\'s name under another spelling, installed alone, is listed as unknown under the spelling the folder holds; never hidden', async (t) => {
-  const { receiptNameKind } = require('../../engine/contract/page-ownership-names.js');
+  const { receiptNameKind } = require('#model-apps/engine/contract/page-ownership-names.js');
   const hash = NAME.slice('page-ownership.created.'.length, -'.json'.length);
   const variants = {
     'a zero-width non-joiner inside the prefix': NAME.replace('page-ownership', 'page-\u200cownership'),

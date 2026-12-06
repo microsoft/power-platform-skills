@@ -2,8 +2,8 @@
 // The engine's command-state transport made the way the build, verify and the listing make it on Node: over Node's WHATWG URL parser
 // (contract-host.js parseUrlFacts, the parse they hand it as its `url` port). The tests that drive a reader or a writer through the fake org
 // take it from here with the one-argument factory they were written against.
-const transport = require('../../../engine/features/commands/command-state-transport.js');
-const { parseUrlFacts } = require('../../host/contract-host.js');
+const transport = require('#model-apps/engine/features/commands/command-state-transport.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
 
 const NODE_PORTS = Object.freeze({ url: Object.freeze({ parse: parseUrlFacts }) });
 

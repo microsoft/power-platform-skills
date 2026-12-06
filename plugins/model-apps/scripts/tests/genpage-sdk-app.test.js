@@ -3,8 +3,8 @@
 // app — against the in-memory stand-in for the SDK (helpers/fake-genpage-sdk.js). The write paths are in genpage-sdk.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeGenpageSdk, entityTablesOfSiteMap } = require('../host/genpage-sdk.js');
-const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');
+const { makeGenpageSdk, entityTablesOfSiteMap } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { genPageSubArea, genPageSubAreaId } = require('#model-apps/engine/features/app/genpage-subarea.js');
 const { FakeSdk, sdkError } = require('./helpers/fake-genpage-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

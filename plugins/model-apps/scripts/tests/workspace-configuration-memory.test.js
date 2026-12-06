@@ -6,6 +6,7 @@
 // own --verify (which reads every item back into the app folder's durable workspace), after a refused create, after a halt, after
 // a process killed between two steps, and after a direct build of a connection reference. The only files allowed to hold a canary
 // are the maker's own inputs: the App Spec (which declares the defaults and the value schema) and the settings file.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,17 +15,17 @@ const { fork, spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { keepSensitiveConfigurationInMemory } = require('../host/workspace-configuration-memory.js');
-const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { keepSensitiveConfigurationInMemory } = require('#model-apps/scripts/host/workspace-configuration-memory.js');
+const { hasUnsyncedEdits } = require('#model-apps/engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
-const bundle = require('../host/sdk-bundle.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { configurationSendOnce } = require('../host/configuration-transport.js');
-const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
-const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const { STAGES } = require('../../engine/support/stages.js');
+const { STAGES } = require('#model-apps/engine/support/stages.js');
 
 const SOLUTION = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -451,7 +452,7 @@ test('a build process killed while a configuration create is on the wire leaves 
   const settings = path.join(root, 'settings.json');
   fs.writeFileSync(settings, JSON.stringify(SETTINGS));
   const atKill = await new Promise((resolve, reject) => {
-    const child = fork(path.join(__dirname, 'helpers', 'configuration-command-child.js'), [], { cwd: path.join(__dirname, '..'), env, stdio: 'ignore' });
+    const child = fork(path.join(__dirname, 'helpers', 'configuration-command-child.js'), [], { cwd: path.join(PLUGIN_ROOT, 'scripts'), env, stdio: 'ignore' });
     let found = null;
     child.on('message', async (m) => {
       if (!m.request) return;

@@ -24,7 +24,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkStaging, checkStagingSession, checkStagingCommit, stagingDue } = require('../../ports/staging.js');
+const { checkStaging, checkStagingSession, checkStagingCommit, stagingDue } = require('#model-apps/engine/ports/staging.js');
 
 const OLD_TREE = Object.freeze({ 'pages/p0/page.tsx': 'page p0 old', 'pages/p1/page.tsx': 'page p1 old' });
 const NEW_TREE = Object.freeze({ 'pages/p1/page.tsx': 'page p1 new', 'pages/p2/config.json': '{"p2":"new"}' });

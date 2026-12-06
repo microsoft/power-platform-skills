@@ -6,8 +6,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { keepPrimary, memoryReport } = require('../support/keep-primary.js');
-const node = require('../../scripts/host/keep-primary.js');
+const { keepPrimary, memoryReport } = require('#model-apps/engine/support/keep-primary.js');
+const node = require('#model-apps/scripts/host/keep-primary.js');
 const { createHostedRealm } = require('./helpers/hosted-realm.js');
 
 test('a missing report is refused by name before the primary is touched', () => {

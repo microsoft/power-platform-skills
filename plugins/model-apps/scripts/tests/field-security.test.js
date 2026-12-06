@@ -1,13 +1,14 @@
 'use strict'; // @test area=features layer=unit kind=behaviour
 // Field security profiles: plan, create through the create port, assign to users and teams, verify — against SDK doubles that
 // record every call, and once against the real vendored bundle so its wire shape for a profile create is pinned.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const fls = require('../../engine/features/tables/field-security.js');
+const fls = require('#model-apps/engine/features/tables/field-security.js');
 
 const PROFILE_ID = '11111111-1111-1111-1111-111111111111';
 const USER_ID = '33333333-3333-3333-3333-333333333333';
@@ -332,7 +333,7 @@ test('before a seed-only run, every declared secured column must be read as secu
 
 // ---------------------------------------------------------------- real bundle (measured wire evidence)
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 // The real SDK over a recording HTTP client. `route(verb, url, body)` answers a request, or returns undefined for the default
 // (204, empty). Reads of the profile go through the SDK's own client (`sdk.dataverse`), so they arrive here as absolute URLs.

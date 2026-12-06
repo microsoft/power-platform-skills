@@ -6,6 +6,7 @@
 // `pac` alone on PATH (or none), and the run's every byte of output is searched for the secrets it was given.
 // This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,7 +16,7 @@ const path = require('node:path');
 // The copy of the settings that pac is given is made the plain way here (helpers/plain-private-file.js: the real one asks Windows for an access list, half a second a copy); before the script is loaded.
 const plainPrivateFile = require('./helpers/plain-private-file.js');
 plainPrivateFile.install();
-const ss = require('../solution-settings.js');
+const ss = require('#model-apps/scripts/solution-settings.js');
 const { createCloud, LOCK_REFUSAL, CONCURRENCY_REFUSAL, ORG, DATAVERSE_TOKEN } = require('./helpers/fake-power-platform.js');
 const { LOGS, jobRow, jobAnswer, REFUSAL_STATUS } = require('./helpers/import-job-logs.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
@@ -215,7 +216,7 @@ test('REAL BUNDLE: and beside the failure of a run that did not — pac refuses 
   const held = holdingWorkFolders(t);
   const { http } = world(MISSING_BASE);
   const f = files();
-  const { readCleanupWarnings } = require('../host/maker-sdk.js');
+  const { readCleanupWarnings } = require('#model-apps/scripts/host/maker-sdk.js');
   await assert.rejects(ss.runTemplate(templateRequest(f, { solution: 'ContosoDemo' }), { http, pac: pacWritesTemplate(1) }), (err) => {
     const [left] = held.dirs;
     assert.strictEqual(err.code, 'PAC_FAILED');
@@ -302,7 +303,7 @@ for (const command of ['template', 'import']) {
       const deps = { http, pac: { spawn } };
       const outcome = await settledAs(command === 'template' ? ss.runTemplate(templateRequest(f, { packagePath: f.pkg }), deps) : ss.runImport(importRequest(f), deps));
       assert.strictEqual(Boolean(outcome.error), pacFails, 'a pac run that succeeded is a success, and one that failed a failure');
-      const shown = outcome.result || ss.describeFailure(outcome.error, require('../host/maker-sdk.js').readCleanupWarnings);
+      const shown = outcome.result || ss.describeFailure(outcome.error, require('#model-apps/scripts/host/maker-sdk.js').readCleanupWarnings);
       assert.strictEqual(shown.fallback.code, 'SOLUTION_STAGING_UNREADABLE', 'pac was asked because the SDK refused');
       assert.strictEqual(shown.warnings.length, 1, JSON.stringify(shown));
       assert.match(shown.warnings[0], new RegExp(`The staged copy of the package \\(stagesolutionupload ${STAGING_UPLOAD}\\) could not be deleted \\(CONNECTION_ERROR, HTTP 403: The request failed\\)\\. It stays until it is deleted`));
@@ -321,7 +322,7 @@ test('REAL BUNDLE: the warning that survives the fallback is the SDK\'s own line
     const f = files();
     const spawn = () => (pacFails ? { status: 1, stdout: '', stderr: 'Error: refused' } : { status: 0, stdout: 'ok', stderr: '' });
     const outcome = await settledAs(ss.runImport(importRequest(f), { http, pac: { spawn } }));
-    const shown = outcome.result || ss.describeFailure(outcome.error, require('../host/maker-sdk.js').readCleanupWarnings);
+    const shown = outcome.result || ss.describeFailure(outcome.error, require('#model-apps/scripts/host/maker-sdk.js').readCleanupWarnings);
     // The newer SDK's warning quotes nothing of the platform's answer, so there is nothing in it to withhold: it is shown whole.
     assert.deepStrictEqual(shown.warnings, [STAGING_KEPT(403)], `pac ${pacFails ? 'failed' : 'succeeded'}`);
     assert.ok(!JSON.stringify(shown).includes(SECRET) && !JSON.stringify(shown).includes(CONNECTION_ID), JSON.stringify(shown));
@@ -920,7 +921,7 @@ test('REAL BUNDLE: a Retry-After that does not fit the five minutes ends the ret
 // --- what a final write that fails must not make the run forget -------------------------------------------------------------------------------------
 // A template that is complete is installed as the LAST step, after the SDK has staged, refused and cleaned up (or not) and pac has made its folder: by then the run knows what it has left behind. The name `--out`
 // can be taken while all that runs — the exclusive install refuses to replace what a maker saved — and the failure that is then reported must still say the staged copy and the folder that stayed.
-const { readCleanupWarnings } = require('../host/maker-sdk.js');
+const { readCleanupWarnings } = require('#model-apps/scripts/host/maker-sdk.js');
 const UPLOAD = '33333333-3333-4333-8333-333333333333';
 
 test('REAL BUNDLE: a template whose --out is taken while the SDK refuses and pac makes it fails OUT_EXISTS — and the staged copy the SDK could not delete is still said, with its upload id', async () => {
@@ -1093,7 +1094,7 @@ test('PROCESS: the settings file is decoded by Node\'s own decoder, as Buffer#to
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-decode-'));
   try {
     const spy = path.join(dir, 'portable-decode-spy.js');
-    fs.writeFileSync(spy, `const u = require(${JSON.stringify(path.resolve(__dirname, '..', '..', 'engine', 'support', 'utf8.js'))});
+    fs.writeFileSync(spy, `const u = require(${JSON.stringify(path.resolve(PLUGIN_ROOT, 'engine', 'support', 'utf8.js'))});
 const real = u.decodeUtf8;
 u.decodeUtf8 = (bytes, mode) => { if (bytes.length > 1024 * 1024) process.stderr.write('PORTABLE DECODE OF ' + bytes.length + ' BYTES\\n'); return real(bytes, mode); };
 `);

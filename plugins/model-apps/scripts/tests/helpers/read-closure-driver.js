@@ -15,7 +15,7 @@ const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork } = require('./lifecycle-harness.js');
 const { lifecycleSteps } = require('./lifecycle-trail-format.js');
 const { seedAppTheme, pointThemeAtLogo } = require('./app-theme-seed.js');
-const { readModelApp, priorSpecReaders, loadPageParser, nodeReadServices } = require('../../download-model-app.js');
+const { readModelApp, priorSpecReaders, loadPageParser, nodeReadServices } = require('#model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./handed-sdk-download.js');
 
 // As read-model-app-cold.js gives it: an object literal divided by a number, which the lexer reads as a regex and so has to guess at.

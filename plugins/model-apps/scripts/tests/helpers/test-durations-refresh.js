@@ -12,11 +12,12 @@
 // The output is the same for the same logs and the same test files: keys sorted, seconds to one decimal, LF line ends, and no
 // runner, machine or job name in it.
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { partsOf, weightsOf, checkedRecord, RECORD_NAME } = require('./test-shard.js');
 
-const PLUGIN_ROOT = path.join(__dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.join(MODEL_APPS_PLUGIN_ROOT);
 const RECORD_FILE = path.join(PLUGIN_ROOT, ...RECORD_NAME.split('/'));
 
 // When the record is due. The CI job runs one of four parts in 30 minutes, of which set-up takes up to 4; a part runs its files a
@@ -265,7 +266,7 @@ const serialize = (record) => `${JSON.stringify(record, null, 2)}\n`;
 
 function suiteFiles() {
   const { pluginTestFiles } = require('../../run-tests.js');
-  return [...pluginTestFiles(path.join(PLUGIN_ROOT, 'scripts', 'tests')), ...pluginTestFiles(path.join(PLUGIN_ROOT, 'engine', 'tests'), path.join('engine', 'tests'))];
+  return [...pluginTestFiles(path.join(TESTS_ROOT, 'scripts', 'tests')), ...pluginTestFiles(path.join(TESTS_ROOT, 'engine', 'tests'), path.join('engine', 'tests'))];
 }
 
 function main(argv) {

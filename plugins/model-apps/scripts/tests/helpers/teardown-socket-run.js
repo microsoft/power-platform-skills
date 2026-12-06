@@ -33,6 +33,7 @@
 // mint the same ids in the same order or differ — two minted ids swapped between two places is a difference.
 // Nothing Node adds is normalised, and times are not either: the child's clock starts at a fixed time and moves only with the
 // run's timers.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -40,7 +41,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const { installFakePac } = require('./fake-pac.js');
 const { FAKE_TOKEN } = require('./route-oracle-recorder.js');
 
-const PLUGIN_DIR = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_DIR = path.resolve(PLUGIN_ROOT);
 const CHILD = path.join(__dirname, 'teardown-socket-child.js');
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const RUN_LIMIT_MS = 90000;

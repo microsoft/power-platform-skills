@@ -17,6 +17,7 @@
 // the transport backs off 1, 2, 4, 8, 8 s (+ up to 25 %) before re-sending a failed read. The clock jumps over each wait when
 // nothing else is pending, so the same requests are sent in the same order, and every test's waits are asserted after it
 // (WAITS, below): the tests a wait is not listed for take none of 500 ms or more.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const clock = require('./helpers/virtual-clock.js').installVirtualClock();
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,18 +26,18 @@ const fs = require('node:fs');
 const { fork } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand: runCommandIn } = require('./helpers/configuration-command.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { withoutStableCreateModules } = require('./helpers/no-stable-create-modules.js');
-const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
-const { configurationSendOnce } = require('../host/configuration-transport.js');
-const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../host/configuration-artifacts.js');
-const { openManagedBindings } = require('../host/managed-bindings.js');
+const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
 const { buildModelApp, isTransientHalt, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { STAGES } = require('../../engine/support/stages.js');
-const { RETRY } = require('../host/retry-policy.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { STAGES } = require('#model-apps/engine/support/stages.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -432,7 +433,7 @@ test('a new duplicate rule whose one publication is not proved stops publication
 // are the ones the rebuilt halt carries. An EXISTING rule's publication is the step's (a lifecycle change, not a create), so the
 // rule is made unpublished first and the failing publication is the edit that sets "status": "published" on it.
 test('the publication hint leaves the halt item {kind, key, code} and survives the message a failed record rebuilds', async () => {
-  const { createConfigurationRuntime } = require('../host/configuration-build.js');
+  const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
   let failPublish = false;
   const h = await failingPublish(() => failPublish);
   const withStatus = (status) => ({ ...RULE_ONLY(), duplicateDetectionRules: CONFIGURATION_FIELDS.duplicateDetectionRules.map((r) => ({ ...r, status })) });
@@ -929,11 +930,11 @@ test('protected configuration through the build command: an App Spec that droppe
 // protected configuration this is the flow's no-op, which sends nothing and calls no engine. `calls.n` counts the flow's identity lookups.
 const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555', envUrl: org.origin, appUniqueName: 'contoso_configprobe', appId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
 function seedEligibleSnapshot(appDir, spec, live) {
-  const snap = require('../host/apply-snapshot.js');
+  const snap = require('#model-apps/scripts/host/apply-snapshot.js');
   const baseline = snap.makeEnvelope(live);
-  baseline.priorSpec = require('../host/content-hash.js').annotateContentHashes(spec, () => null);
+  baseline.priorSpec = require('#model-apps/scripts/host/content-hash.js').annotateContentHashes(spec, () => null);
   snap.markEligible(baseline);
-  require('../host/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
+  require('#model-apps/scripts/host/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
 }
 const CHANGED_ONLY = ['--changed-only', '--allow-destructive'];
 function changedOnlyAgain(spec, base, { argv = CHANGED_ONLY, calls } = {}) {
@@ -1092,7 +1093,7 @@ function processCommands() {
     const n = ++runs;
     const logFile = path.join(root, `child-${n}.log`);
     const log = fs.openSync(logFile, 'w');
-    const child = fork(path.join(__dirname, 'helpers', 'configuration-command-child.js'), [], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', log, log, 'ipc'] });
+    const child = fork(path.join(__dirname, 'helpers', 'configuration-command-child.js'), [], { cwd: path.join(PLUGIN_ROOT, 'scripts'), env, stdio: ['ignore', log, log, 'ipc'] });
     let result;
     child.on('message', async (m) => {
       if (m.request) {

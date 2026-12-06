@@ -14,9 +14,9 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const { constants: { MAX_LENGTH } } = require('node:buffer');
-const { inflateRaw } = require('../../../engine/codec/inflate.js');
-const { PURE_CODEC } = require('../../../engine/codec/zip-read.js');
-const shim = require('../../host/zip-read.js');
+const { inflateRaw } = require('#model-apps/engine/codec/inflate.js');
+const { PURE_CODEC } = require('#model-apps/engine/codec/zip-read.js');
+const shim = require('#model-apps/scripts/host/zip-read.js');
 const { outcomeOf } = require('./archive-corpus.js');
 
 const recordDir = process.env.ZIP_CODEC_RECORD_DIR;

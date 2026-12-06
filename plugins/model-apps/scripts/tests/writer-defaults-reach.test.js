@@ -11,8 +11,8 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const callInputsModule = require('../../engine/build/writer/call-inputs.js');
-const notesModule = require('../../engine/build/writer/run-notes.js');
+const callInputsModule = require('#model-apps/engine/build/writer/call-inputs.js');
+const notesModule = require('#model-apps/engine/build/writer/run-notes.js');
 
 const seen = { callInputs: [], runs: [] };
 const { createCallInputs } = callInputsModule;
@@ -27,11 +27,11 @@ notesModule.setupNotes = function setupNotesSeen(run) {
   return setupNotes(run);
 };
 
-const { PHASES } = require('../../engine/support/stages.js');
-const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const sdkBuild = require('../host/sdk-build.js');
-const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+const { PHASES } = require('#model-apps/engine/support/stages.js');
+const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
+const { WRITER_DEFAULTS } = require('#model-apps/engine/ports/writer.js');
 const { madeFor, defaultsFor, assertMakes } = require('./helpers/writer-defaults-of.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');

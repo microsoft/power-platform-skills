@@ -9,9 +9,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/sdk-bundle.js');
-const { verifySpec } = require('../../host/verify-spec.js');
-const { readerFor } = require('../../verify-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 const { EXPORT_PATH } = require('./translation-export.js');
 
 const guid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

@@ -1,8 +1,9 @@
 // @test area=engine-core layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { validateAppSpec, normalizePageSource } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { validateAppSpec, normalizePageSource } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 
 // Minimal valid spec (solution + app + one entity) we can attach pages to.
 function base() {

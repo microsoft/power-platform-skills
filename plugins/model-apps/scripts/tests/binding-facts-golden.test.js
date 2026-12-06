@@ -12,9 +12,9 @@ const GOLDEN = require('./fixtures/binding-facts-golden.json');
 const V = require('../../engine/tests/helpers/binding-facts-vectors.js');
 
 test('every verdict over a persisted record, and the declaration rule, are exactly as recorded', () => {
-  const facts = require('../host/managed-bindings.js');
+  const facts = require('#model-apps/scripts/host/managed-bindings.js');
   // The library's checkDeclaration refuses a token this process obtained, through the process-wide redaction.
-  require('../host/output-redaction.js').noteToken(V.TOKEN);
+  require('#model-apps/scripts/host/output-redaction.js').noteToken(V.TOKEN);
   const answers = V.factsAnswers(facts);
   for (const [verdict, list] of Object.entries(GOLDEN.facts)) {
     assert.strictEqual(answers[verdict].length, list.length, verdict);
@@ -23,21 +23,21 @@ test('every verdict over a persisted record, and the declaration rule, are exact
 });
 
 test('whether a publish answer proves its publication is exactly as recorded', () => {
-  const { publishAnswerProvesPublication } = require('../host/managed-feature-contract.js');
+  const { publishAnswerProvesPublication } = require('#model-apps/scripts/host/managed-feature-contract.js');
   assert.deepStrictEqual(V.publishAnswers(publishAnswerProvesPublication), GOLDEN.publish);
 });
 
 test('a carrier\'s bound runner, and what each refusing runner throws, are exactly as recorded', async () => {
-  const { boundRunner } = require('../host/dashboard-recovery-workspace.js');
+  const { boundRunner } = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
   assert.deepStrictEqual(await V.boundRunnerAnswers(boundRunner), GOLDEN.boundRunner);
 });
 
 test('the workflow port\'s bind and its check are exactly as recorded', () => {
-  assert.deepStrictEqual(V.workflowPortAnswers(require('../host/workflow-drive.js')), GOLDEN.workflowPort);
+  assert.deepStrictEqual(V.workflowPortAnswers(require('#model-apps/scripts/host/workflow-drive.js')), GOLDEN.workflowPort);
 });
 
 test('the shared-form-cells note counts its budget in UTF-8 bytes exactly as recorded', () => {
-  const { renderFormCaptionSharing } = require('../../engine/managed/form-caption-sharing.js');
+  const { renderFormCaptionSharing } = require('#model-apps/engine/managed/form-caption-sharing.js');
   assert.deepStrictEqual(V.captionSharingAnswers(renderFormCaptionSharing), GOLDEN.captionSharing);
 });
 
@@ -82,5 +82,5 @@ test('each library path re-exports the engine module\'s own objects', () => {
   }
   // managed-bindings 17, managed-feature-contract 1, dashboard-recovery-workspace 1, workflow-drive 2: an empty scan proves nothing.
   assert.strictEqual(checked, 21);
-  assert.strictEqual(typeof require('../host/managed-bindings.js').checkDeclaration, 'function');
+  assert.strictEqual(typeof require('#model-apps/scripts/host/managed-bindings.js').checkDeclaration, 'function');
 });

@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { API, configSpec, configHarness, withContext, configPass, savedUnpublishedRule, shapeOf } = require('./helpers/protected-config-harness.js');
-const { writesOnce } = require('../../engine/transport/answer-evidence.js');
+const { writesOnce } = require('#model-apps/engine/transport/answer-evidence.js');
 
 // A port that runs each set through the context's own run, handing the send a child whose only members are dataverse.post and
 // dataverse.patch (over a client of its own on the same org); any other read of the child fails the set. `sets`: each set's

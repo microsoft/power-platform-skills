@@ -3,15 +3,16 @@
 // session claims the workspace storage it is given, and its subscription to the connection's writes, until it is disposed; an instance that is
 // dropped without that keeps both for the life of the process. Driven with stand-in SDKs that record their disposal, and with the real bundle
 // for the claim itself. Works in a temp folder of its own (helpers/own-temp-folder.js), as tests/throwaway-sdk.test.js does.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
-const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
-const { sdkFirst } = require('../host/sdk-first.js');
+const { disposeSdk } = require('#model-apps/engine/transport/sdk-lifetime.js');
+const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
+const { sdkFirst } = require('#model-apps/scripts/host/sdk-first.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
@@ -43,7 +44,7 @@ test('disposeSdk ends an instance once, leaves a double without dispose alone, a
 // The entries' own folders (host/temp-workspace.js sdkWorkspace): what an entry holds is ended before the folder goes, and the removal either
 // fails as the remove call it replaced did, or — a quiet cleanup, for one that must not hide the run's own failure — never throws.
 test('sdkWorkspace ends every held instance once, before its folders go, and removes the folders strictly or quietly', () => {
-  const { sdkWorkspace } = require('../host/temp-workspace.js');
+  const { sdkWorkspace } = require('#model-apps/scripts/host/temp-workspace.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lifetime-ws-'));
   try {
     const dirs = ['a', 'b'].map((name) => fs.mkdirSync(path.join(root, name), { recursive: true }) || path.join(root, name));
@@ -114,8 +115,8 @@ test('sdkFirst ends its instance before its folder goes — after an answer and 
 // never meets that refusal — what disposal releases there is the claim and the write subscription an instance would otherwise hold for the
 // life of the process, and a disposed instance then refuses every call.
 test('the bundled SDK holds its storage until disposed, and a disposed instance refuses work', async () => {
-  const bundle = require('../host/sdk-bundle.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lifetime-real-'));
   const httpClient = { get: async () => { throw new Error('no request expected'); } };
   try {
@@ -135,7 +136,7 @@ test('the bundled SDK holds its storage until disposed, and a disposed instance 
 
 // The census: a production file that makes an instance ends it. A new creation site that forgets is named here, not found as a leak.
 test('every production file that makes an SDK instance also ends it', () => {
-  const root = path.join(__dirname, '..');
+  const root = path.join(PLUGIN_ROOT, 'scripts');
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -148,7 +149,7 @@ test('every production file that makes an SDK instance also ends it', () => {
   walk(root);
   // Creation sites move into engine/ as modules are folded there (push-preview did); walking only scripts/ would
   // drop them from the census exactly when they move.
-  walk(path.join(root, '..', 'engine'));
+  walk(path.join(PLUGIN_ROOT, 'engine'));
   // Comments name the call too (`createMakerSdk({ typescript })`); only code counts.
   const code = (file) => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !/^\s*(\/\/|\*)/.test(line)).join('\n');
   // host/maker-sdk.js is the factory itself (its `createMakerSdk(` calls are the bundle's): it makes no instance it keeps.

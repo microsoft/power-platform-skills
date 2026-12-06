@@ -11,12 +11,13 @@
 // matches NEITHER the consumer's positive trigger nor its negative one, so the page would have
 // shipped without its binding.
 'use strict';
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 
 function mdFiles() {
   const out = [];
@@ -277,7 +278,7 @@ test('the manifest step halts on exit 2 instead of carrying on over a stale pack
 // that writes, edits or accepts a page names them, and every orchestrator runs scripts/check-griffel-styles.js on the page before it transpiles or uploads it. Nothing executes
 // those instructions, so — as with the Connectors line above — a document that drops the rule or the command is invisible until a page ships without its border. The rule is ONE
 // text, stated in the same words in every document (whitespace aside: they wrap their lines differently), so a correction to one cannot leave another stating the old rule.
-const { UNSUPPORTED_GRIFFEL_SHORTHANDS } = require('../../engine/features/pages/griffel-styles.js');
+const { UNSUPPORTED_GRIFFEL_SHORTHANDS } = require('#model-apps/engine/features/pages/griffel-styles.js');
 
 const squash = (text) => text.replace(/\s+/g, ' ');
 const GRIFFEL_RULE = [

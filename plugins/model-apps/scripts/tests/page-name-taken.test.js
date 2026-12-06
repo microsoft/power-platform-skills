@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
-const nameTaken = require('../../engine/features/pages/page-name-taken.js');
+const nameTaken = require('#model-apps/engine/features/pages/page-name-taken.js');
 
 const MODULE = 'engine/features/pages/page-name-taken.js';
 

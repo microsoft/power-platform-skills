@@ -7,16 +7,16 @@
 // what is pinned is which runner, selection and keys a settle hands the attempt, not what it writes. `drive.beforePreflight`
 // runs inside the attempt's preflight, before the family's own.
 const assert = require('node:assert/strict');
-const { createManagedLifecycle } = require('../../../engine/build/managed-lifecycle.js');
-const { createLeasePublication } = require('../../../engine/build/apply-lease-ports.js');
-const { createWriteRoot } = require('../../../engine/gates/write-root.js');
+const { createManagedLifecycle } = require('#model-apps/engine/build/managed-lifecycle.js');
+const { createLeasePublication } = require('#model-apps/engine/build/apply-lease-ports.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../../engine/tests/helpers/offer-binding.js');
 const { makeTempDir } = require('./temp-dirs.js');
-const { openManagedContext } = require('../../host/managed-bindings.js');
-const { runManagedFeature } = require('../../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../../host/publication-barrier.js');
-const { environmentFingerprint } = require('../../host/page-ownership-records.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 const D = require('./gate-pairs-dispatch.js');
 const S = require('./request-scope-scenarios.js');
 

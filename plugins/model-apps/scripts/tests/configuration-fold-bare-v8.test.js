@@ -13,13 +13,14 @@
 //
 // The mutant cases plant a `process` read in a function the pins call and the same pins must then fail: the swap is what they ran
 // over.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { runSwapped } = require('./helpers/bare-engine-swap.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const MODULES = ['contract/cli-failure.js', ...['protected-sets', 'create-bindings', 'create-plan', 'artifacts']
   .map((name) => `features/configuration/configuration-${name}.js`)];
 const SUITES = ['configuration-fold-pins', 'configuration-fold-faults', 'configuration-host-ports'];
@@ -29,7 +30,7 @@ const shapes = (exports) => Object.keys(exports).sort().map((k) => [k, typeof ex
 test('every moved configuration module loads in a bare V8 context and exports what it exports on Node', () => {
   const { exports } = loadBare(Object.fromEntries(MODULES.map((rel) => [rel, rel])));
   for (const rel of MODULES) {
-    assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(ROOT, 'engine', rel)))), rel);
+    assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(PLUGIN_ROOT, 'engine', rel)))), rel);
   }
 });
 

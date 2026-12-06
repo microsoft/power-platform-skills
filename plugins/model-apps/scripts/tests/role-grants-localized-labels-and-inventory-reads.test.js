@@ -7,14 +7,14 @@
 // broke, not by the shape of the fix.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../host/app-spec.js');
-const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
-const { phaseInputs } = (() => { const m = require('../../engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
+const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('#model-apps/scripts/host/app-spec.js');
+const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
+const { phaseInputs } = (() => { const m = require('#model-apps/engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
+const { notRoundTrippedSummary, notRoundTrippedWarning } = require('#model-apps/scripts/download-model-app.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 
 function base() {
@@ -36,7 +36,7 @@ test('a roleGrant-only change is VISIBLE to the changed-only phase diff', async 
   // diffed as "nothing changed": --changed-only reported "deployed app already matches the spec" and
   // never called AddPrivilegesRole. The table deployed and the role still had no access to it —
   // which IS the bug roleGrants[] exists to fix, reintroduced through the fast path.
-  const { diffPhases } = require('../../engine/contract/phase-diff.js');
+  const { diffPhases } = require('#model-apps/engine/contract/phase-diff.js');
   const before = base();
   const after = base();
   after.roleGrants = [{ role: 'Viewer', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] }];
@@ -278,7 +278,7 @@ test('readDescriptionInventory RECORDS a per-class read failure', async () => {
   // BEHAVIOURAL, through the real reader. The unit test above proves the summary reports an
   // `incomplete` entry; only this proves one is ever PRODUCED. It also pins the per-class catch: a
   // failing `systemform` query must not hide the views and charts that were read successfully.
-  const { readDescriptionInventory } = require('../download-model-app.js');
+  const { readDescriptionInventory } = require('#model-apps/scripts/download-model-app.js');
   const APP = '11111111-1111-1111-1111-111111111111';
   const sdk = {
     queryRecords: async (logical, opts) => {
@@ -313,7 +313,7 @@ test('a non-2xx global-choice read is UNKNOWN, not "this environment has none"',
   // `sdk.dataverse.get` resolves a non-2xx as a VALUE, so the old `|| []` put the failure beyond the
   // catch's reach and the class simply vanished from the report. That mattered the moment
   // `notRoundTrippedSummary` started reporting global choices: a class it omits reads as absent.
-  const { readDescriptionInventory } = require('../download-model-app.js');
+  const { readDescriptionInventory } = require('#model-apps/scripts/download-model-app.js');
   const base = { queryRecords: async () => [] };
   // A column binding `contoso_status` puts one set in scope, so the metadata read is actually made.
   const bound = new Set(['contoso_status']);
@@ -337,7 +337,7 @@ test('a failed BUSINESS-RULE read is UNKNOWN, not "this app has no business rule
   // shipped untested until a mutation run showed removing it changed nothing. It matters for the
   // same reason as the others: `notRoundTrippedSummary` reports a class only when it has rows, so a
   // 403 on the solution/workflow read made the report assert the app HAS no business rules.
-  const { readDescriptionInventory } = require('../download-model-app.js');
+  const { readDescriptionInventory } = require('#model-apps/scripts/download-model-app.js');
   const noop = { dataverse: { get: async () => ({ status: 200, headers: {}, body: { value: [] } }) } };
 
   const throwing = await readDescriptionInventory({
@@ -360,7 +360,7 @@ test('app component inventory reads are paginated, not capped and undercounted',
   // These component rows decide which deployed forms/views/charts are reported as not round-tripped.
   // A capped read turns the tail into an authoritative undercount, so the query must ask the SDK to
   // follow every page instead of relying on `$top`.
-  const { readDescriptionInventory } = require('../download-model-app.js');
+  const { readDescriptionInventory } = require('#model-apps/scripts/download-model-app.js');
   const APP = '11111111-1111-1111-1111-111111111111';
   const calls = [];
   const sdk = {
@@ -386,7 +386,7 @@ test('app component inventory reads are paginated, not capped and undercounted',
 test('an unreadable app-component list marks EVERY class unknown', async () => {
   // If the parent lookup itself fails, nothing was enumerated — reporting "no forms, no views, no
   // charts" would be three lies at once.
-  const { readDescriptionInventory } = require('../download-model-app.js');
+  const { readDescriptionInventory } = require('#model-apps/scripts/download-model-app.js');
   const sdk = {
     queryRecords: async () => { throw new Error('HTTP 500'); },
     dataverse: { get: async () => ({ status: 500, headers: {}, body: {} }) },
@@ -414,7 +414,7 @@ test('a clean read with nothing to report still summarises as null', () => {
 test('the primary attribute keeps its real (and localized) label', () => {
   // It is excluded from columns[], so its label was hardcoded to 'Name' — a fresh-environment
   // rebuild lost both the real label and its translations, contradicting "the round trip closes".
-  const { entityFromMetadata } = require('../download-model-app.js');
+  const { entityFromMetadata } = require('#model-apps/scripts/download-model-app.js');
   const dv = (pairs) => ({ LocalizedLabels: pairs.map(([LanguageCode, Label]) => ({ Label, LanguageCode })) });
   const e = entityFromMetadata({
     logicalName: 'contoso_order', schemaName: 'contoso_order', displayName: 'Order', primaryNameAttribute: 'contoso_title',
@@ -461,25 +461,25 @@ test('the AI prompt, design doc and schema facts all resolve in the SPEC languag
   s.entities[0].primaryAttribute.displayName = { 1033: 'Name', 3082: 'Nombre' };
   s.entities[0].columns = [{ schemaName: 'contoso_note', type: 'Text', displayName: { 1033: 'Note', 3082: 'Nota' } }];
 
-  const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
+  const { buildPromptSpec } = require('#model-apps/engine/features/ai/prompt.js');
   const p = buildPromptSpec(s.entities[0], { spec: s });
   assert.match(p.instruction, /Pedido/, `AI prompt used the wrong language: ${p.instruction}`);
   assert.deepStrictEqual(p.columns.map((c) => c.display), ['Nota']);
 
-  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
+  const { schemaFacts } = require('#model-apps/engine/features/tables/schema-facts.js');
   const facts = schemaFacts(s);
   const t = (facts.tables || facts.entities || [])[0];
   assert.strictEqual(t.displayName, 'Pedido');
   assert.strictEqual(t.primary.displayName, 'Nombre');
 
-  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
+  const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
   assert.match(renderAppSpecDoc(s), /Nota/);
 });
 
 test('a localized Choice option renders in the design doc instead of an empty cell', () => {
   // The doc treated any object option as the legacy `{label}` shape, so a localized option — an
   // object with no `label` key — rendered as "choices: —, —".
-  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
+  const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
   const s = base();
   s.entities[0].columns = [{ schemaName: 'contoso_status', type: 'Choice', options: [{ 1033: 'Open', 3082: 'Abierto' }, { 1033: 'Closed', 3082: 'Cerrado' }] }];
   const doc = renderAppSpecDoc(s);
@@ -487,7 +487,7 @@ test('a localized Choice option renders in the design doc instead of an empty ce
 });
 
 test('a localized lookup label reaches relationship facts as a STRING', () => {
-  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
+  const { schemaFacts } = require('#model-apps/engine/features/tables/schema-facts.js');
   const s = base();
   s.entities.push({ schemaName: 'contoso_line', displayName: 'Line', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] });
   s.relationships = [{ type: 'OneToMany', referenced: 'contoso_order', referencing: 'contoso_line', lookup: { schemaName: 'contoso_orderid', displayName: { 1033: 'Order', 3082: 'Pedido' } } }];
@@ -498,7 +498,7 @@ test('a localized lookup label reaches relationship facts as a STRING', () => {
 });
 
 test('a form wireframe renders localized field labels in the spec language', () => {
-  const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
+  const { renderFormWireframe } = require('#model-apps/engine/features/forms/preview.js');
   const s = base();
   s.languageCode = 3082;
   s.entities[0].primaryAttribute.displayName = { 1033: 'Name', 3082: 'Nombre' };
@@ -601,7 +601,7 @@ test('the dry-run plan never shows a table as an empty quoted label', () => {
     return s;
   };
   const tableLine = (s) => {
-    const { planFor } = require('../host/sdk-build.js');
+    const { planFor } = require('#model-apps/scripts/host/sdk-build.js');
     return (planFor(s, {}) || []).map((x) => x.label).find((l) => /^table /.test(l));
   };
   for (const absent of [undefined, '', { 9999: '' }]) {

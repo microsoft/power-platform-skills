@@ -2,6 +2,7 @@
 // REAL BUNDLE: Main Form Set order is stored in a form's published formxml DisplayConditions. The
 // build relies on the SDK preserving roles/fallback while changing only Order, and on refusing an
 // order-only write when there is no DisplayConditions element to attach it to.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
@@ -10,10 +11,10 @@ const fs = require('node:fs');
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const FORM_ID = '11111111-1111-1111-1111-111111111111';
 const ROLE_A = '22222222-2222-2222-2222-222222222222';
 const ROLE_B = '33333333-3333-3333-3333-333333333333';

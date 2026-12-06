@@ -1,13 +1,14 @@
 // @test area=architecture layer=unit kind=guard
 'use strict';
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
-const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
+const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT, '.');
 const VALIDATOR = path.join(REPO_ROOT, 'scripts', 'validate-plugin-copies.js');
 const PCF_ROOT = path.join(REPO_ROOT, 'plugins', 'pcf');
 

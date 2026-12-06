@@ -9,6 +9,7 @@
 // padding, so its end stays cut off, until `boxSizing: "border-box"` (P10, P11). The P-numbers below are those shapes.
 // The CLI's output contract is pinned in griffel-styles.test.js; that the flows run it in each mode, in genpage-dispatch-contract.test.js.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,13 +17,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../host/page-scroll.js');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
+const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('#model-apps/scripts/host/page-scroll.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { griffelStyleProblems } = require('#model-apps/engine/features/pages/griffel-styles.js');
 
 const ts = loadVendoredTypeScript();
-const PLUGIN = path.join(__dirname, '..', '..');
-const REPO = path.join(PLUGIN, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const REPO = path.join(REPO_ROOT, '.');
 
 const HEAD = "import * as React from 'react';\nimport { makeStyles, mergeClasses, shorthands, tokens, Spinner, MessageBar, Card, Text } from '@fluentui/react-components';\n";
 
@@ -504,7 +505,7 @@ test('page-scroll: every sample the page builder learns from establishes a scrol
 test('page-scroll: the captured eval pages keep the verdicts they were measured with — a parser change that flips one shows here', (t) => {
   const pages = committedPages(t);
   if (!pages) return;
-  const { CAPTURED_BEFORE_THE_RULE } = require('../../../../evals/model-apps/genpage/lib/scroll-context.js');
+  const { CAPTURED_BEFORE_THE_RULE } = require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'scroll-context.js'));
   const captured = pages.filter((p) => p.startsWith('evals/model-apps/genpage/fixtures/'));
   const seen = {};
   for (const p of captured) seen[p.slice('evals/model-apps/genpage/fixtures/'.length)] = verdict(fs.readFileSync(path.join(REPO, p), 'utf8'));
@@ -555,7 +556,7 @@ test('page-scroll: every code sample in the plugin\'s instructions that is a who
 // loads one, it is refused at entry, by name, with nothing loaded — a fragment included; and handed the host's compiler it judges every
 // case above in a V8 realm with nothing of Node exactly as the library judges it on Node.
 test('page-scroll: the engine half refuses a host with no compiler, and judges alike in a bare V8 realm', () => {
-  const engine = require('../../engine/features/pages/page-scroll.js');
+  const engine = require('#model-apps/engine/features/pages/page-scroll.js');
   const loads = [];
   for (const options of [undefined, {}, { ts: null }, { loadTypeScript: 'vendored' }]) {
     for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
@@ -581,7 +582,7 @@ test('page-scroll: the engine half refuses a host with no compiler, and judges a
 // before the page is read — a fragment included, which never reaches the parser — and so are options that are not an object at all. Each
 // entry point refuses under its own name.
 test('page-scroll: a malformed compiler or no options at all is refused at entry, by the name of the entry point called', () => {
-  const engine = require('../../engine/features/pages/page-scroll.js');
+  const engine = require('#model-apps/engine/features/pages/page-scroll.js');
   for (const [where, call] of [['analyzePageScroll', engine.analyzePageScroll], ['pageScrollProblems', engine.pageScrollProblems]]) {
     for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
       for (const [options, missing] of [[null, ['loadTypeScript']], [{ ts: {} }, ['ts.createSourceFile', 'ts.forEachChild']], [{ ts: 'typescript' }, ['ts.createSourceFile', 'ts.forEachChild']], [{}, ['loadTypeScript']]]) {

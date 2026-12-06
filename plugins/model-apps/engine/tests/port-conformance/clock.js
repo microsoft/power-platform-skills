@@ -7,8 +7,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkClock, checkNow, checkSleepOutcome } = require('../../ports/clock.js');
-const { createCancelController } = require('../../ports/cancel.js');
+const { checkClock, checkNow, checkSleepOutcome } = require('#model-apps/engine/ports/clock.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
 
 const isThenable = (value) => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
 // Whether a promise has settled, without waiting on time: a race against an already-resolved marker, after the queue drains.

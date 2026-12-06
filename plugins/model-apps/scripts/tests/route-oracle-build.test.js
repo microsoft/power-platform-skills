@@ -6,6 +6,7 @@
 // recordings must still be read (a copy of the plugin with no git and no scenario module); route-oracle-record-twice.test.js records again.
 // route-oracle-build-faults.test.js proves the same check fails on each planted fault.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -474,7 +475,7 @@ const REACH = [
   { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:419', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:410', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const sourceOf = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
 
 // The marker's exchange, plus its header and absent routes; throws on the first that does not hold.

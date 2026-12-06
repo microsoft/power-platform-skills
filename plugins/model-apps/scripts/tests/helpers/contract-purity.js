@@ -18,7 +18,7 @@
 //   - a mutation inside a function that never runs is flagged like one that does (it is still state the module could keep).
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../../host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 
 const HOST_GLOBALS = new Set([
   'process', 'Buffer', 'global', 'globalThis', 'window', 'self', '__dirname', '__filename',

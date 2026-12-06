@@ -6,9 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { isTransientHalt } = require('../build-model-app.js');
+const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
 const OLDEST = '11111111-1111-4111-8111-111111111111';
@@ -185,7 +185,7 @@ test('a later summary failure still reports and keeps an earlier same-name model
 });
 
 test('the real SDK rolls back only its new model id while plugin cleanup keeps same-name rows', async (t) => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-receipt-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const wireDeletes = [];
@@ -257,7 +257,7 @@ test('an org with no row-summary AI template skips the summary with one warning 
 });
 
 test('the real SDK refuses a row summary on an org with no AI template before any write, and the build skips it', async (t) => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-template-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const writes = [];
@@ -304,7 +304,7 @@ const listOf = (value) => ({ status: 200, headers: {}, body: { value } });
 // `configureRowSummary` (the errors it throws are kept, `sdkErrors`) and a `queryRecords` over the same transport that records the table each read names (`reads`): the
 // table set of the template table is answered, so that a read of that table by the build itself would show up in `requests` instead of failing the transport.
 async function orgWithTemplateAnswers(t, answers, { skills = listOf([]) } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-template-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const requests = [];

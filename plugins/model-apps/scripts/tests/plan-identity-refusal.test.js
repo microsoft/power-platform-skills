@@ -6,6 +6,7 @@
 // alone, byte for byte. fixtures/plan-identity-refusal.json is the answer of the code before that change, recorded by
 // `node scripts/tests/plan-identity-refusal.test.js --record <that checkout's plugins/model-apps>`.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,9 +15,9 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const ENV = 'https://contoso.crm.dynamics.com';
 const FIXTURE = path.join(__dirname, 'fixtures', 'plan-identity-refusal.json');
 

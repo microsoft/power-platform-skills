@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { seeded, int, randomBytes, corpusBytes, bareSupport } = require('./helpers/support-corpus.js');
-const { isBytes, concatBytes, bytesEqual, ownedCopy } = require('../support/bytes.js');
+const { isBytes, concatBytes, bytesEqual, ownedCopy } = require('#model-apps/engine/support/bytes.js');
 
 function parts(next) {
   const out = [];

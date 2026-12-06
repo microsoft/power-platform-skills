@@ -12,15 +12,15 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild: runBuild, appUniqueName } = require('../host/sdk-build.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { runSdkBuild: runBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
 const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-sdk.js');
 // The page backend double these tests hand the build is named `genpageCli` throughout — what it stood in for until pages went through the SDK
 // (host/genpage-sdk.js) — and the build takes it as `genpage`.
 const runSdkBuild = (spec, opts) => runBuild(spec, { ...opts, ...(opts.genpageCli ? { genpage: opts.genpageCli } : {}) });
-const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
-const { sha256 } = require('../../engine/support/hash.js');
-const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../host/page-ownership-records.js');
+const { writeBaseline, readBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('#model-apps/scripts/host/page-ownership-records.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
@@ -28,7 +28,7 @@ const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
 const { loadWriterFresh } = require('./helpers/fresh-writer.js');
 // What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../host/typescript-views.js');
+const { setParserCheck } = require('#model-apps/scripts/host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 // Real GUIDs for the three-authority sitemap mock. SELF_* resolve THIS app's appmodule + sitemap so
@@ -534,8 +534,8 @@ test('deploy: a call in a template line that starts with // deploys resolved, as
 // a tripwire for a defect in the checks before it. The resolver is made to leave one here — the token is put back into the resolved copy —
 // and the build must halt, naming the page and the place, before any page is created or updated.
 test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any update, naming the page and the place', async () => {
-  const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
-  const buildPath = require.resolve('../host/sdk-build.js');
+  const resolverPath = require.resolve('#model-apps/engine/features/pages/pageref-resolver.js');
+  const buildPath = require.resolve('#model-apps/scripts/host/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
@@ -736,7 +736,7 @@ test('solution: a system solution holds every page already — no page is added,
 
 // The halt is as transient as the read it wraps (tests/halt-retry-policy.test.js): a 503 is run again, a refusal is final — whatever the solution is called, since its name is the maker's.
 test('solution: an environment that cannot say the page table\u2019s type halts the pages phase before any page is written — run again for a 503, final for a refusal', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   for (const [status, said, transient] of [[503, 'Service Unavailable', true], [403, 'Principal user is missing prvReadEntity privilege', false]]) {
     const { appDir, spec } = makeTwoPageApp();
     try {
@@ -829,7 +829,7 @@ function changedOnlyEnvironment({ detail, members, refuse = () => false }) {
 // The page a changed-only run makes is not one it selected, so a run taken again — the build's own retry of a halt it takes for transient keeps the same selection — finds it
 // bound by its creation receipt and leaves it as it is. Its solution add is not left with it: the run asserts every page it keeps, not only those it writes.
 test('solution: a changed-only run whose add of a page it made was refused adds that page when the run is taken again — and does not write the page again', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   let refused = false;
   const env = changedOnlyEnvironment({ detail: null, members: [OVERVIEW_ID], refuse: (id) => id === DETAIL_ID && !refused && (refused = true) });
   try {
@@ -1432,7 +1432,7 @@ function liveTwoPages(sdk) {
 const reset = () => connectionError(0, 'Request failed: read ECONNRESET');
 
 test('deploy: an UPDATE whose outcome is not known stops the build with the build\'s advice, sends nothing again, and the next build converges with one page per name', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const { appDir, spec } = makeTwoPageApp(); // overview links to detail
   try {
     const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
@@ -1521,7 +1521,7 @@ test('deploy: an UPDATE that answers with a different page id halts the build �
 test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async (t) => {
   const made = [];
   const genpageModule = {
-    ...require('../host/genpage-sdk.js'),
+    ...require('#model-apps/scripts/host/genpage-sdk.js'),
     makeGenpageSdk: (url) => {
       assert.strictEqual(url, 'https://x');
       const backend = { ...mockGenpageCli(), disposed: 0, dispose() { this.disposed += 1; } };
@@ -1531,7 +1531,7 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
   };
   // The build makes its backend with the composition's maker, which looks host/genpage-sdk.js makeGenpageSdk up each time it makes one
   // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
-  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  t.mock.method(require('#model-apps/scripts/host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
   const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
@@ -1557,12 +1557,12 @@ test('deploy: a workspace the build\'s own page backend could not remove is a wa
   const words = `the page workspace could not be removed, so page source may be left on disk: ${left[0]} — delete the folder by hand`;
   let leftOver = left;
   const genpageModule = {
-    ...require('../host/genpage-sdk.js'),
+    ...require('#model-apps/scripts/host/genpage-sdk.js'),
     makeGenpageSdk: () => ({ ...mockGenpageCli(), dispose: async () => ({ left: leftOver }) }),
   };
   // The build makes its backend with the composition's maker, which looks host/genpage-sdk.js makeGenpageSdk up each time it makes one
   // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
-  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  t.mock.method(require('#model-apps/scripts/host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
   const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
@@ -1666,7 +1666,7 @@ test('deploy: the pages phase records the hash of the source it read for each pa
 });
 
 test('deploy: a page saved while a build runs is not recorded as applied — the next build holds it to the check, instead of finding it "unchanged" and letting its new key through on a warning', async () => {
-  const { persistAppliedBaseline } = require('../build-model-app.js');
+  const { persistAppliedBaseline } = require('#model-apps/scripts/build-model-app.js');
   const app = deployedApp(GRIFFEL_CLEAN);
   try {
     const workspace = path.join(app.appDir, '.maker-workspace');
@@ -1689,7 +1689,7 @@ test('deploy: a page saved while a build runs is not recorded as applied — the
 });
 
 test('deploy: a page that no edit touched is recorded as sent, so the build after it still only warns about the key it already has', async () => {
-  const { persistAppliedBaseline } = require('../build-model-app.js');
+  const { persistAppliedBaseline } = require('#model-apps/scripts/build-model-app.js');
   const app = deployedApp(GRIFFEL_BAD);
   try {
     const workspace = path.join(app.appDir, '.maker-workspace');
@@ -1707,7 +1707,7 @@ test('deploy: a page that no edit touched is recorded as sent, so the build afte
 });
 
 test('changed-only: a page the run did not select keeps the record it had, whatever its file says by the time the baseline is written', async () => {
-  const { persistAppliedBaseline } = require('../build-model-app.js');
+  const { persistAppliedBaseline } = require('#model-apps/scripts/build-model-app.js');
   const app = deployedApp(GRIFFEL_CLEAN);
   try {
     const workspace = path.join(app.appDir, '.maker-workspace');
@@ -1945,7 +1945,7 @@ async function runUncertainBuild(scenario) {
 }
 for (const scenario of UNCERTAIN_CREATES) {
   test(`deploy: ${scenario.what} halts the build — it reaches the service under one id, and the build's own retry does not send it again`, async () => {
-    const { isTransientHalt } = require('../build-model-app.js');
+    const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
     const { halt, lines, fake, spec } = await runUncertainBuild(scenario);
     assert.ok(halt, 'the build halts');
     assert.strictEqual(halt.phase, 'pages');
@@ -1983,7 +1983,7 @@ test('deploy: a transient failure BEFORE the create was sent is still retried by
 // The one other place a create is left unrecorded: the page was made, and the receipt that lets a later build find it could not be written. The halt quotes the page's name too.
 test('deploy: a page that was created but whose local receipt cannot be saved halts, and the build does not retry it into a second page — whatever the page is called', async () => {
   const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-  const { recordPageCreation } = require('../host/page-ownership-records.js');
+  const { recordPageCreation } = require('#model-apps/scripts/host/page-ownership-records.js');
   const { appDir, spec } = onePageApp('SQL Timeouts');
   try {
     const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -2141,7 +2141,7 @@ const receiptsOf = (spec, appDir) => readPageOwnership(path.join(appDir, '.maker
 // ended before the answer came. Its send can still land, and the record carries no final verdict, so the next build resumes the create under
 // the same id. On the newer bundle a send that ENDS without a usable answer is recorded final (finalStop above), so this is how a resumable
 // create comes about: build 1's stranded send stands for the request in flight, and the verdict that build wrote is taken off its record.
-const { PREFIX: OWNERSHIP_PREFIX } = require('../host/page-ownership-records.js');
+const { PREFIX: OWNERSHIP_PREFIX } = require('#model-apps/scripts/host/page-ownership-records.js');
 async function killedInFlight(server, spec, appDir) {
   server.strandBatch = () => true;
   await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
@@ -2201,7 +2201,7 @@ test('deploy: a page create the SDK answered final is never sent again — its p
     assert.deepStrictEqual(pendingOf(spec, appDir).get('p')[0].sent, [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }], 'the verdict is in the record of that create');
 
     // Build 2: the page is not there, and the create is not sent again under its id.
-    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
+    const { RETRY, retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && retryPolicyFor(e) === RETRY.NEVER);
     assert.deepStrictEqual([server.batches.length, server.state.projects.size], [0, 0], 'nothing was sent');
     assert.strictEqual(pendingOf(spec, appDir).size, 1, 'and the record stays until the page is reviewed');
@@ -2247,7 +2247,7 @@ test('deploy: a create that never arrived is not sent again by the next build �
     // Build 2 finds no such page, and the record says the create's outcome was final: it is not sent again, under any id, because the send
     // build 1 gave up on can still land.
     server.strandBatch = undefined;
-    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
+    const { RETRY, retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && e.cause.pageId === pending.pageId && retryPolicyFor(e) === RETRY.NEVER);
     assert.deepStrictEqual([server.batches.length, server.state.projects.size], [1, 0], 'nothing was sent');
     assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['p'], 'and the record is kept');
@@ -2754,7 +2754,7 @@ test('deploy: a resumed create with another name or source adds a record — the
 // re-uploaded and re-published every page of a full rebuild, so it paid them too). The build now keeps what it published in its workspace (host/page-publish-records.js): the hash of each page's CONTENT and the
 // version of each of its file rows, written once a publish was SEEN to take effect, and handed back to the next update — for a page whose file rows still have those versions — which publishes a page it finds
 // already holding that content only if the hash is not that content's. These tests count what a rebuild asks of the page service, through the real backend over the stateful fake of the page tables.
-const { readPublishedPages, publishedRecordPath } = require('../host/page-publish-records.js');
+const { readPublishedPages, publishedRecordPath } = require('#model-apps/scripts/host/page-publish-records.js');
 const publishedOf = (spec, appDir) => readPublishedPages(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV);
 // The requests the page service received from `from` on, by kind: change sets (one `$batch` is one atomic write), PublishXml, any other write, and reads.
 function requestsOf(server, from = 0) {
@@ -2993,7 +2993,7 @@ test('deploy: a record that cannot be saved is ONE warning — the pages are sti
 // hash of that content, and the record an earlier build made of a page it published was made when the build stated no lists: it is the hash of the content WITHOUT them. The page has not changed, and the first
 // rebuild after a download used to meet a hash it did not know and publish every such page again — one PublishXml of several seconds each. It must not: the page is neither written nor published, and its record is
 // renewed, so the build after it asks nothing more of the published copy. What stays as it was: a page the spec CHANGES is written and published, and so is one whose published copy does not hold the lists.
-const { contentFingerprint } = require('../host/genpage-sdk.js');
+const { contentFingerprint } = require('#model-apps/scripts/host/genpage-sdk.js');
 const HELD_WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const HELD_APPROVE = { name: 'contoso_ApproveOrder', isFunction: false, boundEntityLogicalName: 'contoso_item', displayName: 'Approve order', parameterKinds: { Comment: 'String' } };
 const STATED_LISTS = { connectorBindings: [HELD_WEATHER], actionBindings: [HELD_APPROVE] };
@@ -3420,7 +3420,7 @@ test('deploy: the record keeps only the pages the spec still binds — a page it
     // An entry for a page that no key is bound to — a page that was deleted, or replaced — is in the record.
     const workspaceDir = path.join(appDir, '.maker-workspace');
     const stale = 'ffffffff-0000-4000-8000-00000000ffff';
-    const { writePublishedPages } = require('../host/page-publish-records.js');
+    const { writePublishedPages } = require('#model-apps/scripts/host/page-publish-records.js');
     writePublishedPages(workspaceDir, appUniqueName(spec), BUILD_ENV, new Map([...publishedOf(spec, appDir), [stale, { fingerprint: sha256('gone') }]]));
     assert.ok(publishedOf(spec, appDir).has(stale));
     // Beta changes, so its publish writes the record again.
@@ -4156,7 +4156,7 @@ test('deploy: the halt for a pending create that cannot be settled names the pen
 
 for (const scenario of NAME_HALTS) {
   test(`deploy: the ${scenario.code} halt for ${scenario.what} is final for the build's retry, even for a page called "${HALT_NAME}"`, async () => {
-    const { isTransientHalt } = require('../build-model-app.js');
+    const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
     const { halt, spec } = await nameHaltOf(scenario, HALT_NAME);
     assert.ok(halt, 'the build halts');
     assert.strictEqual(halt.phase, 'pages');
@@ -4174,9 +4174,9 @@ for (const scenario of NAME_HALTS) {
 // The navigation links are resolved into a copy of each page, and that copy is checked once more — a tripwire for a defect in the checks before it. The resolver is made to leave a token here,
 // as the test of that check does, and the halt it ends the build with is final for the retry too.
 test('deploy: the halt for a token left in the resolved copy of a page called "SQL Timeout Report" is final for the build\'s retry', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
-  const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
-  const buildPath = require.resolve('../host/sdk-build.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+  const resolverPath = require.resolve('#model-apps/engine/features/pages/pageref-resolver.js');
+  const buildPath = require.resolve('#model-apps/scripts/host/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: HALT_NAME }, { pageId: DETAIL_ID, name: 'Detail' }];
@@ -4439,7 +4439,7 @@ async function driveBuild(spec, appDir, { genpage, engine = runBuild, runOpts = 
 }
 
 test('deploy: the pages lease held by another build stops the build once — in a workspace folder called "SQL Timeout Workspace" as in any other', async () => {
-  const { acquireAppPagesLease } = require('../host/sdk-build.js');
+  const { acquireAppPagesLease } = require('#model-apps/scripts/host/sdk-build.js');
   const { appDir, spec } = onePageApp('Overview');
   const workspaceDir = path.join(appDir, 'SQL Timeout Workspace');
   const lease = acquireAppPagesLease(workspaceDir, appUniqueName(spec));
@@ -4621,7 +4621,7 @@ test('deploy: the scan for pages shared across apps that fails is run again for 
 });
 
 test('deploy: a listing of the environment\'s pages that fails is judged by the error the backend caught, not by the words it printed — a 503 behind innocent words is run again, a typed refusal behind "try again later" is not', async () => {
-  const { withCause } = require('../host/retry-policy.js');
+  const { withCause } = require('#model-apps/scripts/host/retry-policy.js');
   for (const { what, failure, runs } of retriedFailures()) {
     const { appDir, spec } = onePageApp('SQL Timeout Report');
     const genpage = mockGenpageCli();
@@ -4812,7 +4812,7 @@ test('deploy: a record the earlier proof wrote (schema 2) does not skip a publis
     for (const id of Object.values(ids)) {
       pages[id] = { fingerprint: publishedOf(spec, appDir).get(id).fingerprint, files: Object.fromEntries(server.filesOf(id).map((f) => [f.id, String(f.version)])) };
     }
-    const { environmentFingerprint } = require('../host/page-ownership-records.js');
+    const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
     const workspace = path.join(appDir, '.maker-workspace');
     fs.writeFileSync(publishedRecordPath(workspace, appUniqueName(spec), BUILD_ENV), `${JSON.stringify({ schemaVersion: 2, environmentFingerprint: environmentFingerprint(BUILD_ENV), appUniqueName: appUniqueName(spec).toLowerCase(), pages })}\n`);
     assert.ok([...publishedOf(spec, appDir).values()].every((entry) => entry.files === null), 'a schema 2 record is read as one with no versions');
@@ -5032,7 +5032,7 @@ test('deploy: the wait a throttled page write was asked to take crosses to the b
 });
 
 test('deploy: a service that keeps asking for a minute is waited for five minutes by the backend and the build together — then the build stops with a halt that says what it asked', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const run = throttledSetup('Overview', () => ({ status: 429, headers: { 'retry-after': '60' } }));
   try {
     const out = await run.drive();
@@ -5079,7 +5079,7 @@ test('deploy: an ask longer than the whole budget stops the run at once — one 
 });
 
 test('deploy: the budget is the run\'s for an update as it is for a create — an edited page whose update is throttled for a minute, in a run that has spent 250 s of its 300, is stopped at once and left as it was', async () => {
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
   const run = throttledSetup('Overview', () => undefined);
   try {
     const created = await run.drive();
@@ -5132,8 +5132,8 @@ test('deploy: a throttle that asks for a second keeps the waits it always had �
 // The HTTP client draws its waits for a throttled answer from the run's budget when it is given one (host/sdk-http-client.js); a client that is given none — the pcf plugin's, which has no budget — waits as it always did: at most five re-sends of
 // a throttled read or publish, each honouring a `Retry-After` of up to a minute. This pins that, with the same ten minutes of throttling the budgeted tests below cannot wait out.
 test('deploy: a client that is given no budget waits as it always did — five reads throttled for a minute are waited out by the client, five page writes by the backend, and the build succeeds', async () => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5210,8 +5210,8 @@ const receiptsOfDriven = (spec, appDir) => readPageOwnership(path.join(appDir, '
 // The production stack under the pages phase: the HTTP client, drawing its waits from the run's budget, over the fake page service on a clock its waits move, and the page backend on it. The requests `refuse` names are answered
 // 429 with a `Retry-After` of `askSeconds`, as a transport answers them. `budget: false` is a run with none: a client and a backend that wait as they always did.
 function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget = true } = {}) {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
   const clock = movingClock();
   const waits = [];
   const warnings = [];
@@ -5228,8 +5228,8 @@ function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget 
 
 // With a budget the production client draws its waits for a throttled read or publish from it — with the backend's waits between the sends of a page write, and the build's own: one five minutes for the run.
 test('deploy: the HTTP client\'s waits for a throttled read are drawn from the run\'s budget with the backend\'s — two reads and two page writes throttled for a minute are waited out inside it, and the build succeeds', async () => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5263,9 +5263,9 @@ test('deploy: the HTTP client\'s waits for a throttled read are drawn from the r
 });
 
 test('deploy: ten minutes of throttling in all are no longer waited out — five reads throttled for a minute take the whole budget, and the page write that is throttled after them stops the build with the budget\'s halt', async () => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5304,9 +5304,9 @@ test('deploy: ten minutes of throttling in all are no longer waited out — five
 // The pages phase makes its page backend itself, and the backend its own HTTP client: this is the production path, with the budget the build was given reaching the client through the engine and the backend, and nothing injected
 // but the transport under the client (the module's `createAzHttpClient` is the one thing replaced, so that the client it makes talks to the fake page service on a clock the test holds).
 test('deploy: the budget reaches the HTTP client the pages phase makes for itself — a read the service throttles for ten minutes is not waited for, nothing is written, and the build stops with the budget\'s halt, naming what the service asked', async (t) => {
-  const clientModule = require('../host/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
-  const { isTransientHalt } = require('../build-model-app.js');
+  const clientModule = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5349,7 +5349,7 @@ test('deploy: the budget reaches the HTTP client the pages phase makes for itsel
 const contentRead = ({ method, url }) => method === 'GET' && /\/filecontent\/\$value$/.test(new URL(url).pathname);
 
 test('deploy: the read before an update that the budget has no room to wait for is the throttle\'s refusal and not an unreadable page — the build stops with the budget\'s halt, nothing is written, and the next run updates the page once', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5389,7 +5389,7 @@ test('deploy: the read before an update that the budget has no room to wait for 
 });
 
 test('the backend: a read of a page that the budget refused to wait for says it is the throttle — HTTP 429, nothing changed, what the service asked — and the same read refused until the sends ran out is as final as it ever was', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const ID = '9d3a77c1-0000-4000-8000-0000000000d1';
   const edit = { source: PAGE_SOURCE.replace('Page</div>', 'Edited</div>'), prompt: 'edit', agentMessage: 'done' };
   const attempt = async (options, call) => {
@@ -5434,7 +5434,7 @@ test('the backend: a read of a page that the budget refused to wait for says it 
 });
 
 test('deploy: a page under a pending id whose read the budget refused to wait for is not a conflict — the engine stops with a transient halt, the record stays and nothing is written', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -5463,7 +5463,7 @@ test('deploy: a page under a pending id whose read the budget refused to wait fo
 });
 
 test('deploy: through the build, a page under a pending id whose read the budget refused to wait for stops the build with the budget\'s halt — and the next run reads the page, proves it holds what was sent and adopts it', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();

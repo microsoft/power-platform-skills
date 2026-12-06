@@ -8,10 +8,10 @@
 const nodeHttp = require('node:http');
 const https = require('node:https');
 const tls = require('node:tls');
-const { evidencedEngineHttp } = require('../../host/node-transport.js');
-const { createNodeUrl } = require('../../host/node/url.js');
-const { createCancelController } = require('../../../engine/ports/cancel.js');
-const { createWriteRoot, createBuildWriteRoot } = require('../../../engine/gates/write-root.js');
+const { evidencedEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
+const { createWriteRoot, createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
 
 const NOW = Date.UTC(2031, 4, 6, 8, 0, 0);
 // The engine signs (`credentials: 'engine'`): the tokens port the adapter is given is never asked on this route.

@@ -1,9 +1,10 @@
 'use strict'; // @test area=download layer=root kind=behaviour
 // Relationship reconstruction on download (#567). The shapes asserted here were LIVE-MEASURED
 // against a Dataverse organization; see the comment on `readRelationships` for the raw payloads.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { readRelationships, relationshipsSkippedWarning } = require('../download-model-app.js');
+const { readRelationships, relationshipsSkippedWarning } = require('#model-apps/scripts/download-model-app.js');
 
 const label = (s) => ({ LocalizedLabels: [{ Label: s, LanguageCode: 1033 }] });
 
@@ -272,7 +273,7 @@ test('the skipped-relationship warning names each one and its reason (#567)', ()
 });
 
 
-const { validateAppSpec } = require('../host/app-spec.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 
 function downloadedSpec(relationships) {
   return {
@@ -318,7 +319,7 @@ test('known prefix: a foreign 1:N and N:N on one pair keep both deployed names',
   assert.strictEqual(v.ok, true, JSON.stringify(v.errors));
 });
 
-const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
 
 test('a colliding foreign-prefix download lints with warnings only', async () => {
   const sdk = makeSdk({
@@ -352,7 +353,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
   assert.strictEqual(lint.ok, true, JSON.stringify(lint.errors));
   assert.ok(warnings.some((w) => /legacy_ProjectTask/.test(w) && /new environment/i.test(w)), JSON.stringify(warnings));
 
-  const { provisionDataModel, makeRunner } = require('../host/entity-provision.js');
+  const { provisionDataModel, makeRunner } = require('#model-apps/scripts/host/entity-provision.js');
   let created = 0;
   const buildSdk = {
     createTable: async (o) => ({ logicalName: o.schemaName.toLowerCase(), entitySetName: o.schemaName.toLowerCase() + 's', metadataId: 't' }),
@@ -387,7 +388,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
 // The capabilities doc says what a download does with relationships[], as the tests above show it: they are reconstructed, flagged
 // `existing: true`, and what relationships[] cannot express is named. It said they were not reconstructed at all.
 test('the capabilities doc says a download reconstructs relationships[] and names the ones it leaves out (#567)', () => {
-  const doc = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'docs', 'app-builder-capabilities.md'), 'utf8');
+  const doc = require('node:fs').readFileSync(require('node:path').join(PLUGIN_ROOT, 'docs', 'app-builder-capabilities.md'), 'utf8');
   assert.doesNotMatch(doc, /`relationships\[\]` are NOT reconstructed/);
   assert.match(doc, /\*\*`relationships\[\]` are reconstructed\*\*/);
   assert.match(doc, /Round-trip scope \(not yet "complete"\):\*\* tables, relationships, sitemap\/appShell/);

@@ -8,23 +8,24 @@
 // The integration cases below mark a stand-in handler `guarded: true` and feed it the errors the SDK throws. The guarded handlers
 // themselves (fetch, then one guarded delete) are driven with a stand-in SDK, and over the vendored bundle against the fake service;
 // the last cases classify that bundle's real error classes and refusal words too.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../host/sdk-teardown.js');
-const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../engine/transport/push-result.js');
+const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('#model-apps/engine/transport/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
   resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
-} = require('../../engine/teardown/delete-outcomes.js');
-const { createRunGuard, planFor, guardedFlags } = require('../../engine/teardown/run-guard.js');
-const { concreteVersion } = require('../../engine/contract/row-version.js');
-const records = require('../host/page-ownership-records.js');
-const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
-const { commandBarScope, commandBarPreview, FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
+} = require('#model-apps/engine/teardown/delete-outcomes.js');
+const { createRunGuard, planFor, guardedFlags } = require('#model-apps/engine/teardown/run-guard.js');
+const { concreteVersion } = require('#model-apps/engine/contract/row-version.js');
+const records = require('#model-apps/scripts/host/page-ownership-records.js');
+const { SDK_ROLE_MARKER } = require('#model-apps/engine/contract/app-spec.js');
+const { commandBarScope, commandBarPreview, FOREIGN_BAR_REASON } = require('#model-apps/engine/features/commands/bar-scope.js');
 
 const sdkError = (code, message, status) => Object.assign(new Error(message), code ? { code } : {}, status ? { statusCode: status } : {});
 const conflict = () => sdkError('VERSION_CONFLICT', 'Version conflict for savedquery/v-1: local=W/"7", server=W/"9". Re-fetch and reapply changes.', 412);
@@ -283,8 +284,8 @@ const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROLE_2 = '6f3c1b2a-0000-4000-8000-00000000c002';
 // Runs `use(sdk)` on a real-bundle SDK whose fake service answers `sets` (see below); a throw is answered as { threw: message }.
 async function withRealSdk(sets, use) {
-  const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const sent = [];
   // Each entity set answers its pages in turn; a page is addressed by `$skiptoken=pN` in the next link the previous one named. A set
   // given as a function answers (url, page) itself — a query whose answer depends on its filter.
@@ -865,7 +866,7 @@ test('the dry run says what today\'s apply deletes for a command bar — the onl
 
 // --- the vendored SDK's own errors --------------------------------------------------------------------------------------------------
 
-const VENDOR = path.join(__dirname, '..', 'vendor');
+const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 test('the vendored SDK\'s error classes and refusal words are classed as the stand-ins above', async () => {
   require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
   const sdk = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
@@ -1033,7 +1034,7 @@ test('an answered role delete is absent only on a complete, empty read of its id
 // The bundle the plugin loads (sdk-bundle.js) carries guarded deletes, and its conditional deletes go to the fake service as the guarded
 // handlers send them.
 test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bundle fetches each view, chart, form and dashboard and deletes it on the version it fetched', async (t) => {
-  const bundle = require('../host/sdk-bundle.js');
+  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   // A row changed by someone else between the fetch and the delete: the service moves its version just before that DELETE lands.
   const STALE = '6f3c1b2a-0000-4000-8000-00000000b002';
@@ -1087,7 +1088,7 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
 // words, marked for the table's delete to settle — after one fetch and one conditional delete, and
 // with no row kept as a survivor (a re-run is refused the same way, so a stop there could never end).
 test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the run marked for its table\'s delete, never a survivor', async (t) => {
-  const bundle = require('../host/sdk-bundle.js');
+  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   const FORM = '6f3c1b2a-0000-4000-8000-00000000f661';
   const WORDS = 'This operation can’t be completed. You must have at least one active Main form.';

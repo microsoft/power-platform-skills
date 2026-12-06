@@ -4,6 +4,7 @@
 // decode against Node's lenient one. The sweep and the
 // capture table take minutes; `node scripts/tests/record-apply-pins.js --check` runs them.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { runFolderNormaliser } = require('./helpers/run-folder.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const FIXTURES = path.join(__dirname, 'fixtures', 'apply-pins');
 // What a run prints names its folder whichever way it reached it (a temp folder under a short name or a link), so every stream is
 // read with that folder as a token, as the recorder reads it.
@@ -109,7 +110,7 @@ test('the command line refuses each malformed --authorize key as pinned, before 
 });
 
 test('the engine decodes a file\'s base64 text as Node\'s Buffer did, for every pinned input', () => {
-  const { decodeBase64, encodeBase64 } = require('../../engine/support/base64.js');
+  const { decodeBase64, encodeBase64 } = require('#model-apps/engine/support/base64.js');
   const pinned = read('base64.json');
   for (const [name, { input, hex }] of Object.entries(pinned.decode)) {
     assert.equal(Array.from(decodeBase64(input), (b) => b.toString(16).padStart(2, '0')).join(''), hex, name);

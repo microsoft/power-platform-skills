@@ -6,15 +6,15 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carriedBy } = require('./helpers/sdk-views.js');
 const { markReach, callClock, fresh, binding, measureCall: measure } = require('./helpers/build-reach.js');
 
-const configuration = require('../host/configuration-transport.js');
-const workflow = require('../host/workflow-effect-context.js');
-const managed = require('../host/managed-create-transport.js');
-const { scopeOf, transferRequestScope } = require('../../engine/context/request-scope.js');
-const contractFile = require.resolve('../host/managed-feature-contract.js');
-const workflowFile = require.resolve('../host/workflow-drive.js');
-const contextFile = require.resolve('../host/managed-create-context.js');
-const writerFile = require.resolve('../host/configuration-create-writer.js');
-const artifactsFile = require.resolve('../host/configuration-artifacts.js');
+const configuration = require('#model-apps/scripts/host/configuration-transport.js');
+const workflow = require('#model-apps/scripts/host/workflow-effect-context.js');
+const managed = require('#model-apps/scripts/host/managed-create-transport.js');
+const { scopeOf, transferRequestScope } = require('#model-apps/engine/context/request-scope.js');
+const contractFile = require.resolve('#model-apps/scripts/host/managed-feature-contract.js');
+const workflowFile = require.resolve('#model-apps/scripts/host/workflow-drive.js');
+const contextFile = require.resolve('#model-apps/scripts/host/managed-create-context.js');
+const writerFile = require.resolve('#model-apps/scripts/host/configuration-create-writer.js');
+const artifactsFile = require.resolve('#model-apps/scripts/host/configuration-artifacts.js');
 
 test('configuration write scope over a view forwards the exact synchronous answer or throw in the send turn; the ambient enter refuses before its send', () => {
   const answer = { sent: true };
@@ -37,10 +37,10 @@ test('configuration write scope over a view forwards the exact synchronous answe
 });
 
 test('the compiled configuration writer keeps its load-time write scope without a receiver', async (t) => {
-  const { compileConfigurationCreateUnit } = require('../host/configuration-create-plan.js');
-  const { createStateContext, sealCreateRow } = require('../host/configuration-create-state.js');
-  const state = require('../host/configuration-create-state.js');
-  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
+  const { compileConfigurationCreateUnit } = require('#model-apps/scripts/host/configuration-create-plan.js');
+  const { createStateContext, sealCreateRow } = require('#model-apps/scripts/host/configuration-create-state.js');
+  const state = require('#model-apps/scripts/host/configuration-create-state.js');
+  const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const solution = 'ContosoSetup';
   const spec = { environmentVariables: [{ schemaName: 'contoso_Seed', type: 'string' }] };
@@ -221,9 +221,9 @@ test('a managed-create run keeps its direct opener, gives the send no child and 
 
 test('configuration artifacts look up four write scopes at call time without giving them a receiver', async (t) => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-  const membership = require('../../engine/managed/membership.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+  const membership = require('#model-apps/engine/managed/membership.js');
   const solution = 'ContosoSetup';
   const org = createConfigOrg({ solution: { uniqueName: solution, version: '1.0.0.0', prefix: 'contoso' } });
   const client = createAzHttpClient(org.origin, {
@@ -298,8 +298,8 @@ test('configuration artifacts look up four write scopes at call time without giv
 });
 
 test('a publication permit over a view does not join its dispatch mark, but a synchronous mark throw prevents the send; with no view it refuses before the publish', async () => {
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
-  const { withRequestScope } = require('../../engine/context/request-scope.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
   const barrier = createPublicationBarrier();
   const events = [];
   const error = new Error('dispatch mark failed');
@@ -342,7 +342,7 @@ test('a publication permit over a view does not join its dispatch mark, but a sy
 
 test('a dashboard receipt over a view opens before the send, forwards the same answer and rejects a throwing push; with no view it refuses before the push', async () => {
   const { createHash } = require('node:crypto');
-  const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+  const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
   const observer = createAttemptSendObserver();
   const events = [];
   const error = new Error('dashboard push failed');
@@ -387,8 +387,8 @@ test('a dashboard receipt over a view opens before the send, forwards the same a
 test('the build reads the current theme method with its module receiver in the application turn', async (t) => {
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-  const owner = require('../host/app-theme-reads.js');
-  const theme = require('../../engine/features/app/app-theme.js');
+  const owner = require('#model-apps/scripts/host/app-theme-reads.js');
+  const theme = require('#model-apps/engine/features/app/app-theme.js');
   const events = [];
   const error = new Error('theme run unavailable');
   let mark;
@@ -405,7 +405,7 @@ test('the build reads the current theme method with its module receiver in the a
       return run;
     },
   });
-  const { runSdkBuild } = fresh(require.resolve('../host/sdk-build.js'));
+  const { runSdkBuild } = fresh(require.resolve('#model-apps/scripts/host/sdk-build.js'));
   opener.replace();
 
   const spec = membershipSpec({ hidden: false, mainForms: false });
@@ -453,11 +453,11 @@ test('the build reads the current theme method with its module receiver in the a
 test('on the engine route the build\'s theme run comes from its lease\'s theme port, opened on the provision base, and never from the SDK\'s ambient theme run', async (t) => {
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-  const owner = require('../host/app-theme-reads.js');
-  const theme = require('../../engine/features/app/app-theme.js');
+  const owner = require('#model-apps/scripts/host/app-theme-reads.js');
+  const theme = require('#model-apps/engine/features/app/app-theme.js');
   let ambient = 0;
   t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });
-  const { createEngineEntry } = fresh(require.resolve('../host/sdk-build.js'));
+  const { createEngineEntry } = fresh(require.resolve('#model-apps/scripts/host/sdk-build.js'));
   const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
   const spec = membershipSpec({ hidden: false, mainForms: false });
   spec.app.theme = { basePaletteColor: '#0f6cbd' };

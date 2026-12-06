@@ -18,15 +18,15 @@ const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.j
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-registry-goldens.json');
 
 async function nodeAnswers() {
-  const { childSdk } = require('../../engine/features/configuration/configuration-child-sdk.js');
-  const { exactEditOf } = require('../../engine/features/configuration/configuration-exact-edit.js');
+  const { childSdk } = require('#model-apps/engine/features/configuration/configuration-child-sdk.js');
+  const { exactEditOf } = require('#model-apps/engine/features/configuration/configuration-exact-edit.js');
   return {
-    bodyCreates: await V.bodyCreatesVectors(require('../host/configuration-body-creates.js')),
-    bridge: V.bridgeVectors(require('../host/configuration-create-bridge.js')),
+    bodyCreates: await V.bodyCreatesVectors(require('#model-apps/scripts/host/configuration-body-creates.js')),
+    bridge: V.bridgeVectors(require('#model-apps/scripts/host/configuration-create-bridge.js')),
     // The edge groups were recorded later, from the same modules as they were before their logic moved (the two registries before
     // their split, the child SDK and the exact edit before their move), and appended to the fixture.
-    bodyCreatesEdges: await V.bodyCreatesEdgeVectors(require('../host/configuration-body-creates.js')),
-    bridgeEdges: V.bridgeEdgeVectors(require('../host/configuration-create-bridge.js')),
+    bodyCreatesEdges: await V.bodyCreatesEdgeVectors(require('#model-apps/scripts/host/configuration-body-creates.js')),
+    bridgeEdges: V.bridgeEdgeVectors(require('#model-apps/scripts/host/configuration-create-bridge.js')),
     childAndEdit: await V.childAndEditVectors(childSdk, exactEditOf),
   };
 }
@@ -71,8 +71,8 @@ if (process.argv.includes('--write')) {
 
   // Each table belongs to the one factory call that made it: a context bound in one is unknown to another.
   test('each factory call makes its own table', () => {
-    const { createBodyCreates } = require('../../engine/features/configuration/configuration-body-creates.js');
-    const { createConfigurationCreateBridges } = require('../../engine/features/configuration/configuration-create-bridge.js');
+    const { createBodyCreates } = require('#model-apps/engine/features/configuration/configuration-body-creates.js');
+    const { createConfigurationCreateBridges } = require('#model-apps/engine/features/configuration/configuration-create-bridge.js');
     const [a, b] = [createBodyCreates(), createBodyCreates()];
     const ctx = {};
     a.bindBodyCreates(ctx, undefined);

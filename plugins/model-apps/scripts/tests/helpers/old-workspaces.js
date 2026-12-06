@@ -10,11 +10,12 @@
 // folder tree: .maker-workspace is ignored by git (.gitignore `*-workspace/`), and the recordings hold the files the same way.
 //
 //   node scripts/tests/helpers/old-workspaces.js --write    writes the fixtures that are missing, never one already there
+const { REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
+const REPO = path.resolve(REPO_ROOT);
 const RECORDINGS = path.join(REPO, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle');
 const DIR = path.join(__dirname, '..', 'fixtures', 'old-workspaces');
 // The commit these fixtures were taken at; each fixture also names the source commit its recording was made from.

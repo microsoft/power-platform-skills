@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const Module = require('node:module');
 const { installReach, PLUGIN_DIR } = require('./helpers/route-oracle-recorder.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
+const { takePorts } = require('#model-apps/engine/support/required-ports.js');
 
 const PORTS = 'engine/support/required-ports.js';
 

@@ -4,18 +4,19 @@
 // check, the language read, the SDK and completion telemetry, so neither an accepted nor a refused key makes a network request or starts a
 // process (a preloaded spy counts every socket, HTTP request and child process the command opens). A key that has been used, one given with
 // another key, one on a dry run and one given while a build of the same app holds the workspace authorize nothing and leave the record as it was.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { appUniqueName } = require('../host/sdk-build.js');
-const { withAppBuildLease, isBuildLeaseActive } = require('../host/app-operation-lease.js');
-const { openDashboardJournal, readJournalFile, journalFile, applyDashboardDecision } = require('../host/dashboard-create-journal.js');
-const { environmentFingerprint, workspaceRoot } = require('../host/page-ownership-records.js');
+const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+const { withAppBuildLease, isBuildLeaseActive } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { openDashboardJournal, readJournalFile, journalFile, applyDashboardDecision } = require('#model-apps/scripts/host/dashboard-create-journal.js');
+const { environmentFingerprint, workspaceRoot } = require('#model-apps/scripts/host/page-ownership-records.js');
 
-const SCRIPT = path.join(__dirname, '..', 'build-model-app.js');
+const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const ID = '3f2b8a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b';
 const spec = {

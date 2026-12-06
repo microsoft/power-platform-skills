@@ -2,15 +2,16 @@
 // Guards the vendored SDK type declarations (scripts/vendor/cds-maker-sdk.d.ts). This repository is public, so the
 // file ships as one self-contained declaration file with no comments, no module specifiers and no source map; see
 // scripts/_vendor-build/dts-hygiene.js, which writes it and runs the same check before it does.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { stripComments, dtsProblems, exportedNames } = require('../_vendor-build/dts-hygiene.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { stripComments, dtsProblems, exportedNames } = require('#model-apps/scripts/_vendor-build/dts-hygiene.js');
 
-const VENDOR = path.resolve(__dirname, '..', 'vendor');
+const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
 const DTS = path.join(VENDOR, 'cds-maker-sdk.d.ts');
 const ts = loadVendoredTypeScript();
 const committed = fs.readFileSync(DTS, 'utf8');

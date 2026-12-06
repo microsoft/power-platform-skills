@@ -9,19 +9,20 @@
 //              measurement cannot see those, so they are read from its requires instead.
 //
 // Both lists may only shrink. `node scripts/tests/helpers/read-closure-baseline.js --lower` removes what has left and never adds.
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { writeGenerated } = require('./write-generated.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
-const BASELINE = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines', 'read-closure.json');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const BASELINE = path.join(TESTS_ROOT, 'scripts', 'tests', 'architecture-baselines', 'read-closure.json');
 const DRIVER = path.join(__dirname, 'read-closure-driver.js');
 const DOWNLOAD = path.join(PLUGIN, 'scripts', 'download-model-app.js');
 const LOWER = 'node scripts/tests/helpers/read-closure-baseline.js --lower';
 
 const leafAliases = () => {
-  const recorded = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines', 'leaf-aliases.json'), 'utf8'));
+  const recorded = JSON.parse(fs.readFileSync(path.join(TESTS_ROOT, 'scripts', 'tests', 'architecture-baselines', 'leaf-aliases.json'), 'utf8'));
   return new Set(Object.keys(recorded.groups.aliases).map((key) => key.split(' -> ')[0]));
 };
 const outside = (aliases) => (key) => !key.startsWith('engine/') && !aliases.has(key);

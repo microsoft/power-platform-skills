@@ -6,6 +6,7 @@
 // The output goldens (golden/cli-<script>.json) say what a maker sees; this one also says what the environment was sent, so moving
 // the logic behind an engine operation cannot change the wire while the output stays the same.
 // Regenerate (only for an intended change) with UPDATE_GOLDENS=1.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +21,7 @@ const { copy } = require('./helpers/cli-case-kit.js');
 const RECORDER = path.join(__dirname, 'helpers', 'write-request-recorder-preload.js');
 const FAMILIES = [reads.apps, reads.solutionSettings, reads.createConnectionReference, writes.provisionSolution, writes.provisionEntities, writes.configurationRecovery];
 const CONFIG_ORG = path.join(__dirname, 'helpers', 'write-pin-config-org-preload.js');
-const SPEC = path.resolve(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json');
+const SPEC = path.resolve(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
 const { ENV } = reads;
 // The scripts whose requests are pinned where they reach the socket (WRITE_PIN_AT_SOCKET, helpers/write-request-recorder-preload.js):
 // solution-settings.js's long action reads the import job back inside the ImportSolution request, and those reads are sent too.
@@ -150,7 +151,7 @@ test('the request recorder records a request once when the transport reaches mak
   const log = path.join(work, 'log.json');
   const script = [
     "const path = require('node:path');",
-    `const HOST = ${JSON.stringify(path.resolve(__dirname, '..', 'host'))};`,
+    `const HOST = ${JSON.stringify(path.resolve(PLUGIN_ROOT, 'scripts', 'host'))};`,
     "const auth = require(path.join(HOST, 'dataverse-auth.js'));",
     "const client = require(path.join(HOST, 'sdk-http-client.js'));",
     "const viaAuth = async (req) => { await new Promise((r) => setTimeout(r, 5)); await auth.makeRequest(req); return { statusCode: 200, headers: {}, body: '{}' }; };",
@@ -172,7 +173,7 @@ test('the request recorder at the socket records a request sent from inside anot
   const log = path.join(work, 'log.json');
   const script = [
     "const path = require('node:path');",
-    `const HOST = ${JSON.stringify(path.resolve(__dirname, '..', 'host'))};`,
+    `const HOST = ${JSON.stringify(path.resolve(PLUGIN_ROOT, 'scripts', 'host'))};`,
     "const auth = require(path.join(HOST, 'dataverse-auth.js'));",
     "const client = require(path.join(HOST, 'sdk-http-client.js'));",
     "const job = { method: 'GET', url: 'https://contoso.crm.dynamics.com/api/data/v9.2/asyncoperations(1)', headers: {} };",

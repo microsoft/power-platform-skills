@@ -15,21 +15,22 @@
 //   3. the change classifier — an edit the build applies is not debt, one it refuses is;
 //   4. the REAL BUNDLE over a fake Dataverse that serves the flow's own XAML — what actually goes over the wire for an Active and a
 //      Draft flow, that every stage keeps its id, and that the next rebuild finds nothing to do.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../host/app-spec.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { bpfDef, runSdkBuild: runSdkBuildInPlace, inspectBpfStages, applyBpfStages } = require('../host/sdk-build.js');
+const { bpfDef, runSdkBuild: runSdkBuildInPlace, inspectBpfStages, applyBpfStages } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../engine/features/process-flows/stages.js');
-const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
+const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('#model-apps/engine/features/process-flows/stages.js');
+const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -1017,7 +1018,7 @@ async function settleBpfWaits(t, promise) {
 }
 
 test('REAL BUNDLE: an Active flow\'s change set the customization lock refuses is delivered ONCE by the plugin\'s HTTP client and sent again by the SDK — the edit lands under the same If-Match, and the flow stays Active', async () => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const { fake, id, row } = await realBpf();
   const batches = [];

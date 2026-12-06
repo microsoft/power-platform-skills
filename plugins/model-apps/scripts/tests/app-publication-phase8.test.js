@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 
 // The engine takes createAppPublication when it loads, so the spy is in place before it is required: it hands the test
 // each port the engine makes.
-const policy = require('../../engine/features/app/app-publication-policy.js');
+const policy = require('#model-apps/engine/features/app/app-publication-policy.js');
 const createAppPublication = policy.createAppPublication;
 let onPort = null;
 policy.createAppPublication = (...args) => {
@@ -20,7 +20,7 @@ policy.createAppPublication = (...args) => {
   return port;
 };
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const { membershipSpec, membershipSdk, APP, FORM_A } = require('./helpers/app-membership-sdk.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);

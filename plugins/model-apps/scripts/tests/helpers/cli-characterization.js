@@ -16,6 +16,7 @@
 //   - a Node crash: see normalizeCrash.
 // Large outputs are recorded as their SHA-256 and length (plus the first line) rather than in full, to keep the goldens small: the
 // hash pins every byte all the same.
+const { PLUGIN_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -23,9 +24,9 @@ const { spawn } = require('node:child_process');
 const { envWithOnlyOnPath } = require('./fake-pac.js');
 const { track, waitForDetached } = require('./detached-children.js');
 
-const SCRIPTS = path.resolve(__dirname, '..', '..');
-const PLUGIN = path.resolve(SCRIPTS, '..');
-const REPO = path.resolve(PLUGIN, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const REPO = path.resolve(REPO_ROOT, '.');
 const FAKE_VERIFY_PRELOAD = path.join(__dirname, 'fake-verify-preload.js');
 const ENV_URL = 'https://contoso.crm.dynamics.com';
 const INLINE_LIMIT = 4096;

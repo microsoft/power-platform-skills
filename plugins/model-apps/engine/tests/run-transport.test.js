@@ -10,11 +10,11 @@ const { createMemoryHost } = require('./helpers/memory-host.js');
 const {
   createRunTransport, HOST_SIGNING_UNSUPPORTED, AUDIENCE_UNSERVED, TARGET_UNPINNED, SIGNATURE_FOREIGN, DISPATCH_UNOBSERVED, SESSION_CLOSED,
   CANCEL_LISTENER_FAILED, UNSUBSCRIBE_FAILED,
-} = require('../transport/run-transport.js');
-const { createReadPolicy, READ_ONLY_SESSION_WRITE_REFUSED } = require('../transport/read-policy.js');
-const { makeThrottleBudget } = require('../transport/throttle-budget.js');
-const { createGateRun } = require('../gates/gate-run.js');
-const { SCOPE_REFUSED } = require('../context/scope-lineage.js');
+} = require('#model-apps/engine/transport/run-transport.js');
+const { createReadPolicy, READ_ONLY_SESSION_WRITE_REFUSED } = require('#model-apps/engine/transport/read-policy.js');
+const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
+const { SCOPE_REFUSED } = require('#model-apps/engine/context/scope-lineage.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'run-transport-token-0123456789';
@@ -298,8 +298,8 @@ test('a gated session hands out its client behind the run\'s entry check: a call
 // there), so the hold is made by a client whose port call is held — the shape any awaiting mark gives it.
 test('a gated session holds each attempt to the bearer issued for its own request, not the session\'s last: two overlapping calls, one held while the other is re-signed after a 401, each leave with their own, in either order', async () => {
   const path = require('node:path');
-  const hcPath = require.resolve('../transport/http-client.js');
-  const rtPath = require.resolve('../transport/run-transport.js');
+  const hcPath = require.resolve('#model-apps/engine/transport/http-client.js');
+  const rtPath = require.resolve('#model-apps/engine/transport/run-transport.js');
   const real = require(hcPath);
   const saved = require.cache[rtPath];
   const holds = new Map();

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { commandArg } = require('../../host/cli-failure.js');
+const { commandArg } = require('#model-apps/scripts/host/cli-failure.js');
 
 // Runs the `--authorize …` text a build PRINTED (not a value the test spelled itself) through the real shells this machine has, into a program that reports the
 // arguments it received, and returns what each shell handed it. Each shell that is installed is run and each one that is not is skipped, so the same test passes

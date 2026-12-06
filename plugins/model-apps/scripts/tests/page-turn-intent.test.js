@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const {
   normalizeTurnId, normalizeTurnRequest, makeTurnRecord, validateTurnRecord, hashEffectiveInputs, strictJsonCopy, turnDifference,
-} = require('../host/page-turn-intent.js');
+} = require('#model-apps/scripts/host/page-turn-intent.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const TURN = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';

@@ -8,16 +8,16 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const PROFILES = require('../profiles/index.js');
-const { decideRequest, REQUEST_OPERATIONS, OPERATION_VARIANTS, RULES, KINDS } = require('../contract/request-policy.js');
-const { featuresUsedBy } = require('../contract/spec-features.js');
+const PROFILES = require('#model-apps/engine/profiles/index.js');
+const { decideRequest, REQUEST_OPERATIONS, OPERATION_VARIANTS, RULES, KINDS } = require('#model-apps/engine/contract/request-policy.js');
+const { featuresUsedBy } = require('#model-apps/engine/contract/spec-features.js');
 
 const featureKeys = (s) => featuresUsedBy(s).map((f) => f.key);
 const { loadBare } = require('./helpers/bare-vm.js');
-const { createEngine, CAPABILITIES, CODES } = require('../index.js');
+const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { planFiles } = require('./helpers/plan-files.js');
-const { findOperation } = require('../operations/registry.js');
+const { findOperation } = require('#model-apps/engine/operations/registry.js');
 
 function spec(over = {}) {
   return {

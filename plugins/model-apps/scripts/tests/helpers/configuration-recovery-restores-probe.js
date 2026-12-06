@@ -13,11 +13,12 @@
 //   draftKind    the Custom API kind's bindingKind changed once the command has loaded: the draft compare is handed the one it read then
 //   loads        what the command required at a use through its own `require` (maker SDK, workspace upgrade, HTTP client, transport)
 //   reloaded     a command loaded again after host/app-spec.js's migrateAppSpec was replaced runs the new one; the first load the old
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const ENTRY = path.join(PLUGIN, 'scripts', 'configuration-recovery.js');
 // A library module that moved, unchanged, to scripts/host/ is read there.
 const lib = (name) => require(fs.existsSync(path.join(PLUGIN, 'scripts', 'lib', `${name}.js`)) ? path.join(PLUGIN, 'scripts', 'lib', `${name}.js`) : path.join(PLUGIN, 'scripts', 'host', `${name}.js`));

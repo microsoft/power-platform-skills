@@ -16,10 +16,10 @@
 // each host, so each is replaced by its order of appearance; nothing else is.
 // Plain JavaScript with no host API; every input is made here, in the realm the scenarios run in.
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
-const { createIntentCatalog } = require('../../contract/creates-catalog.js');
-const { compileFormIntent } = require('../../features/forms/artifact-intent.js');
-const { canonicalJson } = require('../../contract/declared-reconcile.js');
-const { sha256Hex } = require('../../support/sha256.js');
+const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
+const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
+const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
+const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
 
 const NOTES_CLASS_ID = '06375649-C143-495E-A496-C962E5B4488E';
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));

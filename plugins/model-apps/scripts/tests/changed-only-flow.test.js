@@ -4,13 +4,13 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const flow = require('../host/changed-only-flow.js');
-const snap = require('../host/apply-snapshot.js');
-const store = require('../host/apply-snapshot-store.js');
-const { annotateContentHashes } = require('../host/content-hash.js');
-const { sha256 } = require('../../engine/support/hash.js');
-const { withAppBuildLease } = require('../host/app-operation-lease.js');
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const flow = require('#model-apps/scripts/host/changed-only-flow.js');
+const snap = require('#model-apps/scripts/host/apply-snapshot.js');
+const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { annotateContentHashes } = require('#model-apps/scripts/host/content-hash.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
 
 // A build that takes its own lease takes the workspace's lease first, at its start (host/app-operation-lease.js), so a test that holds the
 // workspace lease to refuse a write INSIDE the run takes the build lease first and lends it to the run.
@@ -1127,7 +1127,7 @@ test('run: an edit of the earlier of two same-named views beside a page edit run
 });
 
 test('the flow made over a host that leaves out a port it uses is refused PORT_MISSING before the lease, the spec or the snapshot is read', async () => {
-  const { createChangedOnlyFlow } = require('../../engine/build/changed-only/flow.js');
+  const { createChangedOnlyFlow } = require('#model-apps/engine/build/changed-only/flow.js');
   const called = [];
   const port = (name) => (...args) => { called.push(name); return args[0]; };
   const members = (names) => Object.fromEntries(names.map((n) => [n, port(n)]));

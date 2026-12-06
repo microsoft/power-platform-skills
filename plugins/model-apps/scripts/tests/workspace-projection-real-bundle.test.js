@@ -14,14 +14,15 @@
 //      operator can make safely (stop other runs first), instead of the SDK's own `fetchArtifact(...)` advice.
 // Driven against the app artifact over a fake Dataverse (the same shape as
 // app-ai-description-real-bundle.test.js), because the projection check is the same for every type.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { makeRunner, BuildHalt } = require('../host/entity-provision.js');
+const { makeRunner, BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_probeapp';
 const TABLE_METADATA_ID = '22222222-2222-2222-2222-222222222222';
@@ -173,7 +174,7 @@ test('the runner adds no remedy to an SDK error it has none for', async () => {
 // keeps the SDK's words and code, adds the maker's step, and is never run again (a run again meets the same refusal).
 test('REAL BUNDLE: a Date and Time column with no behaviour, and a command row whose location or type changed, halt with the maker\u2019s step and are never run again', async () => {
   const bundle = require(BUNDLE);
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const runner = makeRunner({ emit: () => {}, total: 1 });
   const dateTime = new bundle.DateTimeBehaviorMissingError('contoso_project', ['contoso_due']);
   assert.strictEqual(dateTime.code, 'DATETIME_BEHAVIOR_MISSING');

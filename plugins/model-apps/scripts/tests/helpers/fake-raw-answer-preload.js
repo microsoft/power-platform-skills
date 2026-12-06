@@ -10,8 +10,9 @@
 //   contentType  its Content-Type (default application/json)
 //   body         its body, as the text it arrives as
 //   tables       the fake's `tables` option (createFakeAppsOrg)
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createFakeAppsOrg } = require('./fake-apps-org.js');
 
 const { read, status = 200, contentType = 'application/json', body = '', tables } = JSON.parse(process.env.FAKE_RAW_ANSWER || '{}');

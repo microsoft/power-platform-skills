@@ -14,13 +14,14 @@
 // Limits, stated so nobody reads more into a green run: a create made through another receiver name, through a method
 // name built at run time, through a wrapper the scan does not know, or as a raw HTTP POST to an entity set is not seen.
 // Counts are per file and call, not per line, so moving a call within its file needs no change here.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
-const REGISTER = require('../contract/create-kinds.json');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const REGISTER = require('#model-apps/engine/contract/create-kinds.json');
 // seeder is the sample-data step's view of the SDK that counts the writes it sends (entity-provision.js): its creates are the SDK's.
 // `ports.<capability>` is an engine operation's port (engine/operations/*.js): an operation reaches the environment only through
 // it, so its creates are made there and the entry script's port binding (`sdk.createSolution(` inside it) is a second site.
@@ -43,7 +44,7 @@ function sourcesUnder(dir) {
 }
 
 // Every `<receiver>.<method>(` call under `roots`: { creates: Map<"file|method", count>, methods: Set<method> }.
-function scan(roots = [path.join(PLUGIN, 'scripts'), path.join(PLUGIN, 'engine')], files = roots.flatMap(sourcesUnder)) {
+function scan(roots = [path.join(PLUGIN_ROOT, 'scripts'), path.join(PLUGIN_ROOT, 'engine')], files = roots.flatMap(sourcesUnder)) {
   const counts = new Map();
   const methods = new Set();
   for (const file of files) {
@@ -111,7 +112,7 @@ test('every SDK method the plugin calls, and every one its compatibility entry e
 });
 
 test('a kind\'s recovery class agrees with what the live run measured', () => {
-  const { createPolicyFor } = require('../contract/resend-policy.js');
+  const { createPolicyFor } = require('#model-apps/engine/contract/resend-policy.js');
   for (const kind of REGISTER.kinds) {
     const entries = kind.subkinds ? kind.subkinds : kind.kind.split('|').map((k) => ({ kind: k, recoveryClass: kind.recoveryClass }));
     for (const e of entries) {
@@ -202,7 +203,7 @@ test('every kind the build sends says what is known of its client id and duplica
 });
 
 test('the resend policy takes resendWhenAbsent from the register, and an unknown or unverified kind holds', () => {
-  const { resendWhenAbsentFor } = require('../contract/resend-policy.js');
+  const { resendWhenAbsentFor } = require('#model-apps/engine/contract/resend-policy.js');
   for (const [kind, e] of Object.entries(REGISTER.clientIds)) assert.equal(resendWhenAbsentFor(kind), e.resendWhenAbsent === true && Boolean(e.liveVerified), kind);
   assert.equal(resendWhenAbsentFor('no-such-kind'), false);
   assert.equal(resendWhenAbsentFor('constructor'), false);

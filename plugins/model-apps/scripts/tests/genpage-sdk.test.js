@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const {
   makeGenpageSdk, sourceText, dataSourcesOf, unescapePacName, suppliedButBlank, promptTranscript, configJson, pageFolderFiles,
   genPagesOfSiteMap, writeOutcome, PRE_WRITE_REFUSALS, contentFingerprint,
-} = require('../host/genpage-sdk.js');
+} = require('#model-apps/scripts/host/genpage-sdk.js');
 const { FakeSdk, sdkError, connectionError } = require('./helpers/fake-genpage-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -452,9 +452,9 @@ test('create: a first send refused with a throttle (429) wrote nothing — it wa
 });
 
 test('create: a throttle that outlasts the waits is not final — nothing was written, the error says so and reads as the service\'s to say: six sends in all, the schedule\'s five waits, no read', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
-  const { BuildHalt } = require('../host/entity-provision.js');
-  const { retryPolicyFor } = require('../host/retry-policy.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+  const { retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
   const sdk = new FakeSdk().script('push', ...Array.from({ length: 6 }, () => throttled('Too many requests, try again later')), 'commit');
   const { slept, deps } = pausing();
   await assert.rejects(backend(sdk, deps).create({ name: 'SQL Timeouts', source: 'src' }), (e) => {
@@ -545,7 +545,7 @@ test('update: a page someone changed while the throttle was waited out is refuse
 });
 
 test('update: a throttle that outlasts the waits is not final either — nothing was written, and it reads as the service\'s to say', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const sdk = seeded({ name: 'Concurrent Deletes' }).script('push', ...Array.from({ length: 6 }, () => throttled('Too many requests, try again later')), 'commit');
   const { slept, deps } = pausing();
   await assert.rejects(backend(sdk, deps).update(ID, { source: 'new' }), (e) => {
@@ -578,7 +578,7 @@ test('update: after a throttle the next send is judged as any first send is — 
 // The SDK reports a refused request as a typed error that carries the status and the body of the answer, and not its headers — so the `Retry-After` of a throttle is lost on the way up. The backend listens to the answers of
 // the one request that writes a page (`postRaw`, the `$batch`) as they pass, and keeps the longest wait a refused one asked for; the client is otherwise left as it is.
 test('watchThrottles: the wait a refused $batch asks for is heard — in the answer\'s headers or in a refused part\'s own — and the answer is passed on as it came', async () => {
-  const { watchThrottles } = require('../host/genpage-sdk.js');
+  const { watchThrottles } = require('#model-apps/scripts/host/genpage-sdk.js');
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const multipart = (...operations) => ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', ...operations.flatMap((operation) => ['--changesetresponse_1', 'Content-Type: application/http', '', operation, '']), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
   const cases = [
@@ -629,7 +629,7 @@ test('watchThrottles: the wait a refused $batch asks for is heard — in the ans
 // the parts with the parser the HTTP client reads the same envelopes with, and says what a COMPLETE answer proves: every part one refusal — a 400, 403 or 404, which no send can change, or a 429, which a later send can. An answer
 // that is cut off, mixes statuses, or reports a collision (409, 412) or an internal error (500) proves nothing about the change set, and is not heard: those stay unknown outcomes, read for before anything is sent again.
 test('watchThrottles: a COMPLETE refusal inside an HTTP 200 — every part a 400, 403, 404 or 429 — is heard with its status and its own Retry-After; a mixed, a cut-off or any other answer is not', async () => {
-  const { watchThrottles } = require('../host/genpage-sdk.js');
+  const { watchThrottles } = require('#model-apps/scripts/host/genpage-sdk.js');
   const URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/$batch';
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const multipart = (...operations) => ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', ...operations.flatMap((operation) => ['--changesetresponse_1', 'Content-Type: application/http', '', operation, '']), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
@@ -698,9 +698,9 @@ class PrivateStateClient {
   patchRaw(...args) { return this.#http.patchRaw(...args); }
 }
 function composedTransport(client, record = () => {}, refused) {
-  const { watchThrottles } = require('../host/genpage-sdk.js');
-  const { makeAppComponentScope } = require('../host/app-component-scope.js');
-  const { withVendoredCompiler } = require('../host/maker-sdk.js');
+  const { watchThrottles } = require('#model-apps/scripts/host/genpage-sdk.js');
+  const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
+  const { withVendoredCompiler } = require('#model-apps/scripts/host/maker-sdk.js');
   const guarded = withVendoredCompiler((options) => options)({ httpClient: makeAppComponentScope().wrap(watchThrottles(client, record, () => Date.parse('2026-09-30T10:00:00Z'), refused)) });
   return guarded.httpClient;
 }
@@ -795,7 +795,7 @@ test('create: an id that is not a GUID, and a beforeSend that throws, both stop 
 // ── CREATE: a resumed create, and a page found under its id ───────────────────────────────────────────────────────────────────────────────
 // A create given an id is a RESUMED one: an earlier build sent a create under that id and never learned what became of it, so that request is open from the start — it can reach the service
 // after anything this call reads or is told — and nothing this call's own send answers settles it. And a page found under the id is recognised by what was sent under it, never assumed.
-const { sha256 } = require('../../engine/support/hash.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 const SENT = (name, source) => ({ name, sourceSha256: sha256(source) });
 
 test('create: beforeSend hears what is about to be sent under the id — the name, and the SHA-256 of the source — before anything is sent', async () => {
@@ -1358,8 +1358,8 @@ test('every page write the backend can fail is marked transient:false, on the er
 // called "SQL Timeouts" reads as a SQL timeout — and the SDK's own words ("try again later", a 503). `transient: false` is what that check reads, on the error and
 // on the halt that wraps it; the words alone DO read as transient (the control), so it is the marker that is tested.
 test('no error a page write raises is one the build retries — whatever the page is called, whatever the service said', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
-  const { BuildHalt } = require('../host/entity-provision.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
   const TRY_AGAIN = connectionError(503, 'The service is unavailable. Please try again later.');
   let controls = 0;
   for (const pageName of ['SQL Timeouts', 'Concurrent Deletes', 'Overview']) {
@@ -1390,9 +1390,9 @@ test('no error a page write raises is one the build retries — whatever the pag
 // The newer SDK reports a genPage version conflict only by value, and its preparation conflict does not cover genPage, so these
 // rows cannot be produced by either real bundle (push-consumers-differential.test.js drives the real ones): each is the adapter's
 // own answer (engine/transport/push-result.js) for a typed result, handed to the backend by the stand-in SDK.
-const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
-const { createPushResultAdapter } = require('../../engine/transport/push-result.js');
-const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
+const SDK_CORE = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const { createPushResultAdapter } = require('#model-apps/engine/transport/push-result.js');
+const { retryPolicyFor, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
 const typedAdapter = createPushResultAdapter(SDK_CORE, { typed: true });
 const typedRow = (result) => ({ report: typedAdapter.single({ type: 'genPage', id: ID, ...result }) });
 const versionConflict = () => new SDK_CORE.SdkError('VERSION_CONFLICT', 'Version conflict (412)');

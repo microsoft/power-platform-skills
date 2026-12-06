@@ -1,15 +1,16 @@
 'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/connector.js — what a connector offers: the CLI contract (flags, refusals), the pac commands it falls back to, which form is whose,
 // and what it prints. The SDK and pac are stood in for; tests/connectivity-real-bundle.test.js drives the real bundle and the real script.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
-const realPac = require('../host/pac-fallback.js');
-const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realPac = require('#model-apps/scripts/host/pac-fallback.js');
+const { connectivity, connectivityRefusal } = require('#model-apps/scripts/host/sdk-first.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'connector.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'connector.js');
 const { readRequest, pacArgs, answer, describeFailure, connectorShortName } = require(SCRIPT);
 
 const ENV = 'https://contoso.crm.dynamics.com';

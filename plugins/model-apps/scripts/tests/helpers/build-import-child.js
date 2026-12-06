@@ -1,5 +1,6 @@
 'use strict';
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const Module = require('node:module');
 const path = require('node:path');
 const events = require('node:events');
@@ -30,7 +31,7 @@ const constructors = {
   'engine/gates/gate-run.js': ['createGateRun'],
 };
 
-const plugin = path.resolve(__dirname, '..', '..', '..');
+const plugin = path.resolve(PLUGIN_ROOT);
 const relative = (file) => path.relative(plugin, file).split(path.sep).join('/');
 const counts = Object.create(null);
 const count = (kind) => { counts[kind] = (counts[kind] || 0) + 1; };

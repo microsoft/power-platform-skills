@@ -8,6 +8,7 @@
 //   cds-maker-sdk.node.cjs  the package's `./node` entry (the file-system workspace store, loadNodeTypeScript), which
 //                              takes every class it shares with the core FROM the core file.
 // This file pins both halves of that: the core is portable, and the two files share one runtime identity.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -16,10 +17,10 @@ const os = require('node:os');
 
 const { loadBare } = require('./helpers/bare-context');
 const { hostBootstrap, provenanceRecord } = require('./helpers/sdk-host-bootstrap');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { moduleLoads } = require('../_vendor-build/build-sdk.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { moduleLoads } = require('#model-apps/scripts/_vendor-build/build-sdk.js');
 
-const VENDOR = path.resolve(__dirname, '..', 'vendor');
+const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
 const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');
 const NODE = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 const DTS = path.join(VENDOR, 'cds-maker-sdk.d.ts');

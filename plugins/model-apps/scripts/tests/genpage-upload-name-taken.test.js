@@ -5,14 +5,15 @@
 // one that is taken, naming the page that has it and the two ways on. These hold what that check costs and what it leaves alone, through the REAL
 // vendored SDK: the stop sends no write at all, a create that goes through sends the writes it always sent, and a run that names a page (--page-id:
 // an update, or the completion of a create that did not finish) asks exactly what it asked before.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-const { readMarker } = require('../host/genpage-base.js');
-const uploadMain = require('../genpage-upload.js').main;
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { readMarker } = require('#model-apps/scripts/host/genpage-base.js');
+const uploadMain = require('#model-apps/scripts/genpage-upload.js').main;
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { FakeGenPageServer, INSTANCE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -278,7 +279,7 @@ test('a name refusal is reported as an input that was refused, not as a deploy t
 });
 
 test('genpage SKILL.md: the deploy phase says what a create refused for its name answers, and the two ways on', () => {
-  const skill = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const skill = fs.readFileSync(path.join(PLUGIN_ROOT, 'skills', 'genpage', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(skill, /\*\*A name the app already has\.\*\* A create with `--add-to-sitemap` is refused, nothing written, with `"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is that page\. Do what the message says: to change that page, switch to the edit flow for it; for a second page, ask the user for another name and rewrite `page-name\.txt`\./);
   assert.match(skill, /`"code": "page-names-unreadable"` means that check could not read the app's navigation or the environment's base language: nothing was written\. Run the same command again; never drop `--add-to-sitemap` to get past it\./);
 });

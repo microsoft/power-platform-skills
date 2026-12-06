@@ -16,15 +16,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { nodeTransport, nodeEngineHttp, NODE_SOCKET_READING, LOCAL_MAX_BYTES } = require('../host/node-transport.js');
-const { createNodeHttp } = require('../host/node/http.js');
-const { createNodeUrl } = require('../host/node/url.js');
-const { createRunTransport } = require('../../engine/transport/run-transport.js');
-const { createCancelController } = require('../../engine/ports/cancel.js');
-const { dataverseOrigin } = require('../../engine/contract/dataverse-origin.js');
-const { createGateRun } = require('../../engine/gates/gate-run.js');
-const { READ_SESSION_SETTINGS } = require('../../engine/transport/read-policy.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { nodeTransport, nodeEngineHttp, NODE_SOCKET_READING, LOCAL_MAX_BYTES } = require('#model-apps/scripts/host/node-transport.js');
+const { createNodeHttp } = require('#model-apps/scripts/host/node/http.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { createRunTransport } = require('#model-apps/engine/transport/run-transport.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
+const { dataverseOrigin } = require('#model-apps/engine/contract/dataverse-origin.js');
+const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
+const { READ_SESSION_SETTINGS } = require('#model-apps/engine/transport/read-policy.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const ROWS = `${ORG}/api/data/v9.2/accounts?$select=name`;

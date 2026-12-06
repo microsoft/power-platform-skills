@@ -4,6 +4,7 @@
 // sign-in, its own time limits and an output to parse, beside the Azure CLI token every other script reads with.
 //
 // The scan reads code, not comments (helpers/production-scripts.js scriptsMatching): the scripts say in their comments which command they replace.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const { scriptsMatching, withoutComments } = require('./helpers/production-scripts.js');
@@ -47,7 +48,7 @@ test('the two scripts name the commands they do the work of in their comments â€
   const fs = require('node:fs');
   const path = require('node:path');
   for (const [file, commands] of [['apps.js', ['`pac model list`', '`pac model create`']], ['list-tables.js', ['`pac model list-tables']]]) {
-    const source = fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+    const source = fs.readFileSync(path.resolve(PLUGIN_ROOT, 'scripts', file), 'utf8');
     for (const command of commands) assert.ok(source.includes(command), `${file} names ${command}, the command whose work it does`);
     assert.ok(!COMMAND_LINE.test(withoutComments(source)) && !ARGUMENT_LIST.test(withoutComments(source)), `${file} runs none of them`);
     assert.ok(!/\brunPac\b|\bspawn\b|execFile|runSync\(/.test(withoutComments(source)), `${file} starts no process at all`);

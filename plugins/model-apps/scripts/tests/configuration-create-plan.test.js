@@ -2,18 +2,19 @@
 // The closed, flat create units of the default configuration path (host/configuration-create-plan.js): the single-row bodies
 // at stable ids, held to the bundled SDK's own payloads for the same declaration; the public projections a receipt keeps and
 // a read proves; the classification of a planned operation; the baseline of an existing root; and the check of a stored unit.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
 const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { configurationSendOnce } = require('../host/configuration-transport.js');
-const A = require('../host/configuration-artifacts.js');
-const B = require('../host/configuration-create-bindings.js');
-const P = require('../host/configuration-create-plan.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const A = require('#model-apps/scripts/host/configuration-artifacts.js');
+const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
+const P = require('#model-apps/scripts/host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -218,7 +219,7 @@ test('compile: every body is the bundled SDK\'s own payload for the same declara
 test('ids are the stable create identity: the same in another process, independent of private inputs, the existing row\'s when one exists', () => {
   const s = spec();
   const mine = ROOTS.map(([kind, key]) => P.deriveConfigurationCreateIds(s, { kind, key, bindings: A.readDeploymentBindings(deploy(), s), solution: SOL }));
-  const lib = path.join(__dirname, '..', 'lib');
+  const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib');
   const script = [
     `const A = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-artifacts.js'))});`,
     `const P = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-create-plan.js'))});`,

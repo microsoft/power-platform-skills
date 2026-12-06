@@ -19,14 +19,15 @@
 //
 // The SDK's own Jest suite cannot run in this repo (its `canvas` native module is built for the
 // Node-20 ABI), so these are the only executable checks of that fix available here.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { adoptLiveSitemap } = require('../../engine/features/app/sitemap-merge.js');
+const { adoptLiveSitemap } = require('#model-apps/engine/features/app/sitemap-merge.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_probeapp';

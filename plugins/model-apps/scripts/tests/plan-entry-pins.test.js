@@ -5,6 +5,7 @@
 // command printed for them as recorded in fixtures/plan-entry-pins.json. The run folder is printed as `<run>` there.
 //
 //   MODEL_APPS_RECORD_PLAN_PINS=1 node --test scripts/tests/plan-entry-pins.test.js   writes the fixture from the code as it is
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +16,7 @@ const { spawnSync } = require('node:child_process');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
 
-const ENTRY = path.join(__dirname, '..', 'build-model-app.js');
+const ENTRY = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'plan-entry-pins.json');
 const RECORD = process.env.MODEL_APPS_RECORD_PLAN_PINS === '1';
 const ARGV = ['--env', 'https://contoso.crm.dynamics.com', '--spec', '@app-spec.json', '--non-interactive', '--no-live-plan'];

@@ -4,6 +4,7 @@
 // or ES module, exactly that module's exports. Released, these paths were the modules themselves, so a caller that replaced a member
 // through one (a preload stubbing a gate, say) changed what the plugin's own scripts ran; it still does. The guard itself goes red on a
 // missing file, a file that grew logic or copies the export object, and a wrong module.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { KEPT_FOR_RELEASED, keptFindings } = require('./helpers/released-paths.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 
 test('every file kept for a released path is there and holds nothing but a re-export of its module', () => {
   assert.ok(KEPT_FOR_RELEASED.length > 0);

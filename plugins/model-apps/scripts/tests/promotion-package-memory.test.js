@@ -14,7 +14,7 @@ const crypto = require('node:crypto');
 const { Worker } = require('node:worker_threads');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { zipOf } = require('./helpers/translation-export.js');
-const { NODE_CODEC } = require('../host/node/promotion-codec.js');
+const { NODE_CODEC } = require('#model-apps/scripts/host/node/promotion-codec.js');
 
 const BUDGET_MB = 96;
 const pattern = (n) => { const b = Buffer.alloc(n); for (let i = 0; i < n; i += 1) b[i] = (i * 2654435761) >>> 24; return b; };

@@ -25,6 +25,7 @@
 //     (`const { a } = createX(ports)`), unless it is on the reasoned PURE allow-list;
 //   - a call of a function defined elsewhere that is handed the SDK (`f(sdk, …)`), as it may send with it, unless it is on PURE.
 // Read from tokens (scripts/tests/helpers/architecture.js tokenize), so a name in a comment or a string is not a site.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tokenize } = require('./architecture.js');
@@ -54,7 +55,7 @@ const PORT_SITES = new Map([
 // An import is matched by the file its require specifier names, resolved from the scanned file, so a module moved to another folder
 // is still seen from either runner file. Every entry must name a file that exists, or loading this helper throws: an entry left at a
 // module's old path after a move would match nothing and silently take that module's functions out of the scan.
-const PLUGIN_ROOT = path.join(__dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.join(MODEL_APPS_PLUGIN_ROOT);
 function missingEffectModules(list = EFFECT_MODULES) {
   return list.filter((mod) => !fs.existsSync(path.join(PLUGIN_ROOT, mod)));
 }

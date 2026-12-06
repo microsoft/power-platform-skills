@@ -4,11 +4,12 @@
 // a create without I/O — the projection hash a seal records, the identity an answer carries, the batch option, the approval token, the
 // expected rows of an attempt. The golden (fixtures/managed-create-chain-pin.json) was written by `node <this file> --write` against
 // the chain before it moved into engine/managed; it is never re-recorded to make a change pass.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const LIB = path.resolve(__dirname, '..', '..', 'lib');
-const HOST = path.resolve(__dirname, '..', '..', 'host');
+const LIB = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
+const HOST = path.resolve(PLUGIN_ROOT, 'scripts', 'host');
 // A library module that moved, unchanged, to scripts/host/ is read there: the same module at its new path.
 const libOrHost = (name) => (fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(LIB, `${name}.js`) : path.join(HOST, `${name}.js`));
 const GOLDEN = path.resolve(__dirname, '..', 'fixtures', 'managed-create-chain-pin.json');

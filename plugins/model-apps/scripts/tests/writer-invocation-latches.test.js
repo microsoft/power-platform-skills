@@ -9,15 +9,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { PHASES } = require('../../engine/support/stages.js');
-const P = require('../host/configuration-create-plan.js');
-const S = require('../host/configuration-create-state.js');
-const { acknowledgeQuarantines } = require('../host/configuration-create-guard.js');
-const sdkBuild = require('../host/sdk-build.js');
-const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
-const { WRITER_PORTS, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts } = require('../../engine/ports/writer.js');
+const { PHASES } = require('#model-apps/engine/support/stages.js');
+const P = require('#model-apps/scripts/host/configuration-create-plan.js');
+const S = require('#model-apps/scripts/host/configuration-create-state.js');
+const { acknowledgeQuarantines } = require('#model-apps/scripts/host/configuration-create-guard.js');
+const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
+const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+const { settleHaltDebts } = require('#model-apps/engine/build/writer/halt-debts.js');
+const { WRITER_PORTS, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts } = require('#model-apps/engine/ports/writer.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 
 const spec = Object.freeze({
@@ -86,7 +86,7 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
 // The factory is counted, not run: what a hookup does is the managed create context's own tests' business.
 test('one protected configuration hookup per invocation: its retry reuses it, another invocation (engine pairs side by side) makes its own', async (t) => {
   const made = [];
-  t.mock.method(require('../host/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
+  t.mock.method(require('#model-apps/scripts/host/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
   const store = Object.freeze({ snapshot: () => ({ envelope: { workflowEffects: [] }, units: () => [] }) });
   const binds = [];
   const gate = Object.freeze({ bind: (s) => binds.push(s) });
@@ -124,7 +124,7 @@ test('both entries take the writer\'s ports once: a port set that changes after 
 // The pages phase ends in a cleanup that reports a failed disposal beside the halt (engine/support/keep-primary.js): it reports through
 // the diagnostics port the attempt took, so a host's set that changed after it was read cannot replace the halt with a missing port.
 test('the pages phase\'s cleanup reports through the port its attempt took: the halt stays the error, carrying the disposal failure', async () => {
-  const { pagesPhase } = require('../../engine/build/writer/pages.js');
+  const { pagesPhase } = require('#model-apps/engine/build/writer/pages.js');
   const { ports, reads } = flippingPorts(sdkBuild.nodeWriterPorts());
   const taken = takeWriterPorts('pagesPhase', ports);
   const disposal = new Error('the page backend could not be disposed');
@@ -216,8 +216,8 @@ test('a composition that hands no page backend or theme maker still builds what 
 // applies command states (a full published build, pages and all), which this lease-less fixture cannot run: the Node makers are held
 // to the library's own functions here, and the observer's own use to the command states' tests.
 test('an attempt\'s default barrier is made by the maker its composition hands, once per attempt, and only when the options hand none', async () => {
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
-  const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createCommandStatePublicationObserver } = require('#model-apps/scripts/host/command-state-run.js');
   assert.deepEqual([sdkBuild.nodeWriterDefaults.publicationBarrier, sdkBuild.nodeWriterDefaults.commandStateObserver], [createPublicationBarrier, createCommandStatePublicationObserver]);
   assert.ok(Object.isFrozen(sdkBuild.nodeWriterDefaults));
   for (const entry of ['ambient', 'engine']) {
@@ -241,7 +241,7 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
 // host/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
 test('the composition hands a genpage SDK maker that forwards to host/genpage-sdk.js makeGenpageSdk at each call', (t) => {
   assert.ok(Object.hasOwn(WRITER_DEFAULTS, 'genpageSdk'));
-  const genpage = require('../host/genpage-sdk.js');
+  const genpage = require('#model-apps/scripts/host/genpage-sdk.js');
   const made = Object.freeze({ made: true });
   const seen = [];
   t.mock.method(genpage, 'makeGenpageSdk', (...args) => { seen.push(args); return made; });

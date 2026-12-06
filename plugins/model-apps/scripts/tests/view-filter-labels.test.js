@@ -18,6 +18,7 @@
 // A label that matches nothing halts naming the view, the column and the valid labels — before any view is
 // written, and, where the environment already shows it, before the build writes anything at all; a dry run
 // reports it; verify expects the value the build wrote.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
@@ -33,18 +34,18 @@ const {
   readGlobalChoiceOptions,
   makeChoiceReader,
   makeGlobalChoiceReader,
-} = require('../../engine/features/tables/filter-labels.js');
+} = require('#model-apps/engine/features/tables/filter-labels.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, viewDef, annotateLivePlan, planFor, BuildHalt } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, viewDef, annotateLivePlan, planFor, BuildHalt } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../host/verify-spec.js');
-const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { isTransientHalt, buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 // ── fixtures ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -2193,7 +2194,7 @@ test('ADO 6691114 verify: with the environment readable, a wrong deployed value 
 });
 
 test('ADO 6691114 verify: the CLI\'s own reader supplies choiceAttributes through the SDK\'s raw client, and never throws', async () => {
-  const { readerFor } = require('../verify-model-app.js');
+  const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
   const client = choiceClient({ new_customer: { Picklist: { new_tier: TIER } } });
   const sdk = {
     queryRecords: async (set) => (set === 'savedquery'

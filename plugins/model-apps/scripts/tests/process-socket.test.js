@@ -15,6 +15,7 @@
 // route can use a proxy; those cases are skipped, by name and with that reason.
 //
 // The teardown command line (teardown-model-app.js main) is the one production caller of processSocket; the last case pins that.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,11 +25,11 @@ const nodeHttps = require('node:https');
 const { spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { processSocket } = require('../host/node-transport.js');
-const { takeSocket } = require('../host/injected-socket.js');
-const { recordPageCreation, recordPagePending } = require('../host/page-ownership-records.js');
+const { processSocket } = require('#model-apps/scripts/host/node-transport.js');
+const { takeSocket } = require('#model-apps/scripts/host/injected-socket.js');
+const { recordPageCreation, recordPagePending } = require('#model-apps/scripts/host/page-ownership-records.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const CHILD = path.join(__dirname, 'helpers', 'process-socket-child.js');
 const HOST = 'contoso.crm.dynamics.com';
 const CHILD_HANG_GUARD_MS = 60000;

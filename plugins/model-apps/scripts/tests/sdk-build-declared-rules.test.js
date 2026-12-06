@@ -14,27 +14,27 @@ const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { openManagedBindings } = require('../host/managed-bindings.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
-const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { RETRY } = require('../host/retry-policy.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('#model-apps/scripts/host/deferred-workflow-gate.js');
+const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readVerifyManifest } = require('../host/declared-form-io.js');
-const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { readerFor, isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readVerifyManifest } = require('#model-apps/scripts/host/declared-form-io.js');
+const { storeFileName } = require('#model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 
 const SOLUTION = 'BR';
 const APP = 'new_brapp';
@@ -241,7 +241,7 @@ test('a declared rule whose activation answer was lost: once the maker activates
 // this invocation, a lag on the rule's identity read is read again in place within the build's one retry allowance, and once that is spent the
 // build stops with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)).
 test('a declared rule\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../host/output-redaction.js');
+  const { redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withRules(true, async () => {
@@ -475,8 +475,8 @@ test('a declared rule an earlier run sent is not counted as created by the run t
 // --- the deferred gate -------------------------------------------------------------------------------------------------------
 
 test('the deferred gate passes everything until bound, refuses a write inside an effect while unbound, and binds to one store only', async () => {
-  const { MISMATCH } = require('../host/workflow-effect-context.js');
-  const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
+  const { MISMATCH } = require('#model-apps/scripts/host/workflow-effect-context.js');
+  const { openWorkflowEffect } = require('#model-apps/engine/context/workflow-effect-gate.js');
   const gate = createDeferredWorkflowGate();
   const patch = { method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/workflows(11111111-1111-4111-8111-111111111111)`, body: '{}' };
   assert.equal(gate.screen(patch), null, 'unbound and outside an effect: untouched');

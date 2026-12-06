@@ -2,11 +2,12 @@
 // engine/features/dashboards/tiles.js: which tile of a deployed dashboard a custom control hosts. The download (which leaves such a tile out of
 // the spec) and verify (which does not hold it to a chart and view of its table) share this one classification, so it is pinned
 // here once — and so is the fact that neither of them keeps a copy of its own.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { hostsCustomControl, NATIVE_GRID_CLASS_ID } = require('../../engine/features/dashboards/tiles.js');
+const { hostsCustomControl, NATIVE_GRID_CLASS_ID } = require('#model-apps/engine/features/dashboards/tiles.js');
 
 const CUSTOM = '{F9A8A302-114E-466A-B582-6771B2AE0D92}';
 
@@ -46,7 +47,7 @@ test('the native class is the bare upper-case GUID the comparison makes of every
 });
 
 test('the download and verify use this classification, and neither defines one of its own', () => {
-  const plugin = path.resolve(__dirname, '..', '..');
+  const plugin = path.resolve(PLUGIN_ROOT);
   // The download's dashboard read lives in engine/read/dashboards.js (the read the download script hands its run to), so the
   // classification is asked there; the verify asks it in its pass under engine/verify/ (host/verify-spec.js only binds it), read whole.
   for (const file of [path.join('engine', 'read', 'dashboards.js'), path.join('engine', 'verify')]) {

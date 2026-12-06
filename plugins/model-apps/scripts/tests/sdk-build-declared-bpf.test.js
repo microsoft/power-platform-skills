@@ -15,29 +15,29 @@ const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild, personaRoleSpecFor } = require('../host/sdk-build.js');
-const { validateAppSpec, BPF_ROLE_ACCESS } = require('../host/app-spec.js');
-const { JOB_NAME } = require('../../engine/features/app/persona-restore.js');
+const { runSdkBuild, personaRoleSpecFor } = require('#model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec, BPF_ROLE_ACCESS } = require('#model-apps/scripts/host/app-spec.js');
+const { JOB_NAME } = require('#model-apps/engine/features/app/persona-restore.js');
 const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');
-const { openManagedBindings, attemptProvenUnsent } = require('../host/managed-bindings.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
-const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { RETRY } = require('../host/retry-policy.js');
+const { openManagedBindings, attemptProvenUnsent } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('#model-apps/scripts/host/deferred-workflow-gate.js');
+const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readVerifyManifest } = require('../host/declared-form-io.js');
-const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { readerFor, isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readVerifyManifest } = require('#model-apps/scripts/host/declared-form-io.js');
+const { storeFileName } = require('#model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 
 const SOLUTION = 'BP';
 const APP = 'new_bpapp';
@@ -237,7 +237,7 @@ test('a declared flow whose activation answer was lost: once the maker activates
 // #796: the flow's identity read on a table this invocation created can meet the table's metadata-cache lag (HTTP 400 0x80041102 "…was not found in the MetadataCache…"). The build's stop is then one its bounded
 // retry may ride out (build-model-app.js isTransientHalt); with the table not created by this invocation the same answer stays final. Nothing is sent either way, and the next build creates the flow once.
 test('a declared flow whose identity read meets the lag of a table this invocation created stops as a retry may ride out, and the next attempt creates it once (#796)', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const lag = { statusCode: 400, body: { error: { code: '0x80041102', message: "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1" } } };
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withBpf(true, async () => {
@@ -262,7 +262,7 @@ test('a declared flow whose identity read meets the lag of a table this invocati
 // a lag on the flow's identity read is read again in place within the build's one retry allowance, and once that is spent the build stops
 // with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)), not only in its cause chain.
 test('a declared flow\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../host/output-redaction.js');
+  const { redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withBpf(true, async () => {
@@ -375,7 +375,7 @@ test('a stored flow change still waiting to be proved after its declaration left
 
 test('a settled flow whose stored backing table the settlement does not answer has it read by id, and one that cannot be read stops the run unmapped', async () => {
   await withBpf(true, async () => {
-    const settlement = require('../host/bpf-settlement.js');
+    const settlement = require('#model-apps/scripts/host/bpf-settlement.js');
     const real = settlement.settleDeclaredBpf;
     settlement.settleDeclaredBpf = async (args) => ({ ...(await real(args)), uniqueName: null });
     try {
@@ -1136,7 +1136,7 @@ for (const [what, plant, refusal] of [
 
 
 test('the fragments file is made by an exclusive create under a new name: a name that is taken, even at the last moment, is left as it is and another is used', () => {
-  const { settleFragments } = require('../host/managed-fragments.js');
+  const { settleFragments } = require('#model-apps/scripts/host/managed-fragments.js');
   const ITEMS = [{ family: 'bpf', key: GROUP }];
   const at = new Date('2026-11-03T17:14:12.667Z');
   const nameOf = (suffix) => `managed-fragments-20261103T171412Z-${suffix}.json`;
@@ -1268,7 +1268,7 @@ test('the fragments file is made by an exclusive create under a new name: a name
 });
 
 test('the fragments file is written in the folder that was checked: a parent junction retargeted after the check, to a folder whose .maker-workspace is a junction elsewhere, does not move the write there', () => {
-  const { settleFragments } = require('../host/managed-fragments.js');
+  const { settleFragments } = require('#model-apps/scripts/host/managed-fragments.js');
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   const name = 'managed-fragments-20261103T182124Z-aaaaaa.json';
   const checked = makeTempDir('declared-bpf-');

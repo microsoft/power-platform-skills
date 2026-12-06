@@ -7,15 +7,16 @@
 // never probe; the orchestrator re-probes before an add/replace and halts rather than clearing; the page builder emits a button-only call;
 // download and rebuild relay the not-checked words. The reference quotes the fixed sentences the code prints, so a change on either side fails
 // here.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { AUTHORING_CODES } = require('../../engine/contract/dataverse-operations.js');
-const { dataverseOperationsDisabledMessage } = require('../host/feature-flags.js');
-const { USAGE, CATALOGUE_UNAVAILABLE } = require('../list-dataverse-operations.js');
+const { AUTHORING_CODES } = require('#model-apps/engine/contract/dataverse-operations.js');
+const { dataverseOperationsDisabledMessage } = require('#model-apps/scripts/host/feature-flags.js');
+const { USAGE, CATALOGUE_UNAVAILABLE } = require('#model-apps/scripts/list-dataverse-operations.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8').replace(/\r\n/g, '\n');
 // Markdown wraps prose at any space; a sentence is looked for with its line breaks and quote markers folded away.
 const squash = (text) => text.replace(/\n>\s?/g, '\n').replace(/\s+/g, ' ');

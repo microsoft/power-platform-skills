@@ -5,10 +5,11 @@
 // command sent to RECOVERY_PIN_REQUESTS as JSON lines [method, path, status, body sha-256 or null].
 //   RECOVERY_PIN_ORG = the file of the org's snapshot: { solutionId, sets: [[set, [[id, row], ...]], ...] }
 // It loads before helpers/fs-effects-preload.js, so the write of its own record is not a write of the command's.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const http = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 
 const writeRecord = fs.writeFileSync;

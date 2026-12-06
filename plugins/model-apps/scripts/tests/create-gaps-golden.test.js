@@ -6,6 +6,7 @@
 // its answer begun), and a push read with `ownCreate: false` or reported as unpublished. The inputs and the answers are made by
 // helpers/create-gap-answers.js, which recorded this file over that commit's modules. A changed answer here can make a build send a
 // create twice or under another id, so the record is never regenerated to make this pass: a difference is a behaviour change to explain.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -13,7 +14,7 @@ const GOLDEN = require('./fixtures/create-gaps-golden.json');
 const { answersUnder } = require('./helpers/create-gap-answers.js');
 
 test('the create decisions the first goldens left out are answered by today\'s modules exactly as recorded before the fold', async () => {
-  const answers = await answersUnder(path.join(__dirname, '..', '..'));
+  const answers = await answersUnder(path.join(PLUGIN_ROOT));
   for (const key of Object.keys(GOLDEN)) assert.deepStrictEqual(answers[key], GOLDEN[key], key);
   assert.deepStrictEqual(Object.keys(answers), Object.keys(GOLDEN));
   // Control: the record holds the decisions it names, not an empty shape.

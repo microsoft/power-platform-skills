@@ -11,12 +11,13 @@
 //
 // plan-app-promotion.js has no normal run here: its only success is a READY plan, which needs the SDK's whole readiness protocol
 // answered for two environments, and no fake answers it. Its runs that send requests and then fail are pinned (reads-pin-cases.js).
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { write, copy, contract } = require('./cli-case-kit.js');
 const { ENV, dv, ok } = require('./cli-cases-env-reads.js');
 const { APP_ID } = require('./fake-genpage-server.js');
 
-const SPEC = path.resolve(__dirname, '..', '..', '..', 'samples', 'app-spec.support-desk.json');
+const SPEC = path.resolve(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
 const APP = '11111111-1111-4111-8111-111111111111';
 const APP_UNIQUE = '55555555-5555-4555-8555-555555555555';
 const SITEMAP = '44444444-4444-4444-8444-444444444444';

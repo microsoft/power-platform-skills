@@ -10,14 +10,14 @@
 // and the safe file writer. Nothing here names the code that keeps a token out of them, so the same scenarios run against a tree that has none.
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
-const { emitResult, getAuthToken } = require('../../host/dataverse-auth.js');
-const { requireSuccessfulPush } = require('../../host/entity-provision.js');
-const { openJournal } = require('../../host/build-journal.js');
-const { writeFileAtomic } = require('../../host/apply-snapshot-store.js');
-const { writeFileSafe } = require('../../host/safe-fs.js');
-const ai = require('../../../engine/features/forms/artifact-intent.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { emitResult, getAuthToken } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { requireSuccessfulPush } = require('#model-apps/scripts/host/entity-provision.js');
+const { openJournal } = require('#model-apps/scripts/host/build-journal.js');
+const { writeFileAtomic } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { writeFileSafe } = require('#model-apps/scripts/host/safe-fs.js');
+const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
 const { refusedEdit } = require('./bpf-batch-service.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./form-store-harness.js');
 const { INSTANCE } = require('./fake-genpage-server.js');

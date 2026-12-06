@@ -17,7 +17,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnResultTree } = require('../../host/process-runner.js');
+const { spawnResultTree } = require('#model-apps/scripts/host/process-runner.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 // Three times the slowest passing nested run measured: 45 s, one 270-file launcher run (run-tests-arguments.test.js) on Node 22 on a loaded 32-core machine; on the

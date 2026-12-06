@@ -14,6 +14,7 @@
 //   child and a test file of its own: configuration-recover-bare-v8-sample, -redaction and -switches. In one child, the dispatcher's
 //   pins took more than the 60 s the child gives a file on a slow Windows runner and were cut off. This file holds the planted
 //   failure and the guard that the split lost no pin file, test or case table.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,9 +24,9 @@ const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { runSwapped } = require('./helpers/bare-engine-swap.js');
 const { faultedState, copyApp } = require('./helpers/configuration-recovery-pins.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { CODES } = require('../../engine/errors.js');
+const { CODES } = require('#model-apps/engine/errors.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const { MODULES, splitGuard } = require('./helpers/configuration-recover-cases.js');
 
 const MOVED = MODULES;
@@ -36,15 +37,15 @@ const shapes = (exports) => Object.keys(exports).sort().map((k) => [k, typeof ex
 
 test('the recovery rules, their ports and the operation load in a bare V8 context and export what they export on Node', () => {
   const { exports } = loadBare(Object.fromEntries(MOVED.map((rel) => [rel, rel])));
-  for (const rel of MOVED) assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(ROOT, 'engine', rel)))), rel);
+  for (const rel of MOVED) assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(PLUGIN_ROOT, 'engine', rel)))), rel);
 });
 
 // The operation `op` (as loaded on Node, or in the bare context) over a copy of the faulted app folder and a fresh memory org: every
 // environment call by member and argument count, the requests the org saw, the warnings and the answers, paths and tokens normalised.
 async function drive(op, state, name) {
-  require('../configuration-recovery.js');
-  const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
-  const sdkHttp = require('../host/sdk-http-client.js');
+  require('#model-apps/scripts/configuration-recovery.js');
+  const { registeredRecoveryHost } = require('#model-apps/scripts/host/configuration-recovery-node.js');
+  const sdkHttp = require('#model-apps/scripts/host/sdk-http-client.js');
   const snapshot = JSON.parse(fs.readFileSync(state.orgFile, 'utf8'));
   const org = createConfigOrg({
     tables: [{ logicalName: 'contact', attributes: ['emailaddress1', 'lastname'] }],
@@ -92,7 +93,7 @@ test('the operation in a bare V8 context calls the same ports, sends the same re
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'recover-bare-'));
   try {
     const state = await faultedState(tmp, 'lost', 3);
-    const onNode = await drive(require('../../engine/operations/configuration-recover.js'), state, 'app-node');
+    const onNode = await drive(require('#model-apps/engine/operations/configuration-recover.js'), state, 'app-node');
     const { exports } = loadBare({ op: 'operations/configuration-recover.js' });
     const bare = await drive(exports.op, state, 'app-bare');
     assert.equal(bare, onNode);
@@ -103,7 +104,7 @@ test('the operation in a bare V8 context calls the same ports, sends the same re
 
     // A `process` read planted in the rule makes the bare run throw where the Node run answered.
     const planted = loadBare({ op: 'operations/configuration-recover.js' }, {
-      transform: (abs, source) => (abs === path.join(ROOT, 'engine', RULE) ? source.replace(RUN_ANCHOR, `${RUN_ANCHOR} void process.pid;`) : source),
+      transform: (abs, source) => (abs === path.join(PLUGIN_ROOT, 'engine', RULE) ? source.replace(RUN_ANCHOR, `${RUN_ANCHOR} void process.pid;`) : source),
     });
     await assert.rejects(drive(planted.exports.op, state, 'app-planted'), /process is not defined/);
   } finally {

@@ -3,7 +3,7 @@
 // letter the bundler chose — ConnectionError was 'x' in one build and 'D' in the next — and changes with every SDK bump. A test
 // that pins how an error is typed names an SDK error by the export it is exactly an instance of (ConnectionError, SdkError, …):
 // the name callers test it by, which a bump does not move.
-const bundle = require('../../host/sdk-bundle.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
 
 const SDK_ERRORS = Object.entries(bundle).filter(([, value]) => typeof value === 'function' && value.prototype instanceof Error);
 

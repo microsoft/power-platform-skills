@@ -22,23 +22,24 @@
 // The one carve-out is the button's caption (`buttonlabeltext`), which the design shows to a maker: in the listing's `commands[].caption`
 // and in the approval display (console only, never journaled). A planted caption may appear there, as exactly what was read, and nowhere else.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
-const realHttp = require('../host/sdk-http-client.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realHttp = require('#model-apps/scripts/host/sdk-http-client.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, SELECT_ALL } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
-const { verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
+const { verifyCommandStates } = require('#model-apps/engine/features/commands/command-state-read.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const MARKER = 'planted-service-message W/"498763"';
 const TAINT = /planted-service-message|498763/;
-const LISTING = path.resolve(__dirname, '..', 'list-command-states.js');
+const LISTING = path.resolve(PLUGIN_ROOT, 'scripts', 'list-command-states.js');
 const apiOf = (req) => /^(.*\/api\/data\/v9\.\d+)/.exec(req.url)[1];
 const isGet = (req) => req.method === 'GET';
 

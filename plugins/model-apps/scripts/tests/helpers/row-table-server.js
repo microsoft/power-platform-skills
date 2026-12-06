@@ -13,10 +13,11 @@
 // The $filter support is deliberately small: `col eq 'text'|number|true|false` clauses joined by
 // ` and `. A clause it cannot read is ignored (the row is kept), which can only make a test's
 // collection LARGER than the platform's — never hide a row the code under test must cope with.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 
-const BUNDLE = path.resolve(__dirname, '..', '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ENTITY_METADATA_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 // The bundle resolves a row table's entity set by reading EntityDefinitions(LogicalName=...).EntitySetName.

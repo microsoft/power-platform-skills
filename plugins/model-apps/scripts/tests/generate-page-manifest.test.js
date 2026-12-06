@@ -1,4 +1,5 @@
 'use strict'; // @test area=genpage layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,14 +7,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const script = path.join(__dirname, '..', 'generate-page-manifest.js');
+const script = path.join(PLUGIN_ROOT, 'scripts', 'generate-page-manifest.js');
 
 const {
   parseArgs,
   buildPackageJson,
   buildAmbientDeclarations,
   writeIfAllowed,
-} = require('../generate-page-manifest.js');
+} = require('#model-apps/scripts/generate-page-manifest.js');
 
 function mkdirTemp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'genpage-manifest-test-'));

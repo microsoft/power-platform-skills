@@ -7,16 +7,17 @@
 //   GET RetrieveAvailableLanguages()            -> { LocaleIds: [<LCID>, ...] }                       a different key
 // A stub cannot tell the plugin that a re-vendored bundle stopped answering `ENVIRONMENT_LANGUAGES_UNREADABLE` for a
 // shape it cannot read, started to default to English, wrote to the workspace, or moved a read: this can.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const auth = require('../host/dataverse-auth.js');
-const { readLanguages } = require('../list-languages.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const { readLanguages } = require('#model-apps/scripts/list-languages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

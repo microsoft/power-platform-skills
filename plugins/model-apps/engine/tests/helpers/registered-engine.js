@@ -10,13 +10,14 @@
 //   registeredEngine({ plant: { 'operations/x.js': '…', 'operations/catalog/x.json': '…' } })   // files added before generating
 //
 // A `plant` always takes a copy, so a deliberate violation never touches the tree.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('../../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const catalog = require('../../../scripts/tests/helpers/operations-catalog.js');
 const { makeTempDir } = require('../../../scripts/tests/helpers/temp-dirs.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
-const ENGINE = path.join(PLUGIN_ROOT, 'engine');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
+const ENGINE = path.join(MODEL_APPS_PLUGIN_ROOT, 'engine');
 
 function registeredEngine({ plant = null } = {}) {
   if (!plant && catalog.stale(PLUGIN_ROOT).length === 0) return { engineDir: ENGINE, engine: require(path.join(ENGINE, 'index.js')) };

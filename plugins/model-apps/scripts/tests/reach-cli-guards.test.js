@@ -4,6 +4,7 @@
 // machine. Two routes can be open at once (a run left pending with `until`, and another beside it), and beside an engine answer
 // (helpers/engine-answer.js), and they may be closed in either order: each must put back only its own doubles, never drop one that is
 // still open, and leave none behind once every one has closed.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const https = require('node:https');
@@ -11,7 +12,7 @@ const path = require('node:path');
 const { engineRouteOver, TOKEN } = require('./helpers/reach-cli.js');
 const { engineAnswer } = require('./helpers/engine-answer.js');
 
-const realAuth = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+const realAuth = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
 const request = async () => ({ statusCode: 404, body: '' });
 const connect = () => https.globalAgent.createConnection({ host: 'contoso.example', port: 443 });
 const originals = () => ({ connection: https.globalAgent.createConnection, getAuthToken: realAuth.getAuthToken, getPowerAppsTokenAsync: realAuth.getPowerAppsTokenAsync });

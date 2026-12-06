@@ -7,6 +7,7 @@
 // fixtures/command-state-run.json, which was captured from scripts/host/command-state-run.js over scripts/lib/command-state-transport.js
 // before either moved (the helper's 'lib' mode: neither module was handed a port). The transport's library binding is gone; the run's
 // stays, for the build's callers that hand it no url port.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,18 +46,18 @@ const withTable = (text) => {
 };
 
 test('engine/features/commands/command-state-run.js over a url port and the engine transport gives every case the recorded answer', async () => {
-  const run = require('../features/commands/command-state-run.js');
-  const transport = require('../features/commands/command-state-transport.js');
+  const run = require('#model-apps/engine/features/commands/command-state-run.js');
+  const transport = require('#model-apps/engine/features/commands/command-state-transport.js');
   assert.deepEqual(withTable(await runCommandStateRunCases(run, transport, 'engine', urlTableText())), recorded);
 });
 
 test('the library binds the engine run to Node\'s parser and re-exports every other value of it, in the same order', async () => {
-  const engine = require('../features/commands/command-state-run.js');
-  const lib = require('../../scripts/host/command-state-run.js');
+  const engine = require('#model-apps/engine/features/commands/command-state-run.js');
+  const lib = require('#model-apps/scripts/host/command-state-run.js');
   assert.deepEqual(Object.keys(lib), Object.keys(engine));
   for (const name of Object.keys(engine).filter((n) => n !== 'createCommandStateRun')) assert.equal(lib[name], engine[name], name);
   assert.equal(lib.createCommandStateRun.length, 1, 'its callers keep the one-argument factory');
-  assert.deepEqual(withTable(await runCommandStateRunCases(lib, require('../features/commands/command-state-transport.js'), 'lib-run', urlTableText())), recorded);
+  assert.deepEqual(withTable(await runCommandStateRunCases(lib, require('#model-apps/engine/features/commands/command-state-transport.js'), 'lib-run', urlTableText())), recorded);
 });
 
 // Node learns a CommonJS module's named exports by reading its source, not by running it, so an ES-module importer of the old path
@@ -64,13 +65,13 @@ test('the library binds the engine run to Node\'s parser and re-exports every ot
 // identifiers. The list is what the same import found in the released module before it moved.
 test('an ES-module importer of the library path finds every named export it found before the move', async () => {
   const { pathToFileURL } = require('node:url');
-  const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', 'scripts', 'host', 'command-state-run.js')).href);
+  const namespace = await import(pathToFileURL(path.join(PLUGIN_ROOT, 'scripts', 'host', 'command-state-run.js')).href);
   assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), [
     'CODES', 'DRIFT_BEFORE', 'KIND_WHOLE', 'READ_PHASES', 'REMEDY', 'ROW_MESSAGES', 'ROW_OUTCOMES', 'ROW_PHRASES', 'checkRowRecord', 'commandStateHalt',
     'commandStateMode', 'commandStateSpecHalt', 'createCommandStatePublicationObserver', 'createCommandStateRowStore', 'createCommandStateRun',
     'renderRowHistory', 'rowKind',
   ]);
-  const lib = require('../../scripts/host/command-state-run.js');
+  const lib = require('#model-apps/scripts/host/command-state-run.js');
   for (const name of Object.keys(lib)) assert.equal(namespace[name], lib[name], name);
 });
 
@@ -84,7 +85,7 @@ test('on the hosting worker\'s bare V8 the engine run gives every case the recor
 });
 
 test('a host that hands the engine run no url port is refused by name, before the options are read or the transport is asked anything', () => {
-  const { createCommandStateRun } = require('../features/commands/command-state-run.js');
+  const { createCommandStateRun } = require('#model-apps/engine/features/commands/command-state-run.js');
   const asked = [];
   const transport = new Proxy({}, { get(_, name) { asked.push(`transport.${String(name)}`); return async () => ({}); } });
   const options = new Proxy({ transport, origin: 'https://contoso.crm.dynamics.com' }, { get(target, name) { asked.push(`options.${String(name)}`); return target[name]; } });
@@ -101,8 +102,8 @@ test('a host that hands the engine run no url port is refused by name, before th
 test('a run asks the url port for its origin once, so a parser that stops answering mid-apply does not refuse the next approved row', async () => {
   const { memoryOrg, commandRow } = require('./helpers/command-state-run-cases.js');
   const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-  const { createCommandStateRun, createCommandStatePublicationObserver } = require('../features/commands/command-state-run.js');
-  const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+  const { createCommandStateRun, createCommandStatePublicationObserver } = require('#model-apps/engine/features/commands/command-state-run.js');
+  const { createCommandStateTransport } = require('#model-apps/engine/features/commands/command-state-transport.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const [T1, MD1, R1, R2] = ['new_ticket', '44444444-4444-4444-8444-444444444444', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'];
   const spec = {
@@ -131,8 +132,8 @@ test('a run asks the url port for its origin once, so a parser that stops answer
 test('a run whose origin the url port cannot read is refused by name before any request', async () => {
   const { memoryOrg, commandRow } = require('./helpers/command-state-run-cases.js');
   const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-  const { createCommandStateRun, CODES } = require('../features/commands/command-state-run.js');
-  const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+  const { createCommandStateRun, CODES } = require('#model-apps/engine/features/commands/command-state-run.js');
+  const { createCommandStateTransport } = require('#model-apps/engine/features/commands/command-state-transport.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const R1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const spec = {

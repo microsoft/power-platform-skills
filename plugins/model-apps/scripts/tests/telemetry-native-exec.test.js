@@ -4,13 +4,14 @@
 // for a bare command name in the working directory before PATH, so a `pac.exe` in a project would
 // otherwise run instead of the real one. (This file tests the model-apps copy, which
 // telemetry-lib-copy.test.js keeps identical to shared/telemetry/lib.)
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const LIB = path.join(__dirname, '..', 'lib', 'telemetry', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'lib');
 const { resolveNative, runNative } = require(path.join(LIB, 'native-exec.js'));
 
 test('resolveNative looks only in absolute PATH entries, never the working directory', () => {

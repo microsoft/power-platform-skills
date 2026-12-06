@@ -17,12 +17,12 @@
 // Workspace storage is engine/transport/memory-storage-port.js, already bare-loadable. There is no scope port: a run's scope rides
 // its requests (engine/context/request-scope.js), see engine/tests/hosted-run-scope.test.js.
 
-const { uuidV4FromBytes } = require('../../ports/entropy.js');
-const { PINNED_COMPILER } = require('../../ports/compiler.js');
-const { readableBytes } = require('../../ports/shape.js');
+const { uuidV4FromBytes } = require('#model-apps/engine/ports/entropy.js');
+const { PINNED_COMPILER } = require('#model-apps/engine/ports/compiler.js');
+const { readableBytes } = require('#model-apps/engine/ports/shape.js');
 const {
   LEASE_FAMILIES, LEASE_TABLE, lockNames, leaseNameProblem, recordRule, takeLeaseOptions, exclusiveCreateProblem,
-} = require('../../ports/records.js');
+} = require('#model-apps/engine/ports/records.js');
 
 // ---- clock ---------------------------------------------------------------------------------------------------------------
 // A microtask flush that needs no host timer: enough turns of the job queue for a chain of awaits to settle. A Node-realm

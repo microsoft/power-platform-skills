@@ -13,7 +13,7 @@ const path = require('node:path');
 // The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so it is observed here,
 // before either is loaded. The contract opens a fresh record synchronously, so an open made while it runs is its own.
 const events = [];
-const context = require('../host/workflow-effect-context.js');
+const context = require('#model-apps/scripts/host/workflow-effect-context.js');
 const ambientOpen = context.withWorkflowEffectView;
 let inContract = 0;
 const opened = [];
@@ -22,7 +22,7 @@ context.withWorkflowEffectView = (record, fn) => {
   if (!inContract) events.push(`stored ${record.effect}`);
   return ambientOpen(record, fn);
 };
-const contract = require('../host/managed-feature-contract.js');
+const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
 const freshOpen = contract.withWorkflowEffect;
 contract.withWorkflowEffect = (o, fn) => {
   events.push(`fresh${o.ops ? '-port' : ''} ${o.effect.effect}`);
@@ -33,16 +33,16 @@ contract.withWorkflowEffect = (o, fn) => {
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { openManagedBindings } = require('../host/managed-bindings.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
-const { BuildHalt } = require('../host/entity-provision.js');
-const { RETRY } = require('../host/retry-policy.js');
-const { settleDeclaredRule } = require('../host/rule-settlement.js');
-const { settleDeclaredBpf } = require('../host/bpf-settlement.js');
-const { createWorkflowDriver } = require('../host/workflow-drive.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
+const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { settleDeclaredRule } = require('#model-apps/scripts/host/rule-settlement.js');
+const { settleDeclaredBpf } = require('#model-apps/scripts/host/bpf-settlement.js');
+const { createWorkflowDriver } = require('#model-apps/scripts/host/workflow-drive.js');
 
 const RULE = {
   name: 'Hide fax', entity: 'account', reconcile: 'declared',

@@ -3,6 +3,7 @@
 // answer (the build's dry-run payload, the linter's report), and a batch runs several operations in ONE process: the seam a
 // sign-in cache would sit behind (each CLI process signs in again today). No environment is contacted: the plan is offline.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const SCRIPTS = path.resolve(__dirname, '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const SAMPLE = path.resolve(SCRIPTS, '..', 'samples', 'app-spec.project-tracker.json');
 const ENV_URL = 'https://contoso.crm.dynamics.com';
 
@@ -81,7 +82,7 @@ test('--describe prints the catalogue the local profile allows', (t) => {
   assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add', 'data.fix', 'solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'solution.addPage', 'dataverse.request', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover']);
   for (const id of ['app.read', 'app.teardown.plan']) assert.strictEqual(description.operations.find((o) => o.id === id).native, true, id);
   // The dispatcher names each native operation it refuses, and the host module holds the command that runs each today: the two agree.
-  assert.deepStrictEqual(Object.keys(require('../host/engine-node-host.js').NATIVE_COMMANDS), description.operations.filter((o) => o.native).map((o) => o.id));
+  assert.deepStrictEqual(Object.keys(require('#model-apps/scripts/host/engine-node-host.js').NATIVE_COMMANDS), description.operations.filter((o) => o.native).map((o) => o.id));
 });
 
 // --describe lists app.read and app.teardown.plan as native: the host's ports come with each call, and this dispatcher supplies none, so it refuses the
@@ -107,7 +108,7 @@ test('a command line the dispatcher cannot read exits 2 with the reason', (t) =>
 // An --input file and explicit flags: the flags are applied whether or not --spec is given, at both levels of a plan's input, and a
 // spec's defaults fill only what neither gives. Without this an explicitly offline plan (--no-live-plan) could run live reads.
 test('explicit flags override an --input file for app.plan and app.verify, with or without --spec', (t) => {
-  const { requestFor } = require('../modelapps.js');
+  const { requestFor } = require('#model-apps/scripts/modelapps.js');
   const dir = workdir(t);
   const old = { env: 'https://old.crm.dynamics.com', workspaceDir: path.join(dir, 'old-ws'), languageCode: 1033 };
   fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify({ ...old, spec: JSON.parse(fs.readFileSync(SAMPLE, 'utf8')), options: { ...old, livePlan: true } }));
@@ -139,8 +140,8 @@ test('explicit flags override an --input file for app.plan and app.verify, with 
 // A malformed `options` in an --input file is refused as the engine refuses it (INVALID_INPUT), before any merge: spread into the
 // flags' object, `[]` became `{}`, and an empty options object is a LIVE plan — so the build would have run for an input it never took.
 test('an --input file whose options is not an object is refused before the plan delegate is called, flags or not', async (t) => {
-  const { runLines } = require('../modelapps.js');
-  const { createNodeEngine } = require('../host/engine-node-host.js');
+  const { runLines } = require('#model-apps/scripts/modelapps.js');
+  const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
   const dir = workdir(t);
   let delegated = 0;
   const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
@@ -163,8 +164,8 @@ test('an --input file whose options is not an object is refused before the plan 
 // spec's default) and that one answer fills both levels. Before, the build got the file's workspace AND the spec folder's, and no
 // opts.env / opts.languageCode — and the command-state planner reads opts.env for the environment's origin.
 test('with --spec, a value the --input file gives only at the top reaches the build once, at both levels', async (t) => {
-  const { runLines } = require('../modelapps.js');
-  const { createNodeEngine } = require('../host/engine-node-host.js');
+  const { runLines } = require('#model-apps/scripts/modelapps.js');
+  const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
   const dir = workdir(t);
   const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
   // `seen` is what the build's phases were handed (the plan host's env and workspace, and the options they ran with); `input` is the

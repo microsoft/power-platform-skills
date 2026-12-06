@@ -15,15 +15,16 @@
 // a failure lists each reach as `<kind> <global> at <engine file>:<line>`. The negative control reads two missing globals
 // in a realm of its own and shows they are reported by name and module.
 
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHostedRealm, WORKER_GLOBALS } = require('./helpers/hosted-realm.js');
-const node = require('../index.js');
-const { OPERATIONS } = require('../operations/index.js');
+const node = require('#model-apps/engine/index.js');
+const { OPERATIONS } = require('#model-apps/engine/operations/index.js');
 
-const CATALOG = path.join(__dirname, '..', 'operations', 'catalog');
+const CATALOG = path.join(PLUGIN_ROOT, 'engine', 'operations', 'catalog');
 
 const hosted = createHostedRealm();
 

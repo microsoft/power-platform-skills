@@ -6,6 +6,7 @@
 // function called as a method, or an argument added or dropped fails. And the same run watched wider (the fixture's `extended`): the
 // dispatcher's own reads and calls — where it makes the run's token getter — and each lookup and call of an output stream's `write`, in
 // order with the rest: a line written later than the base wrote it, or a token getter made after the workspace check, fails.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,7 +25,7 @@ const movedTable = (table) => Object.fromEntries(Object.entries(table).map(([nam
 const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 const scenarios = movedTable(recorded.scenarios);
 const extended = movedTable(recorded.extended);
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 // The fixture was recorded at a commit from before app.plan ran in the engine; since then the dispatcher makes app.plan's files port
 // (host/engine-node-host.js defaultFiles over host/build-plan-ports.js) with the defaults of every run, a verify's too. That is the
 // dispatcher's plan, not verify's, and is left out of what is compared.

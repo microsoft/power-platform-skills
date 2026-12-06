@@ -10,13 +10,13 @@ const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const test = require('node:test');
 
 // The page backends below are handed a real HTTP client over a fake token, so no test asks the Azure CLI for one.
-const realCreateClient = require('../host/sdk-http-client.js').createAzHttpClient;
+const realCreateClient = require('#model-apps/scripts/host/sdk-http-client.js').createAzHttpClient;
 const FAKE_TOKEN = 'fake-page-token-0123456789abcdef';
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeOrg } = require('./helpers/route-oracle-org.js');
-const barriers = require('../host/publication-barrier.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const barriers = require('#model-apps/scripts/host/publication-barrier.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
 
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";
 
@@ -71,8 +71,8 @@ async function createPage(publicationBarrier, { through } = {}) {
 // lease here is a test-loader stand-in for the root's; the body stands in for sdk-build.js pagesPhase, which uses `opts.genpage` when it
 // is handed one. So what is proven is the hand-over: the body's page sends are the lease backend's, screened by the barrier that backend has.
 async function createPageOnEngineEntry(publicationBarrier) {
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
   return createPage(publicationBarrier, { through: async (backend) => {
     let disposed = 0;
     const leaseBackend = Object.freeze({ create: (...a) => backend.create(...a), dispose: async () => { disposed += 1; return backend.dispose(); } });
@@ -112,8 +112,8 @@ test('on the engine entry an attempt\'s page sends go through the lease\'s page 
 // and reads only through what that lease hands it. The lease's provision SDK client is a trap, so a translation export, a page
 // read or an isolated read made through anything else is seen; the reader is the command's real one (inlineVerifyReader over readerFor).
 test('on the engine entry the inline verify reads through its post lease\'s own readers and translation export, and never a reader of its own', async () => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
-  const { inlineVerifyReader } = require('../build-model-app.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
+  const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
   const { exportZip, workbookXml } = require('./helpers/translation-export.js');
   const archive = exportZip(workbookXml({ languages: [1033, 3082], captions: [{ entity: 'contoso_project', id: '{0b0c0d0e-0000-4000-8000-000000000001}', texts: { 1033: 'Details', 3082: 'Detalles' } }] }));
   const workspaceDir = makeTempDir('engine-verify-');
@@ -276,7 +276,7 @@ test('on the engine route the page placement\'s app write is checked by checkApp
       argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive'],
       request,
       auth: { preflightAuth: async () => ({ ok: true }) },
-      requires: { './host/entity-provision.js': { ...require('../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
+      requires: { './host/entity-provision.js': { ...require('#model-apps/scripts/host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
     });
   } finally {
     process.chdir(cwd);

@@ -3,13 +3,14 @@
 // one HTTP client through it, from the client factory and transport the entry itself required. The module requires nothing, so a
 // factory or transport stubbed at the entry (standalone-command-setup.test.js) is the one used, and the entries name no old route.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const { scanSource } = require('./helpers/architecture.js');
 
-const SCRIPTS = path.join(__dirname, '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const ENTRIES = ['verify-model-app.js', 'create-connection-reference.js'];
 // verify-model-app.js requires the read session and hands it, with the factory and transport it required, to the Node verify
 // environment (host/verify-node.js), which is where the one client is made.
@@ -19,7 +20,7 @@ test('the standalone read session requires nothing and builds with the factory, 
   const src = fs.readFileSync(path.join(SCRIPTS, 'host', 'standalone-read.js'), 'utf8');
   assert.deepEqual(scanSource(src).requires, []);
   assert.ok(!/\brequire\b/.test(src.replace(/\/\/.*$/gm, '')), 'no require of any kind outside comments');
-  const { standaloneClient } = require('../host/standalone-read.js');
+  const { standaloneClient } = require('#model-apps/scripts/host/standalone-read.js');
   const made = [];
   const createAzHttpClient = (env, options) => { made.push({ env, options }); return { client: made.length }; };
   const nodeTransport = (env) => ({ transport: env.name });

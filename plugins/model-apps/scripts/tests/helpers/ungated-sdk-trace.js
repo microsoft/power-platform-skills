@@ -13,6 +13,7 @@
 // test can compare the live module with it; it answers null when the commit is not in this clone (a shallow CI checkout). The
 // committed fixture (fixtures/ungated-sdk-trace.json, written by record-ungated-sdk-trace.js from that same commit) is the
 // comparison that runs everywhere.
+const { REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -113,7 +114,7 @@ async function ungatedTraces(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir })
  * The compat module at BASE_COMMIT, written into `dir` with the two modules it requires (its only requires, all beside it, so the
  * files run as they were) and loaded from there; null when git cannot show the commit here.
  */
-function loadBaseCompat(dir, { repoRoot = path.join(__dirname, '..', '..', '..', '..') } = {}) {
+function loadBaseCompat(dir, { repoRoot = path.join(REPO_ROOT, 'plugins') } = {}) {
   const out = path.join(dir, 'base-compat');
   fs.mkdirSync(out, { recursive: true });
   try {

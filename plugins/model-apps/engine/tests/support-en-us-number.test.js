@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { seeded, int, bareSupport } = require('./helpers/support-corpus.js');
-const { enUsNumber } = require('../support/en-us-number.js');
+const { enUsNumber } = require('#model-apps/engine/support/en-us-number.js');
 
 const MAX = '179,769,313,486,231,570' + ',000'.repeat(97);
 const RECORDED = [

@@ -18,19 +18,19 @@
 
 const { createMemoryStatePorts } = require('./memory-state-ports.js');
 const { createMemoryLeases } = require('../../../engine/tests/helpers/memory-leases.js');
-const { memoryReport } = require('../../../engine/support/keep-primary.js');
-const { sha256Hex } = require('../../../engine/support/sha256.js');
-const { createPageOwnershipRecords } = require('../../../engine/state/page-ownership-records.js');
-const { createPagePublishRecords } = require('../../../engine/state/page-publish-records.js');
-const { createWebResourceRecords } = require('../../../engine/state/web-resource-records.js');
-const { createDashboardCreationRecords } = require('../../../engine/state/dashboard-creation-records.js');
-const { createDefaultViewHolds } = require('../../../engine/features/views/default-view-holds.js');
+const { memoryReport } = require('#model-apps/engine/support/keep-primary.js');
+const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { createPageOwnershipRecords } = require('#model-apps/engine/state/page-ownership-records.js');
+const { createPagePublishRecords } = require('#model-apps/engine/state/page-publish-records.js');
+const { createWebResourceRecords } = require('#model-apps/engine/state/web-resource-records.js');
+const { createDashboardCreationRecords } = require('#model-apps/engine/state/dashboard-creation-records.js');
+const { createDefaultViewHolds } = require('#model-apps/engine/features/views/default-view-holds.js');
 const { createHostedClock } = require('../../../engine/tests/helpers/hosted-ports.js');
 const { createMemoryPageViews } = require('./memory-page-views.js');
 const { createMemoryScratch } = require('./memory-transport-ports.js');
 const { createMemoryWriterHostStores } = require('./memory-writer-host-stores.js');
-const { createRunSettlements } = require('../../../engine/build/run-settlements.js');
-const { redactOutput } = require('../../host/output-redaction.js');
+const { createRunSettlements } = require('#model-apps/engine/build/run-settlements.js');
+const { redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
 
 // The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
 // sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a

@@ -1,16 +1,17 @@
 'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/list-command-states.js end to end: the command line, then the listing through the real SDK bundle (its API root) and the plugin's
 // real raw client over a fake Dataverse (helpers/command-state-org.js) — so the requests counted are the ones that would reach the wire.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
-const realHttp = require('../host/sdk-http-client.js');
-const { listCommandStates } = require('../list-command-states.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realHttp = require('#model-apps/scripts/host/sdk-http-client.js');
+const { listCommandStates } = require('#model-apps/scripts/list-command-states.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID } = require('./helpers/command-state-org.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'list-command-states.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-command-states.js');
 const API = `${ORIGIN}/api/data/v9.0`;
 const TICKET = 'aaaaaaaa-0000-4000-8000-000000000001';
 const ORDER = 'aaaaaaaa-0000-4000-8000-000000000002';

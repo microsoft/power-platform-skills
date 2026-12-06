@@ -7,11 +7,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../host/default-view-holds.js');
-const { runTeardown } = require('../host/sdk-teardown.js');
-const { markGuardedDeletes } = require('../../engine/transport/push-result.js');
+const { enrichTableDefaultViews } = require('#model-apps/engine/features/views/default-view-enrich-step.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('#model-apps/scripts/host/default-view-holds.js');
+const { runTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { markGuardedDeletes } = require('#model-apps/engine/transport/push-result.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const VIEW = '00000000-0000-4000-8000-0000000000a1';
@@ -97,7 +97,7 @@ test('a workspace with no hold file holds nothing for any environment; once one 
 });
 
 test('a table whose held views were all released by hand (an empty list) neither stops the teardown nor warns', (t) => {
-  const { stopHeldTeardown } = require('../host/default-view-holds.js');
+  const { stopHeldTeardown } = require('#model-apps/scripts/host/default-view-holds.js');
   const workspaceDir = workspace(t);
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_child', [VIEW]);
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_other', []);

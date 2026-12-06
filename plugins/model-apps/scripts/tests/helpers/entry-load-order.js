@@ -7,11 +7,12 @@
 // Each module is named by its path from the plugin root, with `/`; a writer part is named `writer/<file>` wherever it is loaded from
 // (lib/build-writer before it moved to the engine, engine/build/writer after; the retained Node parts now in host/build-writer), so a part's move does not by itself read as a change of
 // order — where it is loaded, relative to the rest, still does.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const COMMAND = path.join(PLUGIN, 'scripts', 'build-model-app.js');
 const CHILD = path.join(__dirname, 'ordinary-view-process.js');
 const PRELOAD = path.join(__dirname, 'loaded-modules-preload.js').split(path.sep).join('/');

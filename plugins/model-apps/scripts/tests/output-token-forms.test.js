@@ -5,12 +5,13 @@
 // notes it and guards both streams) and at the functions — and so is what must not move: a text or bytes that hold no token are the very ones given, a framed message keeps its length, ordinary base64, URLs and HTML stay
 // as they are, JSON stays JSON, a piece shorter than the floor is left as it was written (the residual, pinned here), and every new path costs time that grows with the text. tests/output-redaction.test.js holds the
 // reader itself; tests/output-token-boundary.test.js what the plugin's own scripts write.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const redaction = require('../host/output-redaction.js');
+const redaction = require('#model-apps/scripts/host/output-redaction.js');
 const { redactTokens, guardStream } = redaction;
 const { PARTS, TOKEN } = require('./helpers/synthetic-token.js');
 
@@ -19,7 +20,7 @@ const FLOOR = 24;
 const OTHER = ['otherHeaderPartNotARealCredentialAAA', 'otherPayloadPartNotARealCredentialBBB', 'otherSignaturePartNotARealCredentialC'].join('.');
 // An opaque token in standard base64 with the characters a URL and HTML spell differently from the token.
 const SPECIAL = 'opaque+Token/With=Signs&And<Marks>"Quoted"-0123456789';
-const SCRIPTS = path.resolve(__dirname, '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 
 // Every run of FLOOR characters of a secret: what must not be left of it (a shorter piece is below the floor a piece is taken out at — the residual these tests pin where it is meant to stay).
 const windowsOf = (secret) => Array.from({ length: Math.max(0, secret.length - FLOOR + 1) }, (_, i) => secret.slice(i, i + FLOOR));
@@ -311,7 +312,7 @@ test('what the base64 of a part does NOT reach: a part shorter than 24 character
   assert.ok(spellingsOf(eighteen).includes(first));
   assert.equal(redactTokens(`x ${first} y`, [eighteen]), `x ${MARK} y`);
   // The client's scrubber reads the token and its parts, as it did: the base64 of a part stays in what it scrubs.
-  const { scrub } = require('../host/sdk-http-client.js');
+  const { scrub } = require('#model-apps/scripts/host/sdk-http-client.js');
   const partBase64 = base64Of(PARTS[1], 'base64')[0];
   assert.ok(scrub(`refused: ${partBase64}`, TOKEN).includes(partBase64), 'the client scrubs with needlesOf, which is what it was');
   assert.deepEqual(needlesOf(RESIDUE_TOKEN), [RESIDUE_TOKEN, RESIDUE_PARTS[2], RESIDUE_PARTS[1], RESIDUE_PARTS[0]]);

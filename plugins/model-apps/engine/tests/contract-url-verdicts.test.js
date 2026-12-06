@@ -9,13 +9,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const FACTS = require('../support/url-facts.corpus.json');
+const FACTS = require('#model-apps/engine/support/url-facts.corpus.json');
 const VERDICTS = require('./fixtures/url-verdicts.corpus.json');
-const { isSafeHttpUrl } = require('../contract/app-spec.js');
-const { statableBinding } = require('../contract/page-bindings.js');
-const { contractParse } = require('../ports/url.js');
+const { isSafeHttpUrl } = require('#model-apps/engine/contract/app-spec.js');
+const { statableBinding } = require('#model-apps/engine/contract/page-bindings.js');
+const { contractParse } = require('#model-apps/engine/ports/url.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { aceLabelsDecode } = require('../contract/punycode-label.js');
+const { aceLabelsDecode } = require('#model-apps/engine/contract/punycode-label.js');
 
 function judge(input, answer) {
   const parse = contractParse({ parse: () => answer });

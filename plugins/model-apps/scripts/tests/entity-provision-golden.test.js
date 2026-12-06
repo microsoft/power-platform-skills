@@ -39,7 +39,7 @@ const ENGINE = '../../engine/features/tables/entity-provision.js';
 const golden = () => JSON.parse(readGolden());
 
 test('table provisioning sends, says and answers what the golden holds (Node, library module)', async () => {
-  const ep = require('../host/entity-provision.js');
+  const ep = require('#model-apps/scripts/host/entity-provision.js');
   const { vectors, direct } = await capturingStderr((seams) => entityProvisionVectors(ep, { seams }));
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
   assert.equal(text(vectors), readGolden());
@@ -47,7 +47,7 @@ test('table provisioning sends, says and answers what the golden holds (Node, li
 });
 
 test('the library module binds what a caller does not hand: the process\'s stderr, and Node\'s clock, timer and jitter', async () => {
-  const lib = require('../host/entity-provision.js');
+  const lib = require('#model-apps/scripts/host/entity-provision.js');
   const { vectors, direct } = await capturingStderr((seams) => entityProvisionVectors(lib, { seams }), { omit: ['writeStderr'] });
   assert.equal(text(vectors), readGolden());
   assert.equal(direct, 1, 'the warning of the keyless sample rows went to the process\'s stderr');
@@ -81,7 +81,7 @@ test('an options bag is read once and never written to: frozen, sealed, with no 
     assert.deepEqual(JSON.parse(JSON.stringify(answers)), expected, `${where}: the answers`);
     for (const [call, keys] of Object.entries(reads)) for (const [key, n] of Object.entries(keys)) assert.ok(n <= 1, `${where}: ${call} read ${key} ${n} times`);
   };
-  judge(await optionBagVectors(require('../host/entity-provision.js')), 'library module');
+  judge(await optionBagVectors(require('#model-apps/scripts/host/entity-provision.js')), 'library module');
   judge(await optionBagVectors(require(ENGINE)), 'engine');
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
@@ -140,7 +140,7 @@ test('the engine refuses a missing port by name, before anything is read or sent
 // The library module keeps what the module did before the split for every caller of it: a wrong call fails with the same TypeError,
 // what the caller's object inherits is read, and a run settles after as many microtasks. Recorded from the module before it was split.
 test('the library module answers a wrong call, an inherited argument and the microtasks as before the split', async () => {
-  const ep = require('../host/entity-provision.js');
+  const ep = require('#model-apps/scripts/host/entity-provision.js');
   const settle = async (promise) => {
     let ticks = 0;
     let out;

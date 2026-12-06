@@ -1,4 +1,5 @@
 'use strict'; // @test area=cli layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -6,10 +7,10 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const scriptPath = path.join(__dirname, '..', 'list-custom-apis.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'list-custom-apis.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 // The query is built by the engine's read module the script runs (customApi.list).
-const querySrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'read', 'custom-apis.js'), 'utf8');
+const querySrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'read', 'custom-apis.js'), 'utf8');
 
 // --- Source-shape guards (cheap contract checks) ---------------------------
 
@@ -377,7 +378,7 @@ test('selected API privacy metadata must be readable rather than silently treate
 });
 
 test('Custom API guidance separates structural lookup authoring from the ten declared wire kinds', () => {
-  const plugin = path.join(__dirname, '..', '..');
+  const plugin = path.join(PLUGIN_ROOT);
   const builder = fs.readFileSync(path.join(plugin, 'agents', 'genpage-customapi-builder.md'), 'utf8');
   const reference = fs.readFileSync(path.join(plugin, 'references', 'custom-api.md'), 'utf8');
   assert.match(builder, /lookupParameters/);
@@ -392,7 +393,7 @@ test('Custom API guidance separates structural lookup authoring from the ten dec
 });
 
 test('automatic Function invocation requires known read semantics rather than GET alone', () => {
-  const plugin = path.join(__dirname, '..', '..');
+  const plugin = path.join(PLUGIN_ROOT);
   for (const relative of [
     ['agents', 'genpage-customapi-builder.md'],
     ['references', 'custom-api.md'],

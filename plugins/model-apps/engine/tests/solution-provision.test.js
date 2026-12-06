@@ -10,6 +10,7 @@
 //   - each run sends its own publisher column list: a port that edits what it is handed cannot change the next run's request.
 // What the command line sends over HTTP is pinned by scripts/tests/write-scripts-pinned.test.js; the same requests leaving a
 // bare-V8 host are proven by engine/tests/write-ops-bare-v8.test.js.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -73,8 +74,8 @@ test('a NO_SPEC operation does not read the enabledKinds hook, which only the po
 });
 
 test('an existing operation answers the same with the new operations registered', async () => {
-  const live = require('../index.js');
-  const spec = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+  const live = require('#model-apps/engine/index.js');
+  const spec = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
   const run = (api) => api.createEngine({}, { profile: 'hosting' }).run({ op: 'spec.validate', input: { spec } });
   assert.deepEqual(await run(E), await run(live));
 });

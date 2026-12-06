@@ -10,11 +10,11 @@ const assert = require('node:assert/strict');
 const https = require('node:https');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const auth = require('../host/dataverse-auth.js');
-const outputRedaction = require('../host/output-redaction.js');
-const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
-const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
-const { writeRootOver, compatRequest } = require('../host/build-write-parts.js');
+const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const outputRedaction = require('#model-apps/scripts/host/output-redaction.js');
+const { createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const { writeRootOver, compatRequest } = require('#model-apps/scripts/host/build-write-parts.js');
 const { linesOf, ORACLE } = require('./helpers/route-oracle-kit.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
@@ -22,7 +22,7 @@ const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { fakeCli, alive, until, LIVE_TOKEN } = require('./helpers/secure-build-root.js');
 const { setTimeout: delay } = require('node:timers/promises');
-const { createNodeCancel } = require('../host/node/cancel.js');
+const { createNodeCancel } = require('#model-apps/scripts/host/node/cancel.js');
 
 // The Power Apps service hosts (host/power-apps-service-client.js: the two Business Application Platform hosts, and
 // `api.powerapps.com` or a name under it). Every other send of a build goes to the Dataverse org.

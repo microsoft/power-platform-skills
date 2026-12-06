@@ -7,9 +7,10 @@
 //   { "batchAnswer": { "statusCode": 403, "body": "…" } }   every `$batch` is answered that instead (the rows are
 //                                                            untouched: the service refused the whole request)
 // The file is rewritten with the fake's rows as the process exits, so the next verb's child sees what this one wrote.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createDataFixOrg } = require('./data-fix-org.js');
 
 const file = process.env.FAKE_DATA_FIX_ORG;

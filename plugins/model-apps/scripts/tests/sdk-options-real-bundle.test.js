@@ -32,6 +32,7 @@
 //      beyond the query string (no lifecycle BPF), seedRecordGraph's entitySetFor/createdIds beyond the sample data the lifecycle seeds.
 // A failure says which option no longer reads, or no longer does what it is passed for: find what the SDK calls or does now, and move every
 // call site and this file to it.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -40,10 +41,10 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { productionScripts, scriptLabel, withoutComments } = require('./helpers/production-scripts.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const makerSdk = require('../host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 // Every option the scripts pass to createMakerSdk, and where its effect is pinned. Alphabetical, one per line.
 const SKILL_FACTORY_OPTIONS = {
@@ -224,7 +225,7 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
 // it, and its four file downloads are held at a gate that opens when all four are in flight at once — or after a second, so an SDK that
 // sends them one by one is measured (as one in flight at a time) instead of hanging.
 test('SDK option effects: the page backend\'s readConcurrency overlaps a page\'s file downloads (four in flight at once)', async () => {
-  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+  const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
   const org = createLifecycleOrg();
   await seedForeignWork(org);
   const FILE_DOWNLOAD = /\/uxagentprojectfiles\([^)]*\)\/filecontent/;

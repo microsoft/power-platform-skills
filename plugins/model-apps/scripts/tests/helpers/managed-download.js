@@ -30,11 +30,11 @@
 // options as the run asked (`pageSink`: the run's staged page tree, as engine/read/page-tree.js stagingPageSink, for a test that
 // stages a page as the read would); its `inventory` is what the app holds that a download does not round-trip
 // (engine/read/omissions-report.js), reported as the read does.
-const modelApp = require('../../../engine/read/model-app.js');
-const appSpec = require('../../host/app-spec.js');
+const modelApp = require('#model-apps/engine/read/model-app.js');
+const appSpec = require('#model-apps/scripts/host/app-spec.js');
 
 // engine/operations/app-read.js takes readModelApp off this module when it is loaded, so the seam has to be in place before then.
-const APP_READ = require.resolve('../../../engine/operations/app-read.js');
+const APP_READ = require.resolve('#model-apps/engine/operations/app-read.js');
 if (require.cache[APP_READ]) throw new Error('helpers/managed-download.js must be required before anything that loads the engine\'s operations (download-model-app.js, build-model-app.js)');
 const realRead = modelApp.readModelApp;
 let current = null;
@@ -50,8 +50,8 @@ appSpec.validateAppSpec = (...args) => {
   try { return standIn(...args); } finally { validating = standIn; }
 };
 
-const { main } = require('../../download-model-app.js');
-const { notRoundTrippedReport, notRoundTrippedWarning } = require('../../../engine/read/omissions-report.js');
+const { main } = require('#model-apps/scripts/download-model-app.js');
+const { notRoundTrippedReport, notRoundTrippedWarning } = require('#model-apps/engine/read/omissions-report.js');
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify(body) });
 

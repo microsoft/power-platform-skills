@@ -17,17 +17,18 @@
 //      role's description and then uses an EXACT match on that string to decide whether it may touch
 //      the role. Honouring an author-supplied role description would make the SDK disown its own
 //      role and refuse to update it. See the guard test at the bottom.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../host/app-spec.js');
-const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('../host/sdk-build.js');
-const { provisionDataModel, provisionSolution } = require('../host/entity-provision.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('#model-apps/scripts/host/sdk-build.js');
+const { provisionDataModel, provisionSolution } = require('#model-apps/scripts/host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const DESC = 'Tracks a customer support ticket from intake to resolution.';
 
 // ------------------------------------------------------------------ spec fixtures

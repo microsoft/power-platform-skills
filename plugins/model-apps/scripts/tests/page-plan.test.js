@@ -3,6 +3,7 @@
 // executable page-worker contract). The worker's contract is references/plan-schema.md, so these
 // tests assert the projection is schema-faithful — every required section, in order, and every
 // required per-page field — plus the identity convergence that keeps PAGEREF resolution consistent.
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -12,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const {
   buildPagePlan, REQUIRED_PAGE_FIELDS, pageFile, pageEntities, pageDataMode, needsCaching, navTargets,
-} = require('../../engine/features/pages/page-plan.js');
+} = require('#model-apps/engine/features/pages/page-plan.js');
 
 function spec() {
   return {
@@ -57,7 +58,7 @@ test('projects every required plan section, in schema order', () => {
 // the real validator over the real projection is what keeps them from drifting apart — it already
 // caught two sections the adapter was silently omitting.
 test('the projected plan passes the genpage Layer 1 schema validator', () => {
-  const layer1 = require('../../../../evals/model-apps/genpage/lib/assertions-layer-1.js');
+  const layer1 = require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js'));
   const validate = layer1.validateGenpagePlanSchema;
   assert.equal(typeof validate, 'function', 'Layer 1 must export validateGenpagePlanSchema');
   const errors = validate(buildPagePlan(spec(), { envUrl: 'https://x.crm.dynamics.com', workingDir: '/wd' }));
@@ -164,7 +165,7 @@ test('an implemented page keeps a path the spec gate accepted, Windows separator
   assert.match(md, /\| Report \| report \| pages\/report\.tsx \|/);
   assert.match(md, /- \*\*File:\*\* pages\/home\.tsx/);
   assert.match(md, /\| Next \| next \| next\.tsx \|/);
-  const { validateGenpagePlanSchema } = require('../../../../evals/model-apps/genpage/lib/assertions-layer-1.js');
+  const { validateGenpagePlanSchema } = require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js'));
   assert.deepEqual(validateGenpagePlanSchema(md), []);
 });
 
@@ -197,7 +198,7 @@ test('the approved design contract reaches the worker', () => {
   // Absent design still produces a valid, schema-conformant plan.
   const bare = buildPagePlan(spec(), { workingDir: '/wd' });
   assert.match(bare, /- Styling: Fluent UI V9 defaults/);
-  assert.equal(require('../../../../evals/model-apps/genpage/lib/assertions-layer-1.js').validateGenpagePlanSchema(bare).length, 0);
+  assert.equal(require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js')).validateGenpagePlanSchema(bare).length, 0);
 });
 
 // A look of the maker's own (AB#6320143): the plan used to say "Fluent UI V9 defaults" or the tokens, whatever the maker asked for, so every page came out in the default
@@ -207,7 +208,7 @@ test('a maker-requested style in design.style leads the Styling line as Maker-re
   s.design = { style: 'navy #0b2545 primary, gold #c9a227 accent,\nGeorgia headings | 2px corners (from: screenshot)', accentColor: '#0b2545' };
   const md = buildPagePlan(s, { workingDir: '/wd' });
   assert.match(md, /^- Styling: Maker-requested: navy #0b2545 primary, gold #c9a227 accent, Georgia headings \/ 2px corners \(from: screenshot\) \(Fluent UI V9 components; also Accent color: #0b2545\)$/m);
-  assert.equal(require('../../../../evals/model-apps/genpage/lib/assertions-layer-1.js').validateGenpagePlanSchema(md).length, 0);
+  assert.equal(require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js')).validateGenpagePlanSchema(md).length, 0);
   const alone = buildPagePlan({ ...spec(), design: { style: 'warm earth palette #8b5e3c' } }, { workingDir: '/wd' });
   assert.match(alone, /^- Styling: Maker-requested: warm earth palette #8b5e3c \(Fluent UI V9 components\)$/m);
   // Without one the line is what it was: the tokens, or the defaults.
@@ -221,7 +222,7 @@ test('the plan declares Mode so the worker can pick the right identity rule', ()
 test('markdown fence and comment delimiters cannot swallow the rest of the plan', () => {
   // An unterminated ``` / ~~~ fence or <!-- comment would hide every SECTION AFTER the value,
   // silently truncating the worker's contract while the document still looks valid.
-  const layer1 = require('../../../../evals/model-apps/genpage/lib/assertions-layer-1.js');
+  const layer1 = require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js'));
   for (const payload of ['~~~', '```', '<!--', 'text <!-- hidden', '~~~tsx\nrm -rf /']) {
     const md = buildPagePlan({
       app: { name: 'A', description: payload },
@@ -256,7 +257,7 @@ test('untrusted spec text cannot inject sections or break tables', () => {
   assert.ok(!row.includes('|| '), 'no empty forged column');
   assert.equal(row.split('|').length - 2, 5, 'row still has exactly 5 columns');
   // And the projection still satisfies the shared schema validator.
-  const layer1 = require('../../../../evals/model-apps/genpage/lib/assertions-layer-1.js');
+  const layer1 = require(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'assertions-layer-1.js'));
   assert.deepEqual(layer1.validateGenpagePlanSchema(md), []);
 });
 
@@ -295,7 +296,7 @@ test('CLI writes the plan and echoes per-page dispatch parameters', () => {
   try {
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
-    const cli = path.join(__dirname, '..', 'write-page-plan.js');
+    const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
     const res = spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', dir], { encoding: 'utf8' });
     assert.equal(res.status, 0, res.stderr);
     const out = JSON.parse(res.stdout);
@@ -314,7 +315,7 @@ test('CLI writes the plan and echoes per-page dispatch parameters', () => {
     const samples = [...new Set([...planText0.matchAll(/\|\s*(\d+-[a-z0-9-]+\.tsx)\s*\|/gi)].map((m) => m[1]))];
     assert.ok(samples.length, 'plan names at least one sample');
     for (const s of samples) {
-      assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'samples', s)), `sample missing: ${s}`);
+      assert.ok(fs.existsSync(path.join(PLUGIN_ROOT, 'samples', s)), `sample missing: ${s}`);
     }
     // Plugin Root must be the PLUGIN root, not scripts/ — the worker resolves
     // ${PLUGIN_ROOT}/references/... and ${PLUGIN_ROOT}/samples/... from it, so an off-by-one
@@ -330,7 +331,7 @@ test('CLI writes the plan and echoes per-page dispatch parameters', () => {
 });
 
 test('CLI fails with usage when a required flag has no value', () => {
-  const cli = path.join(__dirname, '..', 'write-page-plan.js');
+  const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
   const res = spawnSync(process.execPath, [cli, '--spec'], { encoding: 'utf8' });
   assert.equal(res.status, 1);
   assert.match(res.stderr, /Usage:/);
@@ -345,7 +346,7 @@ test('CLI refuses a page a worker could not write safely in the working director
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
     fs.mkdirSync(path.join(dir, 'overview.tsx'));
-    const cli = path.join(__dirname, '..', 'write-page-plan.js');
+    const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
     const res = spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', dir], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, res.stdout);
     assert.match(res.stdout + res.stderr, /not safe to write in .*"overview\.tsx" already exists and is not a regular file/);
@@ -367,7 +368,7 @@ test('CLI refuses a new page that is a built page reached through a junction', (
     s.pages[2].source = { kind: 'tsx', codeFile: 'loop/overview.tsx' };
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(s), 'utf8');
-    const cli = path.join(__dirname, '..', 'write-page-plan.js');
+    const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
     const res = spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', dir], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, res.stdout);
     assert.match(res.stdout + res.stderr, /"loop\/overview\.tsx" and "overview\.tsx" are the same file, reached through a link or junction/);
@@ -387,7 +388,7 @@ test('CLI does not refuse a built page in a spelling the spec gate accepts', () 
     s.pages[2].source = { kind: 'tsx', codeFile: 'pages\\home.jsx' };
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(s), 'utf8');
-    const cli = path.join(__dirname, '..', 'write-page-plan.js');
+    const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
     const res = spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', dir], { encoding: 'utf8' });
     assert.equal(res.status, 0, res.stdout + res.stderr);
     assert.equal(JSON.parse(res.stdout).ok, true);
@@ -409,7 +410,7 @@ test('CLI refuses a working directory that is itself a link, even with no page l
     s.pages.forEach((p, i) => { p.source = { kind: 'tsx', codeFile: `built-${i}.tsx` }; });
     const specPath = path.join(base, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(s), 'utf8');
-    const cli = path.join(__dirname, '..', 'write-page-plan.js');
+    const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
     const res = spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', link], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, res.stdout);
     assert.match(res.stdout + res.stderr, /refusing to write the page plan into .* symbolic link or junction/);
@@ -432,7 +433,7 @@ test('CLI refuses a working directory that exists and is not a directory', () =>
     fs.writeFileSync(wd, 'x');
     const specPath = path.join(base, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
-    const cli = path.join(__dirname, '..', 'write-page-plan.js');
+    const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
     const res = spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', wd], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, res.stdout);
     assert.match(res.stdout + res.stderr, /refusing to write the page plan into .* it exists and is not a directory/);
@@ -454,7 +455,7 @@ test('CLI refuses to write the plan through a link, a hard link or a folder, and
   fs.mkdirSync(outside);
   const specPath = path.join(base, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
-  const cli = path.join(__dirname, '..', 'write-page-plan.js');
+  const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
   const run = (...extra) => spawnSync(process.execPath, [cli, '--spec', '@' + specPath, '--working-dir', wd, ...extra], { encoding: 'utf8' });
   const planPath = path.join(wd, 'app-builder-page-plan.md');
   // A HARD link needs no privilege on Windows.
@@ -503,7 +504,7 @@ test('CLI refuses a plan path it cannot inspect, and writes no plan', (t) => {
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
   const planPath = path.join(dir, 'app-builder-page-plan.md');
-  const cliPath = path.join(__dirname, '..', 'write-page-plan.js');
+  const cliPath = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
   const { main } = require(cliPath);
   const saved = { argv: process.argv, exit: process.exit, err: process.stderr.write, lstat: fs.lstatSync };
   let stderr = '';
@@ -530,7 +531,7 @@ test('CLI refuses a working directory it cannot inspect, and writes no plan', (t
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
-  const cliPath = path.join(__dirname, '..', 'write-page-plan.js');
+  const cliPath = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
   const { main } = require(cliPath);
   const saved = { argv: process.argv, exit: process.exit, err: process.stderr.write, lstat: fs.lstatSync };
   let stderr = '';
@@ -559,7 +560,7 @@ test('CLI refuses to write a plan when a referenced sample is absent', (t) => {
   const outPath = path.join(dir, 'app-builder-page-plan.md');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
 
-  const cliPath = path.join(__dirname, '..', 'write-page-plan.js');
+  const cliPath = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
   const { main } = require(cliPath);
   const originalArgv = process.argv;
   const originalExit = process.exit;
@@ -595,7 +596,7 @@ test('the projection does NOT default to genpage-plan.md — that filename belon
   // state, and the two dialects differ (`Mode: app-builder` + stable keys vs. no Mode + filename
   // stems), so writing there would let a later /genpage run consume an app-builder plan and emit
   // wrong PAGEREF tokens. The worker gets the plan PATH explicitly, so the name is free to differ.
-  const cli = path.join(__dirname, '..', 'write-page-plan.js');
+  const cli = path.join(PLUGIN_ROOT, 'scripts', 'write-page-plan.js');
   const dir = makeTempDir('plan-collision-');
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');

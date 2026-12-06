@@ -36,17 +36,18 @@
 //     refusedViewCreates: { port, plant(at, text), holdLease(at) }
 //       plant leaves `text` at the companion's place `at` (making its folder); holdLease takes its lease as another build would, and keeps it.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const nodeFs = require('node:fs');
 const nodePath = require('node:path');
 const vm = require('node:vm');
-const { createRecordLease } = require('../../../engine/state/record-lease.js');
+const { createRecordLease } = require('#model-apps/engine/state/record-lease.js');
 const crypto = require('node:crypto');
-const { redactFileData, redactOutput } = require('../../host/output-redaction.js');
-const { createManagedBindings } = require('../../../engine/managed/managed-bindings.js');
+const { redactFileData, redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
+const { createManagedBindings } = require('#model-apps/engine/managed/managed-bindings.js');
 
-const LIB = nodePath.join(__dirname, '..', '..', 'lib');
+const LIB = nodePath.join(PLUGIN_ROOT, 'scripts', 'lib');
 // A library module since moved from scripts/lib to scripts/host is found there.
-const at = (file) => (nodeFs.existsSync(nodePath.join(LIB, file)) ? nodePath.join(LIB, file) : nodePath.join(__dirname, '..', '..', 'host', file));
+const at = (file) => (nodeFs.existsSync(nodePath.join(LIB, file)) ? nodePath.join(LIB, file) : nodePath.join(PLUGIN_ROOT, 'scripts', 'host', file));
 const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map(at));
 
 // Load `entry` (one of OWN) with the library's own source, its specifiers in `seams` answered by them, the rest of OWN loaded the same

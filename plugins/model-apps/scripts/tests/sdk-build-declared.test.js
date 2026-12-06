@@ -4,18 +4,19 @@
 // (views[].reconcile / charts[].reconcile "declared"), Quick Find (entities[].quickFind), keyed commands, the creation port,
 // the approvals a refusal names, settlement (a result that is not clean is reported and never published) and the run-wide table
 // publication barrier (a table with a failed declared write is not published by any later publish in the run).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-const { runSdkBuild, previewTargetOf } = require('../host/sdk-build.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { createPassthroughCreates } = require('../host/creates-passthrough.js');
-const { authorizationKeys } = require('../build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild, previewTargetOf } = require('#model-apps/scripts/host/sdk-build.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { authorizationKeys } = require('#model-apps/scripts/build-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 
 const dirs = [];
@@ -605,7 +606,7 @@ test('a build, applying or planning, refuses two same-key declared views or char
 });
 
 test('teardown still plans a spec with two same-key declared views or charts: the structural profile takes the finding as a warning', async () => {
-  const { teardownModelApp } = require('../teardown-model-app.js');
+  const { teardownModelApp } = require('#model-apps/scripts/teardown-model-app.js');
   for (const [family, name] of [['view', 'Declared Items'], ['chart', 'By Kind']]) {
     const spec = sameKeySpec(family);
     const structural = validateAppSpec(spec, { profile: 'structural' });
@@ -625,7 +626,7 @@ test('verify CLI still verifies a spec with two same-key declared views or chart
     fs.writeFileSync(specPath, JSON.stringify(sameKeySpec(family)));
     const run = spawnSync(process.execPath, [
       '--require', path.join(__dirname, 'helpers', 'fake-verify-preload.js'),
-      path.join(__dirname, '..', 'verify-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`,
+      path.join(PLUGIN_ROOT, 'scripts', 'verify-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`,
     ], {
       encoding: 'utf8',
       timeout: 60000,
@@ -650,7 +651,7 @@ test('verify CLI still verifies a spec with two same-key declared views or chart
 
 test('the maker guidance states that declared charts, and declared views without their own keys, need their own names on a table, and that a viewId pin does not count', () => {
   // White space (line wrapping, a CRLF checkout) is not part of the rule.
-  const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', '..', ...parts), 'utf8').replace(/\s+/g, ' ');
+  const read = (...parts) => fs.readFileSync(path.join(PLUGIN_ROOT, ...parts), 'utf8').replace(/\s+/g, ' ');
   const reference = read('references', 'app-spec-schema-advanced.md');
   for (const rule of [
     'two declared charts on one table need different names',

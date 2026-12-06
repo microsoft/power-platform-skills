@@ -8,16 +8,17 @@
 // what reaches the client, what the caller is answered and what is refused must be the same. The one difference allowed is the
 // one the host decides: Node sends a copy of a Buffer as a Buffer, the bare host its own bytes; both are compared as their bytes.
 // A mutant of the module that reaches a Node global (Buffer) must fail the comparison, so the proof can see such a reach.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const { loadBare } = require('./helpers/bare-context.js');
-const { makeAppComponentScope } = require('../host/app-component-scope.js');
+const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
 
-const ENGINE = path.join(__dirname, '..', '..', 'engine');
+const ENGINE = path.join(PLUGIN_ROOT, 'engine');
 const MODULE = path.join(ENGINE, 'features', 'app', 'app-component-scope.js');
 const FILES = [MODULE, path.join(ENGINE, 'ports', 'host-bytes.js'), ...['required-ports', 'utf8', 'bytes', 'errors'].map((name) => path.join(ENGINE, 'support', `${name}.js`))];
 

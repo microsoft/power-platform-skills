@@ -9,9 +9,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
-const { createRunTransport } = require('../../engine/transport/run-transport.js');
-const { createGateRun } = require('../../engine/gates/gate-run.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createRunTransport } = require('#model-apps/engine/transport/run-transport.js');
+const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

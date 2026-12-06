@@ -9,10 +9,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { witness } = require('./helpers/build-root-witness.js');
-const { makers: { workflow } } = require('../../engine/build/lease-makers.js');
+const { makers: { workflow } } = require('#model-apps/engine/build/lease-makers.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { AS, leaseRoot, wireAnswer, writes, end, settleOver } = require('./helpers/workflow-port-settle.js');
-const bundle = require('../host/sdk-bundle.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
 
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 

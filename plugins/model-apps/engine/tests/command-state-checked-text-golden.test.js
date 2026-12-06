@@ -27,13 +27,13 @@ test('the recording covers every problem, a refusal of no facts and every error 
 });
 
 test('scripts/host/command-state-contract.js gives every case the recorded answer', () => {
-  assertRecorded(runCommandStateTextCases(require('../../scripts/host/command-state-contract.js')), 'scripts/lib');
+  assertRecorded(runCommandStateTextCases(require('#model-apps/scripts/host/command-state-contract.js')), 'scripts/lib');
 });
 
 test('engine/contract/command-state-contract.js gives every case the recorded answer, and the library re-exports its very functions', () => {
-  const engine = require('../contract/command-state-contract.js');
+  const engine = require('#model-apps/engine/contract/command-state-contract.js');
   assertRecorded(runCommandStateTextCases(engine), 'engine/contract');
-  const lib = require('../../scripts/host/command-state-contract.js');
+  const lib = require('#model-apps/scripts/host/command-state-contract.js');
   for (const name of ['serviceAnswerText', 'withCheckedDisplay', 'checkedDisplay', 'SERVICE_PROBLEMS', 'SERVICE_FIELDS', 'ROW_SELECT']) {
     assert.equal(lib[name], engine[name], `scripts/lib re-exports the engine's ${name}`);
   }

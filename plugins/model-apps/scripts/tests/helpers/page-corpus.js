@@ -2,10 +2,11 @@
 // Every generative page committed to the repository, in a fixed order: the samples (plugins/model-apps/samples) and the evaluation fixtures
 // (evals/model-apps/genpage/fixtures). A fixture folder that holds a RuntimeTypes.ts hands it to each page in that folder, as the build does.
 // `id` is the page's path from the repository root with forward slashes, so a report names a page the same way on every OS.
+const { REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
+const REPO = path.resolve(REPO_ROOT);
 const ROOTS = ['plugins/model-apps/samples', 'evals/model-apps/genpage/fixtures'];
 
 function tsxUnder(dir) {

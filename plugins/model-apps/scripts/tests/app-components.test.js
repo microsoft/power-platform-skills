@@ -8,9 +8,9 @@ const path = require('node:path');
 const {
   currentAppLayer, currentLayerRow, savedPageRows, tableRefs, tableComponentIds, pinAppTables, resolveMainForms,
   readMainFormMembership, appEntityComponentsFor, collectionRows, readAppComponentInventory,
-} = require('../../engine/managed/app-components.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+} = require('#model-apps/engine/managed/app-components.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
 
 const APP = '11111111-0000-4000-8000-000000000001';

@@ -10,8 +10,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const { loadBare } = require('./helpers/bare-vm.js');
-const nodeRealm = require('../features/pages/page-manifest-write.js');
-const { buildPackageJson } = require('../features/pages/workspace-manifest.js');
+const nodeRealm = require('#model-apps/engine/features/pages/page-manifest-write.js');
+const { buildPackageJson } = require('#model-apps/engine/features/pages/workspace-manifest.js');
 
 const RULE = 'features/pages/page-manifest-write.js';
 

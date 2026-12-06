@@ -4,13 +4,14 @@
 // the measured shapes (a qualified Customer and user-owned Owner value with a matching annotation), the shapes another player may
 // send (a bare GUID with or without the annotation), and the inputs that must not resolve (contradictory or foreign evidence,
 // malformed ids, a plural entity set, a missing field). The rows below are synthetic, not captured from an environment.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 
-const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
+const RULES = fs.readFileSync(path.join(PLUGIN_ROOT, 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
 
 // The section from its heading to the next heading of the same or a higher level.
 function section(text, heading) {

@@ -7,6 +7,7 @@
 // HTTP answer, the file, base64 Node would read leniently, archives damaged or too large, malformed UTF-8, byte order marks, a
 // declared encoding), what a read export answers, and odd URLs (scripts/tests/helpers/translation-label-cases.js). The comparison
 // ignores how git checked the golden out (LF or CRLF). Regenerate (only for an intended change) with UPDATE_GOLDENS=1.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +18,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { translationLabelCases } = require('./helpers/translation-label-cases.js');
 const { translationLabelVectors } = require('../../engine/tests/helpers/translation-label-vectors.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
-const { decodeUtf8Fatal } = require('../../engine/support/utf8.js');
+const { decodeUtf8Fatal } = require('#model-apps/engine/support/utf8.js');
 
 const PURE_UTF8 = { decodeFatal: decodeUtf8Fatal };
 
@@ -25,7 +26,7 @@ const NAME = 'translation-labels-vectors.json';
 const vectorText = (v) => `${[...v.reads.map((r) => JSON.stringify(r)), ...v.urls.map((u) => JSON.stringify(u))].join('\n')}\n`;
 
 test('the translation export reasons, requests, captions and send-once rule match the golden (Node)', async () => {
-  assertGolden(NAME, vectorText(await translationLabelVectors(require('../host/translation-labels.js'), translationLabelCases())));
+  assertGolden(NAME, vectorText(await translationLabelVectors(require('#model-apps/scripts/host/translation-labels.js'), translationLabelCases())));
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
@@ -43,18 +44,18 @@ test('the golden compares the same under a CRLF checkout', () => {
 // globals only), where neither Buffer, TextDecoder, URL nor zlib is there to be reached for.
 test('the translation export over plain ports matches the golden (Node, the engine module and its pure codec)', async () => {
   const { translationLabelPortVectors } = require('../../engine/tests/helpers/translation-label-vectors.js');
-  const { PURE_CODEC } = require('../../engine/codec/zip-read.js');
-  assertGolden(NAME, vectorText(await translationLabelPortVectors(require('../../engine/verify/translation-labels.js'), PURE_CODEC, translationLabelCases(), { utf8: PURE_UTF8 })));
+  const { PURE_CODEC } = require('#model-apps/engine/codec/zip-read.js');
+  assertGolden(NAME, vectorText(await translationLabelPortVectors(require('#model-apps/engine/verify/translation-labels.js'), PURE_CODEC, translationLabelCases(), { utf8: PURE_UTF8 })));
 });
 
 // Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
 // (scripts/tests/helpers/flipping-ports.js) gives the same golden, and no port was read twice.
 test('the translation export reads each port once, when it is made', async () => {
   const { translationLabelPortVectors } = require('../../engine/tests/helpers/translation-label-vectors.js');
-  const { PURE_CODEC } = require('../../engine/codec/zip-read.js');
+  const { PURE_CODEC } = require('#model-apps/engine/codec/zip-read.js');
   let reads;
   const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
-  assertGolden(NAME, vectorText(await translationLabelPortVectors(require('../../engine/verify/translation-labels.js'), PURE_CODEC, translationLabelCases(), { utf8: PURE_UTF8, wrap })));
+  assertGolden(NAME, vectorText(await translationLabelPortVectors(require('#model-apps/engine/verify/translation-labels.js'), PURE_CODEC, translationLabelCases(), { utf8: PURE_UTF8, wrap })));
   assert.deepEqual(readAgain(reads), []);
 });
 
@@ -70,7 +71,7 @@ test('the translation export over plain ports matches the golden (bare V8)', asy
 });
 
 test('a host that hands the translation export too few ports is refused by name, before anything is asked', () => {
-  const { createTranslationLabels } = require('../../engine/verify/translation-labels.js');
+  const { createTranslationLabels } = require('#model-apps/engine/verify/translation-labels.js');
   const calls = [];
   const url = { parse: () => { calls.push('url.parse'); return null; } };
   const codec = { inflateRaw: () => { calls.push('codec.inflateRaw'); } };
@@ -97,7 +98,7 @@ test('a large valid export is read under the heap the released module needed (No
     + "const {readTranslationLabels}=require(process.argv[1]);const a=JSON.parse(s);s='';"
     + "const r=await readTranslationLabels({post:async()=>a},'contoso_app');"
     + `process.stdout.write(JSON.stringify(r.ok?{ok:true,languages:[...r.languages],lookup:r.lookup('account','${id}')}:r,(k,v)=>v instanceof Map?[...v]:v));});`;
-  const run = spawnSync(process.execPath, ['--max-old-space-size=40', '-e', child, path.join(__dirname, '..', 'host', 'translation-labels.js')], {
+  const run = spawnSync(process.execPath, ['--max-old-space-size=40', '-e', child, path.join(PLUGIN_ROOT, 'scripts', 'host', 'translation-labels.js')], {
     input: answer,
     encoding: 'utf8',
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },

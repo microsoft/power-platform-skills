@@ -13,13 +13,14 @@
 //
 // Citing means writing the id in the test: `#478`, `issues/478`, or `AB#6648526`. A citation is
 // cheap and is the only durable link between a defect and the thing that stops it recurring.
+const { REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const TESTS_DIR = __dirname;
-const EVALS_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps');
+const EVALS_DIR = path.resolve(REPO_ROOT, 'evals', 'model-apps');
 
 // id -> what it was. Keep the description short; the issue itself holds the detail.
 //

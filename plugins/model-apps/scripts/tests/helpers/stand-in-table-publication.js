@@ -7,7 +7,7 @@
 // selection's permit runs the publish's work under that barrier's send permit, with ONE {post} over that SDK's Dataverse client.
 // `scopes` keeps each managed-table scope asked, so a test can tell the publication's scope from any other it refuses.
 
-const { scopedView } = require('../../../engine/context/run-scope-gates.js');
+const { scopedView } = require('#model-apps/engine/context/run-scope-gates.js');
 
 function standInTablePublication(barrier) {
   const live = new Map();

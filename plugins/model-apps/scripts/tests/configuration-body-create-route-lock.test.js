@@ -7,6 +7,7 @@
 // module of the build root (scripts/host), no engine gate and no family helper: the engine route's protected creates are routed
 // through a lease, and nothing about that may reach this route.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,9 +15,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { watchViews } = require('./helpers/sdk-views.js');
-const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
-const { createConfigurationRuntime } = require('../host/configuration-build.js');
-const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
+const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
 const { makeTempDir, childConfigDir } = require('./helpers/temp-dirs.js');
 const { API, RULE, configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 
@@ -152,8 +153,8 @@ test('the LOADED line is read alone, whatever the child writes after it on stdou
 test('today: a configuration create loads no build-root host module, no engine gate and no family helper', () => {
   const script = `
     const H = require(${JSON.stringify(require.resolve('./helpers/protected-config-harness.js'))});
-    const { createConfigurationRuntime } = require(${JSON.stringify(require.resolve('../host/configuration-build.js'))});
-    const { readDeploymentBindings } = require(${JSON.stringify(require.resolve('../host/configuration-artifacts.js'))});
+    const { createConfigurationRuntime } = require(${JSON.stringify(require.resolve('#model-apps/scripts/host/configuration-build.js'))});
+    const { readDeploymentBindings } = require(${JSON.stringify(require.resolve('#model-apps/scripts/host/configuration-artifacts.js'))});
     (async () => {
       const spec = H.configSpec(${JSON.stringify(ALL_KINDS)});
       const h = await H.configHarness();
@@ -169,7 +170,7 @@ test('today: a configuration create loads no build-root host module, no engine g
   const out = loadedLine(printed);
   // Stdout is text: no binary reporter frame of node:test (which the harness the child loads requires) is written to it.
   assert.doesNotMatch(printed, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
-  const root = path.resolve(__dirname, '..', '..');
+  const root = path.resolve(PLUGIN_ROOT);
   // A module the fold moved from scripts/lib/ to scripts/host/ (helpers/module-history.js) is Node composition the create
   // already loaded at its old path, not a module of the build root: it is named here by the path it had when this lock was taken.
   const movedFrom = new Map([...require('./helpers/module-history.js').readMoves()].filter(([from]) => from.startsWith('scripts/lib/')).map(([from, to]) => [to, from]));

@@ -6,10 +6,10 @@
 // outer retry reads the same registry (build-model-app.js), and the clean-up's publishes ask the same barrier.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { vetoFinalPushes } = require('../../engine/managed/final-outcome-veto.js');
-const { finalOutcomesOf, noteFinalOutcome } = require('../../engine/support/push-facts.js');
-const { markGuardedDeletes } = require('../../engine/transport/push-result.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { vetoFinalPushes } = require('#model-apps/engine/managed/final-outcome-veto.js');
+const { finalOutcomesOf, noteFinalOutcome } = require('#model-apps/engine/support/push-facts.js');
+const { markGuardedDeletes } = require('#model-apps/engine/transport/push-result.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 
 const FORM = '00000000-0000-4000-8000-000000000001';
 const DASH = '00000000-0000-4000-8000-000000000002';
@@ -117,7 +117,7 @@ test('today\u2019s bundle (no typed outcomes) gets its SDK back untouched', () =
 // The wiring: the build's ONE choke point is installed where its provisioning SDK is chosen (sdk-build.js createCallInputs). Every
 // push site's own check rests on it, so cutting it there must turn this red — a standalone test of vetoFinalPushes cannot.
 test('the build\u2019s provisioning SDK carries the veto: a final push through it is noted and its table held, today\u2019s SDK is handed back as it came', async () => {
-  const { createCallInputs, nodeWriterPorts } = require('../host/sdk-build.js');
+  const { createCallInputs, nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
   const barrier = createPublicationBarrier();
   const given = typedSdk([(type, id) => { throw unknown(type, id); }]);
   const { provision } = createCallInputs({}, { sdk: {}, provisionSdk: given }, undefined, barrier, nodeWriterPorts());

@@ -23,16 +23,17 @@
 //      convergence strategy — see the comment on capabilityTargets in entity-provision.js).
 //   4. REAL BUNDLE — the measured wire shape, pinned so a future SDK bump that changes the key names
 //      or the "omitted vs explicit" behaviour is caught here instead of downstream.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { validateAppSpec, INTEGER_FORMATS } = require('../host/app-spec.js');
-const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
+const { validateAppSpec, INTEGER_FORMATS } = require('#model-apps/scripts/host/app-spec.js');
+const { makeRunner, provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 function specWith(columns) {
   return {

@@ -16,8 +16,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const SOLUTION = 'ContosoSol';
 const APP = 'contoso_configprobe';
@@ -132,11 +132,11 @@ async function downloadSdk(org) {
   return sdk;
 }
 // `connections` is the environment's connection inventory reader (main's `connections` seam); none by default.
-const restoreDirect = async (org, store, spec, connections) => require('../host/declared-configuration-io.js').restoreManagedConfiguration({
+const restoreDirect = async (org, store, spec, connections) => require('#model-apps/scripts/host/declared-configuration-io.js').restoreManagedConfiguration({
   sdk: await downloadSdk(org), spec, file: store, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, validate: () => ({ ok: true }),
   ...(connections ? { connections } : {}),
 });
-const reason = (code) => require('../host/managed-restore-report.js').REASONS[code];
+const reason = (code) => require('#model-apps/scripts/host/managed-restore-report.js').REASONS[code];
 
 test('environment variables: each proved definition is restored with its parent and labels, never a value, default, schema or secret; it rebuilds as no change and downloads again byte for byte', async () => {
   const { org, appDir, store } = await built();
@@ -430,7 +430,7 @@ test('connection references: one a page names whose connection is removed while 
   assert.deepEqual(direct.connectionReferences.withheld, []);
   // Why: the rebuild's page gate (configuration-build.js beforePages) passes the spec as downloaded, and stops it with the reference
   // declared, now that it has no connection.
-  const { createConfigurationRuntime } = require('../host/configuration-build.js');
+  const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
   const sdk = await downloadSdk(org);
   const gate = (s) => createConfigurationRuntime({ spec: s, sdk, appUniqueName: APP }).beforePages(s.pages);
   await gate(spec);

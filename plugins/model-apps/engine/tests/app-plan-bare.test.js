@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
-const nodeEngine = require('../index.js');
+const nodeEngine = require('#model-apps/engine/index.js');
 
 // What the build's phases answer for a dry run: the plan's items, the push preview's and command states' plans, so the closing
 // summary (build-console.js printDryRunSummary) has every line to print.

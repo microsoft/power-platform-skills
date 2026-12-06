@@ -11,11 +11,11 @@
 // which creates-stable-build.js takes when it loads: it is replaced HERE, before any version of that module is loaded, by the
 // fake workspace's own answer (a draft { id, name } becomes { name, savedqueryid: id }).
 
-const crb = require('../../host/create-request-body.js');
+const crb = require('#model-apps/scripts/host/create-request-body.js');
 
 crb.expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;

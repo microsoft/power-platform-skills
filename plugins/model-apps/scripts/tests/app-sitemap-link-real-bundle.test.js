@@ -9,8 +9,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 
 const APP = '11111111-1111-4111-8111-111111111111';

@@ -5,6 +5,7 @@
 // Claude auto-accept and the run stalls on a prompt nobody can see; guess "unattended" in a real
 // session and the user's questions are skipped and answered by default without being asked.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -14,9 +15,9 @@ const {
   envTruthy,
   resolveInteractionMode,
   NONINTERACTIVE_ENV,
-} = require('../host/interaction-mode.js');
+} = require('#model-apps/scripts/host/interaction-mode.js');
 
-const CLI = path.join(__dirname, '..', 'resolve-interaction-mode.js');
+const CLI = path.join(PLUGIN_ROOT, 'scripts', 'resolve-interaction-mode.js');
 
 test('envTruthy: only 1/true (case-insensitive) count as set', () => {
   for (const v of ['1', 'true', 'TRUE', ' True ']) assert.strictEqual(envTruthy(v), true, v);

@@ -4,15 +4,16 @@
 // identity, and the engine host is told what EngineInput says and nothing an earlier host was handed (a captured transport, a runner, an
 // HTTP client factory). The engine identity a test drives in place of the production one is a test-loader fixture
 // (helpers/build-command-harness.js `modules`), never a second host the command accepts.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
-const { engineBuildHost } = require('../host/engine-build-host.js');
-const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
-const { entriesOver, ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
+const { engineBuildHost } = require('#model-apps/scripts/host/engine-build-host.js');
+const { declaredFeatureOn } = require('#model-apps/engine/contract/declared-features.js');
+const { entriesOver, ROOT_OWNED_OPTS } = require('#model-apps/engine/build/entry-pair.js');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { engineHostOver, refusingSocket } = require('./helpers/engine-host-fixture.js');
-const { baselinePath } = require('../host/deployed-baseline.js');
+const { baselinePath } = require('#model-apps/scripts/host/deployed-baseline.js');
 const fs = require('node:fs');
 
 const SPEC = {
@@ -52,7 +53,7 @@ function tracedEntry(log, { failing } = {}) {
     Object.defineProperty(modules, id, { enumerable: true, get() {
       log.push(`load ${id}`);
       if (id === failing) throw new Error(`${id} could not be loaded`);
-      return stand[id] || require(require('node:path').join(__dirname, '..', id));
+      return stand[id] || require(require('node:path').join(PLUGIN_ROOT, 'scripts', id));
     } });
   }
   return { modules, auth: () => { log.push('auth'); return { ok: true }; }, language: () => { log.push('language'); return 1033; } };
@@ -109,7 +110,7 @@ test('the engine host is made once with a frozen EngineInput: the entry pair\'s 
 // entries copied as the input is made, so nothing the command still holds (its options, their Sets and Maps, the parse's error list) is
 // reachable from the engine, and a later change to any of them is not seen.
 test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new', async () => {
-  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
   const folder = folderFor(SPEC);
@@ -176,7 +177,7 @@ test('over a root the build makes no connections reader and no publication barri
 });
 
 test('the binding store is latched once, as it opens on the first attempt, however many attempts run; groups handed in are never latched', async () => {
-  const realSdkBuild = require('../host/sdk-build.js');
+  const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
   for (const injected of [false, true]) {
     const groups = { store: undefined, sentinel: true };
     let opened = 0;
@@ -251,7 +252,7 @@ const PAGE_SPEC = { ...JSON.parse(JSON.stringify(SPEC)), pages: [{ key: 'overvie
 // The build command over a fixture engine host whose body is the entry pair's: `fails` makes the body refuse (a halt that is not retried);
 // `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The old two-argument runner (sdk-build.js runSdkBuild), which no route takes, only logs that it ran.
 function engineCommand(log, spec, { fails = false, work, leases, settle, end, rows, changedOnly = false, openJournal, modules = {}, host = fixtureEngineHost(log, { leases, settle, end, rows }) } = {}) {
-  const realSdkBuild = require('../host/sdk-build.js');
+  const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
   const bodies = [];
   const body = async (s, o, ops) => {
     bodies.push({ o, ops });
@@ -271,8 +272,8 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
 }
 
 test('on the engine route the collision discovery and each attempt run in attempt leases over the operations this invocation\'s pair sealed, with the lease\'s page backend, disposed however the attempt ends; the page verify runs in a post lease over its readers; the root ends before the baseline is written', async () => {
-  const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../host/verify-spec.js');
+  const realVerify = require('#model-apps/scripts/verify-model-app.js');
+  const verifySpecModule = require('#model-apps/scripts/host/verify-spec.js');
   for (const [what, spec, fails] of [['no pages', SPEC, false], ['a page', PAGE_SPEC, false], ['a refused build', SPEC, true], ['a refused page build', PAGE_SPEC, true]]) {
     const log = [];
     const leases = [];
@@ -357,7 +358,7 @@ test('the root a host made is ended once, whatever stops the run after it is mad
 });
 
 test('on the engine route an attempt reads and writes command rows only through its lease\'s client: a lease with none hands the body none, whatever the command held', async () => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
   const held = Object.freeze({ client: 'the command\'s' });
   for (const client of [Object.freeze({ client: 'the lease\'s' }), undefined]) {
     const lease = Object.freeze({ ops: {}, provisionSdk: {}, commandStateClient: client, genpage: async () => Object.freeze({ dispose: async () => ({}) }) });
@@ -370,7 +371,7 @@ test('on the engine route an attempt reads and writes command rows only through 
 });
 
 test('a page backend whose disposal fails after its work failed leaves the work\'s error in place, carrying the disposal failure; after a success the disposal failure is the error', async () => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
   for (const which of ['an attempt', 'the verify']) {
     for (const workFails of [true, false]) {
       const primary = new Error('the work failed');
@@ -398,7 +399,7 @@ function pageLeases(log, { leftOver = () => ({ left: [] }), refuse } = {}) {
 }
 
 test('on the engine route an attempt\'s body disposes of its page backend where its pages phase ends: what it left is reported then, once, and the attempt does not dispose of it again; a body that never did has it disposed at the attempt\'s end', async () => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
   const log = [];
   const built = pageLeases(log, { leftOver: (which) => ({ left: which === 'attempt 1' ? ['genpage-1'] : [] }) });
   const later = new Error('a later phase failed');
@@ -418,8 +419,8 @@ test('on the engine route an attempt\'s body disposes of its page backend where 
 });
 
 test('on the engine route a page backend whose disposal the body saw fail is not asked again by its attempt: the body\'s error stands — the disposal failure itself, or a halt that carries it — and nothing is reported twice', async (t) => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
-  const { keepPrimary } = require('../host/keep-primary.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
+  const { keepPrimary } = require('#model-apps/scripts/host/keep-primary.js');
   const lines = [];
   t.mock.method(process.stderr, 'write', (chunk) => { lines.push(String(chunk)); return true; });
   for (const halted of [false, true]) {
@@ -439,7 +440,7 @@ test('on the engine route a page backend whose disposal the body saw fail is not
   assert.deepStrictEqual(lines.filter((l) => /disposeFailure/.test(l)), [], 'no second report of the disposal failure');
 });
 test('a failure met while ending that its primary error cannot carry is reported as a line, and the primary is handed back unchanged', () => {
-  const { keepPrimary } = require('../host/keep-primary.js');
+  const { keepPrimary } = require('#model-apps/scripts/host/keep-primary.js');
   const lines = [];
   const frozen = Object.freeze(new Error('primary'));
   assert.strictEqual(keepPrimary(frozen, 'settleFailure', new Error('could not end'), (l) => lines.push(l)), frozen);
@@ -452,8 +453,8 @@ test('a failure met while ending that its primary error cannot carry is reported
 // answered is kept; `readers` replaces the makers of the lease's page backend and isolated reader (the default opener's sessions read nothing).
 async function realRootHost(log, readers) {
   const { createBuildHostForTest } = require('../../engine/tests/helpers/build-host-for-test.js');
-  const { makeBuildBases } = require('../host/build-root-bases.js');
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
+  const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
   const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
   const { DEFAULTS, TERMINAL, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
   const table = (path) => /EntityDefinitions\(LogicalName='(\w+)'\)/.exec(path);
@@ -493,7 +494,7 @@ test('on the engine route a final halt ends a real root once, after its leases\'
   const { host, ends, server } = await realRootHost(log);
   try {
     const closed = [];
-    const { run, input } = engineCommand(log, SPEC, { host, fails: true, modules: { ...identityOverLeases(log), './host/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
+    const { run, input } = engineCommand(log, SPEC, { host, fails: true, modules: { ...identityOverLeases(log), './host/build-journal.js': { ...require('#model-apps/scripts/host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
     // As the command line makes them: the options name the environment, so the build's binding groups are opened for it and latched on the root.
     input.opts.env = input.env;
     await assert.rejects(run.cli.exports.runBuildCommand(input), (e) => e.message === 'refused', 'the body\'s halt is what the command throws');
@@ -522,7 +523,7 @@ test('on the engine route, a final halt reports what the run withheld from publi
     assert.ok(handed.length > 0 && handed.every((b) => b === root.publicationBarrier && typeof b.withheld === 'function'), 'every attempt is handed the root\'s own barrier');
     const withheld = root.withheld();
     assert.deepStrictEqual(withheld.map((w) => [w.table, w.blockedBy]), [['contoso_order', ['the order form']]], 'the root ends with what the body withheld');
-    const { describeWithheld } = require('../host/publication-barrier.js');
+    const { describeWithheld } = require('#model-apps/scripts/host/publication-barrier.js');
     for (const w of withheld) assert.ok(run.cli.stderrText().includes(describeWithheld(w)), `the final halt reports it: ${run.cli.stderrText()}`);
   } finally { await server.close(); }
 });
@@ -531,7 +532,7 @@ test('on the engine route, a final halt reports what the run withheld from publi
 // `post(root, work, halt, inner)` (the root's own by default; `inner` is the root as made, its end uncounted): what the run sent from the moment the post lease was asked, what it threw, and
 // how often its root ended. `attempt(root, kind, work, n)` answers its n-th attempt lease the same way.
 async function haltOwingAPublish({ post = (root, work) => root.withAttempt('post', work), attempt, retry = false, owing = true } = {}) {
-  const { BuildHalt } = require('../host/sdk-build.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/sdk-build.js');
   const log = [];
   const { host: real, ends, roots, server } = await realRootHost(log);
   const owed = ['view', '6e1d2b3c-0000-4000-8000-0000000000d1', ['view Owed Projects']];
@@ -625,7 +626,7 @@ test('on the engine route a changed-only apply reads the live app in a pre lease
     'settle returned, baseline absent',
   ]);
   assert.deepStrictEqual(leases.map((l) => l.kind), ['pre', 'attempt', 'attempt', 'post']);
-  const snapshot = require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir);
+  const snapshot = require('#model-apps/scripts/host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir);
   assert.strictEqual(snapshot.appId, 'app-made', 'the baseline records the identity read before the end, and none is read after it');
   assert.strictEqual(snapshot.eligible, true);
 });
@@ -643,7 +644,7 @@ test('on the engine route a root that fails to end turns a build that applied in
       assert.deepStrictEqual(log.filter((l) => l.startsWith('end') || l.startsWith('settle')), ['end returned', 'settle returned, baseline absent'], `${what}: ended once`);
       assert.strictEqual(fs.existsSync(approvalFile(folder)), endFails, `${what}: the consent is consumed only after an end that succeeded`);
       assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), !endFails, `${what}: the deployed baseline likewise`);
-      if (changedOnly) assert.strictEqual(require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir).eligible, !endFails, `${what}: the changed-only baseline likewise`);
+      if (changedOnly) assert.strictEqual(require('#model-apps/scripts/host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir).eligible, !endFails, `${what}: the changed-only baseline likewise`);
       if (changedOnly) assert.strictEqual((out.payload.changedOnly || {}).decision, 'full', `${what}: the changed-only decision is reported`);
       if (endFails) assert.strictEqual(out.payload.rootEnd, failed, `${what}: the failed end is reported beside the result`);
     }
@@ -651,8 +652,8 @@ test('on the engine route a root that fails to end turns a build that applied in
 });
 
 test('on the engine route a changed-only apply whose page verify failed reports its decision and the failed verify: no consent is consumed, no deployed baseline is written and nothing is blessed', async () => {
-  const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../host/verify-spec.js');
+  const realVerify = require('#model-apps/scripts/verify-model-app.js');
+  const verifySpecModule = require('#model-apps/scripts/host/verify-spec.js');
   const log = [];
   const { run, input, folder } = engineCommand(log, PAGE_SPEC, { changedOnly: true, modules: {
     ...identityOverLeases(log),
@@ -668,7 +669,7 @@ test('on the engine route a changed-only apply whose page verify failed reports 
   assert.ok(!log.includes('post reads appmodule'), 'no Before runs for a failed verify');
   assert.strictEqual(fs.existsSync(approvalFile(folder)), true, 'the consent is kept');
   assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), false, 'no deployed baseline');
-  assert.notStrictEqual((require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir) || {}).eligible, true, 'nothing blessed');
+  assert.notStrictEqual((require('#model-apps/scripts/host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir) || {}).eligible, true, 'nothing blessed');
 });
 
 test('on the engine route the collision discovery reads only through an attempt lease, on a plain apply and on a changed-only full build alike, and the command makes no SDK of its own', async () => {
@@ -699,7 +700,7 @@ test('the engine host takes an apply only: a plan or a preview given it is refus
 const loggedJournal = (log, closed) => () => Object.freeze({ path: null, statusPath: null, record() {}, close(entry) { closed.push(entry); log.push(`journal ${entry.status}`); } });
 
 test('over no root the build reads none of the engine route\'s end: no root-end on its result and no end hook on its deps beyond seeing it has none, whether it succeeds, fails or halts', async () => {
-  const realSdkBuild = require('../host/sdk-build.js');
+  const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
   const outcomes = [
     ['a success', async () => ({ ok: true, dryRun: false, created: {} }), 'complete'],
     ['a result that failed', async () => ({ ok: false, dryRun: false, errors: ['no'] }), 'done'],
@@ -728,7 +729,7 @@ test('over no root the build reads none of the engine route\'s end: no root-end 
   // The changed-only full apply (host/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
   // with the Before that reads a fresh app's identity at the build's end) and then the build once. The deps are recorded as the build gets them, the flow's copy:
   // over no root the build reads none of the engine route's end, so it never calls that Before and the identity is looked up once, by the flow, before the build.
-  const { runChangedOnlyApply } = require('../host/changed-only-flow.js');
+  const { runChangedOnlyApply } = require('#model-apps/scripts/host/changed-only-flow.js');
   for (const [what, body, status] of outcomes) {
     const folder = folderFor(SPEC);
     const run = command(folder);
@@ -775,7 +776,7 @@ test('on the engine route the journal closes once, after the run\'s root has end
   for (const [what, extraOpts, options, entry, thrown] of cases) {
     const log = [];
     const closed = [];
-    const { run, input } = engineCommand(log, SPEC, { ...options, modules: { './host/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
+    const { run, input } = engineCommand(log, SPEC, { ...options, modules: { './host/build-journal.js': { ...require('#model-apps/scripts/host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
     Object.assign(input.opts, extraOpts);
     const out = await run.cli.exports.runBuildCommand(input).then((r) => r, (e) => e);
     if (thrown) assert.match(out.message, new RegExp(thrown), what);
@@ -791,10 +792,10 @@ test('on the engine route the journal closes once, after the run\'s root has end
 // The run's net over a root whose end answers `end(outcome, before)`, with a journal that records each close (or answers `close`); `journal`
 // is the one the net hands the build.
 function netOver(end, close = (e, closed) => closed.push(e)) {
-  const { settleNet } = require('../../engine/build/host-select.js');
+  const { settleNet } = require('#model-apps/engine/build/host-select.js');
   const closed = [];
   const built = Object.freeze({ settle: async (outcome, before) => end(outcome, before), settleOuter: async (outcome) => { if (outcome.thrown) throw outcome.thrown.error; return outcome.r; } });
-  const net = settleNet(built, { report: require('../host/keep-primary.js').reportToStderr });
+  const net = settleNet(built, { report: require('#model-apps/scripts/host/keep-primary.js').reportToStderr });
   const journal = net.closing(Object.freeze({ path: 'journal', statusPath: 'status', record: () => {}, close: (e) => close(e, closed) }));
   return { net, closed, journal };
 }
@@ -1013,8 +1014,8 @@ test('on the engine route a failed end is recorded on a thrown error once, howev
 });
 
 test('on the engine route the inline verify reads a dashboard\'s tiles only through an isolate: with none the dashboard is unverified and nothing is read; without the engine\'s readers a reader still reads through the shared SDK', async () => {
-  const { inlineVerifyReader } = require('../build-model-app.js');
-  const { verifyReaders } = require('../host/engine-build-deps.js');
+  const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
+  const { verifyReaders } = require('#model-apps/scripts/host/engine-build-deps.js');
   const id = '33333333-0000-4000-8000-000000000001';
   const touched = [];
   // A double with no request port (transport/dataverse-requests.js): the engine's reader reads through its own `dataverse`.
@@ -1030,8 +1031,8 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   await assert.rejects(today.dashboardComponents(id), /the shared SDK was read/);
   assert.ok(touched.length > 0, 'without the engine\'s readers a reader still reads a dashboard through the shared SDK when it has no isolate');
   // The same through the command: the page verify in a post lease with no isolate is handed a reader that refuses a dashboard's tiles.
-  const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../host/verify-spec.js');
+  const realVerify = require('#model-apps/scripts/verify-model-app.js');
+  const verifySpecModule = require('#model-apps/scripts/host/verify-spec.js');
   const log = [];
   const verified = [];
   const { run, input } = engineCommand(log, PAGE_SPEC, { host: fixtureEngineHost(log, { isolate: false }), modules: {
@@ -1044,12 +1045,12 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
 });
 
 test('on the engine route page work needs the lease\'s page backend: an existing app that declares no pages still gets it, and a lease that hands none is refused with one typed refusal; no page backend is ever made over the environment', async (t) => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
-  const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
+  const { BUILD_ENTRY_CODES } = require('#model-apps/engine/build/entry-pair.js');
   const { fresh } = require('./helpers/build-reach.js');
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   let ambient = 0;
-  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', () => { ambient += 1; throw new Error('a page backend was made over the environment'); });
+  t.mock.method(require('#model-apps/scripts/host/genpage-sdk.js'), 'makeGenpageSdk', () => { ambient += 1; throw new Error('a page backend was made over the environment'); });
   const refusal = (e) => e.code === BUILD_ENTRY_CODES.REFUSED && /page backend/.test(e.message);
   let disposals = 0;
   const backend = Object.freeze({ enumerateEnv: async () => ({ ok: true, pages: [] }), dispose: async () => { disposals += 1; return {}; } });
@@ -1075,7 +1076,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
     }
   }
   // The body itself, entered for an apply that may work pages and handed no page backend, refuses before it reads anything.
-  const { createEngineEntry } = fresh(require.resolve('../host/sdk-build.js'));
+  const { createEngineEntry } = fresh(require.resolve('#model-apps/scripts/host/sdk-build.js'));
   const touched = [];
   const sdk = new Proxy({}, { get: (_t, key) => { touched.push(String(key)); return undefined; } });
   const pair = createEngineEntry();
@@ -1088,7 +1089,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
 // one is given, else through the module's own request; a throw is inconclusive and does not stop the build. `seen` gets the own keys of
 // the check's `deps` and the answer (or the failure) its request met; `answer` is what the WhoAmI request answers or throws.
 function signInOverRequest(log, seen, answer = () => ({ status: 200, data: { OrganizationId: 'org-1' }, headers: { 'www-authenticate': 'Bearer' } })) {
-  const real = require('../host/dataverse-auth.js');
+  const real = require('#model-apps/scripts/host/dataverse-auth.js');
   const dataverseRequest = async (u, method, apiPath) => {
     if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not answered here`);
     log.push('WhoAmI');
@@ -1156,14 +1157,14 @@ function languagesOverRequest(log) {
   const auth = signInOverRequest(log, [])['./host/dataverse-auth.js'];
   return {
     './host/dataverse-auth.js': { ...auth, readOrgLanguageCode: async () => 1033, readProvisionedLanguages: async () => { log.push('provisioned languages'); return [1033, 3082]; } },
-    './host/entity-provision.js': require('../host/entity-provision.js'),
+    './host/entity-provision.js': require('#model-apps/scripts/host/entity-provision.js'),
   };
 }
 // The body's readers of the languages, as the body calls them with what it is handed (`provisionedLanguages`): the localized-label check
 // before anything is written (host/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
 // them for its settle (host/dashboard-reconcile.js tileCaptionLanguages).
 const languageReaders = (spec, tile) => async (o) => {
-  await require('../host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
+  await require('#model-apps/scripts/host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
   if (tile) await o.provisionedLanguages();
   return { ok: true, dryRun: false, created: {} };
 };
@@ -1195,25 +1196,25 @@ test('the provisioned languages are read only when a reader needs them, once per
 });
 
 test('the engine route\'s identity read is refused, not sent, when the sign-in check sent nothing to answer from', async () => {
-  const { engineBootstrap } = require('../../engine/build/host-select.js');
+  const { engineBootstrap } = require('#model-apps/engine/build/host-select.js');
   let sent = 0;
   const boot = engineBootstrap(async () => { sent += 1; return { status: 200 }; }, async () => null);
   await assert.rejects(boot.bootstrap.whoAmI(), { code: 'build-host-refused' });
   assert.strictEqual(sent, 0);
 });
 test('on the engine route declared business rules and process flows are taken in: with no workflow port handed, the body entered through the sealed entry builds on to the lease\'s SDK, for a fresh effect and a stored one alike, and no workflow effect is opened over the process', async (t) => {
-  const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
-  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-  const { openManagedBindings } = require('../host/managed-bindings.js');
+  const { BUILD_ENTRY_CODES } = require('#model-apps/engine/build/entry-pair.js');
+  const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+  const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
   let opened = 0;
-  t.mock.method(require('../host/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
+  t.mock.method(require('#model-apps/scripts/host/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
   // The body and the workflow driver bind the opener when they load, so they are loaded again over the observed one and kept for the run
   // (the body loads the settlement modules only when a rule or a flow is reached).
   const chain = ['host/sdk-build.js', 'host/managed-feature-contract.js', 'host/workflow-drive.js', 'host/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));
   const kept = chain.map((f) => require.cache[f]);
   t.after(() => chain.forEach((f, i) => { if (kept[i]) require.cache[f] = kept[i]; else delete require.cache[f]; }));
   chain.forEach((f) => { delete require.cache[f]; });
-  const { createEngineEntry } = require('../host/sdk-build.js');
+  const { createEngineEntry } = require('#model-apps/scripts/host/sdk-build.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   const was = { rules: DECLARED_FEATURES.rules, bpf: DECLARED_FEATURES.bpf };
   t.after(() => Object.assign(DECLARED_FEATURES, was));
@@ -1285,8 +1286,8 @@ test('on the engine route a build that applied is ended by the command with its 
 });
 
 test('on the engine route an advisory verify that cannot run is a warning: the build still succeeds and its root is ended with that success', async () => {
-  const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../host/verify-spec.js');
+  const realVerify = require('#model-apps/scripts/verify-model-app.js');
+  const verifySpecModule = require('#model-apps/scripts/host/verify-spec.js');
   const log = [];
   const calls = [];
   const { run, input } = engineCommand(log, SPEC, { host: tracedHost(log, calls), modules: {
@@ -1341,7 +1342,7 @@ test('on the engine route a transient failure of a lease\'s work is retried: the
 });
 
 test('a lease that fails to open is final, and its failure keeps what the original said of itself: its own fields, its code and the original as the cause', async () => {
-  const { engineBuildDeps } = require('../host/engine-build-deps.js');
+  const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
   // An original that calls itself transient, and carries an enumerable cause of its own: the carrier is still final, and its cause is the original.
   const unopened = Object.assign(new Error('the lease could not be opened'), { code: 'LEASE_UNMADE', phase: 'pre-build', statusCode: 503, nextStep: 'sign in again', transient: true, cause: new Error('the socket closed') });
   const built = Object.freeze({ connections: undefined, withAttempt: async () => { throw unopened; } });

@@ -6,11 +6,12 @@
 // environment and it keeps module state), with sockets and child processes refused so a script without a `require.main` guard
 // cannot reach anything; an entry that exits, writes output or throws on require is recorded as such and not inspected.
 //   node scripts/tests/helpers/entry-export-shapes.js [--write | --check]   (the golden is scripts/tests/golden/entry-export-shapes.json)
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const GOLDEN = path.join(__dirname, '..', 'golden', 'entry-export-shapes.json');
 
 // The environment variables of the plugin's own (not Node's or the OS's, which differ per machine) that requiring the entry reads:

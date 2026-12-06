@@ -3,11 +3,12 @@
 // a success into a `ConnectionError` that QUOTES the body, and the scripts print that message, so an authorization layer or a gateway that repeats the token it rejected — whole
 // or in part — would print it. The Power Apps client has always done this for its own answers (tests/power-apps-service-client.test.js); this is the same, shared, rule for the
 // Dataverse client, with one difference that is the point of its tests: the bytes of a SUCCESS are the caller's data and are never touched.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createAzHttpClient, scrub, scrubAnswer, completeBatchStatus } = require('../host/sdk-http-client.js');
+const { createAzHttpClient, scrub, scrubAnswer, completeBatchStatus } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = `${ORIGIN}/api/data/v9.0`;
@@ -200,7 +201,7 @@ test('the scrubber is the one the Power Apps client uses — shared, exported, a
   assert.match(JSON.stringify(scrubAnswer(nested, TOKEN)), /too deeply nested to scrub/);
   // The client's logic is the pure half (engine/transport/), which takes the scrubber from the engine's
   // HTTP client — the module host/sdk-http-client.js re-exports it from.
-  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'power-apps-service-client.js'), 'utf8');
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'transport', 'power-apps-service-client.js'), 'utf8');
   assert.match(source, /require\('(?:\.\/|(?:\.\.\/)+(?:engine\/transport\/)?)http-client\.js'\)/, 'the Power Apps client takes the scrubber from the shared module');
   assert.doesNotMatch(source, /function scrub(Answer)?\(/, 'and does not define one of its own');
 });

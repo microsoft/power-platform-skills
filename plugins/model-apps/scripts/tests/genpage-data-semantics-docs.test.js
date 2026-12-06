@@ -3,12 +3,13 @@
 // Nothing executes these documents, so a reworded rule could quietly put back the advice that broke pages: that a lookup's
 // `_<field>_value` is a GUID (the current player returns `/<table>(<guid>)` for Customer and Owner lookups), that a Customer
 // lookup can be opened as an account, or that a failed lookup write may be retried.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8').replace(/\r\n/g, '\n');
 const RULES = read('references', 'rules.md');
 const LOOKUPS_HEADING = '### Lookup references (Customer, Owner, Regarding and every other lookup)';

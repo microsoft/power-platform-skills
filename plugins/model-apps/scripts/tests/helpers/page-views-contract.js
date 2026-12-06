@@ -5,7 +5,7 @@
 // one to be absent (`loadParser`) or to be a particular one (`ts`), so it holds whatever loader the set was made with.
 
 const assert = require('node:assert/strict');
-const { blankNonCodePreservingTemplateExpressions } = require('../../../engine/features/pages/source-literals.js');
+const { blankNonCodePreservingTemplateExpressions } = require('#model-apps/engine/features/pages/source-literals.js');
 
 const CALL = 'navigateTo({pageType:"generative", pageId:"PAGEREF_detail"});';
 const page = (snippet) => `import * as React from "react";\n${snippet}\nexport default function Page() {\n  ${CALL}\n  return null;\n}\n`;

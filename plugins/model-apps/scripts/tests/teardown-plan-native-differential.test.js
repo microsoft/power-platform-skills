@@ -30,7 +30,7 @@ const { recordPlan, planBuilds, runPlanInNode, wire } = require('./helpers/teard
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { onRoute } = require('./helpers/guarded-route.js');
-const { cliEmit } = require('../teardown-model-app.js');
+const { cliEmit } = require('#model-apps/scripts/teardown-model-app.js');
 
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
 const BUILDS = planBuilds(makeTempDir('teardown-plan-native-builds-'));

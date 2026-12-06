@@ -10,7 +10,7 @@ const GOLDEN = require('./fixtures/lookup-metadata-golden.json');
 const { lookupMetadataAnswers } = require('../../engine/tests/helpers/lookup-metadata-vectors.js');
 
 test('lookup discovery answers, refuses and reads exactly as recorded', async () => {
-  const answers = JSON.parse(JSON.stringify(await lookupMetadataAnswers(require('../../engine/read/lookup-metadata.js'))));
+  const answers = JSON.parse(JSON.stringify(await lookupMetadataAnswers(require('#model-apps/engine/read/lookup-metadata.js'))));
   for (const part of Object.keys(GOLDEN)) {
     for (const [name, recorded] of Object.entries(GOLDEN[part])) assert.deepEqual(answers[part][name], recorded, `${part} ${name}`);
     assert.deepEqual(Object.keys(answers[part]), Object.keys(GOLDEN[part]));
@@ -23,7 +23,7 @@ test('lookup discovery answers, refuses and reads exactly as recorded', async ()
 test('lookup discovery answers, refuses and reads the same in a bare-V8 realm as on Node', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
-  const node = JSON.parse(JSON.stringify(await lookupMetadataAnswers(require('../../engine/read/lookup-metadata.js'))));
+  const node = JSON.parse(JSON.stringify(await lookupMetadataAnswers(require('#model-apps/engine/read/lookup-metadata.js'))));
   const hosted = createHostedRealm({
     entries: { lookup: 'read/lookup-metadata.js' },
     helpers: { vectors: 'lookup-metadata-vectors.js', hosted: 'lookup-metadata-hosted.js' },
@@ -38,7 +38,7 @@ test('lookup discovery answers, refuses and reads the same in a bare-V8 realm as
 // The SDK is the read's only I/O and it is taken first: an SDK without a callable fetchEntityMetadata, or without a `dataverse`
 // client object, is one typed PORT_MISSING naming what is missing, before the table list is looked at and with nothing read.
 test('lookup discovery refuses an SDK without either of its ports, by name, before anything is read', async () => {
-  const { readLookupMetadata } = require('../../engine/read/lookup-metadata.js');
+  const { readLookupMetadata } = require('#model-apps/engine/read/lookup-metadata.js');
   const { memorySdk } = require('../../engine/tests/helpers/lookup-metadata-vectors.js');
   const missingPort = (...ports) => (error) => {
     assert.equal(error.code, 'PORT_MISSING', String(error && error.stack));
@@ -66,7 +66,7 @@ test('lookup discovery refuses an SDK without either of its ports, by name, befo
 
 // The ports are read once: an SDK whose members answer the first time and then nothing reads every table as a stable one does.
 test('lookup discovery reads its ports once', async () => {
-  const { readLookupMetadata } = require('../../engine/read/lookup-metadata.js');
+  const { readLookupMetadata } = require('#model-apps/engine/read/lookup-metadata.js');
   const { memorySdk } = require('../../engine/tests/helpers/lookup-metadata-vectors.js');
   const stable = memorySdk();
   const expected = await readLookupMetadata(stable, ['opportunity', 'quote']);
@@ -85,7 +85,7 @@ test('lookup discovery takes the client\'s methods once and refuses a client wit
   const { clientPortAnswers } = require('../../engine/tests/helpers/lookup-metadata-vectors.js');
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
-  const node = JSON.parse(JSON.stringify(await clientPortAnswers(require('../../engine/read/lookup-metadata.js'))));
+  const node = JSON.parse(JSON.stringify(await clientPortAnswers(require('#model-apps/engine/read/lookup-metadata.js'))));
   for (const name of ['noGetOneTable', 'noGetNoTable', 'getNotCallableOneTable', 'getNotCallableNoTable']) {
     assert.deepEqual({ threw: node[name].threw, code: node[name].code, ports: node[name].ports, log: node[name].log },
       { threw: 'TypeError', code: 'PORT_MISSING', ports: ['dataverse.get'], log: [] }, name);

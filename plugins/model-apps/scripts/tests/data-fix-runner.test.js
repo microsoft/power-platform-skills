@@ -7,16 +7,17 @@
 // conflict and is kept; a deleted row is gone; an unanswered request is unknown and stops the run; a crash between the
 // journal entries refuses any further write; resume sends only notAttempted rows; revert needs its own consent and
 // restores only rows nobody changed since.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const runner = require('../host/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const runner = require('#model-apps/scripts/host/data-fix-runner.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
 const TOKEN = 'x'.repeat(48);
@@ -181,7 +182,7 @@ test('a second writer on the same table is refused while the lease is held', asy
 });
 
 test('the CLI prints counts, codes and paths only, and refuses a filter plan without --max-rows', () => {
-  const script = path.join(__dirname, '..', 'data-fix.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'data-fix.js');
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const appDir = makeTempDir('data-fix-cli-');
@@ -388,7 +389,7 @@ for (const mixed of [false, true]) {
     const env = { ...process.env, FAKE_DATA_FIX_ORG: stateFile };
     delete env.NODE_TEST_CONTEXT;
     const revert = (extra = []) => {
-      const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(__dirname, '..', 'data-fix.js'), 'revert', '--env', ORIGIN, '--app-dir', appDir, '--plan-id', planned.planId, ...extra], { env, encoding: 'utf8' });
+      const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(PLUGIN_ROOT, 'scripts', 'data-fix.js'), 'revert', '--env', ORIGIN, '--app-dir', appDir, '--plan-id', planned.planId, ...extra], { env, encoding: 'utf8' });
       return { status: r.status, out: JSON.parse(r.stdout), text: r.stdout + r.stderr };
     };
     const review = revert();
@@ -435,7 +436,7 @@ function dataFixCli(org) {
       fs.writeFileSync(stateFile, JSON.stringify({ ...state, ...fake.snapshot() }));
     },
     run(verb, args) {
-      const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(__dirname, '..', 'data-fix.js'), verb, '--env', ORIGIN, '--app-dir', appDir, ...args], { env, encoding: 'utf8' });
+      const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(PLUGIN_ROOT, 'scripts', 'data-fix.js'), verb, '--env', ORIGIN, '--app-dir', appDir, ...args], { env, encoding: 'utf8' });
       // data-fix.js exits 0 or 1 and nothing else: a process that could not start, was killed, or crashed is the run's own failure,
       // named here, never a reading of the command's result (a CI run once read `out` as null, with nothing to say why).
       if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {

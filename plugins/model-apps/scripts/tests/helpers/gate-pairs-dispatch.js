@@ -20,8 +20,8 @@
 const path = require('node:path');
 const G = require('./gate-pairs.js');
 const S = require('./request-scope-scenarios.js');
-const MFC = require('../../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const MFC = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 
 // The dispatch kit (engine/gates/dispatch-facets.js checkDispatchKit): the ambient observer's own rules for a reply, so both
 // sides judge an answer alike (which request is a receipt's create the gate reads itself, by the ambient rule). They stay

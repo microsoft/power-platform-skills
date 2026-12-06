@@ -1,6 +1,7 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
 // The oracle loaders (helpers/typescript-oracle.js). A parser or a lexer that a test is pointed at by an environment variable must load: the CI job that runs the oracle tests (test-model-apps-lexer-oracles) sets the three
 // variables, and a wrong path or a renamed file must fail the job, not skip every oracle test and pass. Unset, a loader answers null and its tests skip.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -45,5 +46,5 @@ test('an oracle that a variable points at and that loads is returned', () => {
   const module = path.join(__dirname, 'helpers', 'misread-page.js');
   assert.deepStrictEqual(load('loadTypescriptOracle', { TYPESCRIPT_ORACLE_PATH: module }), { loaded: 'object' });
   assert.deepStrictEqual(load('loadBabelOracle', { BABEL_ORACLE_PATH: module }), { loaded: 'object' });
-  assert.deepStrictEqual(load('loadBaseLexer', { BASE_LIB_PATH: path.join(__dirname, '..', 'host') }), { loaded: 'object' });
+  assert.deepStrictEqual(load('loadBaseLexer', { BASE_LIB_PATH: path.join(PLUGIN_ROOT, 'scripts', 'host') }), { loaded: 'object' });
 });

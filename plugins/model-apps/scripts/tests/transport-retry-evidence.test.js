@@ -7,12 +7,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createLegacyRequest } = require('../../engine/transport/legacy-request.js');
-const { answerEvidence, mayResend } = require('../../engine/transport/answer-evidence.js');
-const { createHttpClient } = require('../../engine/transport/http-client.js');
-const { parseUrlFacts } = require('../host/contract-host.js');
-const { dataverseRequest } = require('../host/dataverse-auth.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createLegacyRequest } = require('#model-apps/engine/transport/legacy-request.js');
+const { answerEvidence, mayResend } = require('#model-apps/engine/transport/answer-evidence.js');
+const { createHttpClient } = require('#model-apps/engine/transport/http-client.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
+const { dataverseRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const RECORD = `${ORG}/api/data/v9.2/accounts(00000000-0000-0000-0000-000000000001)`;

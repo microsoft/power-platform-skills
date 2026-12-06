@@ -6,9 +6,10 @@
 //   review, each result the apply records): the request and the plan's rows are held then, and the review and the plan's JSON are made.
 // A collection before each reading makes it the memory a path holds, not when V8 last collected: the same run reads the same, so two
 // paths can be compared by a few megabytes. File: `{ "peakMb": 23.4, "samples": 812 }`.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 
 if (typeof global.gc !== 'function') throw new Error('data-fix-heap-preload: run node with --expose-gc');
 let peak = 0;

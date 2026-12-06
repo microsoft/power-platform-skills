@@ -4,6 +4,7 @@
 // compare each profile with itself across hosts; this is the comparison across profiles, so a change that moves only the safe
 // answers (a finding dropped, a path misfiled, an authored text altered) fails the plugin's own suite. The two-host parity eval
 // (evals/model-apps/engine) runs the same comparison, helpers/profile-agreement.js, on every App Spec.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const path = require('node:path');
 const { createProfileEngines, operationsFor, agree, OPERATION_COUNT } = require('./helpers/profile-agreement.js');
 const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
 
-const SAMPLES = path.join(__dirname, '..', '..', 'samples');
+const SAMPLES = path.join(PLUGIN_ROOT, 'samples');
 
 // Corpus specs on which an operation throws under both profiles: a malformed shape the renderer does not guard against (#70:
 // entity columns that are not a list). Both profiles must crash alike there, and nowhere else in this slice — #460, a web

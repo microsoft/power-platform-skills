@@ -10,7 +10,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { seeded, int, nearUtf8Bytes, randomBytes, randomText, corpusBytes, CORPUS, bareSupport } = require('./helpers/support-corpus.js');
-const utf8 = require('../support/utf8.js');
+const utf8 = require('#model-apps/engine/support/utf8.js');
 
 const { UTF8_MODES, decodeUtf8, decodeUtf8Fatal, encodeUtf8, utf8ByteLength, wellFormedText } = utf8;
 
@@ -97,7 +97,7 @@ test('the UTF-8 helpers run in a bare V8 context with no Node global', () => {
 });
 
 test('engine/pages/utf8.js keeps exactly its old surface: two names, and a second argument that changes nothing', () => {
-  const old = require('../pages/utf8.js');
+  const old = require('#model-apps/engine/pages/utf8.js');
   assert.deepEqual(Object.keys(old), ['decodeUtf8Fatal', 'encodeUtf8']);
   for (const mode of [undefined, UTF8_MODES.FATAL_KEEP_BOM, UTF8_MODES.FATAL_STRIP_BOM, 'not a mode']) {
     assert.deepEqual([...old.encodeUtf8('\ud800', mode)], [0xef, 0xbf, 0xbd], `encodeUtf8 with ${mode}`);

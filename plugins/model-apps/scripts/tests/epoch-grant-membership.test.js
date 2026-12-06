@@ -6,18 +6,18 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEpochGrants } = require('../../engine/gates/epoch-grants.js');
-const { createBuildDispatch } = require('../../engine/gates/build-dispatch.js');
-const L = require('../../engine/context/scope-lineage.js');
+const { createEpochGrants } = require('#model-apps/engine/gates/epoch-grants.js');
+const { createBuildDispatch } = require('#model-apps/engine/gates/build-dispatch.js');
+const L = require('#model-apps/engine/context/scope-lineage.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { grantLease, standInFeature, sent, settled, ENV, APP, MAIN, OTHER, SOL, H } = require('./helpers/epoch-grant-lease.js');
 const { witness, reachable, TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
-const { runManagedFeature } = require('../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 
 const MEMBER = { componentId: MAIN, componentType: 60, solutionUniqueName: SOL };
 const committed = (out) => !!(out && out.result && out.result.committed === true);

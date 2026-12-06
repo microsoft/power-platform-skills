@@ -8,9 +8,9 @@ const {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED, SESSION_CLOSED,
   READ_ONLY_SURFACE_INCOMPLETE, SESSION_SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED, SESSION_READ_FAILED, ARGUMENT_SHAPES,
   TEARDOWN_PLAN_SURFACE, SESSION_ARGUMENT_UNAPPROVED, MANAGED_READ_SURFACE,
-} = require('../transport/read-only-session.js');
-const { createReadPolicy } = require('../transport/read-policy.js');
-const { withRequestScope, scopeOf } = require('../context/request-scope.js');
+} = require('#model-apps/engine/transport/read-only-session.js');
+const { createReadPolicy } = require('#model-apps/engine/transport/read-policy.js');
+const { withRequestScope, scopeOf } = require('#model-apps/engine/context/request-scope.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = `${ORIGIN}/api/data/v9.2`;
@@ -371,7 +371,7 @@ test('a result that is not plain data is refused, whatever it hides behind: a Da
 // with its send history and Retry-After as non-enumerable registered symbols on the body. The preview reads only the status, as the
 // command line's does; its surface leaves exactly those two marks out of the copy, and nothing else.
 test('the teardown preview is handed a delivered failure without the HTTP client\'s two marks; any other symbol, and app.read, are refused as before', async () => {
-  const { HTTP_SEND_HISTORY, HTTP_RETRY_AFTER } = require('../transport/http-client.js');
+  const { HTTP_SEND_HISTORY, HTTP_RETRY_AFTER } = require('#model-apps/engine/transport/http-client.js');
   assert.deepEqual(TEARDOWN_PLAN_SURFACE.answerMarks, [HTTP_SEND_HISTORY, HTTP_RETRY_AFTER], 'the marks are the client\'s own');
   const mark = (body, key, enumerable = false) => Object.defineProperty(body, key, { value: { sends: 6 }, enumerable });
   const delivered = (status = 429, marks = [HTTP_SEND_HISTORY, HTTP_RETRY_AFTER]) => {
@@ -414,7 +414,7 @@ test('the teardown preview is handed a delivered failure without the HTTP client
 
 // Leaving the marks out is the preview's own setting, and it covers one thing: a raw GET's delivered HTTP failure.
 test('only a surface\'s own settings count: a value planted on Object.prototype gives app.read neither marks to leave out nor argument rules', async () => {
-  const { HTTP_SEND_HISTORY, HTTP_RETRY_AFTER } = require('../transport/http-client.js');
+  const { HTTP_SEND_HISTORY, HTTP_RETRY_AFTER } = require('#model-apps/engine/transport/http-client.js');
   const body = Object.defineProperty({ error: {} }, HTTP_SEND_HISTORY, { value: { sends: 6 } });
   const { sdk } = fakeSdk();
   sdk.dataverse.get = async () => ({ status: 429, headers: {}, body });
@@ -430,7 +430,7 @@ test('only a surface\'s own settings count: a value planted on Object.prototype 
 });
 
 test('marks are left out of a raw GET\'s HTTP failure only: a member\'s marked failure, and a status that is no HTTP failure, are refused', async () => {
-  const { HTTP_SEND_HISTORY } = require('../transport/http-client.js');
+  const { HTTP_SEND_HISTORY } = require('#model-apps/engine/transport/http-client.js');
   const delivered = (status) => ({ status, headers: {}, body: Object.defineProperty({ error: {} }, HTTP_SEND_HISTORY, { value: { sends: 6 } }) });
   const { sdk } = fakeSdk();
   const open = () => readOnlyFacade(sdk, { makeError, surface: TEARDOWN_PLAN_SURFACE, boundApp: 'contoso_app' }).facade;
@@ -586,7 +586,7 @@ test('a revoked facade refuses every member, URL building included, and its call
 // made in this realm is copied. The general clone still copies the foreign value (support/clone.js is unchanged for its other users).
 test('a live value of another realm handed straight to the facade is refused, with no bridge in the way; the same data of this realm is copied', async () => {
   const vm = require('node:vm');
-  const { clonePlain } = require('../support/clone.js');
+  const { clonePlain } = require('#model-apps/engine/support/clone.js');
   const other = vm.createContext({});
   const foreign = (source) => vm.runInContext(`(${source})`, other);
   const cases = [

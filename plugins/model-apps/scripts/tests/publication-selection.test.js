@@ -9,21 +9,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // Every dashboard workspace scope opened, as the code that opens it receives it. sdk-build.js takes the function once, when
 // it is loaded, so the module's export is wrapped here, before anything below loads it.
-const workspaceModule = require('../host/dashboard-recovery-workspace.js');
+const workspaceModule = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
 const scopesOpened = [];
 const openScope = workspaceModule.withDashboardWorkspaceScope;
 workspaceModule.withDashboardWorkspaceScope = (options, fn) => openScope(options, (scope) => { scopesOpened.push(scope); return fn(scope); });
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { withDashboardWorkspaceScope } = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { createEngineEntry, runSdkBuild } = require('../host/sdk-build.js');
+const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+const { createEngineEntry, runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { runManagedFeature, createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
 const { receiptStandIn, faceStandIn } = require('./helpers/dashboard-receipt-stand-in.js');
 
 const H = (c) => c.repeat(64);

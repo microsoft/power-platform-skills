@@ -2,17 +2,18 @@
 // scripts/write-app-spec-doc.js with --env, end to end through its main(): what it reads of the environment (the app, and the roles associated with it —
 // nothing else, and nothing written), what the document and the warnings say of it, and that a read that cannot be made never costs the document.
 // The SDK and the HTTP client are stubs here; the real bundle is driven in app-roles.test.js.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
-const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
 const { extensionSpec, grant } = require('./helpers/app-access-specs.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'write-app-spec-doc.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'write-app-spec-doc.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = '22222222-2222-4222-8222-222222222222';
 const ROLE_PM = '00000000-0000-4000-8000-000000000001';

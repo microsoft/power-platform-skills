@@ -12,14 +12,15 @@
 //     vocabulary. It reads literal text only — no constant folding or call-graph analysis — so it is backed by the behavioural tests above,
 //     which check the actual messages, a real halt that sent nothing among them.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const { blankLiterals, commentRanges } = require('../../engine/features/pages/source-literals.js');
+const { blankLiterals, commentRanges } = require('#model-apps/engine/features/pages/source-literals.js');
 // The writer's source itself, not the binding that hands it Node's URL parser: the scans below read its text and recompile it.
-const LIB = path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-run.js');
+const LIB = path.join(PLUGIN_ROOT, 'engine', 'features', 'commands', 'command-state-run.js');
 const { NODE_PORTS } = require('./helpers/command-state-node-transport.js');
 const { ROW_OUTCOMES, DRIFT_BEFORE, ROW_MESSAGES, renderRowHistory, checkRowRecord, createCommandStatePublicationObserver } = require(LIB);
 
@@ -202,7 +203,7 @@ const ROW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 // One row through a writer's own steps against the fake org (a real raw client and the feature's transport): preflight, recheck, apply,
 // then — when `drift` — the build's publication answered ok, the row changed, and the final proof.
 async function throughWriter(writer, { hidden = false, patch, drift = false } = {}) {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
   const spec = { app: { name: 'Support', uniqueName: 'contoso_Support' }, commandStates: [{ entity: T, location: 'MainTab', scope: 'table', rowId: ROW, hidden: true }] };
@@ -264,13 +265,13 @@ function claimWordingOutside(source, from = 0, to = 0) {
 const vocabularyOf = (run) => [run.indexOf('const ROW_OUTCOMES = '), run.indexOf('const named = ')];
 function writerSources() {
   const run = fs.readFileSync(LIB, 'utf8');
-  const cli = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'build-console.js'), 'utf8');
+  const cli = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'build-console.js'), 'utf8');
   const from = cli.indexOf('function printCommandStatePlan(');
   const to = cli.indexOf('const PREVIEW_REASON_WORDS');
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
   return [
     ['engine/features/commands/command-state-run.js', run, ...vocabularyOf(run)],
-    ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
+    ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
     ['engine/build/build-console.js (command states)', cli.slice(from, to), 0, 0],
   ];
 }

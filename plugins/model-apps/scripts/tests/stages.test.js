@@ -1,9 +1,10 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { PHASES, STAGES, phasesForStage, stagePhasesOrResolve } = require(path.join(__dirname, '..', '..', 'engine', 'support', 'stages.js'));
-const { resolvePhases } = require(path.join(__dirname, '..', 'host', 'sdk-build.js'));
+const { PHASES, STAGES, phasesForStage, stagePhasesOrResolve } = require(path.join(PLUGIN_ROOT, 'engine', 'support', 'stages.js'));
+const { resolvePhases } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-build.js'));
 
 test('PHASES is the canonical 16-phase ordered list', () => {
   assert.deepStrictEqual(PHASES, ['solution', 'data-model', 'sample-data', 'web-resources', 'views', 'charts', 'forms', 'business-rules', 'business-process-flows', 'commands', 'dashboards', 'app-shell', 'pages', 'ai-features', 'security', 'publish']);

@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const https = require('node:https');
-const { createCancelController } = require('../../engine/ports/cancel.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
 const { registerHttpConformance, BIG_BODY, TRICKLE, unlessPaused } = require('../../engine/tests/port-conformance/http.js');
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerEntropyConformance } = require('../../engine/tests/port-conformance/entropy.js');
@@ -21,23 +21,23 @@ const { registerLanguagesConformance } = require('../../engine/tests/port-confor
 const { registerSdkErrorsConformance } = require('../../engine/tests/port-conformance/sdk-errors.js');
 const { registerCancelConformance } = require('../../engine/tests/port-conformance/cancel.js');
 const { registerHostBytesConformance } = require('../../engine/tests/port-conformance/host-bytes.js');
-const { checkHttpOutcome } = require('../../engine/ports/http.js');
-const { checkUrl } = require('../../engine/ports/url.js');
-const CORPUS = require('../../engine/support/url-facts.corpus.json');
-const { createNodeHttp, causeOfNodeError, failureWords, leftUnsettledByNode } = require('../host/node/http.js');
-const { makeRequest } = require('../host/dataverse-auth.js');
+const { checkHttpOutcome } = require('#model-apps/engine/ports/http.js');
+const { checkUrl } = require('#model-apps/engine/ports/url.js');
+const CORPUS = require('#model-apps/engine/support/url-facts.corpus.json');
+const { createNodeHttp, causeOfNodeError, failureWords, leftUnsettledByNode } = require('#model-apps/scripts/host/node/http.js');
+const { makeRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { createNodeClock } = require('../host/node/clock.js');
-const { createNodeEntropy } = require('../host/node/entropy.js');
-const { createNodeLanguages } = require('../host/node/languages.js');
-const { sdkErrorsOf } = require('../../engine/support/sdk-errors.js');
-const { nodePorts } = require('../host/node/ports.js');
-const { createNodeCancel, cancelFromAbortSignal } = require('../host/node/cancel.js');
-const { createNodeUrl } = require('../host/node/url.js');
-const { parseUrlFacts } = require('../host/contract-host.js');
-const { nodeTransport } = require('../host/node-transport.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
+const { createNodeEntropy } = require('#model-apps/scripts/host/node/entropy.js');
+const { createNodeLanguages } = require('#model-apps/scripts/host/node/languages.js');
+const { sdkErrorsOf } = require('#model-apps/engine/support/sdk-errors.js');
+const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
+const { createNodeCancel, cancelFromAbortSignal } = require('#model-apps/scripts/host/node/cancel.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
+const { nodeTransport } = require('#model-apps/scripts/host/node-transport.js');
 const { registerPromotionCodecConformance } = require('../../engine/tests/port-conformance/promotion-codec.js');
-const { NODE_CODEC } = require('../host/node/promotion-codec.js');
+const { NODE_CODEC } = require('#model-apps/scripts/host/node/promotion-codec.js');
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -145,7 +145,7 @@ registerHttpConformance('node http (TLS, engine credentials)', nodeHttpFixture({
 registerClockConformance('node clock', async () => ({ port: createNodeClock(), elapse: wait }));
 registerEntropyConformance('node entropy', async () => ({ port: createNodeEntropy() }));
 // Node's bytes are a Buffer: a plain Uint8Array is not, and the create pin's screen refuses it as a body it cannot read.
-registerHostBytesConformance('node', () => ({ port: require('../host/node/ports/hostBytes.js').hostBytesPort(), bytesOf: (numbers) => Buffer.from(numbers), others: [['a plain Uint8Array', new Uint8Array([0x7b, 0x7d])]] }));
+registerHostBytesConformance('node', () => ({ port: require('#model-apps/scripts/host/node/ports/hostBytes.js').hostBytesPort(), bytesOf: (numbers) => Buffer.from(numbers), others: [['a plain Uint8Array', new Uint8Array([0x7b, 0x7d])]] }));
 
 // The Node languages adapter over host/dataverse-auth.js's own readers, sent on a request that answers as dataverseRequest does
 // ({ status, data } for every HTTP answer); unreachable, it answers 503 to one read and throws a refused socket for the other, so both
@@ -167,7 +167,7 @@ function nodeLanguagesFixture(viaPorts) {
     const unavailable = () => { throw new Error('test port unavailable'); };
     const load = fault === 'loader' ? unavailable
       : fault === 'reader' ? () => ({ readOrgLanguageCode: unavailable, readProvisionedLanguages: unavailable })
-        : () => require('../host/dataverse-auth.js');
+        : () => require('#model-apps/scripts/host/dataverse-auth.js');
     const languageReads = { load, request };
     return { port: viaPorts ? nodePorts({ languageReads }).languages : createNodeLanguages(languageReads), envUrl };
   };
@@ -177,10 +177,10 @@ registerLanguagesConformance('node languages (through nodePorts)', nodeLanguages
 
 // The sdkErrors port (engine/support/sdk-errors.js) over the vendored bundle host/maker-sdk.js loads: the class every SDK the plugin
 // makes throws. Its refusals of a missing loader and of a core without the class are held in engine/tests/support-sdk-errors.test.js.
-registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: sdkErrorsOf(() => require('../host/maker-sdk.js')) }));
+registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: sdkErrorsOf(() => require('#model-apps/scripts/host/maker-sdk.js')) }));
 
 test('node sdkErrors: the bundle is loaded at the first error made or classified, each time, and is the class host/maker-sdk.js exports', () => {
-  const makerSdk = require('../host/maker-sdk.js');
+  const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
   let loads = 0;
   const port = sdkErrorsOf(() => { loads += 1; return makerSdk; });
   assert.equal(loads, 0, 'nothing is loaded until an error is made or classified');

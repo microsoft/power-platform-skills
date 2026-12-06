@@ -3,9 +3,9 @@
 // words: they were two copies once, and a check added to one had to be found missing from the other.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { pageStructureProblems } = require('../host/page-structure.js');
-const workerGate = require('../genpage-worker-output.js').structuralProblems;
-const promotionGate = require('../promote-intent-pages.js').structuralProblems;
+const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
+const workerGate = require('#model-apps/scripts/genpage-worker-output.js').structuralProblems;
+const promotionGate = require('#model-apps/scripts/promote-intent-pages.js').structuralProblems;
 
 const CASES = [
   ['complete page', 'export default function P() {\n  return <div>ok</div>;\n}\n'],

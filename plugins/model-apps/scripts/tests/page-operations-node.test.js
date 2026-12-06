@@ -9,12 +9,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PAGE_UPLOAD_PORTS } = require('../../engine/contract/page-upload-ports.js');
-const pageCommand = require('../../engine/operations/page-command.js');
+const { PAGE_UPLOAD_PORTS } = require('#model-apps/engine/contract/page-upload-ports.js');
+const pageCommand = require('#model-apps/engine/operations/page-command.js');
 const memory = require('../../engine/tests/helpers/page-upload-memory.js');
-const { pageOperationPorts, runPageLine, nodeHands, HANDS } = require('../host/page-operations-node.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
-const { createEngine } = require('../../engine/index.js');
+const { pageOperationPorts, runPageLine, nodeHands, HANDS } = require('#model-apps/scripts/host/page-operations-node.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { createEngine } = require('#model-apps/engine/index.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

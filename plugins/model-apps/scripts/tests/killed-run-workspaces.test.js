@@ -8,8 +8,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { privateTempRoot, tempEnv, startTarget, isRunning, waitUntil, readJsonWhenWritten, deadPid, holdExclusively, onTestEnd } = require('./helpers/kill-target-client.js');
-const { sweepDeadWorkspaces, workspaceParent, OWNER_FILE, REMOVING_SUFFIX, LENT_KEEP_MS } = require('../host/temp-workspace.js');
-const { ownerStamp } = require('../host/process-owner.js');
+const { sweepDeadWorkspaces, workspaceParent, OWNER_FILE, REMOVING_SUFFIX, LENT_KEEP_MS } = require('#model-apps/scripts/host/temp-workspace.js');
+const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 

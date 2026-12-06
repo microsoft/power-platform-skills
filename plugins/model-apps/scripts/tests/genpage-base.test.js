@@ -19,7 +19,7 @@ const {
   compareWithMarker,
   lineDelta,
   deployedCopyPath,
-} = require('../host/genpage-base.js');
+} = require('#model-apps/scripts/host/genpage-base.js');
 
 const dirs = [];
 test.after(() => {
@@ -263,7 +263,7 @@ test('lineDelta counts multiset line differences and ignores pac download noise'
 });
 
 function loadCli() {
-  return require('../genpage-base.js');
+  return require('#model-apps/scripts/genpage-base.js');
 }
 
 function runCli(argv, deps) {

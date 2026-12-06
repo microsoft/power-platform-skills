@@ -6,7 +6,7 @@
 // of a refused activation included) relies on this, so it is pinned here at the lifecycle, with no network and no lease.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createManagedLifecycle } = require('../../engine/build/managed-lifecycle.js');
+const { createManagedLifecycle } = require('#model-apps/engine/build/managed-lifecycle.js');
 
 test('every managed invocation on one lease carries a key of its own; a stale invocation\'s facet keeps its own', async () => {
   const writes = [];

@@ -1,4 +1,5 @@
 // @test area=cli layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const {
   detectHost,
   formatUpdateMessage,
   readMarketplaceName,
-} = require('../check-version');
+} = require('#model-apps/scripts/check-version.js');
 
 test('compareSemver compares major, minor, and patch versions', () => {
   assert.equal(compareSemver('1.2.0', '1.2.0'), 0);
@@ -89,11 +90,11 @@ test('readMarketplaceName returns null when no marketplace exists', () => {
 
 // End-to-end: the skills run `node "${PLUGIN_ROOT}/scripts/check-version.js"` from the USER's project
 // directory, so every git call must be anchored to the plugin, never to process.cwd().
-const SCRIPT = path.join(__dirname, '..', 'check-version.js');
+const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'check-version.js');
 // check-version.js starts git through the plugin's process runner, so a copied plugin needs it too.
 const copyRunner = (pluginDir) => {
   fs.mkdirSync(path.join(pluginDir, 'scripts', 'host'), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, '..', 'host', 'process-runner.js'), path.join(pluginDir, 'scripts', 'host', 'process-runner.js'));
+  fs.copyFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-runner.js'), path.join(pluginDir, 'scripts', 'host', 'process-runner.js'));
 };
 
 // The fixture's own git calls (not check-version's: the script's git runs once, as a user's would).
@@ -203,7 +204,7 @@ test('check-version compares against the PLUGIN clone, not the git repo it is ru
 // PATH (helpers/fake-pac.js): every answer git could give is scripted, so no network, clone or real git is needed. The local version
 // changes with every release, so the remote one is derived from it.
 const { installFakePac, envWithOnlyOnPath } = require('./helpers/fake-pac.js');
-const LOCAL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '.plugin', 'plugin.json'), 'utf8'));
+const LOCAL = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, '.plugin', 'plugin.json'), 'utf8'));
 const NEWER = `${Number(LOCAL.version.split('.')[0]) + 1}.0.0`;
 const PREFIX = 'plugins/model-apps/';
 const SHOW_OPEN = ['show', `origin/main:${PREFIX}.plugin/plugin.json`];

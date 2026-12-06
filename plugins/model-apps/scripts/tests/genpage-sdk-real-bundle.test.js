@@ -11,10 +11,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../host/genpage-sdk.js');
-const { workspaceParent } = require('../host/temp-workspace.js');
+const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 const PAGE_TSX = 'src/pages/page.tsx';
@@ -414,7 +414,7 @@ test('REAL BUNDLE: a page made the way the maker lays it out is read as one — 
 // A caller turns the bytes of its file into text once (sourceText) and checks, hashes and sends that text. The backend used to normalize it again, so a
 // file that started with two byte order marks was sent with neither, and what the build recorded as deployed was not what the SDK stored.
 test('REAL BUNDLE: text that starts with a byte order mark is stored with it — create and update — because the one normalization already ran on the bytes', async () => {
-  const { sourceText } = require('../host/genpage-sdk.js');
+  const { sourceText } = require('#model-apps/scripts/host/genpage-sdk.js');
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const canonical = sourceText(Buffer.from(`\uFEFF\uFEFF${SOURCE}`, 'utf8'));
@@ -455,7 +455,7 @@ test('REAL BUNDLE: the backend never touches the app folder: nothing is written 
 // ── What a failed send proves, and what a read proves ───────────────────────────────────────────────────────────────────────────
 // A workspace storage the test can fill up or stop: what the SDK's disk does. `control.full` is how many of the next writes fail with ENOSPC
 // (Infinity: all of them); `control.hold(method)` returns a promise to await first, to stop a call part-way.
-const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
 function flakyStorage(dir, control) {
   const inner = createNodeWorkspaceStorage(dir);
   const storage = {};
@@ -959,7 +959,7 @@ test('REAL BUNDLE: an update the gateway answers 503 with a Retry-After waits no
 // The production client does not send a page's `$batch` again itself (sdk-http-client.test.js holds that: an update's `If-Match: *` writes would skip the SDK's version check), so the throttle reaches the backend, with the
 // headers its answer carried: that is what the backend reads Retry-After from.
 test('REAL BUNDLE: through the production HTTP client a throttled page write is not re-sent by the client — the backend waits what the answer\'s Retry-After asked, and sends it again', async () => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const server = makeServer();
   server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '5' } } : undefined);
   const raw = server.http();
@@ -995,7 +995,7 @@ test('REAL BUNDLE: through the production HTTP client a throttled page write is 
 const { batchEnvelope } = require('./helpers/fake-genpage-server.js');
 
 test('REAL BUNDLE: a change set refused as a whole with a 400, a 403 or a 404 — an HTTP 200 whose one part says so — wrote nothing and is sent ONCE, whether it creates a page or updates one', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   for (const mode of ['create', 'update']) {
     for (const status of [400, 403, 404]) {
       const server = makeServer();
@@ -1057,7 +1057,7 @@ test('REAL BUNDLE: a change set refused as a whole with a 429 inside its HTTP 20
 
 // What the answer does NOT prove stays what it was. `crafted` rewrites the answer the service gave, the way a mix, a cut-off and a collision look on the wire.
 test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix of statuses, an answer cut off, a part or a change set left incomplete inside a closed envelope (an operation with no response, a change set declared and absent, a body shorter than its Content-Length, a body that declares a transfer coding), a collision (409, 412) or an internal error (500) — is still an unknown outcome — sent once, or read for and sent once more where the SDK read a refusal in it — and never "nothing was written"', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   const mix = (answer) => ({ ...answer, body: batchEnvelope([{ contentId: 1, status: 403 }, { contentId: 2, status: 429, headers: { 'Retry-After': '7' } }]) });
   const cut = (answer) => ({ ...answer, body: answer.body.replace(/--batchresponse_[^\r\n]+--\r\n$/, '') });
   // Closed at the OUTER boundary and still incomplete inside: the one complete refusal in it is not taken for the whole answer.
@@ -1143,7 +1143,7 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
 
 // The production client hands the backend the answer as a string, with the headers it carried: this is the shape the parts are read from.
 test('REAL BUNDLE: through the production HTTP client a change set refused with a 403, or a 429 inside HTTP 200, is read the same way — once, and never waited out', async () => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   // `rewrite` changes the text of a `$batch` answer on its way out of the transport, the way a gateway can damage one.
   const productionClient = (server, rewrite = (text) => text) => {
     const raw = server.http();
@@ -1207,8 +1207,8 @@ const incompleteEnvelope = (shape) => {
 };
 for (const shape of ['a change set that is never closed', 'a part cut off in its status line']) {
   test(`REAL BUNDLE: an HTTP 200 that closes its outer boundary but holds ${shape}, beside a complete 429, is an unknown outcome — never a throttle and never "nothing was written"`, async () => {
-    const { isTransientHalt } = require('../build-model-app.js');
-    const { completeBatchStatus, isBatchThrottled } = require('../host/sdk-http-client.js');
+    const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+    const { completeBatchStatus, isBatchThrottled } = require('#model-apps/scripts/host/sdk-http-client.js');
     const body = incompleteEnvelope(shape);
     assert.strictEqual(completeBatchStatus({ body }), 0, 'the parser proves no status');
     assert.strictEqual(isBatchThrottled({ statusCode: 200, body }), false, 'and no throttle');
@@ -1233,7 +1233,7 @@ for (const shape of ['a change set that is never closed', 'a part cut off in its
 // ── The waits of a throttled page write are one budget, and what the service asked travels with the error ─────────────────────────────────────────────
 // A throttled answer's Retry-After is waited out WHOLE — the HTTP client's cap is for its own retries — but inside the budget a run allows its own retry layers for waiting out a throttle (engine/transport/throttle-budget.js: five minutes). When the next
 // wait does not fit, the write stops: nothing more is sent, and the error says what the service asked and carries the moment before which nothing may be sent (`retryNotBefore`), for the layer that runs the build again.
-const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
 const asking = (seconds, until = Infinity) => (n) => (n <= until ? { status: 429, headers: { 'retry-after': String(seconds) } } : undefined);
 
 test('REAL BUNDLE: a Retry-After longer than the HTTP client\'s cap is waited out whole when it fits the budget — two minutes are two minutes', async () => {
@@ -1251,7 +1251,7 @@ test('REAL BUNDLE: a Retry-After longer than the HTTP client\'s cap is waited ou
 });
 
 test('REAL BUNDLE: an ask that does not fit the budget stops the write — nothing is waited for or sent again — and the error says what the service asked and carries the moment before which nothing may be sent', async () => {
-  const { isTransientHalt } = require('../build-model-app.js');
+  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
   for (const mode of ['create', 'update']) {
     const server = makeServer();
     const { slept, deps } = quickly();

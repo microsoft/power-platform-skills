@@ -7,7 +7,7 @@
 // the title of an ENTRY out of a spec that had stated it, which is an edit and is applied. Areas and groups have no target to find a baseline by, so they are always kept.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('#model-apps/engine/features/app/sitemap-merge.js');
 
 const bag = (id, children = []) => ({ a: [['Id', id]], c: children });
 const titlesChild = (i, byLanguage) => ({ i, node: { n: 'Titles', a: [], c: Object.entries(byLanguage).map(([lcid, title]) => ({ n: 'Title', a: [['LCID', lcid], ['Title', title]], c: [] })) } });

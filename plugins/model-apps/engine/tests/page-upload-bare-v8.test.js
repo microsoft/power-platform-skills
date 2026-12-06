@@ -12,7 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sameInRealmAsOnNode } = require('./helpers/write-realm.js');
-const { prepareUpload, runUpload } = require('../features/pages/page-upload.js');
+const { prepareUpload, runUpload } = require('#model-apps/engine/features/pages/page-upload.js');
 const memory = require('./helpers/page-upload-memory.js');
 const { uploadCase, commandCase, names, mutantSplitGuard } = require('./helpers/page-upload-realm-cases.js');
 

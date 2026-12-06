@@ -5,6 +5,7 @@
 // hook would discover the real skills tree, which has no synthetic validators. Stage
 // a temp plugin that contains a byte copy of the real hook plus synthetic skills.
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -12,7 +13,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const REAL_HOOK = path.join(PLUGIN_ROOT, "hooks", "run-skill-posttool-validation.js");
 const HOOKS_JSON = path.join(PLUGIN_ROOT, "hooks", "hooks.json");
 

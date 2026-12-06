@@ -16,12 +16,13 @@
 //   node scripts/tests/helpers/app-spec-contract-corpus.js --write [<recorded-jsonl-dir>]
 // Without a recorded folder the recorded specs already in the corpus are kept.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..');
-const REPO = path.join(PLUGIN, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const REPO = path.join(REPO_ROOT, '.');
 const CORPUS = path.join(__dirname, '..', 'golden', 'app-spec-contract.json.gz');
 
 // Read-only verification's downgrades (verify-model-app.js) and download's reconstructed plan (download-model-app.js): the
@@ -186,7 +187,7 @@ if (require.main === module) {
   }
   const previous = fs.existsSync(CORPUS) ? readCorpus() : null;
   const { specs, cases } = buildInputs(process.argv[3], previous);
-  const api = { ...require('../../host/app-spec.js'), ...require('../../../engine/contract/spec-lint.js') };
+  const api = { ...require('#model-apps/scripts/host/app-spec.js'), ...require('#model-apps/engine/contract/spec-lint.js') };
   const pluginVersion = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.plugin', 'plugin.json'), 'utf8')).version;
   for (const c of cases) c.out = runCase(api, specs[c.spec], c);
   writeCorpus({ pluginVersion, specs, cases });

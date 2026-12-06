@@ -1,11 +1,12 @@
 'use strict'; // @test area=cli layer=entry kind=behaviour
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 
-const scriptPath = path.join(__dirname, '..', 'check-auth.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'check-auth.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 
 test('check-auth.js enumerates all blocker codes', () => {
@@ -254,8 +255,8 @@ async function run({ argv = [], exec = {}, whoAmI, whoAmIThrows, tokenFailure = 
       // check-auth starts every CLI through the process runner; its execFileAsync keeps execFile's shape.
       './host/process-runner': { execFileAsync: makeExecFile(exec, calls), runSync: makeExec(exec, calls) },
       './host/dataverse-auth': {
-        parseArgs: require('../host/dataverse-auth.js').parseArgs,
-        validateFlags: require('../host/dataverse-auth.js').validateFlags,
+        parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
+        validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
         getAuthToken: (url) => {
           calls.push(`token ${url}`);
           return 'token-value';
@@ -304,8 +305,8 @@ async function runWithAsyncChildren({ argv = [], exec = {}, token, whoAmI } = {}
         execFileAsync: makeCancelableExecFile(exec, calls),
       },
       './host/dataverse-auth': {
-        parseArgs: require('../host/dataverse-auth.js').parseArgs,
-        validateFlags: require('../host/dataverse-auth.js').validateFlags,
+        parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
+        validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },
         getAuthTokenAsync: async (url) => {
           calls.push(`token ${url}`);
@@ -557,7 +558,7 @@ test('the hard blocks are unchanged: pac_not_logged_in and pac_timeout under --r
 });
 
 test('plugins/pcf ships this script byte for byte, so the text above is the text pcf prints', (t) => {
-  const copy = path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'check-auth.js');
+  const copy = path.join(REPO_ROOT, 'plugins', 'pcf', 'scripts', 'check-auth.js');
   if (!fs.existsSync(copy)) {
     t.skip('plugins/pcf is not present (an installed plugin, not a repo checkout)');
     return;
@@ -775,8 +776,8 @@ function runGated({ argv = ['--env', ENVURL], requirePac = false, tokenKind = nu
     requires: {
       './host/process-runner': { execFileAsync, runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
       './host/dataverse-auth': {
-        parseArgs: require('../host/dataverse-auth.js').parseArgs,
-        validateFlags: require('../host/dataverse-auth.js').validateFlags,
+        parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
+        validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },
         getAuthTokenAsync: (url, opts = {}) => {
           events.push('start token');
@@ -921,7 +922,7 @@ test('without --env nothing is started early, because the environment comes from
 // frozen), up to twice. A wrong-tenant 401 is exactly what this preflight is run to diagnose, so the early WhoAmI must not
 // do that while the other probes are running.
 test('an early WhoAmI answered 401 does not refresh the token while the other probes run: it is sent again after pac, where the refresh blocks nothing', async () => {
-  const { dataverseRequest: realRequest } = require('../host/dataverse-auth.js');
+  const { dataverseRequest: realRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
   let sent = 0;
   const { events, gates, finished } = runGated({
     whoAmIRequest: (log) => (url, method, apiPath, body, options) => {
@@ -955,7 +956,7 @@ test('an early WhoAmI answered 401 does not refresh the token while the other pr
 });
 
 test('an early WhoAmI that is still refused after the refresh reports whoami_401, as it always did', async () => {
-  const { dataverseRequest: realRequest } = require('../host/dataverse-auth.js');
+  const { dataverseRequest: realRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
   const { gates, finished } = runGated({
     whoAmIRequest: () => (url, method, apiPath, body, options) => realRequest(url, method, apiPath, body, {
       ...options, getToken: () => 'TOK', request: async () => ({ statusCode: 401, body: '' }),

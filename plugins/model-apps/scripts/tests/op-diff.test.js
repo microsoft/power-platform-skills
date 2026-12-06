@@ -1,15 +1,16 @@
 'use strict'; // @test area=teardown layer=unit kind=behaviour
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 // The destructive-operation classifier is the engine's. Teardown mode classifies the teardown plan its caller hands in
 // (engine/teardown/apply.js planTeardown): the teardown operation (engine/operations/app-teardown.js) is its one caller in that mode.
-const { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'op-diff.js'));
-const { planTeardown } = require(path.join(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'));
+const { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'op-diff.js'));
+const { planTeardown } = require(path.join(PLUGIN_ROOT, 'engine', 'teardown', 'apply.js'));
 
-const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+const desk = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
 // Minimal form topology matching artifact-intent.js formFieldLogicals' walk:
 // tabs[].columns[].sections[].rows[].cells[].control.fieldName

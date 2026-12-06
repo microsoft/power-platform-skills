@@ -17,12 +17,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { T, MD, ROW, HIDE, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 const { commandRow, ORIGIN } = require('./helpers/command-state-org.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
-const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
-const { RETRY } = require('../host/retry-policy.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createManagedTablePublisher } = require('#model-apps/scripts/host/managed-scope-publisher.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { transferRequestScope } = require('../../engine/context/request-scope.js');
+const { transferRequestScope } = require('#model-apps/engine/context/request-scope.js');
 
 const MARKER = 'planted-service-message W/"498763"';
 const TAINT = /planted-service-message|498763/;
@@ -414,7 +414,7 @@ test('a managed table publication the client failed before it was dispatched is 
 // createTablePublication on its own: what each member tells the observer, with the path its call site names, and that the observer is only
 // told — what it does or throws changes no answer and no halt.
 test('createTablePublication tells the observer what each publication named, partial results on a managed halt included', async () => {
-  const { createTablePublication } = require('../host/sdk-build.js');
+  const { createTablePublication } = require('#model-apps/scripts/host/sdk-build.js');
   const heard = [];
   const observer = {
     observePlain: (names, outcome, path) => heard.push(['plain', names, outcome && outcome.ok, path]),
@@ -471,7 +471,7 @@ test('createTablePublication tells the observer what each publication named, par
 // warning. In a build with commandStates (`checked`) the warning says it by its checked facts — the status, the Dataverse code, the error's
 // own system code — and never the error's message; without, it quotes the message as 2.23.0 did.
 test('a publish owed after a halt that throws or is refused is said by its checked facts with commandStates, and quoted without', async () => {
-  const { settleOwedPublishes } = require('../host/sdk-build.js');
+  const { settleOwedPublishes } = require('#model-apps/scripts/host/sdk-build.js');
   const answers = {
     v1: () => { throw Object.assign(new Error(`socket closed: ${MARKER}`), { code: 'ECONNRESET' }); },
     v2: () => ({ publish: { kind: 'failed', error: sdkRefusal() } }),
@@ -504,10 +504,10 @@ test('a publish owed after a halt that throws or is refused is said by its check
 //   - with commandStates the halt and every line around it say the thrown error by its checked facts; its code, cause, status and retry
 //     policy are the same as without, where it is quoted as 2.23.0 quoted it.
 test('a table the real SDK published stays confirmed when a later target of the same publication throws before its request', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-  const { createTablePublication } = require('../host/sdk-build.js');
-  const { createCommandStatePublicationObserver } = require('../../engine/features/commands/command-state-run.js');
-  const { mapLimit } = require('../host/entity-provision.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+  const { createTablePublication } = require('#model-apps/scripts/host/sdk-build.js');
+  const { createCommandStatePublicationObserver } = require('#model-apps/engine/features/commands/command-state-run.js');
+  const { mapLimit } = require('#model-apps/scripts/host/entity-provision.js');
   const requests = [];
   const client = Object.fromEntries(['get', 'post', 'patch', 'put', 'delete'].map((method) => [method, async (url, body) => {
     requests.push({ method, url, body });
@@ -548,7 +548,7 @@ test('a table the real SDK published stays confirmed when a later target of the 
 });
 
 test('a table proven by the batch stays confirmed when another table\'s retry throws; a batch that proves nothing confirms nothing', async () => {
-  const { createTablePublication, publishTargets } = require('../host/sdk-build.js');
+  const { createTablePublication, publishTargets } = require('#model-apps/scripts/host/sdk-build.js');
   const serial = { mapLimit: async (items, n, fn) => { const out = []; for (const [i, item] of items.entries()) out.push(await fn(item, i)); return out; } };
   const scope = (table) => ({ envelope: 'entity', entityLogicalName: table });
   const tableOf = (target) => (target[1] === 'v1' ? T : T2);
@@ -593,8 +593,8 @@ test('a table proven by the batch stays confirmed when another table\'s retry th
 });
 
 test('a reconcile\'s own table publication that throws is said by its checked facts with commandStates, and is the SDK\'s error unchanged', async () => {
-  const { createTablePublication } = require('../host/sdk-build.js');
-  const { checkedDisplay } = require('../host/command-state-contract.js');
+  const { createTablePublication } = require('#model-apps/scripts/host/sdk-build.js');
+  const { checkedDisplay } = require('#model-apps/scripts/host/command-state-contract.js');
   for (const observer of [{ observeSdk: () => {} }, null]) {
     const boom = sdkThrown();
     const pub = createTablePublication({ observer, provision: { publishArtifact: async () => { throw boom; } }, runner: { mapLimit: async () => [] }, warn: () => {} });
@@ -649,7 +649,7 @@ test('a reconciled table\'s SDK publication that throws after another\'s was pro
 // of a read with no answer, or the field a row got wrong), never the service's text; without, it is quoted as 2.23.0 quoted it. What the read
 // found when it succeeded is said the same way in both.
 test('after a halt, a saved-layer read that fails is said by its checked facts with commandStates, and quoted without', async () => {
-  const { settleOwedPublishes } = require('../host/sdk-build.js');
+  const { settleOwedPublishes } = require('#model-apps/scripts/host/sdk-build.js');
   const row = (fields) => ({ savedqueryid: '77777777-7777-4777-8777-777777777777', name: 'Open Tickets', returnedtypecode: T, componentstate: 1, ...fields });
   const views = (rows) => async (url) => ({ status: 200, body: { value: /savedqueries/.test(url) ? rows : [] } });
   const reads = {
@@ -684,7 +684,7 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
     if (['refused', 'lost', 'bad componentstate'].includes(what)) assert.ok(TAINT.test(off[0]), `${what}: without commandStates the reason is quoted as before: ${off[0]}`);
   }
   // A read is named only by one of its three fixed labels: a label it does not know is left out, whatever it holds.
-  const { describeSavedNotPublished } = require('../../engine/managed/table-publish.js');
+  const { describeSavedNotPublished } = require('#model-apps/engine/managed/table-publish.js');
   const odd = describeSavedNotPublished({ ok: false, reason: MARKER, facts: { read: MARKER, problem: 'failed', status: 403 } }, [T], { checked: true });
   assert.strictEqual((couldNot.exec(`the build stopped before its publish phase; ${odd}`) || [])[1], 'HTTP 403; check that the signed-in account can read it, and look the error code up');
   // A read that succeeds lists what it found, the same with the feature on and off.

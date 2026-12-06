@@ -8,12 +8,13 @@
 // See: https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
 // `git ls-files`, not a directory walk: other tests create transient folders under the plugin while the suite runs, and only
 // tracked files are what an install copies.
+const { REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT);
 const LIMIT = 140;
 
 test(`every tracked path under plugins/model-apps is at most ${LIMIT} characters from the repository root`, (t) => {

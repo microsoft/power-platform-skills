@@ -11,6 +11,7 @@
 // a missing value, an unknown flag), a draft placed in an app, a create under a caller-held turn, an update and a changed deployed page,
 // the app's pages lease held by ANOTHER process, the managed debt of the app's workspace (`publication-withheld`), and an interrupt at the
 // first write.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -20,7 +21,7 @@ const { runFolderNormaliser, slashRunPaths, withoutUid, workspacesLeftIn } = req
 
 const GOLDEN = path.resolve(__dirname, '..', 'golden', 'page-upload-pins.json');
 const CHILD = path.join(__dirname, 'page-upload-pin-child.js');
-const SAMPLES = path.resolve(__dirname, '..', '..', '..', 'samples');
+const SAMPLES = path.resolve(PLUGIN_ROOT, 'samples');
 const ENV = 'https://contoso.crm.dynamics.com';
 const P2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TURN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -44,7 +45,7 @@ const files = (dir) => {
 };
 const marked = (deployed) => (dir) => {
   files(dir);
-  const { writeMarker, pageHash } = require('../../host/genpage-base.js');
+  const { writeMarker, pageHash } = require('#model-apps/scripts/host/genpage-base.js');
   const code = path.join(dir, 'page.tsx');
   writeMarker(code, { pageId: P2, appId: APP_ID, deployedSha256: pageHash(deployed), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
 };

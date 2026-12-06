@@ -11,6 +11,7 @@
 //   1. the pure helper (app-spec.js) every surface shares;
 //   2. the data-model phase, against the engine's own call sequence;
 //   3. the REAL vendored bundle, asserting the request body the SDK actually serializes.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
@@ -24,11 +25,11 @@ const {
   isOldLookupColumnLabel,
   isOldLookupFieldLabel,
   relationshipSchemaName,
-} = require('../host/app-spec.js');
-const { makeRunner, provisionDataModel, relationshipsInCreateOrder } = require('../host/entity-provision.js');
-const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
+} = require('#model-apps/scripts/host/app-spec.js');
+const { makeRunner, provisionDataModel, relationshipsInCreateOrder } = require('#model-apps/scripts/host/entity-provision.js');
+const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 const project = (extra) => ({ schemaName: 'contoso_Project', displayName: 'Project', primaryAttribute: { schemaName: 'contoso_name' }, columns: [], ...extra });
 const task = (extra) => ({ schemaName: 'contoso_Task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name' }, columns: [], ...extra });
@@ -995,7 +996,7 @@ test('REAL BUNDLE (ADO 6691205 rebuild): the relabel is a MergeLabels PUT of the
 
 // ── 5. the plan budgets exactly the steps the phase emits ─────────────────────────────────────────
 
-const { planFor } = require('../host/sdk-build.js');
+const { planFor } = require('#model-apps/scripts/host/sdk-build.js');
 
 test('ADO 6691205 plan: one step per lookup the build labels, none for an explicit label — and the phase emits exactly those', async () => {
   // The runner's total is fixed from the plan, so a step the phase emits and the plan does not budget
@@ -1048,7 +1049,7 @@ test('ADO 6691205 plan: a declared parent with no displayName that the build may
 
 // ── 6. an existing FORM's lookup cell (REAL bundle) ───────────────────────────────────────────────
 
-const { repairLookupCellLabels } = require('../../engine/features/forms/lookup-cell-labels.js');
+const { repairLookupCellLabels } = require('#model-apps/engine/features/forms/lookup-cell-labels.js');
 
 // A real form carrying the lookup's cell, labelled `cellLabel`, beside an ordinary field cell.
 async function formWithLookupCell(cellLabel, lookupField = 'contoso_projectid') {
@@ -1240,7 +1241,7 @@ test('REAL BUNDLE (ADO 6691205 rebuild): a lookup the form holds twice with no o
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
@@ -1303,10 +1304,10 @@ test('ADO 6691205 rebuild: a cell a maker relabelled differently from its column
 
 // ── 8. every surface that SHOWS a lookup label goes through the same rule ─────────────────────────
 
-const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
-const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
-const { renderAppPreview } = require('../../engine/features/app/preview.js');
-const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
+const { schemaFacts } = require('#model-apps/engine/features/tables/schema-facts.js');
+const { renderFormWireframe } = require('#model-apps/engine/features/forms/preview.js');
+const { renderAppPreview } = require('#model-apps/engine/features/app/preview.js');
+const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
 
 const shown = () => specOf([project(), task()], [
   oneToMany('contoso_project', { schemaName: 'contoso_ProjectId' }),

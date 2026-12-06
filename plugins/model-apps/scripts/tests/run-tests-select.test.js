@@ -3,6 +3,7 @@
 // whose stamp matches every option given, a comma list matching any of its labels. It is a quicker loop for a change to one area, never the
 // merge gate: unstamped files are never selected, and the full run, with none of these options, must stay exactly what it was. The first
 // cases drive the selection over an in-memory tree; the last ones run the runner itself over a small tree on disk, with a planted failure.
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -184,14 +185,14 @@ test('the runner runs only the selected files, fails on a failing one exactly as
 
 test('on the real suite, --list prints the stamped files of an area in the runner\'s order and runs nothing, and an unknown label exits 2', () => {
   const runner = path.join(__dirname, '..', 'run-tests.js');
-  const pluginRoot = path.join(__dirname, '..', '..');
+  const pluginRoot = path.join(PLUGIN_ROOT);
   const opts = { cwd: pluginRoot, encoding: 'utf8', timeout: 60000, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } };
   // `gates` has files in both scripts/tests and engine/tests, so the order is checked across the two folders: the runner's own discovery
   // (scripts/tests, then engine/tests, each sorted), not the stamp map's single sorted list.
   const listed = spawnSync(process.execPath, [runner, '--area', 'gates', '--list'], opts);
   assert.equal(listed.status, 0, listed.stderr);
   const files = listed.stdout.split('\n').filter(Boolean);
-  const discovered = [...pluginTestFiles(path.join(pluginRoot, 'scripts', 'tests')), ...pluginTestFiles(path.join(pluginRoot, 'engine', 'tests'), path.join('engine', 'tests'))];
+  const discovered = [...pluginTestFiles(path.join(TESTS_ROOT, 'scripts', 'tests')), ...pluginTestFiles(path.join(TESTS_ROOT, 'engine', 'tests'), path.join('engine', 'tests'))];
   const gates = discovered.filter((file) => stamps.readStamp(fs.readFileSync(path.join(pluginRoot, file), 'utf8')).stamp?.area === 'gates');
   assert.ok(gates.some((file) => file.startsWith(`scripts${path.sep}`)) && gates.some((file) => file.startsWith(`engine${path.sep}`)), 'gates has files in both folders');
   assert.deepEqual(files, gates);

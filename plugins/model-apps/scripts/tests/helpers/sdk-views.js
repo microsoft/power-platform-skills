@@ -26,7 +26,7 @@ async function configureWithViews(sdk, configure) {
 // plugin's HTTP client passes it.
 function carriedBy(view) {
   let scope;
-  view({ get: (_url, options) => { scope = require('../../../engine/context/request-scope.js').scopeOf(options); } }).get('scope');
+  view({ get: (_url, options) => { scope = require('#model-apps/engine/context/request-scope.js').scopeOf(options); } }).get('scope');
   return scope;
 }
 

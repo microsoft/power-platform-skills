@@ -4,12 +4,13 @@
 // nothing said a maker's look replaces the defaults. These tests hold the chain to one contract: the planner writes the look as a `Styling:` line that starts with
 // `Maker-requested:` and gives concrete values, the plan schema defines that line, the page-builder applies it before the defaults, the edit planner does the same for a
 // restyle, and references/rules.md says how to apply it within what a page can do — and says plainly what it cannot match.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8').replace(/\r\n/g, '\n');
 const flat = (text) => text.replace(/\s+/g, ' ');
 const RULES = read('references', 'rules.md');

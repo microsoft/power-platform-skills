@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   refusedBeforeAnyComponent, proveRefusedImport, MAX_JOB_LOG_CHARS, CONCURRENCY_ERRORCODE, PROOF_ABSENT, PROOF_LOG,
-} = require('../../engine/features/solution/import-job-proof.js');
+} = require('#model-apps/engine/features/solution/import-job-proof.js');
 const { importLog, LOGS, jobRow, rootOf, CAPTURED_STATES, LOCK_ERRORCODE, REFUSAL_STATUS } = require('./helpers/import-job-logs.js');
 
 const refused = (options) => LOGS.refused(options);

@@ -9,12 +9,13 @@
 //   - a record that cannot establish the original request (an earlier format, a broken file, a malformed adapter answer) and a store that cannot be reached or cannot keep
 //     the first record are refused with nothing written, and the record is left as it was;
 //   - without a turn id nothing changes: no store is needed, no `turn` is answered, and the update mints its own identity as before.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../host/genpage-sdk.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -466,14 +467,14 @@ test('a turn id is checked before anything is read — only a GUID (braces and c
 // The identity a turn was bound to when the v1 SDK compiled pages: the retired bundle's sha256 as its provenance recorded it while the plugin
 // still vendored it (SDK commit 0eef55f8c2d0), and the compiler read from its committed provenance.
 function retiredV1Identity() {
-  const vendor = path.join(__dirname, '..', 'vendor');
+  const vendor = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(vendor, file), 'utf8'));
   const ts = read(path.join('typescript', 'PROVENANCE.json'));
   return { kind: 'bundled', sdkBundleSha256: '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22', typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
 }
 
 test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
-  const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
+  const { normalizeTurnRequest, makeTurnRecord } = require('#model-apps/scripts/host/page-turn-intent.js');
   await inWorld(async ({ server, genpage, open, turnsDir }) => {
     const args = { source: SOURCE, prompt: 'change', turnId: TURN };
     loseTheAnswer(server);

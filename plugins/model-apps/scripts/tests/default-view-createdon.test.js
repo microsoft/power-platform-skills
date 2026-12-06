@@ -5,14 +5,15 @@
 // push) and asserts the serialized wire payload drops createdon from BOTH the fetchxml and the
 // layoutxml. It locks the "replace + reconcile" behavior the finding asked for (not a union), so a
 // future re-vendor that regressed to a union would fail here rather than only on a live deploy.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const { defaultViewColumns } = require('../host/sdk-build.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const { defaultViewColumns } = require('#model-apps/scripts/host/sdk-build.js');
 
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });

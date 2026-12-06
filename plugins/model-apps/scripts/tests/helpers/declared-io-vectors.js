@@ -259,7 +259,7 @@ function personaSdk(over = {}) {
     if (v instanceof Error) throw v;
     return v;
   };
-  const marker = require('../../../engine/contract/app-spec.js').SDK_ROLE_MARKER;
+  const marker = require('#model-apps/engine/contract/app-spec.js').SDK_ROLE_MARKER;
   const rows = {
     businessunit: [{ businessunitid: ROOT_BU }],
     role: [{ roleid: ROLE_ID, name: 'Agent', description: marker, ismanaged: false }],
@@ -338,9 +338,9 @@ const XML_VARIANTS = {
   crlf: { data: { nl: '\r\n' }, pres: { nl: '\r\n' } },
 };
 async function layerAnswers({ restoreManagedViews, restoreManagedCharts }, run) {
-  const { projectionBaseline } = require('../../../engine/contract/declared-reconcile.js');
-  const chartReconcile = require('../../../engine/managed/chart-reconcile.js');
-  const viewReconcile = require('../../../engine/managed/view-reconcile.js');
+  const { projectionBaseline } = require('#model-apps/engine/contract/declared-reconcile.js');
+  const chartReconcile = require('#model-apps/engine/managed/chart-reconcile.js');
+  const viewReconcile = require('#model-apps/engine/managed/view-reconcile.js');
   const records = { solution: [{ solutionid: LAYER_SOL }], solutioncomponent: [{ objectid: LAYER_ID, componenttype: 59, rootcomponentbehavior: 0 }, { objectid: LAYER_ID, componenttype: 26, rootcomponentbehavior: 0 }] };
   const notFoundBody = { error: { code: '0x80040217', message: 'savedqueryvisualization With Id = 22222222 Does Not Exist' } };
   // `saved` and `published` are a row, a status answer ({ status, body }) or a thrown error, each read answered as Dataverse would.

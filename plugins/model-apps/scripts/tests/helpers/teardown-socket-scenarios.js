@@ -21,9 +21,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { seedManagedDebt } = require('./managed-debt.js');
-const { openManagedBindings } = require('../../host/managed-bindings.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
 const { FIXED } = require('./route-oracle-recorder.js');
-const { workspaceParent } = require('../../host/temp-workspace.js');
+const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
 
 const recorded = require('../fixtures/route-oracle/teardown/scenarios.js').scenarios;
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';

@@ -25,10 +25,11 @@
 //   WRITE_PIN_FAULTS_REPLAY   such a file: before this run's first request, its requests are applied to the fresh fake, unrecorded,
 //                             so this run meets the environment an earlier run left — a rerun after a lost answer or a killed run
 // A dropped connection rejects as Node's own https does: `Error('socket hang up')` with code ECONNRESET.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const rules = JSON.parse(process.env.WRITE_PIN_FAULTS || '[]').map((rule) => ({ ...rule, pattern: new RegExp(rule.path), seen: 0 }));
 
 const hungUp = () => Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });

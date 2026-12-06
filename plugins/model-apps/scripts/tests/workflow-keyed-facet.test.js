@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createWorkflowDriver, ACTIVE } = require('../host/workflow-drive.js');
+const { createWorkflowDriver, ACTIVE } = require('#model-apps/scripts/host/workflow-drive.js');
 
 const TOKEN = 'attempt-1';
 const ID = '11111111-1111-4111-8111-111111111111';

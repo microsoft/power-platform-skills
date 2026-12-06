@@ -7,15 +7,16 @@
 // `format` where the build reads `dateFormat`). These tests read Step 4 itself, fill its placeholders, and run what it shows through
 // the gate and the provisioning core, so the page and the code cannot drift apart again.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
-const { TYPE_MAP } = require('../host/app-spec.js');
-const { provisionEntities } = require('../provision-entities.js');
+const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
+const { TYPE_MAP } = require('#model-apps/scripts/host/app-spec.js');
+const { provisionEntities } = require('#model-apps/scripts/provision-entities.js');
 
-const DOC = path.join(__dirname, '..', '..', 'agents', 'genpage-entity-builder.md');
+const DOC = path.join(PLUGIN_ROOT, 'agents', 'genpage-entity-builder.md');
 
 // Step 4 of the page: from its heading to the next step's.
 function stepFour() {

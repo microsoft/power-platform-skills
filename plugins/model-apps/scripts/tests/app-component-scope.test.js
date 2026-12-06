@@ -4,9 +4,9 @@
 // never forwarded whole and never answered as if it had been done.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeAppComponentScope } = require('../host/app-component-scope.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { SdkError } = require('../host/maker-sdk.js');
+const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { SdkError } = require('#model-apps/scripts/host/maker-sdk.js');
 const { effectiveContentLength } = require('./helpers/wire-framing.js');
 
 const APP = '22222222-2222-4222-8222-222222222222';

@@ -12,9 +12,9 @@ const { finalOutcomeVetoVectors } = require('../../engine/tests/helpers/final-ou
 const GOLDEN = path.join(__dirname, 'golden', 'final-outcome-veto-decisions.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 const nodeVectors = () => finalOutcomeVetoVectors({
-  vetoFinalPushes: require('../../engine/managed/final-outcome-veto.js').vetoFinalPushes,
-  markGuardedDeletes: require('../../engine/transport/push-result.js').markGuardedDeletes,
-  finalOutcomesOf: require('../../engine/support/push-facts.js').finalOutcomesOf,
+  vetoFinalPushes: require('#model-apps/engine/managed/final-outcome-veto.js').vetoFinalPushes,
+  markGuardedDeletes: require('#model-apps/engine/transport/push-result.js').markGuardedDeletes,
+  finalOutcomesOf: require('#model-apps/engine/support/push-facts.js').finalOutcomesOf,
 });
 
 test('under Node the veto decides every row as the golden recorded', async () => {

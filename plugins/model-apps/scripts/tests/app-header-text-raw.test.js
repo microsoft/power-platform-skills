@@ -9,8 +9,8 @@
 // The same over the real bundle and the plugin's own HTTP client is in app-header-text-transport.test.js; the reading of the batch itself is in batch-request.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const appHeaderWrites = require('../../engine/transport/app-header-writes.js');
-const { parseUrlFacts } = require('../host/contract-host.js');
+const appHeaderWrites = require('#model-apps/engine/transport/app-header-writes.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
 // The guard as every SDK is given it (engine/transport/sdk-session.js): reading addresses with the host's url port.
 const guardAppHeaderWrites = (client, makeError) => appHeaderWrites.guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
 const { APP_HEADER_NOT_PLAIN_TEXT } = appHeaderWrites;

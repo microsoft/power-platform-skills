@@ -1,10 +1,11 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const Module = require('node:module');
 
-const modulePath = path.join(__dirname, '..', 'host', 'detect-browser.js');
+const modulePath = path.join(PLUGIN_ROOT, 'scripts', 'host', 'detect-browser.js');
 
 // The module builds its candidate paths with `path.join`, which emits the HOST separator — so on
 // Linux/macOS a simulated `platform: 'win32'` still produces `C:\Program Files/Microsoft/...`.

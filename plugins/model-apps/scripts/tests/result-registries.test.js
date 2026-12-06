@@ -5,21 +5,22 @@
 // registry that no longer says what the producers do. Each scan is a fixed set of source patterns, stated beside it; a producer that
 // starts to name its values another way (a new variable call site) fails the pinned list of dynamic call sites rather than slip past.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const R = require('../../engine/contract/result-registries.js');
+const R = require('#model-apps/engine/contract/result-registries.js');
 
-const LIB = path.join(__dirname, '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const read = (file) => fs.readFileSync(path.join(LIB, file), 'utf8');
 const literals = (text) => [...text.matchAll(/'([a-zA-Z][a-zA-Z-]*)'/g)].map((m) => m[1]);
 const sorted = (values) => [...new Set(values)].sort();
 
 // The files whose checks a verification reports: the verify pass (engine/verify/: the coordinator and every module it requires there,
 // helpers/verify-pass-source.js) and the checkers whose `checks` it adds as they are, by their path from the plugin folder.
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const VERIFY_PASS = require('./helpers/verify-pass-source.js').verifyPassFiles().map((file) => path.relative(PLUGIN, file));
 const VERIFY_PRODUCERS = [...VERIFY_PASS, 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'engine/features/tables/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
 // Literals the patterns below also see that are not check kinds: an apply operation's kind (`tableFlags` — the check is `tableFlag`)
@@ -54,7 +55,7 @@ test('every check kind the verify producers emit is registered, and every regist
 });
 
 test('the managed families are the managed bindings\' own, and the environment-named kinds are registered', () => {
-  assert.deepEqual([...R.MANAGED_FAMILIES], [...require('../host/managed-bindings.js').FAMILIES]);
+  assert.deepEqual([...R.MANAGED_FAMILIES], [...require('#model-apps/scripts/host/managed-bindings.js').FAMILIES]);
   for (const kind of R.ENVIRONMENT_NAMED_CHECK_KINDS) assert.ok(R.VERIFY_CHECK_KINDS.includes(kind), kind);
 });
 
@@ -71,14 +72,14 @@ test('the calls that add a check by a variable kind are the known ones', () => {
 });
 
 test('the plan registries are the build\'s own phases, item states, listed operations and command-state statuses', () => {
-  assert.deepEqual([...R.PLAN_PHASES], [...require('../../engine/support/stages.js').PHASES]);
+  assert.deepEqual([...R.PLAN_PHASES], [...require('#model-apps/engine/support/stages.js').PHASES]);
   // The writer is host/sdk-build.js and the parts it was cut into (lib/build-writer/): read all of it.
   const build = require('./helpers/fresh-writer.js').writerSource().text;
   // item.state = 'unknown';   item.state = t.found === null ? 'unknown' : (t.found ? 'reuse' : 'create');   — an assignment, never `===`
   const states = [...build.matchAll(/\bitem\.state\s*=(?!=)\s*([^;\n]+)/g)].flatMap((m) => literals(m[1]));
   assert.deepEqual(sorted(states), sorted(R.PLAN_ITEM_STATES));
   // The removals are the engine's (engine/features/app/op-diff.js); a checkout may give it CRLF line ends (core.autocrlf), and the slice below ends at an LF `}`.
-  const opDiff = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'op-diff.js'), 'utf8').replace(/\r\n/g, '\n');
+  const opDiff = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'op-diff.js'), 'utf8').replace(/\r\n/g, '\n');
   const removals = opDiff.slice(opDiff.indexOf('function exactMainFormsRemovals'));
   assert.deepEqual(sorted([...removals.slice(0, removals.indexOf('\n}\n')).matchAll(/\bkind:\s*'([a-z-]+)'/g)].map((m) => m[1])), sorted(R.PLAN_ITEM_OPS));
   const start = build.indexOf('async function planCommandStatesForDryRun');
@@ -87,7 +88,7 @@ test('the plan registries are the build\'s own phases, item states, listed opera
 });
 
 test('the teardown phases are every phase the teardown planner names, and only those', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'teardown', 'plan.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'teardown', 'plan.js'), 'utf8');
   const named = [...new Set([...src.matchAll(/\bphase: '([a-z-]+)'/g)].map((m) => m[1]))].sort();
   assert.deepEqual(named, [...R.TEARDOWN_PHASES].sort());
 });
@@ -98,7 +99,7 @@ test('the configuration-create codes are every code the configuration create gua
     for (const m of read(file).matchAll(/'(configuration-create-[a-z-]+)'/g)) codes.push(m[1]);
   }
   // The create state and recovery moved their engine halves here, and their halt codes with them.
-  const moved = path.join(__dirname, '..', '..', 'engine', 'features', 'configuration');
+  const moved = path.join(PLUGIN_ROOT, 'engine', 'features', 'configuration');
   for (const file of fs.readdirSync(moved).filter((f) => f.endsWith('.js'))) {
     for (const m of fs.readFileSync(path.join(moved, file), 'utf8').matchAll(/'(configuration-create-[a-z-]+)'/g)) codes.push(m[1]);
   }
@@ -106,6 +107,6 @@ test('the configuration-create codes are every code the configuration create gua
 });
 
 test('the app-access states are the ones the roles read answers', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'app-roles.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'app-roles.js'), 'utf8');
   assert.deepEqual(sorted([...src.matchAll(/\bstate:\s*'([a-z-]+)'/g)].map((m) => m[1])), sorted(R.APP_ACCESS_STATES));
 });

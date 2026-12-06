@@ -9,16 +9,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { createEngine, CODES } = require('../index.js');
-const appRead = require('../operations/app-read.js');
-const { openStagingPublish } = require('../read/staging-publish.js');
-const { capturePriorSpec } = require('../read/prior-snapshot.js');
-const { takeUrl, contractParse } = require('../ports/url.js');
+const { createEngine, CODES } = require('#model-apps/engine/index.js');
+const appRead = require('#model-apps/engine/operations/app-read.js');
+const { openStagingPublish } = require('#model-apps/engine/read/staging-publish.js');
+const { capturePriorSpec } = require('#model-apps/engine/read/prior-snapshot.js');
+const { takeUrl, contractParse } = require('#model-apps/engine/ports/url.js');
 const { pagesApp } = require('../../scripts/tests/helpers/pages-app.js');
 
 // The Node adapters first: they install the headless `window` the core needs when it loads.
-require('../../scripts/vendor/cds-maker-sdk.node.cjs');
-const core = require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');
+require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const core = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 
 const SDK_PORT = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });
 const TARGET = 'https://contoso.crm.dynamics.com';
@@ -75,7 +75,7 @@ test('a managed read a host offers no restore for is refused before anything is 
 });
 
 test('the managed views are offered only to a local run that asks for the restore and is handed one', async () => {
-  const { admitNative, openNative } = require('../native-views.js');
+  const { admitNative, openNative } = require('#model-apps/engine/native-views.js');
   const host = hostFor();
   let restored = 0;
   const port = { restore: async () => { restored += 1; return { restoredIds: { views: ['a'], charts: [] }, extra: 'dropped' }; } };
@@ -151,7 +151,7 @@ test('a core that hands the engine a live graph of another realm is refused at t
   assert.match(JSON.stringify(answer.error), /SESSION_RESULT_UNAPPROVED|other than plain data/);
   assert.deepEqual(host.stagingState(), { fragments: null, tree: {}, spec: null, baseline: null, unpublished: 0 });
   host.assertDone();
-  const view = require('../read/genpage-view.js').genpageReadView({});
+  const view = require('#model-apps/engine/read/genpage-view.js').genpageReadView({});
   assert.ok(Object.isFrozen(view) && Object.getPrototypeOf(view) === null);
 });
 
@@ -179,7 +179,7 @@ test('an answer holding a null-prototype dictionary of another realm is refused 
   assert.deepEqual(host.stagingState(), NOTHING_STAGED);
   host.assertDone();
   // The control: the general clone, ownRealm included, still copies a null-prototype dictionary as one.
-  const { clonePlain } = require('../support/clone.js');
+  const { clonePlain } = require('#model-apps/engine/support/clone.js');
   for (const options of [undefined, { ownRealm: true }]) {
     const copy = clonePlain(Object.assign(Object.create(null), { appmoduleid: APP_ID }), options);
     assert.equal(Object.getPrototypeOf(copy), null);
@@ -264,7 +264,7 @@ test('the app a request resolves to is bound to the host\'s selection as each pa
 });
 
 test('a binding holds only once the unique name (and the id the host named) matched; a mismatch stays refused; an unbound publish never reaches the port', () => {
-  const { createAppBinding, boundPublish } = require('../read/app-selection.js');
+  const { createAppBinding, boundPublish } = require('#model-apps/engine/read/app-selection.js');
   const both = createAppBinding({ uniqueName: 'contoso_app', appId: APP_ID });
   assert.equal(both.bound(), false);
   assert.equal(both.bind({ appId: APP_ID.toUpperCase() }), true);
@@ -287,7 +287,7 @@ test('a binding holds only once the unique name (and the id the host named) matc
 });
 
 test('a native operation is handed only the views its descriptor declares, each group frozen with no prototype', () => {
-  const { admitNative, openNative } = require('../native-views.js');
+  const { admitNative, openNative } = require('#model-apps/engine/native-views.js');
   const host = hostFor();
   const admitted = admitNative(appRead, invocationOf(host), 'local');
   assert.ok(admitted.native, JSON.stringify(admitted));
@@ -311,8 +311,8 @@ test('a native operation is handed only the views its descriptor declares, each 
 // The earlier spec of a LOCAL run is bounded as the command line's own read of it was (prior-snapshot.js
 // LOCAL_PRIOR_SPEC_MAX_BYTES), not by the sources port's 64 MiB, which still bounds a capture asked without it.
 test('the prior view of a local run captures an earlier spec over the sources port\'s own bound', async () => {
-  const { admitNative, openNative } = require('../native-views.js');
-  const { MAX_SOURCE_BYTES } = require('../ports/sources.js');
+  const { admitNative, openNative } = require('#model-apps/engine/native-views.js');
+  const { MAX_SOURCE_BYTES } = require('#model-apps/engine/ports/sources.js');
   const bytes = new Uint8Array(MAX_SOURCE_BYTES + 2);
   bytes.fill(0x20);
   bytes[0] = 0x7b;
@@ -337,7 +337,7 @@ test('the prior view of a local run captures an earlier spec over the sources po
 // through a facade the operation kept — leaves the read it made unpublishable. The commit is refused with that fault, before the
 // app binding is asked, and the staging port is never handed a commit.
 test('a faulted read session is never published: a call after close, swallowed, refuses the commit', async () => {
-  const { admitNative, openNative } = require('../native-views.js');
+  const { admitNative, openNative } = require('#model-apps/engine/native-views.js');
   const host = hostFor();
   const admitted = admitNative(appRead, invocationOf(host), 'local');
   assert.ok(admitted.native, JSON.stringify(admitted));
@@ -359,13 +359,13 @@ test('a faulted read session is never published: a call after close, swallowed, 
 });
 
 test('the registry refuses a native descriptor that does not declare its views, or names a view the engine does not have', () => {
-  const { checkDescriptor } = require('../operations/registry.js');
+  const { checkDescriptor } = require('#model-apps/engine/operations/registry.js');
   assert.doesNotThrow(() => checkDescriptor(appRead));
   for (const views of [undefined, [], ['session.read', 'session.read'], ['session.write'], ['session'], 'session.read', [7]]) {
     assert.throws(() => checkDescriptor({ ...appRead, views }), /views/, JSON.stringify(views));
   }
   // An operation that is not native has no views to declare.
-  assert.throws(() => checkDescriptor({ ...require('../operations/spec-validate.js'), views: ['prior.capture'] }), /views/);
+  assert.throws(() => checkDescriptor({ ...require('#model-apps/engine/operations/spec-validate.js'), views: ['prior.capture'] }), /views/);
 });
 
 // ---- the operation's own steps, around a read the test plays ------------------------------------------------------------------

@@ -14,11 +14,11 @@ const os = require('node:os');
 const S = require('./helpers/request-scope-scenarios.js');
 const G = require('./helpers/gate-pairs.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../host/managed-create-transport.js');
+const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): every call
 // of it is counted, so an engine run that reached it is seen.
-assert.equal(require.cache[require.resolve('../host/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
+assert.equal(require.cache[require.resolve('#model-apps/scripts/host/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
 let todayCalls = 0;
 for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
   const realSet = MCT[name];
@@ -27,8 +27,8 @@ for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
     return realSet.apply(this, args);
   };
 }
-const { createManagedCreateContext } = require('../host/managed-create-context.js');
-const { checkedRunOf } = require('../host/managed-checked-run.js');
+const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
+const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

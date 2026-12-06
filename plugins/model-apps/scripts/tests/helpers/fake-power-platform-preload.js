@@ -29,10 +29,11 @@
 //
 // This file must be loaded before the script: scripts destructure what they need from dataverse-auth.js and host/node-transport.js when they load, which is
 // after a preload.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const auth = require(path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
+const auth = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
 const { createCloud } = require('./fake-power-platform.js');
 
 const config = JSON.parse(fs.readFileSync(process.env.FAKE_PLATFORM, 'utf8'));
@@ -57,13 +58,13 @@ if (config.instantWaits) {
   require('node:timers/promises').setTimeout = async (ms) => { cloud.state.waits.push(ms); };
 }
 auth.makeRequest = cloud.request;
-const nodeSocket = require(path.resolve(__dirname, '..', '..', 'host', 'node-transport.js'));
+const nodeSocket = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'node-transport.js'));
 nodeSocket.nodeTransport = () => ({ request: (opts) => auth.makeRequest(opts) });
 // The engine's port for an operation the command line runs through the engine (teardown-model-app.js's plan: host/app-teardown-plan.js),
 // over the same fake transport and signed with the fake's Azure CLI token, read as the older client read it: once, and again for a
 // fresh one after a 401 (request-http.js) — the run's own token source would start the real `az` for that fresh token. Its reading
 // stays the Node socket's: every case here is answered with a status, and a status is read alike by either reading.
-const { requestHttp } = require(path.resolve(__dirname, '..', '..', 'host', 'request-http.js'));
+const { requestHttp } = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'request-http.js'));
 nodeSocket.nodeEngineHttp = () => requestHttp({ request: (opts) => auth.makeRequest(opts), getToken: (origin, options) => auth.getAuthToken(origin, options) });
 // The process socket (host/node-transport.js processSocket), which the build's plan host (host/build-plan-host.js) and its write parts
 // send over through the product's own evidenced port: an in-memory https agent whose server hands each request to the same fake transport,

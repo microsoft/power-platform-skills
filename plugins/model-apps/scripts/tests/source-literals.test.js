@@ -4,17 +4,18 @@
 // parser — which makes its FALSE-POSITIVE behaviour (wrongly rejecting a real page) as important as
 // its ability to reject prose. The corpus test below runs it over every .tsx the repo ships.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, scanTemplateExpressionEnd, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS } = require('../../engine/features/pages/source-literals.js');
-const { navReferencedKeys, strayPageRefs, resolvePageRefs } = require('../host/pageref-resolver.js');
-const { pageStructureProblems } = require('../host/page-structure.js');
+const { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, scanTemplateExpressionEnd, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS } = require('#model-apps/engine/features/pages/source-literals.js');
+const { navReferencedKeys, strayPageRefs, resolvePageRefs } = require('#model-apps/scripts/host/pageref-resolver.js');
+const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require('../host/typescript-views.js').setParserCheck(false);
+require('#model-apps/scripts/host/typescript-views.js').setParserCheck(false);
 
 const { loadTypescriptOracle, loadBabelOracle } = require('./helpers/typescript-oracle.js');
 const { FRAMES, tokenVocabulary, programsFor, cleanSourceFile, readingAt, isElement, SIGNATURE_ENDINGS, HIDING_ENDINGS, CERTAIN_ELEMENTS, GUESSED_ELEMENTS, HIDDEN_TEXT_ELEMENTS, UNREAD_LIST_ELEMENTS, MEMBER_ELEMENT_FRAMES, NO_MEMBER_ELEMENT_FRAMES, signaturePages, elementPages, SIGNATURE_FRAMES, DECOYS, signaturePage, EXACT_DEFAULTS, UNREAD_DEFAULTS, UNTERMINATED_DEFAULTS, PROSE_SHAPED_LINES, PROSE_OPEN_LINES, PROSE_HIDING_ELEMENTS, proseElements, PARAMETER_MODIFIERS } = require('./helpers/angle-frames.js');
@@ -254,7 +255,7 @@ test('every prefix the gates accept is a module a real parser accepts', () => {
   ];
   const script = `
     const vm = require('node:vm');
-    const sl = require(${JSON.stringify(require.resolve('../../engine/features/pages/source-literals.js'))});
+    const sl = require(${JSON.stringify(require.resolve('#model-apps/engine/features/pages/source-literals.js'))});
     const parses = (code) => { try { new vm.SourceTextModule(code); return true; } catch { return false; } };
     const accepts = (code) => sl.hasDefaultExport(code) && !sl.hasUnbalancedBrackets(code) && !sl.endsMidStatement(code);
     const out = { unparsable: [], rejected: [], brokenCuts: [] };
@@ -1724,11 +1725,11 @@ test('every committed .tsx the repo ships is accepted (false-positive corpus)', 
   // suite runs, and a plain walk races with it (EBUSY on Windows). Only committed files are the
   // contract anyway.
   const listed = execFileSync('git', ['ls-files', '-z', '*.tsx'], {
-    cwd: path.resolve(__dirname, '..', '..', '..', '..'),
+    cwd: path.resolve(REPO_ROOT),
     encoding: 'utf8',
   }).split('\0').filter(Boolean);
 
-  const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
+  const repoRoot = path.resolve(REPO_ROOT);
   const files = listed
     .filter((p) => p.startsWith('plugins/model-apps/samples/') || p.startsWith('evals/model-apps/genpage/fixtures/'))
     .map((p) => path.join(repoRoot, p));
@@ -1749,7 +1750,7 @@ test('ECMAScript line terminators end // comments without hiding executable navi
 });
 
 test('page structure accepts default exports after every ECMAScript line terminator', () => {
-  const { pageStructureProblems } = require('../host/page-structure.js');
+  const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
   for (const term of ['\r', '\n', '\r\n', '\u2028', '\u2029']) {
     const code = `// header${term}export default function Page() { return null; }\n`;
     assert.deepStrictEqual(pageStructureProblems(code), [], JSON.stringify(term));
@@ -1773,7 +1774,7 @@ test('string and regex literal line-terminator rules follow ECMAScript', () => {
 const STRING_CONTINUATION_TERMINATORS = ['\n', '\r', '\r\n', '\u2028', '\u2029'];
 
 test('a backslash continues a string across CRLF as it does across LF, CR, LS and PS', () => {
-  const { pageStructureProblems } = require('../host/page-structure.js');
+  const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
   for (const quote of ['"', "'"]) {
     for (const term of STRING_CONTINUATION_TERMINATORS) {
       const code = `const text=${quote}a\\${term}b${quote}; export default function Page(){return <p>{text}</p>;}`;
@@ -1808,7 +1809,7 @@ test('a backslash continues a string across CRLF as it does across LF, CR, LS an
 // The control for the test above: a string that really is unterminated is still refused, whatever precedes the
 // break — a continuation does not make a following raw line break legal, and an escaped backslash is not one.
 test('a string that is still unterminated after a CRLF continuation is refused', () => {
-  const { pageStructureProblems } = require('../host/page-structure.js');
+  const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
   const page = ' export default function Page(){return <p>{text}</p>;}';
   const refused = {
     'raw LF after a CRLF continuation': `const text="a\\\r\nb\n";${page}`,
@@ -3210,7 +3211,7 @@ test('AMBIGUITY_KINDS names every kind the lexer reports, each with an example t
 // The corpus the pages are modelled on: no sample and no fixture page may hit a guess, because a guess halts a page that holds a navigation
 // token after it. A hit would be a false reject of a page a real user was told to write.
 test('no committed page hits an ambiguity: the realistic corpus is read with certainty', () => {
-  const root = path.resolve(__dirname, '..', '..', '..', '..');
+  const root = path.resolve(REPO_ROOT);
   const files = execFileSync('git', ['ls-files', '-z', '*.tsx'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
   assert.ok(files.length >= 60, `expected a real corpus, found ${files.length}`);
   const hits = [];
@@ -3720,7 +3721,7 @@ test('no code of the lexer, the resolver or the structure gate tests white space
   const used = new Set();
   for (const rel of WHITE_SPACE_FILES) {
     const file = path.basename(rel);
-    const source = fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
+    const source = fs.readFileSync(path.join(PLUGIN_ROOT, rel), 'utf8');
     const code = source.split('');
     for (const { start, end } of commentRangesOf(source)) for (let k = start; k < end; k += 1) if (!'\n\r\u2028\u2029'.includes(code[k])) code[k] = ' ';
     let text = code.join('');
@@ -3741,7 +3742,7 @@ test('TypeScript: the comments the lexer finds in its own source and the resolve
   if (!ts) return t.skip('no TypeScript parser oracle: set TYPESCRIPT_ORACLE_PATH to a typescript package to run it');
   for (const rel of WHITE_SPACE_FILES) {
     const file = path.basename(rel);
-    const source = fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
+    const source = fs.readFileSync(path.join(PLUGIN_ROOT, rel), 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const theirs = new Map();
     const visit = (node) => {

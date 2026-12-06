@@ -2,6 +2,7 @@
 // Thin wiring test for build-model-app.js: validation gate, dry-run, and that apply
 // threads through to the SDK engine (runSdkBuild). The engine's per-phase behavior is
 // covered exhaustively in sdk-build.test.js.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -11,13 +12,13 @@ const fs = require('node:fs');
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
 const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
-const { verifySpec } = require(path.join(__dirname, '..', 'host', 'verify-spec.js'));
-const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
-const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
-const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+const { verifySpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'verify-spec.js'));
+const { resolveLanguageCode } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
+const { validateAppSpec, normalizeLanguageCode } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+const { readProvisionedLanguages } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
 
 const desk = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8')
+  fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8')
 );
 
 // Minimal JsonPointer + form-seed helpers so the mock can simulate the SDK's generic mutation
@@ -230,8 +231,8 @@ test('language resolution refuses when org-language discovery fails, naming the 
 });
 
 test('an apply that cannot read the base language says the environment was not reached or did not answer, names it and the cause, and does not ask for a language code', async () => {
-  const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
-  const { readOrgLanguageCode } = require('../host/dataverse-auth.js');
+  const { resolveAuthoringLanguage } = require('#model-apps/scripts/host/entity-provision.js');
+  const { readOrgLanguageCode } = require('#model-apps/scripts/host/dataverse-auth.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (request) => resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, readOrg: (url, failed) => readOrgLanguageCode(url, request, failed), provisionedLanguages: async () => null });
   const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
@@ -257,14 +258,14 @@ test('an apply that cannot read the base language says the environment was not r
 // same refusals, word for word, and the same language; the provisioned list is read through the port too. A port that lacks a read is
 // refused by name before anything is read.
 test('the authoring language read through the languages port stops and resolves as the injected readers do', async () => {
-  const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
-  const { nodePorts } = require('../host/node/ports.js');
+  const { resolveAuthoringLanguage } = require('#model-apps/scripts/host/entity-provision.js');
+  const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (answer, provisioned = null, languageCode) => {
     const request = async (url, method, apiPath) => (apiPath === 'RetrieveProvisionedLanguages'
       ? { status: 200, data: { RetrieveProvisionedLanguages: provisioned } }
       : answer());
-    const { languages } = nodePorts({ languageReads: { load: () => require('../host/dataverse-auth.js'), request } });
+    const { languages } = nodePorts({ languageReads: { load: () => require('#model-apps/scripts/host/dataverse-auth.js'), request } });
     return resolveAuthoringLanguage({ envUrl: env, languageCode, spec: {}, warn: () => {}, languages });
   };
   const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
@@ -493,7 +494,7 @@ const SERVICE_URL = "https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filte
 const serviceError = (statusCode, words, url = SERVICE_URL) => Object.assign(new Error(`${statusCode > 0 ? `HTTP ${statusCode} from ${url}` : `Transport failure reaching ${url}`}: ${words}`), { code: 'CONNECTION_ERROR', statusCode, url });
 
 test('isTransientHalt: a halt is judged by the failure it wraps — its own message, which quotes the maker, is never read', () => {
-  const { BuildHalt } = require('../host/entity-provision.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
   const quoting = 'security role "SQL Timeout Reader" could not be authored: same-name role is managed';
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed' })), false, 'a halt with no failure behind it');
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed', cause: new Error('same-name role is managed') })), false, 'a failure with nothing transient in it');
@@ -543,7 +544,7 @@ test('transient auto-retry: a refusal whose message quotes a name that reads as 
 // Live-captured words, renamed onto the support-desk sample: a view pushed moments after the build created the relationship whose lookup the view names. `new_CustomerId` is declared with mixed case; Dataverse
 // reports the logical (lower-case) name.
 const LAG_WORDS = "The column, fetchxml, has invalid fetch.  Error : 'new_ticket' entity doesn't contain attribute with Name = 'new_customerid' and NameMapping = 'Logical' (look up";
-const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('../host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
+const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('#model-apps/scripts/host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
 
 test('isTransientHalt: the lag is run again when the service names it by its code and the spec creates the column — and by nothing the answer\'s words say', () => {
   const spec = desk;
@@ -604,8 +605,8 @@ test('transient auto-retry: a view rejected for a lookup the build just created 
 test('transient auto-retry: an attempt that noted a final push outcome is never run again, even when the error it reports is transient', async () => {
   // A sibling's write whose outcome is final (engine/managed/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
   // running the attempt again would send that write again, whichever error the limiter reported.
-  const { noteFinalOutcome } = require('../../engine/support/push-facts.js');
-  const publicationBarrier = require('../host/publication-barrier.js').createPublicationBarrier();
+  const { noteFinalOutcome } = require('#model-apps/engine/support/push-facts.js');
+  const publicationBarrier = require('#model-apps/scripts/host/publication-barrier.js').createPublicationBarrier();
   const { sdk } = mockSdk();
   const sent = [];
   const push = sdk.pushArtifact;
@@ -794,7 +795,7 @@ test('transient auto-retry: the same answers for a table the build did not creat
 });
 
 test('isTransientHalt: the lag of a created table is read only where the build marked the table, and the answer names no other', () => {
-  const { markFreshTable } = require('../host/retry-policy.js');
+  const { markFreshTable } = require('#model-apps/scripts/host/retry-policy.js');
   const answers = [noTable(), lagAnswer(notInCache('new_ticket'), '0x80041102')];
   for (const answer of answers) {
     assert.strictEqual(isTransientHalt(answer, { spec: desk }), false, 'no mark: the answer alone decides nothing');
@@ -1007,7 +1008,7 @@ test('transient auto-retry: a non-transient halt is NOT retried', async () => {
 // nothing may be sent (`retryNotBefore`). The loop that runs the build again then waits for THAT — never its own, shorter, backoff — and every wait it spends on a throttle comes out of the budget the backend spends from:
 // five minutes for the whole run (engine/transport/throttle-budget.js). A wait that does not fit ends the run with a halt that says what the service asked, and that a later run continues.
 const throttleDriver = async ({ failures, budget, retryDelayMs, spec = desk, onRun }) => {
-  const { BuildHalt } = require('../host/entity-provision.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   let attempts = 0;
@@ -1056,7 +1057,7 @@ test('retry loop: the wait the service asked for crosses to the build — it is 
 
 test('retry loop: the ask is a moment on the clock — what has passed since the answer is not waited again, and a fraction of a second is waited as the whole second the service counts in', async () => {
   // The failure was raised 2.5 s before the loop looked at it (the layers between did work): 4.5 s of the 7 s are left, and that is waited as 5 s.
-  const { BuildHalt } = require('../host/entity-provision.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   const sleeps = [];
@@ -1103,7 +1104,7 @@ test('retry loop: every wait the build adds for a throttle comes out of one budg
 });
 
 test('retry loop: the budget is the run\'s — the backend\'s waits count, so what is left for the build is what the backend did not spend — and a caller may give a smaller one', async () => {
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
   // The backend spent 250 s: a 60 s ask does not fit in the 50 that are left.
   const spentByBackend = makeThrottleBudget();
   spentByBackend.spend(250000);
@@ -1218,13 +1219,13 @@ const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
 // generative page saved and not published (the halt `pages-publish-failed`), whose next run does not compare the compiled runtime the service publishes, so it keeps
 // the ordinary wait. Each carries the publish's answer as its cause.
 const pageRefused = (opts) => {
-  const { BuildHalt } = require('../host/entity-provision.js');
-  const { retryFrom } = require('../host/retry-policy.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+  const { retryFrom } = require('#model-apps/scripts/host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return new BuildHalt(`page "Overview" was updated as p1 and saved, but publishing it failed (${cause.message})`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(cause) });
 };
 const resourceRefused = (opts) => {
-  const { serviceFailure } = require('../host/retry-policy.js');
+  const { serviceFailure } = require('#model-apps/scripts/host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return Object.assign(serviceFailure(`Web resource 'contoso_/app.js' (wr-1): ${cause.message}`, { cause }), { code: 'WEB_RESOURCE_UNVERIFIED', id: 'wr-1' });
 };
@@ -1268,7 +1269,7 @@ test('retry loop: the Retry-After of a lock-refused publish is honoured — a lo
 });
 
 test('retry loop: the lock\'s own wait takes no more than the budget has left — and when not even the ordinary backoff fits, the build stops as it did', async () => {
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
   const spent = (ms) => { const b = makeThrottleBudget(); b.spend(ms); return b; };
   const tight = await throttleDriver({ budget: spent(280000), failures: (n) => (n === 1 ? resourceRefused() : null) });
   assert.strictEqual(tight.halt, null);
@@ -1304,8 +1305,8 @@ test('retry loop: only a 429 that names the lock by its code, answered to a web-
 // a view's, a site map's, an app's (the SDK's, or the plugin's own publishAppComponents), the bulk publish — keeps the ordinary wait, as before: its next run is not
 // shown to write or read the target first, so a longer wait would only make a blind re-publish likelier to land.
 test('retry loop: a lock-refused publish whose next run is not proven to write or read its target first — a table, an app, the plugin\'s own app publish — keeps the ordinary 3, 6, 12 s', async () => {
-  const { BuildHalt } = require('../host/entity-provision.js');
-  const { retryFrom } = require('../host/retry-policy.js');
+  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+  const { retryFrom } = require('#model-apps/scripts/host/retry-policy.js');
   const bare = await throttleDriver({ failures: () => publishAnswerError() });
   assert.strictEqual(bare.attempts, 4);
   assert.deepStrictEqual(secondsOf(bare.sleeps), [3, 6, 12], `the SDK's table or app publish, refused by the lock: ${bare.sleeps}`);
@@ -1313,7 +1314,7 @@ test('retry loop: a lock-refused publish whose next run is not proven to write o
   const tableHalt = () => new BuildHalt('publishing table contoso_item failed', { phase: 'publish', code: 'publish-failed', recoverable: true, ...retryFrom(publishAnswerError({ code: '0x80071151', ask: { askedMs: 60000, notBefore: 1800000000000 + 60000 } })) });
   assert.deepStrictEqual(secondsOf((await throttleDriver({ failures: (n) => (n === 1 ? tableHalt() : null) })).sleeps), [3], 'under another halt, with a Retry-After of its own: the ordinary wait');
 
-  const { publishAppComponents } = require('../../engine/managed/app-components.js');
+  const { publishAppComponents } = require('#model-apps/engine/managed/app-components.js');
   const APP = '11111111-2222-3333-4444-555555555555';
   const refused = await publishAppComponents({ post: async () => ({ status: 429, headers: { 'Retry-After': '50' }, body: { error: { code: '0x80071151', message: LOCK_WORDS } } }) }, APP, { sleep: async () => {} }).then(() => null, (e) => e);
   assert.strictEqual(refused.code, 'APP_TABLES_NOT_PUBLISHED', 'the refusal is what it always was');
@@ -1602,8 +1603,8 @@ test('a build that succeeds after a retry settles nothing: what the retry owed i
 // confirm, sdk-build.js haltOnUnconfirmedRetirements) settles nothing an earlier attempt of the same run left: no table publish and no
 // name column length, because nothing may be sent after it. It says what is left instead, and the halt says which attempt stopped.
 // Every other halt settles as before (the control).
-const { BuildHalt: StopHalt } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
-const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'host', 'retry-policy.js'));
+const { BuildHalt: StopHalt } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
+const { RETRY: STOP_RETRY } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'retry-policy.js'));
 const STOP_FINDINGS = [{ key: 'contoso_item/main/declared item', code: 'managed-not-settled', message: 'managed form "contoso_item/main/declared item" (its retirement could not be confirmed: busy); the build stopped before writing anything, and the next build reads it again' }];
 function retirementStop({ signal = true } = {}) {
   const halt = new StopHalt('retirement of form "contoso_item/main/declared item": managed-not-settled — the build stopped before writing anything, and the next build reads it again', { phase: 'preflight', code: 'managed-not-settled', recoverable: false, retry: STOP_RETRY.NEVER });
@@ -1714,7 +1715,7 @@ function successfulRunBuild(capture) {
 }
 
 test('envTruthy: only 1/true (case-insensitive) count as set', () => {
-  const { envTruthy } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { envTruthy } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   assert.strictEqual(envTruthy('1'), true);
   assert.strictEqual(envTruthy('true'), true);
   assert.strictEqual(envTruthy('TRUE'), true);
@@ -1761,11 +1762,11 @@ test('collision gate: a non-interactive dry run of an existing app says the appl
   const unattended = await dryRun(true, { nonInteractive: true });
   assert.match(unattended, / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists, and updating it needs --allow-destructive\. Pass that flag only when the maker has approved updating this app, or run the apply interactively\.$/, unattended);
   assert.doesNotMatch(unattended, /Re-run with --apply to execute/);
-  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('../../engine/support/stages.js').STAGES.data }]]) {
+  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('#model-apps/engine/support/stages.js').STAGES.data }]]) {
     assert.match(await dryRun(app, opts), /\. Re-run with --apply to execute\.$/, JSON.stringify({ app, opts }));
   }
   // A --stage data run plans no app step, but its apply runs the same gate: the unattended dry run reads whether the app exists.
-  assert.match(await dryRun(true, { nonInteractive: true, phases: require('../../engine/support/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
+  assert.match(await dryRun(true, { nonInteractive: true, phases: require('#model-apps/engine/support/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
   // A --changed-only apply that re-uploads page content only skips the gate, and only that apply can tell: the dry run says so, and does not over-predict.
   assert.match(await dryRun(true, { nonInteractive: true }, { changedOnlyPlan: true }), / An unattended apply \(--non-interactive\) will refuse unless --changed-only finds that only page content changed \(that fast apply does not run this check\): app 'new_supportdesk' already exists, and updating it needs --allow-destructive\./);
 });
@@ -1790,7 +1791,7 @@ const consentSpec = {
 };
 
 test('--authorize: each repeated key is read, matched case-insensitively, and kept only for a change the spec declares', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const ok = authorizationKeys(['--env', 'https://x', '--authorize', 'isSecured:new_ticket.new_salary', '--apply', '--authorize=dateTimeBehavior:NEW_TICKET.new_due', '--authorize', 'tableFlags:new_ticket'], consentSpec);
   assert.strictEqual(ok.error, null);
   assert.deepStrictEqual([...ok.keys].sort(), ['dateTimeBehavior:new_ticket.new_due', 'isSecured:new_ticket.new_salary', 'tableFlags:new_ticket']);
@@ -1808,7 +1809,7 @@ test('--authorize: each repeated key is read, matched case-insensitively, and ke
 });
 
 test('--authorize overwrite:<configuration kind>:<key> approves replacing exactly one declared protected item\'s local copy, only under the opt-in', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const spec = (over = {}) => ({
     configurationIdentity: 'stable-v1',
     customApis: [{ uniqueName: 'contoso_Calc' }],
@@ -1836,7 +1837,7 @@ test('--authorize overwrite:<configuration kind>:<key> approves replacing exactl
 });
 
 test('--authorize adopt:<configuration kind>:... approves binding exactly the one protected row it names, as the stop printed it, only under the opt-in', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const spec = (over = {}) => ({
     configurationIdentity: 'stable-v1',
     customApis: [{ uniqueName: 'contoso_Calc', requestParameters: [{ uniqueName: 'A', type: 'String' }], responseProperties: [{ uniqueName: 'Total', type: 'Integer' }] }],
@@ -1876,7 +1877,7 @@ test('--authorize adopt:<configuration kind>:... approves binding exactly the on
 });
 
 test('--authorize adopt:...@<row id>[+digest] approves the one namesake row the stop printed; the plain form, every problem and every rule token are read as before', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const ID = '0B7C6F5E-0000-4000-8000-00000000000A';
   const id = ID.toLowerCase();
   const spec = (over = {}) => ({
@@ -1931,7 +1932,7 @@ test('--authorize adopt:...@<row id>[+digest] approves the one namesake row the 
 });
 
 test('--authorize adopt:/overwrite: approve exactly the declared view or chart they name, in separate sets, under its family', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const spec = {
     entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_Kind', type: 'Choice', options: ['A', 'B'] }] }],
     views: [{ entity: 'new_Ticket', name: 'Open / Mine', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Legacy', columns: ['new_name'] }],
@@ -1955,7 +1956,7 @@ test('--authorize adopt:/overwrite: approve exactly the declared view or chart t
 });
 
 test('--authorize: an untyped key that could name a view and a chart, or two names differing in case, is refused with the typed keys', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const spec = {
     entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_Kind', type: 'Choice', options: ['A', 'B'] }] }],
     views: [{ entity: 'new_ticket', name: 'By Kind', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Mine', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'MINE', reconcile: 'declared', columns: ['new_name'] }],
@@ -1982,8 +1983,8 @@ test('--authorize: an untyped key that could name a view and a chart, or two nam
 
 test('a printed --authorize approval reaches the CLI parser as ONE argument and names exactly the key it was printed for', () => {
   const { shellTokens } = require('./helpers/shell-tokens.js');
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
+  const { authorizeFlag } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'cli-failure.js'));
   const spec = {
     entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_Kind', type: 'Choice', options: ['A', 'B'] }] }],
     views: [{ entity: 'new_ticket', name: 'Declared Items', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Plain', reconcile: 'declared', columns: ['new_name'] }],
@@ -2012,8 +2013,8 @@ test('a printed --authorize approval reaches the CLI parser as ONE argument and 
 // every shell reads literally for `$`, a backtick, `\` and `!`. A key no spelling is proven for (a `"`, an apostrophe together with one of those, a control character)
 // gets none: the exact key as a JSON string, to pass as ONE argument, and never a claim that no spelling exists.
 test('authorizeFlag prints a spelling only when every shell passes it on unchanged, and otherwise gives the exact key', () => {
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizeFlag } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'cli-failure.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   assert.strictEqual(authorizeFlag('adopt:view:t/Items'), '--authorize adopt:view:t/Items');
   for (const name of ['Declared Items', 'Item (open) & more', 'a|b #c', 'caf\u00E9 page', 'It\'s; mine', 'a\tb', 'it\u2019s']) {
     assert.strictEqual(authorizeFlag(`adopt:view:t/${name}`), `--authorize "adopt:view:t/${name}"`, name);
@@ -2056,8 +2057,8 @@ test('authorizeFlag prints a spelling only when every shell passes it on unchang
 // The printed text itself goes through each real shell this machine has, and the arguments it delivers go through the CLI's own parser: the approval a maker
 // pastes is exactly the one the build named, for a plain key, white space, an apostrophe with a semicolon, an ampersand, `$`, a backtick, `\` and `!`.
 test('the printed --authorize hint, pasted into each real shell, reaches the CLI parser as exactly the key it names', (t) => {
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizeFlag } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'cli-failure.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const { runPrintedFlags, skipWithoutShells } = require('./helpers/printed-flag-shells.js');
   const names = ['Plain', 'Declared Items', 'It\'s; mine', 'a & b', 'cost $5', 'a`b', 'C:\\x y', 'C:\\x y\\z', 'Wow!', 'it\u2019s', 'q\u201Cr\u201D'];
   const spec = {
@@ -2097,7 +2098,7 @@ test('the shell test helper runs the shells that are installed, skips the ones t
 
 
 test('--authorize overwrite:quickfind:<table> approves replacing the local copy of a declared Quick Find view, and nothing else', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const spec = {
     entities: [{ schemaName: 'new_Ticket', quickFind: { findColumns: ['new_name'] } }, { schemaName: 'new_Other' }, { schemaName: 'new_Third', quickFind: { findColumns: ['new_name'] } }],
     views: [{ entity: 'new_ticket', name: 'quickFind', reconcile: 'declared', columns: ['new_name'] }],
@@ -2127,7 +2128,7 @@ test('--authorize overwrite:quickfind:<table> approves replacing the local copy 
 });
 
 test('--authorize adopt:webresource:/overwrite:webresource: approve exactly the declared web resource they name, apart from views and charts', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const wrs = (r) => [[...(r.webResourceAdopt || [])], [...(r.webResourceOverwrite || [])]];
   // A view keyed contoso_case/Script and a web resource named contoso_case/script: the same text, two different artifacts.
   const spec = {
@@ -2185,7 +2186,7 @@ const configurationConsentSpec = {
 };
 
 test('--authorize: configuration tokens <kind>:<declared key>:<field> are claimed first; other tokens are read as before in a mixed list', () => {
-  const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const ok = authorizationKeys(['--authorize', 'connectionReference:contoso_sp:connectionId', '--authorize=environmentVariableValue:contoso_ApiBase:value', '--authorize', 'isSecured:new_ticket.new_salary'], configurationConsentSpec);
   assert.strictEqual(ok.error, null);
   assert.deepStrictEqual([...ok.keys].sort(), ['connectionReference:contoso_sp:connectionId', 'environmentVariableValue:contoso_apibase:value', 'isSecured:new_ticket.new_salary']);
@@ -2222,7 +2223,7 @@ test('--deployment-settings: an unreadable file, bad JSON or a bad entry stops t
       ['badentry.json', /✗ --deployment-settings: .*\(contoso_sp\) ConnectorId does not match/],
     ]) {
       const reached = [];
-      const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
+      const cli = loadCli(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), {
         argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--deployment-settings', path.join(dir, file)],
         env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
         requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
@@ -2242,7 +2243,7 @@ test('--deployment-settings without a value is refused by the flag contract befo
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(desk), 'utf8');
     const reached = [];
-    const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
+    const cli = loadCli(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), {
       argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--deployment-settings'],
       env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
       requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
@@ -2260,7 +2261,7 @@ test('--authorize: a key the spec does not declare is refused before anything ru
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(desk), 'utf8');
     const reached = [];
-    const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
+    const cli = loadCli(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), {
       argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--authorize', 'isSecured:new_ticket.new_priority'],
       env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
       requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
@@ -2697,9 +2698,9 @@ test('destructive gate: a record the build cannot lock is left in place, and an 
   // The record's check and change happen under the workspace lease. A lease another writer holds
   // (the test holds it here) means the record may be changing under this build. The builds borrow a build lease taken
   // before the workspace lease is held: a build that takes its own takes the workspace lease first, at its start.
-  const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
-  const { withAppBuildLease } = require('../host/app-operation-lease.js');
-  const { appUniqueName } = require('../host/sdk-build.js');
+  const { acquireLease, releaseLease } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+  const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
+  const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
   const { sdk } = mockSdk();
   const workspaceDir = makeTestWorkspace('lease-held');
   try {
@@ -3003,7 +3004,7 @@ test('partial-apply exception: a changed-only pages-only fast apply is NOT refus
 // Mandatory fail-closed page verify gate
 // ---------------------------------------------------------------------------
 
-const { PHASES, STAGES } = require('../../engine/support/stages.js');
+const { PHASES, STAGES } = require('#model-apps/engine/support/stages.js');
 
 // A minimal page-bearing spec (implemented tsx pages). Used in the mandatory gate tests.
 function pageBearingSpec() {
@@ -3094,7 +3095,7 @@ test('unableToRun is propagated from verifySpec into r.verify', async () => {
 // below are re-pointed at the invariant rather than the mechanism: build the reader from the exact
 // options the build passes and check that neither privilege reader is missing.
 test('build --verify wires readers that verify-spec will NOT skip role-privileges over', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
   // Matched on the wiring, not the exact arity: the deps.verify lambda gained a second parameter so
   // the build can hand verify the artifacts this ENVIRONMENT could not host (an environment-gated
   // business-rule skip must not read as "not deployed"). Pinning `(s)` exactly made this test fail
@@ -3103,7 +3104,7 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   // inlineVerifyReader from the whole makeSdk result (`made`), so a reader makeSdk hands back cannot be left
   // out at this line.
   // The apply's wiring is the engine's (engine/build/apply-run.js), over the entry's verifySpec and inlineVerifyReader.
-  const call = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8').split(/\r?\n/).find((l) => /verifySpec\(\s*s\s*,\s*(?:environment\.)?inlineVerifyReader\(made,/.test(l));
+  const call = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-run.js'), 'utf8').split(/\r?\n/).find((l) => /verifySpec\(\s*s\s*,\s*(?:environment\.)?inlineVerifyReader\(made,/.test(l));
   assert.ok(call, 'expected the deps.verify wiring line');
   // The second argument must actually be forwarded, or the environment-skip list is silently
   // dropped and verify keeps failing on rules the build already reported it could not create.
@@ -3116,7 +3117,7 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   // source match alone would keep passing if `entityPrivileges` were made conditional again on something
   // the build does not supply. A bare object is enough: every base reader is a lazy closure, so this asserts
   // PRESENCE, which is exactly what verify-spec's method-presence gate tests.
-  const { inlineVerifyReader } = require('../build-model-app.js');
+  const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
   const reader = inlineVerifyReader({ provisionSdk: {}, isolatedReader: {} }, { app: { uniqueName: 'contoso_app' } }, { genpage: {}, workspaceDir: __dirname });
   for (const name of ['rolePrivileges', 'entityPrivileges']) {
     assert.strictEqual(typeof reader[name], 'function',
@@ -3129,12 +3130,12 @@ test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement'
   // TypeError deep in a run. Compared as SETS, so this keeps guarding the invariant as the shape legitimately changes. The plan host
   // (host/build-plan-host.js) is the one host that hands back a `made`; on the engine route the Built carries none (its SDKs live in
   // the root's leases) and main defaults it to an inert one, ENGINE_MADE.
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-plan-host.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
+  const host = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-plan-host.js'), 'utf8');
   const returned = /const made = Object\.freeze\(\{ ([^}]*) \}\);/.exec(host);
   assert.ok(returned, 'expected the plan host to freeze an object literal as `made`');
   // The apply that destructures it is the engine's (engine/build/apply-run.js).
-  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  const run = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-run.js'), 'utf8');
   assert.match(run, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'expected main to keep the host\u2019s `made`');
   const destructured = /const \{ ([^}]*) \} = made;/.exec(run);
   assert.ok(destructured, 'expected main to destructure the host\u2019s `made`');
@@ -3146,11 +3147,11 @@ test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement'
 // Azure CLI token acquisition — beside the build's. On the engine route the verify runs in a post lease and takes the lease's isolated
 // reader (host/engine-build-parts.js), made around the lease's own client; the command makes none.
 test('the build verifies dashboards through its lease\u2019s isolated reader, made over the lease\u2019s own client', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const hostDir = path.join(__dirname, '..', 'host');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
+  const hostDir = path.join(PLUGIN_ROOT, 'scripts', 'host');
   const parts = fs.readFileSync(path.join(hostDir, 'engine-build-parts.js'), 'utf8');
   assert.match(parts, /isolatedReader: \(dataverseGet, env\) => isolatedReaderFor\(env, \{ httpClient: clientOf\(dataverseGet, 'isolated reader'\) \}\)/, 'the reader is made around the lease\u2019s own client');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8'), /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => environment\.verifySpec\(s, isolateOnly\(environment\.inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
+  assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-run.js'), 'utf8'), /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => environment\.verifySpec\(s, isolateOnly\(environment\.inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
   const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
   assert.match(helper, /isolatedReader: made\.isolatedReader/, 'including the isolated reader');
   const made = fs.readdirSync(hostDir).filter((f) => f.endsWith('.js')).reduce((n, f) => n + (fs.readFileSync(path.join(hostDir, f), 'utf8').match(/isolatedReaderFor\(/g) || []).length, 0);
@@ -3197,7 +3198,7 @@ test('parseLanguageCode (CLI) rejects the same coercible values', () => {
 // refusal of a pair that disagrees, the same notion of a valid LCID and the same message. Asserted against the build's own parser so the two
 // cannot drift.
 test('readLanguageCodeFlag reads --language-code / --languageCode exactly as the build does', () => {
-  const { readLanguageCodeFlag } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  const { readLanguageCodeFlag } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   assert.strictEqual(readLanguageCodeFlag({}), undefined, 'no flag, no language');
   assert.strictEqual(readLanguageCodeFlag({ 'language-code': '1036' }), 1036);
   assert.strictEqual(readLanguageCodeFlag({ languageCode: '1036' }), 1036);
@@ -3322,7 +3323,7 @@ test('a supplied-but-invalid language override is reported, not silently discard
 // believes one is in effect and is wrong about which. `a ?? b` silently prefers the kebab form and
 // discards the other, producing a build nobody asked for with no indication why.
 test('a conflicting --language-code / --languageCode pair is rejected, not silently resolved', () => {
-  const { readAliasedFlag } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  const { readAliasedFlag } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   assert.throws(
     () => readAliasedFlag({ 'language-code': '1031', languageCode: '1036' }, 'language-code', 'languageCode'),
     /disagree/,
@@ -3522,7 +3523,7 @@ test('readProvisionedLanguages never returns a non-empty list of non-LCIDs (it w
 // a build must not halt because the diagnostic returned nonsense. Asserting only on
 // readProvisionedLanguages would leave the coupling to checkProvisioned untested.
 test('a garbage provisioned-languages payload cannot halt a build', async () => {
-  const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+  const { resolveLanguageCode } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
   const garbage = async () => readProvisionedLanguages(
     'https://contoso.crm.dynamics.com',
     async () => ({ status: 200, data: { RetrieveProvisionedLanguages: [null, ''] } })
@@ -3587,7 +3588,7 @@ test('an unprovisioned --language-code halts the real buildModelApp path (wiring
 // Same wiring, other entry point: provision-entities.js is the genpage data-model path and builds
 // its own deps object, so it can regress independently of build-model-app.js.
 test('an unprovisioned languageCode halts the real provisionEntities path too', async () => {
-  const { provisionEntities } = require(path.join(__dirname, '..', 'provision-entities.js'));
+  const { provisionEntities } = require(path.join(PLUGIN_ROOT, 'scripts', 'provision-entities.js'));
   const input = {
     solution: { uniqueName: 'Default', publisherPrefix: 'cr' },
     entities: [{ schemaName: 'cr_a', displayName: 'A', pluralName: 'As', primaryAttribute: { schemaName: 'cr_name' }, columns: [] }],
@@ -3620,7 +3621,7 @@ test('an unprovisioned languageCode halts the real provisionEntities path too', 
 // envelope parses as "no rows" and silently becomes the 1033 fallback — the exact wrong answer in
 // the non-English org this whole line of work exists for.
 test('readOrgLanguageCode returns null (not a fallback) for a non-2xx response', async () => {
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   // Live-verified 200 shape:
   //   { status: 200, data: { '@odata.context': '...', value: [ { languagecode: 1033, organizationid: '…' } ] } }
   const responses = {
@@ -3651,7 +3652,7 @@ test('readOrgLanguageCode rejects values that are not real LCIDs', async () => {
   // An LCID is a 16-bit value. A malformed or out-of-range number reaching the SDK constructor would
   // stamp every FormXML label with a language Dataverse cannot serve, so garbage must read as
   // "unknown" and fall back, not be passed through.
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   const at = (languagecode) => readOrgLanguageCode('https://x', async () => ({ status: 200, data: { value: [{ languagecode }] } }));
   for (const bad of [0, -1, 65536, 1e9, null, undefined, 'de-DE', '', NaN, 1033.5, {}, []]) {
     assert.strictEqual(await at(bad), null, `languagecode=${JSON.stringify(bad)} must be rejected`);
@@ -3665,7 +3666,7 @@ test('readOrgLanguageCode queries the PLURAL entity set', async () => {
   // The singular `organization` 404s on the Web API — a live-verified trap that already cost this
   // project once. A stub that ignores its arguments would never catch the regression, so assert the
   // request itself.
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   const calls = [];
   await readOrgLanguageCode('https://contoso.crm.dynamics.com', async (...args) => {
     calls.push(args);
@@ -3726,7 +3727,7 @@ test('buildModelApp forwards preResolvedLanguageCode to the build (the literal d
 // warning that tells a user their flag was ignored — while the build is faithfully applying it — is
 // worse than no warning, because it stops them investigating a real problem.
 test('--language-code only warns "no effect" for phases that genuinely create no labels', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
   const m = /const LANGUAGE_CONSUMING_PHASES = \[([^\]]+)\]/.exec(src);
   assert.ok(m, 'the phase list is declared as a named constant, not inlined into the condition');
   const listed = m[1].split(',').map((s) => s.trim().replace(/['"]/g, '')).filter(Boolean);
@@ -3747,7 +3748,7 @@ test('the verify options carry the ACTUAL phase list, not a constant', () => {
   //
   // Asserted on the SOURCE because the value has to be the caller's own `opts.phases`: a test that
   // merely passes a phase list through would still accept `phases: PHASES`.
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-body.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-body.js'), 'utf8');
   assert.match(src, /deps\.verify\(spec, \{ environmentSkipped: r\.skipped, phases: opts\.phases(, baselineSpec: opts\.baselineSpec)?(, languageCode: opts\.languageCode, preResolvedLanguageCode: opts\.preResolvedLanguageCode)?(, appDir: opts\.appDir)?(, configurationBindings: opts\.configurationBindings)?(, managedManifest)? \}\)/,
     'verify must receive the invocation\'s OWN phases — a constant re-breaks the --changed-only fast path');
 });
@@ -3757,7 +3758,7 @@ test('a phase-limited build forwards its phase subset to verify', async () => {
   // `--stage data` is used because `--apply` refuses arbitrary partial ranges — only a full build,
   // exactly `STAGES.data`, or the `--changed-only` pages fast apply are sanctioned (design §14), and
   // a refused build never reaches verify at all.
-  const { STAGES } = require('../../engine/support/stages.js');
+  const { STAGES } = require('#model-apps/engine/support/stages.js');
   const { sdk } = mockSdk();
   let receivedOpts = null;
   const verify = async (s, o) => { receivedOpts = o; return { ok: true, checks: [], missing: [] }; };
@@ -3933,14 +3934,14 @@ test('#587 the snapshot guard refuses every outcome that is not a definite succe
 // actually call it, and only when applying (a dry run has already returned, to the engine's plan, above it).
 test('#587 a plain --apply calls the snapshot guard before building', () => {
   // The apply runs in the engine (engine/build/apply-run.js); its `invalidateSnapshot` port (host/build-apply-ports.js) is assertSnapshotInvalidated.
-  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  const run = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-run.js'), 'utf8');
   const i = run.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
   const before = run.slice(Math.max(0, i - 1500), i);
   assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,
     'the guard must run immediately before the mutation engine');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const ports = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-apply-ports.js'), 'utf8');
+  const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
+  const ports = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-apply-ports.js'), 'utf8');
   assert.match(ports, /invalidateSnapshot: \(workspaceDir\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/, 'the port is the fail-closed guard');
   const command = src.slice(src.indexOf('async function runBuildCommand('));
   assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
@@ -3992,7 +3993,7 @@ test('--preview-push: refusals, warnings, an item not prepared and a write that 
 });
 
 test('--preview-push: a preview that failed with a 403 prints its code and HTTP status, and none of the service\'s words', async () => {
-  const { findingOf } = require('../../engine/support/readonly-operations.js');
+  const { findingOf } = require('#model-apps/engine/support/readonly-operations.js');
   const SENTINEL = 'SENTINEL-record-value-41c9';
   const error = findingOf(Object.assign(new Error(`HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.2/systemforms: ${SENTINEL}`), { statusCode: 403 }), 'PREVIEW_FAILED');
   const { out } = await previewDryRun({ ok: false, allEvaluated: false, error });

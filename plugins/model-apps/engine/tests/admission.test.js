@@ -16,7 +16,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('../index.js');
+const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { planFiles } = require('./helpers/plan-files.js');
@@ -65,7 +65,7 @@ test('the spec dispatched is the spec admitted: a changing accessor is refused, 
 });
 
 test('the input budget is the profile\'s: local copies any depth within a budget no parsed file reaches, hosting refuses past its limits', async () => {
-  const PROFILES = require('../profiles/index.js');
+  const PROFILES = require('#model-apps/engine/profiles/index.js');
   assert.deepEqual(PROFILES.local.limits, { inputNodes: 2 ** 31, inputDepth: null });
   assert.deepEqual(PROFILES.hosting.limits, { inputNodes: 200000, inputDepth: 128 });
   let deep = 'leaf';
@@ -90,7 +90,7 @@ test('the input budget is the profile\'s: local copies any depth within a budget
 // counts too. Depth: input (1) › spec (2) › each of x's nested arrays (3…), a leaf adding none. Values: every object, array and
 // leaf of input counts one. So the last input admitted and the first refused differ by one level, or by one value.
 test('the hosting budget admits its last input and refuses the next: depth 128 and 200,000 values, counting the input wrapper', async () => {
-  const PROFILES = require('../profiles/index.js');
+  const PROFILES = require('#model-apps/engine/profiles/index.js');
   const { inputDepth, inputNodes } = PROFILES.hosting.limits;
   const values = (v) => (v !== null && typeof v === 'object' ? 1 + Object.values(v).reduce((n, child) => n + values(child), 0) : 1);
   const nested = (levels) => { let v = 'leaf'; for (let i = 0; i < levels; i += 1) v = [v]; return v; };
@@ -115,9 +115,9 @@ test('the hosting budget admits its last input and refuses the next: depth 128 a
 });
 
 test('verify copies the admitted spec once for an injected environment, and hands a host-named read-only one the snapshot itself', async () => {
-  const verifyOp = require('../operations/app-verify.js');
-  const { migrateAppSpec } = require('../contract/app-spec.js');
-  const { facts } = require('../services.js').readServices(SERVICES);
+  const verifyOp = require('#model-apps/engine/operations/app-verify.js');
+  const { migrateAppSpec } = require('#model-apps/engine/contract/app-spec.js');
+  const { facts } = require('#model-apps/engine/services.js').readServices(SERVICES);
   const frozenSpec = deepFreeze({ ...spec(), schemaVersion: 2 });
   const admitted = Object.freeze({ spec: frozenSpec, env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' });
   const copied = [];
@@ -228,8 +228,8 @@ test('admission order: the operation name, then the input snapshot and its shape
   assert.equal((await engineOf(answeringPorts().ports).run(named)).error.code, CODES.UNKNOWN_OPERATION, 'an op behind an accessor names nothing');
   // For a known operation the input is snapshotted and shape-checked before the operation cell: an operation the profile has off,
   // asked with an input of the wrong shape, is INVALID_INPUT.
-  const { createEngineWithProfile } = require('../create-with-profile.js');
-  const PROFILES = require('../profiles/index.js');
+  const { createEngineWithProfile } = require('#model-apps/engine/create-with-profile.js');
+  const PROFILES = require('#model-apps/engine/profiles/index.js');
   const off = JSON.parse(JSON.stringify(PROFILES.hosting));
   off.operations['app.plan'] = 'off';
   off.reasons['app.plan'] = 'not offered here';
@@ -619,7 +619,7 @@ test('the binding checked is the binding dispatched: each capability port, and e
 // crossings ratchet, which records those declarations, sees all an operation can reach. Each member is read where the operation
 // reaches it, as when the operation read the host's port itself, and still called on the host's own object.
 test('an operation that delegates is handed only the legacy members it declares, each read when reached and called on the host object', async () => {
-  const { pinLegacy } = require('../bindings.js');
+  const { pinLegacy } = require('#model-apps/engine/bindings.js');
   const reads = [];
   const host = { tag: 'host', planBuild(s) { return { s, self: this.tag }; }, notCallable: 'not callable', undeclared: () => 'undeclared' };
   const watched = new Proxy(host, { get: (target, key) => { reads.push(key); return target[key]; } });
@@ -634,8 +634,8 @@ test('an operation that delegates is handed only the legacy members it declares,
   for (const port of [undefined, null, 1]) assert.equal(pinLegacy(port, ['planBuild']), port);
   // Through the binding, for a descriptor that delegates (no registered operation does now): the command line's lazy binding reads
   // no member until the operation reaches it, and then only the one it declared, on the host's object.
-  const { pinPorts } = require('../bindings.js');
-  const delegating = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
+  const { pinPorts } = require('#model-apps/engine/bindings.js');
+  const delegating = { ...require('#model-apps/engine/operations/app-verify.js'), legacy: ['planBuild'] };
   const verifyInput = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
   const seen = [];
   const legacy = new Proxy({ planBuild: () => ({ ok: true }), migrateAppSpec: (s) => s, validateAppSpec: () => ({}) }, { get: (t, k) => { seen.push(k); return t[k]; } });
@@ -657,8 +657,8 @@ test('an operation that delegates is handed only the legacy members it declares,
 // No registered operation declares a legacy member now, so a descriptor that declares two is made here, from app.plan's own, and handed
 // to the binding as the engine hands it: the binding's loop over op.legacy must still read, check and hand on every member it lists.
 test('an operation that declares two legacy members is handed those two only, and is refused when one of them is not bound', () => {
-  const { pinPorts } = require('../bindings.js');
-  const { OPERATIONS } = require('../operations/registry.js');
+  const { pinPorts } = require('#model-apps/engine/bindings.js');
+  const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
   const two = { ...OPERATIONS.find((o) => o.id === 'app.plan'), legacy: ['planBuild', 'planOther'] };
   const input = plan(spec(), { options: { livePlan: false } }).input;
   const watched = (host, reads) => new Proxy(host, { get: (t, k) => { reads.push(k); return t[k]; } });
@@ -905,8 +905,8 @@ test('a hosted engine is offered what its capabilities cover, and refuses the re
 });
 
 test('legacy delegates a host declared but did not bind are a capability refusal before the operation starts, never a crash inside it', () => {
-  const { pinPorts } = require('../bindings.js');
-  const delegating = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
+  const { pinPorts } = require('#model-apps/engine/bindings.js');
+  const delegating = { ...require('#model-apps/engine/operations/app-verify.js'), legacy: ['planBuild'] };
   const input = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
   const environment = memoryVerifyEnvironment();
   for (const [label, legacy] of [['no port', undefined], ['null', null], ['no such member', {}], ['a member that is not a function', { planBuild: 'planBuild' }]]) {
@@ -960,8 +960,8 @@ test('a second binding read that throws is still the operation\'s failure, never
   }
   // The legacy members and port: no operation delegates now, so the binding is read for a descriptor that does, as the engine reads
   // it — the first throw is kept, and none is taken for an absent binding.
-  const { pinPorts } = require('../bindings.js');
-  const both = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
+  const { pinPorts } = require('#model-apps/engine/bindings.js');
+  const both = { ...require('#model-apps/engine/operations/app-verify.js'), legacy: ['planBuild'] };
   const verifier = memoryVerifyEnvironment();
   const members = pinPorts({ legacy: throwingMembers, files: {}, environment: verifier }, both, verify.input, true);
   assert.ok(!members.refusal, JSON.stringify(members.refusal));

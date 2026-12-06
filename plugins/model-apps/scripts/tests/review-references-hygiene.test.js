@@ -58,14 +58,15 @@
 // When this fails: reword the line so the reason stays and the pointer goes. If the token is not a review
 // pointer (a table column, a fixture row), spell it out ("the first column") instead of using the bare id.
 
+const { REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateAppSpec, migrateAppSpec } = require('../host/app-spec.js');
+const { validateAppSpec, migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT);
 const SCAN_ROOTS = ['plugins/model-apps', 'evals/model-apps'];
 const THIS_FILE = 'plugins/model-apps/scripts/tests/review-references-hygiene.test.js';
 const NOT_SCANNED_PREFIXES = ['plugins/model-apps/scripts/vendor/', 'evals/model-apps/genpage/fixtures/'];

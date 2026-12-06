@@ -7,8 +7,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pathOfAddress, bodyTextOf } = require('../../engine/transport/app-header-writes.js');
-const { parseUrlFacts } = require('../host/contract-host.js');
+const { pathOfAddress, bodyTextOf } = require('#model-apps/engine/transport/app-header-writes.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
 
 // ---- the readings the guard made before it moved (lib/app-header-text.js at the commit before the move) --------------------
 const decodeEscapes = (text) => text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {

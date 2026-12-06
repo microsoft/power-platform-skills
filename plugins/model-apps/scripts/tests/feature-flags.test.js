@@ -1,4 +1,5 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -6,9 +7,9 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const libPath = path.join(__dirname, '..', 'host', 'feature-flags.js');
+const libPath = path.join(MODEL_APPS_PLUGIN_ROOT, 'scripts', 'host', 'feature-flags.js');
 // The command line the skills and agents run; host/feature-flags.js is the module code requires.
-const cliPath = path.join(__dirname, '..', 'feature-flags.js');
+const cliPath = path.join(MODEL_APPS_PLUGIN_ROOT, 'scripts', 'feature-flags.js');
 const lib = require(libPath);
 const {
   isEnabled,
@@ -24,7 +25,7 @@ const {
 
 test('connectors flag is retired and unknown fail-closed', () => {
   const json = JSON.parse(
-    fs.readFileSync(path.join(__dirname, '..', '..', 'feature-flags.json'), 'utf8')
+    fs.readFileSync(path.join(MODEL_APPS_PLUGIN_ROOT, 'feature-flags.json'), 'utf8')
   );
   assert.equal(Object.prototype.hasOwnProperty.call(json, 'connectors'), false);
   assert.equal(KNOWN_FLAGS.includes('connectors'), false);
@@ -40,7 +41,7 @@ test('connectors flag is retired and unknown fail-closed', () => {
 // nothing may keep a trace of it that something could still ask for.
 test('the custom-api flag is retired: no catalogue entry, no committed key, no helper, and its variable no longer changes anything', () => {
   const json = JSON.parse(
-    fs.readFileSync(path.join(__dirname, '..', '..', 'feature-flags.json'), 'utf8')
+    fs.readFileSync(path.join(MODEL_APPS_PLUGIN_ROOT, 'feature-flags.json'), 'utf8')
   );
   assert.equal(Object.prototype.hasOwnProperty.call(json, 'custom-api'), false);
   assert.deepEqual(validateFlags(json), []);
@@ -76,7 +77,7 @@ test('feature-flags.js --list shows no custom-api line, and no warning about it,
 // what names the flag on purpose is let through, file by file and probe by probe: the release history, the runs that eval fixtures recorded (an
 // older run probed the flag; the graders neither require nor refuse that probe), and the tests that pin the retirement or hand such a recorded
 // probe to a grader.
-const REPO_ROOT = path.join(__dirname, '..', '..', '..', '..');
+const REPO_ROOT = path.join(MODEL_APPS_REPO_ROOT);
 const RETIRED_FLAG_ROOTS = ['plugins/model-apps', 'plugins/pcf', 'evals/model-apps', 'evals/pcf'];
 const RETIRED_FLAG_PROBES = {
   // As a skill, an agent or a recorded run writes it: node "${PLUGIN_ROOT}/scripts/feature-flags.js" <flag> (an older run: scripts/lib/feature-flags.js),
@@ -294,7 +295,7 @@ test('parseBool recognizes common truthy/falsey tokens, defers otherwise', () =>
 
 test('committed feature-flags.json ships custom-telemetry: true', () => {
   const json = JSON.parse(
-    fs.readFileSync(path.join(__dirname, '..', '..', 'feature-flags.json'), 'utf8')
+    fs.readFileSync(path.join(MODEL_APPS_PLUGIN_ROOT, 'feature-flags.json'), 'utf8')
   );
   assert.equal(json['custom-telemetry'], true);
 });
@@ -355,7 +356,7 @@ test('CLI without a flag name exits 2 with usage', () => {
 // without a flag name prints the constant usage line (2), and --list prints three lines per known flag and exits 0.
 // The two paths are spelled here segment by segment, from the plugin root, and never read from a record of moves: a move of the file, or a
 // search-and-replace following one, must not be able to make this test run some other path and still pass.
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const RELEASED_ENTRY_PATHS = [['scripts', 'feature-flags.js'], ['scripts', 'lib', 'feature-flags.js']];
 test('both real entry paths, scripts/feature-flags.js and the released scripts/lib/feature-flags.js, print the released bytes and exit codes', () => {
   assert.deepEqual(RELEASED_ENTRY_PATHS.map((parts) => parts.join('/')), ['scripts/feature-flags.js', 'scripts/lib/feature-flags.js']);
@@ -465,7 +466,7 @@ test('dataverse-operations is a registered flag: its env override turns it on, a
 });
 
 test('dataverse-operations ships OFF; an unset, blank or unrecognized env value defers to the file, which is not a forced false', () => {
-  const json = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'feature-flags.json'), 'utf8'));
+  const json = JSON.parse(fs.readFileSync(path.join(MODEL_APPS_PLUGIN_ROOT, 'feature-flags.json'), 'utf8'));
   assert.equal(json['dataverse-operations'], false);
   assert.deepEqual(validateFlags(json), []);
   assert.equal(isEnabled('dataverse-operations', { env: {} }), false);

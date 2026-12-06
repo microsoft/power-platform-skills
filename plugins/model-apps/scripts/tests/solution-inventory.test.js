@@ -5,13 +5,14 @@
 // `notExpanded`, not silently "complete"; a component the SDK
 // cannot map is `skipped` as unsupported and one whose read failed is `skipped` as failed and fails the result; without
 // --include-artifacts only the solution row is read.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { inspectFromFlags } = require('../solutions.js');
-const { SUPPORTED_KINDS } = require('../../engine/read/solution-inventory.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { inspectFromFlags } = require('#model-apps/scripts/solutions.js');
+const { SUPPORTED_KINDS } = require('#model-apps/engine/read/solution-inventory.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const SOLUTION_ID = '44444444-4444-4444-4444-444444444444';
@@ -111,7 +112,7 @@ test('a solution that does not exist is a failed result, not an empty inventory'
 });
 
 test('the CLI has one read-only verb and refuses anything else', () => {
-  const script = path.join(__dirname, '..', 'solutions.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'solutions.js');
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   for (const args of [
@@ -127,7 +128,7 @@ test('the CLI has one read-only verb and refuses anything else', () => {
 });
 
 test('CLI: a malformed --env is refused in the plugin\'s own words before anything is read', () => {
-  const script = path.join(__dirname, '..', 'solutions.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'solutions.js');
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const r = spawnSync(process.execPath, [script, 'inspect', '--env', 'https://contoso.crm.dynamics.com/main.aspx', '--solution', 'S'], { env, encoding: 'utf8' });

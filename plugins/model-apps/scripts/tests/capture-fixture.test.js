@@ -1,4 +1,5 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,14 +8,14 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
 
-const script = path.join(__dirname, '..', 'capture-fixture.js');
+const script = path.join(PLUGIN_ROOT, 'scripts', 'capture-fixture.js');
 const {
   parseArgs,
   shouldCopyFile,
   copyAllowedFiles,
   parseTapSummary,
   extractFailures,
-} = require('../capture-fixture.js');
+} = require('#model-apps/scripts/capture-fixture.js');
 
 function mkTempDir(prefix = 'capture-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -47,8 +48,8 @@ function isolatedCapture(t) {
   const root = tempDirFor(t, 'capture-cli-tree-');
   const scriptsDir = path.join(root, 'plugins', 'model-apps', 'scripts');
   writeFiles(root, {
-    'plugins/model-apps/scripts/host/output-redaction.js': `module.exports = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'output-redaction.js'))});\n`,
-    'evals/model-apps/genpage/evals.json': fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'evals.json')),
+    'plugins/model-apps/scripts/host/output-redaction.js': `module.exports = require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'output-redaction.js'))});\n`,
+    'evals/model-apps/genpage/evals.json': fs.readFileSync(path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'evals.json')),
   });
   fs.copyFileSync(script, path.join(scriptsDir, 'capture-fixture.js'));
   return {

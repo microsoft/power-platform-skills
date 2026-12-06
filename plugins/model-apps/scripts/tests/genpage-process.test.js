@@ -2,6 +2,7 @@
 // scripts/genpage.js as a PROCESS — the contract an agent or a shell sees: the exit code, ONE line of pure ASCII JSON on stdout, the words on stderr, what the run
 // wrote and what it sent. The process is the real script, the real page backend, the real vendored bundle and the real `emitResult`; only the HTTP client is the
 // stateful fake of the page tables (helpers/fake-genpage-preload.js), so no token is read and no network is used.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test, after } = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');
@@ -10,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'genpage.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'genpage.js');
 const PRELOAD = path.resolve(__dirname, 'helpers', 'fake-genpage-preload.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

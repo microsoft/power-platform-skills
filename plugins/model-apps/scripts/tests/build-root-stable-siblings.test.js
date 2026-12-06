@@ -15,9 +15,9 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const asyncHooks = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createMakerSdk } = require('../host/sdk-bundle.js');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createMakerSdk } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
@@ -166,13 +166,13 @@ for (const [name, spec] of Object.entries(FIXTURES)) {
 // (engine/managed/stable-create-lane.js), one whole worker at a time, while each phase's fan-out keeps the default concurrency. Two in flight at
 // once had both stopped at the membership handoff with nothing joined. The engine's parts are loaded here, never by the locks above.
 const engine = () => {
-  const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
-  const { runManagedFeature } = require('../host/managed-feature-contract.js');
+  const { createEngineEntry, openBuildBindingGroups } = require('#model-apps/scripts/host/sdk-build.js');
+  const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
   const { TERMINAL } = require('./helpers/build-root-witness.js');
   const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
   const { MC_KIT } = require('./helpers/gate-pairs.js');
-  const { engineBuildParts } = require('../host/engine-build-parts.js');
+  const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
   return { createEngineEntry, openBuildBindingGroups, runManagedFeature, secureBuildRoot, ORG, countingSeal, TERMINAL, D_KIT, MC_KIT, engineBuildParts };
 };
 const NO_PAGES = Object.freeze({ dispose: async () => ({}) });

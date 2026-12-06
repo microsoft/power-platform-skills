@@ -8,7 +8,7 @@
 const crypto = require('node:crypto');
 const { loadBare } = require('./bare-vm.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
-const { dataverseOrigin } = require('../../contract/dataverse-origin.js');
+const { dataverseOrigin } = require('#model-apps/engine/contract/dataverse-origin.js');
 const S = require('./scope-fixtures.js');
 
 const ENTRIES = {

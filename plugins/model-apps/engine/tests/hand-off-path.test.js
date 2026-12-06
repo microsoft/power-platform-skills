@@ -27,6 +27,7 @@
 // module whose every call resolves, transitively, to engine functions with no outside call and no await (`reaches`).
 // Each planted edit below (an await, a callback, a second sender) must be caught: the negative controls of this derivation.
 
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -78,7 +79,7 @@ const PREPARING = /#(portCallOf|encodeUtf8|requestHeaders|requestTarget|normaliz
 // (a is y.js's), each resolved to a path relative to engine/gates as the helpers read it.
 function bindingsOf(file, read) {
   const src = read(file);
-  const where = (spec) => path.relative(path.join(__dirname, '..', 'gates'), path.join(__dirname, '..', 'gates', path.dirname(file), spec)).split(path.sep).join('/');
+  const where = (spec) => path.relative(path.join(PLUGIN_ROOT, 'engine', 'gates'), path.join(PLUGIN_ROOT, 'engine', 'gates', path.dirname(file), spec)).split(path.sep).join('/');
   const named = new Map();
   const spaces = new Map(Object.entries(INSTANCES[file] || {}));
   for (const m of src.matchAll(/const (\w+) = require\('([^']+)'\)/g)) spaces.set(m[1], where(m[2]));

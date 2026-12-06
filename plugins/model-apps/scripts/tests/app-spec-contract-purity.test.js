@@ -9,6 +9,7 @@
 //      tiny CommonJS loader that runs in that context, so nothing the modules reach belongs to Node;
 //   3. calls do not see each other (no cross-call state): the corpus in reverse order, the corpus twice in one context, and
 //      two plugin versions back to back and interleaved all give what a fresh context gives.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -18,7 +19,7 @@ const { analyze } = require('./helpers/contract-purity.js');
 const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const CONTRACT = path.join(__dirname, '..', '..', 'engine', 'contract');
+const CONTRACT = path.join(PLUGIN_ROOT, 'engine', 'contract');
 const ENTRY = path.join(CONTRACT, 'index.js');
 const corpus = readCorpus();
 
@@ -33,9 +34,9 @@ test('the contract closure requires only contract modules and keeps no state a s
 // it read in a top-level `let` (that cache is a closure of engine/contract/app-spec-host.js now), so the module-state rules are shown to bite
 // on a planted module of the same shape as the wrapper had: a top-level `let` cache assigned from inside a function.
 test('the static check bites: the Node wrapper that reads the manifest is refused, and so is a module that caches in a top-level let', () => {
-  const wrapper = analyze(path.join(__dirname, '..', 'host', 'app-spec.js')).findings.join('\n');
+  const wrapper = analyze(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js')).findings.join('\n');
   assert.match(wrapper, /^plugin-version\.js:\d+ require\('node:fs'\) is not a module of the contract$/m);
-  const reader = analyze(path.join(__dirname, '..', 'host', 'plugin-version.js')).findings.join('\n');
+  const reader = analyze(path.join(PLUGIN_ROOT, 'scripts', 'host', 'plugin-version.js')).findings.join('\n');
   for (const expected of [/require\('node:fs'\)/, /host global '__dirname'/]) assert.match(reader, expected);
   const dir = makeTempDir('contract-purity-state-');
   const planted = path.join(dir, 'cached.js');
@@ -151,13 +152,13 @@ test('no call sees another: two plugin versions back to back and interleaved giv
 });
 
 test('without a URL parser the contract fails closed: no URL is accepted', () => {
-  const { isSafeHttpUrl } = require('../../engine/contract/app-spec.js');
+  const { isSafeHttpUrl } = require('#model-apps/engine/contract/app-spec.js');
   assert.strictEqual(isSafeHttpUrl('https://contoso.example/'), false);
   assert.strictEqual(isSafeHttpUrl('https://contoso.example/', (t) => new URL(t)), true);
 });
 
 test('the contract\'s posix path normalization is Node\'s path.posix.normalize', () => {
-  const { normalizePosix } = require('../../engine/contract/app-source-path.js');
+  const { normalizePosix } = require('#model-apps/engine/contract/app-source-path.js');
   const parts = ['', '.', '..', 'a', 'b', '...', '.a'];
   const seen = new Set();
   for (const lead of ['', '/', '//']) {
@@ -173,5 +174,5 @@ test('the contract\'s posix path normalization is Node\'s path.posix.normalize',
 });
 
 test('the contract\'s theme palette slots are the vendored SDK\'s', () => {
-  assert.deepStrictEqual([...require('../../engine/contract/app-theme.js').THEME_PALETTE_SLOTS], [...require('../host/maker-sdk.js').THEME_PALETTE_SLOTS]);
+  assert.deepStrictEqual([...require('#model-apps/engine/contract/app-theme.js').THEME_PALETTE_SLOTS], [...require('#model-apps/scripts/host/maker-sdk.js').THEME_PALETTE_SLOTS]);
 });

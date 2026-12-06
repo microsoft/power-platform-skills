@@ -12,22 +12,22 @@ const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild } = require('../host/sdk-build.js');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { openManagedBindings } = require('../host/managed-bindings.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
-const { readVerifyManifest } = require('../host/declared-form-io.js');
-const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { readerFor, isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readSystemFormRootPresence } = require('#model-apps/engine/managed/systemform-published.js');
+const { readVerifyManifest } = require('#model-apps/scripts/host/declared-form-io.js');
+const { storeFileName } = require('#model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 const { ORIGIN, createManagedWire: createWire, clientOver, sdkOver } = require('./helpers/managed-wire.js');
 // These cases use the wire's default, the worst-case model of the window after a dashboard's create (helpers/managed-wire.js header;
 // blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the
@@ -949,7 +949,7 @@ test('publication risk through the CLI: an unchanged all-carried dashboard stays
     const g = committedGroup(first.dir);
     const barrier = createPublicationBarrier();
     const { sdk } = await sdkOver(wire, { barrier });
-    const { publishManagedScope } = require('../host/managed-feature-contract.js');
+    const { publishManagedScope } = require('#model-apps/scripts/host/managed-feature-contract.js');
     wire.script((e) => e.method === 'POST' && e.path === 'PublishXml', { error: new Error('lost carried reply') });
     let lost;
     try {

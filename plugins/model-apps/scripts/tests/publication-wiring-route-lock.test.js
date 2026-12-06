@@ -9,6 +9,7 @@
 // an added `await` anywhere between two events shows). The publisher's `flush` is timed from its call to its settle, with the
 // barrier's and store's reads inside it noted. Rows go through an event emitter so a node: frame does the fs write.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ const { tempDir, runner } = require('./helpers/route-oracle-kit.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const skip = recordingsSkip('route-oracle');
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 
 const preloadSource = (out) => `'use strict';
 const fs = require('node:fs');

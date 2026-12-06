@@ -9,10 +9,11 @@
 //   node <this file> dispatch   the dispatcher's app.verify (host/engine-node-host.js) with a token source, after the command was loaded
 //     twice (its cache entry dropped in between); each load's workspace check refuses the workspace, naming its load. Prints one JSON
 //     line: the events (the token adapter made, the workspace check called) in order, and the envelope's code.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..');
-const SCRIPTS = path.join(PLUGIN, 'scripts');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const ENTRY = path.join(SCRIPTS, 'verify-model-app.js');
 
 function preloadOutput() {

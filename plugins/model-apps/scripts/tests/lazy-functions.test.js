@@ -7,15 +7,16 @@
 // - every name taken through it is a plain function of its module (a constant or a class would silently become a forwarder);
 // - the entry scripts and the operation descriptors write no hand-made `(...) => require(m).name(...)` forwarder (it re-reads the
 //   export at every call and calls it as a method of the module): they take the name through `lazyFunctions`.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { lazyFunctions, lazyExport } = require('../../engine/support/lazy-functions.js');
+const { lazyFunctions, lazyExport } = require('#model-apps/engine/support/lazy-functions.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
-const HELPER = require.resolve('../../engine/support/lazy-functions.js');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const HELPER = require.resolve('#model-apps/engine/support/lazy-functions.js');
 
 function productFiles(dir) {
   const out = [];
@@ -63,7 +64,7 @@ test('every name taken lazily is a plain function of its module', () => {
 
 test('entry scripts and operation descriptors take a lazy function through lazyFunctions, not a hand-made forwarder', () => {
   const scoped = [
-    ...fs.readdirSync(path.join(PLUGIN, 'scripts')).filter((f) => f.endsWith('.js')).map((f) => path.join(PLUGIN, 'scripts', f)),
+    ...fs.readdirSync(path.join(PLUGIN_ROOT, 'scripts')).filter((f) => f.endsWith('.js')).map((f) => path.join(PLUGIN_ROOT, 'scripts', f)),
     ...fs.readdirSync(path.join(PLUGIN, 'engine', 'operations')).filter((f) => f.endsWith('.js')).map((f) => path.join(PLUGIN, 'engine', 'operations', f)),
     path.join(PLUGIN, 'scripts', 'host', 'dataverse-auth.js'),
   ];

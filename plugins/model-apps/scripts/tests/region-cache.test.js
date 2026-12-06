@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { read, write, TTL_MS } = require("../lib/telemetry/region/region-cache");
+const { read, write, TTL_MS } = require("#model-apps/scripts/lib/telemetry/region/region-cache.js");
 const { makeTempDir } = require("./helpers/temp-dirs");
 
 function mkTmp() {

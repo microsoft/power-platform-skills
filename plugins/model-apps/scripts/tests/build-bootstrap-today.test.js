@@ -8,8 +8,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
-const { preflightAuth, readProvisionedLanguages } = require('../host/dataverse-auth.js');
-const realEntityProvision = require('../host/entity-provision.js');
+const { preflightAuth, readProvisionedLanguages } = require('#model-apps/scripts/host/dataverse-auth.js');
+const realEntityProvision = require('#model-apps/scripts/host/entity-provision.js');
 
 const SPEC = {
   schemaVersion: 2,

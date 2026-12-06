@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const {
   ADMISSION_FACTS, OPERATION_FACTS, LATER_FACTS, LATER_POINTS, ADMISSION, LATER, PREDICATES,
   admissionNeeds, laterNeeds, laterNeedsAt, missingAtAdmission, missingLater, missingLaterAt, satisfies,
-} = require('../ports/requirements.js');
-const { capabilitiesOf } = require('../ports/capabilities.js');
+} = require('#model-apps/engine/ports/requirements.js');
+const { capabilitiesOf } = require('#model-apps/engine/ports/capabilities.js');
 const { createMemoryHost } = require('./helpers/memory-host.js');
 
 const OPS = ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add'];

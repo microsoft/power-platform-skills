@@ -22,11 +22,12 @@
 //                             sending others inside it — solution-settings.js's long action reads the import job back while the
 //                             ImportSolution request is still the one in flight — so that those reads are pinned too, not folded
 //                             into the request that made them.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
-const LIB = path.resolve(__dirname, '..', '..', 'lib');
+const LIB = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
 const log = [];
 const AT_SOCKET = process.env.WRITE_PIN_AT_SOCKET === '1';
 // Whether the code running now is inside a recorded request (a `client` or a `dataverseRequest`). Held as async context, not a

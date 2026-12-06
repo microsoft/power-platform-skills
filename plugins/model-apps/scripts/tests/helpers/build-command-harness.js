@@ -5,17 +5,18 @@
 //
 // Each double is handed `held()`, which answers whether the app's build lock is on disk right now. What the command prints goes through the real
 // printer (emitResult), whose process exit is the harness's: `printed` says what it printed and whether the lock was still there at that moment.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
-const { sha256 } = require('../../../engine/support/hash.js');
-const realEntityProvision = require('../../host/entity-provision.js');
-const realSdkBuild = require('../../host/sdk-build.js');
-const realBaseline = require('../../host/deployed-baseline.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
+const realEntityProvision = require('#model-apps/scripts/host/entity-provision.js');
+const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
+const realBaseline = require('#model-apps/scripts/host/deployed-baseline.js');
 
-const SCRIPTS = path.join(__dirname, '..', '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const ENV = 'https://contoso.crm.dynamics.com';
 
 // The empty environment the engine route's sends are answered by, made on the first send. route-oracle-org.js makeOrg loads the fake
@@ -101,15 +102,15 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
       createMakerSdk: () => { note('sdk'); if (makeSdk) makeSdk(held); return sdk; },
     },
     './host/sdk-build.js': { ...realSdkBuild, runSdkBuild: async (s, o) => { note('engine'); return engine ? engine(held, o) : { ok: true, dryRun: false, created: {} }; } },
-    './host/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
-    './host/verify-spec.js': { ...require('../../host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
+    './host/genpage-sdk.js': { ...require('#model-apps/scripts/host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    './host/verify-spec.js': { ...require('#model-apps/scripts/host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
     './host/deployed-baseline.js': { ...realBaseline, writeBaseline: (...a) => { note('baseline'); if (writeBaseline) writeBaseline(held); return realBaseline.writeBaseline(...a); } },
   };
   if (live) {
-    requires['./host/changed-only-flow.js'] = { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
+    requires['./host/changed-only-flow.js'] = { ...require('#model-apps/scripts/host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
   }
   if (openJournal) {
-    const realJournal = require('../../host/build-journal.js');
+    const realJournal = require('#model-apps/scripts/host/build-journal.js');
     requires['./host/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
   if (answered) Object.assign(requires, answered.host().modules, engineBody(requires));

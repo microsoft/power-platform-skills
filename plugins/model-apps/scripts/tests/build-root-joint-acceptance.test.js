@@ -13,7 +13,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
-const DRIVERS = require('../host/build-create-drivers.js');
+const DRIVERS = require('#model-apps/scripts/host/build-create-drivers.js');
 // Each lease's bindings as the root's hookup hands them to the lease's selection, recorded and forwarded unchanged (before the
 // root's modules load, so the hookup takes this export): an ordinary set only opens through these, so the M.set tests reach them.
 const SELECTED = [];
@@ -21,18 +21,18 @@ const SELECTED = [];
   const selectLeasePort = DRIVERS.selectLeasePort;
   DRIVERS.selectLeasePort = (hookup, args, leaseBindings) => { SELECTED.push(leaseBindings); return selectLeasePort(hookup, args, leaseBindings); };
 }
-const { makers: PRODUCTION } = require('../../engine/build/lease-makers.js');
-const { engineBuildParts } = require('../host/engine-build-parts.js');
+const { makers: PRODUCTION } = require('#model-apps/engine/build/lease-makers.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
 const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
-const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
-const { engineInput } = require('../../engine/build/host-select.js');
-const { carriedConfiguration, createEngineConfigurationRuntime } = require('../host/configuration-build.js');
+const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { engineInput } = require('#model-apps/engine/build/host-select.js');
+const { carriedConfiguration, createEngineConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
 const { API, RULE, SOL, configSpec, configHarness, configPass, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
-const { STAGES } = require('../../engine/support/stages.js');
-const { runManagedFeature } = require('../host/managed-feature-contract.js');
-const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../host/web-resource-records.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { createEngineEntry, openBuildBindingGroups } = require('#model-apps/scripts/host/sdk-build.js');
+const { STAGES } = require('#model-apps/engine/support/stages.js');
+const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('#model-apps/scripts/host/web-resource-records.js');
 const { TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

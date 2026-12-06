@@ -13,20 +13,21 @@
 // The Power Apps token memo of host/dataverse-auth.js is the process's and has no reset, so the tests run in order: the ones that must
 // find it cold first, the one that warms it last. Each Dataverse read uses an org of its own, so its memo is its own.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const auth = require('../host/dataverse-auth.js');
-const outputRedaction = require('../host/output-redaction.js');
-const { sdkFirst, connectivity, powerAppsPreflight } = require('../host/sdk-first.js');
-const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
-const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
-const { writeRootOver } = require('../host/build-write-parts.js');
-const { createNodeCancel } = require('../host/node/cancel.js');
-const { onProcessEnd } = require('../host/node/exit-cleanup.js');
+const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const outputRedaction = require('#model-apps/scripts/host/output-redaction.js');
+const { sdkFirst, connectivity, powerAppsPreflight } = require('#model-apps/scripts/host/sdk-first.js');
+const { createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const { writeRootOver } = require('#model-apps/scripts/host/build-write-parts.js');
+const { createNodeCancel } = require('#model-apps/scripts/host/node/cancel.js');
+const { onProcessEnd } = require('#model-apps/scripts/host/node/exit-cleanup.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { fakeCli, alive, until, LIVE_TOKEN } = require('./helpers/secure-build-root.js');
 
@@ -41,7 +42,7 @@ const caught = (p) => Promise.resolve(p).then((v) => ({ value: v }), (e) => ({ e
 const REAP_MS = 1000;
 const treeGone = (launch) => !alive(launch.pid) && !alive(launch.child);
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'];
-const CONNECTOR = path.join(__dirname, '..', 'connector.js');
+const CONNECTOR = path.join(PLUGIN_ROOT, 'scripts', 'connector.js');
 const CONNECTOR_ARGS = (env) => ['operations', '--env', env, '--connector-id', 'shared_office365users', '--connection-id', 'conn-1'];
 // How a process the end of which nothing of the program's handles ends (host/node/exit-cleanup.js): by the signal on POSIX, with
 // STATUS_CONTROL_C_EXIT on Windows, where there is no signal to raise again.
@@ -275,7 +276,7 @@ test('engine route: a Dataverse token read that runs out of time ends the Azure 
 });
 
 test('older apply route: the HTTP client\'s timed-out Dataverse token read ends the Azure CLI tree before the request is refused, and sends nothing', async (t) => {
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const org = 'https://contoso-lifetime-sync-apply.crm.dynamics.com';
   let sent = 0;
   const client = createAzHttpClient(org, { request: async () => { sent += 1; return { status: 200, headers: {}, body: '{}' }; }, sleep: async () => {} });

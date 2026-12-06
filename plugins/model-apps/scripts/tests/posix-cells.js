@@ -18,12 +18,13 @@
 // row value made from them (WINDOWS, POSIX). It is evaluated as each of win32, linux and darwin would answer it, as an unprivileged
 // user (getuid 1000; Windows has none) with no environment; any other name in it is tried both true and false. A skip decided
 // inside some other helper is out of reach here; the scan reports what it cannot read rather than guess.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
+const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
 
-const PLUGIN_ROOT = path.join(__dirname, '..', '..');
+const PLUGIN_ROOT = path.join(MODEL_APPS_PLUGIN_ROOT);
 const FOLDERS = [path.join('scripts', 'tests'), path.join('engine', 'tests')];
 const POSIX_PLATFORMS = ['linux', 'darwin'];
 const PLATFORMS = ['win32', ...POSIX_PLATFORMS];

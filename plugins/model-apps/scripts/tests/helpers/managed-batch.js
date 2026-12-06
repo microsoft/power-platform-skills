@@ -4,9 +4,9 @@
 // managed-create-batch.test.js and the create set pairs (gate-pairs-create.test.js). The shapes are live captures with
 // every id and host replaced by a placeholder.
 const assert = require('node:assert/strict');
-const { apiPath } = require('../../host/workflow-effect-context.js');
-const { createDeferredManagedCreateGate, sentProjection } = require('../../host/managed-create-transport.js');
-const { createManagedCreateContext } = require('../../host/managed-create-context.js');
+const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
+const { createDeferredManagedCreateGate, sentProjection } = require('#model-apps/scripts/host/managed-create-transport.js');
+const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
 const { carriedBy } = require('./sdk-views.js');
 const { ENV, SOL, H, API, REQ, API_KEY, REQ_KEY, URL_API, URL_MEMBER, open, apiBody, apiClassifier } = require('./managed-rows.js');
 

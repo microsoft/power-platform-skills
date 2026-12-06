@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
-const { sha1Bytes } = require('../../engine/support/sha1.js');
+const { sha1Bytes } = require('#model-apps/engine/support/sha1.js');
 
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 const node = (bytes) => crypto.createHash('sha1').update(bytes).digest('hex');

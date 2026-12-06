@@ -10,15 +10,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { createDeferredBuildGate, WORKFLOW_CODES } = require('../../engine/gates/build-workflow-gate.js');
-const { createGateRun } = require('../../engine/gates/gate-run.js');
-const { createHttpClient } = require('../../engine/transport/http-client.js');
-const { createWorkflowEffectKit } = require('../../engine/context/workflow-effect-gate.js');
-const { canonicalJson } = require('../../engine/contract/canonical.js');
+const { createDeferredBuildGate, WORKFLOW_CODES } = require('#model-apps/engine/gates/build-workflow-gate.js');
+const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
+const { createHttpClient } = require('#model-apps/engine/transport/http-client.js');
+const { createWorkflowEffectKit } = require('#model-apps/engine/context/workflow-effect-gate.js');
+const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../host/dataverse-origin.js');
-const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
-const { runWithWorkflowEffect } = require('../host/workflow-effect-context.js');
+const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
+const { createDeferredWorkflowGate } = require('#model-apps/scripts/host/deferred-workflow-gate.js');
+const { runWithWorkflowEffect } = require('#model-apps/scripts/host/workflow-effect-context.js');
 const S = require('./helpers/request-scope-scenarios.js');
 
 const TOKEN = 'test-token-0123456789abcdefghijklmnopqrstuvwxyz';
@@ -235,7 +235,7 @@ test('the latch and the bind are one-shot even when re-entered: a latch from ins
 });
 
 test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
-  const { createDeferredWorkflowGate: engineFactory } = require('../../engine/gates/deferred-workflow-gate.js');
+  const { createDeferredWorkflowGate: engineFactory } = require('#model-apps/engine/gates/deferred-workflow-gate.js');
   for (const host of [null, undefined, {}]) {
     assert.throws(() => engineFactory(host), { name: 'TypeError', message: 'createDeferredWorkflowGate: makeGate({ store }) is required' });
   }

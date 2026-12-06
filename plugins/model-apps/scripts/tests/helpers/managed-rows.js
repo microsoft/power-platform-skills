@@ -2,9 +2,9 @@
 // Shared fixtures for the configuration row families of the managed binding store (host/managed-bindings.js
 // `rowProtocol`), its request boundary (host/managed-create-transport.js) and its lifecycle (host/managed-create-context.js):
 // one Custom API with one request parameter, every id a fixed GUID, every hash a fixed digit run.
-const { openManagedBindings } = require('../../host/managed-bindings.js');
-const { environmentFingerprint } = require('../../host/page-ownership-records.js');
-const { apiPath } = require('../../host/workflow-effect-context.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
+const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -74,7 +74,7 @@ const apiBody = (api = API, req = REQ, parent = api) => ({ uniquename: API_KEY, 
  */
 function apiClassifier(token) {
   // Loaded here, not at the top: the store's own tests use these fixtures without the request boundary.
-  const { sentProjection } = require('../../host/managed-create-transport.js');
+  const { sentProjection } = require('#model-apps/scripts/host/managed-create-transport.js');
   return ({ method, url, body }) => {
     const p = apiPath(url);
     if (method === 'POST' && p === 'customapis') {

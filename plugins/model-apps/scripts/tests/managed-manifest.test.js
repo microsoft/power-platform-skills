@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings, managedManifestView, CODES } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { openManagedBindings, managedManifestView, CODES } = require('#model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

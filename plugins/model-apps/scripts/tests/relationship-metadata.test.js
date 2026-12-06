@@ -2,6 +2,7 @@
 // Narrow relationship reads. The SchemaName alternate key is case-sensitive; a 404 there is not
 // proof the name is free, only that this spelling was not found. Shapes below are the live
 // RelationshipDefinitions responses with contoso names.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -10,7 +11,7 @@ const {
   findRelationshipHolder,
   sameRelationship,
   describeRelationship,
-} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
+} = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'relationship-metadata.js'));
 
 function client(routes) {
   const paths = [];
@@ -174,7 +175,7 @@ test('a failed read carries the OData error of its answer, unseen: the exact-nam
 });
 
 test('projectionHolder turns the SDK row into ends before compare or describe', () => {
-  const { projectionHolder } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
+  const { projectionHolder } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'relationship-metadata.js'));
   const one = projectionHolder(
     { type: 'OneToMany', schemaName: 'contoso_project_contoso_task', relatedEntity: 'contoso_task', relatedAttribute: 'contoso_projectid' },
     'contoso_project',

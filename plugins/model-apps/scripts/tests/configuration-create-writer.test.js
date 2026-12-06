@@ -10,14 +10,14 @@ const fs = require('fs');
 const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { configurationSendOnce } = require('../host/configuration-transport.js');
-const A = require('../host/configuration-artifacts.js');
-const P = require('../host/configuration-create-plan.js');
-const S = require('../host/configuration-create-state.js');
-const R = require('../host/configuration-create-recovery.js');
-const W = require('../host/configuration-create-writer.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const A = require('#model-apps/scripts/host/configuration-artifacts.js');
+const P = require('#model-apps/scripts/host/configuration-create-plan.js');
+const S = require('#model-apps/scripts/host/configuration-create-state.js');
+const R = require('#model-apps/scripts/host/configuration-create-recovery.js');
+const W = require('#model-apps/scripts/host/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
 const APP = 'contoso_app';
@@ -831,7 +831,7 @@ test('deleted and recreated after a lost answer (the same row again, or a namesa
 });
 
 test('ids: every compiled id is the existing create identity, and a child added under an existing root at a random (legacy) id derives under that id', async () => {
-  const I = require('../../engine/contract/creates-identity.js');
+  const I = require('#model-apps/engine/contract/creates-identity.js');
   const scope = { kind: 'solution', solution: SOL };
   const rootId = (kind, key) => I.stableCreateIdV1({ scope, kind, keyParts: [key] });
   const childKind = { 'env-value': 'environmentVariableValue', 'api-request': 'customApiRequestParameter', 'api-response': 'customApiResponseProperty', 'rule-condition': 'duplicateRuleCondition' };

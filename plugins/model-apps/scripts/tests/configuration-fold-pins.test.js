@@ -21,7 +21,7 @@ const RECORD = process.env.CONFIGURATION_FOLD_PINS_RECORD === '1';
 const { libOrHost } = require('./helpers/lib-or-host.js');
 const OLD_PATHS = ['configuration-artifacts', 'configuration-create-plan', 'configuration-create-bindings', 'configuration-protected-sets',
   'configuration-body-creates', 'configuration-create-bridge'];
-const C = require('../host/configuration-artifacts.js');
+const C = require('#model-apps/scripts/host/configuration-artifacts.js');
 const answers = {};
 let tmpRoot = null;
 let restoreTimers = null;
@@ -95,7 +95,7 @@ const settledSync = (fn) => {
 const AWKWARD = ['plain', 'Ünïcödé', 'emoji \u{1F600}', 'lone \uD800 high', 'lone \uDC00 low', 'nul \u0000 byte', 'quote " back \\ slash'];
 
 test('the hashes over awkward text answer the same', () => {
-  const B = require('../host/configuration-create-bindings.js');
+  const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
   const out = {};
   out.canonical = AWKWARD.map((s) => settledSync(() => C.canonicalConfigurationJson({ b: [s, 1, true, null], a: { z: s, y: -0.5 } })));
   out.canonicalRefused = [undefined, NaN, Infinity, { __proto__: null, constructor: 1 }, () => 1, 1n].map((v) => settledSync(() => C.canonicalConfigurationJson({ v })));

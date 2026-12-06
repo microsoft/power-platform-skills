@@ -10,12 +10,13 @@
 //
 // MODEL_APPS_BARE_SWAP_MUTANT (optional JSON `{ "file": <engine path>, "anchor": <source text> }`) plants `void process.pid;` right
 // after the anchor, so a proof can show the suites fail once a swapped module reaches a Node global.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Module = require('node:module');
 
-const ENGINE = path.resolve(__dirname, '..', '..', '..', 'engine');
+const ENGINE = path.resolve(PLUGIN_ROOT, 'engine');
 const files = JSON.parse(process.env.MODEL_APPS_BARE_SWAP || '[]').map((rel) => path.join(ENGINE, rel));
 const swapped = new Set(files);
 const mutant = process.env.MODEL_APPS_BARE_SWAP_MUTANT ? JSON.parse(process.env.MODEL_APPS_BARE_SWAP_MUTANT) : null;
@@ -73,7 +74,7 @@ function runSwapped({ modules = CREATE_CHAIN, suites, namePattern = null, mutant
   const tests = path.resolve(__dirname, '..');
   const args = ['--test', '--test-reporter=spec', '--test-timeout=60000', ...(namePattern ? [`--test-name-pattern=${namePattern}`] : []),
     ...suites.map((name) => path.join(tests, `${name}.test.js`))];
-  const run = spawnSync(process.execPath, args, { cwd: path.resolve(tests, '..', '..'), env, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+  const run = spawnSync(process.execPath, args, { cwd: path.resolve(PLUGIN_ROOT), env, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
   const out = `${run.stdout}\n${run.stderr}`;
   const count = (label) => Number((out.match(new RegExp(`^ℹ ${label} (\\d+)$`, 'm')) || [])[1]);
   return { status: run.status, out, tests: count('tests'), fail: count('fail') };

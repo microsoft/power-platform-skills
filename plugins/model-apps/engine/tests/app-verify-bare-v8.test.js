@@ -6,14 +6,15 @@
 // matches, one that drifted, a workspace refused as a link, a workspace that is not there, a read that fails part-way (everything opened
 // is disposed, in order) and an inspection of command controls. A planted mutant that reaches a Node global fails the proof.
 // And the run's entry check: a host that leaves out a member is refused by name (PORT_MISSING) before any member is called.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm } = require('./helpers/strict-sdk-realms.js');
-const { verifyDeployment } = require('../verify/verify-run.js');
-const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('../contract/app-verify-ports.js');
+const { verifyDeployment } = require('#model-apps/engine/verify/verify-run.js');
+const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('#model-apps/engine/contract/app-verify-ports.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
@@ -144,7 +145,7 @@ test('app.verify answers and calls its environment in a bare V8 realm as on Node
 
 test('a verify run that reaches a Node global fails the bare-realm proof', async () => {
   const file = 'verify/verify-run.js';
-  const text = fs.readFileSync(path.join(__dirname, '..', ...file.split('/')), 'utf8');
+  const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', ...file.split('/')), 'utf8');
   const head = "const host = takePorts('verify', { environment }, RUN_PORTS).environment;";
   assert.ok(text.includes(head), 'the mutant has its place');
   const planted = registeredEngine({ plant: { [file]: text.replace(head, `void process.env.PATH; ${head}`) } });

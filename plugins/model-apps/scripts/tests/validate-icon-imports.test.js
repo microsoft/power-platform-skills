@@ -1,4 +1,5 @@
 // @test area=support layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -6,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const HOOK = path.join(__dirname, '..', '..', 'hooks', 'validate-icon-imports.js');
+const HOOK = path.join(PLUGIN_ROOT, 'hooks', 'validate-icon-imports.js');
 
 // Run the hook as a child process with a JSON stdin payload (its real entry
 // shape). Returns { status, stderr }.
@@ -335,7 +336,7 @@ test('a comment inside an unsupported icon import does not get it past the hook 
 // Defence in depth: should the lexer ever throw, the hook falls back to comment-stripped matching and
 // still blocks — it must not fail open. A `-r` preload swaps in a lexer that throws.
 test('if the lexer throws, the hook falls back and still blocks an unsupported import (exit 2)', () => {
-  const lexer = require.resolve('../../engine/features/pages/source-literals.js');
+  const lexer = require.resolve('#model-apps/engine/features/pages/source-literals.js');
   const stub = path.join(tmp, 'throwing-lexer.js');
   fs.writeFileSync(stub, [
     `const lexer = ${JSON.stringify(lexer)};`,
@@ -444,7 +445,7 @@ test('unparseable stdin does not block (exit 0)', () => {
 // directory listing, not `git ls-files`: nothing transient is ever written to samples/, and the test
 // must not skip itself outside a git checkout.
 test('every committed sample page passes the icon hook', () => {
-  const samples = path.join(__dirname, '..', '..', 'samples');
+  const samples = path.join(PLUGIN_ROOT, 'samples');
   const files = fs.readdirSync(samples).filter((f) => f.endsWith('.tsx'));
   assert.ok(files.length > 0, 'the corpus is not empty');
   for (const name of files) {

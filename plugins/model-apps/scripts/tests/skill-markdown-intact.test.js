@@ -5,12 +5,13 @@
 // or a bold run open, so every prose paragraph must close what it opens — code spans, bold runs and parentheses (counted outside code
 // spans, where a literal `(` is quoted). Fenced code is skipped; a paragraph ends at a blank
 // line, a heading, a table row or a list item, so a span that legitimately wraps onto the next line of the same paragraph is fine.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 
 function markdownFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

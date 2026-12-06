@@ -4,15 +4,16 @@
 // (host/build-plan-host.js), and an apply asking for a push preview is refused before anything runs.
 // These tests drive the real entry over the build-command harness with the selection left to the product, as a maker's run has it. This
 // file never requires host/engine-build-host.js itself, so the module cache can tell whether anything else did.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { appFolder: folderFor, command } = require('./helpers/build-command-harness.js');
 const { engineEntryOver, tokenFor, ENVIRONMENT } = require('./helpers/engine-entry-route.js');
 const { spec: oracleSpec } = require('./helpers/route-oracle-org.js');
-const { buildHostOf } = require('../../engine/build/host-select.js');
+const { buildHostOf } = require('#model-apps/engine/build/host-select.js');
 
-const ENGINE_HOST_MODULE = path.join(__dirname, '..', 'host', 'engine-build-host.js');
+const ENGINE_HOST_MODULE = path.join(PLUGIN_ROOT, 'scripts', 'host', 'engine-build-host.js');
 
 const SPEC = {
   schemaVersion: 2,

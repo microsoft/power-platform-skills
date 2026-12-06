@@ -2,6 +2,7 @@
 // Runs one of the plugin's scripts in a real process against the fake Power Platform (helpers/fake-power-platform-preload.js) and, when the test
 // gives one, a fake pac alone on PATH (helpers/fake-pac.js) — or, when it does not, a PATH with no pac and no Azure CLI at all, so a script that
 // reaches for either fails there instead of on the developer's machine. Returns what the run printed and what the fakes saw.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -9,7 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
 
 const PRELOAD = path.resolve(__dirname, 'fake-power-platform-preload.js');
-const SCRIPTS = path.resolve(__dirname, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 
 /**
  * @param {string} script - a file name under scripts/, e.g. 'connector.js'

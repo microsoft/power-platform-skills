@@ -8,20 +8,21 @@
 //
 // Real processes over the fake platform: the real script, the real vendored SDK and the real az-token client (helpers/run-with-fakes.js), with the platform configured to REQUIRE a recognisable token on
 // every Dataverse request, and then to quote it in the one place a case is about.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const ss = require('../solution-settings.js');
+const ss = require('#model-apps/scripts/solution-settings.js');
 const { createCloud, ORG } = require('./helpers/fake-power-platform.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
 const { WORK_FOLDER, workFoldersIn, entriesOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
 
-const SOLUTION_SETTINGS = path.resolve(__dirname, '..', 'solution-settings.js');
-const SETTINGS_HOST = path.resolve(__dirname, '..', 'host', 'solution-settings-node.js');
-const SETTINGS_RUN = path.resolve(__dirname, '..', '..', 'engine', 'features', 'solution', 'settings-run.js');
+const SOLUTION_SETTINGS = path.resolve(PLUGIN_ROOT, 'scripts', 'solution-settings.js');
+const SETTINGS_HOST = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'solution-settings-node.js');
+const SETTINGS_RUN = path.resolve(PLUGIN_ROOT, 'engine', 'features', 'solution', 'settings-run.js');
 const STRAY_OUTPUT_PRELOAD = path.resolve(__dirname, 'helpers', 'fake-stray-output-preload.js');
 
 // Three base64url parts joined by dots, as a bearer token is, each long enough (24 or more) for the scrubber to take it out alone — and short enough for the SDK's quoting (it cuts a text at 120 characters)

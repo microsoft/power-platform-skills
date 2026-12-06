@@ -40,8 +40,8 @@ const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./li
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { ORG, sdkRealm, engineRealm, settleThenJudge } = require('../../../engine/tests/helpers/strict-sdk-realms.js');
 const { createSdkAdapter } = require('../../../engine/tests/helpers/sdk-marshalling-adapter.js');
-const { loadVendoredParser } = require('../../host/typescript-views.js');
-const PLUGIN_VERSION = require('../../../.plugin/plugin.json').version;
+const { loadVendoredParser } = require('#model-apps/scripts/host/typescript-views.js');
+const PLUGIN_VERSION = require('#model-apps/.plugin/plugin.json').version;
 // The command line's download of the built app, recorded: its requests in order, each with its answer, and the files it wrote.
 async function recordDownload({ root, spec = kitchenSinkSpec(), guessedPage = true, orgOptions = {}, seed = null, expectOk = true, rewrite = null, download = {} }) {
   const org = createLifecycleOrg(orgOptions);
@@ -203,10 +203,10 @@ let nodeCore = null;
 function runInNode(answering, app, { diagnostics, ports: portsOf = null, onWarning, input = {} } = {}) {
   if (!nodeCore) {
     // The Node adapters first: they install the headless `window` the core needs when it loads.
-    require('../../vendor/cds-maker-sdk.node.cjs');
-    nodeCore = require('../../vendor/cds-maker-sdk.v2.core.cjs');
+    require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+    nodeCore = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
   }
-  const { createEngine } = require('../../../engine/index.js');
+  const { createEngine } = require('#model-apps/engine/index.js');
   const { host, http } = answering;
   const ts = loadVendoredParser();
   let loads = 0;

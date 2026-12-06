@@ -18,6 +18,7 @@
 // that does this translation is reachable only from the download's engine route, which runs nothing but the read-only app.read, whose
 // session refuses every request that is not a GET before it reaches a transport — so a write is never sent again by it. The last
 // tests below hold that.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -26,7 +27,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { main } = require('../download-model-app.js');
+const { main } = require('#model-apps/scripts/download-model-app.js');
 const { byIdOrder } = require('./helpers/app-read-replay.js');
 const { olderCase } = require('./helpers/older-read-golden.js');
 const OLDER = require('./golden/older-read/download-retry-parity.json');
@@ -185,18 +186,18 @@ test('the thrown-words reading is reachable only from the download\'s read-only 
   const { scriptsMatching } = require('./helpers/production-scripts.js');
   assert.deepEqual(scriptsMatching(/require\([^)]*request-http(?:\.js)?['"]/), ['host/app-read-download.js'], 'required by the download\'s engine route alone');
   assert.deepEqual(scriptsMatching(/request-http/), ['host/app-read-download.js'], 'and named nowhere else, so no computed load reaches it either');
-  const source = fs.readFileSync(path.join(__dirname, '..', 'host', 'app-read-download.js'), 'utf8');
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-read-download.js'), 'utf8');
   assert.deepEqual([...source.matchAll(/\bop:\s*'([^']+)'/g)].map((m) => m[1]), ['app.read'], 'the route runs app.read and nothing else');
   assert.equal(source.match(/\brequestReading\(/g).length, 1, 'one reading made, the read\'s');
-  const { OPERATIONS } = require('../../engine/operations/registry.js');
-  const { readsThroughSession } = require('../../engine/transport/read-policy.js');
+  const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+  const { readsThroughSession } = require('#model-apps/engine/transport/read-policy.js');
   const appRead = Object.values(OPERATIONS).find((op) => op.id === 'app.read');
   assert.equal(appRead.mutates, false);
   assert.equal(readsThroughSession('app.read'), true, 'its every request passes the read-only session\'s policy');
 });
 
 test('the read-only session refuses a write before any transport is asked, so the thrown-words reading never sends one again', () => {
-  const { createReadPolicy, READ_ONLY_SESSION_WRITE_REFUSED } = require('../../engine/transport/read-policy.js');
+  const { createReadPolicy, READ_ONLY_SESSION_WRITE_REFUSED } = require('#model-apps/engine/transport/read-policy.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const policy = createReadPolicy({ origin, operation: 'app.read', makeError: (code, message) => Object.assign(new Error(message), { code }) });
   const signed = { Authorization: 'Bearer t', Accept: 'application/json', 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' };

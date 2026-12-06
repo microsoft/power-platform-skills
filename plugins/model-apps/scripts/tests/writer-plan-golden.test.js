@@ -13,10 +13,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { planVectorsText } = require('../../engine/tests/helpers/writer-plan-vectors.js');
-const { migrateAppSpec } = require('../../engine/contract/app-spec.js');
+const { migrateAppSpec } = require('#model-apps/engine/contract/app-spec.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { recordingsDir } = require('./helpers/recordings-dir.js');
-const plan = require('../../engine/build/writer/plan.js');
+const plan = require('#model-apps/engine/build/writer/plan.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'writer-plan-vectors.json');
 const SPECS = path.join(__dirname, 'fixtures', 'writer-plan-specs.json');

@@ -1,12 +1,13 @@
 'use strict'; // @test area=build layer=root kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildSmokeSpec, runSmokeAssertions, subAreaTag, hasSitemapAttr } = require('../smoke-eval.js');
+const { buildSmokeSpec, runSmokeAssertions, subAreaTag, hasSitemapAttr } = require('#model-apps/scripts/smoke-eval.js');
 const { loadCli } = require('./helpers/cli-harness.js');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { appDef } = require('../host/sdk-build.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
 
 // Render the sitemap XML the platform returns for a built spec, FROM the definition the builder
 // actually emits (including the parent <Area> icon and the nested <Titles> the real SDK writes).
@@ -160,7 +161,7 @@ test('hasSitemapAttr matches whole attribute names and escapes path values', () 
 // The build → verify → cleanup driver is otherwise live-only. spawnSync is required at load, so the
 // CLI harness can replace it; nothing here may launch the real build, dataverse-request, or teardown.
 const SMOKE_ENV = 'https://contoso.crm.dynamics.com';
-const smokeScript = path.join(__dirname, '..', 'smoke-eval.js');
+const smokeScript = path.join(PLUGIN_ROOT, 'scripts', 'smoke-eval.js');
 
 test('smoke orchestration reports build assertion and teardown outcomes', async () => {
   const passingXml = sitemapXmlFor(buildSmokeSpec('t'));
@@ -182,7 +183,7 @@ test('smoke orchestration reports build assertion and teardown outcomes', async 
       order.push('rm');
       return origRm.call(fs, p, o);
     };
-    global.__dirname = path.join(__dirname, '..');
+    global.__dirname = path.join(PLUGIN_ROOT, 'scripts');
     try {
       const cli = loadCli(smokeScript, {
         requires: {

@@ -5,11 +5,11 @@
 // `bases` may be a function of the run's Dataverse client (`client`), for SDK doubles that send through it; `derive` is the
 // root view's derive (as the build root's puts each scope's SDKs under its own key), `live` and `parts` (`forkOf`, `closed`,
 // `dryFor`) are handed to the publication as the root hands its own, and `onSend(call)` sees each request as it reaches the socket.
-const { createLeasePublication } = require('../../../engine/build/apply-lease-ports.js');
-const { createWriteRoot } = require('../../../engine/gates/write-root.js');
+const { createLeasePublication } = require('#model-apps/engine/build/apply-lease-ports.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../../engine/tests/helpers/offer-binding.js');
-const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const D = require('./gate-pairs-dispatch.js');
 const S = require('./request-scope-scenarios.js');
 

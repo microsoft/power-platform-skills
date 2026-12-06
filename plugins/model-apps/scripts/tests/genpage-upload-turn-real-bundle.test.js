@@ -2,14 +2,15 @@
 // genpage-upload.js --turn-id / --app-dir through the REAL vendored SDK: the turn's record decides what a run IS. An upload whose create answered with a page id and did
 // not finish is told to run again with --page-id added; under a turn that run is still the create its record names, and it finishes the page with ONE turn in its
 // history. Anything else the upload would do differently under the same id is refused with nothing written. Without the flags nothing changes.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-const { main: upload } = require('../genpage-upload.js');
-const genpageBase = require('../host/genpage-base.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { main: upload } = require('#model-apps/scripts/genpage-upload.js');
+const genpageBase = require('#model-apps/scripts/host/genpage-base.js');
 const { readMarker, markerPath } = genpageBase;
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -510,14 +511,14 @@ test('REAL BUNDLE: what a run is, read again under the pages lease, refuses it w
 // The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded it while the
 // plugin still vendored it. History: it can never change, and it is recorded again in fixtures/sdk-v1-slice-trail.json, which is checked below.
 const RETIRED_V1_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
-const VENDOR = path.join(__dirname, '..', 'vendor');
+const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(VENDOR, file), 'utf8'));
 
 test('the retired v1 bundle\'s digest the engine recognises is the one recorded when that bundle was vendored', () => {
   const recorded = require('./fixtures/sdk-v1-slice-trail.json').description.match(/bundle sha256 ([0-9a-f]{64})/);
   assert.ok(recorded, 'the slice trail records the retired bundle\'s digest');
   assert.strictEqual(RETIRED_V1_SHA256, recorded[1]);
-  const engine = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'compiler-identity.js'), 'utf8');
+  const engine = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'compiler-identity.js'), 'utf8');
   assert.deepStrictEqual(engine.match(/const RETIRED_V1_BUNDLE_SHA256 = '([0-9a-f]{64})';/).slice(1), [RETIRED_V1_SHA256]);
 });
 
@@ -527,8 +528,8 @@ test('the retired v1 bundle\'s digest the engine recognises is the one recorded 
 // never read, so every one of those cases gets the one answer: the record is incomplete, look before a new turn id. Each case makes the file
 // "exist" for this process only (fs is answered for that one path), so nothing is written to the plugin.
 test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same diagnosis — nothing written, the record kept — whether or not any v1 provenance file exists, reads or holds that digest', async () => {
-  const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
-  const { vendoredCompiler } = require('../host/genpage-compiler-identity.js');
+  const { normalizeTurnRequest, makeTurnRecord } = require('#model-apps/scripts/host/page-turn-intent.js');
+  const { vendoredCompiler } = require('#model-apps/scripts/host/genpage-compiler-identity.js');
   const created = [];
   const makeBackend = (makeOf) => (env, deps) => {
     const genpage = makeOf(env, deps);

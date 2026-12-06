@@ -1,9 +1,10 @@
 'use strict';
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN_DIR = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_DIR = path.resolve(PLUGIN_ROOT);
 
 function evalsDir(pluginDir = PLUGIN_DIR) {
   return path.resolve(pluginDir, '..', '..', 'evals', 'model-apps');

@@ -43,7 +43,7 @@ const vm = require('node:vm');
 // its first one (set later, the planted test still met no transfer), so it is set here, before any realm, and only where missing.
 if (typeof ArrayBuffer.prototype.transfer !== 'function') require('node:v8').setFlagsFromString('--harmony-rab-gsab-transfer');
 
-const { bundleEngine } = require('../../scripts/host/bundle-engine.js');
+const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
 const { compareWithNode } = require('./helpers/strict-driver.js');
 const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { CORE, hostBootstrap, createManualScheduler, readVerifiedCore } = require('../../scripts/tests/helpers/sdk-host-bootstrap.js');

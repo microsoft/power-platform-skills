@@ -7,6 +7,7 @@
 // and the CONTENT of every file it wrote (the plan's journal, approval, results and review), with the plan's random id, the clock
 // and the digests replaced — so moving the command behind an engine operation cannot change a write, a decision or a file.
 // Regenerate (only for an intended change) with UPDATE_GOLDENS=1.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ const HELPERS = path.join(__dirname, 'helpers');
 const RECORDER = path.join(HELPERS, 'page-write-pin-preload.js');
 const ARGV_IDS = path.join(HELPERS, 'page-pin-argv-preload.js');
 const DATA_FIX_ORG = path.join(HELPERS, 'data-fix-org-preload.js');
-const DATA_FIX = path.resolve(__dirname, '..', 'data-fix.js');
+const DATA_FIX = path.resolve(PLUGIN_ROOT, 'scripts', 'data-fix.js');
 const GOLDEN = path.join(GOLDEN_DIR, 'data-fix-entry-pins.json');
 
 // The fixed rows of helpers/cli-cases-env-writes.js: the plan's filter (contoso_status eq 'open') names the first two.

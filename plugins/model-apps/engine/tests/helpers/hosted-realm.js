@@ -16,16 +16,17 @@
 //   - The engine is ONE bundle (scripts/host/bundle-engine.js) of the entries a proof names, so a mark one module stamps is the
 //     mark another reads. A test helper written to run in the realm (helpers/hosted-ports.js, …) is evaluated there as a
 //     CommonJS module whose `require` is made in the realm too: it answers only the bundled engine modules and the helpers
-//     loaded before it, by the relative path the helper names them with.
+//     loaded before it, by the specifier the helper names them with (a relative path, or '#model-apps/…' for an engine module).
 // Nothing made in this (Node) realm is handed to code in the realm: a value from the test crosses through
 // helpers/realm-copy.js, which builds the realm's own values.
 
+const { PLUGIN_ROOT, specifierPath } = require('../../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { bundleEngine } = require('../../../scripts/host/bundle-engine.js');
+const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
 const { createStrictRealm } = require('./strict-realm.js');
 
-const ENGINE_ROOT = path.resolve(__dirname, '..', '..');
+const ENGINE_ROOT = path.resolve(PLUGIN_ROOT, 'engine');
 const WORKER_GLOBALS = Object.freeze(['window', 'navigator', 'process', 'console', 'setTimeout', 'clearTimeout', 'URL', 'URLSearchParams', 'crypto']);
 
 const BOOT = `(function () {
@@ -109,7 +110,7 @@ function createHostedRealm({ entries = null, helpers = {}, mutate = null } = {})
     const source = fs.readFileSync(abs, 'utf8');
     const table = linker.table();
     for (const spec of requiresOf(source)) {
-      const target = byFile.get(path.resolve(path.dirname(abs), spec));
+      const target = byFile.get(specifierPath(abs, spec));
       if (target !== undefined) table[spec] = target;
     }
     // One line of wrapper before the source's first line, so a frame's line is the file's line.

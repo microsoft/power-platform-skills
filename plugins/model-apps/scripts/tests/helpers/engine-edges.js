@@ -9,10 +9,11 @@
 // stack at the moment each target module is compiled (Module.prototype._compile, which every one of those ways of loading a CommonJS
 // file goes through), in a child that runs the build command line (helpers/engine-edge-witness-preload.js, and the route
 // witness, helpers/engine-route-preload.js), and `edgeProblems` judges the records.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const Module = require('node:module');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const TARGETS = Object.freeze({
   host: 'scripts/host/engine-build-host.js',
   parts: 'scripts/host/engine-build-parts.js',

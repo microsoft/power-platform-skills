@@ -8,9 +8,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { WORKFLOW_CODES } = require('../../engine/gates/build-workflow-gate.js');
-const { WRITE_ROOT_CODES } = require('../../engine/gates/write-root.js');
-const { canonicalJson } = require('../../engine/contract/canonical.js');
+const { WORKFLOW_CODES } = require('#model-apps/engine/gates/build-workflow-gate.js');
+const { WRITE_ROOT_CODES } = require('#model-apps/engine/gates/write-root.js');
+const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
 const { evidencedRoot, evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 const S = require('./helpers/request-scope-scenarios.js');
 
@@ -166,7 +166,7 @@ test('bound: the build root is screened by the latched store\'s gate — the eff
 test('bound over the run host\'s one effect kit: a build root handed the run settlements\' gates is screened by them, and answers as with its own kit', async () => {
   const server = await org();
   try {
-    const { createRunSettlements } = require('../../engine/build/run-settlements.js');
+    const { createRunSettlements } = require('#model-apps/engine/build/run-settlements.js');
     const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
     const memory = createMemoryWriterPorts();
     const settlements = createRunSettlements({ clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: (x) => x });
@@ -287,9 +287,9 @@ test('a build root\'s write admitted unbound and handed off after the bind is re
 
 test('the fixed openers take no gate and the build opener no store: a gate handed to an ordinary or a teardown write connection, or a store to a build one, is never read', async () => {
   const { transportOver } = require('./helpers/write-root-probe.js');
-  const { createWriteTransport, createTeardownWriteTransport, createBuildWriteTransport } = require('../../engine/transport/run-transport.js');
-  const { evidencedEngineHttp } = require('../host/node-transport.js');
-  const { createDeferredBuildGate } = require('../../engine/gates/build-workflow-gate.js');
+  const { createWriteTransport, createTeardownWriteTransport, createBuildWriteTransport } = require('#model-apps/engine/transport/run-transport.js');
+  const { evidencedEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
+  const { createDeferredBuildGate } = require('#model-apps/engine/gates/build-workflow-gate.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const parts = () => ({ ...transportOver(origin, evidencedEngineHttp(origin, { identity: () => null, read: () => ({ token: null }) }).port), getToken: () => TOKEN });
   let reads = 0;
@@ -307,10 +307,10 @@ test('the fixed openers take no gate and the build opener no store: a gate hande
 });
 
 test('a build transport takes, at construction, the workflow effect gate its factory answers — anything else is refused, and its sessions open by the build opener alone', () => {
-  const { createBuildWriteTransport } = require('../../engine/transport/run-transport.js');
+  const { createBuildWriteTransport } = require('#model-apps/engine/transport/run-transport.js');
   const { transportOver } = require('./helpers/write-root-probe.js');
-  const { evidencedEngineHttp } = require('../host/node-transport.js');
-  const { createDeferredBuildGate } = require('../../engine/gates/build-workflow-gate.js');
+  const { evidencedEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
+  const { createDeferredBuildGate } = require('#model-apps/engine/gates/build-workflow-gate.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const parts = () => ({ ...transportOver(origin, evidencedEngineHttp(origin, { identity: () => null, read: () => ({ token: null }) }).port), getToken: () => TOKEN });
   const fns = { screen: () => null, recheck: () => undefined, effectRecord: () => null };

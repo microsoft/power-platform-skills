@@ -23,13 +23,14 @@
 // seen — the helper's own call protects it; protection inside a called function is not seen (run-tests.js, smoke-eval.js and
 // resolve-interaction-mode.js are listed for it); an exit reached through an alias of another form (an argument, a property of an object other
 // than `io` or `proc`) is not found; and control flow is not followed. `process.exitCode` with a natural end waits for the writes and is no exit.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
+const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build', 'engine'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));
 const SKIPPED = new Set(['tests', 'vendor', 'node_modules', '_vendor-build']);
 const EXIT = /\b(?:process|io|proc)\.exit\s*\(|(?<![.\w$])exit\(\s*\d/g;

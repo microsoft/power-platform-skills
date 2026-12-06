@@ -7,13 +7,14 @@
 // description is not a string must be refused in each of them, before the request is asked for a token or sent. These tests drive each through the real SDK and the real client and look at
 // what reaches the request dependency, which is the wire. They also pin what must not change: a healthy header, another table's change set and the SDK's own change sets go out byte for
 // byte, and a client whose methods keep private state (a class with `#fields`) still works — the guard runs every member of it on the client itself.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../host/maker-sdk.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 const { API, APP, renderChangeSet } = require('./helpers/batch-bodies.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -153,7 +154,7 @@ const changeSetAnswer = ({ body }) => ({
 });
 
 test('REAL BUNDLE + REAL CLIENT: the change set the SDK itself renders (createColumns) goes out untouched, is read back operation by operation, and is what the test renderer renders', async () => {
-  const { readBatchRequest } = require('../../engine/codec/batch.js');
+  const { readBatchRequest } = require('#model-apps/engine/codec/batch.js');
   const { client, sent } = transport(changeSetAnswer);
   const sdk = makeSdk(client);
   await sdk.createColumns('new_ticket', [{ schemaName: 'new_a', displayName: 'A', type: 'string' }, { schemaName: 'new_b', displayName: 'B', type: 'integer' }]);
@@ -173,7 +174,7 @@ test('REAL BUNDLE + REAL CLIENT: the change set the SDK itself renders (createCo
 
 // The SDK deletes an app and its sitemap in ONE change set, each under the row token it read, and so sends a batch that names the app module table without writing its texts. The bare bundle and the
 // bundle made through the factory (which has the guard) are run over the same fake platform: what the guard lets through must be what the bundle sends, byte for byte but for the ids it makes up.
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const DELETE_APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const DELETE_SITEMAP_ID = '33333333-3333-3333-3333-333333333333';
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
@@ -208,9 +209,9 @@ async function deleteAppOver(sdkModule) {
 const withoutIds = (text) => String(text).replace(/batch_[0-9a-f-]{36}/g, 'batch_X').replace(/changeset_[0-9a-f-]{36}/g, 'changeset_X');
 
 test('REAL BUNDLE + REAL CLIENT: the SDK\'s own app delete — a change set that names the app module table — goes out exactly as the bare bundle sends it, and is read as two conditional deletes', async () => {
-  const { readBatchRequest } = require('../../engine/codec/batch.js');
+  const { readBatchRequest } = require('#model-apps/engine/codec/batch.js');
   const bare = await deleteAppOver(require(BUNDLE));
-  const guarded = await deleteAppOver(require('../host/maker-sdk.js'));
+  const guarded = await deleteAppOver(require('#model-apps/scripts/host/maker-sdk.js'));
   assert.strictEqual(bare.result.success, true, JSON.stringify(bare.result.failures));
   assert.strictEqual(guarded.result.success, true, JSON.stringify(guarded.result.failures));
   const traffic = ({ wire }) => wire.map((req) => [req.method, req.url, withoutIds(req.body), withoutIds(req.headers['Content-Type'])]);

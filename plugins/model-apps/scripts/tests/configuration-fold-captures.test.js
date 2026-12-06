@@ -14,13 +14,14 @@
 //
 // CONFIGURATION_FOLD_CAPTURES_RECORD=1 rewrites the fixture; only ever from the code the pins are meant to hold.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-fold-captures.json');
 const RECORD = process.env.CONFIGURATION_FOLD_CAPTURES_RECORD === '1';
 

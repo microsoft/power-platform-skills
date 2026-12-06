@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
 
 function specWith(mainForms) {
   return {

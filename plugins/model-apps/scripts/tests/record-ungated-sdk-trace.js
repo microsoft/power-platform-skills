@@ -10,13 +10,14 @@
 //
 // sdk-facade-slice.test.js compares today's module with this fixture on every run, and with the old module itself when git
 // can show that commit (a full clone).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { BASE_COMMIT, ungatedTraces, loadBaseCompat } = require('./helpers/ungated-sdk-trace.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'ungated-sdk-trace.json');
-const VENDOR = path.join(__dirname, '..', 'vendor');
+const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 
 // An argument it does not know is refused rather than ignored: a mistyped `--check` would otherwise record and rewrite the fixture.
 function parseArgs(argv) {

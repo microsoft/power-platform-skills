@@ -47,11 +47,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const oracle = require('./helpers/teardown-plan-oracle.js');
-const pages = require('../host/page-ownership-records.js');
+const pages = require('#model-apps/scripts/host/page-ownership-records.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { copyFixture } = require('./helpers/digest-fixture-names.js');
-const { WHOLE_PLAN } = require('../host/app-teardown-plan.js');
-const { LOCAL_RECORD_LIMITS } = require('../host/node-command-run.js');
+const { WHOLE_PLAN } = require('#model-apps/scripts/host/app-teardown-plan.js');
+const { LOCAL_RECORD_LIMITS } = require('#model-apps/scripts/host/node-command-run.js');
 
 const STUB_LISTING = path.join(__dirname, 'helpers', 'stub-listing-preload.js');
 const REWRITE = path.join(__dirname, 'helpers', 'rewrite-receipt-preload.js');

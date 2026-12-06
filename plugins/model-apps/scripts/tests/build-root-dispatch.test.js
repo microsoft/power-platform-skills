@@ -5,13 +5,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createBuildDispatch, createLeaseReader, DISPATCH_CODES: C } = require('../../engine/gates/build-dispatch.js');
-const { createAttemptLeases } = require('../../engine/gates/build-ports.js');
-const { createWriteRoot } = require('../../engine/gates/write-root.js');
-const { ROLES } = require('../../engine/gates/roles.js');
+const { createBuildDispatch, createLeaseReader, DISPATCH_CODES: C } = require('#model-apps/engine/gates/build-dispatch.js');
+const { createAttemptLeases } = require('#model-apps/engine/gates/build-ports.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+const { ROLES } = require('#model-apps/engine/gates/roles.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

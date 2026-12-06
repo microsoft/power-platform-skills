@@ -2,6 +2,7 @@
 // The lexer-oracle CI job runs only the test files that read its variables (helpers/oracle-tests.js, `run-tests.js --oracles`). These pin
 // that the committed list is the one the code gives, that the run refuses a list that is not, and that the derivation finds a read the
 // three ways the test side makes one, so a new test that reads a variable cannot drop out of the one job that sets it.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const { ORACLE_VARIABLES, ORACLE_TESTS, readsOf, deriveOracleTests } = require('
 const { selectedRun } = require('./helpers/test-select');
 const { testFiles } = require('./helpers/test-stamps');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const readPlugin = (file) => fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8');
 
 test('the committed oracle list is the list the code gives', () => {

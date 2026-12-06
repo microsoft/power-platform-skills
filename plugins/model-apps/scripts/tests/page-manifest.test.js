@@ -1,4 +1,5 @@
 'use strict'; // @test area=genpage layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -10,7 +11,7 @@ const {
   parseManifest,
   parseManifestBase64,
   reconcilePageIds,
-} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'manifest.js'));
+} = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'manifest.js'));
 
 // ---------- manifestResourceName ----------
 

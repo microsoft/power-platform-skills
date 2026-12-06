@@ -10,10 +10,10 @@
 const { guid, createHarness, seedForm, NOTES_CLASS_ID } = require('./form-store-harness.js');
 const { createManagedWire, sdkOver, ORIGIN } = require('./managed-wire.js');
 const { makeTempDir } = require('./temp-dirs.js');
-const { openManagedContext } = require('../../host/managed-bindings.js');
-const { createPublicationBarrier } = require('../../host/publication-barrier.js');
-const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
-const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
+const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
 
 const INTENT = { notesClassId: NOTES_CLASS_ID };
 const cell = (n, field) => ({ id: guid(n), control: { id: `ctl_${field}`, fieldName: field } });

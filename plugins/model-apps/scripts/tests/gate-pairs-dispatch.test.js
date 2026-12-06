@@ -7,6 +7,7 @@
 // explicit behaviour and shows its negative control: the ambient trace, or the explicit side with the one line that
 // carries the rule changed (MUTATIONS).
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const S = require('./helpers/request-scope-scenarios.js');
@@ -553,8 +554,8 @@ test('gate dispatch pairs: a service protection 429 to a receipt\'s own create i
 });
 
 test('a receipt create\'s 429 is read as not started, by the gate and by the ambient reader alike, only when complete, service-protection coded, unconditional and the receipt\'s own', () => {
-  const RE = require('../../engine/gates/receipt-evidence.js');
-  const { notStartedAnswer } = require('../host/managed-feature-contract.js');
+  const RE = require('#model-apps/engine/gates/receipt-evidence.js');
+  const { notStartedAnswer } = require('#model-apps/scripts/host/managed-feature-contract.js');
   const spec = { rootId: D.ROOT, bodySha256: G.sha256Of(D.FORM) };
   const create = (over = {}) => ({ method: 'POST', url: D.FORMS, headers: { 'content-type': 'application/json' }, body: JSON.stringify(D.FORM), ...over });
   const readers = (req, res, s = spec) => [RE.notStartedEvidence(req, res, s), notStartedAnswer(req, res, s)];
@@ -669,7 +670,7 @@ test('gate dispatch pairs: matrix rows — a two-publish $batch first, a permit 
 // gateRequest (the ambient route) and one through publishScreen().screen, must hand the transport the same request
 // (trimmed alike) or answer the same local answer, and record the same withheld scopes.
 test('barrier differential: publishScreen screens exactly what gateRequest screens, with the same answers and withheld records', async () => {
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const post = (path, body) => ({ method: 'POST', url: `${S.API}/${path}`, headers: { 'content-type': 'application/json' }, body });
   const corpus = [
@@ -716,7 +717,7 @@ test('barrier differential: publishScreen screens exactly what gateRequest scree
   }
   // The permit answers: the texts the barrier's own gate answers a permitted publish with are the port's. The permit rides on each
   // request, as a request of the permit's view carries it (sendPermitFacets), and ends once the publishes have settled.
-  const { withRequestScope } = require('../../engine/context/request-scope.js');
+  const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
   const port = createPublicationBarrier().publishScreen();
   const ambientPermit = async (holds, permitScope, bodies) => {
     const barrier = createPublicationBarrier();
@@ -754,8 +755,8 @@ test('barrier differential: publishScreen screens exactly what gateRequest scree
 test('barrier differential: every trim the real barrier makes is read as a cut the gate rebuilds byte for byte, one changed byte is not; the barrier still spells the copied expressions', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const T = require('../../engine/gates/publish-trim.js');
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
+  const T = require('#model-apps/engine/gates/publish-trim.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const xml = (tables, dashboards = [], { pad = '', upper = false, tail = '<nodes/>' } = {}) => {
     const e = tables.map((t) => `<entity>${pad}${upper ? t.toUpperCase() : t}${pad}</entity>`).join(pad);
@@ -802,8 +803,8 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
     }
   }
   assert.ok(trims >= 12, `the corpus exercised the trim (${trims})`);
-  const barrierSource = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publication-barrier.js'), 'utf8');
-  const trimSource = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publish-trim.js'), 'utf8');
+  const barrierSource = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'gates', 'publication-barrier.js'), 'utf8');
+  const trimSource = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'gates', 'publish-trim.js'), 'utf8');
   for (const literal of [
     String.raw`/<entity>([^<]*)<\/entity>/gi`,
     String.raw`/<dashboard>([^<]*)<\/dashboard>/gi`,
@@ -859,8 +860,8 @@ test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by c
 test('barrier differential: the gate reads a publish and its targets as the barrier does, stricter only where it says; its parameterTargets is spelled as the barrier\'s', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const P = require('../../engine/gates/publish-request.js');
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
+  const P = require('#model-apps/engine/gates/publish-request.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
   const port = createPublicationBarrier().publishScreen();
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const px = (x) => JSON.stringify({ ParameterXml: x });
@@ -916,8 +917,8 @@ test('barrier differential: the gate reads a publish and its targets as the barr
     const at = t.indexOf('function parameterTargets(xml) {');
     return t.slice(at, t.indexOf('\n}\n', at) + 3);
   };
-  const barrierFn = fn(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publication-barrier.js'), 'utf8'));
-  const gateFn = fn(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publish-request.js'), 'utf8'));
+  const barrierFn = fn(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'gates', 'publication-barrier.js'), 'utf8'));
+  const gateFn = fn(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'gates', 'publish-request.js'), 'utf8'));
   assert.ok(barrierFn.length > 2000, 'the barrier still has parameterTargets');
   assert.equal(gateFn, barrierFn, 'the gate\'s parameterTargets is the barrier\'s, byte for byte');
   assert.notEqual(gateFn.replace("'entity'", "'entitY'"), barrierFn, 'control: one changed byte is caught');

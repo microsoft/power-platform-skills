@@ -15,11 +15,12 @@
 // Not points: ECMAScript built-ins (Object.*, Array.isArray, JSON.*, Promise.resolve, new Error) and the methods of the
 // gate's own Maps, Sets and arrays (push, has, map, …), read by name.
 // Read from tokens (scripts/tests/helpers/architecture.js tokenize), so a name in a comment or a string is not a point.
+const { PLUGIN_ROOT } = require('../../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tokenize } = require('../../../scripts/tests/helpers/architecture.js');
 
-const GATES = path.join(__dirname, '..', '..', 'gates');
+const GATES = path.join(PLUGIN_ROOT, 'engine', 'gates');
 const MODULES = ['managed-create-set.js', 'create-run.js', 'create-facets.js'];
 // The dispatch facets (the receipt, the permit, the windows; scripts/tests/gate-dispatch.test.js maps them): a group of its
 // own, scanned and placed on the stack apart from the create facets', so neither table's reading changes with the other.

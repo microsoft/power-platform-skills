@@ -16,6 +16,7 @@
 // caught as it is made, by wrapping createWorkflowEffectKit before anything that makes one loads, so the root is read in a process
 // of its own.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -106,7 +107,7 @@ function answersAt(root) {
 
 if (require.main === module) {
   const at = process.argv.indexOf('--root');
-  const root = path.resolve(at > 0 ? process.argv[at + 1] : path.join(__dirname, '..', '..', '..'));
+  const root = path.resolve(at > 0 ? process.argv[at + 1] : path.join(PLUGIN_ROOT));
   if (process.argv.includes('--child')) {
     process.stdout.write(JSON.stringify(kitsAt(root)));
   } else {

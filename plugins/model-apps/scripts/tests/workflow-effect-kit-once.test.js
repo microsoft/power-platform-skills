@@ -10,6 +10,7 @@
 // library's: fixtures/effect-kit-answers.json, recorded from that build by helpers/record-effect-kit-answers.js, is what this checkout
 // answers too — and every body and address the replays hand the kit is one the library's kit and the transport's own read alike.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +21,7 @@ const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const { answersAt, FIXTURE } = require('./helpers/record-effect-kit-answers.js');
 
 const skip = recordingsSkip('route-oracle');
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 
 const preloadSource = (out) => `'use strict';
 const fs = require('node:fs');

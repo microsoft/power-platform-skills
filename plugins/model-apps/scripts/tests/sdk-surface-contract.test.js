@@ -17,15 +17,16 @@
 // When you bump + re-vendor the SDK, run this first: a method the skill depends on that the
 // new bundle no longer exposes fails HERE (listing the exact names) instead of silently at
 // build time. Update the migration accordingly (see docs/app-builder-capabilities.md).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const LIB_DIR = path.resolve(__dirname, '..', 'lib');
-const SCRIPTS_DIR = path.resolve(__dirname, '..');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const LIB_DIR = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
+const SCRIPTS_DIR = path.resolve(PLUGIN_ROOT, 'scripts');
 
 // The exact MakerSdk method surface the app-builder engines depend on. Derived from the
 // `provision.*` (sdk-build.js) and `sdk.*` (sdk-teardown.js) call sites and kept in sync by

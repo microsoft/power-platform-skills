@@ -3,11 +3,12 @@
 // loads neither theme module, and a build of a spec with no `app.theme` (fresh create and existing app) calls no theme
 // method on the SDK and sends no theme request. Its own file, so require.cache holds only what these entry points load.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const LIB = path.join(__dirname, '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const themeModules = () => Object.keys(require.cache).filter((file) => /[\\/]lib[\\/]app-theme(-reads)?\.js$/.test(file));
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
@@ -18,8 +19,8 @@ const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.
 test('loading the default build, verify, download and teardown entry points loads no theme module', () => {
   require(path.join(LIB, '..', 'host', 'maker-sdk.js'));
   require(path.join(LIB, '..', 'host', 'sdk-teardown.js'));
-  require(path.join(__dirname, '..', 'verify-model-app.js'));
-  require(path.join(__dirname, '..', 'download-model-app.js'));
+  require(path.join(PLUGIN_ROOT, 'scripts', 'verify-model-app.js'));
+  require(path.join(PLUGIN_ROOT, 'scripts', 'download-model-app.js'));
   assert.deepEqual(themeModules(), []);
 });
 

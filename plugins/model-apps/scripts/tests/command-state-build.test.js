@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('../host/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('#model-apps/scripts/host/sdk-build.js').runSdkBuild);
 const { commandRow, json, ORIGIN, APP_ID } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, HIDE, APPLY, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 
@@ -125,7 +125,7 @@ test('a write whose answer is lost or throttled is sent exactly once and reporte
     const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
     assert.strictEqual(h.patches().length, 1, `${what}: sent once`);
     assert.strictEqual(error && error.code, 'command-state-write-unknown', what);
-    assert.strictEqual(error.retry && error.retry.kind !== undefined ? error.retry.kind : error.retry, require('../host/retry-policy.js').RETRY.NEVER, `${what}: never retried`);
+    assert.strictEqual(error.retry && error.retry.kind !== undefined ? error.retry.kind : error.retry, require('#model-apps/scripts/host/retry-policy.js').RETRY.NEVER, `${what}: never retried`);
     // A write with no answer says why by its system code alone, never by the error's own text.
     if (what === 'cut') {
       assert.match(error.message, /\[no usable answer \(ECONNRESET\); check the connection and run it again\]/, error.message);
@@ -175,7 +175,7 @@ test('commands[] that would create a new bar on a table whose row commandStates 
 });
 
 test('only a full build with --publish applies command states: anything else is refused before it writes, and exactly --stage data leaves them alone', async () => {
-  const { STAGES } = require('../../engine/support/stages.js');
+  const { STAGES } = require('#model-apps/engine/support/stages.js');
   for (const [what, opts, code] of [
     ['no --publish', { apply: true, publish: false }, 'command-state-publish-required'],
     ['a partial apply', { apply: true, publish: true, phases: ['commands'] }, 'command-state-phase-unsupported'],
@@ -314,7 +314,7 @@ test('the final proof reads every declared row: two rows changed after the publi
     const { approvals } = await h.approve(spec);
     const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
     assert.strictEqual(error && error.code, code, `${what}: ${error && error.message}`);
-    assert.strictEqual(error.retry, require('../host/retry-policy.js').RETRY.NEVER, what);
+    assert.strictEqual(error.retry, require('#model-apps/scripts/host/retry-policy.js').RETRY.NEVER, what);
     assert.deepStrictEqual(finalReads(error), [[ROW, [reads[0]]], [ROW2, [reads[1]]]], `${what}: every row was read once at the end`);
     assert.strictEqual(h.patches().length, 2, `${what}: nothing more was written`);
     assert.deepStrictEqual(error.commandStates.rows.map((r) => r.outcome), ['acknowledged', 'acknowledged'], what);
@@ -628,8 +628,8 @@ test('a retry of the build keeps the write its earlier attempt sent: never "not 
   }
 });
 test('the command rows\' reader comes only from the lease\'s client on the engine route: a reader passed in the options is refused before anything is read, and today\'s route still takes it', async () => {
-  const { createEngineEntry } = require('../host/sdk-build.js');
-  const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
+  const { createEngineEntry } = require('#model-apps/scripts/host/sdk-build.js');
+  const { BUILD_ENTRY_CODES } = require('#model-apps/engine/build/entry-pair.js');
   const { inOwnFolder: own } = require('./helpers/own-app-folder.js');
   const dry = { apply: false, phases: ['commands'], env: ORIGIN, emit: () => {}, warn: () => {} };
   const engine = async (h, opts) => {

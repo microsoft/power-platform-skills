@@ -13,7 +13,7 @@ const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 const GOLDEN = require('./fixtures/pages-create-decisions.golden.json');
 const { pagesCreateTranscript } = require('../../engine/tests/helpers/pages-create-cases.js');
-const { nodeWriterPorts } = require('../host/sdk-build.js');
+const { nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
 
 const MODULE = 'build/writer/pages-create.js';
 const nodePart = require(`../../engine/${MODULE}`);

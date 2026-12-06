@@ -5,8 +5,8 @@
 // error's structure (host/retry-policy.js: its HTTP status, its type).
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { fetchSitemap, fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');
-const { judgeFailure } = require('../host/retry-policy.js');
+const { fetchSitemap, fetchAppsForPages } = require('#model-apps/engine/features/app/sitemap-pages.js');
+const { judgeFailure } = require('#model-apps/scripts/host/retry-policy.js');
 const { connectionError } = require('./helpers/fake-genpage-sdk.js');
 
 const LAYER = 'c0ffee00-0000-4000-8000-00000000dddd';

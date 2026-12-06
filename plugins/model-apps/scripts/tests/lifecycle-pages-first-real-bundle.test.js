@@ -26,7 +26,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, diffContents } = require('./helpers/lifecycle-harness.js');
-const { readPageOwnership } = require('../host/page-ownership-records.js');
+const { readPageOwnership } = require('#model-apps/scripts/host/page-ownership-records.js');
 
 const APP_UNIQUE = 'contoso_pagesfirst';
 const PAGE_NAME = 'Kitchen Page';
@@ -158,7 +158,7 @@ const stopped = () => stoppedP || (stoppedP = (async () => {
 })());
 
 test('pages first: the spec these cases build is one 2.17.0 refused — a navigation of pages only, for an app that does not exist', () => {
-  const { navigationHolds } = require('../../engine/contract/app-navigation.js');
+  const { navigationHolds } = require('#model-apps/engine/contract/app-navigation.js');
   const navigation = navigationHolds(spec);
   assert.deepEqual({ entries: navigation.entries, pages: navigation.pages }, { entries: 1, pages: ['overview'] });
 });

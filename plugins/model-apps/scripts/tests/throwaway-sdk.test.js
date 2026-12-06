@@ -10,9 +10,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
-const { workspaceParent } = require('../host/temp-workspace.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
+const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 

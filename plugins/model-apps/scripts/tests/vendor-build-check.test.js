@@ -6,6 +6,7 @@
 // are taken out of git (sdk-at-commit.js) into a scratch folder, and the comparison names every file, the commit and every code
 // that differs. These cases hold the parts that run without esbuild: the materialisation, the comparison and the refusals.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,11 +14,11 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs');
 
-const BUILD_DIR = path.join(__dirname, '..', '_vendor-build');
-const { resolveCommit, materialise, materialiseSdk } = require('../_vendor-build/sdk-at-commit.js');
-const { checkDifferences, bodyRecord } = require('../_vendor-build/build-sdk.js');
-const { codeTableDifferences } = require('../_vendor-build/sdk-codes.js');
-const { readSdkTsconfig } = require('../_vendor-build/build-dts.js');
+const BUILD_DIR = path.join(PLUGIN_ROOT, 'scripts', '_vendor-build');
+const { resolveCommit, materialise, materialiseSdk } = require('#model-apps/scripts/_vendor-build/sdk-at-commit.js');
+const { checkDifferences, bodyRecord } = require('#model-apps/scripts/_vendor-build/build-sdk.js');
+const { codeTableDifferences } = require('#model-apps/scripts/_vendor-build/sdk-codes.js');
+const { readSdkTsconfig } = require('#model-apps/scripts/_vendor-build/build-dts.js');
 
 const git = (cwd, ...args) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -226,8 +227,8 @@ test('build.js answers the same with and without the old --v2 flag, refuses a co
 // into them, or a link (a junction on Windows, which needs no privilege) that points at them, is the same folder.
 test('build.js --check refuses an --out folder that is the committed vendor folder or the code table\'s, under any alias', (t) => {
   const sdk = makeTempDir('vendor-check-out-');
-  const vendor = path.join(__dirname, '..', 'vendor');
-  const codes = path.dirname(require('../_vendor-build/build-sdk.js').CODES_TABLE);
+  const vendor = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
+  const codes = path.dirname(require('#model-apps/scripts/_vendor-build/build-sdk.js').CODES_TABLE);
   const link = path.join(sdk, 'alias');
   fs.symlinkSync(vendor, link, 'junction');
   // Remove the link itself before the scratch folder goes, so no cleanup can ever reach through it into the committed folder.
@@ -245,7 +246,7 @@ test('build.js --check refuses an --out folder that is the committed vendor fold
 // the plugin's own vendor folder. It is refused by name before the SDK is even looked at, so no build can reach it, check or not.
 test('build.js refuses an --out folder that holds the PCF vendor copies, with or without --check, before reading the SDK', () => {
   const sdk = makeTempDir('vendor-check-pcf-');
-  const pcfVendor = path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'vendor');
+  const pcfVendor = path.join(REPO_ROOT, 'plugins', 'pcf', 'scripts', 'vendor');
   const before = fs.readdirSync(pcfVendor).map((n) => [n, fs.statSync(path.join(pcfVendor, n)).mtimeMs]);
   for (const extra of [['--check'], []]) {
     const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...extra, '--out', pcfVendor]);
@@ -260,7 +261,7 @@ test('build.js refuses an --out folder that holds the PCF vendor copies, with or
 // build's file of that name in place would write the reference. These cases use stand-in reference folders under their own
 // temporary folder, so no committed file is ever linked to or written.
 test('the --out guard refuses a destination that is, or links to, a reference file, and a publish never writes through a link', (t) => {
-  const { outRefusal, publishOut } = require('../_vendor-build/out-folder.js');
+  const { outRefusal, publishOut } = require('#model-apps/scripts/_vendor-build/out-folder.js');
   const root = makeTempDir('vendor-out-guard-');
   const ref = path.join(root, 'ref');
   const other = path.join(root, 'other');
@@ -312,11 +313,11 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
 
 // The guard's real reference folders: the plugin's vendor folder, the evals tree's code table folder and the PCF copies.
 test('the --out guard names the three folders that hold committed SDK artifacts', () => {
-  const { REFERENCE_DIRS } = require('../_vendor-build/out-folder.js');
-  const plugins = path.join(__dirname, '..', '..', '..');
+  const { REFERENCE_DIRS } = require('#model-apps/scripts/_vendor-build/out-folder.js');
+  const plugins = path.join(REPO_ROOT, 'plugins');
   const expected = [
     path.join(plugins, 'model-apps', 'scripts', 'vendor'),
-    path.dirname(require('../_vendor-build/build-sdk.js').CODES_TABLE),
+    path.dirname(require('#model-apps/scripts/_vendor-build/build-sdk.js').CODES_TABLE),
     path.join(plugins, 'pcf', 'scripts', 'vendor'),
   ].map((d) => fs.realpathSync(d));
   assert.deepEqual(REFERENCE_DIRS.map((d) => fs.realpathSync(d)).sort(), expected.sort());
@@ -358,7 +359,7 @@ test('a tsconfig extends chain that would write or read outside the materialised
 // installed) parses with a TS5083 error and every inherited option missing — strictNullChecks silently off, which changes the
 // emitted types. That is refused, by name, instead of building other types.
 test('the declaration build refuses a tsconfig it cannot read whole, and reads one that resolves', () => {
-  const ts = require('../host/typescript-compiler.js').loadVendoredTypeScript();
+  const ts = require('#model-apps/scripts/host/typescript-compiler.js').loadVendoredTypeScript();
   // The vendored compiler has no ts.sys: a host reading the real files, listing no folder (the build names its own entries).
   const host = {
     useCaseSensitiveFileNames: process.platform !== 'win32', getCurrentDirectory: () => process.cwd(), readDirectory: () => [],

@@ -15,6 +15,7 @@
 //   … --base <checkout>   use a checkout of BASE already on disk instead of adding (and removing) a worktree next to this repository
 //
 // Without BASE in the clone, --check says so and exits 0: there is nothing to compare against, and the fixture is what the test reads.
+const { REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -22,7 +23,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const BASE = 'd7a593017';
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'verify-entry-captures.json');
-const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
+const REPO = path.resolve(REPO_ROOT);
 const PROBE = path.join(__dirname, 'verify-capture-probe.js');
 const RECORDINGS = path.join(REPO, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'verify');
 

@@ -10,6 +10,7 @@
 // of pages only for a new app too; both rules are pinned. This file pins the rule itself, its agreement with what appDef
 // pushes, that validation is unchanged, and the lint warning. The build, the dry run and the writes are pinned in
 // app-navigation-build.test.js.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -17,14 +18,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../../engine/contract/app-navigation.js');
-const { appDef } = require('../host/sdk-build.js');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
-const { lintSpec } = require('../lint-app-spec.js');
+const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('#model-apps/engine/contract/app-navigation.js');
+const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
+const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
 const { SHAPES, specFor, oneGroup, page, table } = require('./helpers/navigation-shapes.js');
 
-const CLI = path.join(__dirname, '..', 'lint-app-spec.js');
+const CLI = path.join(PLUGIN_ROOT, 'scripts', 'lint-app-spec.js');
 const exists = { false: 'a new app', true: 'an existing app', undefined: 'an app whose existence is unknown' };
 
 test('an entry is classified as appDef does: a dashboard over a page, a page over a url, anything else is a table', () => {

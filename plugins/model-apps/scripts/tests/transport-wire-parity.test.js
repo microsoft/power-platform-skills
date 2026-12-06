@@ -10,6 +10,7 @@
 // no Accept-Encoding or User-Agent, no retry when a reused connection is reset — is compared in child processes, so the variables
 // are read at start-up as Node reads them.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,12 +22,12 @@ const zlib = require('node:zlib');
 const { execFile } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { makeRequest } = require('../host/dataverse-auth.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { nodeTransport } = require('../host/node-transport.js');
-const { createNodeHttp } = require('../host/node/http.js');
-const { createNodeClock, MAX_TIMER_MS } = require('../host/node/clock.js');
-const { createLegacyRequest, GENERIC_WORDS } = require('../../engine/transport/legacy-request.js');
+const { makeRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { nodeTransport } = require('#model-apps/scripts/host/node-transport.js');
+const { createNodeHttp } = require('#model-apps/scripts/host/node/http.js');
+const { createNodeClock, MAX_TIMER_MS } = require('#model-apps/scripts/host/node/clock.js');
+const { createLegacyRequest, GENERIC_WORDS } = require('#model-apps/engine/transport/legacy-request.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.wire-parity-test-token';
@@ -367,7 +368,7 @@ const send = (url, o = {}) => (label === 'makeRequest' ? makeRequest : nodeTrans
 
 function runChild(label, requests, env, nodeArgs = []) {
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, [...nodeArgs, '-e', CHILD, path.resolve(__dirname, '..'), label, JSON.stringify({ requests })], { env, timeout: 30000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(process.execPath, [...nodeArgs, '-e', CHILD, path.resolve(PLUGIN_ROOT, 'scripts'), label, JSON.stringify({ requests })], { env, timeout: 30000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error) reject(new Error(`${label}: ${error.message}\n${stderr}`));
       else resolve(JSON.parse(stdout));
     });
@@ -645,7 +646,7 @@ test('a process ends as it did with makeRequest: a switch never settles and the 
     ? 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'
     : 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}'));
   const run = (label, route, options) => new Promise((resolve) => {
-    execFile(process.execPath, ['-e', PROCESS_CHILD, path.resolve(__dirname, '..'), label, `${server.origin}${route}`, JSON.stringify(options)], { timeout: 30000 }, (error, stdout, stderr) => {
+    execFile(process.execPath, ['-e', PROCESS_CHILD, path.resolve(PLUGIN_ROOT, 'scripts'), label, `${server.origin}${route}`, JSON.stringify(options)], { timeout: 30000 }, (error, stdout, stderr) => {
       resolve({ code: error ? error.code : 0, stdout, stderr: stderr.replace(/\(node:\d+\)/g, '(node:<pid>)') });
     });
   });

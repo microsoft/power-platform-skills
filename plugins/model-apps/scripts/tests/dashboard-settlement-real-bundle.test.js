@@ -14,15 +14,15 @@ const { ORIGIN, createManagedWire: createWire, sdkOver, clientOver } = require('
 // blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the
 // published read until its own publish, so the build's own publish is owed. Pinned here so a change of the default does not move them.
 const createManagedWire = (options = {}) => createWire({ ...options, platform: { createPublishesDashboardCaptions: false, ...(options.platform || {}) } });
-const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 const X = require('./helpers/dashboard-formxml.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
-const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('../host/dashboard-reconcile.js');
-const { createAttemptSendObserver, publishManagedScope } = require('../host/managed-feature-contract.js');
-const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { writeFileAtomic } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('#model-apps/scripts/host/dashboard-reconcile.js');
+const { createAttemptSendObserver, publishManagedScope } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { LAYER_READERS } = require('#model-apps/engine/managed/layer-readers.js');
 const { ENV, APP, SOL, OPEN, ALL, catalogFor, declared, settle, makerRun, treeBytes, scopedSettle } = require('./helpers/dashboard-maker-run.js');
 // The $select of the publication read of a systemform's saved layer (systemform-published.js), with and without its
 // root fields; the SDK's own fetch selects more, so a probe that injects between the two reads can tell them apart.

@@ -7,6 +7,7 @@
 //
 // The expected lookups below were recorded from the modules as they were before any gate could be given to a client; an
 // attempt's credential for a gate goes through a hook only an explicit composition supplies (`noteIssued`), never this one.
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,9 +17,9 @@ const ORG = 'https://contoso.crm.dynamics.com';
 const TOKEN = `tok${'x'.repeat(40)}`;
 const FRESH = `new${'y'.repeat(40)}`;
 const MAKERS = [
-  ['engine createHttpClient', path.join(__dirname, '..', '..', 'engine', 'transport', 'http-client.js'), 'raw'],
-  ['model-apps createAzHttpClient', path.join(__dirname, '..', 'host', 'sdk-http-client.js'), 'node'],
-  ['pcf createAzHttpClient', path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'host', 'sdk-http-client.js'), 'node'],
+  ['engine createHttpClient', path.join(PLUGIN_ROOT, 'engine', 'transport', 'http-client.js'), 'raw'],
+  ['model-apps createAzHttpClient', path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'), 'node'],
+  ['pcf createAzHttpClient', path.join(REPO_ROOT, 'plugins', 'pcf', 'scripts', 'host', 'sdk-http-client.js'), 'node'],
 ];
 // Every lookup each maker makes on the object it is handed, in order, while it is made and while it sends (one GET, one
 // POST, one GET answered 401 and then 200 after a fresh token): recorded from the modules before an admission existed.
@@ -51,8 +52,8 @@ async function trace([, file, kind]) {
   };
   let client;
   if (kind === 'raw') {
-    const { parseUrlFacts } = require('../host/contract-host.js');
-    const { dataverseOrigin } = require('../host/dataverse-origin.js');
+    const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
+    const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
     Object.assign(base, { url: { parse: parseUrlFacts }, parseDate: Date.parse, dataverseOrigin });
     client = require(file).createHttpClient(ORG, strictHost(base, reads));
   } else {

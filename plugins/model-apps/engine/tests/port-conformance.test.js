@@ -8,17 +8,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { createCancelController } = require('../ports/cancel.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
 const { registerHttpConformance, BIG_BODY } = require('./port-conformance/http.js');
 const { registerRecordsConformance } = require('./port-conformance/records.js');
 const { registerStorageConformance } = require('./port-conformance/storage.js');
-const { createMemoryStoragePort } = require('../transport/memory-storage-port.js');
+const { createMemoryStoragePort } = require('#model-apps/engine/transport/memory-storage-port.js');
 const { registerClockConformance } = require('./port-conformance/clock.js');
 const { registerEntropyConformance } = require('./port-conformance/entropy.js');
 const { registerLanguagesConformance } = require('./port-conformance/languages.js');
 const { createMemoryLanguages } = require('./helpers/memory-languages.js');
 const { registerSdkErrorsConformance } = require('./port-conformance/sdk-errors.js');
-const { sdkErrorsOf } = require('../support/sdk-errors.js');
+const { sdkErrorsOf } = require('#model-apps/engine/support/sdk-errors.js');
 const { registerPromotionCodecConformance } = require('./port-conformance/promotion-codec.js');
 const { createMemoryPromotionCodec } = require('./helpers/memory-promotion-codec.js');
 const { registerCancelConformance } = require('./port-conformance/cancel.js');
@@ -235,7 +235,7 @@ test('memory host (cas): a family advertised \'none\' writes nothing — a write
 // result is unknown (a rename that took effect and reported an error) is named as such; abort then discards only what was
 // never published and never rewinds what became visible.
 test('memory host: staging answers each commit boundary honestly, and abort never rewinds what became visible', async () => {
-  const { checkStagingCommit, checkStaging } = require('../ports/staging.js');
+  const { checkStagingCommit, checkStaging } = require('#model-apps/engine/ports/staging.js');
   assert.deepEqual(checkStaging(createMemoryHost({ staging: {} }).ports.staging), [], 'the fake has the port\'s shape');
   const bytesOf = (value) => new Uint8Array(Buffer.from(value, 'utf8'));
   const stage = async (session, content, { fragments = true } = {}) => {

@@ -19,10 +19,10 @@ const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storedName, storedPath, copyFixture } = require('./helpers/digest-fixture-names.js');
 const { onRoute } = require('./helpers/guarded-route.js');
-const { cliEmit } = require('../teardown-model-app.js');
-const { receiptNameKind } = require('../../engine/contract/page-ownership-names.js');
-const { createNodeRecords } = require('../host/node/records.js');
-const { createNodeClock } = require('../host/node/clock.js');
+const { cliEmit } = require('#model-apps/scripts/teardown-model-app.js');
+const { receiptNameKind } = require('#model-apps/engine/contract/page-ownership-names.js');
+const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
 
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
 const BUILDS = planBuilds(makeTempDir('teardown-plan-engine-builds-'));

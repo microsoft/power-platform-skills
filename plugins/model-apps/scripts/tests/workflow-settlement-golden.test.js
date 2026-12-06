@@ -20,16 +20,16 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { openManagedBindings } = require('../host/managed-bindings.js');
-const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
-const { BuildHalt } = require('../host/entity-provision.js');
-const { RETRY } = require('../host/retry-policy.js');
-const { settleDeclaredRule } = require('../host/rule-settlement.js');
-const { settleDeclaredBpf } = require('../host/bpf-settlement.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('#model-apps/scripts/host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
+const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { settleDeclaredRule } = require('#model-apps/scripts/host/rule-settlement.js');
+const { settleDeclaredBpf } = require('#model-apps/scripts/host/bpf-settlement.js');
 
 const GOLDEN_FILE = path.join(__dirname, 'fixtures', 'workflow-settlement-golden.json');
 const APP = 'contoso_app';
@@ -279,10 +279,10 @@ const SCENARIOS = {
 // The two answers that read text the engine has no host parser for: the completion reservation counts UTF-8 bytes, and the
 // availability refusal of a rule create is recognised by the path of the URL it answered (the vectors: process-flow-vectors.js).
 const V = require('../../engine/tests/helpers/process-flow-vectors.js');
-const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('#model-apps/scripts/host/sdk-http-client.js');
 function vectors() {
-  const { completionBytesFor } = require('../host/workflow-drive.js');
-  const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
+  const { completionBytesFor } = require('#model-apps/scripts/host/workflow-drive.js');
+  const { isAvailabilityRefusal } = require('#model-apps/scripts/host/rule-settlement.js');
   return V.pureAnswers({ completionBytesFor, isAvailabilityRefusal, HTTP_SEND_HISTORY });
 }
 
@@ -317,7 +317,7 @@ test('the engine settlements in a bare-V8 realm decide, read, record and halt ex
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-  const { createIntentCatalog: nodeCatalog } = require('../../engine/contract/creates-catalog.js');
+  const { createIntentCatalog: nodeCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
   const { createMemoryManagedStore } = require('../../engine/tests/helpers/memory-managed-store.js');
   const hosted = createHostedRealm({
     entries: {
@@ -355,14 +355,14 @@ test('the engine settlements in a bare-V8 realm decide, read, record and halt ex
 });
 
 // The engine's own factories on Node, handed the library's single instances as the bindings at the old paths hand them.
-function engineHands(contract = require('../host/managed-feature-contract.js')) {
+function engineHands(contract = require('#model-apps/scripts/host/managed-feature-contract.js')) {
   const factories = {
-    createWorkflowDrive: require('../../engine/features/process-flows/workflow-drive.js').createWorkflowDrive,
-    createRuleSettlement: require('../../engine/features/process-flows/rule-settlement.js').createRuleSettlement,
-    createBpfSettlement: require('../../engine/features/process-flows/bpf-settlement.js').createBpfSettlement,
+    createWorkflowDrive: require('#model-apps/engine/features/process-flows/workflow-drive.js').createWorkflowDrive,
+    createRuleSettlement: require('#model-apps/engine/features/process-flows/rule-settlement.js').createRuleSettlement,
+    createBpfSettlement: require('#model-apps/engine/features/process-flows/bpf-settlement.js').createBpfSettlement,
   };
-  const url = { parse: require('../host/contract-host.js').parseUrlFacts };
-  return { ...factories, contract, workflowEffect: require('../host/workflow-effect-context.js'), url };
+  const url = { parse: require('#model-apps/scripts/host/contract-host.js').parseUrlFacts };
+  return { ...factories, contract, workflowEffect: require('#model-apps/scripts/host/workflow-effect-context.js'), url };
 }
 const engineHandIns = () => V.handInAnswers(engineHands());
 
@@ -370,7 +370,7 @@ const engineHandIns = () => V.handInAnswers(engineHands());
 // its activation are both sent, exactly as recorded, and the member is never read again.
 test('a contract that hands its withWorkflowEffect once still creates and activates exactly as recorded', async () => {
   const golden = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8'));
-  const library = require('../host/managed-feature-contract.js');
+  const library = require('#model-apps/scripts/host/managed-feature-contract.js');
   for (const [family, f] of Object.entries(FAMILIES)) {
     let reads = 0;
     const contract = { get withWorkflowEffect() { reads += 1; return reads === 1 ? library.withWorkflowEffect : null; }, runManagedFeature: library.runManagedFeature };

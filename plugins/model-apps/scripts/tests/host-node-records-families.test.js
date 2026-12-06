@@ -15,9 +15,9 @@ const { treeOf } = require('./helpers/records-trace.js');
 const harness = require('./helpers/records-harness.js');
 const patterns = require('./helpers/records-patterns.js');
 const kinds = require('./helpers/records-kind-patterns.js');
-const { createNodeRecords } = require('../host/node/records.js');
-const { createNodeClock } = require('../host/node/clock.js');
-const { ownerStamp } = require('../host/process-owner.js');
+const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
+const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 
 const BASE = makeTempDir('node-records-families-');

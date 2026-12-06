@@ -5,9 +5,10 @@
 // reaches only the entry's own imports, so it can no longer stand in for the SDK factory there. This replaces the factory (and,
 // when given, the workspace storage) on host/maker-sdk.js's own exports, drops those two host modules from the require cache so the
 // run loads them over the replacement, and restores both afterwards — so nothing of it outlives the run it was asked for.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 
-const SCRIPTS = path.resolve(__dirname, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const HOST_MODULES = Object.freeze(['build-root-bases.js', 'build-plan-host.js'].map((f) => path.join(SCRIPTS, 'host', f)));
 
 /**

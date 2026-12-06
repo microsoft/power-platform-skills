@@ -10,9 +10,9 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { membershipSpec, APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer } = require('./helpers/app-theme-server.js');
-const { createPassthroughCreates } = require('../host/creates-passthrough.js');
-const owner = require('../host/app-theme-reads.js');
-const { runSdkBuild } = require('../host/sdk-build.js');
+const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const owner = require('#model-apps/scripts/host/app-theme-reads.js');
+const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
 
 const THEME = { basePaletteColor: '#0F6CBD', appHeader: { background: '#112233', foreground: '#FFFFFF' } };
 const THEME_CHANGED = { basePaletteColor: '#0F6CBD', appHeader: { background: '#445566', foreground: '#FFFFFF' } };
@@ -47,9 +47,9 @@ test('the ambient theme run is asked for between the same requests as before, of
 });
 
 test('the build asks the composition\'s themeRun default for it, at the same moments, and never looks the ambient run up itself', async (t) => {
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { runSdkBuild: writerBody } = require('#model-apps/engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();
   await server.sdk.fetchArtifact('app', APP);
@@ -83,10 +83,10 @@ const EXPECTED = [
 // refused at the writer's entry — typed, naming the member, never retried — before the build's first request: not in the app step,
 // after the solution, the tables and the app had been written.
 test('a composition that hands no theme run builds an app without a theme, and refuses one with a theme at the entry, before any request', async (t) => {
-  const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
-  const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
+  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { runSdkBuild: writerBody } = require('#model-apps/engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
+  const { RETRY, retryPolicyFor } = require('#model-apps/engine/transport/retry-policy.js');
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();
   await server.sdk.fetchArtifact('app', APP);

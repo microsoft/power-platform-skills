@@ -8,18 +8,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
-const { createEngine, CODES } = require('../../engine/index.js');
-const { admitNative, openNative } = require('../../engine/native-views.js');
-const { takeUrl, contractParse } = require('../../engine/ports/url.js');
-const { PREFIX, MAX_LISTED, RECORD_LIMITS } = require('../../engine/contract/page-ownership-names.js');
-const { createRunGuard } = require('../../engine/teardown/run-guard.js');
-const { KIND_HANDLERS } = require('../host/sdk-teardown.js');
-const plan = require('../../engine/operations/app-teardown-plan.js');
-const appRead = require('../../engine/operations/app-read.js');
+const { createEngine, CODES } = require('#model-apps/engine/index.js');
+const { admitNative, openNative } = require('#model-apps/engine/native-views.js');
+const { takeUrl, contractParse } = require('#model-apps/engine/ports/url.js');
+const { PREFIX, MAX_LISTED, RECORD_LIMITS } = require('#model-apps/engine/contract/page-ownership-names.js');
+const { createRunGuard } = require('#model-apps/engine/teardown/run-guard.js');
+const { KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
+const plan = require('#model-apps/engine/operations/app-teardown-plan.js');
+const appRead = require('#model-apps/engine/operations/app-read.js');
 
 // The Node adapters first: they install the headless `window` the core needs when it loads.
-require('../vendor/cds-maker-sdk.node.cjs');
-const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
+require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const core = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 
 const SDK_PORT = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });
 const TARGET = 'https://contoso.crm.dynamics.com';

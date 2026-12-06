@@ -25,14 +25,14 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { runEntry } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
-const { createNodeCancel } = require('../host/node/cancel.js');
-const realTempWorkspace = require('../host/temp-workspace.js');
-const realSdk = require('../host/maker-sdk.js');
-const { withAppBuildLease } = require('../host/app-operation-lease.js');
-const snapStore = require('../host/apply-snapshot-store.js');
-const { getAuthToken } = require('../host/dataverse-auth.js');
-const { teardownBarrier, openTeardownApply } = require('../host/teardown-apply.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createNodeCancel } = require('#model-apps/scripts/host/node/cancel.js');
+const realTempWorkspace = require('#model-apps/scripts/host/temp-workspace.js');
+const realSdk = require('#model-apps/scripts/host/maker-sdk.js');
+const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
+const snapStore = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { getAuthToken } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { teardownBarrier, openTeardownApply } = require('#model-apps/scripts/host/teardown-apply.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 
 // This file's own temp folder, so the SDK throwaway folders counted as a run's leftovers (tempLeftovers) are this file's alone: test
 // files run in parallel processes, and another's teardown makes and removes folders of the same name in a shared one.
@@ -338,7 +338,7 @@ function watched(target = {}) {
 }
 // The parsed flags watched: host/dataverse-auth.js parseArgs as the entry calls it, its `flags` behind traps.
 function watchedFlags() {
-  const { parseArgs } = require('../host/dataverse-auth.js');
+  const { parseArgs } = require('#model-apps/scripts/host/dataverse-auth.js');
   let seen = null;
   return {
     auth: { parseArgs: (argv) => { const parsed = parseArgs(argv); seen = watched(parsed.flags); return { ...parsed, flags: seen.proxy }; } },
@@ -441,7 +441,7 @@ describe('the entry: main() is the engine route over the process socket, whateve
     const env = await built();
     const handed = [];
     const STOP = 'stopped at the engine root';
-    const realTransport = require('../host/node-transport.js');
+    const realTransport = require('#model-apps/scripts/host/node-transport.js');
     const shipped = {
       './host/node-transport.js': { ...realTransport, nodeTransport: () => { throw new Error('the entry\'s Node transport'); } },
       './host/teardown-apply.js': { openTeardownApply: (options) => { handed.push(options.host); throw new Error(STOP); } },
@@ -597,7 +597,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   test('DECLARED: the --clear-workspace outcome cannot be written after a clean teardown — the engine route keeps the result, failed, with the reason beside it', async () => {
     // A workspace the teardown makes itself (none was there): the clear is deferred, and its outcome is checked only when written.
     const fresh = (env, go) => { fs.rmSync(env.workspaceDir, { recursive: true, force: true }); return go(); };
-    const paths = { ...require('../host/workspace-paths.js'), checkWorkspaceClearable: () => { throw new Error('planted: the workspace could not be checked'); } };
+    const paths = { ...require('#model-apps/scripts/host/workspace-paths.js'), checkWorkspaceClearable: () => { throw new Error('planted: the workspace could not be checked'); } };
     const options = { argv: ['--clear-workspace'], around: fresh, requires: { './host/workspace-paths.js': paths } };
     const engine = await teardownOn(options);
     assert.equal(engine.exitCode, 1);
@@ -668,7 +668,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   });
 
   test('an owner that runs the real work (the SDK folder made) and then rejects: the rejection is the run\'s, exit 1, and the folder is retired', async () => {
-    const realEnd = require('../host/teardown-apply-end.js');
+    const realEnd = require('#model-apps/scripts/host/teardown-apply-end.js');
     const ran = [];
     // The host root's own(): the real root's, awaited to the end, then a rejection of its own — not a returned failure.
     const rejecting = (openTeardownApply) => (args) => {
@@ -820,8 +820,8 @@ describe('a run that threw, and whose end failed twice', () => {
 describe('the lease\'s take-over warning is said inside the engine route\'s held scope', () => {
   test('a take-over warning that cannot be written while a read of the run is in flight: the run is ended — the read cut — before the lease is let go', async () => {
     const { deadPid } = require('./helpers/kill-target-client.js');
-    const { ownerStamp } = require('../host/process-owner.js');
-    const realEnd = require('../host/teardown-apply-end.js');
+    const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
+    const realEnd = require('#model-apps/scripts/host/teardown-apply-end.js');
     const hold = gate();
     const reached = gate();
     let seenReads = 0;
@@ -858,10 +858,10 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
 });
 
 // ---- Named cases ---------------------------------------------------------------------------------------------------------------
-const P = require('../host/configuration-create-plan.js');
-const S = require('../host/configuration-create-state.js');
-const A = require('../host/configuration-artifacts.js');
-const realLease = require('../host/app-operation-lease.js');
+const P = require('#model-apps/scripts/host/configuration-create-plan.js');
+const S = require('#model-apps/scripts/host/configuration-create-state.js');
+const A = require('#model-apps/scripts/host/configuration-artifacts.js');
+const realLease = require('#model-apps/scripts/host/app-operation-lease.js');
 // A real prepared configuration create unit in the workspace (host/configuration-create-state.js), as a build that stopped mid-create
 // leaves it: a connection reference of SPEC's solution and app.
 function writeReceipt(workspaceDir) {
@@ -893,7 +893,7 @@ describe('named cases', () => {
     const denied = (name) => () => { opened.push(name); throw new Error(`${name} was called for a refused teardown`); };
     const fences = [];
     const found = new Map();
-    const realFence = require('../host/managed-standalone-fence.js');
+    const realFence = require('#model-apps/scripts/host/managed-standalone-fence.js');
     const engine = await teardownOn({
       around: async (env, go) => {
         writeReceipt(env.workspaceDir);
@@ -904,10 +904,10 @@ describe('named cases', () => {
       },
       requires: {
         './host/teardown-apply.js': { openTeardownApply: denied('openTeardownApply') },
-        './host/maker-sdk.js': { ...require('../host/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
-        './host/sdk-http-client.js': { ...require('../host/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
-        './host/node-transport.js': { ...require('../host/node-transport.js'), nodeTransport: denied('nodeTransport') },
-        './host/sdk-teardown.js': { ...require('../host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
+        './host/maker-sdk.js': { ...require('#model-apps/scripts/host/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
+        './host/sdk-http-client.js': { ...require('#model-apps/scripts/host/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
+        './host/node-transport.js': { ...require('#model-apps/scripts/host/node-transport.js'), nodeTransport: denied('nodeTransport') },
+        './host/sdk-teardown.js': { ...require('#model-apps/scripts/host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
         './host/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },
       },
     });
@@ -1002,7 +1002,7 @@ describe('DECLARED: an answer Node\'s request client never settles', () => {
 });
 
 describe('DECLARED: the engine gate refuses what the command line\'s barrier sends', () => {
-  const { openTeardownApply } = require('../host/teardown-apply.js');
+  const { openTeardownApply } = require('#model-apps/scripts/host/teardown-apply.js');
   const ORIGIN = 'https://contoso.crm.dynamics.com';
   const PUBLISH = `${ORIGIN}/api/data/v9.2/PublishXml`;
   const publishOf = (tables, pad = '') => ({ ParameterXml: `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>${pad}` });
@@ -1046,7 +1046,7 @@ describe('DECLARED: the engine gate refuses what the command line\'s barrier sen
 // function for its members (the get invariant), and an assignment to one throws in strict code. Seen by a spy on the Proxy
 // constructor for the run and the client's own members before and after it.
 describe('the engine route\'s SDK over the root\'s frozen client', () => {
-  const realHost = require('../host/teardown-apply.js');
+  const realHost = require('#model-apps/scripts/host/teardown-apply.js');
   const { isProxy } = require('node:util').types;
   const membersOf = (o) => Object.fromEntries(Reflect.ownKeys(o).map((k) => [String(k), Object.getOwnPropertyDescriptor(o, k).value]));
 

@@ -8,10 +8,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { witness } = require('./helpers/build-root-witness.js');
-const { makeBuildBases } = require('../host/build-root-bases.js');
-const { makers: { workflow } } = require('../../engine/build/lease-makers.js');
-const { currentWorkflowEffect } = require('../host/workflow-effect-context.js');
-const { MISMATCH } = require('../../engine/context/workflow-effect-gate.js');
+const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const { makers: { workflow } } = require('#model-apps/engine/build/lease-makers.js');
+const { currentWorkflowEffect } = require('#model-apps/scripts/host/workflow-effect-context.js');
+const { MISMATCH } = require('#model-apps/engine/context/workflow-effect-gate.js');
 
 const end = async (w) => { await w.built.settle({ r: { ok: true }, thrown: null }); await w.server.close(); };
 const ROW = '00000000-0000-0000-0000-0000000000a1';

@@ -29,6 +29,7 @@
 //
 // Two values must be realm-native, as on a host that is not Node: the spec (the theme validation checks the identity of what it
 // reads) and a file's bytes (the pages part refuses bytes that are not its realm's Uint8Array).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,11 +47,11 @@ const lease = require('./helpers/plain-configuration-lease.js');
 const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, APP_ID } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, API, HIDE } = require('./helpers/command-state-build-harness.js');
-const { redactOutput } = require('../host/output-redaction.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { nodeWriterDefaults: host } = require('../host/sdk-build.js');
+const { redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { nodeWriterDefaults: host } = require('#model-apps/scripts/host/sdk-build.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const ENV = 'https://contoso.crm.dynamics.com';
 const ENTRIES = {
   pair: 'build/entry-pair.js',
@@ -73,7 +74,7 @@ const DASHBOARD = 'Support overview';
 // The defaults whose members a case counts: each member, called, notes `<group>.<member>` before it forwards to the real one.
 const COUNTED = ['managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates', 'configuration'];
 
-const nodeEngine = () => Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(path.join(ROOT, 'engine', rel))]));
+const nodeEngine = () => Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(path.join(PLUGIN_ROOT, 'engine', rel))]));
 
 // An argument list as JSON text: a function as `ƒ`, bytes of any realm (ArrayBuffer.isView reads a foreign view too) as the digest of
 // their content, so two calls that send different bytes of one length differ.

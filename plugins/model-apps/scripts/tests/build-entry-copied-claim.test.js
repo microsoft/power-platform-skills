@@ -8,7 +8,7 @@
 //
 // The body takes `openPlainDashboardPublication` when it is loaded, so the hook is installed here, before anything loads it; each
 // test file runs in its own process, so no other file sees it.
-const plainModule = require('../host/dashboard-plain-publication.js');
+const plainModule = require('#model-apps/scripts/host/dashboard-plain-publication.js');
 const openPlain = plainModule.openPlainDashboardPublication;
 let onPlainOpened = null;
 plainModule.openPlainDashboardPublication = (args) => openPlain(onPlainOpened ? onPlainOpened(args) : args);
@@ -17,7 +17,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { mainRun, ok, plainDashboardSpec, dashboardCreates, dashboardJournal } = require('./helpers/engine-entry-route.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
 
 const refusedFirst = (fn) => { try { fn(); return 'registered'; } catch (e) { return e && e.code; } };
 const dashboardPublishes = (wire, id) => wire.filter((w) => /\/PublishXml$/.test(w.url) && (w.body || '').includes(`<dashboard>${id}</dashboard>`));

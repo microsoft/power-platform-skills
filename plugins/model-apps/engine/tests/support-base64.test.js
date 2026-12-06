@@ -13,8 +13,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { seeded, int, randomBytes, corpusBytes, CORPUS, bareSupport } = require('./helpers/support-corpus.js');
-const { encodeBase64, encodeBase64Url, decodeBase64, decodeBase64Url, decodeBase64Strict } = require('../support/base64.js');
-const { encodeHex, decodeHex, decodeHexStrict } = require('../support/hex.js');
+const { encodeBase64, encodeBase64Url, decodeBase64, decodeBase64Url, decodeBase64Strict } = require('#model-apps/engine/support/base64.js');
+const { encodeHex, decodeHex, decodeHexStrict } = require('#model-apps/engine/support/hex.js');
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const URL64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

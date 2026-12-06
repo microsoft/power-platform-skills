@@ -11,13 +11,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
-const entry = require('../build-model-app.js');
-const { commandStateAuthorizationKeys } = require('../host/command-state-contract.js');
-const { configurationAuthorizationKeys } = require('../host/configuration-artifacts.js');
-const { isDeclaredForm, formLayoutKey } = require('../host/form-layout-reconcile.js');
-const { isDeclaredDashboard, dashboardKey } = require('../host/dashboard-reconcile.js');
-const { isDeclaredWebResource } = require('../../engine/features/web-resources/web-resource-reconcile.js');
-const { publicationRiskApproval } = require('../host/managed-bindings.js');
+const entry = require('#model-apps/scripts/build-model-app.js');
+const { commandStateAuthorizationKeys } = require('#model-apps/scripts/host/command-state-contract.js');
+const { configurationAuthorizationKeys } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { isDeclaredForm, formLayoutKey } = require('#model-apps/scripts/host/form-layout-reconcile.js');
+const { isDeclaredDashboard, dashboardKey } = require('#model-apps/scripts/host/dashboard-reconcile.js');
+const { isDeclaredWebResource } = require('#model-apps/engine/features/web-resources/web-resource-reconcile.js');
+const { publicationRiskApproval } = require('#model-apps/scripts/host/managed-bindings.js');
 const CASES = require('./fixtures/apply-pins/rule-cases.json');
 
 const MODULES = Object.freeze({ authorize: 'build/apply-authorize.js', discovery: 'build/apply-discovery.js', rules: 'build/apply-rules.js' });

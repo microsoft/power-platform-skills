@@ -35,8 +35,8 @@ function receiptStandIn({ store, observer, sdk, arg, events = [], prepared = [] 
 // barrier's send permit (sendPermitFacets, ended when the work settles; `onPermit(args, holder)` first, `holder` the object the permit
 // was called on), and its `dry` answers the body today's route works out for a declared create.
 function faceStandIn({ sdk, barrier, onPermit = () => undefined }) {
-  const { expectedCreateBody } = require('../../host/create-request-body.js');
-  const { scopedView } = require('../../../engine/context/run-scope-gates.js');
+  const { expectedCreateBody } = require('#model-apps/scripts/host/create-request-body.js');
+  const { scopedView } = require('#model-apps/engine/context/run-scope-gates.js');
   return Object.freeze({
     ready: () => true,
     receiptReady: () => false,

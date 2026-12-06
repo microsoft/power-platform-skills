@@ -14,11 +14,11 @@
 // pins the dashboard by its id, and the build reuses a dashboard that exists without applying tile edits.
 const test = require('node:test');
 const assert = require('node:assert');
-const { readDashboards } = require('../download-model-app.js');
+const { readDashboards } = require('#model-apps/scripts/download-model-app.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createHarness } = require('./helpers/form-store-harness.js');
 

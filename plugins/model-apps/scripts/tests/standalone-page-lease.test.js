@@ -9,10 +9,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-const { withStandalonePagesLease, GENPAGE_APP_LEASE_UNRESOLVED } = require('../host/standalone-page-lease.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
-const { appUniqueName } = require('../host/sdk-build.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { withStandalonePagesLease, GENPAGE_APP_LEASE_UNRESOLVED } = require('#model-apps/scripts/host/standalone-page-lease.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 const { withAppComponents } = require('./helpers/fake-app-components.js');
 

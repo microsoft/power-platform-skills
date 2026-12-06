@@ -12,11 +12,11 @@
 // `read` is what the read itself makes (engine/read/model-app.js, readModelApp): `{ ok, spec, pages, entities, webResources, ... }`.
 // download-model-app.js's runDownload returns the same object (less its warnings), so a test may hand one of its results here.
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
-const appRead = require('../../../engine/operations/app-read.js');
-const { CODES } = require('../../../engine/index.js');
-const { openStagingPublish } = require('../../../engine/read/staging-publish.js');
-const { capturePriorSpec } = require('../../../engine/read/prior-snapshot.js');
-const { takeUrl, contractParse } = require('../../../engine/ports/url.js');
+const appRead = require('#model-apps/engine/operations/app-read.js');
+const { CODES } = require('#model-apps/engine/index.js');
+const { openStagingPublish } = require('#model-apps/engine/read/staging-publish.js');
+const { capturePriorSpec } = require('#model-apps/engine/read/prior-snapshot.js');
+const { takeUrl, contractParse } = require('#model-apps/engine/ports/url.js');
 
 // A read session that answers the navigation language (1033) and hands back `read` as what the read made.
 function sessionReturning(read) {

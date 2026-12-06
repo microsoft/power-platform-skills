@@ -2,6 +2,7 @@
 // Pins the output of the host and developer tools (interaction mode, version notice, fixture capture, modelapps.js, the test runner's
 // usage error) and the contract cases of the App Spec tools that engine-facade-goldens.test.js leaves out. Regenerate (only for an
 // intended change) with UPDATE_GOLDENS=1. Also holds the guard that every entry script has a golden.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { cliGoldenSuite } = require('./helpers/cli-goldens-suite.js');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,7 +16,7 @@ cliGoldenSuite('host-tools', require('./helpers/cli-cases-host-tools.js').all())
 const UNRECORDED = new Set(['regenerate-verified-icons.js', 'launch-playwright-mcp.js']);
 
 test('every entry script has a golden of its own output, and every golden names a script', () => {
-  const scriptsDir = path.join(__dirname, '..');
+  const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
   const scripts = fs.readdirSync(scriptsDir).filter((f) => f.endsWith('.js')).sort();
   const goldens = new Set(fs.readdirSync(GOLDEN_DIR).filter((f) => /^cli-.*\.json$/.test(f)));
   const missing = scripts.filter((s) => !UNRECORDED.has(s) && !goldens.has(`cli-${s.replace(/\.js$/, '')}.json`));

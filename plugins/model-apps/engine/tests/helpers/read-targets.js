@@ -19,13 +19,14 @@
 // It is a lexical reading (js-scan.js), so it over-approximates: a literal shaped like a path that is not a request (a JSON pointer,
 // a write's action) is found too, and the test names each such one as NOT a read.
 
+const { PLUGIN_ROOT } = require('../../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { scanJs, closing } = require('./js-scan.js');
 const { reachedRanges } = require('./read-reach.js');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..');
-const ENGINE = path.join(PLUGIN, 'engine');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const ENGINE = path.join(PLUGIN_ROOT, 'engine');
 const SDK_CORE = path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const ENGINE_ENTRIES = Object.freeze(['operations/app-read.js', 'gates/session-root.js', 'gates/theme-read.js']);
 // A literal is a candidate request path when its leading text is a resource path: an optional '/', a name, then '(' '/' '?' or

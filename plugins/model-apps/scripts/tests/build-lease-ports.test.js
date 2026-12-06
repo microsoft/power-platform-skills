@@ -6,15 +6,15 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const leasePorts = require('../../engine/build/apply-lease-ports.js');
+const leasePorts = require('#model-apps/engine/build/apply-lease-ports.js');
 const { createPlainFacet, createLeasePublication } = leasePorts;
 const { witness, failure, reachable } = require('./helpers/build-root-witness.js');
-const { DISPATCH_CODES: C } = require('../../engine/gates/build-dispatch.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createWriteRoot } = require('../../engine/gates/write-root.js');
+const { DISPATCH_CODES: C } = require('#model-apps/engine/gates/build-dispatch.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

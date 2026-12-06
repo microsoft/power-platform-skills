@@ -11,6 +11,7 @@
 // `new Date(<number>)`, made from the time the host's clock answered, reads no clock and is not listed.
 //
 // MANAGED_FRAGMENTS_HAND_INS_RECORD=1 rewrites the fixture; only ever from the code the table is meant to hold.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,7 +21,7 @@ const crypto = require('node:crypto');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'managed-fragments-hand-ins.json');
 const RECORD = process.env.MANAGED_FRAGMENTS_HAND_INS_RECORD === '1';
-const LIB = path.join(__dirname, '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const BINDING = path.join(LIB, '..', 'host', 'managed-fragments.js');
 const FIXED = Date.parse('2026-11-03T17:14:12.667Z');
 const ITEMS = [{ family: 'form', key: 'k', reason: 'r', needs: [{ webResource: 'x_/a.js' }], paste: { forms: [{ name: 'F' }] } }];

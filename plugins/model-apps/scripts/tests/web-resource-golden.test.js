@@ -10,6 +10,7 @@
 // The vectors added later (a read that fails after its path was confined, a display-name-only change) were recorded the same way:
 // --write run on a checkout of the released modules with only the new vectors copied in, never on the changed modules.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -20,7 +21,7 @@ const { createWebResourceVectors, FILES, readFailure } = require('./helpers/web-
 const { readGoldenText } = require('./helpers/golden-text.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'web-resource-golden.json');
-const LIB = path.join(__dirname, '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 
 // An app folder holding the vectors' files, on disk, as the Node binding reads them.
 function nodeAppDir() {
@@ -49,8 +50,8 @@ async function nodeAnswers() {
     return readFileSync.call(this, file, ...rest);
   };
   try {
-    const content = require('../host/web-resource-content.js');
-    const answers = await createWebResourceVectors({ reconcile: require('../../engine/features/web-resources/web-resource-reconcile.js'), content, appDir });
+    const content = require('#model-apps/scripts/host/web-resource-content.js');
+    const answers = await createWebResourceVectors({ reconcile: require('#model-apps/engine/features/web-resources/web-resource-reconcile.js'), content, appDir });
     return asText(answers, appDir);
   } finally {
     fs.readFileSync = readFileSync;
@@ -221,8 +222,8 @@ if (process.argv.includes('--write')) {
   });
 
   test('the engine halves over an in-memory app folder decide, send and note what the released modules did', async () => {
-    const reconcile = require('../../engine/features/web-resources/web-resource-reconcile.js');
-    const { createWebResourceContent } = require('../../engine/features/web-resources/web-resource-content.js');
+    const reconcile = require('#model-apps/engine/features/web-resources/web-resource-reconcile.js');
+    const { createWebResourceContent } = require('#model-apps/engine/features/web-resources/web-resource-content.js');
     const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
     const { memoryAppHost } = require('./helpers/web-resource-memory-host.js');
     const host = memoryAppHost(createMemoryStatePorts, FILES, readFailure);
@@ -254,7 +255,7 @@ if (process.argv.includes('--write')) {
   });
 
   test('the content comparison refuses a files port without the two reads it makes, before it reads anything', () => {
-    const { createWebResourceContent } = require('../../engine/features/web-resources/web-resource-content.js');
+    const { createWebResourceContent } = require('#model-apps/engine/features/web-resources/web-resource-content.js');
     for (const ports of [undefined, {}, { files: null }, { files: { readText() {} } }, { files: { appSource() {} } }]) {
       assert.throws(() => createWebResourceContent(ports), { code: 'PORT_MISSING' });
     }
@@ -262,7 +263,7 @@ if (process.argv.includes('--write')) {
 
   test('a content is hashed as the SHA-256 of its padded base64 text, as Buffer#toString(\'base64\') wrote it, for every length 0–64', async () => {
     const crypto = require('node:crypto');
-    const reconcile = require('../../engine/features/web-resources/web-resource-reconcile.js');
+    const reconcile = require('#model-apps/engine/features/web-resources/web-resource-reconcile.js');
     const reads = reconcile.webResourceReads({ get: async () => ({ status: 200, body: { value: [] } }) });
     for (let length = 0; length <= 64; length += 1) {
       const bytes = Buffer.alloc(length);

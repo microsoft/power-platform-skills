@@ -23,11 +23,12 @@
 // call in an AsyncLocalStorage context, which follows every await beneath it, so a token read or a backoff before the request is
 // sent cannot let it be recorded again.
 // GUIDs are replaced by `<guid-N>` in order of first appearance, because the fakes mint row ids at random (randomUUID).
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const path = require('node:path');
 
-const LIB = path.resolve(__dirname, '..', '..', 'lib');
+const LIB = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
 const log = [];
 // What the call being recorded is: { client: true } beneath a client request; { http: entry index, lowered } beneath an http call.
 const layer = new AsyncLocalStorage();

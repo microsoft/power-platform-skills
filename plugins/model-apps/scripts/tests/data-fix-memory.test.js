@@ -17,6 +17,7 @@
 //   MODEL_APPS_DATA_FIX_MEMORY_FULL=1 — the entry finishes a plan and an apply one rung above the runner's smallest passing heap, and,
 //   at the runner's exact smallest heap for an approve (2 MB rungs), the entry sends every batch AND records its result: an apply that
 //   runs out of heap after its writes leaves an outcome nobody can know (DATA_FIX_OUTCOME_UNKNOWN on every later verb).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { describe, test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -28,7 +29,7 @@ const { removeTreeSync } = require('./helpers/remove-tree.js');
 const { createDataFixOrg, ORIGIN } = require('./helpers/data-fix-org.js');
 const { smallestPassing } = require('./helpers/heap-ladder.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const ENTRY = path.join(PLUGIN, 'scripts', 'data-fix.js');
 const CHILD = path.join(__dirname, 'helpers', 'data-fix-memory-child.js');
 const ORG_PRELOAD = path.join(__dirname, 'helpers', 'data-fix-org-preload.js');

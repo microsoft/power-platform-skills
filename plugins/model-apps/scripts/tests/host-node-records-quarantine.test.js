@@ -23,11 +23,11 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf, normalContent } = require('./helpers/records-trace.js');
 const harness = require('./helpers/records-harness.js');
 const { quarantineName, archiveName, markerText, STATE_FILE } = require('./helpers/records-quarantine-patterns.js');
-const { writeFileAtomic, readSnapshot } = require('../host/apply-snapshot-store.js');
-const { makeEnvelope, serializeEnvelope } = require('../host/apply-snapshot.js');
-const { discoverConfigurationCreateState } = require('../host/configuration-create-state.js');
-const { createNodeRecords } = require('../host/node/records.js');
-const { createNodeClock } = require('../host/node/clock.js');
+const { writeFileAtomic, readSnapshot } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { makeEnvelope, serializeEnvelope } = require('#model-apps/scripts/host/apply-snapshot.js');
+const { discoverConfigurationCreateState } = require('#model-apps/scripts/host/configuration-create-state.js');
+const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
 
 const BASE = makeTempDir('node-records-quarantine-');
 const folder = harness.folders(BASE);
@@ -282,7 +282,7 @@ test('MIXED a quarantine made in one process is read back after a restart by the
 
 // Last in this file: noting a token changes what this process masks from then on.
 test('BYTES the archive keeps the original\'s bytes verbatim, a token this process obtained included; an exclusive create of another record that masking would change is refused', async () => {
-  const { noteToken } = require('../host/output-redaction.js');
+  const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
   const token = `eyJ${'q'.repeat(40)}.eyJ${'r'.repeat(40)}.${'s'.repeat(43)}`;
   noteToken(token);
   const holding = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(token, 'utf8'), Buffer.from([0x80])]);

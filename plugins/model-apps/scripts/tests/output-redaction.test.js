@@ -4,15 +4,16 @@
 // The matcher reads a text as it SPELLS a token (a character itself or a JSON escape of it, with folds between the characters), so these tests hold it against the spellings a service's diagnostic can take, against a plain
 // reference that shares none of its code, and against the cost of a large text. The registry, the guard on a stream and the guard on the SDK's workspace storage are held here too; what reaches a process's descriptors and files
 // is read from a real process in tests/output-token-boundary.test.js, which is where a guard that is a replaced `process.stdout.write` can be measured.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../host/output-redaction.js');
-const { scrub } = require('../host/sdk-http-client.js');
-const bundle = require('../host/sdk-bundle.js');
+const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('#model-apps/scripts/host/output-redaction.js');
+const { scrub } = require('#model-apps/scripts/host/sdk-http-client.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
 const { PARTS, TOKEN, SECRETS } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -489,7 +490,7 @@ test('needlesOf is the one list of what is taken out of a token: the token and e
 
 // ── The registry, in a process of its own: it is process-wide, and noting a token guards the streams ───────────────────────────────────────────────────────────
 
-const SCRIPTS = path.resolve(__dirname, '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 function inChild(source, env = {}) {
   const run = spawnSync(process.execPath, ['-e', source], { cwd: SCRIPTS, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env } });
   assert.equal(run.status, 0, run.stderr);
@@ -559,7 +560,7 @@ test('a token read from the Azure CLI — synchronously or not — and a token a
 // ── The error that ends the process ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('the handler for an error that ends the process is added only when nothing else handles one, and leaves the decision to a handler that is added after it', () => {
-  const { guardFatalErrors } = require('../host/output-redaction.js');
+  const { guardFatalErrors } = require('#model-apps/scripts/host/output-redaction.js');
   const other = () => {};
   process.on('uncaughtException', other);
   try {
@@ -695,7 +696,7 @@ test('a guarded workspace storage whose methods keep private state still works �
 });
 
 test('REAL BUNDLE: the SDK made by the factory works over a storage whose methods keep private state — as it does made by the bundle — and writes its manifest through it', async () => {
-  const { createMakerSdk } = require('../host/maker-sdk.js');
+  const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
   // Every verb a real HttpClient has: the SDK refuses, when it is made, a client without get, post, patch and delete.
   const none = async () => { throw new Error('no service call is expected'); };
   const httpClient = { get: none, post: none, patch: none, delete: none };

@@ -26,11 +26,12 @@
 //
 //   node scripts/tests/helpers/operations-catalog.js --write
 //   node scripts/tests/helpers/operations-catalog.js --check
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeGenerated } = require('./write-generated.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const PROFILES = ['local', 'hosting'];
 const rel = (root, ...parts) => path.join(root, 'engine', ...parts);
 const HEADER = (what) => [

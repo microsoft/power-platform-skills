@@ -20,12 +20,13 @@
 // A bracketed version heading (`## [2.20.0]`) is a reference only if a definition exists: Keep a Changelog
 // brackets version headings whether or not it links them (https://keepachangelog.com/en/1.1.0/).
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CHANGELOG = path.join(__dirname, '..', '..', 'CHANGELOG.md');
+const CHANGELOG = path.join(PLUGIN_ROOT, 'CHANGELOG.md');
 const MAX_ENTRY_WORDS = 300;
 const MAX_BULLET_WORDS = 45;
 

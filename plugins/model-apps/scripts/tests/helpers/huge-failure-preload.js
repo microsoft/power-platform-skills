@@ -6,6 +6,7 @@
 //   HUGE_FAILURE=throw  parseArgs throws an error with that message, which a script whose main rejects prints from its last-resort handler.
 // Everything else is the real module, and the code that prints the text and ends the process is the script's own. A test requires this file for
 // hugeFailureText (HUGE_FAILURE is not set in the test's own process, so nothing is replaced there).
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 
 // The text, recognisable at both ends so that a test can tell a whole one from one cut short.
@@ -16,7 +17,7 @@ function hugeFailureText(kind, size) {
 module.exports = { hugeFailureText };
 
 if (process.env.HUGE_FAILURE) {
-  const target = require.resolve(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
+  const target = require.resolve(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   const real = require(target);
   const kind = process.env.HUGE_FAILURE;
   const text = hugeFailureText(kind, Number(process.env.HUGE_FAILURE_SIZE || 0));

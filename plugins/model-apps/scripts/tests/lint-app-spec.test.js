@@ -4,6 +4,7 @@
 // (migrate -> validate -> lint) — linting the file as written instead of the migrated shape is
 // exactly the mistake the `node -e` workaround invited.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -11,9 +12,9 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 
-const { lintSpec } = require('../lint-app-spec.js');
+const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
 
-const CLI = path.join(__dirname, '..', 'lint-app-spec.js');
+const CLI = path.join(PLUGIN_ROOT, 'scripts', 'lint-app-spec.js');
 
 const good = () => ({
   solution: { uniqueName: 'c', publisherPrefix: 'c' },
@@ -526,7 +527,7 @@ test('dashboards[].dashboardId must be a distinct GUID; a braced one is accepted
 // exactly as the same request is run unmarked, and the second input is neither read nor emptied. (The branch before this had the host
 // empty a marked request's input: there the first was emptied and the second turned the call into a synchronous throw.)
 test('the command line lets go of its parsed spec after the call; the host never empties a caller\'s object', async () => {
-  const host = require('../host/engine-node-core.js');
+  const host = require('#model-apps/scripts/host/engine-node-core.js');
   const mark = typeof host.handOver === 'function' ? host.handOver : (request) => request;
   const engine = host.createNodeEngine({ env: {} });
   const request = (extra) => ({ op: 'spec.lint', input: { spec: good(), profile: 'structural', ...extra } });

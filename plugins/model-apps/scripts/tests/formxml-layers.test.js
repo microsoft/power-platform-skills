@@ -5,7 +5,7 @@
 // it is yes — is tested through the reader itself in verify-model-app.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { sameFormXmlAcrossLayers, needsBaseLanguage, comparableSavedFormXml } = require('../../engine/managed/formxml-layers.js');
+const { sameFormXmlAcrossLayers, needsBaseLanguage, comparableSavedFormXml } = require('#model-apps/engine/managed/formxml-layers.js');
 const reads = require('./helpers/dashboard-two-language-reads.js');
 
 // A dashboard's FormXML in the shape the platform answers it: a tab and a section with a caption each, and cells whose captions are

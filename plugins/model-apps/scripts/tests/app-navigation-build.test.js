@@ -27,9 +27,9 @@ const fs = require('node:fs');
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, existingAppSitemapIsWritten, pagesFirstRule, planFor, PHASES, BuildHalt } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, existingAppSitemapIsWritten, pagesFirstRule, planFor, PHASES, BuildHalt } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { STAGES } = require('../../engine/support/stages.js');
+const { STAGES } = require('#model-apps/engine/support/stages.js');
 const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { SHAPES, specFor } = require('./helpers/navigation-shapes.js');
@@ -837,7 +837,7 @@ test('an existing app with an appShell that has no areas is refused by the navig
 // app.theme (Preview) on the two app-step shapes only this harness builds. engine/features/app/app-theme.js applyDeclaredAppTheme is
 // replaced by a recorder that queues the app's publication as the real one does, and verifyAppTheme (the build's read-back
 // after the paying publication) by one that records the call and answers live; app-theme-wiring.test.js has the rest.
-const appTheme = require('../../engine/features/app/app-theme.js');
+const appTheme = require('#model-apps/engine/features/app/app-theme.js');
 function recordTheme(t, calls) {
   t.mock.method(appTheme, 'applyDeclaredAppTheme', async (spec, ctx) => {
     calls.push(['theme', ctx.appId]);

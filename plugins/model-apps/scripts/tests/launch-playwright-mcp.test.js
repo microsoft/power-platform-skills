@@ -1,4 +1,5 @@
 // @test area=support layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,11 +9,11 @@ const { EventEmitter } = require('node:events');
 const {
   buildMcpArgs,
   launch,
-} = require('../launch-playwright-mcp');
-const { invocation } = require('../host/process-runner');
+} = require('#model-apps/scripts/launch-playwright-mcp.js');
+const { invocation } = require('#model-apps/scripts/host/process-runner.js');
 
 test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
-  const expectedConfigPath = path.join(__dirname, '..', 'playwright-mcp-fullscreen.config.json');
+  const expectedConfigPath = path.join(PLUGIN_ROOT, 'scripts', 'playwright-mcp-fullscreen.config.json');
   const args = buildMcpArgs('chrome');
   const configIndex = args.indexOf('--config');
 
@@ -33,7 +34,7 @@ test('a Windows config path containing spaces reaches the npx shim as one quoted
   assert.ok(inv.args[4].endsWith(`--config "${configPath}""`), inv.args[4]);
 });
 test('fullscreen config maximizes the browser and uses the real viewport size', () => {
-  const configPath = path.join(__dirname, '..', 'playwright-mcp-fullscreen.config.json');
+  const configPath = path.join(PLUGIN_ROOT, 'scripts', 'playwright-mcp-fullscreen.config.json');
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 
   assert.deepEqual(config.browser.launchOptions.args, ['--start-maximized', '--start-fullscreen']);

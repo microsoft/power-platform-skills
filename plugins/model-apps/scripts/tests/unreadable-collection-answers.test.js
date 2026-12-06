@@ -10,15 +10,16 @@
 // `list-languages.js` (the SDK's own strict reader) — and are pinned here so that neither can open it.
 //
 // All of it runs the REAL client, the REAL bundle and the REAL script over the fake Dataverse of helpers/fake-apps-org.js.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
-const { readTables } = require('../list-tables.js');
-const { listApps } = require('../apps.js');
-const { readLanguages } = require('../list-languages.js');
+const { readTables } = require('#model-apps/scripts/list-tables.js');
+const { listApps } = require('#model-apps/scripts/apps.js');
+const { readLanguages } = require('#model-apps/scripts/list-languages.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TABLE_READ = /^\/EntityDefinitions\?/;
@@ -103,7 +104,7 @@ test('REAL BUNDLE: only a 2xx answer is held to the shape — a refusal, a redir
 // --- end to end: the real script in a real process -------------------------------------------------------------------------------
 
 const PRELOAD = path.resolve(__dirname, 'helpers', 'fake-raw-answer-preload.js');
-const SCRIPT = path.resolve(__dirname, '..', 'list-tables.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-tables.js');
 const runScript = (argv, rawAnswer) => spawnSync(process.execPath, ['--require', PRELOAD, SCRIPT, ...argv], {
   env: { ...process.env, FAKE_RAW_ANSWER: JSON.stringify({ read: '^/EntityDefinitions\\?', tables: TABLES, ...rawAnswer }) },
   encoding: 'utf8',

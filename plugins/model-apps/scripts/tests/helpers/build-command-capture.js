@@ -1,5 +1,6 @@
 'use strict';
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,10 +8,10 @@ const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
-const http = require('../../host/sdk-http-client.js');
+const http = require('#model-apps/scripts/host/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
 
-const scripts = path.join(__dirname, '..', '..');
+const scripts = path.join(PLUGIN_ROOT, 'scripts');
 const wirePath = (req) => decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');
 const json = (body, statusCode = 200) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 

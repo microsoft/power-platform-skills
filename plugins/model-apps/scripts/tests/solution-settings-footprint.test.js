@@ -9,6 +9,7 @@
 // was sent, so a rerun sent a second import. A budget relative to the reference holds on every Node version without pinning one
 // version's absolute numbers; it fails when a change makes the engine load what a run that reads no app spec does not need.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,7 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const PRELOAD = path.join(__dirname, 'helpers', 'fake-power-platform-preload.js');
 const MiB = 1024 * 1024;
 

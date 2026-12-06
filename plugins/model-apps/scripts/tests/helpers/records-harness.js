@@ -9,8 +9,8 @@ const { spawn } = require('node:child_process');
 const { treeOf, traceSteps } = require('./records-trace.js');
 const patterns = require('./records-patterns.js');
 const { takeReasons, assertReasons } = require('./records-reasons.js');
-const { createNodeRecords } = require('../../host/node/records.js');
-const { createNodeClock } = require('../../host/node/clock.js');
+const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
 
 const CHILD = path.join(__dirname, 'records-child.js');
 

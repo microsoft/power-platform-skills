@@ -5,7 +5,7 @@
 // these pin the helper's contract with the SDK reader stubbed, including every way the proof can fail.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readSolutionMembers, createSolutionMembership, ensureSolutionComponent } = require('../../engine/managed/membership.js');
+const { readSolutionMembers, createSolutionMembership, ensureSolutionComponent } = require('#model-apps/engine/managed/membership.js');
 
 const SOL = '11111111-2222-4333-8444-555555555555';
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';

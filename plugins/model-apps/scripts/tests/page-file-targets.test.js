@@ -2,6 +2,7 @@
 // #588 item 4: page filenames come from a plan an AI planner wrote, and parallel workers write to them
 // unattended. One rule (host/page-file-targets.js) decides which names are safe, and /genpage runs it
 // through check-page-files.js before it dispatches any worker.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,10 +10,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('../host/page-file-targets.js');
-const { checkPageFiles } = require('../check-page-files.js');
+const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('#model-apps/scripts/host/page-file-targets.js');
+const { checkPageFiles } = require('#model-apps/scripts/check-page-files.js');
 
-const SCRIPT = path.join(__dirname, '..', 'check-page-files.js');
+const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'check-page-files.js');
 const codes = (files, opts) => pageFileProblems(files, opts).map((p) => `${p.code}:${p.file}`);
 
 test('unsafe page file names are refused, one problem code per shape', () => {

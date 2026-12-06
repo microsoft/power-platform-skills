@@ -26,6 +26,7 @@
 // Lines are matched, not parsed (the two files keep one require per statement); a comment line is skipped. Engine modules are listed too:
 // the backend's engine requires are taken by the engine file at ITS load after the move, which is the binding's load, as before.
 
+const { REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
@@ -36,7 +37,7 @@ const BASE = '1988ceab6';
 // matches a row of the fixture against the tree of today matches by these labels, never by where the files live now.
 const FILES = ['scripts/lib/genpage-sdk.js', 'scripts/lib/app-component-scope.js'];
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'genpage-backend-captures.json');
-const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
+const REPO = path.resolve(REPO_ROOT);
 const PROBE = path.join(__dirname, 'probe-genpage-backend-hand-ins.js');
 
 // The ambient globals and Node members the two files name, by the form each is named in:

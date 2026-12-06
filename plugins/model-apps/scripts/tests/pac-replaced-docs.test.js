@@ -7,15 +7,16 @@
 //      skills, agents, references, docs and README as written, and in AGENTS.md, the contributor guide, which may also describe what a script replaced or what stands behind it, as a sentence;
 //   2. every command a document gives for one of the eight scripts uses that script's own subcommand and flags (and the table of them is itself checked against the script);
 //   3. each flow's document names the script that does its work, and says what a failed read means.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFolderFiles } = require('../host/genpage-sdk.js');
-const { pageHash } = require('../host/genpage-base.js');
+const { pageFolderFiles } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { pageHash } = require('#model-apps/scripts/host/genpage-base.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
-const SCRIPTS_DIR = path.join(PLUGIN, 'scripts');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const SCRIPTS_DIR = path.join(PLUGIN_ROOT, 'scripts');
 
 // What a document may tell an agent about, as text. AGENTS.md and CHANGELOG.md are for contributors: they say what the scripts replaced, by name, on purpose.
 function markdownIn(dir, out = []) {
@@ -536,7 +537,7 @@ test('the table of flags is the scripts\' own: every flag in it is one the scrip
 
 // genpage.js exports its verbs, so its row of the table is held to them exactly: the same commands, and for each the same flags — one the script gained is one the documents may use.
 test('the table of genpage.js commands is the script\'s own VERBS, command for command and flag for flag', () => {
-  const { VERBS } = require('../genpage.js');
+  const { VERBS } = require('#model-apps/scripts/genpage.js');
   const table = CONTRACT['genpage.js'].commands;
   assert.deepEqual(Object.keys(table).sort(), Object.keys(VERBS).sort());
   for (const [verb, flags] of Object.entries(table)) assert.deepEqual([...flags].sort(), [...VERBS[verb].known].sort(), `genpage.js ${verb}`);

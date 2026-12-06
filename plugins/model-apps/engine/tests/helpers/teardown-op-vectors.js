@@ -14,9 +14,9 @@
 //     the fresh workspace's state (`{ evidence: true }`, `{ tombstoneRefused: true }`, `{ othersRunning: true }`), and `how.applyReads` answers the
 //     caller's `apply` read by read (the last one repeated; each read noted in the journal), as a caller that withdraws it mid-run would.
 
-const { createEngine } = require('../../index.js');
-const { createTeardownApply } = require('../../teardown/apply.js');
-const { createTeardownRun } = require('../../teardown/run.js');
+const { createEngine } = require('#model-apps/engine/index.js');
+const { createTeardownApply } = require('#model-apps/engine/teardown/apply.js');
+const { createTeardownRun } = require('#model-apps/engine/teardown/run.js');
 
 const PLUGIN_VERSION = '1.0.0';
 const WORKSPACE = 'C:/work/support-desk/.maker-workspace';

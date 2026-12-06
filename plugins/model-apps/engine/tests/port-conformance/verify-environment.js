@@ -14,7 +14,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('../../contract/app-verify-ports.js');
+const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('#model-apps/engine/contract/app-verify-ports.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const KEY = { environment: ORIGIN, appUniqueName: 'contoso_app' };

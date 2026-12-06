@@ -5,16 +5,17 @@
 // requirement and echoes no value or connection id; a refused or unknown plan is never followed by an import or a
 // promote; a write attempt during planning is refused before it is sent and fails the result; and over the REAL bundle an
 // unreadable package is refused before either environment is read.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const pp = require('../../engine/read/promotion-plan.js');
-const { planFromFlags } = require('../plan-app-promotion.js');
-const { NODE_CODEC } = require('../host/node/promotion-codec.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const pp = require('#model-apps/engine/read/promotion-plan.js');
+const { planFromFlags } = require('#model-apps/scripts/plan-app-promotion.js');
+const { NODE_CODEC } = require('#model-apps/scripts/host/node/promotion-codec.js');
 
 const SOURCE = 'https://contoso-dev.crm.dynamics.com';
 const TARGET = 'https://contoso-test.crm.dynamics.com';
@@ -175,7 +176,7 @@ test('a missing package, settings or requirements file is refused before any thr
 });
 
 test('the CLI has no apply: an extra argument or an unknown flag is refused', () => {
-  const script = path.join(__dirname, '..', 'plan-app-promotion.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'plan-app-promotion.js');
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const base = ['--source-env', SOURCE, '--target-env', TARGET, '--package', 'x.zip', '--app', 'a'];
@@ -186,7 +187,7 @@ test('the CLI has no apply: an extra argument or an unknown flag is refused', ()
 });
 
 test('CLI: a malformed environment URL and an unreadable package are refused in the plugin\'s own words', () => {
-  const script = path.join(__dirname, '..', 'plan-app-promotion.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'plan-app-promotion.js');
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const bad = spawnSync(process.execPath, [script, '--source-env', 'https://contoso.crm.dynamics.com/x', '--target-env', TARGET, '--package', 'x.zip', '--app', 'a'], { env, encoding: 'utf8' });

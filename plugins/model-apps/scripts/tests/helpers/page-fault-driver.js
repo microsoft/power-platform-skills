@@ -12,16 +12,17 @@
 // is the request carried out and its answer replaced by the transport failure the plugin's client reports; a refusal answers the status
 // instead of carrying it out. Ids the fake or the script mint at random (a new page's id, a batch boundary) are renamed in order of first
 // appearance, and the run's own folder is written <RUN>, so the output is the same on every run and every machine.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser } = require('./run-folder.js');
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const root = process.cwd();
-const SCRIPT = path.resolve(__dirname, '..', '..', spec.script);
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', spec.script);
 
 const makeWorld = (world) => fakeWorld(world);
 

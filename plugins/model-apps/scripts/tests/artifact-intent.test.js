@@ -1,4 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -17,7 +18,7 @@ const {
   findFieldCellPointer,
   findSectionLocation,
   findSectionById,
-} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'forms', 'artifact-intent.js'));
+} = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'forms', 'artifact-intent.js'));
 
 // ---------------------------------------------------------------------------
 // Test fixtures

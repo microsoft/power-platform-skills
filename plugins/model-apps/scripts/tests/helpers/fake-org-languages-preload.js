@@ -11,9 +11,10 @@
 //   GET organizations?$select=languagecode   -> { value: [ { languagecode: <LCID> } ] }
 //   GET RetrieveProvisionedLanguages()       -> { RetrieveProvisionedLanguages: [<LCID>, ...] }
 //   GET RetrieveAvailableLanguages()         -> { LocaleIds: [<LCID>, ...] }
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const org = JSON.parse(process.env.FAKE_ORG_LANGUAGES || '{}');
 
 const answer = (status, body) => ({ status, headers: { 'content-type': 'application/json' }, body });

@@ -5,13 +5,14 @@
 // a restatement of it: it is transpiled with the TypeScript the plugin vendors (the compile the
 // SDK applies to a page — a transpile, so this is not a type check) and evaluated against a stand-in React that only
 // builds element objects. Nothing here renders through real React; the element trees are inspected as data.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 
-const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
+const RULES = fs.readFileSync(path.join(PLUGIN_ROOT, 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
 
 // The section from its heading to the next heading of the same level.
 function section(text, heading) {
@@ -296,7 +297,7 @@ test('the default export only forwards its props, unchanged, to PageBody inside 
 
 // ---------- the rule text and the templates a builder copies ----------
 
-const BUILDER = fs.readFileSync(path.join(__dirname, '..', '..', 'agents', 'genpage-page-builder.md'), 'utf8').replace(/\r\n/g, '\n');
+const BUILDER = fs.readFileSync(path.join(PLUGIN_ROOT, 'agents', 'genpage-page-builder.md'), 'utf8').replace(/\r\n/g, '\n');
 const squashed = (text) => text.replace(/\s+/g, ' ');
 const CRITICAL_RULES = RULES.slice(RULES.indexOf('\n## Critical Rules\n'), RULES.indexOf('\n## Supported Libraries\n'));
 // The numbered Critical Rule `n`, from its number to the next one.

@@ -5,11 +5,12 @@
 // spent quarantine acknowledgments, the settled ledgers) — so a test that needs a stand-in for a dependency the writer binds at load, or a
 // writer of its own, evicts every part. The cache is put back as it was afterwards: the rest of the test process keeps the writer every
 // other test loaded, and the stand-ins stay bound only in the copy this returns.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 
-const LIB = path.join(__dirname, '..', '..', 'lib');
+const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const FACADE = path.join(LIB, '..', 'host', 'sdk-build.js');
 const WRITER_DIR = path.join(LIB, '..', 'host', 'build-writer');
 // Where the writer's parts live: the host folder they were cut into (moved there from scripts/lib) and the engine folder they move to. Both are read, so a part is

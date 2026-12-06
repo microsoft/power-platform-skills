@@ -8,6 +8,7 @@
 // A temp folder of this file's own, before anything reads os.tmpdir(): the script's first throwaway workspace sweeps the temp folder for the
 // workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
 // stderr non-empty.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,9 +16,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
-const { readTables, searchTerms } = require('../list-tables.js');
+const { readTables, searchTerms } = require('#model-apps/scripts/list-tables.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const READ = 'GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';
@@ -161,7 +162,7 @@ test('REAL BUNDLE: --type custom lists the tables the platform flags IsCustomEnt
 
 // If a re-vendored SDK changed what customOnly keeps — or dropped the option — the script would print another list than the SDK's own. This pins them equal.
 test('REAL BUNDLE: --type custom is exactly what sdk.findTables(term, { customOnly: true }) answers, for the whole list and for each term', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
   const org = createFakeAppsOrg({ tables: FIXTURE });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tables-type-'));
   try {
@@ -230,7 +231,7 @@ test('REAL BUNDLE: the script leaves no throwaway directory behind, on a read or
 // --- end to end: the real script in a real process ---------------------------------------------------------------------
 
 const PRELOAD = path.resolve(__dirname, 'helpers', 'fake-apps-org-preload.js');
-const SCRIPT = path.resolve(__dirname, '..', 'list-tables.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-tables.js');
 const runScript = (argv, orgOptions = {}, env = process.env) => spawnSync(process.execPath, ['--require', PRELOAD, SCRIPT, ...argv], {
   env: { ...env, FAKE_APPS_ORG: JSON.stringify(orgOptions) },
   encoding: 'utf8',
@@ -290,7 +291,7 @@ test('END TO END, a platform that refuses the read: one { ok: false } line with 
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an { ok: false } line — no table list, and no empty one in its place', () => {
-  const { resolveExecutable } = require('../host/process-runner.js');
+  const { resolveExecutable } = require('#model-apps/scripts/host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

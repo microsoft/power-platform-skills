@@ -1,4 +1,5 @@
 // @test area=support layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -6,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const HOOK = path.join(__dirname, '..', '..', 'hooks', 'validate-write-safety.js');
+const HOOK = path.join(PLUGIN_ROOT, 'hooks', 'validate-write-safety.js');
 
 function runHook(payload, env) {
   const res = spawnSync(process.execPath, [HOOK], {

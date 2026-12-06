@@ -1,11 +1,12 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { provisionEntities } = require(path.join(__dirname, '..', 'provision-entities.js'));
+const { provisionEntities } = require(path.join(PLUGIN_ROOT, 'scripts', 'provision-entities.js'));
 const { loadCli } = require('./helpers/cli-harness.js');
 const { validateFlagsFromParsed, realAuth } = require('./helpers/fake-auth.js');
 
@@ -290,7 +291,7 @@ test('provision-entities refuses, before any write, when the base language canno
 // leaks both throwaway workspaces. The stub throws where the real printer exits, and only after both
 // directories are gone. validateFlagsFromParsed cannot see an unknown flag (parseArgs drops it), so
 // the real checker runs first; the rebuilt-argv check still guards the success-path `known` list.
-const PROVISION_SCRIPT = path.join(__dirname, '..', 'provision-entities.js');
+const PROVISION_SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'provision-entities.js');
 const PROVISION_ENV = 'https://contoso.crm.dynamics.com';
 
 function cliProvisionInput() {
@@ -336,7 +337,7 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
     // printed — is as it was. Their removal (sdkWorkspace) is the real one, removing through the stand-in above.
     './host/temp-workspace.js': {
       makeTempWorkspace: (prefix) => requires['node:fs'].mkdtempSync(path.join(os.tmpdir(), prefix)),
-      sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
+      sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
     },
     './host/sdk-http-client.js': {
       createAzHttpClient: (env) => {

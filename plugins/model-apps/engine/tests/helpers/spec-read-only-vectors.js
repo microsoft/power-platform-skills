@@ -25,17 +25,17 @@
 //     mutable copy is as it was; `handed`: for each port call of the engine and frozen runs, [port, the spec was deeply frozen, no earlier write shows in it];
 //     `answerFrozen`: some object in an answer (direct or the engine's result) is frozen.
 
-const { createEngine, CAPABILITIES, CODES } = require('../../index.js');
-const { readServices } = require('../../services.js');
-const { copyWithoutSnapshot } = require('../../snapshot.js');
-const { LocalInputs } = require('../../support/local-inputs.js');
+const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
+const { readServices } = require('#model-apps/engine/services.js');
+const { copyWithoutSnapshot } = require('#model-apps/engine/snapshot.js');
+const { LocalInputs } = require('#model-apps/engine/support/local-inputs.js');
 const OPS = {
-  'spec.validate': require('../../operations/spec-validate.js'),
-  'spec.lint': require('../../operations/spec-lint.js'),
-  'spec.render': require('../../operations/spec-render.js'),
-  'app.verify': require('../../operations/app-verify.js'),
-  'app.plan': require('../../operations/app-plan.js'),
-  'app.teardown.plan': require('../../operations/app-teardown-plan.js'),
+  'spec.validate': require('#model-apps/engine/operations/spec-validate.js'),
+  'spec.lint': require('#model-apps/engine/operations/spec-lint.js'),
+  'spec.render': require('#model-apps/engine/operations/spec-render.js'),
+  'app.verify': require('#model-apps/engine/operations/app-verify.js'),
+  'app.plan': require('#model-apps/engine/operations/app-plan.js'),
+  'app.teardown.plan': require('#model-apps/engine/operations/app-teardown-plan.js'),
 };
 // The port methods the command line's host names as its own read-only ones (scripts/host/engine-node-core.js readOnlyPorts).
 const READ_ONLY = ['files.appSourceFileErrors', 'environment.verifyDeployment'];

@@ -13,9 +13,9 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const pp = require('../host/push-preview.js');
-const { readOnlyHttpClient, READ_ONLY_WRITE_REFUSED, findingOf, publicError } = require('../../engine/support/readonly-operations.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const pp = require('#model-apps/scripts/host/push-preview.js');
+const { readOnlyHttpClient, READ_ONLY_WRITE_REFUSED, findingOf, publicError } = require('#model-apps/engine/support/readonly-operations.js');
 const bar = require('./helpers/command-bar-org.js');
 
 const TOKEN = 'x'.repeat(48);
@@ -324,7 +324,7 @@ test('a preview reports the items it did not evaluate, with why, and is never al
 
 test('a schema item whose live state the dry run could not read (or did not read) is not evaluated; only a known schema reuse is left out', async () => {
   // The real dry-run annotation: a schema read that fails leaves the item `unknown`, never create or reuse.
-  const { annotateLivePlan } = require('../host/sdk-build.js');
+  const { annotateLivePlan } = require('#model-apps/scripts/host/sdk-build.js');
   const plan = [{ key: { kind: 'relationship', entity: 'contoso_ticket', name: 'contoso_parent_ticket', relType: 'OneToMany' } }];
   await annotateLivePlan(plan, { spec: {}, provision: { dataverse: { get: async () => { throw Object.assign(new Error('unreadable'), { statusCode: 403 }); } } } });
   assert.equal(plan[0].state, 'unknown');
@@ -418,8 +418,8 @@ test('real transport: a failed fetch and an SDK finding reach the result as code
 // --- the dry run's own preview (host/sdk-build.js previewTargetOf): what the BUILD would push, not the live row as it stands ---
 
 async function dryRunPreview(e, s) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-  const { runSdkBuild } = require('../host/sdk-build.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
   const dir = makeTempDir('push-preview-build-');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(dir, 'sdk')), instanceUrl: e.org.origin, httpClient: e.client, solutionUniqueName: s.solution.uniqueName, languageCode: 1033 });
   await sdk.initWorkspace();

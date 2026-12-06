@@ -12,10 +12,11 @@
 // Only the layers the two scripts reach are replaced, as the generic fake does: `auth.dataverseRequest` runs as it is with a fixed
 // token (its own token read would start the real `az`), and the Node socket hands each request to `auth.makeRequest` at request
 // time, which answers from the rules — so dataverse-auth's own origin check, path check, retries and redaction all stay real.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 
-const auth = require(path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
-const nodeSocket = require(path.resolve(__dirname, '..', '..', 'host', 'node-transport.js'));
+const auth = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
+const nodeSocket = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'node-transport.js'));
 
 const config = JSON.parse(process.env.PAGE_PIN_ORG || '{}');
 const TOKEN = 'page-pin-token';

@@ -1,4 +1,5 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
+const { PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -154,7 +155,7 @@ test('the launcher stops on a bad durations record, naming the file and the entr
   ].join('\n'));
   for (const record of [{ seconds: { 'scripts/tests/run-tests.test.js': -5 } }, { seconds: {} }]) {
     const run = spawnSync(process.execPath, ['-r', preload, path.join(__dirname, '..', 'run-tests.js'), '--shard=5/4'], {
-      cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 60000, env: { ...process.env, BAD_DURATIONS_RECORD: JSON.stringify(record) },
+      cwd: path.join(PLUGIN_ROOT), encoding: 'utf8', timeout: 60000, env: { ...process.env, BAD_DURATIONS_RECORD: JSON.stringify(record) },
     });
     assert.notStrictEqual(run.status, 0, `exit code for ${JSON.stringify(record)}`);
     assert.match(run.stderr, /scripts\/tests\/helpers\/test-durations\.json: ("scripts\/tests\/run-tests\.test\.js": -5|"seconds" names no test file)/);
@@ -438,7 +439,7 @@ test('runPluginSuite records a call to az by name through the process runner (th
   const parent = path.join(root, 'temp');
   fs.mkdirSync(work);
   fs.mkdirSync(parent);
-  const auth = JSON.stringify(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  const auth = JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
   fs.writeFileSync(path.join(work, 'token.test.js'), [
     "const test = require('node:test');",
     "const assert = require('node:assert');",
@@ -564,7 +565,7 @@ test('the stand-in is a /bin/sh script of mode 0755 that execs node with every a
 // every unrelated PR, and (worse) make an unrelated plugin's red build look like a model-apps
 // failure. This is a text assertion rather than a YAML parse because the repo ships no YAML
 // dependency and the properties that matter are all line-level.
-const WORKFLOW = path.resolve(__dirname, '..', '..', '..', '..', '.github', 'workflows', 'model-apps-script-tests.yml');
+const WORKFLOW = path.resolve(MODEL_APPS_REPO_ROOT, '.github', 'workflows', 'model-apps-script-tests.yml');
 // The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
 const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\d+)[ \t]*$/m;
 // The lexer-oracle job's step: the same command, for the files that read the oracle paths (tests/helpers/oracle-tests.js).
@@ -581,7 +582,7 @@ const BUNDLED_SHARED_SOURCES = new Set([
 // only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
 // from the list, never written again here: a second list was how six copies came to be checked but not watched.
 function pcfCopySyncPaths() {
-  const { COPY_SETS, copySetPaths } = require(path.resolve(__dirname, '..', '..', '..', '..', 'scripts', 'validate-plugin-copies.js'));
+  const { COPY_SETS, copySetPaths } = require(path.resolve(MODEL_APPS_REPO_ROOT, 'scripts', 'validate-plugin-copies.js'));
   return new Set(['scripts/validate-plugin-copies.js', ...COPY_SETS.flatMap((set) => copySetPaths(set).copies)]);
 }
 
@@ -617,11 +618,11 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
   // or removed source would otherwise leave an allowed glob that matches nothing.
   for (const source of BUNDLED_SHARED_SOURCES) {
     assert.ok(globs.includes(source), `a change to ${source} must run the drift test`);
-    assert.ok(fs.existsSync(path.resolve(__dirname, '..', '..', '..', '..', source.replace(/\/\*\*$/, ''))), `${source} names no directory`);
+    assert.ok(fs.existsSync(path.resolve(MODEL_APPS_REPO_ROOT, source.replace(/\/\*\*$/, ''))), `${source} names no directory`);
   }
   for (const copyPath of PCF_COPY_SYNC_PATHS) {
     assert.ok(globs.includes(copyPath), `a change to ${copyPath} must run the pcf copy sync test`);
-    assert.ok(fs.existsSync(path.resolve(__dirname, '..', '..', '..', '..', copyPath)), `${copyPath} names no file`);
+    assert.ok(fs.existsSync(path.resolve(MODEL_APPS_REPO_ROOT, copyPath)), `${copyPath} names no file`);
   }
 });
 
@@ -796,7 +797,7 @@ test('the model-apps CI workflow runs every test file exactly once a cell: the s
 // every `resolved` to that internal URL and leak it into this OSS repo on the next commit. The
 // `.npmrc` (`omit-lockfile-registry-resolved=true`) stops npm writing the field; this test is the
 // backstop that catches a lock regenerated without it, or committed from another machine.
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT);
 const VENDOR_BUILD = path.join(REPO_ROOT, 'plugins', 'model-apps', 'scripts', '_vendor-build');
 
 test('the vendor-build lock file carries no registry URL of any kind', () => {

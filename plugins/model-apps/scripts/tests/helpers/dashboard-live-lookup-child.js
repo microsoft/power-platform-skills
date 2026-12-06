@@ -3,8 +3,9 @@
 // modules at each call before the move (cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords, managed-bindings.js
 // dashboardCreateAcknowledged) with getters answering probes, then asks host/dashboard-recovery-workspace.js unknownWrite for the words of
 // an unconfirmed create. Prints the words of each case as JSON. A process of its own because the replacements are process-wide.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
-const lib = path.join(__dirname, '..', '..', 'lib');
+const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const recovery = require(path.join(lib, '..', 'host', 'dashboard-recovery-workspace.js'));
 const reopen = require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js'));
 const flags = require(path.join(lib, '..', 'host', 'cli-failure.js'));

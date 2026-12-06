@@ -20,6 +20,7 @@
 //
 // This asserts the invariant the PLUGIN owns, by source scan, rather than re-probing SDK internals
 // (brittle, and it would assert the SDK's behaviour rather than the plugin's).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -52,7 +53,7 @@ test('the changed-only flow does not read SDK artifacts across runs', () => {
   // place for a cross-run SDK read to appear. It must keep reading only its OWN snapshot metadata
   // and delegate all artifact work to a fresh buildModelApp (and therefore a fresh SDK session).
   // The flow's rules (engine/build/changed-only/flow.js) and the Node binding at its old path, which composes them.
-  const src = [path.resolve(__dirname, '..', 'host', 'changed-only-flow.js'), path.resolve(__dirname, '..', '..', 'engine', 'build', 'changed-only', 'flow.js')]
+  const src = [path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'changed-only-flow.js'), path.resolve(PLUGIN_ROOT, 'engine', 'build', 'changed-only', 'flow.js')]
     .map((file) => fs.readFileSync(file, 'utf8')).join('\n');
   for (const banned of ['getArtifact', 'fetchArtifact', 'pushArtifact', 'listArtifacts', 'queryTree', 'findElements']) {
     assert.ok(!new RegExp(`\\.${banned}\\(`).test(src),

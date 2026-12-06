@@ -3,6 +3,7 @@
 // remove, reads, download capture) is pinned in app-theme*.test.js; here engine/features/app/app-theme.js's entry points are replaced by
 // recorders, so what is pinned is WHERE the engine calls them, what it hands them, and what it does with the answer.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,17 +11,17 @@ const path = require('node:path');
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { childConfigDir } = require('./helpers/temp-dirs.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk, APP } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const theme = require('../../engine/features/app/app-theme.js');
-const { classifyAppShell } = require('../../engine/build/changed-only/classify.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor } = require('../verify-model-app.js');
-const { planTeardown } = require('../host/sdk-teardown.js');
-const { appMembershipWarnings, validateAppSpec } = require('../host/app-spec.js');
-const { setAppThemeFloor } = require('../../engine/managed/app-components.js');
+const theme = require('#model-apps/engine/features/app/app-theme.js');
+const { classifyAppShell } = require('#model-apps/engine/build/changed-only/classify.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+const { planTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { appMembershipWarnings, validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { setAppThemeFloor } = require('#model-apps/engine/managed/app-components.js');
 
 const THEME = { basePaletteColor: '#0f6cbd' };
 const LOGO = 'contoso_/images/logo.svg';
@@ -174,8 +175,8 @@ test('a dry run lists the theme as one app step and applies nothing', async (t) 
 });
 
 test('the SDK factory guards theme reads only when asked (themeReads), innermost, and does not pass the option on', () => {
-  const { withVendoredCompiler } = require('../host/maker-sdk.js');
-  const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
+  const { withVendoredCompiler } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { isThemeReadGuarded } = require('#model-apps/scripts/host/app-theme-reads.js');
   const passed = [];
   const factory = withVendoredCompiler((options) => { passed.push(options); return {}; });
   const httpClient = { get: async () => ({ status: 200, body: { value: [] } }) };
@@ -311,6 +312,6 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   assert.doesNotMatch(run.stdout, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   assert.deepEqual(JSON.parse(line.slice('LOADED='.length)), []);
   for (const file of [['scripts', 'host', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
-    assert.ok(fs.existsSync(path.join(__dirname, '..', '..', ...file)), file.join('/'));
+    assert.ok(fs.existsSync(path.join(PLUGIN_ROOT, ...file)), file.join('/'));
   }
 });

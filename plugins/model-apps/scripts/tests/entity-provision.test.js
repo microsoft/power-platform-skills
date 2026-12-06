@@ -1,10 +1,11 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // Also guards AB#6648517 — RequiredLevel (Business Required) could not be set on an EXISTING
 // column, so an explicit `required` change never converged on rebuild.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { makeRunner, requireSuccessfulPush, reportPartialPush, errorCodeChain, BuildHalt, provisionDataModel, provisionSampleData, provisionSolution, buildSeedGroup, relationshipExists } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+const { makeRunner, requireSuccessfulPush, reportPartialPush, errorCodeChain, BuildHalt, provisionDataModel, provisionSampleData, provisionSolution, buildSeedGroup, relationshipExists } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
 
 function mockSdk(existing = {}) {
   const calls = [];
@@ -1048,8 +1049,8 @@ test('provisionSampleData does NOT warn when the primary name gives a stable key
 async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real', fail = [] } = {}) {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-reuse-'));
   const writes = [];
   let made = 0;
@@ -1135,7 +1136,7 @@ test('sample rows seeded in self-reference waves end as a reuse only when no wav
 // once; the step stops with words a maker can act on, final for the build's automatic retry, never as a clean seed with one id.
 const GATEWAY = (status) => ({ statusCode: status, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'Gateway Timeout' } }) });
 test('a sample-row insert answered by a gateway is sent once and stops the build, final, with what may have been written and how to check', async () => {
-  const { RETRY } = require('../../engine/support/retry.js');
+  const { RETRY } = require('#model-apps/engine/support/retry.js');
   const LOG_CREATE = 'https://contoso.crm.dynamics.com/api/data/v9.0/new_logs/Microsoft.Dynamics.CRM.CreateMultiple';
   for (const failure of [GATEWAY(504), GATEWAY(502), GATEWAY(503), { error: 'socket hang up', code: 'ECONNRESET' }]) {
     const sent = [];
@@ -1307,7 +1308,7 @@ test('requireSuccessfulPush halts on a result that carries an error but neither 
 // Both spellings of the commit flag are read — `saved` first, the older bundle's `success` when `saved` is
 // absent — and pushFailed is the one place that decides it, for the halt and for the app-header reset.
 test('pushFailed reads saved, then the legacy success flag, then a bare error', () => {
-  const { pushFailed } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+  const { pushFailed } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
   assert.strictEqual(pushFailed({ success: false }), true, 'an older bundle reporting a failure with no error object');
   assert.throws(() => requireSuccessfulPush({ type: 'app', id: 'a1', success: false }, 'app a1'), (err) => err.name === 'BuildHalt');
   assert.strictEqual(pushFailed({ saved: true, success: false }), false, '`saved` wins when both are present');
@@ -1481,7 +1482,7 @@ test('requireSuccessfulPush distinguishes an already-exists collision from a ver
 test('REAL BUNDLE: the already-exists remedy works — the same workspace halts again, a fresh one adopts the row', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(__dirname, '..', 'host', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
   const rows = new Map();
   const wire = [];
   const srv = { honourPrefer: false };
@@ -1731,7 +1732,7 @@ test('AB#6686428: a PLAIN lookup label keeps the broad-read fallback unchanged',
   assert.deepStrictEqual(broadReads, ['new_a'], 'the fallback still runs when no label can be poisoned');
 });
 
-const { isTransientHalt } = require(path.join(__dirname, '..', 'build-model-app.js'));
+const { isTransientHalt } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
 
 function collisionSpec(relationships) {
   return {
@@ -2044,7 +2045,7 @@ test('a lookup that already belongs to another relationship halts with the deplo
   assert.deepStrictEqual(sleeps, [], 'a known lookup owner is not a lag retry');
 });
 
-const { describeRelationship } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
+const { describeRelationship } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'relationship-metadata.js'));
 
 test('the metadata projection of a self-reference is the OneToMany row, not the parent key', async () => {
   const declared = {

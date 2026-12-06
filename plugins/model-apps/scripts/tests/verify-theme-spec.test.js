@@ -30,11 +30,11 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { seedAppTheme, THEME_IDS, THEME_DEFINITIONS_READ } = require('./helpers/app-theme-seed.js');
 const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor, isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
 
 after(() => probe.restore());
 
@@ -270,7 +270,7 @@ describe('verifySpec over the entry\'s reader with an app theme', () => {
   }
 
   test('a reader handed its own theme run checks the theme with that run, never the SDK\'s ambient one; handed none, the theme is not proven', async (t) => {
-    const owner = require('../host/app-theme-reads.js');
+    const owner = require('#model-apps/scripts/host/app-theme-reads.js');
     const real = owner.ambientThemeRunFor;
     let ambient = 0;
     t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });

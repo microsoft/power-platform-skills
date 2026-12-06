@@ -20,12 +20,12 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { createWorkflowEffectKit } = require('../../engine/context/workflow-effect-gate.js');
+const { createWorkflowEffectKit } = require('#model-apps/engine/context/workflow-effect-gate.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const BASE_FILE = path.join(__dirname, 'fixtures', 'workflow-effect-batch-reader.base.js');
 const BASE_SHA256 = 'a68de1dee92043d56c27c6c2773b2463d885fcf47aaa49ff7defd1b99d25d3e3';
-const GATE = require.resolve('../../engine/context/workflow-effect-gate.js');
+const GATE = require.resolve('#model-apps/engine/context/workflow-effect-gate.js');
 const RUN_LIMIT = 65536;
 
 const kit = createWorkflowEffectKit({

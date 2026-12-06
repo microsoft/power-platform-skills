@@ -15,15 +15,16 @@
 //                    the build creates its apps published. `apps.js create` is the one script that creates a draft
 //                    (without --publish): after a create that worked it looks the app up by nothing, and a create
 //                    that failed reads it back by its unique name through RetrieveUnpublishedMultiple, which sees a draft.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { appDef } = require('../host/sdk-build.js');
+const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const ICON_ID = '11111111-2222-3333-4444-555555555555';
 const TABLE_METADATA_ID = '22222222-2222-2222-2222-222222222222';

@@ -9,6 +9,7 @@
 //   - the assertions that prove the strict hold refuses a late send (a trailing window after a failed commit, another run's
 //     claim, an attempt no longer sending), the keyed facet's shape, both grant matchers and the witness key rule stay word
 //     for word as they are: a grant that made one of them pass by editing it would hide the very refusal it must keep.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,11 +17,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { environmentFingerprint } = require('../host/page-ownership-records.js');
-const { holdThrough } = require('../../engine/gates/epoch-hold.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature, createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
+const { holdThrough } = require('#model-apps/engine/gates/epoch-hold.js');
 const { grantLease, settled } = require('./helpers/epoch-grant-lease.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION, BUILD_ROUTE_SITES } = require('./helpers/architecture.js');
 
@@ -75,7 +76,7 @@ test('a fence with no grant is held through the store\'s holdEpoch with exactly 
 // site by site first; with that one edge cut, every production module (tests excluded) that requires one of them, directly or
 // through others, must be one of the engine route's own or the engine host, and the engine host is the one module that requires
 // the build root.
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const ENGINE_ONLY = ['engine/gates/build-dispatch.js', 'engine/build/managed-lifecycle.js', 'engine/build/apply-lease-ports.js'];
 // The root's and its leases' rules are made over a host by the Node binding at each path the plugin always loaded: both are listed.
 const ENGINE_ROUTE = [...ENGINE_ONLY, 'scripts/host/build-root-leases.js', 'engine/build/apply-root-leases.js', 'scripts/host/build-root.js', 'engine/build/apply-root.js', 'scripts/host/engine-build-host.js'].sort();

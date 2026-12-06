@@ -20,6 +20,7 @@
 //     ... require('../view-publication-recovery.js').visit({ ... })                                             (call, module)
 // A renamed binding (`dashboardKey: declaredDashboardKey`) is listed by its export's name.
 
+const { REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -27,7 +28,7 @@ const { execFileSync } = require('node:child_process');
 const BASE = 'f08d1ea16';
 const FILES = ['entry.js', 'run.js', 'steps.js', 'run-feature-state.js'];
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'writer-library-calls.json');
-const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
+const REPO = path.resolve(REPO_ROOT);
 
 function namesOf(list) {
   return list.split(',').map((part) => part.trim()).filter(Boolean).map((part) => part.split(':')[0].trim());

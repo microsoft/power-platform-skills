@@ -11,13 +11,14 @@
 //              requires instead.
 //
 // Both lists may only shrink. `node scripts/tests/helpers/op-closure-baseline.js --lower` removes what has left and never adds.
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { writeGenerated } = require('./write-generated.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
-const BASELINES = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const BASELINES = path.join(TESTS_ROOT, 'scripts', 'tests', 'architecture-baselines');
 const DRIVER = path.join(__dirname, 'op-closure-driver.js');
 const LOWER = 'node scripts/tests/helpers/op-closure-baseline.js --lower';
 

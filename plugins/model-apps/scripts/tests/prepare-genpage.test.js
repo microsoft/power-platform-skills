@@ -3,16 +3,17 @@
 // the structure gate (host/page-structure.js, through host/typescript-views.js, which keeps its views apart per compiler), the preparation's own parse check, and
 // the SDK the page backend makes (host/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
 // the SDK compiles with, and the preparation's content hash to be the one the write answers.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { prepareGenpage } = require('../host/prepare-genpage.js');
-const { pageStructure } = require('../host/page-structure.js');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { prepareGenpage } = require('#model-apps/scripts/host/prepare-genpage.js');
+const { pageStructure } = require('#model-apps/scripts/host/page-structure.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const ts = loadVendoredTypeScript();
@@ -112,7 +113,7 @@ test('the structure gate settles a lexer guess with the caller\'s compiler, keep
 
 test('prepare with a caller\'s compiler needs no file system: nothing it loads or runs asks for one, and the vendored compiler is never loaded', () => {
   // A child process, so the modules load fresh. The vendored compiler is loaded FIRST (it reads its own files) and handed in; then every require is watched.
-  const lib = path.join(__dirname, '..', 'lib');
+  const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib');
   const script = `
     const Module = require('node:module');
     const path = require('node:path');
@@ -176,7 +177,7 @@ test('REAL BUNDLE: the page backend compiles with the caller\'s compiler, to the
 });
 
 test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
-  const { createPrepareGenpage } = require('../../engine/features/pages/prepare-genpage.js');
+  const { createPrepareGenpage } = require('#model-apps/engine/features/pages/prepare-genpage.js');
   for (const host of [null, undefined, {}]) {
     assert.throws(() => createPrepareGenpage(host), { name: 'TypeError', message: 'createPrepareGenpage: hand in the host\'s pageStructure and loadVendoredTypeScript' });
   }

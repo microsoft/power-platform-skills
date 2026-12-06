@@ -12,7 +12,7 @@
 // the Node check reports it; without `sources` every named source is present. Every other method answers as a clean workspace does:
 // no receipt, no legacy copy, no earlier apply.
 
-const { createContentHash } = require('../../state/content-hash.js');
+const { createContentHash } = require('#model-apps/engine/state/content-hash.js');
 
 function planFiles(options = {}) {
   const { build = () => ({ ok: true }), report = () => {}, sources } = options;

@@ -12,6 +12,7 @@
 //
 // At exit it writes the file SELECTION_WITNESS_LOG names (read once, here, before the swap), e.g.
 //   { "selections": [{ "named": false, "route": "engine" }], "routeReads": [] }
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
@@ -32,7 +33,7 @@ process.env = new Proxy(real, {
   getOwnPropertyDescriptor(t, key) { if (!ENUMERATING.test(new Error().stack.split('\n')[2] || '')) noted(key); return Reflect.getOwnPropertyDescriptor(t, key); },
 });
 
-const SELECTOR = path.resolve(__dirname, '..', '..', '..', 'engine', 'build', 'host-select.js');
+const SELECTOR = path.resolve(PLUGIN_ROOT, 'engine', 'build', 'host-select.js');
 const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const load = Module._load;
 let wrapped = false;

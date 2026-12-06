@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const semantics = require('../host/genpage-plan-semantics.js');
+const semantics = require('#model-apps/scripts/host/genpage-plan-semantics.js');
 
 const A1 = [
   '- Decision: Use opportunity.customerid directly referencing the selected account; exclude opportunities whose customer is one of that account\'s contacts.',
@@ -371,7 +371,7 @@ test('a newly authored plan must carry every part; an older one is not asked to'
 // module leaves Node.
 test('page-file keys: the engine\'s normalizePath answers path.posix.normalize for every spelling a page file can take', () => {
   const path = require('node:path');
-  const { normalizePath } = require('../../engine/support/logical-path.js');
+  const { normalizePath } = require('#model-apps/engine/support/logical-path.js');
   const corpus = ['a.tsx', './a.tsx', '/a.tsx', 'a/', 'a//b.tsx', '.', '..', '../a.tsx', 'a/./b/../c.tsx', '/..', '//a', 'a\\b.tsx', 'pages/ x .tsx',
     'é/ü.tsx', 'a/b/../../..', './', '/', 'a/..', '~/a.tsx', 'C:/a.tsx', 'a/b/.', '...', '.a', 'a/.../b', 'src/pages/Orders.tsx', './src//pages/./Orders.tsx'];
   for (const spelling of corpus) assert.equal(normalizePath(spelling), path.posix.normalize(spelling), JSON.stringify(spelling));

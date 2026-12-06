@@ -6,6 +6,7 @@
 // and answers the same envelope as on Node under the `local` profile (full diagnostics); the `hosting` profile refuses it the same way on
 // both sides (each is OFF there); and the run leaves nothing behind in the realm. What the command line sends for the same runs is
 // pinned by scripts/tests/write-faults-*.test.js.
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,7 +18,7 @@ const { registeredEngine } = require('./helpers/registered-engine.js');
 // The mutant is the real operation file with one line planted at the top of its run, in a copy of the engine (registeredEngine plant).
 test('the realm proof catches an operation that reaches a Node global (process.env)', async () => {
   const file = 'operations/dataverse-operation-list.js';
-  const text = fs.readFileSync(path.join(__dirname, '..', ...file.split('/')), 'utf8');
+  const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', ...file.split('/')), 'utf8');
   // One mutant (each planted copy of the engine is generated afresh, which is most of this test's time); strict-bundle.test.js plants the
   // others across the whole engine.
   for (const reach of ['void process.env.PATH;']) {

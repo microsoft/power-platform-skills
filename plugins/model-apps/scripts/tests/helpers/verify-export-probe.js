@@ -11,11 +11,12 @@
 //   second                             a second module hands the host a function of its own (published as the export, and through
 //                                      every channel the host offers): it must be handed a writable copy, never the frozen spec
 // The record ({ getterReads, replacementCalls, secondFrozen }) is written to `outFile` as it changes.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 
-const HOST = path.join(__dirname, '..', '..', 'host', 'engine-node-core.js');
+const HOST = path.join(PLUGIN_ROOT, 'scripts', 'host', 'engine-node-core.js');
 
 module.exports = function install(scenario, outFile) {
   const record = { getterReads: 0, replacementCalls: 0, secondFrozen: [] };

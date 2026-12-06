@@ -10,9 +10,10 @@
 //                                                       the requests whose method (if given) and path (a regular expression, matched anywhere in it)
 //                                                       fit a rule are answered that instead — with `nth`, only the nth such request; the others as usual
 // When FAKE_APPS_ORG_LOG names a file, the requests the run made are written there, as JSON, as the process exits.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createFakeAppsOrg, json } = require('./fake-apps-org.js');
 
 const { refuse, refuseWhen = [], ...options } = JSON.parse(process.env.FAKE_APPS_ORG || '{}');

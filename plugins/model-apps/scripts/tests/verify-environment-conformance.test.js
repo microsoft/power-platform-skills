@@ -8,8 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { registerVerifyEnvironmentConformance } = require('../../engine/tests/port-conformance/verify-environment.js');
 // The command makes its environment as it loads, as the dispatcher has it load (host/engine-node-host.js).
-require('../verify-model-app.js');
-const { commandVerifyEnvironment } = require('../host/verify-node.js');
+require('#model-apps/scripts/verify-model-app.js');
+const { commandVerifyEnvironment } = require('#model-apps/scripts/host/verify-node.js');
 
 registerVerifyEnvironmentConformance('node', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-env-conformance-'));

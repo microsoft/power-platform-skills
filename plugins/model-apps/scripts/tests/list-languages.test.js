@@ -5,16 +5,17 @@
 // A temp folder of this file's own, before anything reads os.tmpdir(): the script's first workspace sweeps the plugin's temp folder for the
 // workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
 // stderr non-empty.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
-const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'list-languages.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-languages.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 
 // Runs main() with `argv`. `answer` is what `getEnvironmentLanguages` resolves, or a function that rejects/throws.
@@ -210,7 +211,7 @@ test('an LCID the table cannot name is reported on stderr and in `unmapped`, wit
 });
 
 test('the script is a CLI only when run directly, and exports the read for the real-bundle test', () => {
-  const mod = require('../list-languages.js');
+  const mod = require('#model-apps/scripts/list-languages.js');
   assert.deepStrictEqual(Object.keys(mod), ['readLanguages']);
   assert.strictEqual(typeof mod.readLanguages, 'function');
 });
@@ -221,13 +222,13 @@ test('the script is a CLI only when run directly, and exports the read for the r
 // say is pinned below: the planner, the skill and the references name the script as the only source, a failed read ends language
 // detection, and README says that deploying a page needs `az`.
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8');
 // Whitespace collapsed (and a Windows checkout's CRLF with it), and a block quote's `>` markers dropped: the documents wrap their lines differently.
 const squash = (text) => text.replace(/^[ \t]*>[ \t]?/gm, '').replace(/\s+/g, ' ');
 
 test('the planner\u2019s example output is the shape — and the exact ASCII text — the script prints, field for field', () => {
-  const { describeEnvironmentLanguages } = require('../host/lcid-cultures.js');
+  const { describeEnvironmentLanguages } = require('#model-apps/scripts/host/lcid-cultures.js');
   const block = /```json\r?\n(\{"ok":true[^\r\n]*\})\r?\n```/.exec(read('agents', 'genpage-planner.md'));
   assert.ok(block, 'the planner shows the script\u2019s JSON line');
   assert.match(block[1], /^[\x00-\x7e]*$/, 'the script prints pure ASCII, so the example does');
@@ -340,7 +341,7 @@ test('END TO END: a refused read prints one `ok: false` ASCII line on stdout, th
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an `ok: false` line — no languages, and no English default in their place', () => {
-  const { resolveExecutable } = require('../host/process-runner.js');
+  const { resolveExecutable } = require('#model-apps/scripts/host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

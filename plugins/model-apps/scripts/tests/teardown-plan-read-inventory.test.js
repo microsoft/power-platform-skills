@@ -32,16 +32,17 @@
 // dv.get; g(x)`, `dv.get.call(…)`, `Reflect.apply`), or a client reached through a value the walk does not follow (a callback it is
 // handed, a module outside the engine). The runtime still refuses any target the policy does not list.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { TEARDOWN_PLAN_TARGETS } = require('../../engine/transport/teardown-read-shapes.js');
-const { OPERATION_SURFACES, TEARDOWN_PLAN_SURFACE } = require('../../engine/transport/read-only-session.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { TEARDOWN_PLAN_TARGETS } = require('#model-apps/engine/transport/teardown-read-shapes.js');
+const { OPERATION_SURFACES, TEARDOWN_PLAN_SURFACE } = require('#model-apps/engine/transport/read-only-session.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
-const ENGINE = path.join(PLUGIN, 'engine');
+const PLUGIN = path.join(PLUGIN_ROOT);
+const ENGINE = path.join(PLUGIN_ROOT, 'engine');
 const ENTRY = path.join(ENGINE, 'operations', 'app-teardown-plan.js');
 const UNPUBLISHED_MULTIPLE = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
 

@@ -12,10 +12,10 @@ const assert = require('node:assert/strict');
 
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { readerPortTranscript, parserlessTranscript, PARSERLESS_CASES } = require('../../engine/tests/helpers/pages-create-cases.js');
-const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
-const { nodeWriterPorts } = require('../host/sdk-build.js');
-const nodePart = require('../../engine/build/writer/pages-create.js');
-const { pagesPhase } = require('../../engine/build/writer/pages.js');
+const { createPageViews } = require('#model-apps/engine/features/pages/typescript-views.js');
+const { nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
+const nodePart = require('#model-apps/engine/build/writer/pages-create.js');
+const { pagesPhase } = require('#model-apps/engine/build/writer/pages.js');
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const bareRealm = () => loadBare({ part: 'build/writer/pages-create.js', cases: 'tests/helpers/pages-create-cases.js', sha: 'support/sha256.js', views: 'features/pages/typescript-views.js' }).exports;

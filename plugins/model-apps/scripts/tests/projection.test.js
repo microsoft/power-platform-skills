@@ -1,17 +1,18 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
   sha256, formProjection, formProjectionHash, sitemapProjection, sitemapProjectionHash,
   cellProjection, normId,
-} = require('../../engine/build/changed-only/projection.js');
+} = require('#model-apps/engine/build/changed-only/projection.js');
 
 // No build reads these projections: the v1 fast path is pages-only and is checked by the build's page verify. What the module
 // and the design record say must match that, so neither can again present them as the checks a fast apply passes.
 test('the projections are labelled as checks no build runs, and no product module loads them', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(PLUGIN_ROOT);
   const callers = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

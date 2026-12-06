@@ -5,6 +5,7 @@
 //   ["require host/dataverse-auth.js","https.request"]
 // An attempt to start a process or open a connection also throws, so a script that tried could not carry on as if it had been answered; loading
 // the auth module is only recorded (a module can be loaded and never used, and the record is what a test asserts on).
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
@@ -26,7 +27,7 @@ for (const [name, members] of [
 }
 if (typeof globalThis.fetch === 'function') globalThis.fetch = refused('fetch');
 
-const AUTH = path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js');
+const AUTH = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js');
 const load = Module._load;
 Module._load = function recordedLoad(request, parent, isMain) {
   let resolved = null;

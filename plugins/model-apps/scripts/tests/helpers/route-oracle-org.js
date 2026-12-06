@@ -16,6 +16,7 @@
 // it is not an input of the scenario. The recording child replays those requests into its own fresh organisation before it
 // answers its first send: same requests in the same order over the same id source, so the same environment.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -550,11 +551,11 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
 // builds on the engine host, whose page backend (host/engine-build-parts.js) is the real one over the in-memory socket and is
 // answered by this organisation's page requests, so the `makeGenpageSdk` stub here reaches no page the set-up writes.
 function priorStubs() {
-  const lib = (name) => path.join(__dirname, '..', '..', 'lib', name);
+  const lib = (name) => path.join(PLUGIN_ROOT, 'scripts', 'lib', name);
   return {
-    './host/changed-only-flow.js': { ...require(path.join(__dirname, '..', '..', 'host', 'changed-only-flow.js')), resolveLiveIdentity: async () => null },
-    './host/entity-provision.js': { ...require(path.join(__dirname, '..', '..', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
-    './host/genpage-sdk.js': { ...require(path.join(__dirname, '..', '..', 'host', 'genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    './host/changed-only-flow.js': { ...require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'changed-only-flow.js')), resolveLiveIdentity: async () => null },
+    './host/entity-provision.js': { ...require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
+    './host/genpage-sdk.js': { ...require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/telemetry/skill-completed.js': { ...require(lib(path.join('telemetry', 'skill-completed.js'))), emitSkillCompleted: async () => {} },
   };
 }

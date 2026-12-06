@@ -30,10 +30,11 @@
 // What it changes: every process of the batch loads this file, so a test that asserts no test helper is loaded in its process
 // (build-write-parts.test.js, "the write parts load no teardown root, test kit or ambient build host") fails under it, and only so.
 // The preload does nothing unless CHILD_LEDGER_FILE is set, and it writes nothing to stdout or stderr.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN_ROOT = path.join(__dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.join(MODEL_APPS_PLUGIN_ROOT);
 const MAX_FILES = 150;
 const ENV = { ledger: 'CHILD_LEDGER_FILE', watch: 'CHILD_LEDGER_WATCH', skip: 'CHILD_LEDGER_SKIP', origin: 'CHILD_LEDGER_ORIGIN', test: 'CHILD_LEDGER_TEST' };
 const caseless = process.platform === 'win32';
@@ -339,7 +340,7 @@ function drive(argv) {
   const table = processTable();
   const lines = fs.readFileSync(ledger, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const self = new Set([process.pid]);
-  const { left, unattributed } = attribute(lines, table, { since, self, mentions: [comparable(path.resolve(PLUGIN_ROOT, '..', '..')), comparable(tempParent)] });
+  const { left, unattributed } = attribute(lines, table, { since, self, mentions: [comparable(path.resolve(REPO_ROOT, '.')), comparable(tempParent)] });
   const writes = lines.filter((e) => e.ev === 'write');
   const pluginChanges = treeChanges(before.plugin, after.plugin);
   const topChanges = tops.flatMap((dir, i) => [...after.tops[i]].filter((n) => !before.tops[i].has(n)).map((n) => `added ${path.join(dir, n)}`));

@@ -6,12 +6,13 @@
 // lowers its count here (an entry at 0 is deleted). A use is a line of code (not a comment) outside the ambient module that names
 // its port (`ambientThemeReads`), asks an SDK for the ambient guard (`themeReads: true`), or loads the module.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(PLUGIN_ROOT);
 const SOURCES = ['scripts', 'engine'];
 // The module is its command-line binding and the policy that binding makes its guard from; neither is a caller of the route.
 const AMBIENT_MODULES = new Set(['scripts/host/app-theme-reads.js', 'engine/features/app/app-theme-reads.js']);

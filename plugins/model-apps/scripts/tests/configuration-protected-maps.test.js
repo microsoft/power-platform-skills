@@ -13,15 +13,15 @@ const assert = require('node:assert/strict');
 // The bindings the cell hands the create drivers are heard where they are handed: the cell takes `selectLeasePort` when it is
 // loaded, so the listener is installed before anything loads it. The port it would make is over the cell's own store, not the
 // harness's, so it is answered with a stand-in; what is kept is the bindings exactly as lookupsOf made them.
-const drivers = require('../host/build-create-drivers.js');
+const drivers = require('#model-apps/scripts/host/build-create-drivers.js');
 const heard = [];
 drivers.selectLeasePort = (_hookup, args) => { heard.push(args.bindings); return Object.freeze({}); };
-const { createProtectedHookup } = require('../host/build-protected-hookup.js');
-const { engineInput } = require('../../engine/build/host-select.js');
-const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
-const { openManagedContext } = require('../host/managed-bindings.js');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createProtectedHookup } = require('#model-apps/scripts/host/build-protected-hookup.js');
+const { engineInput } = require('#model-apps/engine/build/host-select.js');
+const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
+const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { evidencedBuildRoot } = require('./helpers/write-root-probe.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

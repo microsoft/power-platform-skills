@@ -9,6 +9,7 @@
 // Beside it, `handed`: the function the entry hands on to the two calls that take one of its own exports (the build to the changed-only
 // flow, the discovery read to the engine's build deps) — whether it is that export itself, and its arity, at every call.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -47,7 +48,7 @@ const HANDED = Object.freeze({
 });
 
 const config = global.__modelAppsRouteOracleConfig || {};
-const scripts = path.join(config.pluginDir || path.resolve(__dirname, '..', '..', '..'), 'scripts');
+const scripts = path.join(config.pluginDir || path.resolve(PLUGIN_ROOT), 'scripts');
 const trace = [];
 const handed = [];
 const originals = new Map();

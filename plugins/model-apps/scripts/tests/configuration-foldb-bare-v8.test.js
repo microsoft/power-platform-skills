@@ -16,20 +16,21 @@
 //   defer after a fault at each write).
 //
 // configuration-foldb-bare-v8-mutants.test.js shows the swap is what these ran over.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { MOVED, bareGroupProof } = require('./helpers/configuration-foldb-bare.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 
 const shapes = (exports) => Object.keys(exports).sort().map((k) => [k, typeof exports[k], typeof exports[k] === 'function' ? exports[k].length : null]);
 
 test('every moved protected configuration module loads in a bare V8 context and exports what it exports on Node', () => {
   const { exports } = loadBare(Object.fromEntries(MOVED.map((rel) => [rel, rel])));
   for (const rel of MOVED) {
-    assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(ROOT, 'engine', rel)))), rel);
+    assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(PLUGIN_ROOT, 'engine', rel)))), rel);
   }
 });
 

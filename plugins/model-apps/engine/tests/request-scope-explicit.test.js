@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../../scripts/host/dataverse-origin.js');
+const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
 
 const ENTRIES = {
   scope: 'context/request-scope.js',

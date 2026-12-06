@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { REPO_ROOT } = require('./helpers/plugin-root.js');
 
 const PROBE = path.join(__dirname, 'helpers', 'reach-store-probe.js');
 
@@ -28,16 +29,24 @@ module.exports = { gateFacet: () => ({ scoped: false }), requestFacet: () => ({ 
 
 for (const folder of ['path with spaces', 'copy (2)', 'a (b) c']) {
   test(`the probe counts a lib store under a checkout folder named "${folder}"`, () => {
-    const root = path.join(makeTempDir('reach-probe-'), folder, 'plugins', 'model-apps', 'scripts');
+    // The checkout is laid out as the repository is: the plugin, the probe where the suite's helpers sit (helpers/plugin-root.js,
+    // which finds the plugin by its .plugin/plugin.json) and the package.json whose '#model-apps/*' alias the probe requires through.
+    const repo = path.join(makeTempDir('reach-probe-'), folder);
+    const root = path.join(repo, 'plugins', 'model-apps', 'scripts');
+    const helpers = path.join(repo, path.relative(REPO_ROOT, path.dirname(PROBE)));
     fs.mkdirSync(path.join(root, 'lib'), { recursive: true });
-    fs.mkdirSync(path.join(root, 'tests', 'helpers'), { recursive: true });
-    fs.copyFileSync(PROBE, path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
+    fs.mkdirSync(path.join(root, '..', '.plugin'), { recursive: true });
+    fs.writeFileSync(path.join(root, '..', '.plugin', 'plugin.json'), '{}');
+    fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(repo, 'package.json'));
+    fs.mkdirSync(helpers, { recursive: true });
+    fs.copyFileSync(PROBE, path.join(helpers, 'reach-store-probe.js'));
+    fs.copyFileSync(path.join(__dirname, 'helpers', 'plugin-root.js'), path.join(helpers, 'plugin-root.js'));
     fs.writeFileSync(path.join(root, 'lib', 'configuration-transport.js'), STORE_MODULE);
     fs.writeFileSync(path.join(root, 'lib', 'not-a-store.js'), OTHER_MODULE);
     fs.mkdirSync(path.join(root, '..', 'engine', 'context'), { recursive: true });
     fs.writeFileSync(path.join(root, '..', 'engine', 'context', 'run-scope-gates.js'), GATES_MODULE);
 
-    const { installStoreProbe, touched } = require(path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
+    const { installStoreProbe, touched } = require(path.join(helpers, 'reach-store-probe.js'));
     const probe = installStoreProbe();
     try {
       const store = require(path.join(root, 'lib', 'configuration-transport.js'));

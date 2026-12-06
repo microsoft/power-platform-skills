@@ -2,11 +2,12 @@
 // Loaded with `node --require` ahead of scripts/list-dataverse-operations.js: makes engine/contract/dataverse-operations.js answer the way a broken or a
 // widened catalogue would (FAKE_DV_OPERATIONS names how), so a test reads the listing's OWN check — exactly the reviewed pair, or nothing at all.
 // Everything else is the real module. A test requires nothing from this file; with FAKE_DV_OPERATIONS unset it changes nothing.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const Module = require('node:module');
 
 const mode = process.env.FAKE_DV_OPERATIONS;
-const target = path.resolve(__dirname, '..', '..', '..', 'engine', 'contract', 'dataverse-operations.js');
+const target = path.resolve(PLUGIN_ROOT, 'engine', 'contract', 'dataverse-operations.js');
 
 if (mode === 'unloadable') {
   // The module itself cannot be loaded (a damaged install): its require throws.

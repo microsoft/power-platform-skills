@@ -2,6 +2,7 @@
 // plugins/model-apps/scripts/tests/validate-flags.test.js
 // Contract for the shared CLI flag validator and the "did you mean" matcher behind it.
 'use strict';
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
@@ -9,11 +10,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { validateFlags, parseArgs } = require('../host/dataverse-auth.js');
-const { nearestName } = require('../../engine/contract/nearest-name.js');
+const { validateFlags, parseArgs } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { nearestName } = require('#model-apps/engine/contract/nearest-name.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
-const script = (n) => path.join(PLUGIN, 'scripts', n);
+const PLUGIN = path.join(PLUGIN_ROOT);
+const script = (n) => path.join(PLUGIN_ROOT, 'scripts', n);
 const SPEC = path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json');
 // A build opens its workspace — by default `.maker-workspace` beside the spec — and the SDK binds it to the first
 // environment that opens it. The spec here is a committed sample, so a run that used the default would leave a

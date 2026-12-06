@@ -7,6 +7,7 @@
 //
 // Each case runs in a fresh child process, so require.cache shows exactly what that process loaded. The checks count modules; none
 // of them measures time.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { implementationRequires } = require('./helpers/operations-catalog.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const OPERATIONS_DIR = path.join(PLUGIN, 'engine', 'operations');
 const rel = (file) => path.relative(PLUGIN, file).split(path.sep).join('/');
 const SPEC = path.join(PLUGIN, 'samples', 'app-spec.support-desk.json');

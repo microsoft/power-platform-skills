@@ -6,6 +6,7 @@
 // unchanged code made (fixtures/managed-bindings-store/effects.json). Its child (helpers/managed-bindings-effects-child.js) makes the
 // clock, the UUIDs and the temporary names deterministic, and records only the outermost `fs` call — what the store asks for, not
 // the calls one Node version's `fs` makes inside it — so the golden is the same on every supported Node.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -13,7 +14,7 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const GOLDEN = path.join(__dirname, 'fixtures', 'managed-bindings-store', 'effects.json');
 const SCENARIOS = 'create,rerun,adopt,refuse,retire,torn,twoBuilds,olderFormat';
 

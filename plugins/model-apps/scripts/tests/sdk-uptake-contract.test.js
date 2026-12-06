@@ -12,14 +12,15 @@
 //   3. The AI setting names the build writes, compared with the bundle's own maps.
 //   4. Exactly one write path for a business rule, so a double write cannot recur.
 //   5. Metadata reads send `Consistency: Strong` (the latest definition), end to end through the plugin client.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 
 // Offline SDK whose POST handler the test supplies, so a server fault can be simulated exactly.
@@ -331,7 +332,7 @@ test('REAL BUNDLE: AI_APP_SETTING matches the SDK per-app setting map exactly', 
   const appMap = parsed.find((p) => p.nlSearch !== 'EnableNLGridSearch');
   assert.ok(appMap, 'could not identify the per-app setting map in the bundle');
 
-  const { AI_APP_SETTING } = require('../host/ai-app-settings.js');
+  const { AI_APP_SETTING } = require('#model-apps/scripts/host/ai-app-settings.js');
   assert.deepStrictEqual(AI_APP_SETTING, appMap);
 
   // And pin the distinction itself: if these ever collapse to the same name, the "gate is not the
@@ -437,7 +438,7 @@ test('REAL BUNDLE: the deleted fallback leaves no trace in the bundle', async ()
 // rebuilt its headers would turn the fix off without a single other test noticing.
 test('REAL BUNDLE: a metadata read reaches the wire with Consistency: Strong through the plugin client, and a data read does not', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uptake-'));
   dirs.push(dir);

@@ -4,6 +4,7 @@
 // read, a backoff) before it calls the socket, and an http verb whose client request is sent after the client's own awaits, are the
 // cases a synchronous "am I inside a client call" counter misses: the counter is back to zero by the time the inner call runs, so
 // the one request was recorded two or three times, and a pin of it then said the script sent requests it never sent.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const RECORDER = path.join(__dirname, 'helpers', 'page-write-pin-preload.js');
-const LIB = path.resolve(__dirname, '..', 'lib');
+const LIB = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
 
 test('one request handed through the http verbs, an awaiting client and the socket is recorded once, as the client sent it', () => {
   const dir = makeTempDir('pin-recorder-');

@@ -24,6 +24,7 @@
 // SCOPE (below, written into every fixture's header) says exactly what the stream establishes, what it does not, and which
 // fields the parent normalizes — by field name, never by a pattern over arbitrary text: no target, header value or body of a
 // send is ever changed before it is compared or hashed.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -1583,7 +1584,7 @@ if (process.env[CHILD_ENV] && !global.__modelAppsRouteOracleChild) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // Parent side.
 
-const PLUGIN_DIR = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN_DIR = path.resolve(PLUGIN_ROOT);
 const RECORDER = __filename;
 const SETUP_CODE = 'const c = global.__modelAppsRouteOracleConfig; require(c.scenarioModule).scenarios[c.scenario].setup(c.setupArgs);';
 

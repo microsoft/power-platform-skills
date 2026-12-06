@@ -1,18 +1,19 @@
 'use strict'; // @test area=genpage layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 
-const scriptPath = path.join(__dirname, '..', 'add-page-to-solution.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'add-page-to-solution.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 // The rules are the solution.addPage operation's; the script is its command line.
-const operationSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'operations', 'solution-add-page.js'), 'utf8');
+const operationSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'operations', 'solution-add-page.js'), 'utf8');
 // How a page joins a solution — the read of its component type and its add — is engine/features/pages/solution.js, shared by every path that adds a page.
-const pageSolutionSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'solution.js'), 'utf8');
+const pageSolutionSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'solution.js'), 'utf8');
 // The table a page is a row of is data the operation's descriptor reads too, so it is defined in the data-only contract module.
-const operationInputsSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'contract', 'operation-inputs.js'), 'utf8');
+const operationInputsSrc = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'contract', 'operation-inputs.js'), 'utf8');
 
 test('adds appmodule (80) with required components', () => {
   assert.match(operationSrc, /APPMODULE_COMPONENT_TYPE\s*=\s*80/);
@@ -64,8 +65,8 @@ function harness({ argv, refLookup = defaultLookup }) {
   const calls = [];
   const emitted = [];
   const authStub = {
-    parseArgs: require('../host/dataverse-auth.js').parseArgs,
-    validateFlags: require('../host/dataverse-auth.js').validateFlags,
+    parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
+    validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },
@@ -264,8 +265,8 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
   const emitted = [];
   let addCalls = 0;
   const authStub = {
-    parseArgs: require('../host/dataverse-auth.js').parseArgs,
-    validateFlags: require('../host/dataverse-auth.js').validateFlags,
+    parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
+    validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },

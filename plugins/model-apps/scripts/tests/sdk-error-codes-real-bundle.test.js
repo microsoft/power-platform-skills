@@ -44,15 +44,16 @@
 // refusal raised before any write (PRE_WRITE_REFUSALS in host/genpage-sdk.js)? does a maker need a step only a person can take
 // (operatorRemedy in host/entity-provision.js)? Then add it to the fixture with its category. A code the fixture has and the bundle does not
 // was REMOVED or renamed: every branch of the plugin on it (the message lists the files) is now dead — move it to the new code.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { judgeFailure } = require('../host/retry-policy.js');
-const { writeOutcome } = require('../host/genpage-sdk.js');
-const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
+const { judgeFailure } = require('#model-apps/scripts/host/retry-policy.js');
+const { writeOutcome } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { SdkError, ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
 
-const SCRIPTS = path.resolve(__dirname, '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(SCRIPTS, 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const FIXTURE = path.join(__dirname, 'fixtures', 'sdk-error-codes.json');
@@ -93,7 +94,7 @@ function pluginMentions() {
   walk(SCRIPTS);
   // The engine is plugin source too: a part moved from scripts/lib into engine/ (the build writer's among them) still names the codes
   // it branches on, so a removed code's message must still point at it.
-  walk(path.resolve(SCRIPTS, '..', 'engine'));
+  walk(path.resolve(PLUGIN_ROOT, 'engine'));
   return mentions;
 }
 

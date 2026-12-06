@@ -34,8 +34,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkHttp, checkHttpOutcome } = require('../../ports/http.js');
-const { createCancelController } = require('../../ports/cancel.js');
+const { checkHttp, checkHttpOutcome } = require('#model-apps/engine/ports/http.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
 
 const BIG_BODY = 4096;
 

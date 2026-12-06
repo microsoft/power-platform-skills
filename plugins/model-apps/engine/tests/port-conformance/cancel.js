@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkCancel, checkCancelState, checkUnsubscribe } = require('../../ports/cancel.js');
+const { checkCancel, checkCancelState, checkUnsubscribe } = require('#model-apps/engine/ports/cancel.js');
 
 function registerCancelConformance(label, makeFixture) {
   const run = (name, body) => test(`${label}: cancel: ${name}`, async () => body(await makeFixture()));

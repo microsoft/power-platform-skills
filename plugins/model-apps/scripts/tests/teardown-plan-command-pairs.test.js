@@ -22,6 +22,7 @@
 //   - a killed run's workspace in the plugin's temp folder: the route makes no workspace, so it sweeps none (the older plan's
 //     scratch workspace swept it, and said so).
 // The runs go one after the other: runCase restarts the fakes' GUID stream.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,7 +30,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const oracle = require('./helpers/teardown-plan-oracle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { WHOLE_PLAN } = require('../host/app-teardown-plan.js');
+const { WHOLE_PLAN } = require('#model-apps/scripts/host/app-teardown-plan.js');
 
 const FROZEN = path.join(__dirname, 'helpers', 'frozen-clock-preload.js');
 const ORDER = path.join(__dirname, 'helpers', 'stream-order-preload.js');
@@ -367,7 +368,7 @@ const DECLARED = {
 // Windows, SIGKILL elsewhere), so no exit listener removes it. Answers its path.
 let planted = null;
 function plantKilledWorkspace(tmp) {
-  const maker = path.join(__dirname, '..', 'host', 'temp-workspace.js');
+  const maker = path.join(PLUGIN_ROOT, 'scripts', 'host', 'temp-workspace.js');
   const script = `process.stdout.write(require(${JSON.stringify(maker)}).makeTempWorkspace('genpage-')); process.kill(process.pid, 'SIGKILL');`;
   const ran = spawnSync(process.execPath, ['-e', script], { env: { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp }, encoding: 'utf8' });
   assert.ok(ran.stdout && fs.existsSync(ran.stdout), `a killed run's workspace was left: ${ran.stdout} ${ran.stderr}`);

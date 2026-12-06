@@ -9,11 +9,11 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { PHASES } = require('../../engine/support/stages.js');
-const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
-const sdkBuild = require('../host/sdk-build.js');
+const { PHASES } = require('#model-apps/engine/support/stages.js');
+const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('#model-apps/engine/ports/managed-bindings-store.js');
+const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 
@@ -100,7 +100,7 @@ test('a store that is not there is refused at once, every member named, even for
 // failure handling: a store one member short is refused as a missing port, never read as an unreadable store (a halt) or as protected
 // configuration in play (fail closed). Asking whether a store would be opened reads none (the port's own holder mark, a Symbol, aside).
 test('the openers take the store\'s members when one opens it, and refuse a short store as a missing port', () => {
-  const { createBindingGroupOpeners } = require('../../engine/build/writer/binding-groups.js');
+  const { createBindingGroupOpeners } = require('#model-apps/engine/build/writer/binding-groups.js');
   const reads = [];
   const store = new Proxy(countingStore(shapes['one member short (no inspect)'], []), { get(target, key) { if (typeof key === 'string') reads.push(key); return target[key]; } });
   const openers = createBindingGroupOpeners({ stores: { managedBindings: store }, url: sdkBuild.nodeWriterPorts().url });
@@ -116,7 +116,7 @@ test('the openers take the store\'s members when one opens it, and refuse a shor
 // What reading a member costs is not only what it answers: a getter can do work of its own, throw, or answer differently later. The
 // Node store's members behind getters that record each read (`reads`, with the build's phase) and do what a case asks of `inspect`.
 function getterStore(reads, inspect) {
-  const { managedBindingsPort } = require('../host/node/ports/managedBindings.js');
+  const { managedBindingsPort } = require('#model-apps/scripts/host/node/ports/managedBindings.js');
   const real = managedBindingsPort();
   const store = {};
   for (const name of MANAGED_BINDINGS_STORE_METHODS) {
@@ -150,7 +150,7 @@ test('a dry run reads none of the store\'s members: an inspect getter that write
 // what it sends over a store whose getters never changed. Over a Dataverse the whole build runs against (fake-app-build-org.js) and the
 // real maker SDK; the app shell only, unpublished.
 test('a dry run then an apply on the same sealed pair: the apply takes the store as if no dry run had come first, and sends the same', async () => {
-  const makerSdk = require('../host/maker-sdk.js');
+  const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
   const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
   const shell = { ...spec, appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ entity: 'contoso_order' }] }] }] } };

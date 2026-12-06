@@ -13,10 +13,10 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../host/app-spec.js');
-const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
-const { provisionEntities } = require('../provision-entities.js');
-const { entityFromMetadata } = require('../download-model-app.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
+const { provisionEntities } = require('#model-apps/scripts/provision-entities.js');
+const { entityFromMetadata } = require('#model-apps/scripts/download-model-app.js');
 const { BUILDING_PROFILES, column, nameColumn, appSpec, provisionInput, tail, watchedDeps } = require('./helpers/column-gate-specs.js');
 
 const FORMAT_HINT = 'give it a format such as "C-{SEQNUM:5}", or use type "Text" for a plain text column';

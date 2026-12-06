@@ -10,6 +10,7 @@
 // numbers. The cases below interleave two guarded streams, nest one inside the other's write and alternate two token sets, and hold
 // the released module's answers to be the answers now.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,13 +18,13 @@ const path = require('node:path');
 const Module = require('node:module');
 const { inspect } = require('node:util');
 
-const current = require('../host/output-redaction.js');
+const current = require('#model-apps/scripts/host/output-redaction.js');
 const { TOKEN, LEADING_N_TOKEN } = require('./helpers/synthetic-token.js');
 
 // Compiled as if it sat beside today's binding, so its relative requires (the engine's token-scrub and stored-text-scrub) resolve.
 // Loading it has no effect on the process: its guards go on only when a token is noted, and no test here notes one.
 function loadReleased() {
-  const file = path.join(__dirname, '..', 'lib', 'output-redaction.released-fe40289db.js');
+  const file = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'output-redaction.released-fe40289db.js');
   const source = fs.readFileSync(path.join(__dirname, 'fixtures', 'output-redaction-fe40289db.js.txt'), 'utf8');
   const released = new Module(file, module);
   released.filename = file;

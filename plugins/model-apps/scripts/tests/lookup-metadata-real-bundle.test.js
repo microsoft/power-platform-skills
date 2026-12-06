@@ -3,11 +3,12 @@
 // raw Web API shapes: the SDK's own table metadata read (the main read, the attribute casts — LookupAttributeMetadata carries each
 // lookup's Targets — and its own relationship reads), then the plugin's lookup-details ManyToOne read, paged with an absolute
 // @odata.nextLink. A mock of the SDK would keep passing against a bundle whose projection no longer carried `targets`.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { readLookups } = require(path.join(__dirname, '..', 'get-lookup-metadata.js'));
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { readLookups } = require(path.join(PLUGIN_ROOT, 'scripts', 'get-lookup-metadata.js'));
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const label = (text) => ({ UserLocalizedLabel: { Label: text }, LocalizedLabels: [{ Label: text, LanguageCode: 1033 }] });

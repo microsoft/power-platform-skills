@@ -7,21 +7,22 @@
 //   - the gates: the repo kill switch, an unprovisioned key, and a node:test run that did not ask for emission all send nothing;
 //   - the build's mapping from its result to outcome / errorClass / per-phase step counts, and the engine wiring that feeds the counts.
 // The end-to-end cases spawn a real dispatcher and read the POWER_PLATFORM_SKILLS_FAKE_HTTPS probe: nothing reaches a collector.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const sc = require('../lib/telemetry/skill-completed.js');
-const { PHASES } = require('../../engine/support/stages.js');
+const sc = require('#model-apps/scripts/lib/telemetry/skill-completed.js');
+const { PHASES } = require('#model-apps/engine/support/stages.js');
 const { buildModelApp, completionFor, reportCompletion } = require('./helpers/build-host-for-test.js');
-const { ConnectionError } = require('../host/maker-sdk.js');
+const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
 // Removes every folder these tests make once the file is done; the suite fails on anything left in its temp folder.
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const MODULE = path.resolve(__dirname, '..', 'lib', 'telemetry', 'skill-completed.js');
-const SHIPPED_IKEY = path.resolve(__dirname, '..', 'lib', 'telemetry', 'ikey.json');
+const MODULE = path.resolve(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'skill-completed.js');
+const SHIPPED_IKEY = path.resolve(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'ikey.json');
 const ORG = '11111111-2222-4333-8444-555555555555';
 const TENANT = '66666666-7777-4888-9999-aaaaaaaaaaaa';
 

@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
-const C = require('../../engine/build/changed-only/classify.js');
+const C = require('#model-apps/engine/build/changed-only/classify.js');
 
 // A minimal ANNOTATED spec (pages carry __contentSha as annotateContentHashes would produce).
 function spec() {
@@ -145,7 +145,7 @@ test('#583 an app.aiDescription-only change -> full, and phase-diff reports app-
   const r = C.classifyChanges(cur, prior);
   assert.strictEqual(r.verdict, 'full');
   assert.ok(r.fullReasons.some((x) => /app object/.test(x)));
-  assert.deepStrictEqual(require('../../engine/contract/phase-diff.js').diffPhases(cur, prior), ['app-shell']);
+  assert.deepStrictEqual(require('#model-apps/engine/contract/phase-diff.js').diffPhases(cur, prior), ['app-shell']);
 });
 
 test('data-model change -> full build, NO debt (a full build applies it)', () => {

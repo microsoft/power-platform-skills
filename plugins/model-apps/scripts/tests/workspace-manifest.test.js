@@ -7,10 +7,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { manifestVectors } = require('./helpers/workspace-manifest-vectors.js');
-const { FEATURE_RUNTIME_KEYS } = require('../../engine/features/pages/supported-dependencies.js');
+const { FEATURE_RUNTIME_KEYS } = require('#model-apps/engine/features/pages/supported-dependencies.js');
 const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
-const script = require('../generate-page-manifest.js');
-const engine = require('../../engine/features/pages/workspace-manifest.js');
+const script = require('#model-apps/scripts/generate-page-manifest.js');
+const engine = require('#model-apps/engine/features/pages/workspace-manifest.js');
 
 const ENGINE = 'engine/features/pages/workspace-manifest.js';
 

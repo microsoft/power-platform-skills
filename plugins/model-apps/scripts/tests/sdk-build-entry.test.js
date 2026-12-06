@@ -7,8 +7,8 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
-const sdkBuild = require('../host/sdk-build.js');
+const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('#model-apps/engine/build/entry-pair.js');
+const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
 
 const REFUSED = (e) => e && e.code === BUILD_ENTRY_CODES.REFUSED;
 
@@ -349,7 +349,7 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
   const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
   const { exports } = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js' });
   // One maker per member of the contract, in its shape (a function, or a group of functions): helpers/writer-defaults-of.js.
-  const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { WRITER_DEFAULTS } = require('#model-apps/engine/ports/writer.js');
   const { madeFor, defaultsFor, assertMakes } = require('./helpers/writer-defaults-of.js');
   const made = madeFor(WRITER_DEFAULTS);
   const defaults = defaultsFor(WRITER_DEFAULTS, made);
@@ -380,7 +380,7 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
 // The connection inventory's refusal brand has one owner (host/connection-inventory-refusals.js), one WeakSet: an error it marked is
 // told as a refusal, and an error that only looks like one is not.
 test('the connection inventory\'s refusal brand tells an error it marked from a look-alike', () => {
-  const brand = require('../host/connection-inventory-refusals.js');
+  const brand = require('#model-apps/scripts/host/connection-inventory-refusals.js');
   const marked = brand.inventoryRefusal(new Error('the lease ended'));
   assert.ok(brand.isInventoryRefusal(marked), 'an error the owner marked is a refusal');
   const lookalike = Object.assign(new Error('the lease ended'), { code: marked.code });
@@ -509,7 +509,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
 // its first run, and every attempt after runs on what was read then — a host whose makers changed between attempts would otherwise hand
 // a retry other makers than the first attempt had. The body takes them again, from that frozen copy.
 test('both entries read the default makers once, and hand every attempt the same frozen copy', async () => {
-  const { takeWriterDefaults, WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { takeWriterDefaults, WRITER_DEFAULTS } = require('#model-apps/engine/ports/writer.js');
   const { defaultsFor } = require('./helpers/writer-defaults-of.js');
   const reads = [];
   const defaults = {};

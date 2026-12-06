@@ -5,13 +5,14 @@
 // never reached on a refusal, and a spec that is not an object, or that the engine cannot take as plain data, is answered, not thrown.
 // Its `apply` option is read at each moment the command line's run read it — the printer, the authorization, the lease, the fence, the
 // steps and the summary — so a caller that withdraws it before the steps start gets a preview, and nothing is deleted.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { teardownModelApp } = require('../teardown-model-app.js');
+const { teardownModelApp } = require('#model-apps/scripts/teardown-model-app.js');
 
-const SAMPLE = path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json');
+const SAMPLE = path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
 const sample = () => JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
 const noSdk = () => ({ get sdk() { throw new Error('sdk not available'); } });
 

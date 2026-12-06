@@ -2,6 +2,7 @@
 // The HTTP client draws its waits for a throttled answer from the run's throttle budget (host/sdk-http-client.js, engine/transport/throttle-budget.js): these tests hold the WIRING that gives every client of a run the one budget — the build's SDK, the
 // page backend's, and the upload script's — and nothing else. What the client does with a budget is held in sdk-http-client.test.js, and what the build's loop does with a wait the client was refused is held in build-model-app.test.js;
 // sdk-build-pages-deploy.test.js runs all three together over the real SDK.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -10,10 +11,10 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
 
-const scriptsDir = path.join(__dirname, '..');
+const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 // The throttle the page writes below meet is the service protection limit's own 429 (engine/transport/answer-evidence.js SERVICE_PROTECTION_CODES): a refusal to START the
 // request, the one write answer an SDK with typed outcomes still sends again after its Retry-After. Any other 429 a write gets is sent once there, so a bare one would
@@ -111,14 +112,14 @@ test('a budget that is not one is no budget — the backend\'s write makes one o
 // run's transport (engine/transport/run-transport.js), which is made with the budget, and the engine is the invocation's entry runner — stand-ins for the SDK and the runner, so the wires are what is held.
 test('build-model-app.js makes ONE budget and hands it to the HTTP client of its SDK and to the engine — the same object, with the warn seam on stderr', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'throttle-wiring-'));
-  const runTransport = require('../../engine/transport/run-transport.js');
+  const runTransport = require('#model-apps/engine/transport/run-transport.js');
   const realTransport = runTransport.createRunTransport;
   try {
     fs.copyFileSync(path.join(scriptsDir, '..', 'samples', 'app-spec.support-desk.json'), path.join(dir, 'app-spec.json'));
     const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
     const clients = [];
     const engines = [];
-    const sdkBuild = require('../host/sdk-build.js');
+    const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
     const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
       argv: ['--env', INSTANCE, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
       requires: {

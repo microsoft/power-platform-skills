@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
-const S = require('../host/apply-snapshot.js');
+const S = require('#model-apps/scripts/host/apply-snapshot.js');
 
 const LIVE = { orgId: '00000000-0000-0000-0000-000000000abc', envUrl: 'https://org.crm.dynamics.com', appUniqueName: 'new_orders', appId: '11111111-1111-1111-1111-111111111111' };
 const identity = () => ({ ...LIVE, solutionUniqueName: 'MySolution' });

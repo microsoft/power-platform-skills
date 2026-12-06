@@ -1,15 +1,16 @@
 // @test area=engine-core layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
-const { validateAppSpec, columnTypeMap, relationshipFor, lookupColumnsFor, childRelationshipsFor, relationshipSchemaName, manyToManySchemaName, resolveSampleRecords, migrateAppSpec, quickCreateEnabledFor, dashboardNameKey } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { validateAppSpec, columnTypeMap, relationshipFor, lookupColumnsFor, childRelationshipsFor, relationshipSchemaName, manyToManySchemaName, resolveSampleRecords, migrateAppSpec, quickCreateEnabledFor, dashboardNameKey } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 
 const sample = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.project-tracker.json'), 'utf8')
+  fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.project-tracker.json'), 'utf8')
 );
 const desk = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8')
+  fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8')
 );
 const cloneDesk = () => JSON.parse(JSON.stringify(desk));
 
@@ -1156,7 +1157,7 @@ test('validateAppSpec rejects a primaryAttribute.maxLength that is not a whole n
 // /genpage and /app-builder reach the build through the provision-entities input gate, not validateAppSpec: it must refuse
 // exactly what the spec gate refuses, because the length goes into the table request as it is written.
 test('the provision-entities input gate applies the same primaryAttribute.maxLength rule as validateAppSpec', () => {
-  const { validateProvisionInput } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'provision-input.js'));
+  const { validateProvisionInput } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'provision-input.js'));
   const lengthErrors = (errors) => errors.filter((e) => /primaryAttribute\.maxLength/.test(e)).map((e) => e.slice(e.indexOf('primaryAttribute.maxLength')));
   for (const maxLength of [undefined, 1, 120, 850, 851, 4000, 5000, 0, 1.5, -3, '120', null, true, [], {}]) {
     const primaryAttribute = { schemaName: 'new_name', displayName: 'Name', ...(maxLength === undefined ? {} : { maxLength }) };

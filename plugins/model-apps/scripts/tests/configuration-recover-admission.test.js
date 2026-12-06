@@ -8,24 +8,25 @@
 //   - a failure carries what the command line prints (details.payload) and what it writes on stderr (details.stderr), the same bytes
 //     the command line itself gives for that request: its usage line, a refusal's recovery hint, and a throw after admission;
 //   - the read ports and the current intent take their ports before they read their options.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
-const { createEngine, CAPABILITIES } = require('../../engine/index.js');
-const { OPERATIONS } = require('../../engine/operations/registry.js');
-const { CONFIGURATION_RECOVER_PORTS } = require('../../engine/contract/configuration-recover-ports.js');
-const { createConfigurationRecoveryRun } = require('../../engine/features/configuration/configuration-recovery-run.js');
-const { pluginVersion } = require('../host/app-spec.js');
-const { createNodeUrl } = require('../host/node/url.js');
+const { createEngine, CAPABILITIES } = require('#model-apps/engine/index.js');
+const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { CONFIGURATION_RECOVER_PORTS } = require('#model-apps/engine/contract/configuration-recover-ports.js');
+const { createConfigurationRecoveryRun } = require('#model-apps/engine/features/configuration/configuration-recovery-run.js');
+const { pluginVersion } = require('#model-apps/scripts/host/app-spec.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
 // The recovery command line registers the host the operation runs over as it loads.
-require('../configuration-recovery.js');
-const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
+require('#model-apps/scripts/configuration-recovery.js');
+const { registeredRecoveryHost } = require('#model-apps/scripts/host/configuration-recovery-node.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const W = require('./helpers/configuration-foldb-vectors.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const SCRIPT = path.join(PLUGIN, 'scripts', 'configuration-recovery.js');
 const OPT_OUT = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
 const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion() } };

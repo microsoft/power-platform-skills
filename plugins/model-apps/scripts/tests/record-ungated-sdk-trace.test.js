@@ -3,6 +3,7 @@
 // writes nothing: a check that rewrote the committed fixture would hide the very difference it is run to find, and leave the
 // working tree changed. Without it, it writes the fixture as it always has. `--fixture <path>` aims either mode at a scratch copy,
 // so these tests never write the committed file.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ const { BASE_COMMIT, loadBaseCompat } = require('./helpers/ungated-sdk-trace.js'
 
 const SCRIPT = path.join(__dirname, 'record-ungated-sdk-trace.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'ungated-sdk-trace.json');
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 
 // The recorder reads the old module from git; a shallow clone cannot show that commit, and the recorder then refuses to run.
 const skip = loadBaseCompat(makeTempDir('ungated-trace-probe-')) ? false : `git cannot show ${BASE_COMMIT} in this clone`;

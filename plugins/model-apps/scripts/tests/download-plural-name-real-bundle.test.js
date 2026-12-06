@@ -14,9 +14,9 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { entityFromMetadata } = require('../download-model-app.js');
-const { derivedPluralName, validateAppSpec } = require('../host/app-spec.js');
-const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { entityFromMetadata } = require('#model-apps/scripts/download-model-app.js');
+const { derivedPluralName, validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
 
 // ====================================================================================================================================
 // THE PROJECTION. `meta` is what readEntityWithDescriptions hands entityFromMetadata: the SDK's flattened `displayName`, and the raw

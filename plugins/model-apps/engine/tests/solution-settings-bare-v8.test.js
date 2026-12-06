@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm, disposeSdkRealm } = require('./helpers/strict-sdk-realms.js');
 const { settingsWorld, settingsWorldOver } = require('./helpers/solution-settings-vectors.js');
-const { createEngine } = require('../index.js');
+const { createEngine } = require('#model-apps/engine/index.js');
 
 const { engineDir } = registeredEngine();
 test.after(disposeSdkRealm);

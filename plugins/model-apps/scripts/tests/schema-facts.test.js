@@ -1,12 +1,13 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { schemaFacts, isBuildableColumn } = require('../../engine/features/tables/schema-facts.js');
+const { schemaFacts, isBuildableColumn } = require('#model-apps/engine/features/tables/schema-facts.js');
 const { assertGolden } = require('./helpers/golden.js');
 
-const sample = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', `app-spec.${n}.json`), 'utf8'));
+const sample = (n) => JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', `app-spec.${n}.json`), 'utf8'));
 
 test('isBuildableColumn: every type except Lookup is buildable; Customer is buildable', () => {
   for (const type of ['Text', 'Memo', 'Choice', 'MultiChoice', 'Boolean', 'Money', 'DateTime', 'Integer', 'BigInt', 'Decimal', 'Double', 'File', 'Image', 'AutoNumber', 'Customer']) {

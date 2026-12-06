@@ -5,12 +5,13 @@
 // (scripts/host/app-theme-reads.js) are scripts/tests/gate-pairs-theme.test.js; this file holds what the explicit side alone
 // must do, the sequences that broke an earlier design built on marks and object identity among them.
 
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../../scripts/host/dataverse-origin.js');
+const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
 const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
 
 const ENTRIES = {
@@ -618,7 +619,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
 }
 
 test('theme read facet: the explicit route judges with the same rules as the ambient guard — one module, required by both', () => {
-  const ambient = require('../../scripts/host/app-theme-reads.js');
+  const ambient = require('#model-apps/scripts/host/app-theme-reads.js');
   assert.equal(ambient.MAX_PAGES, loaded.theme.MAX_PAGES);
   assert.equal(ambient.READ_INCOMPLETE, loaded.theme.READ_INCOMPLETE);
 });
@@ -643,7 +644,7 @@ test('theme read facet: a host may make the incomplete read\'s error; anything b
   const error = await root.withScope(run.themeRead({ appId: APP }), (child) => child.dataverse.get(READ).then(() => null, (e) => e));
   assert.ok(error instanceof ThemeError);
   assert.equal(error.code, 'APP_THEME_READ_INCOMPLETE');
-  assert.equal(require('../../scripts/host/app-theme-reads.js').isReadIncomplete(error), true);
+  assert.equal(require('#model-apps/scripts/host/app-theme-reads.js').isReadIncomplete(error), true);
 });
 
 // ---- every hand-off point the theme facet's source has is classified (helpers/hand-off-points.js) ----
@@ -718,7 +719,7 @@ test('theme hand-off points: every point the theme facet\'s source has is a row 
 });
 
 test('theme hand-off points: negative control — an outside call or an await added to the theme facet is a point no row covers yet', () => {
-  const gates = require('node:path').join(__dirname, '..', 'gates');
+  const gates = require('node:path').join(PLUGIN_ROOT, 'engine', 'gates');
   const anchor = '    const state = lineage ? stateOf(lineage) : undefined;\n';
   const read = (file) => {
     const text = require('node:fs').readFileSync(require('node:path').join(gates, file), 'utf8').replace(/\r\n/g, '\n');

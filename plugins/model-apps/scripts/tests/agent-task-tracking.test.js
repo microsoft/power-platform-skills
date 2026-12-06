@@ -5,12 +5,13 @@
 // instruction it can only skip or fake, and the model improvises. Agent files are prose to every other test, so the
 // wording that says what to do without a task tool is pinned here.
 // See references/agent-interaction-contract.md -> "A declared tool is not always a delivered one".
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const AGENTS = path.join(PLUGIN, 'agents');
 
 // Line endings normalized, as in the other document tests: a Windows checkout turns them into CRLF.

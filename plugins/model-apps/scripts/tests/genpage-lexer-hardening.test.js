@@ -1,17 +1,18 @@
 'use strict'; // @test area=genpage layer=unit kind=behaviour
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const v8 = require('node:v8');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'source-literals.js'));
-const { pageStructureProblems } = require(path.join(__dirname, '..', 'host', 'page-structure.js'));
-const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(__dirname, '..', 'host', 'pageref-resolver.js'));
+const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'source-literals.js'));
+const { pageStructureProblems } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-structure.js'));
+const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'pageref-resolver.js'));
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require(path.join(__dirname, '..', 'host', 'typescript-views.js')).setParserCheck(false);
+require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'typescript-views.js')).setParserCheck(false);
 const { OBJECT_DIVISION_PAGE_RUNNABLE, MISREAD_PAGES, runnable } = require('./helpers/misread-page.js');
 
 function runNavigationSnippet(code) {

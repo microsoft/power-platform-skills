@@ -8,8 +8,9 @@
 //              the status and a Dataverse error body, e.g. { "error": { "code": "0x80040203", "message": "<message>" } }
 //   }
 // Same shape as fake-connection-reference-preload.js, which refuses only connection references; this one is for any path.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
-const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const http = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 
 const scenario = JSON.parse(process.env.WRITE_PIN_ORG || '{}');

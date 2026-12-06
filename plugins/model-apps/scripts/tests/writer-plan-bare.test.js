@@ -12,7 +12,7 @@ const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 const { planVectorsText } = require('../../engine/tests/helpers/writer-plan-vectors.js');
-const { migrateAppSpec } = require('../../engine/contract/app-spec.js');
+const { migrateAppSpec } = require('#model-apps/engine/contract/app-spec.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 
 const PARTS = { pageChecks: 'build/writer/page-checks.js', appShell: 'build/writer/app-shell.js', plan: 'build/writer/plan.js' };

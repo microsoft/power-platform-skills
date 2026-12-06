@@ -9,8 +9,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
-const { takeWriterDefaults } = require('../../engine/ports/writer.js');
-const node = require('../../engine/build/writer/run-notes.js');
+const { takeWriterDefaults } = require('#model-apps/engine/ports/writer.js');
+const node = require('#model-apps/engine/build/writer/run-notes.js');
 
 const text = (value) => JSON.stringify(value, null, 1);
 const ROUTES = ['ambient', 'engine', 'ambient, no theme run handed'];

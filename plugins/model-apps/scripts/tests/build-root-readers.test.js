@@ -9,8 +9,8 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { makeBuildBases } = require('../host/build-root-bases.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
 const { witness, reads, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
 
 const ended = { r: { ok: true }, thrown: null };

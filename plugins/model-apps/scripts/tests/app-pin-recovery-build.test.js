@@ -16,11 +16,11 @@ const path = require('node:path');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PAGE_TYPE_PATH, withPageType } = require('./helpers/page-component-type.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
-const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
 const { membershipSpec, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { appPinServer, VIEW, CHART } = require('./helpers/app-pin-server.js');
-const { pinIntentOf } = require('../../engine/features/app/app-pin-recovery.js');
+const { pinIntentOf } = require('#model-apps/engine/features/app/app-pin-recovery.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);

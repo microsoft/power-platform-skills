@@ -17,8 +17,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
-const { planFor } = require('../host/sdk-build.js');
+const { selectSummaryTables } = require('#model-apps/engine/contract/ai-candidates.js');
+const { planFor } = require('#model-apps/scripts/host/sdk-build.js');
 
 const specWith = (summaries) => ({
   solution: { uniqueName: 'ZZAi', publisherPrefix: 'zza' },

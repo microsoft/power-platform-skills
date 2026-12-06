@@ -9,6 +9,7 @@
 // And, in a process of its own: the engine refuses a malformed spec and a dry run's option before it takes the lease (nothing loaded
 // of the build, nothing written), and an engine start-up and its --describe load nothing of the build.
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,9 +19,9 @@ const test = require('node:test');
 const recorder = require('./helpers/route-oracle-recorder.js');
 const { sweepOne } = require('./record-apply-pins.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const PRELOAD = path.join(__dirname, 'helpers', 'engine-app-build-preload.js');
-const RECORDINGS = path.resolve(PLUGIN, '..', '..', 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
+const RECORDINGS = path.resolve(REPO_ROOT, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
 const SWEEP = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'apply-pins', 'sweep.json'), 'utf8'));
 const SIDECAR = 'engine-app-build.json';
 

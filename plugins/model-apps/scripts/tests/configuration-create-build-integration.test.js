@@ -11,14 +11,14 @@ const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { runCommand: runCommandIn } = require('./helpers/configuration-command.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { configurationSendOnce } = require('../host/configuration-transport.js');
-const { scopeOf } = require('../../engine/context/request-scope.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { scopeOf } = require('#model-apps/engine/context/request-scope.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const { STAGES } = require('../../engine/support/stages.js');
-const { STATE_FILE } = require('../host/configuration-create-state.js');
-const { CONFIGURATION_CREATE_KIND_TABLE } = require('../host/configuration-create-plan.js');
+const { STAGES } = require('#model-apps/engine/support/stages.js');
+const { STATE_FILE } = require('#model-apps/scripts/host/configuration-create-state.js');
+const { CONFIGURATION_CREATE_KIND_TABLE } = require('#model-apps/scripts/host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';
 const CONFIG_SET = /^\/(environmentvariabledefinitions|environmentvariablevalues|connectionreferences|customapis|customapirequestparameters|customapiresponseproperties|duplicaterules|duplicateruleconditions)\b/;
@@ -283,7 +283,7 @@ test('the SDK never pushes, creates, edits or publishes a configuration artifact
   }
   const workspaceDir = makeTempDir('cfg-create-int-ws-');
   // Required here, not at the top, so the rest of this file depends on the build's requests alone, not on this module.
-  const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
+  const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
   attachConfigurationCreateBridge(sdk, { httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), sleep: async () => {} });
   const build = (spec) => buildModelApp(spec, { apply: true, env: org.origin, phases: STAGES.data, workspaceDir, retryDelayMs: 0 }, { sdk, log: () => {}, warn: () => {} });
   const first = await build(makeSpec());
@@ -447,7 +447,7 @@ test('a build with no configuration, and a protected build, keep no create recei
 });
 
 test('a declaration the compiler refuses stops the build before any request is sent or any receipt is saved', async () => {
-  const A = require('../host/configuration-artifacts.js');
+  const A = require('#model-apps/scripts/host/configuration-artifacts.js');
   const original = A.buildArtifact;
   A.buildArtifact = (...args) => { const a = original(...args); return args[0] && args[0].kind === 'customApi' ? { ...a, hint: 'h' } : a; };
   let out;

@@ -6,11 +6,11 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createLeaseWorkflow } = require('../../engine/build/apply-lease-ports.js');
-const { openManagedBindings } = require('../host/managed-bindings.js');
-const { createEpochGrants } = require('../../engine/gates/epoch-grants.js');
-const L = require('../../engine/context/scope-lineage.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { createLeaseWorkflow } = require('#model-apps/engine/build/apply-lease-ports.js');
+const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createEpochGrants } = require('#model-apps/engine/gates/epoch-grants.js');
+const L = require('#model-apps/engine/context/scope-lineage.js');
+const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
 const { grantLease, standInFeature, sent, settled, ENV, APP, MAIN, OTHER, SOL, H } = require('./helpers/epoch-grant-lease.js');
 
 const VERSION = 'W/"7"';

@@ -3,12 +3,13 @@
 // --overwrite-deployed. A prompt the user cannot see must never become permission to replace
 // a deployed page. These assertions are anchored to that rule, the record step, and the
 // workflow-log instruction, not to nearby prose that happens to share a word.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(PLUGIN_ROOT);
 const editFlow = fs.readFileSync(path.join(ROOT, 'skills', 'genpage', 'edit-flow.md'), 'utf8');
 const skill = fs.readFileSync(path.join(ROOT, 'skills', 'genpage', 'SKILL.md'), 'utf8');
 const verifyFlow = fs.readFileSync(path.join(ROOT, 'skills', 'genpage', 'verify-flow.md'), 'utf8');

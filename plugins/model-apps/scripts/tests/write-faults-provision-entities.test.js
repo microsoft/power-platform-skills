@@ -4,13 +4,14 @@
 // after the write was applied and a body cut off, on its first read, on the solution's create, on the first table's create (every
 // answer) and on the columns, relationships and records after it; a rerun after a lost table create; a run killed with a table create
 // applied, then run again. Every case pins the output, the files and every request sent, and that no access token is printed.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const path = require('node:path');
 const { ENV, fake, faultCase, eachAnswer, rerun, pinFaults } = require('./helpers/write-faults-cases.js');
 const { copy } = require('./helpers/cli-case-kit.js');
 
 const script = 'provision-entities.js';
-const SPEC = path.resolve(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json');
+const SPEC = path.resolve(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
 const argv = ['--env', ENV, '--input', '@app/app-spec.json', '--apply'];
 const sample = [...argv, '--sample-data'];
 const org = fake('write-pin-lifecycle-org-preload.js');

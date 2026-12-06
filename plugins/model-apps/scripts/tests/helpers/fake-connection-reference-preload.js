@@ -6,8 +6,9 @@
 //   CCR_FAKE_SCENARIO = JSON { seed?: [connectionreference rows to create first], refuse?: { status, message } }
 //     refuse answers every POST to connectionreferences with that status and a Dataverse error body, e.g.
 //     { "error": { "code": "0x80040203", "message": "<message>" } }
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
-const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
+const http = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 
 const scenario = JSON.parse(process.env.CCR_FAKE_SCENARIO || '{}');

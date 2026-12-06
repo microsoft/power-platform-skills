@@ -6,6 +6,7 @@
 // references/custom-api.md document, every value of a conservative shape known to be safe (page-bindings.js has the threat model). Anything else leaves the list out of the spec, said by its place and a vetted
 // name, never the value or an unrecognized key. A rebuild into the environment a page came from leaves on the page what a spec does not state: mergeBindings is that rule, and what planEdits (genpage-sdk.js)
 // reads a list as "already holds" with.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -19,8 +20,8 @@ const {
   statableBindings,
   bindingProblemText,
   mergeBindings,
-} = require('../host/page-bindings.js');
-const { PARAMETER_KIND_BY_TYPE } = require('../list-custom-apis.js');
+} = require('#model-apps/scripts/host/page-bindings.js');
+const { PARAMETER_KIND_BY_TYPE } = require('#model-apps/scripts/list-custom-apis.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const SHAREPOINT = { logicalName: 'contoso_sharepoint', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline', dataset: 'https://contoso.sharepoint.com/sites/x', tables: ['11111111-2222-3333-4444-555555555555'], tableDisplayNames: ['Pets'] };
@@ -73,7 +74,7 @@ test('declared Custom API kinds: the vocabulary contains exactly ten declared pr
 });
 
 test('declared Custom API kinds: discovery and validation use one immutable pure contract without a CLI dependency', () => {
-  const shared = require('../../engine/contract/custom-api-kinds.js');
+  const shared = require('#model-apps/engine/contract/custom-api-kinds.js');
   assert.strictEqual(PARAMETER_KINDS, shared.PARAMETER_KINDS);
   assert.strictEqual(PARAMETER_KIND_BY_TYPE, shared.PARAMETER_KIND_BY_TYPE);
   assert.ok(Object.isFrozen(shared.PARAMETER_KINDS) && Object.isFrozen(shared.PARAMETER_KIND_BY_TYPE));
@@ -83,13 +84,13 @@ test('declared Custom API kinds: discovery and validation use one immutable pure
     visited.add(module.id);
     for (const child of module.children) visit(child);
   }
-  visit(require.cache[require.resolve('../host/page-bindings.js')]);
-  assert.ok(!visited.has(require.resolve('../list-custom-apis.js')), 'production statability never loads the CLI entry point');
-  assert.deepStrictEqual(require.cache[require.resolve('../../engine/contract/custom-api-kinds.js')].children, []);
+  visit(require.cache[require.resolve('#model-apps/scripts/host/page-bindings.js')]);
+  assert.ok(!visited.has(require.resolve('#model-apps/scripts/list-custom-apis.js')), 'production statability never loads the CLI entry point');
+  assert.deepStrictEqual(require.cache[require.resolve('#model-apps/engine/contract/custom-api-kinds.js')].children, []);
 });
 
 test('declared Custom API kinds: both App Spec references agree with the runtime vocabulary', () => {
-  const references = path.join(__dirname, '..', '..', 'references');
+  const references = path.join(PLUGIN_ROOT, 'references');
   const schema = fs.readFileSync(path.join(references, 'app-spec-schema.md'), 'utf8');
   const row = schema.split(/\r?\n/).find((line) => /^\s*\|\s*\|\s*`parameterKinds`\s*\|/.test(line));
   assert.ok(row);

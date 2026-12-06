@@ -9,17 +9,18 @@
 //      that deploys, activates, and never fires. See sdk-uptake-contract.test.js.
 //   3. REAL BUNDLE — the mapped def is pushed through the shipped SDK and the compiled XAML is
 //      inspected. Only this proves the author's columns actually reach the platform.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../host/app-spec.js');
-const { businessRuleDef } = require('../host/sdk-build.js');
+const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { businessRuleDef } = require('#model-apps/scripts/host/sdk-build.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -346,7 +347,7 @@ test('REAL BUNDLE: dataType maps to a WorkflowAttributeType on CONDITIONS and is
   const UNTYPED_TOKEN = '0';
   // What the SetFieldValue action path emits for every token: WorkflowAttributeType.String.
   const ACTION_STRING_TOKEN = '14';
-  const { BUSINESS_RULE_DATA_TYPES } = require('../host/app-spec.js');
+  const { BUSINESS_RULE_DATA_TYPES } = require('#model-apps/scripts/host/app-spec.js');
   // The enum the SDK serializes into, restated here INDEPENDENTLY of the engine's own table so this
   // is an oracle rather than a restatement of `workflowAttributeType`.
   const EXPECTED_ENUM = {
@@ -455,7 +456,7 @@ test('a DateTime dataType is rejected at the spec gate, not mid-build', () => {
 
 // --- verify reconciles business rules (previously: no checks at all) ----------------------------
 
-const { verifySpec } = require('../host/verify-spec.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
 
 function ruleSpec(status) {
   const s = specWith([{
@@ -529,7 +530,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // does not prove another definition was created by this run, so rebuild must not delete it.
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runBuildInPlace } = require('../host/sdk-build.js');
+const { runSdkBuild: runBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
 const runBuild = inOwnFolder(runBuildInPlace);
 
 function ruleOnlySpec() {
@@ -616,7 +617,7 @@ test('REAL BUNDLE: the validator accepts EVERY shape this spec surface can autho
   // App Spec already allows. So the assertion is over the spec surface's OWN declared sets rather
   // than a hand-picked sample — a future operator or action type added to app-spec.js is covered the
   // day it is added, without anyone remembering to extend this test.
-  const { BUSINESS_RULE_OPERATORS, BUSINESS_RULE_VALUELESS_OPERATORS, BUSINESS_RULE_ACTION_TYPES, BUSINESS_RULE_SCOPES, BUSINESS_RULE_DATA_TYPES } = require('../host/app-spec.js');
+  const { BUSINESS_RULE_OPERATORS, BUSINESS_RULE_VALUELESS_OPERATORS, BUSINESS_RULE_ACTION_TYPES, BUSINESS_RULE_SCOPES, BUSINESS_RULE_DATA_TYPES } = require('#model-apps/scripts/host/app-spec.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brval-'));
   dirs.push(dir);
@@ -735,7 +736,7 @@ test('a single existing rule is left completely alone', async () => {
 // Every business-rule query must therefore filter `type eq 1`. Without it the build tried to delete
 // the activated copy (405), warned about a "duplicate" that did not exist, and verify would have
 // failed EVERY active rule. The vendored SDK's own orphan probe filters the same way.
-const { businessRuleFilter } = require('../host/sdk-build.js');
+const { businessRuleFilter } = require('#model-apps/scripts/host/sdk-build.js');
 
 test('businessRuleFilter selects the definition only', () => {
   const f = businessRuleFilter("O'Brien rule", 'CFO_WorkOrder');
@@ -764,7 +765,7 @@ test('every business-rule query constrains workflow type intentionally', () => {
     assert.match(src, /\bbusinessRuleFilter\(/, `${file} queries business rules through businessRuleFilter`);
   }
   // The teardown's handlers are its pure half (engine/teardown/apply.js), which host/sdk-teardown.js binds to the Node ports.
-  const teardown = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'), 'utf8');
+  const teardown = fs.readFileSync(path.resolve(PLUGIN_ROOT, 'engine', 'teardown', 'apply.js'), 'utf8');
   assert.match(teardown, /type eq 1 or type eq 2/, 'teardown must include the activated-copy row it is responsible for deleting');
 });
 
@@ -819,7 +820,7 @@ test('an object-valued businessRules is a validation error, not a TypeError', ()
   // spec-shape normalises collections so a malformed spec fails at the gate with a message naming
   // the field. `businessRules`/`conditions`/`actions` were missing from that map, so an object where
   // an array belongs reached a raw `for...of` and threw.
-  const { validateAppSpec: validate } = require('../host/app-spec.js');
+  const { validateAppSpec: validate } = require('#model-apps/scripts/host/app-spec.js');
   const spec = specWith([]);
   spec.businessRules = { name: 'not an array' };
   const res = validate(spec); // must not throw
@@ -828,7 +829,7 @@ test('an object-valued businessRules is a validation error, not a TypeError', ()
 });
 
 test('object-valued conditions/actions are reported, not thrown', () => {
-  const { validateAppSpec: validate } = require('../host/app-spec.js');
+  const { validateAppSpec: validate } = require('#model-apps/scripts/host/app-spec.js');
   for (const field of ['conditions', 'actions']) {
     const spec = specWith([{ ...RULE, [field]: { bad: true } }]);
     const res = validate(spec); // must not throw
@@ -1106,7 +1107,7 @@ test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silentl
   const sdkOperators = [...m[0].matchAll(/(\w+):\s*[A-Za-z_$][\w$]*(?:\.WorkflowConditionOperator)?\.\w+/g)].map((x) => x[1]);
   assert.ok(sdkOperators.length >= 16, `expected the full table, got ${sdkOperators.length}: ${sdkOperators}`);
 
-  const { BUSINESS_RULE_OPERATORS } = require('../host/app-spec.js');
+  const { BUSINESS_RULE_OPERATORS } = require('#model-apps/scripts/host/app-spec.js');
   const notInSdk = BUSINESS_RULE_OPERATORS.filter((o) => !sdkOperators.includes(o));
   assert.deepStrictEqual(notInSdk, [],
     `these spec operators are NOT in the SDK table, so they would silently deploy as Equals: ${notInSdk}`);
@@ -1283,7 +1284,7 @@ test('the two skip REASONS are reported separately — they warrant opposite mes
 test('a FULL-phase verify still demands the rule', async () => {
   // The over-correction to avoid: treating every phase list as permission to stop checking. A full
   // build lists every phase, so nothing is relaxed there.
-  const { PHASES } = require('../../engine/support/stages.js');
+  const { PHASES } = require('#model-apps/engine/support/stages.js');
   const r = await verifySpec(ruleSpec(), baseReader([]), { phases: PHASES });
   assert.strictEqual(ruleCheck(r).present, false);
   assert.ok(r.missing.some((m) => m.kind === 'business-rule'));
@@ -1350,7 +1351,7 @@ test('a failed solution add on the reuse path WARNS — it never fails an otherw
 // and nothing in it names the gate. The FIRST create of a build answering exactly this is read as "not available here"; the same answer
 // after a rule of this build was created, or any other failure, is not.
 const MEMBER_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
-const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('#model-apps/scripts/host/sdk-http-client.js');
 // `history` is what the plugin's HTTP client says of the sends that led to the answer (host/sdk-http-client.js): the one send of a first attempt by default;
 // null is an answer from a transport that says nothing.
 function memberRefusal({ status = 400, code = '0x80040216', url = MEMBER_URL, message = 'An unexpected error occurred.', history = { sends: 1, earlierAmbiguous: false } } = {}) {
@@ -1431,7 +1432,7 @@ test('REAL BUNDLE: the refusal the bundle throws for HTTP 400 0x80040216 skips t
   dirs.push(dir);
   const memberPosts = [];
   // The plugin's own HTTP client over a fake transport: it is the one that tells the SDK's error what the sends before the answer were.
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', {
     getToken: () => 'TOK',
     sleep: async () => {},
@@ -1601,7 +1602,7 @@ test('only the answer the gate could accept is followed by a read: another refus
 const LATER_PHASES = ['business-rules', 'dashboards', 'app-shell'];
 async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRows = () => []) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
   const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-hist-'));
   dirs.push(dir);

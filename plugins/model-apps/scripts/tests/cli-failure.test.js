@@ -11,9 +11,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { AZ_TIMEOUT_ENV, MIN_AZ_TIMEOUT_MS, MAX_AZ_TIMEOUT_MS, azTimeoutMs, cliFailureKind, azTimeoutAdvice } = require('../host/cli-failure.js');
-const runner = require('../host/process-runner.js');
-const auth = require('../host/dataverse-auth.js');
+const { AZ_TIMEOUT_ENV, MIN_AZ_TIMEOUT_MS, MAX_AZ_TIMEOUT_MS, azTimeoutMs, cliFailureKind, azTimeoutAdvice } = require('#model-apps/scripts/host/cli-failure.js');
+const runner = require('#model-apps/scripts/host/process-runner.js');
+const auth = require('#model-apps/scripts/host/dataverse-auth.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -140,7 +140,7 @@ test('a CLI that answers, refuses, or is absent is not called slow', async () =>
 // untrusted checkout can hold shell syntax (`x;rm -rf ~;.tsx`, `$(…)`, backticks). It must reach the program the command runs as exactly ONE argument that no shell
 // reads anything in — in the shells the skill's commands are written for, PowerShell and the POSIX shells — or not be written into the command at all.
 test('commandArg writes a plain value bare, quotes everything else in single quotes, and has no spelling for what a shell cannot pass on unchanged', () => {
-  const { commandArg, commandArgOrPlaceholder } = require('../host/cli-failure.js');
+  const { commandArg, commandArgOrPlaceholder } = require('#model-apps/scripts/host/cli-failure.js');
   for (const plain of ['out/overview.tsx', 'page.tsx', 'C:/Users/Dev/page.tsx', 'café/página-1_v2.tsx', 'a:b']) {
     assert.strictEqual(commandArg(plain), plain, `${plain}: written bare`);
   }
@@ -189,7 +189,7 @@ test('commandArg writes a plain value bare, quotes everything else in single quo
 // changes an argument only on its way to a native program. Every shell found is used: Windows PowerShell (always there on Windows) and PowerShell 7 (pwsh) when it is
 // installed; elsewhere sh, and bash, zsh and pwsh when they are installed.
 test('commandArg\'s spellings reach a program run from a real shell as exactly the value, and nothing in them runs', () => {
-  const { commandArg } = require('../host/cli-failure.js');
+  const { commandArg } = require('#model-apps/scripts/host/cli-failure.js');
   const { spawnSync } = require('node:child_process');
   const os = require('node:os');
   const path = require('node:path');
@@ -233,7 +233,7 @@ test('commandArg\'s spellings reach a program run from a real shell as exactly t
 // needed, not just cautious. Windows only: the POSIX shells pass every one of them on; it is Windows PowerShell's command line (and, for `--%`, both PowerShells)
 // that changes them.
 test('a value commandArg has no spelling for is one a real Windows shell does not pass on unchanged when single-quoted', { skip: process.platform !== 'win32' && 'the values are changed on Windows' }, () => {
-  const { commandArg } = require('../host/cli-failure.js');
+  const { commandArg } = require('#model-apps/scripts/host/cli-failure.js');
   const { spawnSync } = require('node:child_process');
   const os = require('node:os');
   const path = require('node:path');

@@ -5,16 +5,16 @@
 // reached the server, so "nothing was sent" is read off the wire, not off a fake.
 const nodeHttp = require('node:http');
 const assert = require('node:assert/strict');
-const { evidencedEngineHttp } = require('../../host/node-transport.js');
-const { createNodeUrl } = require('../../host/node/url.js');
-const { createCancelController } = require('../../../engine/ports/cancel.js');
-const { createWriteRoot } = require('../../../engine/gates/write-root.js');
-const { createManagedLifecycle } = require('../../../engine/build/managed-lifecycle.js');
-const { createLeasePublication, createLeaseWorkflow } = require('../../../engine/build/apply-lease-ports.js');
-const { openManagedContext } = require('../../host/managed-bindings.js');
-const { runManagedFeature } = require('../../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../../host/publication-barrier.js');
-const { environmentFingerprint } = require('../../host/page-ownership-records.js');
+const { evidencedEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
+const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+const { createManagedLifecycle } = require('#model-apps/engine/build/managed-lifecycle.js');
+const { createLeasePublication, createLeaseWorkflow } = require('#model-apps/engine/build/apply-lease-ports.js');
+const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
 const D = require('./gate-pairs-dispatch.js');
 const { makeTempDir } = require('./temp-dirs.js');
 

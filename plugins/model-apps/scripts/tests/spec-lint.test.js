@@ -2,8 +2,8 @@
 // plugins/model-apps/scripts/tests/spec-lint.test.js
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { lintAppSpec, NO_VALUE_OPS, KNOWN_FILTER_OPS } = require('../../engine/contract/spec-lint.js');
-const { migrateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec, NO_VALUE_OPS, KNOWN_FILTER_OPS } = require('#model-apps/engine/contract/spec-lint.js');
+const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
 
 const base = () => ({
   solution: { uniqueName: 'X', publisherPrefix: 'new' },
@@ -614,7 +614,7 @@ test('id-passthrough tiles: visualizationId is chart-only, and a chart needs BOT
     `a chart tile without a visualizationId must be rejected; got ${JSON.stringify(lintAppSpec(noViz).errors)}`);
 
   // …and validateAppSpec must agree, or a spec validates clean and then fails its own lint.
-  const { validateAppSpec } = require('../host/app-spec.js');
+  const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
   assert.ok(validateAppSpec(noViz, { profile: 'plan' }).errors.some((m) => /also needs visualizationId/i.test(m)),
     'the validator and the lint must enforce the same chart-ID contract');
 });
@@ -700,7 +700,7 @@ test('lint warns on lead and opportunity D365-owned tables', () => {
 test('lint warns on a per-table summary prompt key that is never read, naming where the prompt goes', () => {
   const s = base();
   s.ai = { summaries: { default: 'off', tables: { new_ticket: { enabled: true, prompt: 'Summarise the ticket in two sentences.', instructions: 'x', colour: 'red' } } } };
-  const { validateAppSpec } = require('../host/app-spec.js');
+  const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
   assert.deepStrictEqual(validateAppSpec(s, { profile: 'plan' }).errors.filter((e) => /ai\.summaries/.test(e)), [], 'validation does not reject an unknown key, so lint is where it is caught');
   const r = lintAppSpec(s);
   assert.deepStrictEqual(r.errors, [], 'a warning, not an error');
@@ -716,9 +716,9 @@ test('lint warns on a per-table summary prompt key that is never read, naming wh
 });
 
 test('a prompt warning does not enable a disabled-by-default summary', () => {
-  const { validateAppSpec } = require('../host/app-spec.js');
-  const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
-  const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
+  const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+  const { selectSummaryTables } = require('#model-apps/engine/contract/ai-candidates.js');
+  const { buildPromptSpec } = require('#model-apps/engine/features/ai/prompt.js');
   const instruction = 'Summarise the ticket in two sentences.';
   const defaultInstruction = 'Summarize this Ticket as a short paragraph highlighting the most important details and any recent activity.';
   for (const [mode, enabled, selected] of [

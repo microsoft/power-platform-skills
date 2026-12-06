@@ -1,4 +1,5 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
@@ -6,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
-const { readerFor, appIdFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../host/verify-spec.js');
+const { readerFor, appIdFor } = require('#model-apps/scripts/verify-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
 const { appSpec, column, nameColumn } = require('./helpers/column-gate-specs.js');
 const dashboardReads = require('./helpers/dashboard-two-language-reads.js');
@@ -296,7 +297,7 @@ test('readerFor.appRoleIds fails closed when the association rows cannot be read
 // The CLI as a sandboxed script. The spec is judged by the engine's own app.verify (engine/operations/app-verify.js), never by a stand-in:
 // a test that needs a refusal or a warning hands a spec that really has one (`specObject`); the default is a valid spec with nothing to warn of.
 function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], missing: [] }, sdkThrows = null, invokeAsMain = false, specObject = null, realGates = false, sdkFactory = null, disposeOutcome }) {
-  const scriptPath = path.join(__dirname, '..', 'verify-model-app.js');
+  const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'verify-model-app.js');
   const source = `${fs.readFileSync(scriptPath, 'utf8')}\nmodule.exports.__mainForTest = main;\n`;
   const events = [];
   const stderr = [];
@@ -334,7 +335,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
     if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === './host/dataverse-auth.js') {
@@ -347,9 +348,9 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
         },
         emitResult: (ok, payload, options) => events.push({ type: 'emitResult', ok, payload, options }),
         // Pure, so the real one — the CLI uses it to identify the environment's baseline.
-        dataverseOrigin: require('../host/dataverse-auth.js').dataverseOrigin,
+        dataverseOrigin: require('#model-apps/scripts/host/dataverse-auth.js').dataverseOrigin,
         // Pure as well: the `--language-code` flag, read the way the build reads it.
-        readLanguageCodeFlag: require('../host/dataverse-auth.js').readLanguageCodeFlag,
+        readLanguageCodeFlag: require('#model-apps/scripts/host/dataverse-auth.js').readLanguageCodeFlag,
       };
     }
     if (id === './host/sdk-http-client.js') {
@@ -789,8 +790,8 @@ test('verify CLI accepts a positional spec, leaves the default workspace alone, 
   // default workspace via path.join, so on a POSIX runner it produces `samples/.maker-workspace`
   // and a backslash-anchored assertion could never match (this test failed on every non-Windows CI
   // runner for that reason, not because the CLI was wrong).
-  const specPath = path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json');
-  const defaultWorkspace = path.join(__dirname, '..', '..', 'samples', '.maker-workspace');
+  const specPath = path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
+  const defaultWorkspace = path.join(PLUGIN_ROOT, 'samples', '.maker-workspace');
   const harness = loadVerifyCli({
     parseResult: { positional: [specPath], flags: { env: 'https://org.example' } },
     verifyResult: {
@@ -1178,7 +1179,7 @@ function runVerifyProcess(spec, fake, { manifestVersion } = {}) {
     const run = spawnSync(process.execPath, [
       ...(fake ? ['--require', FAKE_VERIFY_PRELOAD] : []),
       ...(manifestVersion !== undefined ? ['--require', MANIFEST_VERSION_PRELOAD] : []),
-      path.join(__dirname, '..', 'verify-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`,
+      path.join(PLUGIN_ROOT, 'scripts', 'verify-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`,
     ], {
       timeout: 60000,
       env: {
@@ -1365,7 +1366,7 @@ test('entityPrivileges REAL BUNDLE: the SDK method exists and returns the shape 
   // The seam that matters. A hand-written SDK stub proves only that the mapping is self-consistent;
   // it would stay green if `getEntityPrivileges` were renamed or dropped by a re-vendor, or if it
   // returned a different shape. Drive the actual bundle over a fake Dataverse instead.
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entpriv-real-'));
   const urls = [];
   const httpClient = {
@@ -1838,7 +1839,7 @@ test('readerFor + verifySpec: on two layers in two languages, a dashboard that c
 // the reader hands verify is the tiles the SDK reads out of the saved layer. `publishedVersion` is the published row's `@odata.etag`
 // when given (the row answers none otherwise) and `version` the saved layer's; `reads` is the order the stub was asked in.
 async function readDashboardThroughRealBundle(t, id, published, draft, { publishedVersion, version = 'W/"7"' } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-dash-layers-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const reads = [];
@@ -2118,7 +2119,7 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard are read for a u
 // A client per isolated read ran `az account get-access-token` once per dashboard. One client serves every read of a
 // run — the run's own when it is given — while each read still gets a fresh SDK in its own throwaway workspace.
 test('isolatedReaderFor shares one HTTP client across reads, each with a fresh SDK', async () => {
-  const { isolatedReaderFor } = require('../verify-model-app.js');
+  const { isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
   // Every verb a real HttpClient has: the SDK refuses, when it is made, a client without get, post, patch and delete.
   const never = async () => { throw new Error('no request is made'); };
   const client = { request: never, get: never, post: never, patch: never, delete: never };
@@ -2309,7 +2310,7 @@ test('readerFor + verifySpec names the 1:N that holds an N:N schema name', async
 // --inspect-components (engine/verify/feature-verify.js through the run's SDK). The build records no row id for a command control, so
 // each is looked up by its caption on the surface its location deploys to: a caption match is discovery and never a pass,
 // and a control served elsewhere fails. Without the flag nothing is inspected and the result is what it was.
-const { componentTargetsFor } = require('../verify-model-app.js');
+const { componentTargetsFor } = require('#model-apps/scripts/verify-model-app.js');
 const commandBarOrg = require('./helpers/command-bar-org.js');
 
 // The spec is one verification accepts (the engine judges it): its commands name a declared table and a declared library. That a command's table is
@@ -2407,7 +2408,7 @@ test('componentTargetsFor: each control on the surface its location deploys to, 
 });
 
 test('componentTargetsFor: a repeated caption never takes the key of a control the maker captioned "Go#2" or "Tools > Run", in any order', () => {
-  const { validateCommandTargets } = require('../../engine/verify/feature-verify.js');
+  const { validateCommandTargets } = require('#model-apps/engine/verify/feature-verify.js');
   const keysOf = (commands) => {
     const targets = componentTargetsFor({ commands });
     assert.deepStrictEqual(validateCommandTargets(targets), [], 'the inspection accepts its own input');
@@ -2473,7 +2474,7 @@ async function verifyTwins(rows) {
   await harness.main();
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   const child = spawnSync(process.execPath, ['-e', 'require(process.argv[1]).emitResult(JSON.parse(process.argv[2]), JSON.parse(process.argv[3]))',
-    path.join(__dirname, '..', 'host', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
+    path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
   return { emitted, stderr: harness.stderr.join(''), nameReads, exit: child.status };
 }
 
@@ -2501,8 +2502,8 @@ test('verify CLI: two same-named declared views on one row fail, naming both key
 
 // The same CLI over a reader that answers each savedquery read by its filter, as the service does: by the row's id, or by its table and
 // name. The verdict is again the exit code of the shared result helper, in a child of its own.
-const { createStableCreates } = require('../host/creates-stable-build.js');
-const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const { createStableCreates } = require('#model-apps/scripts/host/creates-stable-build.js');
+const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
 const TICKET_CODE = column({ schemaName: 'new_code', displayName: 'Code', type: 'Text' });
 const ticketView = (name, key, columns = ['new_name']) => ({ entity: 'new_ticket', name, ...(key === undefined ? {} : { key }), reconcile: 'declared', activeOnly: false, columns });
 const ticketRow = (savedqueryid, name, columns = ['new_name']) => ({
@@ -2544,7 +2545,7 @@ async function verifyViewsCli(specObject, rows) {
   await harness.main();
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   const child = spawnSync(process.execPath, ['-e', 'require(process.argv[1]).emitResult(JSON.parse(process.argv[2]), JSON.parse(process.argv[3]))',
-    path.join(__dirname, '..', 'host', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
+    path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
   return { emitted, stderr: harness.stderr.join(''), reads, exit: child.status };
 }
 const R1 = 'aaaaaaaa-0000-4000-8000-000000000001';

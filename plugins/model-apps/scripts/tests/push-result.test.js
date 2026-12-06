@@ -9,19 +9,20 @@
 //
 // The adapter is made in the typed mode for these rows, as it is for a bundle that answers typed outcomes. Made over the vendored
 // bundle it is inert: everything it is given is returned as the same object (and the facade never calls it).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-require('../vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
+require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = SDK_CORE;
-const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/transport/push-result.js');
-const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
-const { pushFailed, requireSuccessfulPush } = require('../host/push-outcome.js');
-const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
-const { writeOutcome } = require('../host/genpage-sdk.js');
+const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('#model-apps/engine/transport/push-result.js');
+const { retryPolicyFor, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { pushFailed, requireSuccessfulPush } = require('#model-apps/scripts/host/push-outcome.js');
+const { partialEnrichment } = require('#model-apps/engine/features/views/default-view-enrichment.js');
+const { writeOutcome } = require('#model-apps/scripts/host/genpage-sdk.js');
 
 const A = createPushResultAdapter(SDK_CORE, { typed: true });
 const ID = '00000000-0000-0000-0000-0000000000aa';
@@ -173,7 +174,7 @@ function declaredPairs(types) {
 
 test('every outcome × recording pair the vendored SDK declares has a row here, and no row is for a pair it does not declare', () => {
   const covered = new Set(CASES.map((c) => `${c.result.outcome}/${(c.result.local && c.result.local.kind) || 'none'}`));
-  const types = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8');
+  const types = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8');
   const { pairs, kinds } = declaredPairs(types);
   assert.deepEqual(kinds.sort(), ['notAttempted', 'notRecorded', 'recorded']);
   assert.deepEqual([...covered].sort(), [...pairs].sort(), 'the declared outcome × recording pairs are exactly the ones given a row');
@@ -184,7 +185,7 @@ test('every outcome × recording pair the vendored SDK declares has a row here, 
 
 test('the typed mode is the vendored SDK\u2019s: detected from the bundle\u2019s exports, and agreeing with its declarations', () => {
   assert.equal(answersTypedOutcomes(SDK_CORE), true);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
+  assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
   assert.equal(createPushResultAdapter(SDK_CORE).typed, true);
   assert.equal(answersTypedOutcomes(LEGACY), false, 'a bundle without the typed exports (2.28.0\u2019s) answers the legacy shape');
 });

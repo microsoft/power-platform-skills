@@ -17,13 +17,13 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bundle = require('../host/sdk-bundle.js');
-const { callEntryOf } = require('../../engine/context/scope-lineage.js');
-const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
-const { BuildHalt } = require('../../engine/transport/halt.js');
-const { isTransientHalt } = require('../build-model-app.js');
-const { makeRunner } = require('../host/entity-provision.js');
-const { classifyFailure } = require('../host/configuration-artifacts.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+const { callEntryOf } = require('#model-apps/engine/context/scope-lineage.js');
+const { retryPolicyFor, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { BuildHalt } = require('#model-apps/engine/transport/halt.js');
+const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+const { makeRunner } = require('#model-apps/scripts/host/entity-provision.js');
+const { classifyFailure } = require('#model-apps/scripts/host/configuration-artifacts.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 
@@ -33,7 +33,7 @@ function buildRoot(origin, sources) {
   b.workflow.mode('off');
   return b.root;
 }
-const { WRITE_ROOT_CODES: C } = require('../../engine/gates/write-root.js');
+const { WRITE_ROOT_CODES: C } = require('#model-apps/engine/gates/write-root.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-refusal-mapping';
 const VARIABLE = Object.freeze({ schemaName: 'contoso_Probe', name: 'Probe', type: 'string', defaultValue: 'x', isRequired: false });
@@ -118,7 +118,7 @@ test('a refusal without the gate run\'s marker is not typed: the SDK sends it on
 });
 
 test('a refusal marked by a run that cannot name its scope carries an unknown count: typed GATE_SCOPE_REFUSED, never run again, classed unknown — never nothing', async () => {
-  const { createRefusalCounts } = require('../../engine/gates/refusal-count.js');
+  const { createRefusalCounts } = require('#model-apps/engine/gates/refusal-count.js');
   const counts = createRefusalCounts({ typed: true });
   const { sdk, created, calls } = await refusingSdk({ marked: (e) => counts.mark(e, Object.freeze({})) });
   const err = await failure(sdk.pushArtifact('environmentVariable', created.id));
@@ -321,8 +321,8 @@ test('a view whose wrap is not a gate run\'s view adds no turn: its client answe
 // `nth` POST: the scope closes AFTER the gate admitted that POST and before it reaches the socket. `act(view, created)` runs
 // inside the command; what it settled with is answered beside what arrived.
 async function cancelledAtDispatch(nth, act) {
-  const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
-  const { evidencedEngineHttp } = require('../host/node-transport.js');
+  const { createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+  const { evidencedEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
   const { transportOver } = require('./helpers/write-root-probe.js');
   const server = await serve((request) => (request.method === 'POST'
     ? { status: 204, headers: { 'odata-entityid': `${server.origin}/api/data/v9.0/environmentvariabledefinitions(11111111-1111-1111-1111-111111111111)` } }
@@ -454,7 +454,7 @@ test('a refusal counts the mutations its sub-scopes handed off: a POST sent in a
 
 // A gate run made as a read or download session makes its run (session-root.js): not a build's, so its refusals are not typed.
 test('a view of a run that is not a build\'s is answered through the compat exit exactly as an ordinary wrapper: the same promise, in its turn, and a refusal as the plain gate-scope-refused', async () => {
-  const { createGateRun } = require('../../engine/gates/gate-run.js');
+  const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
   const answer = Object.freeze({ status: 200, headers: {}, body: { value: [] } });
   const verb = async () => answer;
   const run = createGateRun({ onRefused: () => {} });
@@ -476,11 +476,11 @@ test('a view of a run that is not a build\'s is answered through the compat exit
 });
 
 test('a teardown\'s client still words a refusal of its closed scope as a lost answer: an unknown outcome over CONNECTION_ERROR, never the typed refusal', async () => {
-  const { createTeardownRoot } = require('../../engine/gates/write-root.js');
-  const { evidencedEngineHttp } = require('../host/node-transport.js');
+  const { createTeardownRoot } = require('#model-apps/engine/gates/write-root.js');
+  const { evidencedEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
   const { transportOver } = require('./helpers/write-root-probe.js');
-  const { createPublicationBarrier } = require('../host/publication-barrier.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
   const server = await serve(() => ({ status: 200, body: { value: [] } }));
   const { port, evidence } = evidencedEngineHttp(server.origin, { identity: () => null, read: () => ({ token: null }) });
   const root = createTeardownRoot({ transport: transportOver(server.origin, port), evidence, source: { audience: 'dataverse', getToken: () => TOKEN }, barrier: createPublicationBarrier() });

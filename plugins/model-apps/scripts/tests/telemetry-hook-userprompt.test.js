@@ -1,5 +1,6 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
 
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -15,7 +16,7 @@ const {
 } = require("./fixtures/stub-pac/install.js");
 const { makeTempDir } = require("./helpers/temp-dirs.js");
 
-const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const HOOK = path.join(PLUGIN_ROOT, "hooks", "run-user-prompt-telemetry.js");
 
 // A forbidden native `pac` is prepended to the parent PATH. Every hook spawn replaces

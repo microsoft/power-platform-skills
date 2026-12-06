@@ -7,10 +7,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { main, parseCommand, VERBS } = require('../genpage.js');
+const { main, parseCommand, VERBS } = require('#model-apps/scripts/genpage.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { COMPILER_REFRESH_MARKER } = require('../host/compiler-refresh.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { COMPILER_REFRESH_MARKER } = require('#model-apps/scripts/host/compiler-refresh.js');
+const { sha256 } = require('#model-apps/engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const P1 = '11111111-0000-4000-8000-000000000001';

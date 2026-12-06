@@ -1,8 +1,9 @@
 // @test area=build layer=root kind=behaviour
 'use strict';
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { runProvisionSolution, findPublisher, odataEscape } = require('../provision-solution.js');
+const { runProvisionSolution, findPublisher, odataEscape } = require('#model-apps/scripts/provision-solution.js');
 
 // Mock SDK for tests
 function mockSdk({ publishers = [], solution = [], createSolutionResult = null, createSolutionError = null }) {
@@ -318,12 +319,12 @@ test('runProvisionSolution: valid uniqueName with underscores', async () => {
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 
-const scriptPath = path.join(__dirname, '..', 'provision-solution.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'provision-solution.js');
 const ENVU = 'https://contoso.crm.dynamics.com';
 
 function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmThrows = null, createSolution } = {}) {
   const fsCalls = [];
-  const real = require('../host/dataverse-auth.js');
+  const real = require('#model-apps/scripts/host/dataverse-auth.js');
   const emitted = [];
   const fsStub = {
     mkdtempSync: (p) => { fsCalls.push({ op: 'mkdtemp', p }); return p + 'XXXX'; },
@@ -341,7 +342,7 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
       // Its removal (sdkWorkspace) is the real one, removing through this stub.
       './host/temp-workspace.js': {
         makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
+        sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
       },
       './host/dataverse-auth': {
         parseArgs: real.parseArgs,
@@ -451,7 +452,7 @@ test('a solution that already exists: the script does not read it first, the cre
   assert.deepEqual(result, { ok: false, error: refusal });
   assert.deepEqual(sdk.calls.map((c) => (c.method === 'queryRecords' ? `query ${c.entity}` : c.method)), ['query publisher', 'createSolution'], 'only the publisher is read: the solution is not looked for');
 
-  const skill = require('node:fs').readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'SKILL.md'), 'utf8');
+  const skill = require('node:fs').readFileSync(path.join(PLUGIN_ROOT, 'skills', 'genpage', 'SKILL.md'), 'utf8');
   const start = skill.indexOf('### Phase 6.7: Solution Packaging');
   assert.ok(start > 0, 'the packaging phase is there');
   const phase = skill.slice(start, skill.indexOf('\n### ', start + 1)).replace(/\s+/g, ' ');

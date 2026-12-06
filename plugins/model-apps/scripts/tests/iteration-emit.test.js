@@ -19,14 +19,15 @@
 // Results cross the context boundary as JSON (undefined and thrown errors are compared separately), so nothing depends on another
 // realm's prototypes. The host's own URLSearchParams, FormData and Headers are handed in for their cases: nothing is fetched and no
 // DOM is used.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
 
-const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n?/g, '\n');
+const RULES = fs.readFileSync(path.join(PLUGIN_ROOT, 'references', 'rules.md'), 'utf8').replace(/\r\n?/g, '\n');
 const HEADING = '### 5. Iteration that another page compiler can lose';
 
 let typescript;
@@ -352,8 +353,8 @@ test('Critical Rule 24 names the forms, the conversion and the section, after Ru
 // "changed" for its new emit, nor report its published copy as different from the record a build kept of it: the page keeps the bytes it was
 // published with until its source or its data sources change — and then it is compiled again, with iterator support.
 test('a page stored with the legacy emit keeps it on an unchanged update, a rename and a published-copy check, and takes the iterator emit when its source changes', async () => {
-  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-  const { sha256 } = require('../../engine/support/hash.js');
+  const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+  const { sha256 } = require('#model-apps/engine/support/hash.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const source = "import * as React from 'react';\nconst m = new Map<string, number>([['a', 1]]);\nexport default function Page() { return <div>{[...m.keys()].length}</div>; }\n";
   const legacy = compile(source, 'legacy').outputText;
@@ -393,8 +394,8 @@ test('a page stored with the legacy emit keeps it on an unchanged update, a rena
 });
 
 test('a page stored with the legacy emit is compiled again when only its data sources change — the same source then reads the values the legacy emit lost', async () => {
-  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-  const { sha256 } = require('../../engine/support/hash.js');
+  const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+  const { sha256 } = require('#model-apps/engine/support/hash.js');
   const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
   const source = "import * as React from 'react';\nconst m = new Map<string, number>([['a', 1]]);\nexport default function Page() { return <div>{[...m.keys()].length}</div>; }\n";
   const legacy = compile(source, 'legacy').outputText;
@@ -425,7 +426,7 @@ test('a page stored with the legacy emit is compiled again when only its data so
 // (spreads and loops kept as written) — this fails first: then Critical Rule 24 and Common Errors §5 in references/rules.md, the
 // skills that repeat the rule, and the expectations in this file are revised together.
 test('the real SDK stores a page compiled exactly as these proofs compile it under iterator support: ES5 with downlevelIteration, never the legacy emit', async () => {
-  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+  const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const source = [
     "import * as React from 'react';",

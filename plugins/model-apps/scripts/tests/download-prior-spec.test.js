@@ -6,6 +6,7 @@
 // warnings are worded from what the capture saw, never from a second read of the path. A spec over the sources port's own size
 // bound is download-prior-spec-large.test.js. Where the route differs from the older read it replaced, the older read's outcome is
 // pinned by golden/older-read/download-prior-spec.json, recorded on that read before it was removed.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,10 +16,10 @@ const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { main } = require('../download-model-app.js');
-const { capturePrior } = require('../host/app-read-download.js');
-const { createNodeStaging } = require('../host/node/staging.js');
-const { createNodeSources } = require('../host/node/sources.js');
+const { main } = require('#model-apps/scripts/download-model-app.js');
+const { capturePrior } = require('#model-apps/scripts/host/app-read-download.js');
+const { createNodeStaging } = require('#model-apps/scripts/host/node/staging.js');
+const { createNodeSources } = require('#model-apps/scripts/host/node/sources.js');
 const OLDER = require('./golden/older-read/download-prior-spec.json');
 
 const roots = [];
@@ -382,12 +383,12 @@ for (const [change, how] of Object.entries(changes)) {
 // The warnings and the refusal are worded from what the capture saw. A read of the path afterwards would read whatever the name
 // holds by then — another file, or a link's target — so the shim reads nothing from the file system but its own vendored parts.
 test('the engine route\'s shim reads nothing from the file system but its vendored SDK and parser provenance', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'host', 'app-read-download.js'), 'utf8');
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-read-download.js'), 'utf8');
   const calls = [...source.matchAll(/\bfs\.(\w+)\(([^)]*)\)/g)].map((m) => `${m[1]}(${m[2]})`);
   assert.deepEqual(calls.sort(), ["readFileSync(PROVENANCE, 'utf8')"]);
   assert.doesNotMatch(source, /require\('[^']*safe-fs\.js'\)/);
   // The SDK port it is handed is every command's (node-command-run.js), which reads the core's bytes alone.
-  const shared = fs.readFileSync(path.join(__dirname, '..', 'host', 'node-command-run.js'), 'utf8');
+  const shared = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'node-command-run.js'), 'utf8');
   assert.deepEqual([...shared.matchAll(/\bfs\.(\w+)\(([^)]*)\)/g)].map((m) => `${m[1]}(${m[2]})`), ['readFileSync(SDK_CORE)']);
   assert.doesNotMatch(shared, /require\('[^']*safe-fs\.js'\)/);
 });

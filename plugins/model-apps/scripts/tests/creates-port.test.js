@@ -1,15 +1,16 @@
 'use strict'; // @test area=build layer=unit kind=pin
 // The create port with stable identities (host/creates-port.js): the plain pass-through's call shape, with ids allocated from the
 // plan's intents for protected kinds only. These tests pin what the port may and may not conclude from one execute.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../host/creates-port.js');
-const { createPassthroughCreates } = require('../host/creates-passthrough.js');
-const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../../engine/contract/creates-capabilities.js');
-const { stableCreateIdV1 } = require('../../engine/contract/creates-identity.js');
+const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('#model-apps/scripts/host/creates-port.js');
+const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('#model-apps/engine/contract/creates-capabilities.js');
+const { stableCreateIdV1 } = require('#model-apps/engine/contract/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 const { readMoves } = require('./helpers/module-history.js');
 const { libOrHost } = require('./helpers/lib-or-host.js');
@@ -95,8 +96,8 @@ test('a by-value failure is thrown as its own error, annotated; ARTIFACT_ALREADY
 // A push's facts are judged "unknown" as every other write is (engine/transport/write-outcome.js outcomeUnknown): the SDK's typed outcome
 // bound to them counts as their own `outcome` field does, for the create's evidence of dispatch and for the SDK error a halt names.
 test('push facts the SDK types as unknown are an unknown push, as facts that say so themselves', () => {
-  const { bindWriteOutcome } = require('../../engine/transport/write-outcome.js');
-  const { sdkErrorOf } = require('../../engine/managed/push-outcome.js');
+  const { bindWriteOutcome } = require('#model-apps/engine/transport/write-outcome.js');
+  const { sdkErrorOf } = require('#model-apps/engine/managed/push-outcome.js');
   const withFacts = (facts) => Object.defineProperty(new Error('push failed'), 'pushFacts', { value: facts });
   const typedUnknown = (facts) => bindWriteOutcome(facts, () => ({ outcome: 'unknown', retryable: false }));
   const inner = new Error('the SDK\'s own error');
@@ -289,7 +290,7 @@ const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
-const SCRIPTS = path.join(__dirname, '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 // A module as GATED_EDGES names an importer: a build-writer part by its path under the plugin (engine/build/writer/…, or under scripts/
 // as lib/build-writer/… where a record from before the writer moved names it), and any other module by its file name. A moved part keeps a path of its own, so its gated
 // edge cannot fall back to a basename another module shares.
@@ -301,7 +302,7 @@ const importerName = (file) => {
 };
 // The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
 // walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
-const PLUGIN = path.join(SCRIPTS, '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const SELECTION = [BUILD_ROUTE_SELECTION.importer, BUILD_ROUTE_SELECTION.target].map((f) => path.join(PLUGIN, f));
 function requireGraph(entry, { gated = false, cut = false } = {}) {
   const seen = new Set();
@@ -588,7 +589,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   const facade = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
   const supplier = /\n {4}protectedConfigurationFor: (\(\.\.\.args\) => [^\n]*),\n/.exec(facade);
   assert.ok(supplier, 'the facade\'s hookup forwarder is found (control)');
-  const context = require('../host/managed-create-context.js');
+  const context = require('#model-apps/scripts/host/managed-create-context.js');
   const own = Object.getOwnPropertyDescriptor(context, 'createManagedCreateContext');
   t.after(() => Object.defineProperty(context, 'createManagedCreateContext', own));
   const makeContext = () => { events.push('context'); return {}; };
@@ -619,7 +620,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   // eslint-disable-next-line no-new-func
   const protectedConfigurationFor = new Function('require', `return ${supplier[1]};`)(tracedRequire);
   const defaults = Object.freeze({ configuration: Object.freeze({ protectedConfigurationFor }) });
-  const { callsProtectedHookup } = require('../../engine/build/writer/when-used.js');
+  const { callsProtectedHookup } = require('#model-apps/engine/build/writer/when-used.js');
   return new Function('require', 'defaults', 'callsProtectedHookup', `${memo.join('\n')}\nconst invocation = Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts, invocation, defaults };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire, defaults, callsProtectedHookup);
 }
 
@@ -729,16 +730,16 @@ test('a stable port refuses an unknown kind before anything runs; known unprotec
   }
   assert.deepStrictEqual(['command', 'business-process-flow', 'web-resource', 'dashboard-tile', 'formPageEmbed', 'chrat'].map(kindAliasOf), ['appaction', 'bpf', 'webResource', 'formCell', 'formCell', null]);
   // No alias stands for a kind that is sent with a stable identity: an alias can never route a protected create around its port.
-  for (const [alias, target] of Object.entries(require('../../engine/contract/creates-capabilities.js').KIND_ALIASES)) {
-    const known = Object.prototype.hasOwnProperty.call(require('../../engine/contract/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
+  for (const [alias, target] of Object.entries(require('#model-apps/engine/contract/creates-capabilities.js').KIND_ALIASES)) {
+    const known = Object.prototype.hasOwnProperty.call(require('#model-apps/engine/contract/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
     assert.ok(known, `${alias} → ${target}`);
   }
   // The pass-through port stays permissive: it never refuses a kind.
   assert.strictEqual((await createCreatesPort({ mode: 'passthrough' }).run({ kind: 'chrat', key: 'x' }, async ({ id }) => ({ id }))).outcome, 'created');
 });
 test('a create stop is a refusal only with the port\u2019s pre-send certificate: the same code from a step after the send is an unknown outcome', async () => {
-  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
-  const { markPreSend } = require('../host/creates-port.js');
+  const { createThroughPort } = require('#model-apps/engine/contract/declared-reconcile.js');
+  const { markPreSend } = require('#model-apps/scripts/host/creates-port.js');
   const portThrowing = (err) => ({ creates: { run: async () => { throw err; } } });
   const request = { kind: 'view', key: 'contoso_order|active' };
   const execute = async () => { throw new Error('execute is not reached'); };
@@ -752,7 +753,7 @@ test('a create stop is a refusal only with the port\u2019s pre-send certificate:
   }
 });
 test('a native match of a command bar is taken only at a name: a missing id is never read as the text "undefined" or "null"', async () => {
-  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
+  const { createThroughPort } = require('#model-apps/engine/contract/declared-reconcile.js');
   const request = { kind: 'command', key: 'contoso_order|main' };
   const portAnswering = (out) => ({ creates: { run: async () => out } });
   const execute = async () => { throw new Error('execute is not reached'); };

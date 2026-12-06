@@ -2,15 +2,16 @@
 // scripts/list-tables.js end to end through its main(): flags, the origin check, the SDK reads (one findTables per term), the union of the
 // terms, --exact and what it reports missing, the printed JSON, and the throwaway workspace — with the SDK and the HTTP client stubbed (the
 // real bundle is driven in list-tables-real-bundle.test.js).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
-const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'list-tables.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-tables.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 
 const table = (logicalName, schemaName, displayName, isCustom = false) => ({ logicalName, schemaName, displayName, entitySetName: `${logicalName}s`, isCustom });
@@ -128,7 +129,7 @@ test('an --env that is not a Dataverse https origin is refused before any token 
 });
 
 test('searchTerms splits on commas, trims, drops empty pieces, and keeps a term given twice (in any letter case) once, in order', () => {
-  const { searchTerms } = require('../list-tables.js');
+  const { searchTerms } = require('#model-apps/scripts/list-tables.js');
   assert.deepStrictEqual(searchTerms('incident,contact'), ['incident', 'contact']);
   assert.deepStrictEqual(searchTerms(' Account , ACCOUNT, ,contact,account '), ['Account', 'contact']);
   assert.deepStrictEqual(searchTerms('Support Ticket,cr_ticket'), ['Support Ticket', 'cr_ticket'], 'a term can hold a space');
@@ -137,7 +138,7 @@ test('searchTerms splits on commas, trims, drops empty pieces, and keeps a term 
 });
 
 test('the script is a CLI only when run directly, and exports the read and the term splitter for the real-bundle test', () => {
-  const mod = require('../list-tables.js');
+  const mod = require('#model-apps/scripts/list-tables.js');
   assert.deepStrictEqual(Object.keys(mod).sort(), ['readTables', 'searchTerms']);
 });
 
@@ -309,7 +310,7 @@ test('--type with a read the SDK refuses fails as any read does', async () => {
 });
 
 test('readTables refuses a type that is none of the three when it is called directly: a caller\u2019s mistake is not read as "all"', async () => {
-  const { readTables } = require('../list-tables.js');
+  const { readTables } = require('#model-apps/scripts/list-tables.js');
   await assert.rejects(readTables(ENV, { type: 'Custom' }), /type must be custom, standard or all \(got 'Custom'\)/);
   await assert.rejects(readTables(ENV, { type: '' }), /type must be custom, standard or all/);
 });

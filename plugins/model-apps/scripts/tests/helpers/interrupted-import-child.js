@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createCloud, ORG } = require('./fake-power-platform.js');
 const { ownerRecordOf } = require('./solution-settings-work-folder.js');
-const ss = require('../../solution-settings.js');
+const ss = require('#model-apps/scripts/solution-settings.js');
 
 const [packagePath, settingsPath, ending, readyFile] = process.argv.slice(2);
 const cloud = createCloud();

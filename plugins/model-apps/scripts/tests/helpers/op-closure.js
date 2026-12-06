@@ -59,13 +59,14 @@
 //     list modules the measurement leaves out on purpose.
 //
 // Test-only: nothing in product code knows this exists. Two recorders never share a process: each replaces Module._load.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const url = require('node:url');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const INSTALLED = Symbol.for('model-apps.closure-recorder-installed');
 const OPS_KEY = Symbol.for('model-apps.op-closure');
 
@@ -529,7 +530,7 @@ function createRecorder(profile) {
 }
 
 // --- the operations' profile -----------------------------------------------------------------------------------------------------
-const SCRIPTS = path.join(PLUGIN, 'scripts');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const DATA_STAGE = ['solution', 'data-model', 'sample-data'];
 const dataPhases = (opts) => !!opts && Array.isArray(opts.phases) && opts.phases.includes('sample-data') && opts.phases.every((p) => DATA_STAGE.includes(p));
 // A build is an apply or a plan, and one whose phases are the sample-data phase and at most the data stage around it is data.add or

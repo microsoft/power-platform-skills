@@ -7,7 +7,7 @@
 // of that method and path, followed by each operation's outcome. The fake answers 503 to the FIRST send of each method
 // and path and 204 after, so a request the client may retry shows `#2` and a send-once request shows only `#1`.
 
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 // The plain fixtures live with the engine's tests, which build on them without this file's client (engine/tests/helpers/scope-fixtures.js).
 const { ORG, API, TOKEN, ROW_A, ROW_B, tick, deferred, fakeSdk, settle, fakeEffectStore, emptyEffectStore } = require('../../../engine/tests/helpers/scope-fixtures.js');
 

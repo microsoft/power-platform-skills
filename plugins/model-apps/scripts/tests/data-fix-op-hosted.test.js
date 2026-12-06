@@ -12,7 +12,7 @@ const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port
 
 test('data fix through the engine: the runner\'s steps, files and port calls, call for call', async () => {
   const viaOp = await dataFixOpVectors();
-  const direct = await dataFixPortVectors(require('../../engine/data/fix-runner.js'));
+  const direct = await dataFixPortVectors(require('#model-apps/engine/data/fix-runner.js'));
   assert.deepEqual(viaOp.steps, direct);
   assert.ok(direct.steps.some((s) => s.step === 'revert' && s.ok), 'the vectors reach a revert that ran');
   assert.ok(direct.steps.some((s) => s.step === 'apply again' && s.error), 'an apply of an applied plan is refused');

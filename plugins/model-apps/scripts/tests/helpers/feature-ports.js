@@ -222,10 +222,10 @@ function buildPublicationQueues() {
  *   halt(warn)             the settle of a halted build over what is still owed (settleOwedPublishes)
  */
 function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding }) {
-  const { preAppTables, publishTablesXml } = require('../../../engine/managed/table-publish.js');
-  const { settleOwedPublishes } = require('../../host/sdk-build.js');
-  const { createFeatureSettlement } = require('../../../engine/contract/declared-reconcile.js');
-  const { describeWithheldApp } = require('../../host/publication-barrier.js');
+  const { preAppTables, publishTablesXml } = require('#model-apps/engine/managed/table-publish.js');
+  const { settleOwedPublishes } = require('#model-apps/scripts/host/sdk-build.js');
+  const { createFeatureSettlement } = require('#model-apps/engine/contract/declared-reconcile.js');
+  const { describeWithheldApp } = require('#model-apps/scripts/host/publication-barrier.js');
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const APP_ID = '0a0a0a0a-0000-4000-8000-000000000001';
   const allow = (table, path) => !barrier || barrier.allow(table, path);

@@ -13,20 +13,21 @@
 //     today's route never looks the option up;
 //   - with the readers, a page step whose resolution threw something wordless (a falsy value, an error with no message) fails in
 //     fixed words before the app is deleted; without them the run is as it was.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
-const { teardownModelApp } = require('../teardown-model-app.js');
-const { previewTeardown } = require('../../engine/teardown/preview.js');
-const { checkedRecords, pageNamesOf, createPageReaders } = require('../../engine/teardown/page-readers.js');
-const { recordName, environmentFingerprint } = require('../../engine/features/pages/ownership-records.js');
-const { teardownRecords } = require('../host/teardown-records.js');
-const { createNodeRecordReader } = require('../host/node/records-reader.js');
-const { createNodeClock } = require('../host/node/clock.js');
-const { LOCAL_RECORD_LIMITS, recordStoreLimits } = require('../host/node-command-run.js');
-const { recordPageCreation, recordPagePending, recordPageTeardown } = require('../host/page-ownership-records.js');
+const { runTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { teardownModelApp } = require('#model-apps/scripts/teardown-model-app.js');
+const { previewTeardown } = require('#model-apps/engine/teardown/preview.js');
+const { checkedRecords, pageNamesOf, createPageReaders } = require('#model-apps/engine/teardown/page-readers.js');
+const { recordName, environmentFingerprint } = require('#model-apps/engine/features/pages/ownership-records.js');
+const { teardownRecords } = require('#model-apps/scripts/host/teardown-records.js');
+const { createNodeRecordReader } = require('#model-apps/scripts/host/node/records-reader.js');
+const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
+const { LOCAL_RECORD_LIMITS, recordStoreLimits } = require('#model-apps/scripts/host/node-command-run.js');
+const { recordPageCreation, recordPagePending, recordPageTeardown } = require('#model-apps/scripts/host/page-ownership-records.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { ENV, APP_UNIQUE, MANIFEST, PAGES_STEP, pageSpec, pageWorld } = require('./helpers/page-teardown-world.js');
@@ -557,7 +558,7 @@ test('the checked port takes a complete listing up to the bound, and refuses one
 // that route's end is there (`ending`).
 // teardownPageReaders is made nowhere else. A comment naming either is no caller; inside the runner, every line naming them is pinned.
 test('only the engine apply passes pageReaders', () => {
-  const root = path.resolve(__dirname, '..', '..');
+  const root = path.resolve(PLUGIN_ROOT);
   const found = new Map();
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { runTeardown: engineTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
+const { runTeardown: engineTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
 
 const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const PARTIAL_ENRICHMENT = Symbol.for('cds-maker-sdk.partialDefaultViewEnrichment');
@@ -121,7 +121,7 @@ function generatedFetch(entity, statecode) {
 }
 
 function bundleHarness(entities) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'teardown-publish-once-'));
   bundleWorkspaces.push(workspace);
   const GENERATED_AT = '2026-09-30T10:00:00Z';
@@ -364,7 +364,7 @@ test('the real vendored bundle turns three per-table PublishXml requests into on
 // and not confirmed (uncertain). The resets' batched publish must not put that table's saved state live — whether the caller passed the barrier it
 // filled (the CLI does) or the engine discovers the debt itself — and the other tables still publish. A workspace with no store changes nothing (above).
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
+const { openStandaloneManagedFence } = require('#model-apps/scripts/host/managed-standalone-fence.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 function teardownWithDebt(debt) {

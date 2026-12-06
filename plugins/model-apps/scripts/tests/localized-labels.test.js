@@ -15,10 +15,11 @@
 // multi-entry LocalizedLabels array), so the spec passes it through instead of pre-flattening. It
 // also keeps the label beside the name it labels, which a table-level block could not do for a
 // Choice OPTION or a lookup's display name without inventing a parallel addressing scheme.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, labelText, labelAliases, isLocalizedLabelMap, localizedLabelLcids, validateLabel, choiceValueMap } = require('../host/app-spec.js');
-const { labelFromDataverse, columnDisplayName, entityFromMetadata } = require('../download-model-app.js');
+const { validateAppSpec, labelText, labelAliases, isLocalizedLabelMap, localizedLabelLcids, validateLabel, choiceValueMap } = require('#model-apps/scripts/host/app-spec.js');
+const { labelFromDataverse, columnDisplayName, entityFromMetadata } = require('#model-apps/scripts/download-model-app.js');
 
 const ES = { 1033: 'Project Baseline', 3082: 'Línea base del proyecto' };
 
@@ -119,7 +120,7 @@ test('a LOCALIZED global choice is REJECTED — the platform silently drops it',
 test('the second entry point rejects a localized global choice identically', () => {
   // `provision-entities.js` has its own gate. Two gates that disagree about what a label IS teach
   // the author two different rules for one field.
-  const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
+  const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
   const r = validateProvisionInput({
     solution: { uniqueName: 'S', publisherPrefix: 'new' }, languageCode: 1033, entities: [], relationships: [],
     globalChoices: [{ name: 'new_p', displayName: { 1033: 'P', 3082: 'Pr' }, options: ['High'] }],
@@ -216,8 +217,8 @@ test('no base-language warning when the base language IS present', () => {
 // --- render + derive sites ------------------------------------------------------------------------
 
 test('a localized label never reaches a rendered document as [object Object]', () => {
-  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
-  const { renderAppPreview } = require('../../engine/features/app/preview.js');
+  const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
+  const { renderAppPreview } = require('#model-apps/engine/features/app/preview.js');
   const s = base();
   s.languageCode = 3082;
   s.entities[0].displayName = ES;
@@ -236,7 +237,7 @@ test('a localized label never reaches a rendered document as [object Object]', (
 });
 
 test('eval schema facts resolve a localized table label to a string', () => {
-  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
+  const { schemaFacts } = require('#model-apps/engine/features/tables/schema-facts.js');
   const s = base();
   s.entities[0].displayName = ES;
   s.entities[0].pluralName = { 1033: 'Project Baselines', 3082: 'Líneas base' };
@@ -251,7 +252,7 @@ test('eval choice facts carry ONE label per value, not one per language', () => 
   // choiceValueMap indexes a localized option under every language so sample data resolves in
   // either. An eval fact compares against Dataverse, where the option has ONE value — emitting a
   // duplicate fact per language would make every bilingual choice look like twice as many options.
-  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
+  const { schemaFacts } = require('#model-apps/engine/features/tables/schema-facts.js');
   const s = base();
   s.entities[0].columns = [{ schemaName: 'contoso_status', type: 'Choice', options: [{ 1033: 'Open', 3082: 'Abierto' }, { 1033: 'Closed', 3082: 'Cerrado' }] }];
   const facts = schemaFacts(s);
@@ -340,7 +341,7 @@ test('a surface named in EITHER language resolves', () => {
   // `surfaces[]` is the machine-readable claim that a job is satisfied by these screens. On a
   // bilingual spec, naming the Spanish label is as legitimate as naming the English one — matching
   // only the resolved language would report a real surface as unresolved.
-  const { resolveSurfaces } = require('../../engine/contract/surface-resolver.js');
+  const { resolveSurfaces } = require('#model-apps/engine/contract/surface-resolver.js');
   const mk = (surface) => {
     const s = base();
     s.entities[0].displayName = ES;
@@ -642,7 +643,7 @@ test('columnDisplayName never returns a raw Label object for any shape', () => {
 // exact bug it was built to fix — a green build with the request silently gone.
 
 test('a localized label naming an UNPROVISIONED language HALTS before any write', async () => {
-  const { provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
+  const { provisionDataModel, BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
   const writes = [];
   const s = base();
   s.entities[0].displayName = ES;              // asks for 3082
@@ -669,7 +670,7 @@ test('a localized label naming an UNPROVISIONED language HALTS before any write'
 });
 
 test('the guard names EVERY unprovisioned language, sorted, with where each came from', async () => {
-  const { localizedLabelLcidsInSpec, checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
+  const { localizedLabelLcidsInSpec, checkLocalizedLabelLanguages } = require('#model-apps/scripts/host/entity-provision.js');
   const s = base();
   s.entities[0].displayName = { 1033: 'Baseline', 3082: 'Línea base' };
   s.entities[0].pluralName = { 1033: 'Baselines', 1031: 'Basislinien' };
@@ -701,7 +702,7 @@ test('the guard names EVERY unprovisioned language, sorted, with where each came
 });
 
 test('the guard passes when every requested language IS provisioned', async () => {
-  const { checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
+  const { checkLocalizedLabelLanguages } = require('#model-apps/scripts/host/entity-provision.js');
   const s = base();
   s.entities[0].displayName = ES;
   s.entities[0].pluralName = { 1033: 'Baselines', 3082: 'Líneas base' };
@@ -711,7 +712,7 @@ test('the guard passes when every requested language IS provisioned', async () =
 test('the guard is best-effort: an unreadable probe leaves the build unchanged', async () => {
   // Identical policy to the existing `checkProvisioned`: a diagnostic that cannot answer must never
   // block work that would otherwise succeed.
-  const { checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
+  const { checkLocalizedLabelLanguages } = require('#model-apps/scripts/host/entity-provision.js');
   const s = base();
   s.entities[0].displayName = ES;
   s.entities[0].pluralName = { 1033: 'Baselines', 3082: 'Líneas base' };
@@ -722,7 +723,7 @@ test('the guard is best-effort: an unreadable probe leaves the build unchanged',
 
 test('the guard costs nothing for a spec with only plain labels', async () => {
   // No localized labels -> the probe is never even called, so an all-string spec pays no round trip.
-  const { checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
+  const { checkLocalizedLabelLanguages } = require('#model-apps/scripts/host/entity-provision.js');
   let called = 0;
   await checkLocalizedLabelLanguages(base(), async () => { called += 1; return [1033]; });
   assert.strictEqual(called, 0);
@@ -757,7 +758,7 @@ async function buildWithLanguages(spec, { provisionedLanguages, apply = true, ph
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { runSdkBuild } = require('../host/sdk-build.js');
+  const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
   const { sdk, writes } = languageWorld();
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'label-languages-'));
   let probes = 0;
@@ -773,7 +774,7 @@ async function buildWithLanguages(spec, { provisionedLanguages, apply = true, ph
 }
 
 test('a full build with a label in an unprovisioned language halts before the publisher and the solution are created', async () => {
-  const { checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
+  const { checkLocalizedLabelLanguages } = require('#model-apps/scripts/host/entity-provision.js');
   const today = await checkLocalizedLabelLanguages(spanishSpec(), async () => [1033]).then(() => null, (e) => e);
   assert.ok(today, 'the check itself halts this spec');
   for (const phases of [['solution', 'data-model'], undefined]) {
@@ -815,7 +816,7 @@ test('a run without the data-model phase does not check the label languages', as
 
 test('provisionEntities halts on an unprovisioned label language before the publisher and the solution are created', async () => {
   const path = require('node:path');
-  const { provisionEntities } = require(path.join(__dirname, '..', 'provision-entities.js'));
+  const { provisionEntities } = require(path.join(PLUGIN_ROOT, 'scripts', 'provision-entities.js'));
   const input = {
     solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' },
     entities: [{ schemaName: 'contoso_projectbaseline', displayName: ES, pluralName: { 1033: 'Project Baselines', 3082: 'Líneas base' }, primaryAttribute: { schemaName: 'contoso_title' }, columns: [] }],
@@ -845,7 +846,7 @@ test('the localized label reaches the SDK UNFLATTENED', async () => {
   // The plugin must not pre-flatten: the SDK's serializer is what turns a map into a multi-entry
   // LocalizedLabels array. Flattening here would silently restore the English-only behaviour while
   // every validation and document still claimed two languages.
-  const { provisionDataModel } = require('../host/entity-provision.js');
+  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
   const calls = [];
   const s = base();
   s.entities[0].displayName = ES;
@@ -876,7 +877,7 @@ test('the localized label reaches the SDK UNFLATTENED', async () => {
 });
 
 test('a localized COLUMN, lookup, alternate key and Choice label all reach the SDK unflattened', async () => {
-  const { provisionDataModel } = require('../host/entity-provision.js');
+  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
   const seen = { column: null, relationship: null, key: null, choice: null };
   const s = base();
   s.entities[0].columns = [{ schemaName: 'contoso_note', type: 'Text', displayName: { 1033: 'Note', 3082: 'Nota' } }];
@@ -921,7 +922,7 @@ test('an INCONCLUSIVE existence probe HALTS a localized table rather than fallin
   // with the poisoning read already on the wire. So for a localized entity an unresolved probe must
   // stop the build, not be answered by the very read that loses the label. Fail-closed for the same
   // reason as the unprovisioned-language halt: once the table exists, a lost label is a manual fix.
-  const { provisionDataModel } = require('../host/entity-provision.js');
+  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
   let findTablesCalled = 0;
   const args = (displayName) => ({
     spec: {
@@ -956,7 +957,7 @@ test('an INCONCLUSIVE existence probe HALTS a localized table rather than fallin
   // The halt must name a REAL phase. `stages.js` is the single source of truth for the 16 phase
   // names, and a halt tagged with one that is not in it makes the error report and the logs
   // disagree with every other halt in the file — which both use `data-model`.
-  const { PHASES } = require('../../engine/support/stages.js');
+  const { PHASES } = require('#model-apps/engine/support/stages.js');
   let halted;
   await provisionDataModel(args({ 1033: 'Table', 3082: 'Tabla' })).catch((e) => { halted = e; });
   assert.ok(PHASES.includes(halted.phase), `phase '${halted.phase}' is not one of ${JSON.stringify(PHASES)}`);

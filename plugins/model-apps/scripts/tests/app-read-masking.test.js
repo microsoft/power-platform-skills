@@ -17,8 +17,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { ORG, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
-const { createAzTokenSource } = require('../host/node/engine-node-tokens.js');
-const { createNodeStaging } = require('../host/node/staging.js');
+const { createAzTokenSource } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
+const { createNodeStaging } = require('#model-apps/scripts/host/node/staging.js');
 
 // Synthetic: shaped as a JWT (three base64url parts, an `exp` far ahead) so the token source reads its expiry; it names no tenant or user.
 const NATIVE_TOKEN = `${Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url')}.${Buffer.from('{"sub":"masking-read4","exp":4102444800}').toString('base64url')}.${Buffer.from('masking-signature-read4').toString('base64url')}`;

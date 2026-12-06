@@ -2,19 +2,20 @@
 // The files the plugin writes hold no access token the process obtained: the build's journal and status, a download's files, the baseline and the records beside it, and the SDK's workspace. Every writer of text that a service's
 // words can reach goes through host/output-redaction.js — `writeFileSafe` and `appendFileSafe` (host/safe-fs.js), `writeFileAtomic` (host/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
 // each of them, and LISTS every other write in the plugin with the reason none of them can carry a token, so a new writer fails here until someone has decided which it is.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
-const bundle = require('../host/sdk-bundle.js');
-const { createMakerSdk } = require('../host/maker-sdk.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { writeFileSafe, appendFileSafe } = require('../host/safe-fs.js');
-const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
-const { noteToken } = require('../host/output-redaction.js');
-const ai = require('../../engine/features/forms/artifact-intent.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { writeFileSafe, appendFileSafe } = require('#model-apps/scripts/host/safe-fs.js');
+const { writeFileAtomic } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
+const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { scriptsMatching, productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./helpers/production-scripts.js');
 const { AZ_TOKEN_READ, OBTAINS_NONE, tokenSources, obtainingExports, tokenReach } = require('./helpers/token-reach.js');
@@ -68,7 +69,7 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
   const WRITERS = ['host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/ordinary-view-continuation.js', 'host/stable-view-refusal.js'];
   assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
-  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../host/web-resource-records.js');
+  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('#model-apps/scripts/host/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';
   const record = openUnconfirmedWebResources({ workspaceDir: dir, environment });
   const id = '11111111-aaaa-4aaa-8aaa-111111111111';
@@ -78,7 +79,7 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
   assert.deepStrictEqual(leaksIn(recovery, SECRETS), [], 'the new recovery record goes through the same redacting writer');
   assert.strictEqual(JSON.parse(recovery).webResources['contoso_/clean.js'], id, 'ordinary resource identities are unchanged');
   // A dashboard's name is the maker's text, so the record of the dashboards a build created goes through the same writer.
-  const { openDashboardCreations, dashboardCreationRecordPath } = require('../host/dashboard-creation-records.js');
+  const { openDashboardCreations, dashboardCreationRecordPath } = require('#model-apps/scripts/host/dashboard-creation-records.js');
   const created = openDashboardCreations({ workspaceDir: dir, environment, appUniqueName: 'contoso_app', solutionUniqueName: 'ContosoSolution' });
   assert.strictEqual(created.note('Clean Overview', id), true);
   assert.strictEqual(created.note(`Rejected bearer ${TOKEN}`, id), true);
@@ -87,7 +88,7 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
   assert.strictEqual(JSON.parse(dashboards).dashboards['Clean Overview'].id, id, 'ordinary dashboard names are unchanged');
   // The record of a plain dashboard's create (host/dashboard-create-journal.js) holds the maker's name too, so it is written by the same writer.
   // A name the writer had to change does not read back as the entry meant, so it is not relied on: that create is not sent.
-  const { openDashboardJournal, PREFIX } = require('../host/dashboard-create-journal.js');
+  const { openDashboardJournal, PREFIX } = require('#model-apps/scripts/host/dashboard-create-journal.js');
   const journal = openDashboardJournal({ workspaceDir: dir, environment, appUniqueName: 'contoso_app', solutionUniqueName: 'ContosoSolution', leaseOk: () => true });
   const digest = { sha256: 'a'.repeat(64), tablet: false };
   assert.strictEqual(journal.cas('Clean Overview', undefined, journal.draft('Clean Overview', id, digest, { name: 'Clean Overview' })).ok, true);
@@ -100,7 +101,7 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
 });
 
 test('host/node/records.js writes every record with the token taken out — a replace under its lease, an unguarded marker — and the version it answers is of the bytes on disk; an exclusive create masking would change is refused', async () => {
-  const { createNodeRecords } = require('../host/node/records.js');
+  const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
   const sha256Hex = (data) => require('node:crypto').createHash('sha256').update(data).digest('hex');
   const dir = makeTempDir('records-tokens-');
   const { port } = createNodeRecords({ root: dir, clock: { now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } });
@@ -181,7 +182,7 @@ test('BYTES given to a file writer — a Buffer, a Uint8Array, a Uint16Array, a 
   }
   assert.deepStrictEqual(failures, []);
   // A view from another realm (a vm context, a worker's allocation) is a view all the same.
-  const { redactFileData } = require('../host/output-redaction.js');
+  const { redactFileData } = require('#model-apps/scripts/host/output-redaction.js');
   const foreign = vm.runInNewContext(`new Uint8Array(${JSON.stringify([...Buffer.from(BYTES_TEXT)])})`);
   assert.strictEqual(Buffer.from(redactFileData(foreign)).toString('latin1'), BYTES_MASKED);
   const foreignClean = vm.runInNewContext('new Uint8Array([1, 2, 3])');
@@ -211,7 +212,7 @@ test('a string a file writer DECODES — `hex`, `base64`, `base64url` — is wri
 });
 
 test('what does not move for bytes: bytes with no token are the very object and the same file, an empty view is written as it was, two appends are two lines, and a raw ArrayBuffer — no view — is refused by Node as it always was', () => {
-  const { redactFileData } = require('../host/output-redaction.js');
+  const { redactFileData } = require('#model-apps/scripts/host/output-redaction.js');
   const dir = makeTempDir('file-bytes-neighbours-');
   const plain = Buffer.from('bytes with no token');
   assert.strictEqual(redactFileData(plain), plain);
@@ -250,7 +251,7 @@ function recordingFs() {
 }
 
 test('data that cannot be checked is NOT written: a view whose bytes cannot be read (detached), and a string whose decoding fails, throw before anything is opened — the target as it was, no temporary file, nothing handed to the file system — and the error does not hold the data', () => {
-  const { redactFileData } = require('../host/output-redaction.js');
+  const { redactFileData } = require('#model-apps/scripts/host/output-redaction.js');
   const dir = makeTempDir('file-unchecked-');
   const target = path.join(dir, 'target.bin');
   fs.writeFileSync(target, 'as it was');
@@ -342,7 +343,7 @@ test('a process that has obtained NO token writes every kind of data exactly as 
       result[name] = { same, guarded, unguarded, equal: bytes(path.join(dir, name + '.guarded')) === bytes(path.join(dir, name + '.unguarded')) };
     }
     fs.writeSync(1, JSON.stringify(result));
-  `], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' }, encoding: 'utf8' });
+  `], { cwd: path.resolve(PLUGIN_ROOT, 'scripts'), env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' }, encoding: 'utf8' });
   assert.strictEqual(run.status, 0, run.stderr);
   const result = JSON.parse(run.stdout);
   for (const [name, outcome] of Object.entries(result)) {
@@ -440,6 +441,9 @@ const UNFOLLOWED = {
   'host/bundle-engine.js: an import, which is not followed': 'the text of the message that refuses a dynamic import() in an engine file; the bundler itself has none',
   "host/bundle-engine.js: require(\\'<relative path>\\') is not a literal path, so where it leads is not followed":
     'the text of the two messages that refuse a computed require and a require read as a value in an engine file',
+  // Reached only while the runner (run-tests.js) is in the plugin folder; it leaves the scan with the suite.
+  "tests/helpers/az-guard.js: require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-runner.js') is not a literal path, so where it leads is not followed":
+    "the plugin's process runner (host/process-runner.js), which requires node built-ins only; computed because pcf carries the same helper and its copy must reach pcf's own runner",
 };
 const assertObtainsNoToken = (label) => {
   const findings = tokenReach(productionScripts().find((candidate) => scriptLabel(candidate) === label));
@@ -522,7 +526,7 @@ test('every place a token is read from the Azure CLI or sent to a service notes 
   assert.strictEqual(notes('host/dataverse-auth.js').length, 3, 'the synchronous and the asynchronous read of the Azure CLI, and the loop of dataverseRequest');
   // The SDK's HTTP client is the engine's policy (engine/transport/http-client.js), which tells its host each token before each request;
   // on the command line that host is host/sdk-http-client.js, which must hand it host/output-redaction.js's noteToken.
-  const engineClient = withoutComments(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'http-client.js'), 'utf8'));
+  const engineClient = withoutComments(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'transport', 'http-client.js'), 'utf8'));
   assert.strictEqual((engineClient.match(/\bnoteToken\(/g) || []).length, 1, 'the SDK\'s HTTP client, before each request');
   // A caller may add its own hook (a gated session learns the credential each attempt carries); the redaction's noteToken is
   // still called first on every token, so the hook adds a listener and never replaces it.
@@ -589,7 +593,7 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
 });
 
 test('emitResult cleans the text it prints, where the stream\'s write has been replaced — a host that runs a script in its own process, a test that captures it', () => {
-  const { emitResult } = require('../host/dataverse-auth.js');
+  const { emitResult } = require('#model-apps/scripts/host/dataverse-auth.js');
   const printed = { stdout: [], stderr: [] };
   const ended = { code: null };
   const real = { exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };

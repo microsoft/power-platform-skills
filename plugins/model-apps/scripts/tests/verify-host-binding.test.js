@@ -45,6 +45,6 @@ test('what verify-model-app.js publishes as verifyDeployment never changes what 
   }
   // The second module's check ran through each channel the host offers, and each time was handed a writable copy.
   seen.second.secondFrozen = states[STATES.indexOf('second')].record.secondFrozen;
-  want.second.secondFrozen = typeof require('../host/engine-node-core.js').ownVerifyCheck === 'function' ? [false, false] : [false];
+  want.second.secondFrozen = typeof require('#model-apps/scripts/host/engine-node-core.js').ownVerifyCheck === 'function' ? [false, false] : [false];
   assert.deepEqual(seen, want, 'as with the export untouched, which is never read and never called; a second module\'s check gets a copy');
 });

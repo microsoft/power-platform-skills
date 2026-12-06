@@ -69,8 +69,8 @@
 
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../../../scripts/host/typescript-compiler.js');
-const { analyzeScopes, isFunctionLike } = require('../../build/js-scopes.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { analyzeScopes, isFunctionLike } = require('#model-apps/engine/build/js-scopes.js');
 
 // The ECMAScript (ECMA-262) global properties the engine may read: the value properties, the function properties and the
 // constructors and namespaces of the standard library.

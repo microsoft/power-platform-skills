@@ -3,18 +3,19 @@
 // remove-from-app, genpage-upload.js --app-id) takes the app's pages lease before it reads or writes anything, so its refusal wrote nothing. A build takes
 // that lease only when it reaches its pages phase: the solution, tables, forms and app shell phases before it may already have saved their changes. The
 // skill must therefore not promise the maker that a build halted `pages-locked` wrote nothing — the halt proves only that no page was written.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
+const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 
-const SKILL = path.join(__dirname, '..', '..', 'skills', 'app-builder', 'SKILL.md');
+const SKILL = path.join(PLUGIN_ROOT, 'skills', 'app-builder', 'SKILL.md');
 const folders = [];
 test.after(() => { for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true }); });
 

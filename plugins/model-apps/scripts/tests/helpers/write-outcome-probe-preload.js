@@ -4,11 +4,12 @@
 // `error.outcome` to what the command line printed for the same fault — the engine's own answer, which the printed text never shows.
 // The entries look createNodeEngine up when they run (a require inside the call, or lazyFunctions), so replacing the export here, before
 // the script loads, is what they call.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
 if (process.env.WRITE_OUTCOME_FAKE) require(process.env.WRITE_OUTCOME_FAKE);
-const core = require(path.join(__dirname, '..', '..', 'host', 'engine-node-core.js'));
+const core = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'engine-node-core.js'));
 const make = core.createNodeEngine;
 core.createNodeEngine = (...args) => {
   const engine = make(...args);

@@ -10,10 +10,11 @@
 // reads over the cases below. A Set or a Map is written as { $set: [...] } / { $map: [...] }; a thrown error as { throws: message, code }.
 // What a preflight read asks is the provision's call log, each call by method and arguments, in order.
 
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('fs');
 const path = require('path');
 
-const entry = require(path.resolve(__dirname, '..', '..', 'build-model-app.js'));
+const entry = require(path.resolve(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
 
 const plain = (value) => JSON.parse(JSON.stringify(value === undefined ? null : value, (k, x) => (x instanceof Set ? { $set: [...x] } : x instanceof Map ? { $map: [...x] } : x instanceof Error ? { error: x.message, code: x.code } : x)));
 const thrown = (err) => ({ throws: err && err.message, code: err && err.code, type: err && err.constructor && err.constructor.name });
@@ -65,7 +66,7 @@ const SNAPSHOTS = [
   ['ok not true', () => ({ ok: 1 })],
 ];
 
-const PHASE_COUNT = require(path.resolve(__dirname, '..', '..', '..', 'engine', 'support', 'stages.js')).PHASES.length;
+const PHASE_COUNT = require(path.resolve(PLUGIN_ROOT, 'engine', 'support', 'stages.js')).PHASES.length;
 const BASELINES = [
   ['full apply', { ok: true }, { apply: true }],
   ['verify failed', { ok: true, verify: { ok: false } }, { apply: true }],

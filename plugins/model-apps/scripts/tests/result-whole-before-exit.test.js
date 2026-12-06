@@ -17,6 +17,7 @@
 //   - in this process, with stand-ins for stdout and stderr that take what a pipe takes at once and queue the rest: emitResult has every text it wrote
 //     taken whole when it calls `process.exit`, and never returns — as deterministic as the order.
 // And they pin what must not change: the bytes and exit status of every branch for a small result, and makeWritesBlocking's leaving everything but the handle as it was (the output guard stays on the path).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -26,14 +27,14 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { table, longText, ACCENT } = require('./helpers/exit-output-child.js');
 const { TOKEN, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
-const { makeWritesBlocking, guardStream } = require('../host/output-redaction.js');
+const { makeWritesBlocking, guardStream } = require('#model-apps/scripts/host/output-redaction.js');
 
 const CHILD = path.join(__dirname, 'helpers', 'exit-output-child.js');
 const QUEUED = path.join(__dirname, 'helpers', 'queued-stdio-preload.js');
 const ORDER = path.join(__dirname, 'helpers', 'write-order-preload.js');
 const TOKEN_CHILD = path.join(__dirname, 'helpers', 'token-boundary-child.js');
-const DATAVERSE_REQUEST = path.join(__dirname, '..', 'dataverse-request.js');
-const AUTH = path.join(__dirname, '..', 'host', 'dataverse-auth.js');
+const DATAVERSE_REQUEST = path.join(PLUGIN_ROOT, 'scripts', 'dataverse-request.js');
+const AUTH = path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js');
 // 30,000 rows: a text of about 3.5 MB, some fifty times what a pipe takes at once (64 KiB on Linux). 2 rows: a text any pipe takes at once.
 const BIG = 30000;
 const SMALL = 2;
@@ -269,7 +270,7 @@ function endedWith(fn) {
 }
 
 test('emitResult has every text it wrote taken whole by the pipe when it calls process.exit — a pipe that takes 64 KiB at once and queues the rest — and never returns to its caller', () => {
-  const { emitResult } = require('../host/dataverse-auth.js');
+  const { emitResult } = require('#model-apps/scripts/host/dataverse-auth.js');
   const calls = {
     ok: () => emitResult(true, table(BIG)),
     ascii: () => emitResult(true, table(BIG, ACCENT), { ascii: true }),
@@ -290,7 +291,7 @@ test('emitResult has every text it wrote taken whole by the pipe when it calls p
 });
 
 test('a small result was always taken at once by such a pipe, and still is: emitResult writes the same texts in the same order', () => {
-  const { emitResult } = require('../host/dataverse-auth.js');
+  const { emitResult } = require('#model-apps/scripts/host/dataverse-auth.js');
   const ended = endedWith(() => emitResult(false, { ok: false, error: 'the build stopped: sign in with az login', rows: table(SMALL) }));
   assert.equal(ended.code, 1);
   assert.equal(ended.takenAtExit.stdout, `${JSON.stringify({ ok: false, error: 'the build stopped: sign in with az login', rows: table(SMALL) })}\n`);
@@ -316,7 +317,7 @@ test('makeWritesBlocking makes each handle blocking and leaves everything else a
 // host that replaced it with an accessor that throws — ends the process as an error nothing caught always has: status 1. Read outside that try, the
 // throw left the handler itself and Node ended the process with 7, its status for a handler that failed, printing that failure.
 test('an error that ends the process when process.stderr cannot even be read — an accessor that throws — still ends it with status 1, printing nothing', () => {
-  const redaction = path.join(__dirname, '..', 'host', 'output-redaction.js');
+  const redaction = path.join(PLUGIN_ROOT, 'scripts', 'host', 'output-redaction.js');
   const ran = spawnSync(process.execPath, ['-e', [
     `require(${JSON.stringify(redaction)}).noteToken(${JSON.stringify(TOKEN)});`,
     'Object.defineProperty(process, \'stderr\', { configurable: true, get() { throw new Error(\'stderr is gone\'); } });',

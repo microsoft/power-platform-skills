@@ -14,13 +14,14 @@
 //   sigint   the interrupt delivered at the case's first write, and whether the process had a listener for it.
 // Ids the fake or the run mint at random are renamed in order of first appearance, and the case's folder is written <RUN>, so the
 // trace is the same on every run, route and machine.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
-const SCRIPTS = path.resolve(__dirname, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const client = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');

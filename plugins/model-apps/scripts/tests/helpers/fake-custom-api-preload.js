@@ -3,10 +3,11 @@
 // Runs the discovery CLI over the real Dataverse request code without acquiring a real token or
 // reaching a service. The fake honors $select/$expand and the bounded table/privacy filters; it
 // deliberately does not remove unsupported request/response types, which discovery must reject.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const auth = require(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
+const auth = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js'));
 const realRequest = auth.dataverseRequest;
 const fixture = JSON.parse(fs.readFileSync(process.env.FAKE_CUSTOM_API_FIXTURE, 'utf8'));
 const requests = [];

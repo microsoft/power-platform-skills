@@ -10,6 +10,7 @@
 // Pinned byte for byte: the exit status, stdout, and stderr down to the error's own line — the throwing file and line, the
 // source line, the caret under the failing expression and the error's name and message. Not pinned: the `    at …` frames and
 // the closing `Node.js vNN` line (helpers/cli-crash.js pinCrash says why).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,7 +19,7 @@ const path = require('node:path');
 
 const { pinCrash, runCrashCase } = require('./helpers/cli-crash.js');
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const GOLDEN = path.join(__dirname, 'golden', 'crash-stderr-of-commands.json');
 
 test('a command that crashes on a malformed App Spec prints what it printed when it was recorded', (t) => {

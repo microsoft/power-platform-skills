@@ -1,13 +1,14 @@
 'use strict'; // @test area=support layer=unit kind=behaviour
 
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
-const { SUPPORT_CODES, supportError } = require('../support/errors.js');
+const { SUPPORT_CODES, supportError } = require('#model-apps/engine/support/errors.js');
 
-const SUPPORT_DIR = path.join(__dirname, '..', 'support');
+const SUPPORT_DIR = path.join(PLUGIN_ROOT, 'engine', 'support');
 
 test('every code a support helper names is on the closed list, and the list holds no unused code', () => {
   const named = new Set();

@@ -12,12 +12,13 @@
 //   contract    a TypeError for a call no engine caller makes (a wrong argument type at construction): it fails the code that made it.
 // The wiring that hands the sink to each component is pinned too (session-root.js), and the list is kept current: an EXEMPT entry or
 // a pinned text that no longer matches the source fails, and so does a refusal added without a sink (the negative control).
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ENGINE = path.join(__dirname, '..');
+const ENGINE = path.join(PLUGIN_ROOT, 'engine');
 const read = (file) => fs.readFileSync(path.join(ENGINE, file), 'utf8').replace(/\r\n/g, '\n');
 
 // Each region: [from, to) of the file's text, `to` the first occurrence after `from` (null: the end of the file).
@@ -197,9 +198,9 @@ test('the negative control: a refusal added without the sink is found', () => {
 // inventory's files makes is on it, so a refusal never reaches the safe answer as an unnamed SESSION_FAULTED by accident. The
 // teardown's own codes (a cancel listener or an unsubscribe that failed) report a release, not a refused read: they are not faults.
 test('every code a refusal site makes is on the closed list the safe answer names a fault by', () => {
-  const { SESSION_FAULT_CODES } = require('../errors.js');
-  const { SCOPE_REFUSED } = require('../context/scope-lineage.js');
-  const { SESSION_ROOT_CODES } = require('../gates/session-admission.js');
+  const { SESSION_FAULT_CODES } = require('#model-apps/engine/errors.js');
+  const { SCOPE_REFUSED } = require('#model-apps/engine/context/scope-lineage.js');
+  const { SESSION_ROOT_CODES } = require('#model-apps/engine/gates/session-admission.js');
   const TEARDOWN = ['SESSION_CANCEL_LISTENER_FAILED', 'SESSION_UNSUBSCRIBE_FAILED'];
   const files = ['transport/continuation-chain.js', 'transport/read-only-session.js', 'transport/read-policy.js', 'transport/run-transport.js'];
   const made = new Set([SCOPE_REFUSED, SESSION_ROOT_CODES.THEME_SCOPE_FOREIGN, 'SESSION_CLOSED']);

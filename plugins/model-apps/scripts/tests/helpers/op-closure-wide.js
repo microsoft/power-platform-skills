@@ -8,13 +8,14 @@
 //   node scripts/tests/helpers/op-closure-wide.js <out.json> [--concurrency N] [test files…]
 //
 // With no files it takes every test file that names an operation's entry (ENTRY below), less the closure ratchets themselves.
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { OPERATIONS, measureOperation } = require('./op-closure-baseline.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
-const TESTS = path.join(PLUGIN, 'scripts', 'tests');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const TESTS = path.join(TESTS_ROOT, 'scripts', 'tests');
 const ENTRY = /\b(buildModelApp|runBuildCommand|verifyDeployment|teardownModelApp|readerFor|verifySpec|createLifecycleHarness)\b|(build|verify|teardown)-model-app\.js/;
 // The ratchets spawn drivers of their own and measure nothing a feature test does not already reach.
 const SKIP = new Set(['op-closure.test.js', 'read-closure.test.js']);

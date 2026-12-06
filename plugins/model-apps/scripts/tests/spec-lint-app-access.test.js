@@ -12,8 +12,8 @@
 // is worded as a condition.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
-const { lintSpec } = require('../lint-app-spec.js');
+const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
+const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
 const { extensionSpec, newAppSpec, grant, persona } = require('./helpers/app-access-specs.js');
 
 // Every way the plugin has put "this app is administrator-only" into a sentence.

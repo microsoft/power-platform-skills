@@ -3,6 +3,7 @@
 // run's sends through (helpers/route-parity-node-request.js), the logical clock and jitter supply that run keeps
 // (helpers/route-parity-clock.js), the build write root's compat clients (one per origin, made at that origin's first GET), and the
 // changed-only flow's certification read inside the build's end. The recordings themselves are held by record-route-oracle.js --check.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -191,13 +192,13 @@ const CONNECTIONS = `${RUNTIME}/providers/Microsoft.PowerApps/connections?api-ve
 
 test('the engine makes one compat client per origin, on the invocation\'s own agent and cancel, at that origin\'s first GET', async (t) => {
   const https = require('node:https');
-  const auth = require('../host/dataverse-auth.js');
-  const nt = require('../host/node-transport.js');
+  const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+  const nt = require('#model-apps/scripts/host/node-transport.js');
   const { loopbackAgent } = require('./helpers/write-root-probe.js');
-  const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
-  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
-  const { createNodeCancel } = require('../host/node/cancel.js');
-  const PARTS = require.resolve('../host/build-write-parts.js');
+  const { createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+  const { createNodeCancel } = require('#model-apps/scripts/host/node/cancel.js');
+  const PARTS = require.resolve('#model-apps/scripts/host/build-write-parts.js');
   const built = [];
   const real = nt.nodeTransport;
   const cached = require.cache[PARTS];
@@ -293,9 +294,9 @@ test('the engine makes one compat client per origin, on the invocation\'s own ag
 test('the engine reads the new app\'s id once inside the build\'s end, blesses nothing before that read answers or after the generation moved, and a cut there reopens to the same baseline', { timeout: 120000 }, async (t) => {
   const os = require('node:os');
   const { spawn } = require('node:child_process');
-  const FLOW = path.join(__dirname, '..', 'host', 'changed-only-flow.js');
+  const FLOW = path.join(PLUGIN_ROOT, 'scripts', 'host', 'changed-only-flow.js');
   const flow = require(FLOW);
-  const store = require('../host/apply-snapshot-store.js');
+  const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
   const root = tempDir(t, 'parity-certify');
   const spec = () => ({
     solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'App', icon: 'i1' },

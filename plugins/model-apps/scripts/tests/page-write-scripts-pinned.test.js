@@ -6,6 +6,7 @@
 // order, with its method, URL, headers and body (helpers/page-write-pin-preload.js). The output goldens say what a maker sees; this
 // one also says what the environment was sent, so moving the logic behind an operation cannot change the wire while the output
 // stays the same. Regenerate (only for an intended change) with UPDATE_GOLDENS=1.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ const RECORDER = path.join(HELPERS, 'page-write-pin-preload.js');
 const PIN_ORG = path.join(HELPERS, 'page-pin-org-preload.js');
 const ARGV_IDS = path.join(HELPERS, 'page-pin-argv-preload.js');
 const DATA_FIX_ORG = path.join(HELPERS, 'data-fix-org-preload.js');
-const DATA_FIX = path.resolve(__dirname, '..', 'data-fix.js');
+const DATA_FIX = path.resolve(PLUGIN_ROOT, 'scripts', 'data-fix.js');
 const { ENV } = reads;
 const pinCases = require('./helpers/page-pin-cases.js');
 

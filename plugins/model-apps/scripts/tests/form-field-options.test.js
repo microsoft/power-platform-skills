@@ -17,6 +17,7 @@
 //   <control id="…" classid="…"  disabled="${control.isReadOnly}" isrequired="…">
 // so visibility is a CELL property and read-only is a CONTROL property. Writing either onto the
 // wrong object is silently dropped at serialize time, which is exactly the failure these tests pin.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -31,8 +32,8 @@ const {
   normalizeFieldEntry,
   fieldOptionsMap,
   NON_FORM_RENDERABLE_TYPES,
-} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'forms', 'artifact-intent.js'));
-const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+} = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'forms', 'artifact-intent.js'));
+const { validateAppSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -548,8 +549,8 @@ test('validation does not THROW on a non-iterable fields (the BigInt scan re-ite
 // Rejected rather than warned: the two layouts differ in whether a rebuild REMOVES deployed fields,
 // so guessing wrong is destructive.
 
-const { validateAppSpec: validateSpec } = require('../host/app-spec.js');
-const { compileFormIntent: compileIntent } = require('../../engine/features/forms/artifact-intent.js');
+const { validateAppSpec: validateSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { compileFormIntent: compileIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
 
 function layoutSpec(form) {
   return {
@@ -608,7 +609,7 @@ test('__explicitLayout reports what was COMPILED, not what was requested', () =>
 // inline `fields[]` entry already refused an unknown key as an error, so the map now does the same,
 // over the same five keys. `name` is not one of them: in the map, the KEY names the field.
 
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
@@ -743,7 +744,7 @@ test('each of the five options still validates and compiles exactly as before, f
 });
 
 test('the compiler projects exactly the option keys validation accepts, from either route', () => {
-  const { FIELD_OPTION_KEYS } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+  const { FIELD_OPTION_KEYS } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
   assert.deepStrictEqual([...FIELD_OPTION_KEYS], ['readOnly', 'hidden', 'after', 'colspan', 'rowspan']);
   assert.ok(Object.isFrozen(FIELD_OPTION_KEYS), 'the shared list cannot be widened at run time');
   for (const projected of [normalizeFieldEntry('new_a'), normalizeFieldEntry({ name: 'new_a', readOnly: true }), fieldOptionsMap({ fieldOptions: { new_a: {} } }).new_a]) {
@@ -796,7 +797,7 @@ test('the build command refuses the same spec on a dry run before it reads a tok
 // still be torn down, previewed and verified: the structural profile (teardown and preview) always, and
 // read-only verification through `fieldOptionKeys: 'warn'`, which only app.verify (engine/operations/app-verify.js) passes.
 
-const { lintSpec } = require('../lint-app-spec.js');
+const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const READ_ONLY_TYPO = unknownOptionKey('new_points', 'readOnlyy', " — did you mean 'readOnly'?");
 

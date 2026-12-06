@@ -9,10 +9,11 @@
 //                                 file; npm sits beside node on most machines, so even a run with an empty PATH could reach it.
 //   launch-playwright-mcp.js      takes no flag and starts `npx @playwright/mcp@latest` with the terminal; same reason.
 // Their behaviour is covered by their own unit tests with an injected spawn.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { write, copy, withBom, contract } = require('./cli-case-kit.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const SPEC = path.join(PLUGIN, 'samples', 'app-spec.support-desk.json');
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = (ctx) => copy(ctx, SPEC, 'app/app-spec.json');

@@ -28,8 +28,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { MANAGED_BINDINGS_STORE_METHODS } = require('../../ports/managed-bindings-store.js');
-const { createManagedBindings } = require('../../managed/managed-bindings.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('#model-apps/engine/ports/managed-bindings-store.js');
+const { createManagedBindings } = require('#model-apps/engine/managed/managed-bindings.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 // A value the command line never prints and the store never keeps (engine/contract/output-redaction.js): a JSON Web Token.

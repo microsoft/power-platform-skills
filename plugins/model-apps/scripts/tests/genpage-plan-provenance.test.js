@@ -1,12 +1,13 @@
 'use strict'; // @test area=genpage layer=entry kind=behaviour
 
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { preparePlanProvenance, verifyPlanProvenance, planTargets } = require('../genpage-plan-provenance.js');
+const { preparePlanProvenance, verifyPlanProvenance, planTargets } = require('#model-apps/scripts/genpage-plan-provenance.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 // What the planner hands back for approval (agents/genpage-planner.md Step 5) — a PREVIEW, with full
@@ -379,7 +380,7 @@ test('verify refuses a written plan that is a link or a folder', (t) => {
 // The skill acts on the CLI's exit code and JSON line, so that contract is pinned end to end.
 test('the CLI prepares and verifies by exit code: 0 on success, 3 on a failed gate, 1 on a usage error', () => {
   const { spawnSync } = require('node:child_process');
-  const script = path.join(__dirname, '..', 'genpage-plan-provenance.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'genpage-plan-provenance.js');
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genpage-plan-prov-cli-'));
   try {
@@ -698,7 +699,7 @@ test('evidence that is read is validated whatever its value: JSON null is not "n
     lookupMetadataPath: evidenceFile(dir, 'null') });
   assert.equal(promoted.ok, false);
   // Fixture 26's own approved preview and written plan, both already observed, with a file holding only `null`.
-  const fixture = path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'fixtures', '26-customer-lookup');
+  const fixture = path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'fixtures', '26-customer-lookup');
   const fixturePlan = tmpPlan(fs.readFileSync(path.join(fixture, 'genpage-plan.md'), 'utf8'));
   const approved = fs.readFileSync(path.join(fixture, 'approved-plan.md'), 'utf8');
   const withEvidence = verifyPlanProvenance({ planPath: fixturePlan, approvedPlan: approved, requireAssumptions: true,
@@ -711,7 +712,7 @@ test('evidence that is read is validated whatever its value: JSON null is not "n
 });
 
 test('a second specification of a page is refused, whichever block carries the records: the approved page is the one written', () => {
-  const fixture = path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'fixtures', '26-customer-lookup');
+  const fixture = path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'fixtures', '26-customer-lookup');
   const plan = fs.readFileSync(path.join(fixture, 'genpage-plan.md'), 'utf8').replace(/\r\n/g, '\n');
   const approved = fs.readFileSync(path.join(fixture, 'approved-plan.md'), 'utf8');
   const evidence = path.join(fixture, 'lookup-metadata.json');
@@ -734,7 +735,7 @@ test('a second specification of a page is refused, whichever block carries the r
 
 test('the CLI takes the semantic options as declared flags and refuses an unknown or misspelled one', () => {
   const { spawnSync } = require('node:child_process');
-  const script = path.join(__dirname, '..', 'genpage-plan-provenance.js');
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'genpage-plan-provenance.js');
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
   const dir = makeTempDir('genpage-plan-prov-flags-');
   const planPath = path.join(dir, 'genpage-plan.md');

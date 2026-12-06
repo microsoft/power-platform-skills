@@ -6,6 +6,7 @@
 // The three planted changes below are the proof that the check bites: each makes one such change in a copy (never in the repository)
 // and asserts the message an agent would read tells it what to do.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const ledgerLib = require('./helpers/capability-ledger.js');
 
-const SCRIPTS = path.resolve(__dirname, '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const workDir = makeTempDir('capability-ledger-');
 const ledger = ledgerLib.readLedger();
 // One probe of every script, shared by the tests below (it spawns each entry script under helpers/flag-probe-preload.js).
@@ -37,7 +38,7 @@ test('planted: a script stops accepting a flag it accepts today', async () => {
   const planted = source
     .replace(/require\('\.\/lib\//g, `require(${JSON.stringify(`${path.join(SCRIPTS, 'lib')}${path.sep}`)} + '`)
     .replace(/require\('\.\/host\//g, `require(${JSON.stringify(`${path.join(SCRIPTS, 'host')}${path.sep}`)} + '`)
-    .replace(/require\('\.\.\/engine\//g, `require(${JSON.stringify(`${path.join(SCRIPTS, '..', 'engine')}${path.sep}`)} + '`)
+    .replace(/require\('\.\.\/engine\//g, `require(${JSON.stringify(`${path.join(PLUGIN_ROOT, 'engine')}${path.sep}`)} + '`)
     .replace("known: ['spec', 'entity']", "known: ['spec']");
   assert.notStrictEqual(planted, source, 'preview-form.js still declares its flags as known: [\'spec\', \'entity\'] (update this planted change if not)');
   fs.writeFileSync(copy, planted);

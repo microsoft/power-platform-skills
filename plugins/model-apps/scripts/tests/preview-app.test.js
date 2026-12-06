@@ -1,4 +1,5 @@
 'use strict'; // @test area=engine-core layer=entry kind=behaviour
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const scriptPath = path.join(__dirname, '..', 'preview-app.js');
+const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'preview-app.js');
 const tempDirs = [];
 
 test.after(() => {
@@ -105,11 +106,11 @@ test('renders scalar persona privilege access without crashing', () => {
 // every corpus spec renders alike with valid, malformed and no rows, and the command prints the same bytes for a spec with rows as
 // for the same spec without them.
 test('the preview never reads the sample rows, so leaving them out draws the same text', async () => {
-  const { renderAppPreview } = require('../../engine/features/app/preview.js');
-  const { createNodeEngine } = require('../host/engine-node-core.js');
-  const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
+  const { renderAppPreview } = require('#model-apps/engine/features/app/preview.js');
+  const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-core.js');
+  const { withoutSampleRows } = require('#model-apps/engine/support/spec-without-sample-rows.js');
   const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
-  const { migrateAppSpec } = require('../../engine/contract/app-spec.js');
+  const { migrateAppSpec } = require('#model-apps/engine/contract/app-spec.js');
 
   const rowsOf = (spec) => Object.fromEntries((spec.entities || []).map((e) => [e.schemaName, [{ [e.primaryAttribute.schemaName]: 'Row 1' }, { [e.primaryAttribute.schemaName]: 'Row 2' }]]));
   const corpus = ['appSpec', 'ruleSpec', 'declaredFormSpec', 'declaredDashboardSpec', 'managedSpec', 'protectedSpec', 'configSpec', 'pageSpec', 'viewSpec'].map((name) => [name, specs[name]()]);
@@ -140,7 +141,7 @@ test('the preview never reads the sample rows, so leaving them out draws the sam
 });
 
 test('withoutSampleRows hands a spec without rows, or a value that is not a plain object, as it is', () => {
-  const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
+  const { withoutSampleRows } = require('#model-apps/engine/support/spec-without-sample-rows.js');
   for (const value of [null, undefined, 42, 'spec', [{ sampleData: 1 }], { app: { name: 'A' } }]) assert.equal(withoutSampleRows(value), value);
   const spec = JSON.parse('{"app":{"name":"A"},"sampleData":{"t":[1]},"__proto__":{"x":1},"entities":[]}');
   const handed = withoutSampleRows(spec);

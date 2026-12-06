@@ -22,11 +22,12 @@
 //
 // Only reads made from scripts/host/genpage-sdk.js (or, once the logic moved, engine/features/app/genpage-backend.js) are recorded: a member the maker SDK itself reads of the HTTP client is not the
 // backend's, and those modules may change for reasons of their own.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 
-const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..'));
+const ROOT = path.resolve(process.argv[2] || path.join(PLUGIN_ROOT));
 const LIB = path.join(ROOT, 'scripts', 'lib');
 const BINDING = fs.existsSync(path.join(LIB, 'genpage-sdk.js')) ? path.join(LIB, 'genpage-sdk.js') : path.join(ROOT, 'scripts', 'host', 'genpage-sdk.js');
 const TABLE = require('../fixtures/genpage-backend-captures.json');

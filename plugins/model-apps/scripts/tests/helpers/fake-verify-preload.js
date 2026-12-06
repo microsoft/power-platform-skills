@@ -8,9 +8,10 @@
 //   left     the folders the page backend's `dispose()` says it could not remove (its `{ left }`)
 //
 // The script takes these by destructuring when it loads (the SDK factory, when it first needs one), which is after this preload, so replacing the exports here is what it receives.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 
-const lib = path.resolve(__dirname, '..', '..', 'lib');
+const lib = path.resolve(PLUGIN_ROOT, 'scripts', 'lib');
 const options = JSON.parse(process.env.FAKE_VERIFY || '{}');
 
 require(path.join(lib, '..', 'host', 'sdk-http-client.js')).createAzHttpClient = (env) => ({ env });

@@ -15,8 +15,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { isDeepStrictEqual } = require('node:util');
 
-const { equalsCanonical } = require('../../engine/support/canonical-equal.js');
-const ops = require('../../engine/contract/dataverse-operations.js');
+const { equalsCanonical } = require('#model-apps/engine/support/canonical-equal.js');
+const ops = require('#model-apps/engine/contract/dataverse-operations.js');
 
 const thaw = (value) => structuredClone(value);
 const plainProto = (value) => Object.setPrototypeOf(value, Object.prototype);

@@ -6,15 +6,16 @@
 // kind guarded (today's bundle), the guard adds no promise turn and reorders nothing.
 //
 // No handler is guarded on today's bundle, so the cases mark stand-in handlers `guarded: true` (scripts/tests/helpers/teardown-world.js).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
-const runGuard = require('../../engine/teardown/run-guard.js');
-const { CAUSES } = require('../../engine/teardown/delete-outcomes.js');
-const records = require('../host/page-ownership-records.js');
+const { planTeardown, runTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
+const runGuard = require('#model-apps/engine/teardown/run-guard.js');
+const { CAUSES } = require('#model-apps/engine/teardown/delete-outcomes.js');
+const records = require('#model-apps/scripts/host/page-ownership-records.js');
 const { widgetSpec, APP, widgetWorld, ENV } = require('./helpers/teardown-world.js');
 const { unguardedEffects, missingEffectModules, RUNNERS } = require('./helpers/teardown-effects.js');
 
@@ -255,7 +256,7 @@ test('a callback that throws after the stop cannot drop the survivor: the run re
 
 // --- the proof by source -----------------------------------------------------------------------------------------------------------------
 
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 const source = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
 const [BINDING, APPLY, RUN] = RUNNERS;
 

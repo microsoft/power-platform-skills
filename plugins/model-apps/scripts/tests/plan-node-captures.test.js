@@ -11,6 +11,7 @@
 // latest. fixtures/plan-node-captures.json is the same probe's answer on the code before the dry run became the engine's app.plan,
 // recorded by `node scripts/tests/helpers/plan-capture-probe.js --record <that checkout's plugins/model-apps>`.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -19,7 +20,7 @@ const { runScenarios } = require('./helpers/plan-capture-probe.js');
 const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
 const reference = require('./fixtures/plan-node-captures.json');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 
 // The one deliberate difference: the dispatcher's app.plan checks the app's source files through the Node host's stock files port,
 // the same port spec.lint reads, which calls the content-hash module's function as a method of that module. The command line's

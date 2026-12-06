@@ -2,6 +2,7 @@
 // The App Spec contract must not change a single finding: every case in the frozen corpus (helpers/app-spec-contract-corpus.js)
 // gives today exactly the text it gave when the corpus was written — `validateAppSpec` under every profile and downgrade,
 // `lintAppSpec`, and `migrateAppSpec` (its output and what it left of its input).
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -9,7 +10,7 @@ const path = require('node:path');
 const { readCorpus, runCase } = require('./helpers/app-spec-contract-corpus.js');
 
 const corpus = readCorpus();
-const manifestVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '.plugin', 'plugin.json'), 'utf8')).version;
+const manifestVersion = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, '.plugin', 'plugin.json'), 'utf8')).version;
 
 // A spec may declare `minimumPluginVersion`, and the answer then depends on the running version. The corpus was written at one
 // version; a release that bumps the manifest changes those few cases and nothing else, so they are compared only at that version.
@@ -35,13 +36,13 @@ test('the corpus covers every profile, the linter, the migrator and recorded sui
 });
 
 test('scripts/lib gives every corpus case the recorded result', () => {
-  const api = { ...require('../host/app-spec.js'), ...require('../../engine/contract/spec-lint.js') };
+  const api = { ...require('#model-apps/scripts/host/app-spec.js'), ...require('#model-apps/engine/contract/spec-lint.js') };
   const bad = mismatches(api, { skipVersionDependent: manifestVersion !== corpus.pluginVersion });
   assert.deepStrictEqual(bad.slice(0, 5), [], `${bad.length} of ${corpus.cases.length} cases differ`);
 });
 
 test('engine/contract, called directly with the corpus version as its fact, gives every corpus case the recorded result', () => {
-  const contract = require('../../engine/contract/index.js');
+  const contract = require('#model-apps/engine/contract/index.js');
   const facts = Object.freeze({ pluginVersion: corpus.pluginVersion, parseUrl: (text) => new URL(text) });
   const api = { ...contract, validateAppSpec: (spec, opts) => contract.validateAppSpec(spec, opts, facts) };
   const bad = mismatches(api, { skipVersionDependent: false });

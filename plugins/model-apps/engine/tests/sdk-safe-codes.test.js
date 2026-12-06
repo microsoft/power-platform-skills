@@ -5,13 +5,14 @@
 // SDK, or a getter on what it returns, cannot put any text into an envelope. This test re-reads the vendored bundle and fails
 // when its table and the pinned copy differ, so a vendored SDK update refreshes the pin in the same change.
 
+const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VENDORED = path.join(__dirname, '..', '..', 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
-const PINNED = path.join(__dirname, '..', 'sdk-safe-codes.json');
+const VENDORED = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const PINNED = path.join(PLUGIN_ROOT, 'engine', 'sdk-safe-codes.json');
 
 // The bundle's table is minified object-literal text, one entry per code, e.g.
 //   AMBIGUOUS_ARTIFACT:{message:"More than one row matches …",thrown:!0},…,X:{message:"…",thrown:!0,unknown:!0,phase:"send"}

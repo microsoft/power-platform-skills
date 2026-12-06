@@ -11,16 +11,17 @@
 //
 // KNOWN LIMITS. A mention in a comment, or another identifier with the same name, counts as a read: this can miss an unread export
 // and never reports a read one. A member reached only by a computed key (`host[name]`) is not seen as read; none is today.
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 // The plugin's own lexer: blanks comments, strings, templates and regular expressions and keeps every offset, so text inside one
 // is never read as an export.
-const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
+const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
 
-const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
-const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
+const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
+const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT, '.');
 const HOST_DIR = path.join(PLUGIN_ROOT, 'scripts', 'host');
 // Generated bundles and installed packages are not readers of the host's modules.
 const SKIPPED_DIRS = new Set(['node_modules', 'vendor', '.git']);

@@ -4,8 +4,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const store = require('../host/apply-snapshot-store.js');
-const S = require('../host/apply-snapshot.js');
+const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const S = require('#model-apps/scripts/host/apply-snapshot.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 
 

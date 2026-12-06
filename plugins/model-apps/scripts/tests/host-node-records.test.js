@@ -4,6 +4,7 @@
 // modules, the volume's case rule, long paths, read-only files, lock files that cannot be created, a Windows delete-pending lock,
 // a replaced folder. Today's module beside the adapter, other processes and kills: host-node-records-parity.test.js. Every folder
 // is under one mkdtemp folder of its own.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,14 +13,14 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const { registerRecordsConformance } = require('../../engine/tests/port-conformance/records.js');
-const { lockNames } = require('../../engine/ports/records.js');
-const { createNodeRecords, RECORD_WAIT_MS } = require('../host/node/records.js');
-const { physicalOf, logicalOf, isStaged, mayAlias, MAX_PHYSICAL } = require('../host/node/records-names.js');
-const { ownerStamp } = require('../host/process-owner.js');
-const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('../host/app-operation-lease.js');
-const { acquireLease, releaseLease, writeFileAtomic } = require('../host/apply-snapshot-store.js');
-const { withRecordLease } = require('../host/record-lease.js');
-const { noteToken } = require('../host/output-redaction.js');
+const { lockNames } = require('#model-apps/engine/ports/records.js');
+const { createNodeRecords, RECORD_WAIT_MS } = require('#model-apps/scripts/host/node/records.js');
+const { physicalOf, logicalOf, isStaged, mayAlias, MAX_PHYSICAL } = require('#model-apps/scripts/host/node/records-names.js');
+const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
+const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { acquireLease, releaseLease, writeFileAtomic } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { withRecordLease } = require('#model-apps/scripts/host/record-lease.js');
+const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'node-records-'));
@@ -271,14 +272,14 @@ test('BOUND: a write over maxRecordBytes is refused as misuse before anything is
 });
 
 // ---- the name map ----------------------------------------------------------------------------------------------------------
-const { WIN_DEVICE } = require('../host/node/source-names.js');
+const { WIN_DEVICE } = require('#model-apps/scripts/host/node/source-names.js');
 
 // source-names.js gained one export for the name map, WIN_DEVICE, and nothing else. Its text before (the SHA-256 of its LF text)
 // is rebuilt from the text now by taking back the two changed lines; both are loaded as each platform sees them, and the old
 // module's exports must be the new one's without WIN_DEVICE: the same functions, answering the same names the same way.
 const SOURCE_NAMES_BEFORE = '0c03228ceb196c893694482f4a2b8eeb71ee1900d41fb657cd1acb4cbca47024';
 test('NAMES: source-names.js only adds the WIN_DEVICE export — the module before it, rebuilt and loaded, answers the same on win32, linux and darwin', () => {
-  const file = path.join(__dirname, '..', 'host', 'node', 'source-names.js');
+  const file = path.join(PLUGIN_ROOT, 'scripts', 'host', 'node', 'source-names.js');
   const now = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const swap = (textNow, from, to) => { assert.equal(textNow.split(from).length, 2, `one ${JSON.stringify(from)}`); return textNow.replace(from, to); };
   const before = swap(swap(now, ' (./records-names.js takes WIN_DEVICE).', '.'), '{ isWin, WIN_DEVICE, ', '{ isWin, ');

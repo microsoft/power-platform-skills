@@ -8,19 +8,20 @@
 // `org` is anything with `origin`, `request(req)` and a `requests` array: the strict in-memory org in the test's process, or a
 // proxy that forwards each request to it from a child process. `appDir` is the maker's app folder; the binding store lives
 // under it, so a second run over the same folder (in this process or another) meets what the first left there.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
 const { engineAnswer } = require('./engine-answer.js');
 
-const SCRIPTS = path.join(__dirname, '..', '..');
+const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 
 // `--allow-destructive` skips the read-only collision check, whose reads (app modules, forms) the strict org does not model.
 // `onStorage(dir)` sees each SDK workspace folder the command makes; `liveIdentity` is the changed-only flow's live identity
 // (an object, or a function returning one), none by default.
 function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data', '--allow-destructive'], liveIdentity, onStorage } = {}) {
-  const realHttp = require('../../host/sdk-http-client.js');
-  const realMakerSdk = require('../../host/maker-sdk.js');
+  const realHttp = require('#model-apps/scripts/host/sdk-http-client.js');
+  const realMakerSdk = require('#model-apps/scripts/host/maker-sdk.js');
   fs.mkdirSync(appDir, { recursive: true });
   const specPath = path.join(appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
@@ -76,20 +77,20 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
     requires: {
       './host/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
-      './host/changed-only-flow.js': { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
-      './host/entity-provision.js': { ...require('../../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
+      './host/changed-only-flow.js': { ...require('#model-apps/scripts/host/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
+      './host/entity-provision.js': { ...require('#model-apps/scripts/host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
       // The connections a declared reference may be bound to (build-model-app.js `connections`). The real read asks the Azure CLI for
       // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
       // CI runner a failure. A failed read is what the build already meets there (the binding stays unproven), so it is answered here.
-      './list-connections.js': { ...require('../../list-connections.js'), readConnections: async () => { throw new Error('the connections are not read in this test'); } },
+      './list-connections.js': { ...require('#model-apps/scripts/list-connections.js'), readConnections: async () => { throw new Error('the connections are not read in this test'); } },
       './host/sdk-http-client.js': {
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
       },
       './host/maker-sdk.js': makerSdk,
 
-      './host/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
-      './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
+      './host/genpage-sdk.js': { ...require('#model-apps/scripts/host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+      './lib/telemetry/skill-completed.js': { ...require('#model-apps/scripts/lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
       ...engine.host().modules,
     },
   });

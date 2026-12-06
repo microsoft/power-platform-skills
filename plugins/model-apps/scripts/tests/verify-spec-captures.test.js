@@ -16,7 +16,7 @@ const { replay } = require('../../engine/tests/helpers/verify-goldens-replay.js'
 
 const FIXTURE = path.join(__dirname, 'golden', 'verify-spec-goldens.json.gz');
 const { records } = JSON.parse(zlib.gunzipSync(fs.readFileSync(FIXTURE)).toString('utf8'));
-const VERIFY = require.resolve('../host/verify-spec.js');
+const VERIFY = require.resolve('#model-apps/scripts/host/verify-spec.js');
 const lib = (name) => require(`../${name}`);
 
 const smallest = (pred) => records.filter(pred).sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length)[0];

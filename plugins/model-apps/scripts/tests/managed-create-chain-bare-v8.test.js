@@ -14,13 +14,14 @@
 //
 // The mutant cases plant a `process` read in a function the suites call and the same suites must then fail: the swap is what they
 // ran over.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { CREATE_CHAIN, runSwapped } = require('./helpers/bare-engine-swap.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(PLUGIN_ROOT);
 const SUITES = ['managed-create-batch', 'managed-create-transport', 'managed-create-context', 'managed-create-port', 'creates-composite-catalog',
   'stable-publication-golden', 'stable-create-ack-facet', 'create-draft-pins'];
 
@@ -29,7 +30,7 @@ const shapes = (exports) => Object.keys(exports).sort().map((k) => [k, typeof ex
 test('every folded module of the create chain loads in a bare V8 context and exports what it exports on Node', () => {
   const { exports } = loadBare(Object.fromEntries(CREATE_CHAIN.map((rel) => [rel, rel])));
   for (const rel of CREATE_CHAIN) {
-    assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(ROOT, 'engine', rel)))), rel);
+    assert.equal(JSON.stringify(shapes(exports[rel])), JSON.stringify(shapes(require(path.join(PLUGIN_ROOT, 'engine', rel)))), rel);
   }
 });
 

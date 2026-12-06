@@ -8,15 +8,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { requirePorts, PORT_MISSING } = require('../../engine/support/required-ports.js');
-const wcm = require('../../engine/transport/workspace-configuration-memory.js');
-const retryPolicy = require('../../engine/transport/retry-policy.js');
-const { createPowerAppsServiceClient } = require('../../engine/transport/power-apps-service-client.js');
-const { withThrowawaySdk } = require('../../engine/transport/throwaway-sdk.js');
-const { createSdkFirst } = require('../../engine/transport/sdk-first.js');
-const featureFlags = require('../../engine/contract/feature-flags.js');
-const { resolveInteractionMode } = require('../../engine/contract/interaction-mode.js');
-const { HTTP_RETRY_AFTER } = require('../../engine/transport/http-client.js');
+const { requirePorts, PORT_MISSING } = require('#model-apps/engine/support/required-ports.js');
+const wcm = require('#model-apps/engine/transport/workspace-configuration-memory.js');
+const retryPolicy = require('#model-apps/engine/transport/retry-policy.js');
+const { createPowerAppsServiceClient } = require('#model-apps/engine/transport/power-apps-service-client.js');
+const { withThrowawaySdk } = require('#model-apps/engine/transport/throwaway-sdk.js');
+const { createSdkFirst } = require('#model-apps/engine/transport/sdk-first.js');
+const featureFlags = require('#model-apps/engine/contract/feature-flags.js');
+const { resolveInteractionMode } = require('#model-apps/engine/contract/interaction-mode.js');
+const { HTTP_RETRY_AFTER } = require('#model-apps/engine/transport/http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 

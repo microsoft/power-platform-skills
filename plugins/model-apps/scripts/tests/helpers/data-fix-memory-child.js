@@ -7,10 +7,11 @@
 //   node --require data-fix-org-preload.js data-fix-memory-child.js <verb> <json>
 //   <json>: { "env": "<origin>", "appDir": "…", "request": "<file>" (plan), "planId": "…", "approve": "…" (apply) }
 // Prints the runner's answer as JSON on stdout.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCRIPTS = path.resolve(__dirname, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const runner = require(path.join(SCRIPTS, 'host', 'data-fix-runner.js'));
 const { withThrowawaySdk } = require(path.join(SCRIPTS, 'host', 'throwaway-sdk.js'));
 const { createAzHttpClient } = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));

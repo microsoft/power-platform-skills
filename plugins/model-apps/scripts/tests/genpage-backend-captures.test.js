@@ -5,6 +5,7 @@
 // made AFTER the file loaded is seen where the base looked the member up when it ran, and not seen where the base took it at load.
 // The receiver each load-time function is called with, and which members of a module loaded on demand each operation reads, are probed
 // in a process of their own (helpers/probe-genpage-backend-hand-ins.js) and compared with the base's own answer kept in the fixture.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -15,10 +16,10 @@ const { execFileSync } = require('node:child_process');
 const nodeBuffer = require('node:buffer');
 // FILES are the two files as the table names them (`from`): their paths at the recorded commit, kept as recorded.
 const { FIXTURE, PROBE, FILES: [RECORDED_BINDING] } = require('./helpers/record-genpage-backend-captures.js');
-const pageTurnIntent = require('../host/page-turn-intent.js');
-const makerSdk = require('../host/maker-sdk.js');
-const genpageSdk = require('../host/genpage-sdk.js');
-const { makeAppComponentScope } = require('../host/app-component-scope.js');
+const pageTurnIntent = require('#model-apps/scripts/host/page-turn-intent.js');
+const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
+const genpageSdk = require('#model-apps/scripts/host/genpage-sdk.js');
+const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
@@ -37,7 +38,7 @@ function server() {
 }
 
 const TABLE = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-const PLUGIN = path.join(__dirname, '..', '..');
+const PLUGIN = path.join(PLUGIN_ROOT);
 // A module the table names beside the binding that a recorded move took elsewhere (helpers/module-history.js) is read where it is now.
 const MOVES = require('./helpers/module-history.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(PLUGIN, 'scripts', 'lib', spec); const rel = path.relative(PLUGIN, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(PLUGIN, ...MOVES.get(rel).split('/')); };
@@ -52,7 +53,7 @@ function probe() {
 
 test('receivers: every function the base took at load and called bare is called with no receiver, as the base called it', () => {
   const { receivers, direct } = probe();
-  const binding = require('../host/genpage-sdk.js');
+  const binding = require('#model-apps/scripts/host/genpage-sdk.js');
   const engineFile = fs.readFileSync(path.join(PLUGIN, 'engine', 'features', 'app', 'genpage-backend.js'), 'utf8');
   const engineTakes = (row) => {
     const at = path.relative(path.join(PLUGIN, 'engine', 'features', 'app'), libFile(row.module)).split(path.sep).join('/');
@@ -159,7 +160,7 @@ test('accesses: each operation reads the members of a module it loads when neede
 test('load: a library function the backend took when it loaded is the one it still holds after the library export is replaced', async () => {
   const original = pageTurnIntent.normalizeTurnId;
   await swap(pageTurnIntent, 'normalizeTurnId', () => () => 'replaced', () => {
-    assert.strictEqual(require('../host/genpage-sdk.js').normalizeTurnId, original);
+    assert.strictEqual(require('#model-apps/scripts/host/genpage-sdk.js').normalizeTurnId, original);
   });
 });
 

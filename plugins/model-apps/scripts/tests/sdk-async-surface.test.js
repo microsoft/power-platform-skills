@@ -42,16 +42,17 @@
 // https://github.com/microsoft/power-platform-skills/issues/475, where the corpus below doubles as
 // the acceptance suite for the replacement.
 // ---------------------------------------------------------------------------------------------
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
-const SCRIPTS_DIR = path.resolve(__dirname, '..');
-const ENGINE_WRITER_DIR = path.resolve(__dirname, '..', '..', 'engine', 'build', 'writer');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const SCRIPTS_DIR = path.resolve(PLUGIN_ROOT, 'scripts');
+const ENGINE_WRITER_DIR = path.resolve(PLUGIN_ROOT, 'engine', 'build', 'writer');
 // The SDK calls the scan finds in engine/build/writer once the leaf parts (forms grids, site map fence, …) and the table parts
 // (view-defs, security, publish, …) had moved in; see the floor assertion in the scan test. Raise it as parts move in; never lower it.
 const WRITER_CALLS_FLOOR = 77;
@@ -597,7 +598,7 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
 // file against that record are checked in vendor-sdk-split.test.js; this checks the build's hygiene fields. (The same checks once
 // ran over the v1 bundle's PROVENANCE.json; that bundle is no longer vendored.)
 test('the committed SDK provenance records a clean, reproducible build', () => {
-  const provPath = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.provenance.json');
+  const provPath = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.provenance.json');
   assert.ok(fs.existsSync(provPath), 'the vendored SDK ships a cds-maker-sdk.provenance.json');
   const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
   // A committed bundle must be reproducible: it may not come from an unknown or dirty source.
@@ -985,7 +986,7 @@ test('the guard check has nothing to say about a file that makes no workspace or
 });
 
 test('every CLI that mints a throwaway workspace constructs the SDK INSIDE its cleanup guard', () => {
-  const dir = path.join(__dirname, '..');
+  const dir = path.join(PLUGIN_ROOT, 'scripts');
   // host/ is scanned beside the entry points: a host that made an SDK in a throwaway workspace would be held to the same guard.
   const files = [...fs.readdirSync(dir).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(dir, 'host')).filter((f) => f.endsWith('.js')).map((f) => `host/${f}`)];
   const checked = [];

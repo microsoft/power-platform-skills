@@ -2,10 +2,11 @@
 // What the capability ledger (./capability-ledger.js) reads in model-apps. The ledger helper is shared with the pcf plugin as a
 // verbatim copy; this file is the model-apps half, and the only place that knows about the App Spec, the engine's operations and
 // profiles, and the rollout flags.
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const readText = (relPath) => fs.readFileSync(path.join(PLUGIN, ...relPath.split('/')), 'utf8');
 
 // The App Spec top-level keys the validators know, found in their source rather than listed by hand: `spec.<key>` (not
@@ -32,7 +33,7 @@ function validatorSources(read = (file) => readText(`engine/contract/${file}`)) 
   return sources;
 }
 function validatorTopLevelKeys(read) {
-  const keys = new Set(Object.keys(require('../../../engine/contract/spec-shape.js').COLLECTIONS));
+  const keys = new Set(Object.keys(require('#model-apps/engine/contract/spec-shape.js').COLLECTIONS));
   for (const source of validatorSources(read).values()) {
     for (const m of source.matchAll(/(?<![\w.$-])spec\.([A-Za-z_]\w*)/g)) keys.add(m[1]);
     for (const m of source.matchAll(/hasOwnProperty\.call\(spec,\s*'(\w+)'\)/g)) keys.add(m[1]);
@@ -40,7 +41,7 @@ function validatorTopLevelKeys(read) {
   return [...keys].sort();
 }
 
-const catalogueKeys = () => require('../../../engine/contract/spec-features.js').SPEC_FEATURES.map((f) => f.key);
+const catalogueKeys = () => require('#model-apps/engine/contract/spec-features.js').SPEC_FEATURES.map((f) => f.key);
 
 // Every App Spec section that exists today: the keys the validator reads, and the engine's catalogue (which adds the declared facets).
 function specKeys(readContract) {
@@ -57,16 +58,16 @@ module.exports = {
   // The facade recordings golden/facade-<variant>.json, whose script helpers/cli-characterization.js VARIANTS names.
   recordings() {
     const { VARIANTS } = require('./cli-characterization.js');
-    const golden = path.join(PLUGIN, 'scripts', 'tests', 'golden');
+    const golden = path.join(TESTS_ROOT, 'scripts', 'tests', 'golden');
     return fs.readdirSync(golden).sort().map((file) => /^facade-(.+)\.json$/.exec(file)).filter((m) => m && VARIANTS[m[1]])
       .map((m) => ({ script: VARIANTS[m[1]].script, file: m[0] }));
   },
   specKeys,
   catalogueKeys,
   specScript: 'build-model-app.js',
-  featureFlags: () => require('../../host/feature-flags.js').KNOWN_FLAGS,
-  operations: () => require('../../../engine/operations/registry.js').OPERATIONS,
-  localProfile: () => require('../../../engine/profiles/local.json'),
+  featureFlags: () => require('#model-apps/scripts/host/feature-flags.js').KNOWN_FLAGS,
+  operations: () => require('#model-apps/engine/operations/registry.js').OPERATIONS,
+  localProfile: () => require('#model-apps/engine/profiles/local.json'),
   text: {
     specKey: '(read by the validator or listed in engine/contract/spec-features.js)',
     specNotCatalogued: '; also add it to engine/contract/spec-features.js and classify it in every engine/profiles/*.json',

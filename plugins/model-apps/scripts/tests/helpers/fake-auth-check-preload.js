@@ -3,10 +3,11 @@
 // maker@contoso.com, a Dataverse token is in hand, and WhoAmI is refused with HTTP 500 whose diagnostic is FAKE_WHOAMI_DIAGNOSTIC_SIZE characters long
 // (helpers/huge-failure-preload.js hugeFailureText('whoami', size)) — the service's whole message, which the result carries as `whoAmI.message`. No
 // process is started and no request is sent; the script and the rest of its helpers are the real ones.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
 const { hugeFailureText } = require('./huge-failure-preload.js');
 
-const lib = path.join(__dirname, '..', '..', 'lib');
+const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const authPath = require.resolve(path.join(lib, '..', 'host', 'dataverse-auth.js'));
 const runnerPath = require.resolve(path.join(lib, '..', 'host', 'process-runner.js'));
 const auth = require(authPath);

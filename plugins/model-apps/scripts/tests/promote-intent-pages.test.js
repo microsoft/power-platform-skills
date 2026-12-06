@@ -6,6 +6,7 @@
 // never written. These tests drive the real CLI in a child process (not the exported functions), so
 // the exit code + on-disk spec are asserted exactly as the skill will observe them.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const CLI = path.join(__dirname, '..', 'promote-intent-pages.js');
+const CLI = path.join(PLUGIN_ROOT, 'scripts', 'promote-intent-pages.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): the script these tests run reads the page with the lexer
 // alone (MODEL_APPS_LEXER_ALONE). parser-check.test.js holds what the parser settles, and the tests below what promotion does with it.
@@ -400,7 +401,7 @@ test('validatePage refuses a codeFile that escapes the working directory', () =>
   // Defence in depth: today `pageFile()` only returns a pinned codeFile for already-built pages
   // (which promotion skips), but codeFile is author-editable and download-derived, so the check
   // lives with the read rather than relying on that invariant holding forever.
-  const { validatePage } = require('../promote-intent-pages.js');
+  const { validatePage } = require('#model-apps/scripts/promote-intent-pages.js');
   // The working directory is a folder inside this test's own temporary folder, so the file "outside" it is
   // still inside a folder the test removes (it used to be written straight into the OS temp folder).
   const dir = path.join(makeTempDir('promote-esc-'), 'work');

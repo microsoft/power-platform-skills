@@ -3,12 +3,13 @@
 // transport. No script calls upsertRecord today (tests/sdk-opt-ins.test.js); this pins the contract a future caller
 // (an explicit data-repair upsert) must read: `created` is a claim only when the server's status proves it, a
 // returned id never does, and a write whose answer is lost is reported as unknown and never re-sent.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const { withThrowawaySdk } = require(path.join(__dirname, '..', 'host', 'throwaway-sdk.js'));
-const { createAzHttpClient } = require(path.join(__dirname, '..', 'host', 'sdk-http-client.js'));
+const { withThrowawaySdk } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'throwaway-sdk.js'));
+const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ID = '11111111-1111-4111-8111-111111111111';

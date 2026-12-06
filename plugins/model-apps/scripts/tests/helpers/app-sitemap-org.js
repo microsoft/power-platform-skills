@@ -14,13 +14,14 @@
 // `org.httpClient` is the SDK's HttpClient, which `makeDownloadSdk(env, { httpClient })` takes too. `organizationAnswer()` replaces the answer to the base-language read
 // (a low-level answer: `{ statusCode, headers, body }`, or `{ error }` for a request that failed). `answer(path)` answers any read first when it returns such an answer
 // (an unreadable dashboard, an app looked up by a name that is not its unique name), and leaves it to the fake when it returns nothing.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
 const { dashboardXml, iframeTile } = require('./dashboard-formxml.js');
 
-const BUNDLE = path.resolve(__dirname, '..', '..', 'host', 'sdk-bundle.js');
+const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';

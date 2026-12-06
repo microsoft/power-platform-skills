@@ -7,13 +7,14 @@
 // through the engine must finish under that limit plus MARGIN_MB, in a fresh process each, and answer the same. The margin is one rung:
 // V8's noise near a limit, and the engine's own code, which every command-line route through the engine loads. A copy of the 128,000
 // rows costs more than that. The plan and the insert checks run at once: each is a ladder of whole processes.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { smallestPassing } = require('./helpers/heap-ladder.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..');
+const PLUGIN = path.resolve(PLUGIN_ROOT);
 const ROWS = 128000;
 const MARGIN_MB = 8;
 
@@ -105,8 +106,8 @@ describe(`sample data through the engine, ${ROWS} rows, needs no more heap than 
 // one the teardown and preview commands use. A spec's members reach the operation as they are, in the same order; an own "__proto__"
 // member (JSON.parse makes one) stays a member, so the run plans as for the spec without it instead of refusing the request.
 test('the sample-data host strips the rows with the shared helper, and plans alike', async () => {
-  const host = require('../host/sample-data-run.js');
-  const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
+  const host = require('#model-apps/scripts/host/sample-data-run.js');
+  const { withoutSampleRows } = require('#model-apps/engine/support/spec-without-sample-rows.js');
   assert.equal(host.withoutSampleRows, withoutSampleRows);
   const text = JSON.stringify({
     solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },

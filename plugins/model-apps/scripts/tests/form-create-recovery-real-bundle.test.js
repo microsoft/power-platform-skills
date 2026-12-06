@@ -16,6 +16,7 @@
 // the lost answer at the transport. The SDK is built from the options the build's own `makeSdk` passes (captured
 // below), so a build that stops asking for the recovery fails here, rather than a test constructing its own SDK
 // and proving only the bundle.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -23,12 +24,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
-const { createAzHttpClient } = require('../host/sdk-http-client.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../host/entity-provision.js');
-const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
-const { unansweredCreateHalt } = require('../host/push-outcome.js');
+const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('#model-apps/scripts/host/entity-provision.js');
+const { RETRY, retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
+const { unansweredCreateHalt } = require('#model-apps/scripts/host/push-outcome.js');
 
-const scriptsDir = path.join(__dirname, '..');
+const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const SENTINEL = new Error('stop after construction');

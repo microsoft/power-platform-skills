@@ -4,13 +4,14 @@
 // behaviour is pinned here as the instruction the flow gives the model: what is offered, when, and what happens on a yes, a
 // "no" and an explicit request.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const FLOW = path.join(__dirname, '..', '..', 'references', 'authoring-flow.md');
-const SKILL = path.join(__dirname, '..', '..', 'skills', 'app-builder', 'SKILL.md');
+const FLOW = path.join(PLUGIN_ROOT, 'references', 'authoring-flow.md');
+const SKILL = path.join(PLUGIN_ROOT, 'skills', 'app-builder', 'SKILL.md');
 // Line breaks and indentation are layout, not wording: compare each text with whitespace collapsed.
 const squash = (text) => text.replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
 const flow = fs.readFileSync(FLOW, 'utf8').replace(/\r\n/g, '\n');

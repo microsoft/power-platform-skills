@@ -8,6 +8,7 @@
 //                left: the first is run in the case's setup, with the fault, and its applied writes are replayed into the second's fake
 // Recorded from the scripts as they were before their logic moved behind engine operations; regenerate (only for an intended change)
 // with UPDATE_GOLDENS=1.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -17,7 +18,7 @@ const { runCases, refuseSystemEnded } = require('./cli-characterization.js');
 const { GOLDEN_DIR, UPDATE } = require('./golden.js');
 
 const HELPERS = __dirname;
-const SCRIPTS = path.resolve(HELPERS, '..', '..');
+const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const RECORDER = path.join(HELPERS, 'write-request-recorder-preload.js');
 const FAULTS = path.join(HELPERS, 'write-pin-faults-preload.js');
 const ENV = 'https://contoso.crm.dynamics.com';

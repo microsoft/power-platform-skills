@@ -18,18 +18,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createEngine, CAPABILITIES, CODES } = require('../../engine/index.js');
-const { OPERATIONS } = require('../../engine/operations/registry.js');
-const { undeclared } = require('../../engine/contract/result-schema.js');
-const { snapshot } = require('../../engine/snapshot.js');
-const { readServices } = require('../../engine/services.js');
-const PROFILES = require('../../engine/profiles/index.js');
-const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
-const { facts, pluginVersion } = require('../host/app-spec.js');
-const { createNodeUrl } = require('../host/node/url.js');
-const { runPushPreview, DISCLAIMER } = require('../host/push-preview.js');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor } = require('../verify-model-app.js');
+const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
+const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { undeclared } = require('#model-apps/engine/contract/result-schema.js');
+const { snapshot } = require('#model-apps/engine/snapshot.js');
+const { readServices } = require('#model-apps/engine/services.js');
+const PROFILES = require('#model-apps/engine/profiles/index.js');
+const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+const { facts, pluginVersion } = require('#model-apps/scripts/host/app-spec.js');
+const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { runPushPreview, DISCLAIMER } = require('#model-apps/scripts/host/push-preview.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
@@ -41,9 +41,9 @@ const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vecto
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
-const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
+const { registeredRecoveryHost } = require('#model-apps/scripts/host/configuration-recovery-node.js');
 // The recovery command line registers its host as it loads: load it (once) before asking for that host.
-const recoveryHostNow = () => { require('../configuration-recovery.js'); return registeredRecoveryHost(); };
+const recoveryHostNow = () => { require('#model-apps/scripts/configuration-recovery.js'); return registeredRecoveryHost(); };
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {

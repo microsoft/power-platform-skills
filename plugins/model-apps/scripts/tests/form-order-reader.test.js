@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
-const { readerFor } = require('../verify-model-app.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 
 const USER = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const FORM_A = '11111111-1111-1111-1111-111111111111';

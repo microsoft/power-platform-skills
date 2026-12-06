@@ -1,8 +1,8 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
-const { verifySpec } = require('../host/verify-spec.js');
-const { readerFor } = require('../verify-model-app.js');
+const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
 
 function spec() {
   return {

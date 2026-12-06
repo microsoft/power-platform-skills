@@ -6,24 +6,25 @@
 // is now hand `create` the same options, the same client — the same members read from the caller's client, in the same order, and the
 // same answers and refusals — the same storage, the same warnings, and mark the same SDKs.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
-const makerSdk = require('../host/maker-sdk.js');
-const bundle = require('../host/sdk-bundle.js');
-const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { parseUrlFacts } = require('../host/contract-host.js');
-const { redactOutput, guardWorkspaceStorage } = require('../host/output-redaction.js');
-const { guardPageNesting } = require('../../engine/support/page-nesting.js');
-const { guardTableLists } = require('../../engine/transport/collection-answers.js');
+const { createSessionDecorator } = require('#model-apps/engine/transport/sdk-session.js');
+const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
+const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
+const { redactOutput, guardWorkspaceStorage } = require('#model-apps/scripts/host/output-redaction.js');
+const { guardPageNesting } = require('#model-apps/engine/support/page-nesting.js');
+const { guardTableLists } = require('#model-apps/engine/transport/collection-answers.js');
 // lib/app-header-text.js, the wrapper the old factory required (removed with this move: nothing else in production used it).
-const guardAppHeaderWrites = (client, makeError) => require('../../engine/transport/app-header-writes.js').guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
-const { keepSensitiveConfigurationInMemory, legacyCopyFolders, legacyCopyWarning } = require('../host/workspace-configuration-memory.js');
-const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
+const guardAppHeaderWrites = (client, makeError) => require('#model-apps/engine/transport/app-header-writes.js').guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
+const { keepSensitiveConfigurationInMemory, legacyCopyFolders, legacyCopyWarning } = require('#model-apps/scripts/host/workspace-configuration-memory.js');
+const { isThemeReadGuarded } = require('#model-apps/scripts/host/app-theme-reads.js');
 
 // ---- the factory before the move (host/maker-sdk.js withVendoredCompiler at the commit before it) ------------------------------
 function oldFactory(write) {
@@ -44,7 +45,7 @@ function oldFactory(write) {
       const made = { typescript: () => guardPageNesting(loadVendoredTypeScript(), (code, message) => new bundle.SdkError(code, message)), ...forSdk };
       let themeGuard = null;
       if (themeReads && made.httpClient) {
-        const { guardAppThemeReads } = require('../host/app-theme-reads.js');
+        const { guardAppThemeReads } = require('#model-apps/scripts/host/app-theme-reads.js');
         made.httpClient = themeGuard = guardAppThemeReads(made.httpClient, (code, message) => new bundle.SdkError(code, message));
       }
       if (made.httpClient) made.httpClient = guardTableLists(made.httpClient, (code, message) => new bundle.SdkError(code, message));
@@ -58,11 +59,11 @@ function oldFactory(write) {
         warnLegacyCopies(own);
       }
       if (connectivity && made.powerAppsServiceClient === undefined) {
-        const { createPowerAppsServiceClient } = require('../host/power-apps-service-client.js');
+        const { createPowerAppsServiceClient } = require('#model-apps/scripts/host/power-apps-service-client.js');
         made.powerAppsServiceClient = createPowerAppsServiceClient();
       }
       const sdk = create(made);
-      if (themeGuard) require('../host/app-theme-reads.js').markThemeReadGuarded(sdk, themeGuard);
+      if (themeGuard) require('#model-apps/scripts/host/app-theme-reads.js').markThemeReadGuarded(sdk, themeGuard);
       return sdk;
     };
   };
@@ -77,8 +78,8 @@ function newFactory(write) {
     redact: (text) => redactOutput(text),
     listLegacyCopies: legacyCopyFolders,
     warn: (text) => write(`WARNING: ${text}\n`),
-    loadThemeReads: () => require('../host/app-theme-reads.js'),
-    createServiceClient: () => require('../host/power-apps-service-client.js').createPowerAppsServiceClient(),
+    loadThemeReads: () => require('#model-apps/scripts/host/app-theme-reads.js'),
+    createServiceClient: () => require('#model-apps/scripts/host/power-apps-service-client.js').createPowerAppsServiceClient(),
   });
   return (create) => session.decorate(create);
 }
@@ -276,7 +277,7 @@ test('old and new factory: a token the process obtained is taken out of a stored
       const after = await run((own) => withVendoredCompiler((made) => made)({ workspaceStorage: own }).workspaceStorage);
       console.log(JSON.stringify({ before, after, leaked: JSON.stringify(after).includes(TOKEN) }));
     })();`;
-  const run = spawnSync(process.execPath, ['-e', probe], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' });
+  const run = spawnSync(process.execPath, ['-e', probe], { cwd: path.resolve(PLUGIN_ROOT, 'scripts'), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   const { before, after, leaked } = JSON.parse(run.stdout);
   assert.deepEqual(after, before);

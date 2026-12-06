@@ -4,6 +4,7 @@
 // 429, 500). helpers/page-fault-driver.js runs each command line in process over the fake page tables and prints every answer and every
 // request (method, path, a hash of its body); page-write-faults-*.test.js compare that with golden/page-write-faults-<script>.json, recorded from the scripts
 // before their logic became engine operations. Regenerate (only for an intended change) with UPDATE_GOLDENS=1.
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const assert = require('node:assert/strict');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const { GOLDEN_DIR, UPDATE } = require('./golden.js');
 const { APP_ID, APP_EXISTING_PAGE_ID } = require('./fake-genpage-server.js');
 
 const DRIVER = path.join(__dirname, 'page-fault-driver.js');
-const SAMPLES = path.resolve(__dirname, '..', '..', '..', 'samples');
+const SAMPLES = path.resolve(PLUGIN_ROOT, 'samples');
 const ENV = 'https://contoso.crm.dynamics.com';
 const KINDS = ['lost', '401', '412', '429', '500'];
 const P2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -41,7 +42,7 @@ const CASES = [
     id: 'upload/update', script: 'genpage-upload.js', argv: [...UPLOAD, '--app-id', APP_ID, '--page-id', P2], world: { pages: PAGES, app: { published: [P2] } },
     setup: (dir) => {
       uploadFiles(dir);
-      const { writeMarker, pageHash } = require('../../host/genpage-base.js');
+      const { writeMarker, pageHash } = require('#model-apps/scripts/host/genpage-base.js');
       const code = path.join(dir, 'page.tsx');
       writeMarker(code, { pageId: P2, appId: APP_ID, deployedSha256: pageHash(SEEDED_SOURCE), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
     },

@@ -7,11 +7,12 @@
 // failure mode is exercised on its own. The end-to-end behaviour (states reaching the CLI result) is
 // covered in sdk-build.test.js.
 
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { annotateLivePlan, planFor } = require(path.join(__dirname, '..', 'host', 'sdk-build.js'));
-const { relationshipSchemaName, manyToManySchemaName } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { annotateLivePlan, planFor } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-build.js'));
+const { relationshipSchemaName, manyToManySchemaName } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 
 // A minimal provision double. `tables` maps logical -> { columns: [], relationships: [] }; `rows`
 // maps an entity set to the rows a query should return. Records every read so the tests can assert

@@ -7,13 +7,14 @@
 //
 // Skipped: vendor/ (the generated SDK bundle), _vendor-build/ (its dev-only bundler), node_modules/, and every tests/ folder, engine/tests/
 // included (whose mock SDKs deliberately differ from the real one, and which name the very calls the scans look for).
+const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { commentRanges } = require('../../../engine/features/pages/source-literals.js');
+const { commentRanges } = require('#model-apps/engine/features/pages/source-literals.js');
 
-const SCRIPTS_DIR = path.resolve(__dirname, '..', '..');
+const SCRIPTS_DIR = path.resolve(PLUGIN_ROOT, 'scripts');
 const HOOKS_DIR = path.resolve(SCRIPTS_DIR, '..', 'hooks');
-const ENGINE_DIR = path.resolve(SCRIPTS_DIR, '..', 'engine');
+const ENGINE_DIR = path.resolve(PLUGIN_ROOT, 'engine');
 const CODE_ROOTS = [SCRIPTS_DIR, HOOKS_DIR, ENGINE_DIR];
 const CODE_FILE = /\.(?:js|cjs|mjs)$/;
 const SKIPPED_DIRS = new Set(['vendor', '_vendor-build', 'node_modules', 'tests']);

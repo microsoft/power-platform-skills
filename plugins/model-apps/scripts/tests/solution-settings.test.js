@@ -4,6 +4,7 @@
 // The SDK and pac are stood in for here; tests/solution-settings-real-bundle.test.js drives the real bundle and the real script.
 // This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -12,13 +13,13 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../host/dataverse-auth.js');
+const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
 // The copy of the settings that pac is given is made the plain way here (helpers/plain-private-file.js: the real one asks Windows for an access list, half a second a copy); before the script is loaded.
 const plainPrivateFile = require('./helpers/plain-private-file.js');
 plainPrivateFile.install();
 const { WORK_FOLDER, PLAIN_WORK_FOLDER, ownerRecordOf, refusingWorkFolders, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
 
-const SCRIPT = path.resolve(__dirname, '..', 'solution-settings.js');
+const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'solution-settings.js');
 const ss = require(SCRIPT);
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -485,7 +486,7 @@ test('the limits the skill, AGENTS.md and the CHANGELOG state are the limits the
   // What the whole-word rule costs: a short value of unknown type that is a whole word of the SDK's own sentence withholds it.
   for (const value of ['none', 'is', 'the']) assert.strictEqual(unknownOf(value)(MISMATCH, 'message'), WITHHELD('message'), value);
 
-  const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', '..', ...parts), 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
+  const read = (...parts) => fs.readFileSync(path.join(PLUGIN_ROOT, ...parts), 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
   const documents = [
     ['skills/genpage/SKILL.md', read('skills', 'genpage', 'SKILL.md'), [
       /a value of fewer than six characters that is known not to be a secret is not hidden/,
@@ -653,7 +654,7 @@ test('a secret with white space in it is found whatever white space the text hol
 });
 
 test('the status line the SDK writes is built from the error\'s own statusCode and url — never found by looking at how a text begins', () => {
-  const { ConnectionError } = require('../host/maker-sdk.js');
+  const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
   const url = `${ENV}/api/data/v9.0/ImportSolution`;
   assert.strictEqual(ss.sdkLead(new ConnectionError(url, 400, 'bad')), `HTTP 400 from ${url}: `);
   assert.strictEqual(ss.sdkLead(new ConnectionError(url, 504, 'bad')), `HTTP 504 from ${url}: `);
@@ -1867,7 +1868,7 @@ test('a package that did not stage is NOT imported by pac: the failure is the SD
 // --- what an import's failure tells, and what it never does ----------------------------------------------------------------------------------
 
 // What the SDK throws for an answer that is not a success: a ConnectionError of the real bundle, naming the URL it reached.
-const { ConnectionError } = require('../host/maker-sdk.js');
+const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
 const importFailureOf = (status, message, url = `${ENV}/api/data/v9.0/ImportSolution`) => new ConnectionError(url, status, message);
 // The SDK attaches the cleanup warnings of a failed staging to its error under a symbol (errors/index.ts withCleanupWarnings), where readCleanupWarnings finds them.
 const withWarnings = (error, warnings) => Object.defineProperty(error, Symbol.for('cds-maker-sdk.cleanupWarnings'), { value: warnings, enumerable: false });
