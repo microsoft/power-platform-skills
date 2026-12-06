@@ -1142,5 +1142,13 @@ describe('teardown apply: a dashboard another app still uses', () => {
     assert.equal(mixed.exitCode, 1);
     assert.equal(mixed.wire.filter(isDependencyRead).length, 1);
     assert.ok(!mixed.stderr.includes(KEPT_LINE) && !mixed.wire.some(isSolutionDelete), mixed.stderr);
+    // A row whose dependent type is not the number 80 (here an array holding it) proves nothing: the run stops, and --clear-workspace
+    // keeps the workspace for the retry.
+    const healthy = await teardownOn({ spec: DASHBOARD_SPEC, argv: ['--clear-workspace'] });
+    const malformed = await teardownOn({ spec: DASHBOARD_SPEC, argv: ['--clear-workspace'], answer: sharedDashboard([[80]]) });
+    assert.equal(malformed.exitCode, 1);
+    assert.ok(!malformed.stderr.includes(KEPT_LINE) && !malformed.wire.some(isSolutionDelete), malformed.stderr);
+    assert.ok(malformed.workspace && Object.keys(malformed.workspace).length > 0, 'the workspace is not cleared');
+    assert.notDeepEqual(malformed.workspace, healthy.workspace, 'as a clean run clears it');
   });
 });

@@ -1180,9 +1180,12 @@ test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use ref
   }
   const twoApps = await run({ dependencies: { status: 200, headers: {}, body: { value: [appRow(1), appRow(2)] } } });
   assert.deepStrictEqual(twoApps.out.skipped.map((s) => s.cause), ['shared']);
-  // Unproven: a dependent that is not an app (a chart), no dependents, a malformed or failed read — the refusal stays unresolved and stops the run.
+  // Unproven: a dependent that is not an app (a chart), an app type that is not the number 80 (an array or a string: a malformed row is
+  // not coerced into an app), no dependents, a malformed or failed read — the refusal stays unresolved and stops the run.
   for (const dependencies of [
     { status: 200, headers: {}, body: { value: [appRow(1), { ...appRow(2), dependentcomponenttype: 59 }] } },
+    { status: 200, headers: {}, body: { value: [{ ...appRow(1), dependentcomponenttype: [80] }] } },
+    { status: 200, headers: {}, body: { value: [{ ...appRow(1), dependentcomponenttype: '80' }] } },
     { status: 200, headers: {}, body: { value: [] } },
     { status: 200, headers: {}, body: {} },
     { status: 500, headers: {}, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } },

@@ -83,7 +83,9 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
   async function appsStillUse(sdk, id) {
     if (!FORM_GUID_RE.test(String(id)) || !sdk || !requestClientOf(sdk)) return false;
     const rows = await collectionRows(requestClientOf(sdk), `/RetrieveDependenciesForDelete(ObjectId=${id},ComponentType=60)`, `what still depends on dashboard ${id}`);
-    return Array.isArray(rows) && rows.length > 0 && rows.every((r) => !!r && typeof r === 'object' && Number(r.dependentcomponenttype) === APP_MODULE);
+    // The type is compared as the number the service answers, never coerced: `Number(['80'])` is 80 too, and a malformed row taken for
+    // an app would let the run go on (and clear the workspace) where it must stop.
+    return Array.isArray(rows) && rows.length > 0 && rows.every((r) => !!r && typeof r === 'object' && r.dependentcomponenttype === APP_MODULE);
   }
   const keptShared = (sdk, item, err) => (isInUseRefusal(err) ? appsStillUse(sdk, item && item.id) : false);
 
