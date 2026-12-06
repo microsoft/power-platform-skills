@@ -64,8 +64,84 @@ test('a typed-column projection the service answers a page at a time is read to 
   assert.deepEqual(whole.calls.map(([m]) => m), ['get', 'getAbsolute', 'get', 'getAbsolute'], 'each projection: its first page as before, then its link');
   const outside = paged(() => 'https://fabrikam.crm.dynamics.com/api/data/v9.0/x?$skiptoken=2');
   const refused = await readColumnOptions(outside.sdk, 'contoso_item', attrs, 1);
-  assert.deepEqual(refused.failures, ['Text: the column rows: @odata.nextLink is outside the Web API root', 'Integer: the column rows: @odata.nextLink is outside the Web API root']);
+  // The first page's rows are kept — their options are written — and the column only a later page holds is still named missing.
+  assert.deepEqual(refused.failures, [
+    'Text: the column rows: @odata.nextLink is outside the Web API root', 'Text contoso_b: its row was missing',
+    'Integer: the column rows: @odata.nextLink is outside the Web API root', 'Integer contoso_count2: its row was missing',
+  ]);
+  assert.deepEqual(columnOptionFields(refused.rows.get('contoso_a'), 'Text'), { maxLength: 160, format: 'Email' });
   assert.deepEqual(outside.calls.map(([m]) => m), ['get', 'get'], 'nothing is sent for a link outside the root');
+});
+
+test('a DateTime column whose settings are on a later page keeps them: DateOnly is written, not the default', async () => {
+  const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  const sdk = { dataverse: {
+    apiUrl: (p) => `${ORIGIN}${p}`,
+    get: async (url) => ({ status: 200, body: { value: [{ LogicalName: 'contoso_starts', Format: 'DateAndTime' }], '@odata.nextLink': `${ORIGIN}${url}&$skiptoken=2` } }),
+    getAbsolute: async () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_due', Format: 'DateOnly' }] } }),
+  } };
+  const got = await readColumnOptions(sdk, 'contoso_item', [attr('contoso_starts', 'DateTime'), attr('contoso_due', 'DateTime')], 1);
+  assert.deepEqual(got.failures, []);
+  assert.deepEqual(columnOptionFields(got.rows.get('contoso_due'), 'DateTime'), { dateFormat: 'DateOnly' });
+  assert.deepEqual(columnOptionFields(got.rows.get('contoso_starts'), 'DateTime'), {});
+});
+
+// Every projection's needed rows are on page one, and its later page cannot be read: nothing known from page one may be lost (a
+// download that read page one alone wrote all of it), and the type is reported as read short — the existing WARNING, never an error.
+const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+const LATER_PAGE_FAILURES = [
+  ['a link outside the Web API root', { link: () => 'https://contoso.crm.dynamics.com/api/other/x?$skiptoken=2' }, /outside the Web API root/, 0],
+  ['page one links to itself', { link: (url) => `${ROOT}${url}` }, /repeated @odata\.nextLink/, 0],
+  ['page two links to itself', { later: (url) => ({ status: 200, body: { value: [], '@odata.nextLink': url } }) }, /repeated @odata\.nextLink/, 1],
+  ['403', { later: () => ({ status: 403, body: { error: { code: '0x80040220', message: 'denied' } } }) }, /HTTP 403: denied/, 1],
+  ['persistent 503', { later: () => ({ status: 503, body: {} }) }, /HTTP 503$/, 1],
+  ['a cut connection', { later: () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } }, /socket hang up/, 1],
+];
+function pageOneThenFailure(rowsOf, { link = (url) => `${ROOT}${url}&$skiptoken=2`, later } = {}) {
+  const sent = [];
+  return { sent, sdk: { dataverse: {
+    apiUrl: (p) => `${ROOT}${p}`,
+    get: async (url) => { sent.push('get'); return { status: 200, body: { value: rowsOf(url), '@odata.nextLink': link(url) } }; },
+    getAbsolute: async (url) => { sent.push('getAbsolute'); return later(url); },
+  } } };
+}
+
+test('a later page that cannot be read keeps every typed-column option the first page had: Email stays Email, AutoNumber stays AutoNumber', async () => {
+  const rowsOf = (url) => (/StringAttribute/.test(url)
+    ? [{ LogicalName: 'contoso_mail', MaxLength: 160, FormatName: { Value: 'Email' }, AutoNumberFormat: null }, { LogicalName: 'contoso_ref', MaxLength: 100, FormatName: { Value: 'Text' }, AutoNumberFormat: 'R-{SEQNUM:4}' }]
+    : /IntegerAttribute/.test(url) ? [{ LogicalName: 'contoso_minutes', MinValue: 0, MaxValue: 60, Format: 'Duration' }]
+      : [{ LogicalName: 'contoso_due', Format: 'DateOnly' }]);
+  const attrs = [attr('contoso_mail', 'String'), attr('contoso_ref', 'String'), attr('contoso_minutes', 'Integer'), attr('contoso_due', 'DateTime')];
+  for (const [name, options, pattern, follows] of LATER_PAGE_FAILURES) {
+    const { sdk, sent } = pageOneThenFailure(rowsOf, options);
+    const got = await readColumnOptions(sdk, 'contoso_item', attrs, 1);
+    assert.deepEqual(columnOptionFields(got.rows.get('contoso_mail'), 'Text'), { maxLength: 160, format: 'Email' }, name);
+    assert.deepEqual(columnOptionFields(got.rows.get('contoso_ref'), 'Text'), { type: 'AutoNumber', autoNumberFormat: 'R-{SEQNUM:4}' }, name);
+    assert.deepEqual(columnOptionFields(got.rows.get('contoso_minutes'), 'Integer'), { minValue: 0, maxValue: 60, integerFormat: 'Duration' }, name);
+    assert.deepEqual(columnOptionFields(got.rows.get('contoso_due'), 'DateTime'), { dateFormat: 'DateOnly' }, name);
+    assert.deepEqual(got.failures.map((f) => f.split(':')[0]), ['Text', 'Integer', 'DateTime'], `${name}: one line a type, no column missing`);
+    for (const failure of got.failures) assert.match(failure, pattern, name);
+    assert.equal(sent.filter((m) => m === 'getAbsolute').length, 3 * follows, `${name}: the later pages sent`);
+  }
+});
+
+test('a later page that cannot be read keeps every choice, file and image row the first page had, and says the read fell short', async () => {
+  const { readOptionSets, readMediaColumns } = require('../../engine/read/table-columns.js');
+  const rowsOf = (url) => (/Picklist/.test(url) ? [`${/MultiSelect/.test(url) ? 'm' : 'c'}1`] : /FileAttribute/.test(url) ? ['f1'] : ['i1'])
+    .map((n) => ({ LogicalName: `contoso_${n}`, MaxSizeInKB: 10, IsPrimaryImage: false, OptionSet: { Name: `contoso_${n}`, IsGlobal: false, Options: [] } }));
+  const typed = (n, t) => ({ logicalName: `contoso_${n}`, AttributeTypeName: { Value: t } });
+  for (const [name, options, pattern] of LATER_PAGE_FAILURES) {
+    const choices = await readOptionSets(pageOneThenFailure(rowsOf, options).sdk, 'contoso_item');
+    assert.deepEqual([...choices.byLogical.keys()].sort(), ['contoso_c1', 'contoso_m1'], name);
+    assert.equal(choices.byLogical.get('contoso_m1').type, 'MultiChoice', name);
+    assert.match(choices.failed, pattern, name);
+    const media = await readMediaColumns(pageOneThenFailure(rowsOf, options).sdk, 'contoso_item', [typed('f1', 'FileType'), typed('i1', 'ImageType')], 1);
+    assert.equal(media.rows.File.get('contoso_f1').MaxSizeInKB, 10, name);
+    assert.equal(media.rows.Image.get('contoso_i1').IsPrimaryImage, false, name);
+    assert.deepEqual(media.answered, {}, `${name}: a list read short is not an answer its columns are checked against`);
+    assert.deepEqual(Object.keys(media.failed).sort(), ['File', 'Image'], name);
+    assert.match(media.failed.File, pattern, name);
+  }
 });
 
 test('the choice and the file and image column reads are read to their end when the service pages them', async () => {

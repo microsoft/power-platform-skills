@@ -221,6 +221,53 @@ test('a declared chain the operation leaves holding a page fails the run, even w
   host.assertDone();
 });
 
+// laterPages (managed/later-pages.js) stops at its page limit with a link it was handed unread, and says so: through a chain it calls
+// `release()`, so the run keeps the rows it read. The same stop without the release is the unfinished chain above.
+test('a pager that stops at its page limit and releases its chain keeps its rows; the same stop unreleased fails the run', async () => {
+  const { laterPages, MAX_PAGES } = require('../managed/later-pages.js');
+  for (const released of [true, false]) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    for (let n = 1; n <= MAX_PAGES; n += 1) expectPage(host, n, MAX_PAGES + 5);
+    const { root } = rootOver(host);
+    const outcome = await root.run(declare(), async ({ app }) => {
+      const chain = app.dataverse.chain();
+      const reader = released ? chain : { apiUrl: chain.apiUrl, get: chain.get, getAbsolute: chain.getAbsolute };
+      const first = await reader.get(`/${SET}`);
+      const later = await laterPages(reader, `/${SET}`, first.body, 'apps');
+      return { count: first.body.value.length + later.rows.length, incomplete: later.incomplete };
+    });
+    assert.deepEqual(sent(host), Array.from({ length: MAX_PAGES }, (_, i) => pageUrl(i + 1)), 'the first page and every later one up to the limit');
+    if (released) {
+      assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
+      assert.deepEqual(outcome.value, { count: MAX_PAGES, incomplete: `apps: needed more than ${MAX_PAGES} pages` });
+      assert.equal(root.fault(), null);
+    } else {
+      assert.equal(outcome.status, 'failed');
+      assert.equal(outcome.error.code, CONTINUATION_UNFINISHED);
+    }
+    host.assertDone();
+  }
+});
+
+// The first page's own URL counts as read: a page that links back to it is a repeat, caught before it is sent — a chain would
+// refuse the link as one no page issued and fault the session.
+test('a page that links back to the first page is not followed: nothing more is sent, and the session is not faulted', async () => {
+  const { laterPages } = require('../managed/later-pages.js');
+  const host = createMemoryHost({ credentials: 'engine' });
+  expectPage(host, 1, 3, { link: pageUrl(1) });
+  const { root } = rootOver(host);
+  const outcome = await root.run(declare(), async ({ app }) => {
+    const chain = app.dataverse.chain();
+    const first = await chain.get(`/${SET}`);
+    return (await laterPages(chain, `/${SET}`, first.body, 'apps')).incomplete;
+  });
+  assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
+  assert.equal(outcome.value, 'apps: repeated @odata.nextLink');
+  assert.deepEqual(sent(host), [pageUrl(1)]);
+  assert.equal(root.fault(), null);
+  host.assertDone();
+});
+
 // THE SESSION FAULT (gates/session-fault.js): a read the ENGINE refuses faults the invocation's session where it is refused, whatever
 // its caller does with the rejection — the SDK or the operation may catch it and go on with fewer rows, which is never a complete read.
 // The run then fails with the first fault's code, and the root keeps the fault (`fault()`) for the publication, which a faulted session

@@ -242,8 +242,11 @@ async function readOptionSets(sdk, logical) {
       // explicitly — the same trap documented on the description reads above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped.
-      for (const row of res.body.value.concat(await laterPages(client, url, res.body, 'the choice column rows'))) {
+      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
+      // page that cannot be read keeps the rows already read and is reported as a failed read (the Choice WARNING).
+      const later = await laterPages(client, url, res.body, 'the choice column rows');
+      if (later.incomplete && !failed) failed = later.incomplete;
+      for (const row of res.body.value.concat(later.rows)) {
         const key = String((row && row.LogicalName) || '').toLowerCase();
         if (!key) continue;
         // The CAST that returned the row is authoritative for the TYPE, and it is recorded even when
@@ -427,8 +430,10 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status is checked here, as for every read above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped.
-      return { type, rows: res.body.value.concat(await laterPages(client, path, res.body, 'the file and image column rows')) };
+      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
+      // page that cannot be read keeps the rows already read, and the type is reported as a failed read (its WARNING), not answered.
+      const later = await laterPages(client, path, res.body, 'the file and image column rows');
+      return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
     } catch (err) {
       return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
     }
@@ -436,7 +441,8 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
   const out = { rows: { File: new Map(), Image: new Map() }, answered: {}, failed: {} };
   for (const r of results) {
     if (r.failed) { out.failed[r.type] = r.failed; continue; }
-    out.answered[r.type] = true;
+    if (r.incomplete) out.failed[r.type] = r.incomplete;
+    else out.answered[r.type] = true;
     for (const row of r.rows) {
       const key = String((row && row.LogicalName) || '').toLowerCase();
       if (key) out.rows[r.type].set(key, row);

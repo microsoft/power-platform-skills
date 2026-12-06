@@ -347,8 +347,10 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
         const res = await client.get(path);
         if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
         if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-        // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped.
-        return { kind: 'attributeLabels', rows: res.body.value.concat(await laterPages(client, path, res.body, 'the column rows')) };
+        // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
+        // page that cannot be read keeps the rows already read, and the read is reported as failed as well (its WARNING).
+        const later = await laterPages(client, path, res.body, 'the column rows');
+        return { kind: 'attributeLabels', rows: res.body.value.concat(later.rows), ...(later.incomplete ? { failed: later.incomplete } : {}) };
       } catch (err) {
         return { kind: 'attributeLabels', failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
       }
@@ -446,10 +448,12 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
       const row = byLogical.get(key);
       return row ? { ...a, Description: row.Description, DisplayName: row.DisplayName, IsLogical: row.IsLogical, AttributeOf: row.AttributeOf, AttributeTypeName: row.AttributeTypeName } : a;
     });
-  } else if (attributeLabels.failed) {
+  }
+  if (attributeLabels.failed) {
     // Recorded, not swallowed — and it does NOT overwrite a table-level failure already recorded
     // above, because the first reason is the more useful one to show and both describe the same
-    // outcome for the operator: this table came back single-language.
+    // outcome for the operator: this table came back single-language. A list read in part (a later
+    // page that could not be read) is merged above AND recorded here.
     if (!meta.labelReadFailed) meta.labelReadFailed = attributeLabels.failed;
     meta.attributeReadFailed = attributeLabels.failed;
   }

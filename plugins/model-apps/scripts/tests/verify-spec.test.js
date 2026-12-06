@@ -1102,6 +1102,35 @@ test('verifySpec: app-role association read failures fail closed', async () => {
   assert.strictEqual(r.ok, false);
 });
 
+test('verifySpec: an app role list read short accepts a role it holds, and fails one it does not as unconfirmed, not "not associated"', async () => {
+  const spec = {
+    entities: [{ schemaName: 'new_ticket', columns: [] }],
+    views: [], charts: [], forms: [], appShell: { areas: [] },
+    personas: ['Agent', 'Auditor'].map((persona) => ({ persona, jobs: [{ name: 'work', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] })),
+  };
+  const read = {
+    findTable: async () => ({ logicalName: 'new_ticket' }),
+    findColumns: async () => [],
+    sitemapXml: async () => '',
+    queryRecords: async (set, opts) => {
+      if (set === 'businessunit') return [{ businessunitid: '00000000-0000-0000-0000-000000000001' }];
+      const persona = /Agent/.test(opts.filter) ? 'agent' : 'auditor';
+      return [{ roleid: `role-${persona}`, description: SDK_ROLE_MARKER, ismanaged: false }];
+    },
+    appRoleIds: async () => ({ ok: true, roleIds: ['role-agent'], incomplete: 'the association rows: HTTP 503' }),
+  };
+
+  const r = await verifySpec(spec, read);
+
+  const agent = r.checks.find((x) => x.kind === 'app-role' && x.name === 'Agent');
+  const auditor = r.checks.find((x) => x.kind === 'app-role' && x.name === 'Auditor');
+  assert.ok(agent && agent.present === true, 'a role on a page that was read is associated');
+  assert.ok(auditor && auditor.present === false);
+  assert.match(auditor.detail, /could not be read in full \(the association rows: HTTP 503\)/);
+  assert.doesNotMatch(auditor.detail, /not associated/);
+  assert.strictEqual(r.ok, false);
+});
+
 test('verifySpec: relationship existence — a declared relationship absent from the child metadata FAILS', async () => {
   const spec = { entities: [{ schemaName: 'new_o' }], views: [], charts: [], forms: [], appShell: { areas: [] },
     relationships: [{ type: 'OneToMany', referenced: 'new_customer', referencing: 'new_o', lookup: { schemaName: 'new_CustomerId' } }] };

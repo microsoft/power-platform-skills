@@ -60,3 +60,48 @@ test('a download reads every page of the other collections it reads with a GET o
   const split = await controlAndPaged({ columns: /\/Attributes\?\$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName$/ });
   assert.ok(split.columns >= 1, `the column collection was answered as two pages (${JSON.stringify(split)})`);
 });
+
+// Every typed column's row is on page one, and its link to a later page cannot be followed or read: the spec is the one a download
+// that read page one alone writes — every option kept — the download still succeeds, and a WARNING says the list was read short. A
+// link back to page one is caught before it is sent (sent, the read-only session would refuse it and fail the download).
+test('a download whose typed-column projection has a later page it cannot read keeps every option page one had', { timeout: 240000 }, async () => {
+  // The download's own typed-column read (download-column-options.js), by its select: the SDK reads the same cast with a pager of
+  // its own, which this does not test.
+  const TEXT = /\/Attributes\/Microsoft\.Dynamics\.CRM\.StringAttributeMetadata\?\$select=LogicalName,MaxLength,FormatName,AutoNumberFormat$/;
+  const json = { 'content-type': 'application/json' };
+  const cases = {
+    'outside the Web API root': { link: (url) => `${url.slice(0, url.indexOf('/api/data/'))}/api/other/x?$skiptoken=1`, follows: 0, reason: /outside the Web API root/ },
+    'page one links to itself': { link: (url) => url, follows: 0, reason: /repeated @odata\.nextLink/ },
+    'page two links to itself': { link: (url) => `${url}${NEXT}`, later: (request) => ({ statusCode: 200, headers: json, body: { value: [], '@odata.nextLink': request.url } }), follows: 1, reason: /repeated @odata\.nextLink/ },
+    403: { link: (url) => `${url}${NEXT}`, later: () => ({ statusCode: 403, headers: json, body: { error: { code: '0x80040220', message: 'denied' } } }), follows: 1, reason: /HTTP 403: denied/ },
+  };
+  const linking = (kind) => async (request, org) => {
+    const { link, later } = kind;
+    if (request.method !== 'GET') return undefined;
+    if (request.url.endsWith(NEXT)) return later(request);
+    if (!TEXT.test(request.url)) return undefined;
+    const whole = await org.request(request);
+    const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
+    kind.linked = (kind.linked || 0) + 1;
+    return { statusCode: 200, headers: json, body: { ...body, '@odata.nextLink': link(request.url) } };
+  };
+  const root = makeTempDir('download-collection-paging-short-');
+  const names = Object.keys(cases);
+  const [control, ...runs] = await Promise.all([
+    measure({ command: 'download', input: 'small', traceGc: false, root, keep: true }),
+    ...names.map((name) => measure({ command: 'download', input: 'small', traceGc: false, root, keep: true, answer: linking(cases[name]) })),
+  ]);
+  assert.equal(control.status, 0, control.stderr);
+  const specOf = (run) => fs.readFileSync(path.join(run, 'out', 'app-spec.json'), 'utf8').replace(ID, '<id>');
+  names.forEach((name, i) => {
+    const run = runs[i];
+    assert.ok(cases[name].linked >= 1, `${name}: the text projection answered a link`);
+    assert.deepEqual(
+      { status: run.status, stdout: run.stdout, requests: run.requests, writes: run.writes, spec: specOf(run.run) },
+      { status: 0, stdout: control.stdout, requests: control.requests + cases[name].follows * cases[name].linked, writes: control.writes, spec: specOf(control.run) },
+      name,
+    );
+    const added = run.stderr.split('\n').filter((line) => !control.stderr.split('\n').includes(line));
+    assert.ok(added.length >= 1 && added.every((line) => /WARNING/.test(line) && /Text: the column rows:/.test(line) && cases[name].reason.test(line)), `${name}: ${JSON.stringify(added)}`);
+  });
+});

@@ -46,11 +46,13 @@ async function appIdFor(sdk, appUnique) {
 }
 
 // verify's view: the ids of the roles the deployed app has, lower-cased, so verify proves the app<->role rows the launcher uses rather than inferring
-// access from a role's existence or from the build's result. { ok: true, roleIds } | { ok: false, reason }. Unchanged from before the design document read the
+// access from a role's existence or from the build's result. { ok: true, roleIds, incomplete? } | { ok: false, reason }. Unchanged from before the design document read the
 // same relationship — including what it makes of an answer that carries no list — and kept apart from appRolesOf's strictness on purpose.
 // The first page is read and judged exactly as it always was; a role the service puts on a LATER page (an app with many roles, or a small
-// page size) is read through laterPages, strictly, inside the Web API root — reading the first page alone reported such a role "not
-// associated" although it is. A later page that cannot be read is { ok: false }: verify then fails the check, the safe side.
+// page size) is read through laterPages, inside the Web API root — reading the first page alone reported such a role "not
+// associated" although it is. A later page that cannot be read keeps every id already read and adds `incomplete` (why): a role
+// among them is associated, as it was before the later pages were read; verify says the list could not be read in full for one that
+// is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is.
 async function appRoleIdsFor(sdk, appUnique) {
   try {
     const appId = await appIdFor(sdk, appUnique);
@@ -63,12 +65,14 @@ async function appRoleIdsFor(sdk, appUnique) {
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
     // Not spread: an answer whose value is no list must keep failing with the TypeError verify has always reported.
     const firstIds = ((res.body && res.body.value) || []).map((r) => r && r.roleid);
-    const laterIds = (await laterPages(client, path, res.body, 'the association rows')).map((r) => r && r.roleid);
+    const later = await laterPages(client, path, res.body, 'the association rows');
+    const laterIds = later.rows.map((r) => r && r.roleid);
     return {
       ok: true,
       roleIds: firstIds.concat(laterIds)
         .filter(Boolean)
         .map((id) => String(id).toLowerCase()),
+      ...(later.incomplete ? { incomplete: later.incomplete } : {}),
     };
   } catch (err) {
     return { ok: false, reason: reasonOf(err) };

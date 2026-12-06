@@ -123,7 +123,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/tables/` | 5 | 19 | ~7,100 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
-| `engine/managed/` | 4 | 54 | ~16,300 |
+| `engine/managed/` | 4 | 54 | ~16,400 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
 | `engine/state/` | 3 | 14 | ~2,500 |
 | `engine/transport/` | 2 | 36 | ~8,500 |

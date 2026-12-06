@@ -63,14 +63,16 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
     try {
       // The service pages a projection like any collection: a table with many columns of one type gets some of their rows on a later
       // page behind @odata.nextLink. Reading the first page alone dropped those columns' options with "its row was missing". The first
-      // page is read and judged as before; laterPages reads the rest (inside the Web API root), and a later page it cannot read fails
-      // this type the same way. One reader for every page: a read-only session's chain makes them one logical call.
+      // page is read and judged as before; laterPages reads the rest (inside the Web API root). A later page it cannot read keeps every
+      // row already read — each column found keeps its options — and the type is reported as read short, as a failed type is (a
+      // WARNING). One reader for every page: a read-only session's chain makes them one logical call.
       const client = pagedReader(requestClientOf(sdk));
       const path = `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`;
       const res = await client.get(path);
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      return { type, rows: res.body.value.concat(await laterPages(client, path, res.body, 'the column rows')) };
+      const later = await laterPages(client, path, res.body, 'the column rows');
+      return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
     } catch (err) {
       return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
     }
@@ -79,6 +81,7 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
   const failures = [];
   for (const r of results) {
     if (r.failed) { failures.push(`${r.type}: ${r.failed}`); continue; }
+    if (r.incomplete) failures.push(`${r.type}: ${r.incomplete}`);
     const byName = new Map(r.rows.filter((a) => a && a.LogicalName).map((a) => [logicalName(a), a]));
     for (const attribute of authored.filter((a) => columnType(a) === r.type)) {
       const name = logicalName(attribute);

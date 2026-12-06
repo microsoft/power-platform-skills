@@ -576,11 +576,11 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
           }, answerMarks);
         };
       };
-      const chain = Object.create(null);
-      chain.apiUrl = apiUrl;
-      chain.get = follow('get');
-      chain.getAbsolute = follow('getAbsolute');
-      return Object.freeze(chain);
+      // `release()`: the pager stopped before the end and says so (managed/later-pages.js); its open call ends as one that did.
+      return Object.freeze(Object.assign(Object.create(null), {
+        apiUrl, get: follow('get'), getAbsolute: follow('getAbsolute'),
+        release() { if (opened) opened.end('release'); opened = null; },
+      }));
     };
   }
   facade.dataverse = Object.freeze(reader);

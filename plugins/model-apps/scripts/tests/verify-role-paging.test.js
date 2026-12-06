@@ -44,3 +44,34 @@ test('verify reads every page of an app\'s role associations: a role on the seco
     'the same verify, with one GET more: the second page',
   );
 });
+
+// The app's roles are all on page one, and its link to a later page cannot be followed or read: the verify ends exactly as one that
+// read page one alone (each role it needs was read). A link back to page one is caught before it is sent — sent, a read-only session
+// refuses it as a link it did not issue and fails the run.
+test('verify: a later page of the role associations that cannot be read keeps the roles page one had', { timeout: 240000 }, async () => {
+  const cases = {
+    'outside the Web API root': { link: (url) => `${url.slice(0, url.indexOf('/api/data/'))}/api/other/roles?$skiptoken=1`, follows: 0 },
+    'page one links to itself': { link: (url) => url, follows: 0 },
+    'page two links to itself': { link: (url) => `${url}${NEXT}`, later: (request) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: { value: [], '@odata.nextLink': request.url } }), follows: 1 },
+    403: { link: (url) => `${url}${NEXT}`, later: () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'denied' } } }), follows: 1 },
+  };
+  const linking = ({ link, later }) => async (request, org) => {
+    if (request.method !== 'GET') return undefined;
+    if (request.url.endsWith(NEXT)) return later(request);
+    if (!ASSOCIATION.test(request.url)) return undefined;
+    const whole = await org.request(request);
+    const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
+    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: { ...body, '@odata.nextLink': link(request.url) } };
+  };
+  const names = Object.keys(cases);
+  const [control, ...runs] = await Promise.all([
+    measure({ command: 'verify', input: 'persona', traceGc: false }),
+    ...names.map((name) => measure({ command: 'verify', input: 'persona', traceGc: false, answer: linking(cases[name]) })),
+  ]);
+  assert.equal(control.status, 0, control.stderr);
+  names.forEach((name, i) => assert.deepEqual(
+    { status: runs[i].status, stdout: runs[i].stdout, stderr: runs[i].stderr, requests: runs[i].requests, writes: runs[i].writes },
+    { status: 0, stdout: control.stdout, stderr: control.stderr, requests: control.requests + cases[name].follows, writes: 0 },
+    name,
+  ));
+});
