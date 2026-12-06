@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // A cleanup that runs, synchronously, when the process ends in a way JavaScript can see (host/node/exit-cleanup.js): `process.exit`, an exit through an uncaught error, and a termination signal — after which the
 // process ends as it would have had nothing been listening: BY the signal on POSIX, with STATUS_CONTROL_C_EXIT (0xC000013A) on Windows, which has no signal to raise — unless the program has a handler of its
 // own for the signal, which keeps the decision. The signal handling is tested with a stand-in for `process` (it cannot be delivered the same way on every platform, and the real thing would end the test run),

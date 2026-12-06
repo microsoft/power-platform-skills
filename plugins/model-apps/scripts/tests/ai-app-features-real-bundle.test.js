@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL-BUNDLE contract tests for `setAppAiFeatures` (ADO 6603383 / 6560699).
 //
 // The plugin's build engine branches on the SHAPE of this result — `applied` is the only success

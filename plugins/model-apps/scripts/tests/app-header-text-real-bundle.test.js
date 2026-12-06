@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLE: the app's NAME and DESCRIPTION on a rebuild, and why its ICON is not among them.
 //
 // The plugin's `applyAppHeader` (sdk-build.js) edits an existing app's header text on the artifact a fetch just read, so that the

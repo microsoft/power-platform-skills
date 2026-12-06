@@ -1,4 +1,4 @@
-'use strict'; // @test area=hosts layer=recorded kind=transition
+'use strict'; // @test area=hosts layer=recorded kind=golden
 // WIRE PARITY OF THE SDK FACADE WITH THE RETIRED SDK (engine/transport/sdk-facade.js).
 //
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view

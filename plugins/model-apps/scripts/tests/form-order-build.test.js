@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // AB#6736948 — the build sets each table's Main Form Set order (engine/contract/form-order.js).
 //
 // What a table opens with is decided by the ORDER of its Main forms (each form's formxml

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The plain pass-through create port (host/creates-passthrough.js): it mints the ids a create asks for, runs the create exactly once,
 // and lets every failure through unchanged. It keeps no journal, so nothing here may look like a fence.
 const test = require('node:test');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A web resource whose publication the bundled SDK could not confirm (WEB_RESOURCE_UNVERIFIED) — at every place the build writes one: the spec's web
 // resources, the generated app icon and the page manifest.
 //

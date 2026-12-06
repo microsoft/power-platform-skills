@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A generative page's publish the customization lock refused (#848), through the whole build — the REAL vendored SDK, the plugin's own HTTP
 // client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js).
 //

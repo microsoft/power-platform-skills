@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
 // The design document and its design-gap warnings, for the same two situations the lint is told apart by (spec-lint-app-access.test.js): a
 // downloaded app extended with a new table while `personas[]` is left empty on purpose, and a spec for an app that does not exist yet.
 //

@@ -7543,10 +7543,9 @@ lives, and how a Node port key is added ("Adding a Node port key"), are in the s
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
-`scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
-the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
-new unstamped one fails even though the count stays the same. The stamps are mapped in
+(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too). There is no
+exception list: every test file is stamped, so every file belongs to exactly one area and the area runs together cover
+the whole suite. The stamps are mapped in
 [docs/architecture/test-map.md](docs/architecture/test-map.md), regenerated with
 `node scripts/tests/helpers/test-stamps.js --write`.
 
@@ -7560,7 +7559,8 @@ new unstamped one fails even though the count stays the same. The stamps are map
 - **kind** — what a failure means: `behaviour` (what a caller sees changed), `golden` (output differs from a
   committed record; re-record only on purpose), `guard` (a static or structural rule over the code), `pin` (today's
   internal order, turns or reads moved; loosen it when it blocks a refactor), `transition` (compares the engine
-  route with the old build route, or drives the old route through its test seam; retire it when that seam is ported).
+  route with the old build route, or drives the old route through its test seam; retire it when that seam is ported —
+  no file carries it today, and a new one should not need it).
 
 **Running one area, layer or kind.** While you work on one area, run its stamped tests rather than the whole suite (about
 20,000 tests, 20–30 minutes on a developer machine):
@@ -7572,8 +7572,8 @@ node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deal
 node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
 ```
 
-The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
-consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
+The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected, and how many files carry no valid stamp
+(0 on a clean tree): such a file is never selected (the stamp test above fails on it). It refuses
 an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
 gates` — the labels of one option are a comma list), each with exit code 2, and
 otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change

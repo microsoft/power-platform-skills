@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // The default engine never reaches the app theme code: loading the build, verify, download and teardown entry points
 // loads neither theme module, and a build of a spec with no `app.theme` (fresh create and existing app) calls no theme
 // method on the SDK and sends no theme request. Its own file, so require.cache holds only what these entry points load.

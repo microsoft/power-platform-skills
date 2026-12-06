@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=entry kind=behaviour
 // Also guards https://github.com/microsoft/power-platform-skills/issues/494 — download did not read
 // artifact descriptions back, so a downloaded spec silently lost every description on rebuild.
 const { test } = require('node:test');

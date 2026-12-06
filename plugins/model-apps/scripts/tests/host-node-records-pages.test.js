@@ -1,4 +1,4 @@
-'use strict'; // @test area=hosts layer=unit kind=transition
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The page records — page ownership (host/page-ownership-records.js), the published pages (host/page-publish-records.js) and the
 // deployed baseline (host/deployed-baseline.js) — through today's functions under today's leases and through the Node records
 // adapter (scripts/host/node/records.js) under the port's lease, the adapter's side made of the port's lease, reads and

@@ -1,4 +1,4 @@
-"use strict";
+'use strict'; // @test area=architecture layer=entry kind=guard
 
 // The PostToolUse validator hook resolves the plugin root from its own directory
 // (hooks/ -> scripts/host/modelapps-hook-utils.js -> skills/). Spawning the checked-in

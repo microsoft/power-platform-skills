@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // engine/features/commands/command-state-read.js and engine/features/commands/command-state-transport.js: the strict reading of a modern command row (every column of its kind, a
 // missing column never a null, a null never a false), the app/table context it is judged against, the listing of every row of a table over
 // every page, and the read-only transport's allowlist. Driven through the plugin's real raw client (`createAzHttpClient`) over a fake

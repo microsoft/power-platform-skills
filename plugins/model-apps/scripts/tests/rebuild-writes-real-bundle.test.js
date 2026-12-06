@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // An UNCHANGED rebuild must write (almost) nothing.
 //
 // Measured on a mid-sized app: `build --apply --publish --verify` straight after a successful build of the same spec

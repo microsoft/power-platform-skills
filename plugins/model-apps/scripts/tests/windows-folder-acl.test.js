@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // host/windows-folder-acl.js: who can change a folder on Windows. Node reports no owner and no permissions there, so the folder's access list is read with the program Windows
 // has for it (icacls), as SDDL — which names its principals by SID, in every language — and the answer is one-sided: only a folder that nobody but this user, the system and the
 // administrators can add to, remove from or take over is private; everything that cannot be read or understood is not.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // #587 item 8 — `--clear-workspace` ran a recursive delete on whatever `--workspace` named.
 //
 // The danger is the timing: cleanup happens after a SUCCESSFUL teardown, which is the moment an

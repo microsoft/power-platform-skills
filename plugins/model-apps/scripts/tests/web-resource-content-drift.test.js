@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A rebuild reuses a spec web resource that exists and does not write its content (references/app-spec-schema-advanced.md: "Content edits
 // are NOT applied on rebuild" — the phase is discover-then-skip, like charts, command bars and dashboards). Until this was pinned it was
 // also SILENT: the skip line said only "(exists — reuse)", where the chart, command and dashboard lines say their edits are not applied,

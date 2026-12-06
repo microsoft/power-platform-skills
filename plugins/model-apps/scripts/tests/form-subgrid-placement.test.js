@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Where a form's sub-grid sections go — forms[].subgrids[].tab / column / after / before.
 //
 // The rules (engine/contract/form-subgrid-placement.js), what the spec gate and the lint say about a placement, what `--verify`

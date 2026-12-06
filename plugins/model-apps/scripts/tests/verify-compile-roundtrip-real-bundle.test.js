@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // COMPILE -> SERIALIZE -> VERIFY round trip against the REAL vendored bundle.
 //
 // `--verify` judges a deployed form against the spec; the compiler decides what that form should

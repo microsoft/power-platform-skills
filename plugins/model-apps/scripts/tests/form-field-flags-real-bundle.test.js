@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: a field the spec makes read-only or hidden is flagged on EVERY cell the form holds of it, and `--verify` holds every
 // one of them to it — the cells in the body's sections (a maker's own section or tab included) AND the cells in the form's header and
 // footer and in a tab's own header and footer.

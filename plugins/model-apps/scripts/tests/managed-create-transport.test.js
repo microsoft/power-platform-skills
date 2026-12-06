@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The send-once request boundary of a protected create set (host/managed-create-transport.js), driven through the
 // plugin's real HTTP client (host/sdk-http-client.js) with a fake transport: inert outside a set's scope; inside one,
 // every row is sealed in the store before its request leaves, sent at most once, and anything the set did not prepare —

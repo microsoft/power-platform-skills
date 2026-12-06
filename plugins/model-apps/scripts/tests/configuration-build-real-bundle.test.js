@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate-detection rules) and
 // solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (host/configuration-build.js)

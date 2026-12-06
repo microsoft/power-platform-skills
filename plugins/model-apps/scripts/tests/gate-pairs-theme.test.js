@@ -1,4 +1,4 @@
-'use strict'; // @test area=gates layer=root kind=transition
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The explicit theme read facet (`themeRead`, engine/gates/gate-run.js over engine/gates/theme-read.js) against the ambient
 // theme read guard the build and verify still use (host/app-theme-reads.js, AsyncLocalStorage), paired in the harness of
 // gate-pairs.test.js (helpers/gate-pairs.js): one scenario run in both modes, each recorded as one ordered trace, the

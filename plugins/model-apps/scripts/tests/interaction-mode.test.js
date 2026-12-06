@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 
 // Guards the unattended-mode rule. `/app-builder` and `/genpage` both branch on it, and the
 // failure it prevents is silent in both directions: guess "attended" under Copilot autopilot or

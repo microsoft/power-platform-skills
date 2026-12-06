@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL-BUNDLE tests for rewriting an existing app's sitemap (AB#6726727).
 //
 // Reported: an unrelated edit to an app rebuilt its designer-made dashboard entry

@@ -1,4 +1,4 @@
-'use strict'; // @test area=download layer=recorded kind=transition
+'use strict'; // @test area=download layer=recorded kind=behaviour
 // THE READ IN THE STRICT REALM: readModelApp (engine/read/model-app.js, app.read), bundled from the engine, run in a realm with only
 // the allowed ECMAScript globals (engine/tests/helpers/strict-realm.js, mode 'throw': any other global, the clock, randomness or a
 // global write is refused and recorded), over the recorded downloads — the lifecycle's own (no theme) and the theme family's five

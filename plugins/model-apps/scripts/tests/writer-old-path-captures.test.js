@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=golden
 // The writer's retained steps path (scripts/host/build-writer/steps.js) takes, when it loads, the library function it took while the
 // writer lived there: the solution step its provisioner. The entry's and the run's old paths are gone (nothing but tests required them). A library export replaced after one
 // of them loaded does not reach a build, whichever loaded first, the command line's facade or the path; one replaced before every one of

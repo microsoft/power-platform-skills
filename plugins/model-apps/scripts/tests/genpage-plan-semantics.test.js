@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The plan's semantic contract (references/plan-schema.md: ## Assumptions, per-page Data semantics and Lookup metadata), read
 // by the pure readers of host/genpage-plan-semantics.js: the written plan at its levels, the approval preview at its own, every
 // entry rule, the cross-references, the comparison of the approved against the written records, and the check of observed

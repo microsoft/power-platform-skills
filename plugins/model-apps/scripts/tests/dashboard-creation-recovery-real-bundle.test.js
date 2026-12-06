@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A dashboard the build CREATES joins the app's solution in a second request (AddSolutionComponent, component type 60), and the solution is
 // the only later proof that the dashboard is the app's: a name is neither unique nor compared exactly. When the run stops between the two —
 // the process is killed, the answer to the create is lost, or the membership add and the undo of the create both fail — the row is left

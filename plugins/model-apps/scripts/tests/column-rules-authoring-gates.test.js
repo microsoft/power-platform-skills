@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 
 // The two column rules (host/app-spec.js: an AutoNumber column needs a format, and `required` is true, false or "recommended") are errors on every path
 // that builds, plans or provisions. Read-only verification alone turns them into warnings — app.verify (engine/operations/app-verify.js) passes `columnValues: 'warn'`, as it passes

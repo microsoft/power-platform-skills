@@ -1,3 +1,4 @@
+// @test area=support layer=entry kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');

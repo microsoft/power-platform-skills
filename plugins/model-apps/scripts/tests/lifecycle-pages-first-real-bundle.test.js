@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A NEW app whose navigation holds only generative pages, through its whole lifecycle — over the REAL vendored SDK, the plugin's own
 // HTTP client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js),
 // each command run the way its CLI runs it. It is the LIVE CHECK of this change, offline.

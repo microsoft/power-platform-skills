@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // REAL BUNDLE and REAL PROCESSES: deployment settings, through the vendored SDK, the plugin's real az-token HttpClient (the long-action wrapper
 // included) and a fake Dataverse that answers ExportSolution, StageSolution and ImportSolution in the shapes the SDK measured. What a stub cannot
 // say: that the SDK still throws the codes this script falls back on, in the words it matches; that it still stages, deletes its staging copy and

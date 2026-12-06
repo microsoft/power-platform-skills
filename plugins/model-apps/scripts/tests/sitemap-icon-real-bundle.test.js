@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL-BUNDLE contract tests for sitemap chrome removal (AB#6688906).
 //
 // The report was "sitemap reconciliation retains obsolete Icon when switching to VectorIcon". The SDK

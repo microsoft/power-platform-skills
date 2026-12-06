@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // Declared reconciliation through the whole build: runSdkBuild over the REAL vendored SDK and the stateful fake environment
 // (helpers/fake-app-build-org.js), so what is asserted is what reached the wire. Covers the declared view and chart branches
 // (views[].reconcile / charts[].reconcile "declared"), Quick Find (entities[].quickFind), keyed commands, the creation port,

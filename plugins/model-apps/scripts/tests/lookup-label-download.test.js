@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // ADO 6691205 (download half): a lookup whose live label is exactly what a rebuild would write when the
 // spec omits `lookup.displayName` is downloaded WITHOUT one, so downloaded specs stay minimal; a label
 // that differs is written as before. See lookupLabelFor (app-spec.js) for the rule the comparison uses.

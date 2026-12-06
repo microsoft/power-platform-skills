@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // The settings copy the pac import fallback gives pac (importThroughPac), as the operating system sees it. What solution-settings.test.js and its real-bundle twin cannot say — because it is a statement about
 // the file system and about processes, not about a call — is said here:
 //   - the copy is its owner's alone, and not by the grace of the folder it happens to be in: on Windows an access list with the current user as its one entry, whatever the temporary folder grants others

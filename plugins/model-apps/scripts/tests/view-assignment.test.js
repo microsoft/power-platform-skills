@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // engine/features/views/assignment.js: which declared views share a name and need a row each, who owns which row, which rows of the name a read
 // identified, and whether distinct rows can satisfy the declarations nobody can attribute (#845). The matcher is held to a
 // brute-force oracle over every 3x3 graph, with and without rows already held.

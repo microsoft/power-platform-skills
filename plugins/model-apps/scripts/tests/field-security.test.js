@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Field security profiles: plan, create through the create port, assign to users and teams, verify — against SDK doubles that
 // record every call, and once against the real vendored bundle so its wire shape for a profile create is pinned.
 const test = require('node:test');

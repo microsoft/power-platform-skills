@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // A view written with a key the build does not read (`filter` for `filters`, #827) is refused by every build, and a refusal sends NOTHING:
 //   * over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake Dataverse (helpers/fake-lifecycle-org.js), counted at the
 //     transport — every request the build sends, not only the ones a double chooses to log;

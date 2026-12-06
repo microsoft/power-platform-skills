@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared web resource (webResources[].reconcile: "declared"): its validation and verify messages, and the whole build —
 // runSdkBuild's web-resources phase with the build's own featureCtx, creation port and settlement. The SDK is an in-memory
 // double that records every call, so each case can say exactly which reads and writes reached it and in what order: a create,

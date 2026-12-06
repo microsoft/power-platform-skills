@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // Shared OData string-literal escaping helper: quote-doubling + null/undefined -> empty literal.
 const { test } = require('node:test');
 const assert = require('node:assert');

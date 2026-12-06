@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // Verify runs its independent reads side by side. These tests prove three things about that:
 //   * the reads really overlap (and stay bounded);

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Generative pages embedded in a Main form (forms[].genPages, pages[].placement) — engine/features/app/form-page-embeds.js: the spec gate, the plan over a
 // form as read, and the apply through the build's create port. The last test runs the REAL vendored SDK against a stub that stores one
 // systemform row, so the typed genPage binding, the ids the SDK allocates and its own missing-page refusal are the bundle's, not a fake's.

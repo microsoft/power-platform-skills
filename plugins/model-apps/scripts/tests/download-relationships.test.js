@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // Relationship reconstruction on download (#567). The shapes asserted here were LIVE-MEASURED
 // against a Dataverse organization; see the comment on `readRelationships` for the raw payloads.
 const { test } = require('node:test');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // The caption-sharing diagnostic (engine/managed/form-caption-sharing.js): at a form publication stop that is already decided, the other forms
 // of the stopped form's table that hold a cell with the same id, read by bounded GETs through the plugin's real HTTP client over an
 // in-memory wire (helpers/managed-wire.js), and the text the stop shows for them. Read-only: every request here is a GET.

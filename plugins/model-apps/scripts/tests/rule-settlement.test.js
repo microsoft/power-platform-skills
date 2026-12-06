@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=behaviour
 // Declared business rules on the managed settlement (host/rule-settlement.js settleDeclaredRule), through the REAL
 // vendored SDK and the plugin's REAL HTTP client with the workflow-effect gate, over an in-memory workflow table
 // (helpers/workflow-wire.js). Every request is counted: a rule the plugin manages is one workflow row, a write is sent

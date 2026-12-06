@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=pin
 // Drafts (`publish: false`) of the page backend (host/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables and one app
 // (helpers/fake-genpage-server.js). What these pin:
 //   - a draft create / update / placement / removal saves and sends NO PublishXml — neither the page's nor the app's — and says so apart from the publish

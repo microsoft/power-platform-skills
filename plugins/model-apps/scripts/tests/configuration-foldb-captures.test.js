@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=golden
 // What the protected configuration write modules (host/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
 // -create-guard.js and declared-configuration-io.js) take from the modules they use, and when: an export replaced in a module they
 // require (their own old paths among them) reaches a build or does not, read at the call or taken at the load, called on the module

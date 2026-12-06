@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // The managed settlements the writer's feature parts use — the declared form's reconcile, the declared rule's and process flow's
 // settlements, the declared dashboard's publication, recovery and reconcile, the run's managed table publisher and the stable
 // creates — are each made over the one managed feature contract a process keeps (host/managed-feature-contract.js), with the one

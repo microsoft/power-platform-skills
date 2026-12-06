@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // A change set the service refuses as a whole, over the REAL vendored SDK and the production az-token HTTP client: what the SDK raises, and that the ANSWER stays exactly what the service sent.
 //
 // A change set the service refuses as a whole is answered HTTP 200 with the one part that failed. The SDK raises an error that QUOTES that part's body when it writes a flow's definition (`sendChangeSet`), and a token the

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: what `--verify` says of a dashboard that holds a chart tile a custom control hosts.
 //
 // Verify holds every chart tile of a deployed dashboard to the table it shows: its chart and its view must belong to the tile's

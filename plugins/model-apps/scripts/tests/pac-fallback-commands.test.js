@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // Where the plugin runs the `pac` commands its bundled SDK now answers — a source scan of the scripts' CODE (comments taken out, so a sentence
 // that names a command is not a call), the way sdk-opt-ins.test.js and sdk-async-surface.test.js look for SDK calls:
 //

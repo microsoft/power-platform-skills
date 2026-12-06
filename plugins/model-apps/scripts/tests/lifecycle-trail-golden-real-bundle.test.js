@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // THE REQUEST TRAIL OF THE WHOLE LIFECYCLE, pinned request by request, over the REAL vendored SDK.
 //
 // lifecycle-matrix-real-bundle.test.js pins what each phase WRITES (a count per `METHOD resource`) and what it PUBLISHES, and holds its

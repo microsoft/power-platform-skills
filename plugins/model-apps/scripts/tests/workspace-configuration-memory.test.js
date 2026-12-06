@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // No environment-variable value, default, value schema, secret reference or connection id at rest in any SDK workspace (#846, #847):
 // the SDK's copies of those two kinds live in memory (host/workspace-configuration-memory.js, applied to every SDK host/maker-sdk.js
 // makes). Proved at the storage boundary with synthetic canaries — every value the build is given is a unique marker — by scanning

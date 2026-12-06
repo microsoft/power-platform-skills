@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Solution membership is read once, and a component the solution is PROVEN to hold is not added again — by a row of
 // its own, or, for a view, chart or form, by its table being held with ALL its subcomponents.
 // The wire-level behaviour (what the build sends over a rebuild) is pinned in rebuild-writes-real-bundle.test.js;

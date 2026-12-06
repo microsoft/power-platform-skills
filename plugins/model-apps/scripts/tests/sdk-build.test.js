@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

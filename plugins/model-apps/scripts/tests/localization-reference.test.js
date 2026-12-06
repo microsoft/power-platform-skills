@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // #585 item 6: the localization reference must never decide text direction from a hand-kept LCID list.
 // It named five Arabic LCIDs and Hebrew, so every other right-to-left culture — the remaining Arabic
 // regions, Persian, Urdu, Pashto and more — rendered left-to-right. Direction now comes from the `rtl`

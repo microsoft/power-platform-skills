@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The HTTP client draws its waits for a throttled answer from the run's throttle budget (host/sdk-http-client.js, engine/transport/throttle-budget.js): these tests hold the WIRING that gives every client of a run the one budget — the build's SDK, the
 // page backend's, and the upload script's — and nothing else. What the client does with a budget is held in sdk-http-client.test.js, and what the build's loop does with a wait the client was refused is held in build-model-app.test.js;
 // sdk-build-pages-deploy.test.js runs all three together over the real SDK.

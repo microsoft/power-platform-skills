@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/list-tables.js end to end through its main(): flags, the origin check, the SDK reads (one findTables per term), the union of the
 // terms, --exact and what it reports missing, the printed JSON, and the throwaway workspace — with the SDK and the HTTP client stubbed (the
 // real bundle is driven in list-tables-real-bundle.test.js).

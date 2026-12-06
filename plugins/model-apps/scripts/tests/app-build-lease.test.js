@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The build lease (host/app-operation-lease.js): one apply of an app holds it, in its workspace, for the whole of its work, and a second apply of the
 // same app in the same workspace is refused before it reads or writes anything.
 //

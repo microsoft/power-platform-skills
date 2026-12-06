@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A Main form create whose answer was LOST is never sent a second time, and the build stops with the id it sent.
 //
 // The SDK mints a form's id itself, so a create whose answer was lost — a reset before any answer, or a 2xx cut off after

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // The timeline's shape (engine/contract/form-timeline.js): what the compiler writes, what a deployed timeline lacks, and
 // what the build and verify read it by — and verify's model of what a build does with the other cells of a
 // Notes host (notesHostInspector). Pure — the real-bundle tests prove the SDK serializes it, and that the model

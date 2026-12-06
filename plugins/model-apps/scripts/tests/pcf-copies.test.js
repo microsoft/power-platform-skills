@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+// @test area=architecture layer=unit kind=guard
 'use strict';
 
 const test = require('node:test');

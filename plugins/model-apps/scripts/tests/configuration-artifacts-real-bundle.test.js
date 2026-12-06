@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=pin
 
 // host/configuration-artifacts.js against the REAL maker-SDK bundle (host/maker-sdk.js) and a strict
 // in-memory org (tests/helpers/fake-config-org.js) that answers every request the SDK sends and

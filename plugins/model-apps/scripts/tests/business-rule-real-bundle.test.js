@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // REAL BUNDLE: the business-rule authoring contract.
 //
 // The plugin does not author business rules yet — this pins what the vendored SDK can actually do,

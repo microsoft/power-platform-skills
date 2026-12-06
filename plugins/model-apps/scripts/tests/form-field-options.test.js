@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=behaviour
 // Guards four reported defects:
 //   AB#6648516 — no per-field read-only/locked control on forms
 //   AB#6651241 — no per-field hidden/visibility control on forms

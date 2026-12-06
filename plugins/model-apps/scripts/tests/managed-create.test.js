@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The managed kinds' create bridge: only a matched envelope that carries the SDK's exact-match evidence for a create
 // that execute saved is a match; a port failure after execute saved, a malformed match and a created answer without a
 // readable id are never success.

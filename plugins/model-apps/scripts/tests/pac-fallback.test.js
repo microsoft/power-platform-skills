@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // host/pac-fallback.js — how connector.js and solution-settings.js run pac when the SDK refuses: through the process runner, within a time budget,
 // with a failure that says why and carries none of pac's own header, and a JSON answer read only when it is exactly what pac prints after its banner.
 const test = require('node:test');

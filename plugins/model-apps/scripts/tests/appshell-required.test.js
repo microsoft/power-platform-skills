@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A spec with no `appShell` used to CRASH the build with a bare
 // `Cannot read properties of undefined (reading 'areas')`, thrown from `appDef` at the app-shell
 // phase — after the solution, tables, columns, views and the generated app icon had already been

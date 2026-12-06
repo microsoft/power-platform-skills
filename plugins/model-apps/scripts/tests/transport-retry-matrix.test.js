@@ -1,4 +1,4 @@
-'use strict'; // @test area=hosts layer=unit kind=transition
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The retry decisions the command line makes for its writes, held per socket: the same outcome on a real loopback socket, sent
 // through the older helper (host/dataverse-auth.js makeRequest) and through the command line's Node socket (host/node-transport.js),
 // must be sent the same number of times and end the same way, in each of the command line's three retry loops —

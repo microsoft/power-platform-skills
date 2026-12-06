@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // Verify of a spec that declares an app theme, through the real command line (verify-model-app.js main -> verifyDeployment ->
 // host/verify-spec.js verifySpec) and through verifySpec over the entry's own reader (readerFor with isolatedReaderFor, as
 // verifyDeployment wires them), over the stateful fake organisation. The theme check is the only one that reads under the strict

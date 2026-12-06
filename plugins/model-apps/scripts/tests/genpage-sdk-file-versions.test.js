@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The page backend's `fileVersions`: the versionnumber of every file row of each page, from one plain query — what the build's publish record (host/page-publish-records.js) is made and checked with.
 // Its LOGIC runs against the in-memory SDK stand-in (what it asks, how it chunks, which answers it will not take as a set); the real bundle runs over the stateful fake of the page tables, whose file rows
 // carry versions that move as measured on a real environment (a draft-only write moves one, a publish moves the rows whose content changed).

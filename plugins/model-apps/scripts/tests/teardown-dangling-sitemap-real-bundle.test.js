@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown of a published app whose navigation link names a sitemap that no longer exists.
 //
 // An app is two rows, the appmodule and its sitemap, and the bundled SDK deletes the two together once it has found the sitemap through the

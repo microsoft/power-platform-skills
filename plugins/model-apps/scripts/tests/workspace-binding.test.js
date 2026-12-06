@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A persistent `.maker-workspace` belongs to the ONE environment it was first opened for: the vendored SDK
 // records that environment in the workspace manifest and refuses an SDK for another one
 // (`WORKSPACE_ORG_MISMATCH`) before it reads or writes anything. The plugin can be pointed at another

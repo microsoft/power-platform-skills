@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The title of a page's entry in an app's navigation is written in the ENVIRONMENT's base language — a title in a language the environment has not provisioned does not
 // show — through the REAL vendored SDK, over an environment whose only language is German (1031). `genpage.js add-to-app` reads the language and says so to the backend;
 // `genpage-upload.js --add-to-sitemap` is the other way a page enters an app, and it must do the same: the SDK titles an entry in its own default, 1033, when it is told

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: the Notes timeline in the shape Dynamics renders (GitHub #680) — what the vendored SDK
 // serializes for a new host, how a rebuild repairs a host an older build wrote, and what `--verify` says.
 // The mock-SDK suites prove the engine's decisions; these prove the SDK really writes and re-reads the shape.

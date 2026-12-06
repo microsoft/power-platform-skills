@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The names of prototype-member-names.test.js — `__proto__`, `constructor`, `toString`, `hasOwnProperty` — through a whole build, its verify and
 // its teardown: over the REAL vendored SDK, the plugin's own HTTP client and the strict stateful fake of helpers/fake-lifecycle-org.js, as
 // lifecycle-matrix-real-bundle.test.js runs the kitchen-sink spec. A name the platform takes is a name the build must take: these are a maker's

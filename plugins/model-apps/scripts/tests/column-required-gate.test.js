@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 
 // `required` on a column, or on the primary name column, is `true`, `false` or "recommended" — and the spec gate says so before anything is built.
 //

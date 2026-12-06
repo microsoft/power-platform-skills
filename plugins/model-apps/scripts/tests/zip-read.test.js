@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // host/zip-read.js: the strict reader of one entry of a ZIP archive that `--verify` uses on a translation export.
 //
 // The export is read by a program that decides, from what it reads, whether a form's captions are right. A reader that guesses — takes the data's

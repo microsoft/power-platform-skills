@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // What a bundled-SDK queryRecords() answer proves, measured on the REAL bundle through a fake transport, and what
 // engine/support/query-completeness.js concludes from it. The fake answers the EntitySetName lookup every queryRecords call makes
 // first, then serves pages addressed by a `$skiptoken=pN` next link.

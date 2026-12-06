@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared business process flows (businessProcessFlows[].reconcile: "declared") wired into the build: the spec gate, the
 // business-process-flows phase's dispatch to the managed flow helper (host/bpf-settlement.js settleDeclaredBpf), the halt it is
 // given, the workflow effect gate the build binds to its store (host/deferred-workflow-gate.js), the backing table it hands to the

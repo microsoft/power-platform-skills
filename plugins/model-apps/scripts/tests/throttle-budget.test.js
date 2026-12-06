@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/throttle-budget.js: the budget a run allows itself for waiting out a throttled service — in the HTTP client (the waits before it sends a throttled request again), in the page backend (the waits between a page write's sends) and in the build's own retry loop (the wait before it runs again).
 // The layers wait with seams of their own, so the budget only COUNTS: what a wait is, and whether it fits, is decided here, once.
 const test = require('node:test');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
 // Bulk data repair (engine/data/fix-runner.js through host/data-fix-runner.js, scripts/data-fix.js) over the REAL vendored SDK and the plugin's own HTTP
 // client, against the small fake of helpers/data-fix-org.js (one table, conditional PATCHes in `$batch`, WhoAmI); the
 // CLI's own runs use the same fake through helpers/data-fix-org-preload.js. Pinned here: planning sends nothing but

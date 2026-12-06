@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The configuration create receipt stops every entry that can change an environment for an app (#807): the build engine
 // (sdk-build.js runSdkBuild), the changed-only flow and the build command, each over a REAL receipt, quarantine or crash-left
 // evidence written by host/configuration-create-state.js. No shortcut gets past it: a phase-only apply, an App Spec that no longer

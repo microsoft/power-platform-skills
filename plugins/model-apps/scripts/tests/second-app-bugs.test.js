@@ -1,3 +1,4 @@
+// @test area=build layer=unit kind=behaviour
 // Second-app bug batch (AB#6689110, AB#6688905, AB#6688906) — the three halves that belong to THIS
 // plugin. The root causes of 6688904, and of 6688905/6688906's deployed symptoms, live in the
 // vendored SDK and are reported separately; what is covered here is what the plugin itself owns.

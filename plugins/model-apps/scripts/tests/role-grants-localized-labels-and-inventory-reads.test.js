@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Regression tests for defects that adversarial review found in the AB#6686423 / AB#6686428 /
 // AB#6686429 changes: how roleGrants reach the changed-only diff and the role identity guards, how
 // localized labels are validated and resolved in every entry point, and how the not-round-tripped

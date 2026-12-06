@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The explicit compiler refresh (host/compiler-refresh.js): one reviewed comment line appended to a page's source, written by the ordinary update, so the SDK
 // compiles the page again with its current iteration profile. Through the REAL vendored SDK bundle over the stateful fake of the page tables
 // (helpers/fake-genpage-server.js). The legacy page is seeded the way such a page was made: its compiled row is the vendored compiler's output under the

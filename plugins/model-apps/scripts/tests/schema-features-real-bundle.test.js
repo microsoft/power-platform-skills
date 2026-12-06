@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The data-model phase's 2.21.0 schema work driven through the REAL vendored SDK over a recording HTTP client: what reaches the wire
 // for a declared secured column the build could not see, and for the Date and Time preflight. The doubles in
 // schema-features-provision.test.js pin the decisions; these pin that the SDK's requests and answers carry them.

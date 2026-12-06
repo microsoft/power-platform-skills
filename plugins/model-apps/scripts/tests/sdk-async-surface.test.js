@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // ASYNC-SURFACE INVARIANT — the guard for the SDK's sync -> async read/mutate change.
 //
 // Upstream made the generic artifact surface asynchronous ("300s cache staleness with async

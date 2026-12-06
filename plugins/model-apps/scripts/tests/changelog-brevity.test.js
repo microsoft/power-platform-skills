@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Keeps CHANGELOG.md short, and the links at its end whole.
 //
 // WHY: the file promises, in its own header, entries that are "deliberately short: what changed and why it

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=root kind=behaviour
 // helpers/own-temp-folder.js: a test file that requires it works in a temp folder of its own inside the temp folder it was given, so the
 // folder host/temp-workspace.js keeps the plugin's workspaces in is that file's alone — and the folder is gone when the file ends, unless a
 // test left something in it, which the suite's runner must still see. Its name is short whatever the file is called, so a workspace two levels

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // The durable receipt of default configuration creates (#807): the strict parser, the fenced transitions, the approval offers, the
 // quarantine of an unreadable receipt, and the stop codes. Every test works in a temporary workspace of its own.
 const { makeTempDir } = require('./helpers/temp-dirs.js');

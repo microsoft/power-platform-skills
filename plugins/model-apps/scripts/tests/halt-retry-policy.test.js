@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The build's retry policy, held halt by halt (host/retry-policy.js, build-model-app.js isTransientHalt).
 //
 // The build runs itself again — every earlier phase, up to three more times — when a halt reads as a transient service error. It used to decide that by matching

@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=golden
 // What the recovery command (scripts/configuration-recovery.js) takes from the modules it uses, and when: an export replaced in a
 // module it requires (directly, or lazily at a use) reaches a run or does not, read at the call or taken at the load, called on the
 // module or on nothing, with how many arguments; and the Node stream it warns on (process.stderr.write, read at the warning). Pinned at

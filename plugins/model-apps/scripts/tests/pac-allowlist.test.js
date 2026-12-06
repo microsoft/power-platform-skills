@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // The plugin-wide allowlist of what `pac` is still started for. Every other command the plugin used to run through pac is done
 // through the bundled SDK now, so a NEW way to start pac — another verb, another script, another spelling of its name — fails
 // here and has to be argued for in this file. Not seen: a name held in a constant inside one of the files that already name pac

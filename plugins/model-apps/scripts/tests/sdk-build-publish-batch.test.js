@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The batched publish opt-in (SDK `publishArtifacts` + `enrichDefaultViews(…, { publish: false })`).
 //
 // The SDK measured a PublishXml at ~2-2.5 s even with nothing pending, with parallel ones queueing

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/connector.js — what a connector offers: the CLI contract (flags, refusals), the pac commands it falls back to, which form is whose,
 // and what it prints. The SDK and pac are stood in for; tests/connectivity-real-bundle.test.js drives the real bundle and the real script.
 const test = require('node:test');

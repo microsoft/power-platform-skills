@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) over the build that made
 // the store: a stable view and chart (createIdentity "stable-v1") built into a fake Dataverse by the real build and the real SDK, then
 // downloaded through main over the fake org (helpers/managed-download.js). The app's read answers what the plain download of this app

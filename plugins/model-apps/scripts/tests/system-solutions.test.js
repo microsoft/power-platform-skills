@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // Coverage for the shared built-in-solutions constant used by BOTH download recovery (exclude these
 // when picking an app's real solution) and teardown (never attempt to delete these — Dataverse 400s).
 const { test } = require('node:test');

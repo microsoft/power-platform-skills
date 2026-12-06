@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // A download keeps a table's plural when a rebuild would not derive it. A plain plural used to be left out of every download as
 // "derivable", but only "<display name>s" is: "Tag Catalog" is not derivable from "Tag", so a downloaded spec rebuilt into another
 // environment named the table "Tags". Now the download leaves out exactly the plural the build's own derivation (derivedPluralName,

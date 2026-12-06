@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // WORKSPACE-CACHE ORDERING INVARIANT — the guard for the plugin's persistent workspace.
 //
 // HISTORY, because the rationale changed under us and the old one is misleading. The bundle this

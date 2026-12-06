@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // An app with NO TABLES, through its whole lifecycle — over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake
 // Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js), each command run the way its CLI
 // runs it.

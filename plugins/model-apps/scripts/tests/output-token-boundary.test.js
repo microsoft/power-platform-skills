@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // The access tokens a process obtained never reach what a script WRITES: its stdout, its stderr — what Node prints when an error ends the script included — and the files it writes (the build's journal, its baseline, a result,
 // a download, the SDK's workspace). Each test runs the scenarios of helpers/token-boundary-child.js in a REAL process, with the production SDK factory over the real vendored bundle and the production az-token HTTP client, and
 // reads back what reached the process's file descriptors and its folder — not what a function was handed. (A test that swaps `process.stderr.write` in its own process swaps the very function that keeps the token out, and

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=pin
 // `surfaces[]` was documentary only, so a job could claim a screen that exists nowhere in the spec
 // and every gate stayed green. These tests pin the resolution and — just as importantly — pin that
 // an unresolved surface stays a WARNING, because a surface may legitimately name an out-of-the-box

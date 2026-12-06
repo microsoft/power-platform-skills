@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

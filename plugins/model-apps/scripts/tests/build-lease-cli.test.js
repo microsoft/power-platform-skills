@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The build command (build-model-app.js main) under the build lease (host/app-operation-lease.js): what it does BEFORE the lease, what it does under
 // it, and what it prints after it is let go.
 //

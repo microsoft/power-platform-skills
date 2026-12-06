@@ -1,3 +1,4 @@
+// @test area=support layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');

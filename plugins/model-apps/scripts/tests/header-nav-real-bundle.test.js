@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLE: the header/navigation refresh VALUE ENCODING.
 //
 // `app.headerNavigationRefresh` delegates to the SDK's `setHeaderAndNavigationRefresh` precisely

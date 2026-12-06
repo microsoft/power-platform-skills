@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The default views of a table read while the table is not yet in the server's metadata cache.
 //
 // Measured live, on the first build of a fresh table: the build's read of a default view

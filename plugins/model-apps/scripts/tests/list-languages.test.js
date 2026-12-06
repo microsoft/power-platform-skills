@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/list-languages.js, end to end through its main(): flags, the origin check, the one SDK read, the planner's
 // output, and the throwaway workspace — with the SDK and the HTTP client stubbed (the real bundle is driven in
 // list-languages-real-bundle.test.js).

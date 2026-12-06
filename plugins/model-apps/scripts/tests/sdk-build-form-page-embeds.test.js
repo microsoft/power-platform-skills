@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Generative pages on forms (forms[].genPages, pages[].placement 'form') through the build and the gates in front of it:
 //   - the spec gates accept a form-only page that a form embeds, keep an embed's `inputData` object as it was written, and still refuse a
 //     form-only page no form embeds (warnings only under the shape-only `structural` profile);

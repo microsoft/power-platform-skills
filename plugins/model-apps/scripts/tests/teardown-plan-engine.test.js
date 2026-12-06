@@ -1,4 +1,4 @@
-'use strict'; // @test area=teardown layer=unit kind=transition
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // The REGISTERED app.teardown.plan held to the command line's own plan on the workspace evidence that plan reads.
 //
 // A case is planned twice over the same environment and the same workspace: by the command line's dry run, in process

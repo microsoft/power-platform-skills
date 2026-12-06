@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Two builds that share a workspace and an environment write the same recovery record: the web resources a build wrote and could not confirm
 // were published (host/web-resource-records.js), and the dashboards a build created and has not yet seen join the app's solution
 // (host/dashboard-creation-records.js). Each record is ONE file that holds every entry, replaced whole on each change. A run read it once and then

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // Two downloads of the same app must write the same bytes. The server does not promise an order: a query with no
 // `$orderby` answers its rows in whatever order the platform holds them, and a directory listing (`fs.readdirSync`) is
 // in the file system's order — name order on NTFS, hash order on ext4. A download that wrote pages, the artifacts it

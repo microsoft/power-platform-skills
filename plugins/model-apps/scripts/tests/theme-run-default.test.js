@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // The ambient route's theme run is the composition's (engine/ports/writer.js WRITER_DEFAULTS themeRun; on the local route
 // host/sdk-build.js nodeWriterDefaults, which answers host/app-theme-reads.js ambientThemeRunFor of the SDK it is handed): the build asks
 // for it where it looked the ambient run up itself before — the same run, at the same moment, between the same requests. Pinned over

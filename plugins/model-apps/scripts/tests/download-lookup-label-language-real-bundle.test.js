@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // Whether a download may leave a LOOKUP's label out, now that a label keeps its language — over the REAL vendored SDK, the plugin's own
 // HTTP client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, which stores each label under the
 // LCID it was sent with, as Dataverse does).

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // withStandalonePagesLease: a page edit made outside a build takes the app's pages lease — the very lock the build's pages phase takes — so a build
 // (or another edit) of the same app in the same workspace refuses it instead of interleaving writes. Through the real SDK bundle: the app's unique
 // name the lease is keyed by is read from the service's saved layer.

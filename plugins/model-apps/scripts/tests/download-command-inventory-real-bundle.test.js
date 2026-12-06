@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The command-bar customisations of an app's tables in the download's "not round-tripped" report — over the REAL vendored SDK, the
 // plugin's own HTTP client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js).
 //

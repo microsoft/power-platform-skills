@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Does a generated page establish its own scroll context? (AB#6793599) — host/page-scroll.js, which check-griffel-styles.js runs on every page.
 //
 // The host shows a page in a container of fixed height and never scrolls it, so a page in which nothing both has a bounded height and

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // A SYNTACTIC TRIPWIRE on the exits of the plugin's own code. A script that writes and then ends the process at once must make its writes blocking
 // first (host/output-redaction.js makeWritesBlocking), or a pipe on Linux and macOS takes only what fits at once. This scan of the source fails when
 //   - an exit — `process.exit(…)`, the injectable `io.exit(…)` / `proc.exit(…)`, an `exit(<status>)`, or a call of a name bound to process.exit

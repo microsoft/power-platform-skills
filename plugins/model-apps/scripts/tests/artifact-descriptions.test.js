@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Descriptions on every artifact that accepts one.
 //
 // A description is the maker-facing "what is this for", and it is also the only grounding an agent

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `forms[].securityRoles` — offering a form to specific security roles. AB#6648526.
 //
 // This capability was documented in SKILL.md as **impossible through any API**, with detailed live

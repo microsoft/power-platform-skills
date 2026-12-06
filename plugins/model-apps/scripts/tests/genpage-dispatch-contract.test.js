@@ -1,3 +1,4 @@
+// @test area=genpage layer=unit kind=behaviour
 // plugins/model-apps/scripts/tests/genpage-dispatch-contract.test.js
 // The `Connectors:` dispatch line is a CONTRACT between two markdown files: the /genpage
 // orchestrator produces it (skills/genpage/SKILL.md Phase 4.5 + the Phase 5c dispatch templates)

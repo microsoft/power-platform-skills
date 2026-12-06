@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The page backend's operations behind scripts/genpage.js — `describe`, `delete`, `removeFromApp`, `runtimeTypes`, `defaultViews`, `baseLanguage` — and the
 // placement a caller asks to finish only when the app does not show the page (`placeInApp` with `finishIfUnpublished`), against the in-memory stand-in for the
 // SDK (helpers/fake-genpage-sdk.js). The stand-in can give the answers a real SDK gives only now and then — a delete whose answer is lost, a publish that was

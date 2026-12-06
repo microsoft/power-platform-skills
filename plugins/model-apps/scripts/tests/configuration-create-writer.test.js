@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The default build's writer for new configuration rows (host/configuration-create-writer.js): one flat POST per new row at
 // the id host/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
 // decides alone, a durable receipt (host/configuration-create-state.js) sealed before each send, an exact-row GET proof after

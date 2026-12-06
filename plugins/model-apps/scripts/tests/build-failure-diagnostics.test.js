@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The diagnostics a test's unexpectedly failed build keeps (helpers/build-failure-diagnostics.js): the failure of a build that
 // should have succeeded must explain itself from the test output alone, without changing what the test asserts and without
 // looking outside the folders the scenario owns.

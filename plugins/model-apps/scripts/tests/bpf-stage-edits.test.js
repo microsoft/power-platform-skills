@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Business process flow STAGE EDITS on a rebuild.
 //
 // A flow is matched by (table, name) and reused; before this its stages and steps were never looked at again ("exists — reuse; stage

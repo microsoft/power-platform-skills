@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A relationship is called the one the spec declares — reused by the build, present for verify — only when the
 // environment's answer states its whole identity: its schema name, its type, both of its tables and, for a 1:N, the
 // lookup column, for an N:N the intersect table and the column each table has in it. A part the answer leaves out is

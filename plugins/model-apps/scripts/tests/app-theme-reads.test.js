@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // host/app-theme-reads.js: the strict read policy the theme helper runs its SDK reads under. A fake transport answers the
 // exact read shapes the SDK's theme code sends (full URLs, the query percent-encoded once); each test pins what the
 // policy concludes from one answer: placed and passed on, or APP_THEME_READ_INCOMPLETE with nothing concluded.
