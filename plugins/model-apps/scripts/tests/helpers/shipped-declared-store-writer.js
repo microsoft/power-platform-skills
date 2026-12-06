@@ -3,6 +3,8 @@
 // family (form, view, chart, dashboard, business rule, process flow) and one unit with an attempt pending. Run it against the shipped
 // plugin to make fixtures/shipped-declared-store (declared-store-read-shipped.test.js reads it):
 //   node scripts/tests/helpers/shipped-declared-store-writer.js <shipped>/plugins/model-apps <out-dir>
+// then rename the file it writes to the shorter name the fixture keeps it under (storedName in helpers/digest-fixture-names.js),
+// and update STORE_FILE in the test if the real name changed.
 // The clock and the random UUIDs are made deterministic, so a re-run writes the same bytes.
 const path = require('node:path');
 const crypto = require('node:crypto');

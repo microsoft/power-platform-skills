@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The app folder's workspace in the format an earlier version of the plugin wrote (format 1), met by this version
 // (host/node/workspace-upgrade.js). The folder is one an earlier release really wrote: the kitchen-sink app as plugin 2.28.0 built it
-// on the SDK bundle that wrote format 1, kept byte for byte in fixtures/workspace-format-1 (its provenance.json says how it was made),
+// on the SDK bundle that wrote format 1, kept byte for byte in fixtures/ws-fmt-1 (its provenance.json says how it was made),
 // with every write that build sent, replayed here into a fresh organisation so the commands that read the environment meet the app the
 // folder describes. A copy is made for each test. What is pinned:
 //   - the commands that only read the folder leave it byte for byte as it was: a dry run and --preview-push (the plan host),
@@ -24,6 +24,7 @@ const { makeOrg, ENVIRONMENT } = require('./helpers/route-oracle-org.js');
 const { engineEntryOver } = require('./helpers/engine-entry-route.js');
 const capture = require('./helpers/build-command-capture.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { storedName, copyFixture } = require('./helpers/digest-fixture-names.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const loadedSdk = require('../host/maker-sdk.js');
@@ -70,9 +71,12 @@ function formatWritten() {
 }
 
 // The committed folder an earlier release wrote, its bytes checked against its provenance before anything reads it: a fixture
-// edited by hand, or rewritten by a checkout's line endings, would no longer be what that release wrote.
-const FIXTURE = path.join(__dirname, 'fixtures', 'workspace-format-1');
+// edited by hand, or rewritten by a checkout's line endings, would no longer be what that release wrote. Two of its files are kept
+// under shorter names than the release gave them, and every copy gives them back the names the provenance lists
+// (helpers/digest-fixture-names.js says why).
+const FIXTURE = path.join(__dirname, 'fixtures', 'ws-fmt-1');
 const PROVENANCE = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'provenance.json'), 'utf8'));
+const APP_FILES = Object.keys(PROVENANCE.files).filter((name) => name.startsWith('app/')).map((name) => name.slice('app/'.length));
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 // The organisation the folder describes: the earlier build's writes, replayed in order, each answered as it was then. The ids the
@@ -98,7 +102,7 @@ async function formatOneFolder() {
   }
   const { appDir, org, harness } = await built;
   const dir = makeTempDir('ws-upgrade-');
-  fs.cpSync(appDir, dir, { recursive: true });
+  copyFixture(appDir, dir, APP_FILES);
   const app = { dir, org, harness, origin: org.origin, spec: path.join(dir, 'app-spec.json'), workspace: path.join(dir, '.maker-workspace') };
   assert.strictEqual(manifestOf(app).schemaVersion, 1, 'the fixture is a format-1 folder');
   return app;
@@ -152,12 +156,16 @@ async function openWith(app, { spec = kitchenSinkSpec() } = {}) {
 }
 
 test('the fixture is the format-1 folder its provenance names, byte for byte, and the loaded bundle writes format 2', async () => {
+  const realOf = new Map(Object.keys(PROVENANCE.files).map((name) => [storedName(name), name]));
   const listed = {};
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else listed[path.relative(FIXTURE, full).split(path.sep).join('/')] = sha256(full);
+      else {
+        const stored = path.relative(FIXTURE, full).split(path.sep).join('/');
+        listed[realOf.get(stored) ?? stored] = sha256(full);
+      }
     }
   };
   walk(path.join(FIXTURE, 'app'));

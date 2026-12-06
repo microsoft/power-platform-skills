@@ -17,6 +17,7 @@ const path = require('node:path');
 const { recordPlan, planBuilds, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { storedName, storedPath, copyFixture } = require('./helpers/digest-fixture-names.js');
 const { onRoute } = require('./helpers/guarded-route.js');
 const { cliEmit } = require('../teardown-model-app.js');
 const { receiptNameKind } = require('../../engine/contract/page-ownership-names.js');
@@ -333,13 +334,15 @@ for (const [store, records] of Object.entries(STORES)) test(`backups of a receip
 });
 
 // Records the RELEASED writer wrote (fixtures/teardown-plan-released), read by the command line and by the operation: the
-// same candidates in the same order, the same verdicts, the same reads after them and the same exit. Their bytes are the fixture's.
+// same candidates in the same order, the same verdicts, the same reads after them and the same exit. Their bytes are the fixture's;
+// the fixture keeps each under a shorter name and they are read under the real names their provenance gives
+// (helpers/digest-fixture-names.js).
 const provenance = JSON.parse(fs.readFileSync(path.join(RELEASED, 'provenance.json'), 'utf8'));
 test('the released records are the bytes their provenance names', () => {
   const { createHash } = require('node:crypto');
   for (const [set, { files }] of Object.entries(provenance.sets)) {
-    assert.deepEqual(fs.readdirSync(path.join(RELEASED, set)).sort(), Object.keys(files).sort(), set);
-    for (const [name, sha] of Object.entries(files)) assert.equal(createHash('sha256').update(fs.readFileSync(path.join(RELEASED, set, name))).digest('hex'), sha, `${set}/${name}`);
+    assert.deepEqual(fs.readdirSync(path.join(RELEASED, set)).sort(), Object.keys(files).map(storedName).sort(), set);
+    for (const [name, sha] of Object.entries(files)) assert.equal(createHash('sha256').update(fs.readFileSync(storedPath(path.join(RELEASED, set), name))).digest('hex'), sha, `${set}/${name}`);
   }
 });
 for (const set of Object.keys(provenance.sets)) {
@@ -347,7 +350,7 @@ for (const set of Object.keys(provenance.sets)) {
     const ran = await bothPlans(t, 'pages', {
       workspace: (built, ws) => {
         fs.mkdirSync(ws);
-        for (const name of fs.readdirSync(path.join(RELEASED, set))) fs.copyFileSync(path.join(RELEASED, set, name), path.join(ws, name));
+        copyFixture(path.join(RELEASED, set), ws, Object.keys(provenance.sets[set].files));
       },
     });
     const { recorded, answering, answer } = ran;
