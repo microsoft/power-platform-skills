@@ -91,6 +91,16 @@ test('every recorded entry script that makes a Dataverse client composes the Nod
   assert.deepEqual(missing, [], 'require ./host/node-transport.js and hand nodeTransport(env) to the clients the script makes (or processSocket() to the engine root)');
 });
 
+// The test runner was a recorded entry script while it sat in the plugin's scripts/ (golden/cli-run-tests.json); it is the suite's
+// now (evals/model-apps/suite/scripts/run-tests.js), and it is still held to what that check proved of it: it makes no Dataverse
+// client, so it has no socket to choose.
+test('the suite\'s test runner makes no Dataverse client and composes no socket', () => {
+  const runner = fs.readFileSync(path.join(SUITE_TESTS, '..', 'run-tests.js'), 'utf8');
+  assert.ok(runner.includes('runPluginSuite'), 'the runner is read');
+  assert.equal(arch.tokenize(runner).some((t) => t.type === 'name' && (SENDERS.has(t.value) || COMPOSERS.has(t.value))), false, 'it names no sender or composer');
+  assert.equal(arch.scanSource(runner).requires.some((r) => /node-transport|dataverse-auth|sdk-http-client|maker-sdk/.test(r.spec)), false, 'it requires no transport');
+});
+
 // ---- What an entry script actually sends on: real child processes, a dispatch spy (helpers/socket-spy-preload.js) --------------
 
 const https = require('node:https');

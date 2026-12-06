@@ -19,6 +19,7 @@ const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { scriptsMatching, productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./helpers/production-scripts.js');
 const { AZ_TOKEN_READ, OBTAINS_NONE, tokenSources, obtainingExports, tokenReach } = require('./helpers/token-reach.js');
+const SUITE_RUNNER = path.join(require('./helpers/plugin-root.js').TESTS_ROOT, 'scripts', 'run-tests.js');
 const { TOKEN, PARTS, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -516,6 +517,16 @@ test('the plugin writes to its descriptors only through the streams a script pri
   for (const label of ['launch-playwright-mcp.js', 'regenerate-verified-icons.js']) {
     assertObtainsNoToken(label);
   }
+  // The test runner was the third such tool while it sat in the plugin's scripts/; it is the suite's now (evals/model-apps/suite), out of
+  // the scan above, and is held to the same rule here: its children inherit the streams, so it reaches nothing that obtains a token.
+  const runner = fs.readFileSync(SUITE_RUNNER, 'utf8');
+  assert.match(withoutComments(runner), /stdio\s*=\s*'inherit'/, 'the runner hands its streams to its children');
+  // az-guard.js is copied into pcf too, so it requires the process runner by a joined path (each plugin's own roots helper says
+  // which plugin's): the scan cannot follow that one require, and the module it names is held to the rule on its own instead.
+  const joined = "az-guard.js: require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-runner.js') is not a literal path, so where it leads is not followed";
+  assert.deepStrictEqual(tokenReach(SUITE_RUNNER), [joined], 'scripts/run-tests.js reaches nothing that obtains a token');
+  assert.deepStrictEqual(tokenReach(path.join(SCRIPTS_DIR, 'host', 'process-runner.js')), [], 'the process runner az-guard.js loads obtains no token');
+  assert.ok(runner.includes("require('#model-apps/scripts/host/output-redaction.js')"), 'the scan follows the runner into the plugin');
 });
 
 test('every place a token is read from the Azure CLI or sent to a service notes it: the reads of the Azure CLI and the two senders', () => {
@@ -587,6 +598,9 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   assert.deepStrictEqual(tokenReach(plant('imported.js', "const made = import('./wrapper.js');")), ['imported.js: an import, which is not followed']);
   // And what is listed as obtaining none is not a finding.
   assert.deepStrictEqual(tokenReach(plant('safe.js', `const { parseArgs, emitResult } = require(${real('host/dataverse-auth.js')});\nconst made = [parseArgs, emitResult];`)), []);
+  // A file of the suite (its runner) names the plugin through the '#model-apps/*' alias: that require is followed like a path.
+  assert.deepStrictEqual(tokenReach(plant('aliased.js', "const { getAuthToken } = require('#model-apps/scripts/host/dataverse-auth.js');\nconst made = getAuthToken;")),
+    ['aliased.js: takes getAuthToken from host/dataverse-auth.js, which obtains a token']);
 });
 
 test('emitResult cleans the text it prints, where the stream\'s write has been replaced — a host that runs a script in its own process, a test that captures it', () => {

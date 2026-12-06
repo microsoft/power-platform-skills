@@ -32,6 +32,8 @@ const COPIES = path.join(arch.PLUGIN_ROOT, '..', '..', 'scripts', 'validate-plug
 // Every file under scripts/ sits in one of these places, the first that holds it. architecture-docs.test.js fails on any other
 // file, tracked or new: the rows below are measured from these places, so a file elsewhere would be in no row, and regenerating
 // this doc or lowering the ratchets would not notice it. A new kind of place is a row here, added in review.
+// There is no row for tests: they live in evals/model-apps/suite (an install carries none), so a test file put back under scripts/
+// is in no place and fails here, as no-tests-in-plugin.test.js fails it too.
 const SCRIPT_PLACES = Object.freeze([
   { where: 'scripts/*.js', what: 'entry scripts', holds: (rel) => /^scripts\/[^/]+\.js$/.test(rel) },
   { where: 'scripts/playwright-mcp-fullscreen.config.json', what: 'the browser settings `scripts/launch-playwright-mcp.js` reads', holds: (rel) => rel === 'scripts/playwright-mcp-fullscreen.config.json' },
@@ -40,7 +42,6 @@ const SCRIPT_PLACES = Object.freeze([
   { where: 'scripts/host/', what: 'the Node host: the engine\'s Node adapters and bindings', holds: (rel) => rel.startsWith('scripts/host/') },
   { where: 'scripts/vendor/', what: 'vendored bundles and their provenance', holds: (rel) => rel.startsWith('scripts/vendor/') },
   { where: 'scripts/_vendor-build/', what: 'the maintainer tool that builds the vendored bundles', holds: (rel) => rel.startsWith('scripts/_vendor-build/') },
-  { where: 'scripts/tests/', what: 'tests, their helpers, fixtures and baselines', holds: (rel) => rel.startsWith('scripts/tests/') },
 ]);
 
 // Every file under scripts/ that is tracked, or new and not ignored, plugin-relative with '/'. Git lists them, so a build's

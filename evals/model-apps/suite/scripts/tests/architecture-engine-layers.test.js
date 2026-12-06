@@ -5,13 +5,13 @@
 // architecture-engine-graph.test.js). The folder fixtures here are checked through it, and the file rule is
 // shown to report none of them. The rule passes today whether engine/ exists or not, and the fixtures below
 // prove each part of it bites.
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, nodePortsFactoryShape, measures } = require('./helpers/architecture');
+const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, internalFactoryRequires, suiteSources, SUITE_TEST_TREES, nodePortsFactoryShape, measures } = require('./helpers/architecture');
 
 function tree(files) {
   const root = makeTempDir('engine-layers-');
@@ -261,6 +261,39 @@ test('a scripts/lib file, hook or engine file that requires one key module of th
 test('no engine test of the plugin reaches the Node ports', () => {
   const found = checkHostNodeImports().filter((v) => v.file.startsWith('engine/tests/'));
   assert.deepEqual(found.map((v) => `${v.file}:${v.line} ${v.rule}`), []);
+});
+
+// The tests live outside the plugin folder (evals/model-apps/suite) and reach the product through the '#model-apps/*' alias, so the
+// rule walks the suite's test trees under the names they had in the plugin and follows the alias, directly and through a helper.
+test('a suite test that reaches scripts/host/node/ through the #model-apps alias is reported under its plugin name', () => {
+  const root = tree({
+    'plugin/scripts/host/node/clock.js': '',
+    'plugin/scripts/host/node/ports.js': "require('./clock.js');",
+    'plugin/scripts/lib/binding.js': "require('../host/node/ports.js');",
+    'suite/engine/tests/probe.test.js': "require('#model-apps/scripts/host/node/clock.js');",
+    'suite/engine/tests/via-helper.test.js': "\nrequire('../../scripts/tests/helpers/h.js');",
+    'suite/engine/tests/fine.test.js': "require('#model-apps/engine/index.js');",
+    'suite/scripts/tests/helpers/h.js': "require('#model-apps/scripts/lib/binding.js');",
+    'suite/scripts/tests/allowed.test.js': "require('#model-apps/scripts/host/node/clock.js');",
+    'suite/scripts/run-tests.js': "require('#model-apps/scripts/host/node/clock.js');",
+  });
+  const found = checkHostNodeImports(path.join(root, 'plugin'), path.join(root, 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`);
+  assert.deepEqual(found, ['engine/tests/probe.test.js:1 host-node', 'engine/tests/via-helper.test.js:2 host-node', 'scripts/lib/binding.js:1 host-node']);
+  // The real scan has the suite's trees in its scope: losing them would make the checks above pass on nothing.
+  const suite = suiteSources(PLUGIN_ROOT, TESTS_ROOT, SUITE_TEST_TREES, new Set());
+  assert.ok(suite.filter((f) => f.includes(`${path.sep}engine${path.sep}tests${path.sep}`)).length > 100 && suite.some((f) => f.endsWith('run-tests.js')), 'the suite\'s engine tests and runner are scanned');
+});
+
+test('a suite script test that loads the internal factory through the alias is reported, as it was inside the plugin', () => {
+  const root = tree({
+    'plugin/engine/create-with-profile.js': 'module.exports = {};',
+    'plugin/engine/index.js': "module.exports = require('./create-with-profile.js');",
+    'suite/scripts/tests/sneaky.test.js': "\nrequire('#model-apps/engine/create-with-profile.js');",
+    'suite/scripts/run-tests.js': "require('#model-apps/engine/create-with-profile');",
+    'suite/engine/tests/made-up.test.js': "require('#model-apps/engine/create-with-profile.js');",
+  });
+  const found = internalFactoryRequires(path.join(root, 'plugin'), path.join(root, 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`).sort();
+  assert.deepEqual(found, ['scripts/run-tests.js:1 internal-factory', 'scripts/tests/sneaky.test.js:2 internal-factory']);
 });
 
 // Every host binds the engine through this one factory, so its shape is what they share: one export, and a fresh frozen set of

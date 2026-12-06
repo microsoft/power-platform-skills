@@ -92,7 +92,6 @@ else, tracked or new, whatever this doc says.
 | `scripts/host/` | the Node host: the engine's Node adapters and bindings |
 | `scripts/vendor/` | vendored bundles and their provenance |
 | `scripts/_vendor-build/` | the maintainer tool that builds the vendored bundles |
-| `scripts/tests/` | tests, their helpers, fixtures and baselines |
 
 ## Engine by folder
 

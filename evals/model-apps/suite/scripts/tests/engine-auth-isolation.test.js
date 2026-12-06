@@ -427,7 +427,11 @@ test('(d) ONE engine serving two callers, interleaved on one environment: no tok
 
 test('(e) engine.run cannot reach the process: engine/ names no process exit, crash handler or output guard', () => {
   const fs = require('node:fs');
+  const { TESTS_ROOT, specifierPath } = require('./helpers/plugin-root.js');
+  // engine/ is the product's engine and, as before the tests left the plugin folder, its tests (the suite's engine/tests): both
+  // are read, and each must contribute files, so neither root can drop out of the scan unnoticed.
   const dir = path.resolve(PLUGIN_ROOT, 'engine');
+  const testsDir = path.resolve(TESTS_ROOT, 'engine', 'tests');
   const files = [];
   const walk = (d) => {
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
@@ -437,18 +441,23 @@ test('(e) engine.run cannot reach the process: engine/ names no process exit, cr
     }
   };
   walk(dir);
-  assert.ok(files.length > 5);
+  const fromProduct = files.length;
+  walk(testsDir);
+  assert.ok(fromProduct > 5, 'the product engine/ is scanned');
+  assert.ok(files.length - fromProduct > 5, 'the suite\'s engine/tests is scanned');
+  const inside = (target) => [dir, testsDir].some((root) => target.startsWith(root + path.sep));
   for (const file of files) {
     // Code only: the comments of engine/ name these modules to say what the engine does instead of them.
     const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
     assert.doesNotMatch(text, /\bemitResult\b|\bexit\s*\(|uncaughtException|installOutputGuard|guardFatalErrors|dataverse-auth/, file);
     // The redaction RULE lives in the engine (engine/contract/output-redaction.js: how a text is read for a token, with no
     // process in it), so the name alone is no longer a reach. What must stay out is the Node output guard, scripts/lib/
-    // output-redaction.js: no code names it, and every require naming output-redaction must land inside engine/.
+    // output-redaction.js: no code names it, and every require naming output-redaction must land inside engine/ (a test reaches
+    // it through the '#model-apps/*' alias, which is resolved to the product file it names).
     assert.doesNotMatch(text, /lib[/\\]+output-redaction/, file);
     for (const [, spec] of text.matchAll(/require\(\s*['"`]([^'"`]*output-redaction[^'"`]*)['"`]\s*\)/g)) {
-      const target = path.resolve(path.dirname(file), spec);
-      assert.ok(spec.startsWith('.') && target.startsWith(dir + path.sep), `${file} requires ${spec}, outside engine/`);
+      const target = specifierPath(file, spec);
+      assert.ok((spec.startsWith('.') || spec.startsWith('#model-apps/')) && inside(target), `${file} requires ${spec}, outside engine/`);
     }
   }
 });

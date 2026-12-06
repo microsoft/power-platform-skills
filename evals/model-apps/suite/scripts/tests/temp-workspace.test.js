@@ -567,6 +567,13 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // regenerate-verified-icons.js runs `npm install` in a scratch folder: a maintainer runs each by hand, and neither is a step of a skill.
   // The write-safety hook reads the temp folder's path to judge where a write goes; it makes no folder.
   assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
+  // The test runner, once one of these scripts, is the suite's now (evals/model-apps/suite/scripts/run-tests.js) and is pinned here
+  // still: it makes the folder the test suite runs in (its TEMP) under os.tmpdir(), which is not a workspace — a sweep a test makes
+  // must not take it for one — and it makes no workspace with the maker.
+  const runner = withoutComments(fs.readFileSync(path.join(require('./helpers/plugin-root.js').TESTS_ROOT, 'scripts', 'run-tests.js'), 'utf8'));
+  assert.match(runner, /tempParent = os\.tmpdir\(\)/, 'the runner\'s TEMP is made under the temp folder');
+  assert.match(runner, /fs\.mkdtempSync\(path\.join\(tempParent, 'model-apps-tests-'\)\)/, 'as a folder of its own');
+  assert.doesNotMatch(runner, /\bmakeTempWorkspace\(/, 'and not as a workspace');
   const makers = scriptsMatching(/\bmakeTempWorkspace\(/);
   // The download makes no workspace of its own: its read runs on app.read, whose pages go through the host's staging session.
   for (const script of ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'host/solution-settings-node.js', 'teardown-model-app.js', 'host/verify-node.js',

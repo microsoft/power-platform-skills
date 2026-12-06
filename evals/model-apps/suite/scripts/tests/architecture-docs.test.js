@@ -44,10 +44,12 @@ test('every file under scripts/ sits in a place the structure doc classifies', (
 });
 
 test('a file outside the classified places is named with what to do, whatever the generated files say', () => {
-  const planted = ['scripts/rv2-misc/rv2-stray.js', 'scripts/lib/stray.js', 'scripts/lib/telemetry-notes.js', 'scripts/notes.txt', 'scripts/host-extra/x.js'];
+  // A test put back under the plugin's scripts/ is in no place: the tests live in evals/model-apps/suite.
+  const planted = ['scripts/rv2-misc/rv2-stray.js', 'scripts/lib/stray.js', 'scripts/lib/telemetry-notes.js', 'scripts/notes.txt', 'scripts/host-extra/x.js',
+    'scripts/tests/architecture-docs.test.js'];
   const kept = ['scripts/build-model-app.js', 'scripts/playwright-mcp-fullscreen.config.json', 'scripts/lib/telemetry/lib/index.js',
     'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.v2.core.cjs',
-    'scripts/_vendor-build/build.js', 'scripts/tests/architecture-docs.test.js'];
+    'scripts/_vendor-build/build.js'];
   const found = unclassifiedScripts([...kept, ...planted]);
   assert.deepEqual(found.map((s) => s.file), [...planted].sort());
   for (const { file, message } of found) {
@@ -145,13 +147,16 @@ test('every relative link in docs/architecture/ resolves', () => {
 const { execFileSync } = require('node:child_process');
 
 const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
-const UNREAD = [/^evals\/model-apps\/suite\//, /^scripts\/tests\//, /(^|\/)node_modules\//];
-// The plugin's tests moved to evals/model-apps/suite (a maker's install carries none of them). A comment in the plugin's own files that
-// names one by its old path is left as it was, so the shipped bytes did not change with the move: for those files a test path is
-// looked for in the suite. Every other file must name the suite path itself.
+// The test trees only: the suite's runner and its test map (evals/model-apps/suite/scripts/run-tests.js, docs/test-map.md) are read.
+const UNREAD = [/^evals\/model-apps\/suite\/(scripts|engine)\/tests\//, /^scripts\/tests\//, /(^|\/)node_modules\//];
+// The plugin's tests moved to evals/model-apps/suite (a maker's install carries none of them). A comment in the plugin's own
+// JavaScript or JSON that names one by its old path is evidence text left as it was, so the shipped code did not change with the
+// move: for those files only, a test path is looked for in the suite. A document a maker or an agent reads (a skill, a reference,
+// an agent, a command, AGENTS.md) is an instruction, not evidence: it must name the suite path itself, so it gets no exemption.
 const { TESTS_ROOT } = require('./helpers/plugin-root.js');
 const MOVED = /^(scripts|engine)\/tests\/|^scripts\/run-tests\.js$/;
-const writtenTarget = (rel, target) => path.join(rel.startsWith('plugins/model-apps/') && MOVED.test(target) ? TESTS_ROOT : PLUGIN_ROOT, target);
+const EVIDENCE = /^plugins\/model-apps\/.*\.((c|m)?js|json)$/;
+const writtenTarget = (rel, target) => path.join(EVIDENCE.test(rel) && MOVED.test(target) ? TESTS_ROOT : PLUGIN_ROOT, target);
 const TEXT = /\.(c|m)?js$|\.(json|md|ya?ml|txt|ps1|sh)$/i;
 const FILE = String.raw`((?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:c|m)?js|(?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:json|md|txt|ps1|sh))(?![\w*\\/-]|\.\w)`;
 const WRITTEN = new RegExp(String.raw`plugins[\\/]+model-apps[\\/]+(scripts|engine)[\\/]+` + FILE, 'g');
@@ -255,6 +260,11 @@ const underPlugin = (abs) => {
   // A package folder (the vendor build's node_modules) is installed by npm when that build runs, never committed.
   return /^(scripts|engine)(\/|$)/.test(rel) && !/(^|\/)node_modules(\/|$)/.test(rel) ? rel : null;
 };
+// A path joined into the suite's test trees (the evaluation harness loads the suite's SDK realms that way), as the suite names it.
+const underSuite = (abs) => {
+  const rel = path.relative(TESTS_ROOT, abs).split(path.sep).join('/');
+  return MOVED.test(rel) || /^(scripts|engine)\/tests$/.test(rel) ? rel : null;
+};
 
 // Every path into scripts/ or engine/ that the file `rel` (repository-relative, '/') names and that does not exist.
 function danglingPluginPaths(rel, text) {
@@ -276,6 +286,8 @@ function danglingPluginPaths(rel, text) {
     for (const { line, abs } of joinedPaths(text, path.join(REPO_ROOT, rel))) {
       const target = underPlugin(abs);
       if (target && !requirable(abs)) out.push(`${rel}:${line} joins plugins/model-apps/${target}`);
+      const inSuite = underSuite(abs);
+      if (inSuite && !requirable(abs)) out.push(`${rel}:${line} joins evals/model-apps/suite/${inSuite}`);
     }
   }
   return out;
@@ -307,6 +319,26 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
   ]);
   assert.deepEqual(danglingPluginPaths('plugins/model-apps/skills/s/SKILL.md', 'Run `node "${PLUGIN_ROOT}/scripts/no-such.js"`, then `node "${PLUGIN_ROOT}/scripts/build-model-app.js"`.'),
     ['plugins/model-apps/skills/s/SKILL.md:1 names ${PLUGIN_ROOT}/scripts/no-such.js']);
+});
+
+test('a moved test path is exempt only in the plugin\'s code and JSON, and a path joined into the suite is checked', () => {
+  // Assembled, so a search-and-replace of moved paths never "fixes" the fixture.
+  const OLD = ['plugins/model-apps/scripts', 'tests', 'run-tests.test.js'].join('/');
+  const GONE = ['plugins/model-apps/scripts', 'tests', 'no-such.test.js'].join('/');
+  assert.deepEqual(danglingPluginPaths('plugins/model-apps/scripts/lib/x.js', `// pinned by ${OLD}`), []);
+  assert.deepEqual(danglingPluginPaths('plugins/model-apps/docs/x.json', `"see ${OLD}"`), []);
+  assert.deepEqual(danglingPluginPaths('plugins/model-apps/scripts/lib/x.js', `// pinned by ${GONE}`),
+    [`plugins/model-apps/scripts/lib/x.js:1 names ${GONE}`]);
+  for (const rel of ['plugins/model-apps/references/x.md', 'plugins/model-apps/skills/s/SKILL.md', 'plugins/model-apps/AGENTS.md', 'docs/x.md']) {
+    assert.deepEqual(danglingPluginPaths(rel, `Run ${OLD}.`), [`${rel}:1 names ${OLD}`], rel);
+  }
+  const at = 'evals/model-apps/engine/lib/example.js';
+  const src = [
+    "const SUITE = path.join(__dirname, '..', '..', 'suite', 'engine', 'tests');",
+    "require(path.join(SUITE, 'helpers', 'strict-realm.js'));",
+    "require(path.join(SUITE, 'helpers', 'no-such-realm.js'));",
+  ].join('\n');
+  assert.deepEqual(danglingPluginPaths(at, src), [`${at}:3 joins evals/model-apps/suite/engine/tests/helpers/no-such-realm.js`]);
 });
 
 test('no file in the repository names a path into this plugin\'s scripts/ or engine/ that does not exist', () => {

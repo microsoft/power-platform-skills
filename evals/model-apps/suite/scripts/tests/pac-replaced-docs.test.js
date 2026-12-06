@@ -7,7 +7,7 @@
 //      skills, agents, references, docs and README as written, and in AGENTS.md, the contributor guide, which may also describe what a script replaced or what stands behind it, as a sentence;
 //   2. every command a document gives for one of the eight scripts uses that script's own subcommand and flags (and the table of them is itself checked against the script);
 //   3. each flow's document names the script that does its work, and says what a failed read means.
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,8 +30,11 @@ function markdownIn(dir, out = []) {
 const DOCS = [
   ...['skills', 'agents', 'references', 'docs'].flatMap((dir) => markdownIn(path.join(PLUGIN, dir))),
   path.join(PLUGIN, 'README.md'),
+  // The test map was one of the plugin's docs until the tests moved out; it still names the scripts, so it is still read.
+  ...markdownIn(path.join(TESTS_ROOT, 'docs')),
 ];
-const rel = (file) => path.relative(PLUGIN, file).replace(/\\/g, '/');
+const rel = (file) => (path.relative(TESTS_ROOT, file).startsWith('docs')
+  ? `evals/model-apps/suite/${path.relative(TESTS_ROOT, file)}` : path.relative(PLUGIN, file)).replace(/\\/g, '/');
 // Line endings normalized: a Windows checkout turns them into CRLF, and a pattern measured in lines then read differently there.
 const read = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const doc = (...parts) => read(path.join(PLUGIN, ...parts));
