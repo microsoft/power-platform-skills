@@ -6,8 +6,9 @@
 // request's 'error' event, which for a host that does not resolve is
 //   Error: getaddrinfo ENOTFOUND contoso.crm.dynamics.com   (code 'ENOTFOUND', syscall 'getaddrinfo')
 // The command under test runs its own code end to end — the SDK, its transport, the printer — over answers the test chose:
-//   PCF_FAKE_NET_ROUTES  JSON array of { match, status, body } (or { match, fail: true }): the first route whose `match` (a regular
-//                        expression) is found in "<METHOD> <decoded path>" answers; `body` is sent as JSON. Every other request,
+//   PCF_FAKE_NET_ROUTES  JSON array of { match, status, body } (or { match, status, text }, or { match, fail: true }): the first route whose
+//                        `match` (a regular expression) is found in "<METHOD> <decoded path>" answers; `body` is sent as JSON, `text` as it is,
+//                        as text/plain (a gateway or proxy page, not a Dataverse error). Every other request,
 //                        and a route with `fail`, fails as a host that does not resolve: the network is never reached.
 //   PCF_FAKE_NET_SUFFIX  appended to that failure's message: a test plants a value there to see what a command prints of it.
 //   PCF_FAKE_NET_LOG     a file each request is appended to, one "<METHOD> <host><path>" line, so a test can count what was sent.
@@ -60,11 +61,12 @@ function fakeRequest(first, second, third) {
       }
       const res = new PassThrough();
       res.statusCode = route.status || 200;
-      res.headers = { 'content-type': 'application/json; odata.metadata=minimal' };
+      const text = typeof route.text === 'string';
+      res.headers = { 'content-type': text ? 'text/plain; charset=utf-8' : 'application/json; odata.metadata=minimal' };
       res.complete = false;
       res.on('end', () => { res.complete = true; });
       if (callback) callback(res);
-      res.end(Buffer.from(JSON.stringify(route.body === undefined ? {} : route.body), 'utf8'));
+      res.end(Buffer.from(text ? route.text : JSON.stringify(route.body === undefined ? {} : route.body), 'utf8'));
     });
     return req;
   };

@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { errorText, scrubSecrets } = require('../lib/pcf-error-text.js');
+const { errorText, reasonWindow, scrubSecrets } = require('../lib/pcf-error-text.js');
 const { makePcfSdk, findCustomControl, dependentsOf } = require('../lib/pcf-dataverse.js');
 const { noteToken } = require('../host/output-redaction.js');
 
@@ -66,7 +66,7 @@ test('every reason shape prints as before: one level of an Error, String() of an
   }
 });
 
-test('the output guard withholds an obtained token; the where-used cut comes after it, so no part of one shows', async () => {
+test('the output guard withholds an obtained token; push\'s scrubber also takes out the shapes of one it did not obtain', async () => {
   const obtained = 'obtainedtoken0123456789abcdefghijklmnopqrstuvwxyz';
   noteToken(obtained);
   const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYWtlciJ9.c2lnbmF0dXJlLXZhbHVl';
@@ -78,11 +78,61 @@ test('the output guard withholds an obtained token; the where-used cut comes aft
   assert.match(scrubbed, /<redacted-jwt>/);
   assert.match(scrubbed, /access_token=<redacted>/);
   assert.match(scrubbed, /https:\/\/proxy\.contoso\.com\/…/);
+});
 
-  // The token straddles the 200th character. The earlier pcf cut the raw message there and printed "…pppppppppp obtainedto".
-  const { whereUsed } = await printed(new Error(`${'p'.repeat(10)} ${obtained} tail`));
-  assert.equal(whereUsed, `${WHERE_USED_LEAD}: pppppppppp <token> ta`);
-  assert.equal(whereUsed.length, 200);
+// What inventory --where-used gives for a dependency read the service answers with `status` and a JSON `body`.
+async function whereUsedAnswered(status, body) {
+  const refuse = async () => { throw new Error('PCF reads only'); };
+  const get = async () => ({ status, headers: { 'content-type': 'application/json' }, body });
+  const sdk = await makePcfSdk(ORG, undefined, { get, post: refuse, patch: refuse, delete: refuse });
+  const whereUsed = await dependentsOf(sdk, '11111111-1111-4111-8111-111111111111');
+  assert.equal(whereUsed.ok, false);
+  return whereUsed.reason;
+}
+
+test('the where-used cut shows the first 200 characters it showed before, with any obtained token they reach withheld whole', async () => {
+  const obtained = 'obtainedtoken0123456789abcdefghijklmnopqrstuvwxyz';
+  const short = 'shorttoken0123AB';
+  noteToken(obtained);
+  noteToken(short);
+  const encoded = Buffer.from(obtained).toString('base64');
+  const p = (count) => 'p'.repeat(count);
+  // [what the read failed with, what the earlier pcf printed, what is printed now]. The earlier pcf cut the raw text at 200 characters
+  // and its output guard took out only a token it could still recognise there: a whole one, or 24 characters or more of one. Now a
+  // token the cut reaches is withheld whole, and nothing past the cut shows: the text is the earlier one up to the token, then <token>.
+  const cases = [
+    ['transport, a token straddles the cut', () => printed(new Error(`${p(10)} ${obtained} tail`)).then((r) => r.whereUsed),
+      `${WHERE_USED_LEAD}: pppppppppp obtainedto`, `${WHERE_USED_LEAD}: pppppppppp <token>`],
+    ['transport, a token inside the cut, text past it', () => printed(new Error(`a ${short} after the window and more`)).then((r) => r.whereUsed),
+      `${WHERE_USED_LEAD}: a <token> af`, `${WHERE_USED_LEAD}: a <token> af`],
+    ['transport, a base64 token at the cut', () => printed(new Error(`${p(10)} ${encoded} tail`)).then((r) => r.whereUsed),
+      `${WHERE_USED_LEAD}: pppppppppp b2J0YWluZW`, `${WHERE_USED_LEAD}: pppppppppp <token>`],
+    ['HTTP, a token straddles the cut', () => whereUsedAnswered(403, { error: { message: `${p(190)} ${obtained} tail` } }),
+      `HTTP 403: ${p(190)} obtainedt`, `HTTP 403: ${p(190)} <token>`],
+    ['HTTP, a token inside the cut, text past it', () => whereUsedAnswered(403, { error: { message: `${p(100)} ${obtained} ${'q'.repeat(150)}` } }),
+      `HTTP 403: ${p(100)} <token> ${'q'.repeat(49)}`, `HTTP 403: ${p(100)} <token> ${'q'.repeat(49)}`],
+    ['HTTP, a base64 token at the cut', () => whereUsedAnswered(403, { error: { message: `${p(190)} ${encoded} tail` } }),
+      `HTTP 403: ${p(190)} b2J0YWluZ`, `HTTP 403: ${p(190)} <token>`],
+  ];
+  for (const [name, read, before, now] of cases) {
+    assert.equal(await read(), now, name);
+    // Now is before up to where the token began, then the marker: no character the earlier pcf did not show.
+    assert.ok(now === before || before.startsWith(now.slice(0, -'<token>'.length)), `${name}: ${before}`);
+  }
+  // Several tokens before the cut each count their own length; the text `<token>` written by the service is kept as text.
+  assert.equal(reasonWindow(`a ${short} b ${obtained} c ${'z'.repeat(300)}`, 200), `a <token> b <token> c ${'z'.repeat(127)}`);
+  assert.equal(reasonWindow(`see <token> then ${obtained} end`, 200), 'see <token> then <token> end');
+  assert.equal(reasonWindow(`${'z'.repeat(250)} ${obtained}`, 200), 'z'.repeat(200));
+});
+
+test('an HTTP failure gives the message the earlier pcf read from a JSON body, and nothing of any other body', async () => {
+  assert.equal(await whereUsedAnswered(403, { error: { message: 'lower' } }), 'HTTP 403: lower');
+  assert.equal(await whereUsedAnswered(403, { Error: { message: 'capitalised' } }), 'HTTP 403: capitalised');
+  assert.equal(await whereUsedAnswered(403, { message: 'top level' }), 'HTTP 403: top level');
+  assert.equal(await whereUsedAnswered(403, { Message: 'not read' }), 'HTTP 403');
+  assert.equal(await whereUsedAnswered(403, {}), 'HTTP 403');
+  assert.equal(await whereUsedAnswered(403, ''), 'HTTP 403');
+  assert.equal(await whereUsedAnswered(403, { error: { message: 'x'.repeat(250) } }), `HTTP 403: ${'x'.repeat(200)}`);
 });
 
 test('errorText never throws, and an error that is not the SDK\'s hidden-reason transport failure is its message', () => {

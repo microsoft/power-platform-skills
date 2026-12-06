@@ -21,7 +21,7 @@
 // errorText never throws: it runs in the error path of every command, and a diagnostic must never replace the failure it describes. An
 // error whose diagnostic cannot be read or checked is printed as its message alone; one whose message cannot be read at all (an object
 // with no prototype, a `message` getter that throws) as UNREADABLE.
-const { redactOutput } = require('../host/output-redaction.js');
+const { redactOutput, TOKEN_MARKER } = require('../host/output-redaction.js');
 
 const UNREADABLE = 'error (its text could not be read)';
 
@@ -34,13 +34,7 @@ const UNREADABLE = 'error (its text could not be read)';
  * @returns {string}
  */
 function errorText(err, { scrub } = {}) {
-  let message;
-  try {
-    message = err && err.message ? String(err.message) : String(err);
-  } catch {
-    return UNREADABLE;
-  }
-  const diagnostic = hiddenTransportText(err, message);
+  const { message, diagnostic } = textsOf(err);
   if (!diagnostic) return message;
   try {
     // The guard reads the raw text first: a scrubber such as scrubSecrets rewrites URLs and `key=value` pairs, which could break up a
@@ -51,6 +45,99 @@ function errorText(err, { scrub } = {}) {
     // redactOutput refuses a text it cannot check rather than guess (a scrubber that throws is treated the same): the reason is then
     // left out, never printed unchecked.
     return message;
+  }
+}
+
+// `err`'s message (UNREADABLE when it cannot be read) and the SDK's hidden transport reason ('' when it has none).
+function textsOf(err) {
+  let message;
+  try {
+    message = err && err.message ? String(err.message) : String(err);
+  } catch {
+    return { message: UNREADABLE, diagnostic: '' };
+  }
+  return { message, diagnostic: hiddenTransportText(err, message) };
+}
+
+/**
+ * The text errorText prints for `err` BEFORE the output guard has read it: for a caller that cuts the text to a length, which must
+ * know where each obtained token is in the uncut text (reasonWindow). Never printed as it is.
+ * @param {unknown} err
+ * @returns {string}
+ */
+function rawErrorText(err) {
+  const { message, diagnostic } = textsOf(err);
+  return diagnostic || message;
+}
+
+/**
+ * The first `size` characters of `raw`, as the earlier pcf cut a reason (`String(message).slice(0, 200)`), with every token this process
+ * obtained that the cut text reaches replaced by `<token>`: a token the cut falls inside is replaced whole and ends the text, so no
+ * character of it shows — not even the few before the cut, which the guard on the output cannot recognise as a token once they are
+ * cut off from the rest of it (the guard takes out a token's beginning only when 24 characters or more of it are left) — and no
+ * character of `raw` past `size` is ever shown. Null when the guard cannot check `raw` (it refuses a text rather than guess).
+ *
+ * The guard (redactOutput) reads the WHOLE text, so it finds every token in any spelling it knows, and answers the text with each
+ * token's span replaced by TOKEN_MARKER and everything else kept character for character:
+ *   raw      "HTTP 403: pppp eyJhbGciOiJub25lIn0.eyJhdWQiOiJ… tail"   (the token from 15 to 140, say)
+ *   guarded  "HTTP 403: pppp <token> tail"
+ * What it does not answer is where each span ended in `raw`, which is where the 200 characters are counted. The kept pieces between
+ * the markers are `raw`'s own characters, so each is found at its place in `raw`: the first starts at 0; a span ends where the next
+ * kept piece starts — the end of `raw` for the last one, and otherwise the first place before the cut where the next piece follows a
+ * text that is one token on its own; a span with no such end within the cut reaches past it. Whatever the alignment, the text shown is
+ * the start of `guarded`, so it can hold no token the guard found. When the pieces cannot be placed (`raw` itself holds the text
+ * `<token>`, say) the text stops at the first marker, which is never later than where the real cut would be.
+ * @param {string} raw
+ * @param {number} size
+ * @returns {string|null}
+ */
+function reasonWindow(raw, size) {
+  let guarded;
+  try {
+    guarded = redactOutput(raw);
+  } catch {
+    return null;
+  }
+  if (guarded === raw) return raw.slice(0, size);
+  const first = guarded.indexOf(TOKEN_MARKER);
+  const stopAtFirst = first >= size ? raw.slice(0, size) : `${guarded.slice(0, first)}${TOKEN_MARKER}`;
+  const kept = guarded.split(TOKEN_MARKER);
+  let shown = '';
+  let at = 0;
+  for (let i = 0; i < kept.length; i += 1) {
+    const piece = kept[i];
+    if (!raw.startsWith(piece, at)) return stopAtFirst;
+    if (i === kept.length - 1 || at + piece.length >= size) return shown + raw.slice(at, Math.min(at + piece.length, size));
+    const start = at + piece.length;
+    shown += `${piece}${TOKEN_MARKER}`;
+    const end = spanEnd(raw, start, kept, i + 1, size);
+    if (end === -1) return stopAtFirst;
+    if (end >= size) return shown;
+    at = end;
+  }
+  return stopAtFirst;
+}
+
+// Where in `raw` the token span that starts at `start` ends: before kept[next], the kept piece that follows it. The last piece ends
+// `raw`, so it fixes the end exactly (-1 if it does not fit). Otherwise the first end within the cut where kept[next] follows a text
+// the guard reads as one token on its own; with none, the span reaches past the cut (`size`).
+function spanEnd(raw, start, kept, next, size) {
+  const after = kept[next];
+  if (next === kept.length - 1) {
+    const end = raw.length - after.length;
+    return end > start && raw.endsWith(after) ? end : -1;
+  }
+  for (let end = start + 1; end <= Math.min(raw.length, size); end += 1) {
+    if (raw.startsWith(after, end) && isOneToken(raw.slice(start, end))) return end;
+  }
+  return size;
+}
+
+function isOneToken(text) {
+  try {
+    return redactOutput(text) === TOKEN_MARKER;
+  } catch {
+    return false;
   }
 }
 
@@ -102,4 +189,4 @@ function redactUrl(raw) {
   }
 }
 
-module.exports = { errorText, scrubSecrets };
+module.exports = { errorText, rawErrorText, reasonWindow, scrubSecrets };

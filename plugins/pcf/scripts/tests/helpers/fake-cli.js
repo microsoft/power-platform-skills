@@ -25,22 +25,29 @@ if (require.main === module) {
   process.exit(0);
 }
 
-// Variables a run of the suite (or the shell it was started from) may carry that would change what the child does: another fixture's
-// answers (PCF_FAKE_*), telemetry switches and test probes (POWER_PLATFORM_SKILLS_* — TELEMETRY_TEST_EMIT, FAKE_HTTPS, IKEY, CONFIG_DIR),
-// and a preload (NODE_OPTIONS). None is passed on: what the child sees is set here.
-const AMBIENT = /^(PCF_FAKE_|POWER_PLATFORM_SKILLS_|NODE_OPTIONS$|NODE_TEST_CONTEXT$)/i;
-// Where a child would read or write per-user state (pcf's telemetry config, the Azure CLI's profile): all point into the test's folder.
+// Variables a run of the suite (or the shell it was started from) may carry that would change what the child does or where it writes:
+// another fixture's answers (PCF_FAKE_*), telemetry switches and test probes (POWER_PLATFORM_SKILLS_* — TELEMETRY_TEST_EMIT, FAKE_HTTPS,
+// IKEY, CONFIG_DIR), a preload (NODE_OPTIONS), the test runner's mark (NODE_TEST_CONTEXT, set again below to a fixed value) and a
+// coverage run's folder (NODE_V8_COVERAGE: node would write the child's coverage there, outside the test's folder). None is passed
+// on: what the child sees is set here.
+const AMBIENT = /^(PCF_FAKE_|POWER_PLATFORM_SKILLS_|NODE_OPTIONS$|NODE_TEST_CONTEXT$|NODE_V8_COVERAGE$)/i;
+// Where a child would read or write per-user state (pcf's telemetry config and its local mirror, the Azure CLI's profile) or scratch
+// files: all point into the test's folder, so a child writes nothing outside it.
 const HOME_KEYS = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'AZURE_CONFIG_DIR'];
+const TEMP_KEYS = ['TEMP', 'TMP', 'TMPDIR'];
 
 /**
  * An environment for a child pcf command, isolated in `root` (a folder the test made and removes): the stand-ins in `root/cli`, first on
- * PATH (with `.CMD` in PATHEXT); every home and config folder in `root/home`; telemetry transmission off; no ambient fixture variable.
- * `extra` is applied last (the test's own PCF_FAKE_* answers).
+ * PATH (with `.CMD` in PATHEXT); every home and config folder in `root/home` and every temp folder in `root/tmp`; telemetry off (no event,
+ * no local mirror); no ambient fixture variable and no coverage folder.
+ * `extra` is applied last (the test's own PCF_FAKE_* answers). `base` is the environment it starts from: this process's, unless a test
+ * gives the one a run outside node --test, or under coverage, would have.
  * @param {string} root
  * @param {NodeJS.ProcessEnv} [extra]
+ * @param {NodeJS.ProcessEnv} [base]
  * @returns {{ env: NodeJS.ProcessEnv, cli: string, home: string }}
  */
-function fakeCliEnv(root, extra = {}) {
+function fakeCliEnv(root, extra = {}, base = process.env) {
   // Required here, not at the top: the shim runs this file as its program on every call, and does not need them.
   const { shimFor, withCmdInPathext } = require('./az-guard.js');
   const { withPathFirst } = require('../../host/process-runner.js');
@@ -55,16 +62,24 @@ function fakeCliEnv(root, extra = {}) {
     fs.writeFileSync(file, shim.text);
     if (shim.mode !== null) fs.chmodSync(file, shim.mode);
   }
+  const temp = path.join(root, 'tmp');
+  fs.mkdirSync(temp, { recursive: true });
   const env = {};
-  for (const [name, value] of Object.entries(process.env)) {
-    // Windows names are case-insensitive: drop every spelling of a home key, so the one set below is the only one the child sees.
-    if (!AMBIENT.test(name) && !HOME_KEYS.includes(name.toUpperCase())) env[name] = value;
+  for (const [name, value] of Object.entries(base)) {
+    // Windows names are case-insensitive: drop every spelling of a home or temp key, so the one set below is the only one the child sees.
+    const upper = name.toUpperCase();
+    if (!AMBIENT.test(name) && !HOME_KEYS.includes(upper) && !TEMP_KEYS.includes(upper)) env[name] = value;
   }
   for (const name of HOME_KEYS) env[name] = home;
+  for (const name of TEMP_KEYS) env[name] = temp;
   Object.assign(env, {
     POWER_PLATFORM_SKILLS_CONFIG_DIR: home,
     POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1',
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    // lib/telemetry/skill-completed.js emits nothing while NODE_TEST_CONTEXT is set (and TELEMETRY_TEST_EMIT is not, which AMBIENT
+    // drops). The opt-out above stops only the sending: without this a push would still start the dispatcher and write its local
+    // mirror. Set here, not inherited, so the child is quiet whether or not the test itself was started by node --test.
+    NODE_TEST_CONTEXT: 'child',
     ...extra,
   });
   return { env: withCmdInPathext(withPathFirst(env, cli, process.platform), process.platform), cli, home };

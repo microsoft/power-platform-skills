@@ -9,7 +9,10 @@
 //   token in reason   as above, with the token this process obtained quoted in the network error: the output guard withholds it
 //   FormXML 404       verify reads the form and Dataverse answers 404 with a body: only the status is printed, never the body
 //   FormXML no host   the form read cannot reach the host: the SDK's failure is printed as it is
-//   where-used        inventory --where-used: a transport failure is cut to 200 characters; an HTTP 500 keeps its message (after retries)
+//   where-used        inventory --where-used: a transport failure is cut to 200 characters; an HTTP failure keeps the message of a JSON
+//                     body's `error`, `Error` or `message` (after retries for a 500) and nothing of a text body; an encoded obtained
+//                     token at the cut is withheld whole (the earlier pcf showed its first characters: the one case that differs)
+//   isolation         a run writes nothing outside the test's folder, even when started outside node --test or under coverage
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -54,15 +57,17 @@ function makeTempDir(prefix) {
   return dir;
 }
 
-function run(script, args, { token = false, suffix, routes = [] } = {}, cwd) {
+// `base` (optional) is the environment the child's is made from (helpers/fake-cli.js); `roots` (optional) receives the run's folder.
+function run(script, args, { token = false, suffix, routes = [], base, roots } = {}, cwd) {
   const root = makeTempDir('pcf-transport-');
+  if (roots) roots.push(root);
   const log = path.join(root, 'requests.log');
   const { env, cli } = fakeCliEnv(root, {
     PCF_FAKE_NET_LOG: log,
     PCF_FAKE_NET_ROUTES: JSON.stringify(routes),
     ...(token ? { PCF_FAKE_AZ_TOKEN: TOKEN } : {}),
     ...(suffix ? { PCF_FAKE_NET_SUFFIX: suffix } : {}),
-  });
+  }, base);
   for (const name of ['az', 'pac']) {
     const resolved = resolveOnPath(env, name);
     assert.equal(resolved && path.dirname(resolved), cli, `${name} resolves to the test's stand-in, not ${resolved}`);
@@ -145,13 +150,40 @@ test('verify-pcf.js, FormXML read cannot reach the host: the SDK\'s failure as i
 });
 
 for (const [name, route, reason, requests] of [
-  ['cannot reach the host: the reason cut to 200 characters', { fail: true },
+  ['cannot reach the host: the reason cut to 200 characters, as before', { fail: true },
     `Transport failure reaching ${ORG}/api/data/v9.0/RetrieveDependentComponents(ObjectId=@o,ComponentType=@t)?@o=${CONTROL.customcontrolid}&@t=66: Request failed: getad`, 3],
-  ['answered 500: the status and the service\'s message', { status: 500, body: { error: { code: '0x80040216', message: MARK } } }, `HTTP 500: ${MARK}`, 8],
+  ['answered 500: the status and the service\'s message, as before', { status: 500, body: { error: { code: '0x80040216', message: MARK } } }, `HTTP 500: ${MARK}`, 8],
+  ['answered 403 with a text body: the status only, as before', { status: 403, text: `Forbidden ${MARK}` }, 'HTTP 403', 3],
+  ['answered 403 with `Error.message`: the status and that message, as before', { status: 403, body: { Error: { code: '0x80040220', message: MARK } } }, `HTTP 403: ${MARK}`, 3],
+  ['answered 403 with `Message` only: the status only, as before', { status: 403, body: { Message: MARK } }, 'HTTP 403', 3],
+  // The earlier pcf printed "…ppp ZXlKaGJHY": the first 9 characters of the token's base64, which no guard can tell from text.
+  ['answered 403 quoting the obtained token in base64 at the cut: as before up to the token, which is withheld whole', { status: 403, body: { error: { message: `${'p'.repeat(190)} ${Buffer.from(TOKEN).toString('base64')} tail` } } },
+    `HTTP 403: ${'p'.repeat(190)} <token>`, 3],
 ]) {
-  test(`pcf-inventory.js --where-used, the dependency read ${name}, as before`, () => {
+  test(`pcf-inventory.js --where-used, the dependency read ${name}`, () => {
     const ran = run('pcf-inventory.js', ['--env', ORG, '--where-used'], { token: true, routes: [...META, { match: 'RetrieveDependentComponents', ...route }] });
     const control = { name: CONTROL.name, version: '1.0.0', isManaged: false, componentState: 0, whereUsed: { ok: false, reason } };
     assert.deepEqual(ran, { status: 0, stdout: line({ ok: true, controls: [control], whereUsedCaveat: CAVEAT }), stderr: '', requests });
   });
 }
+
+test('a run writes nothing outside its own folder, even when started outside node --test or under coverage', async () => {
+  // The environment a run outside node --test with coverage on would hand down: no NODE_TEST_CONTEXT (telemetry would start its
+  // dispatcher, which writes a local mirror into the home folder), and a NODE_V8_COVERAGE folder outside the test's own.
+  const outside = makeTempDir('pcf-transport-outside-');
+  const base = { ...process.env, NODE_V8_COVERAGE: outside };
+  for (const name of Object.keys(base)) if (/^NODE_TEST_CONTEXT$/i.test(name)) delete base[name];
+  const probe = fakeCliEnv(makeTempDir('pcf-transport-env-'), {}, base).env;
+  assert.equal(probe.NODE_TEST_CONTEXT, 'child');
+  assert.equal(Object.keys(probe).some((name) => /^NODE_V8_COVERAGE$/i.test(name)), false);
+
+  const roots = [];
+  const project = makeProject();
+  const ran = run('pcf-push.js', ['--project', project, '--env', ORG, '--publisher-prefix', 'new'], { token: true, base, roots }, project);
+  assert.equal(ran.status, 1);
+  // A dispatcher, had one started, writes its mirror within a few hundred milliseconds of the push's exit.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const files = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((name) => fs.statSync(path.join(dir, name)).isFile()) : []);
+  assert.deepEqual({ home: files(path.join(roots[0], 'home')), temp: files(path.join(roots[0], 'tmp')), coverage: files(outside) }, { home: [], temp: [], coverage: [] });
+  assert.deepEqual(files(project).sort(), ['StarRating.pcfproj', path.join('StarRating', 'ControlManifest.Input.xml'), 'package.json', 'pcf-receipt.json'].sort());
+});
