@@ -394,7 +394,7 @@ function main({ platform = process.platform, cells = [...CELLS, ...ACCOUNT_CELLS
     { name: `the ${files.length} file(s) that hold the POSIX tests`, ok: result.status === 0 },
     { name: `every one of the ${required} listed test(s) meant for ${platform} ran (${problems.length} did not)`, ok: problems.length === 0 },
     { name: 'nothing left in the temporary folder', ok: result.left.length === 0 },
-    { name: 'nothing made in the plugin folder', ok: result.made.length === 0 },
+    { name: 'nothing made in the suite or plugin folder', ok: result.made.length === 0 },
     { name: 'no call to the stand-in az (by name, through a shell or the process runner)', ok: result.azCalls.length === 0 },
   ]);
   write(`\n=== POSIX cells, ${platform} (${Math.round((Date.now() - started) / 1000)} s) ===\n${lines.join('\n')}\n`);

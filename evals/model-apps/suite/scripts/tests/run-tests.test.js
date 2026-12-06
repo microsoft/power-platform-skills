@@ -224,11 +224,46 @@ test('run-tests.js refuses a part past the total with the usage line and exit co
   assert.deepStrictEqual([result.status, result.stdout, result.stderr], [2, '', 'Usage: node scripts/run-tests.js [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]\n']);
 });
 
-// The runner's other offline outcome (it was a CLI golden while the runner was one of the plugin's entry scripts).
-test('run-tests.js refuses a bare --with-sdk with its usage line and exit code 2, and runs no test', () => {
-  const result = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'run-tests.js'), '--with-sdk'], { encoding: 'utf8', timeout: 60000 });
+// Every file under `dir` with a hash of its bytes, by its path relative to `dir` ('/'), and each folder as '<rel>/'.
+function inventory(dir) {
+  const out = {};
+  const walk = (abs, rel) => {
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      const child = path.join(abs, entry.name);
+      if (entry.isDirectory()) { out[`${childRel}/`] = 'dir'; walk(child, childRel); } else {
+        out[childRel] = require('node:crypto').createHash('sha256').update(fs.readFileSync(child)).digest('hex');
+      }
+    }
+  };
+  walk(dir, '');
+  return out;
+}
+
+// The runner's other offline outcome (it was a CLI golden while the runner was one of the plugin's entry scripts, and the golden
+// also held that the refusal leaves the files as they were). Run in a folder of its own, with the OS temp folder and the plugin's
+// config folder pointed into it, so everything it could write is inventoried, and git says the suite and the plugin are unchanged.
+test('run-tests.js refuses a bare --with-sdk with its usage line and exit code 2, runs no test, and creates, changes or removes no file', () => {
+  const box = makeTempDir('runtests-refusal-');
+  for (const name of ['cwd', 'tmp', 'config']) fs.mkdirSync(path.join(box, name));
+  fs.writeFileSync(path.join(box, 'cwd', 'kept.txt'), 'a file the refusal must leave as it is\n');
+  const { TESTS_ROOT } = require('./helpers/plugin-root.js');
+  const before = { box: inventory(box), plugin: pluginStatus(PLUGIN_ROOT), suite: pluginStatus(TESTS_ROOT) };
+  const env = { ...process.env, TMPDIR: path.join(box, 'tmp'), TEMP: path.join(box, 'tmp'), TMP: path.join(box, 'tmp'), POWER_PLATFORM_SKILLS_CONFIG_DIR: path.join(box, 'config') };
+  const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'run-tests.js'), '--with-sdk'], { cwd: path.join(box, 'cwd'), env, encoding: 'utf8', timeout: 60000 });
   assert.ifError(result.error);
   assert.deepStrictEqual([result.status, result.stdout, result.stderr], [2, '', 'Usage: node scripts/run-tests.js [--with-sdk <sdk-repo-path>]\n']);
+  assert.deepStrictEqual({ box: inventory(box), plugin: pluginStatus(PLUGIN_ROOT), suite: pluginStatus(TESTS_ROOT) }, before);
+  assert.ok(Object.keys(before.box).includes('cwd/kept.txt'), 'the inventory reads the folder the runner ran in');
+});
+
+// The runner's exported names, pinned here now that it is the suite's and not one of the plugin's entry scripts (whose export
+// shapes the plugin's own record pins): a name dropped or renamed fails here, not in whichever test or helper loads it.
+test('run-tests.js exports exactly the names its tests and helpers load', () => {
+  assert.deepStrictEqual(Object.keys(require('../run-tests.js')).sort(), [
+    'main', 'pluginStatus', 'pluginTestFiles', 'reportStrayFolders', 'runPluginSuite', 'sdkTestSpec', 'statusAdded', 'suiteTestFiles', 'summarize',
+    'withTempDir',
+  ]);
 });
 
 test('sdkTestSpec resolves the package dir and reports presence', () => {
@@ -347,7 +382,7 @@ test('the git status check counts only what a run added under the plugin folder,
   let asked;
   const lines = pluginStatus('/p', (name, args, options) => { asked = { name, args, cwd: options.cwd }; return { status: 0, stdout: ' M scripts/a.js\n?? b.js\n' }; });
   assert.deepStrictEqual(lines, [' M scripts/a.js', '?? b.js']);
-  assert.deepStrictEqual(asked, { name: 'git', args: ['status', '--porcelain', '--untracked-files=all', '--', '.'], cwd: '/p' });
+  assert.deepStrictEqual(asked, { name: 'git', args: ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all', '--', '.'], cwd: '/p' });
   // On this checkout the plugin folder is a git folder, so the check runs rather than being skipped.
   assert.ok(Array.isArray(pluginStatus(PLUGIN_ROOT)), 'git reports on the plugin folder');
 });
@@ -467,7 +502,7 @@ test('the regression gate runs the plugin suite through runPluginSuite and fails
   assert.match(source, /const statusBefore = pluginStatus\(pluginRoot\);\r?\n.*\r?\n {2}const changed = statusAdded\(statusBefore, pluginStatus\(pluginRoot\)\);/);
   assert.match(source, /results\.push\(changed \? \{ name: statusCheck, ok: changed\.length === 0 \} :/);
   assert.match(source, /results\.push\(\{ name: 'nothing left in the temporary folder', ok: plugin\.left\.length === 0 \}\);/);
-  assert.match(source, /results\.push\(\{ name: 'nothing made in the plugin folder', ok: plugin\.made\.length === 0 \}\);/);
+  assert.match(source, /results\.push\(\{ name: 'nothing made in the suite or plugin folder', ok: plugin\.made\.length === 0 \}\);/);
   assert.match(source, /results\.push\(\{ name: 'no call to the stand-in az \(by name, through a shell or the process runner\)', ok: plugin\.azCalls\.length === 0 \}\);/);
 });
 

@@ -68,8 +68,9 @@ function suiteTestFiles(testsRoot) {
 // What git reports under the plugin folder, tracked and untracked, one line each (`git status --porcelain`, e.g. ` M scripts/lib/x.js`,
 // `?? engine/new.js`), or null where git cannot say (no git on PATH, or not a checkout: an archive). The tests live outside the plugin, so a run
 // that changes what git reports there was a test writing into the product tree; lines already there before the run are the developer's own edits.
+// `--no-optional-locks`: a status refreshes the index and takes .git/index.lock to write it back, and two runs side by side (or a developer's own git) would contend for it; reading is all this needs.
 function pluginStatus(pluginRoot, run = spawnResultSync) {
-  const result = run('git', ['status', '--porcelain', '--untracked-files=all', '--', '.'], { cwd: pluginRoot, encoding: 'utf8' });
+  const result = run('git', ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all', '--', '.'], { cwd: pluginRoot, encoding: 'utf8' });
   if (result.error || result.status !== 0) return null;
   return result.stdout.split('\n').filter(Boolean);
 }
@@ -225,7 +226,7 @@ function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGI
   }
   results.push({ name: 'nothing left in the temporary folder', ok: plugin.left.length === 0 });
   process.stdout.write(reportStrayFolders(plugin) + reportAzCalls(plugin.azCalls));
-  results.push({ name: 'nothing made in the plugin folder', ok: plugin.made.length === 0 });
+  results.push({ name: 'nothing made in the suite or plugin folder', ok: plugin.made.length === 0 });
   if (changed && changed.length) {
     process.stdout.write(`\n${changed.length} change(s) in the plugin folder (git status) that were not there before the suite ran:\n${changed.slice(0, 50).map((line) => `  ${line}\n`).join('')}A test must write into a temporary folder (scripts/tests/helpers/temp-dirs.js), never into plugins/model-apps.\n`);
   }
