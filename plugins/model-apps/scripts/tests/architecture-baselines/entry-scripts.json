@@ -44,7 +44,7 @@
       "scripts/provision-solution.js": 139,
       "scripts/regenerate-verified-icons.js": 64,
       "scripts/resolve-interaction-mode.js": 29,
-      "scripts/run-tests.js": 222,
+      "scripts/run-tests.js": 269,
       "scripts/smoke-eval.js": 273,
       "scripts/solution-settings.js": 346,
       "scripts/solutions.js": 78,
