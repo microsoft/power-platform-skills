@@ -25,7 +25,7 @@ function filesUnder(root, out = new Map()) {
 }
 
 // The push, in a real process, against a service that refuses the confirming read with a diagnostic that says the token as `how` spells it. Returns what reached stdout and stderr, how the process ended, and every file it
-// left in the project folder and the SDK's workspace.
+// left in the project folder (which would hold any SDK workspace a push wrote).
 function pushWith(how) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-push-token-'));
   try {
@@ -139,7 +139,8 @@ test('the SDK reads of this plugin open no workspace, so nothing a read returns 
       },
       post: async () => answer({}), patch: async () => answer({}), put: async () => answer({}), delete: async () => answer({}),
     };
-    // The folder the callers still name (pcf-push.js: <project>/.maker-workspace/pcf-push) is never created: the reads keep no state.
+    // A folder passed as the factory's second argument (the callers named one before pcf stopped opening an SDK workspace) is never
+    // created: the reads keep no state.
     const workspace = path.join(dir, 'workspace');
     const sdk = await makePcfSdk('https://contoso.crm.dynamics.com', workspace, http);
     assert.equal((await findCustomControl(sdk, 'new_Contoso.Controls.StarRating')).name, `Contoso ${TOKEN}`, 'the data a read returns is the caller\'s, as it came');

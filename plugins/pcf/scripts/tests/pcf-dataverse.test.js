@@ -27,7 +27,8 @@ function fakeSdk({ rows = {}, gets = {} } = {}) {
       return typeof value === 'function' ? value(options) : (value || []);
     },
     // The SDK's governed read (Discovery readResource): a 2xx answers { kind, status, body, paging }, and any other status
-    // throws the SDK's ConnectionError, worded as the real one is (pcf-dataverse-real-bundle.test.js reads it from the bundle).
+    // throws the SDK's ConnectionError, worded as the real one is (pcf-dataverse-real-bundle.test.js reads it from the bundle),
+    // and carrying the answered body as its non-enumerable `cause`, which is where the where-used reason is read from.
     readResource: async (request) => {
       calls.push({ get: request.path, ...(request.plane ? { plane: request.plane } : {}) });
       const value = gets[request.path];
@@ -35,7 +36,9 @@ function fakeSdk({ rows = {}, gets = {} } = {}) {
       if (res && res.status >= 200 && res.status < 300) return { kind: 'json', status: res.status, body: res.body, paging: { complete: true, pagesRead: 1 } };
       const status = res ? res.status : 404;
       const said = res && res.body && res.body.error && res.body.error.message;
-      throw Object.assign(new Error(`HTTP ${status} from https://contoso.crm.dynamics.com/api/data/v9.0${request.path}: ${said || 'request failed'}`), { code: 'CONNECTION_ERROR', statusCode: status });
+      const err = Object.assign(new Error(`HTTP ${status} from https://contoso.crm.dynamics.com/api/data/v9.0${request.path}: ${said || 'request failed'}`), { code: 'CONNECTION_ERROR', statusCode: status });
+      Object.defineProperty(err, 'cause', { value: res ? res.body : undefined, enumerable: false });
+      throw err;
     },
   };
 }

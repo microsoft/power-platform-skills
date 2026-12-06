@@ -2,6 +2,7 @@
 
 const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { odataLit } = require('./odata.js');
+const { rawErrorText, reasonWindow } = require('./pcf-error-text.js');
 
 const CUSTOM_CONTROL_SELECT = ['customcontrolid', 'name', 'version', 'componentstate', 'ismanaged'];
 const FORM_SELECT = ['formid', 'name', 'type'];
@@ -15,7 +16,8 @@ const WHERE_USED_CAVEAT = "registered solution dependencies only — not proof o
 
 // PCF only reads: a handful of row queries and two governed reads (a form's FormXML and a control's registered dependents). It
 // edits no artifact, so it uses the SDK's native families on one connection — Records for the queries, Discovery for the reads —
-// and no authoring session: no workspace is opened or written, so `workspaceDir` is kept only for the callers' signature.
+// and no authoring session: no workspace is opened or written. `workspaceDir` is unused and kept only so that a caller passing
+// the HTTP client third (the tests) keeps working; `--workspace` on pcf-inventory.js and verify-pcf.js is accepted and ignored.
 // One connection per call of this factory: the SDK keeps no lookup between family calls (a query reads the table's
 // EntitySetName each time), and a connection needs no disposal: only an authoring session is disposed of, and PCF opens none.
 async function makePcfSdk(env, workspaceDir, httpClient = createAzHttpClient(env)) {
@@ -110,7 +112,12 @@ async function readFormXml(sdk, formId, opts = {}) {
   try {
     res = await sdk.readResource({ path, response: 'json', plane: layer === 'draft' ? 'unpublished' : 'published' });
   } catch (err) {
-    throw new Error(`FormXML for ${formId} (${layer}) could not be read (${errorReason(err)})`, { cause: err });
+    // An answer that is not a success names its status and nothing the service wrote: the earlier raw read printed
+    // "FormXML for <id> (draft) could not be read (HTTP 404)" and withheld the body, which can quote the form or the request.
+    // Any other failure (the SDK's transport failure, say) is thrown as it is, as the earlier raw read let it through.
+    const status = httpStatusOf(err);
+    if (status) throw new Error(`FormXML for ${formId} (${layer}) could not be read (HTTP ${status})`, { cause: err });
+    throw err;
   }
   // readResource answers both form reads as:
   // { kind: 'json', status: 200, body: { formxml: '<form>...</form>' }, paging: { complete: true, pagesRead: 1 } }.
@@ -195,17 +202,62 @@ function isGuid(value) {
   return GUID_RE.test(String(value || ''));
 }
 
-// A failed SDK read throws a ConnectionError whose message names the status, the URL and the server's message:
-//   "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveDependentComponents(...)?@o=<id>&@t=66: boom"
-//   "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)?$select=formxml: request failed"
-// ("request failed" when the answer carried no Dataverse error message). The reason keeps the status and the server's
-// message, as the raw read's did ("HTTP 500: boom", "HTTP 404"); the URL is left out because it repeats the
-// environment's host into the command's output. Any other error keeps its message.
+const HTTP_FAILURE = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/;
+// The earlier pcf cut a where-used reason to its first 200 characters; the cut is kept, so a reason reads as it did.
+const REASON_CUT = 200;
+
+// The where-used reason, as the earlier pcf printed it.
+//
+// A failed SDK read throws a ConnectionError whose message names the status, the URL and the SDK's own pick of the server's message,
+// and whose non-enumerable `cause` is the answer's body as the service sent it (parsed JSON, or the text of a text answer):
+//   message  "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveDependentComponents(...)?@o=<id>&@t=66: Access is denied."
+//   cause    { error: { code: '0x80040220', message: 'Access is denied.' } }
+// The earlier pcf read the raw answer itself and printed `HTTP <status>: <message>` with the message taken from the body's
+// `error.message`, `Error.message` or `message` — in that order, and nothing else — or `HTTP <status>` alone. So the body is read
+// here the same way, and the SDK's pick is not used: it also prints the body of a text answer (an HTML or plain-text error page from a
+// gateway, which the earlier pcf withheld) and reads `Message`, and it does not read `Error.message`. The URL is left out, as before.
+// Any other error (the SDK's failure to reach Dataverse at all, say) is the text errorText prints for it (pcf-error-text.js), the
+// reason included — "Run 'az login' first.", a network error.
+//
+// Either text is cut to its first 200 characters as before, with every token this process obtained that the cut text reaches taken
+// out first (reasonWindow): cutting first could leave the first characters of a token, which no guard can tell from ordinary text.
 function errorReason(err) {
-  const message = err && err.message ? String(err.message) : '';
-  const http = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/.exec(message);
-  if (http) return http[2] === 'request failed' ? `HTTP ${http[1]}` : `HTTP ${http[1]}: ${http[2].slice(0, 200)}`;
-  return message ? message.slice(0, 200) : 'read failed';
+  let message;
+  try {
+    message = err && err.message ? String(err.message) : '';
+  } catch {
+    message = '';
+  }
+  if (!message) return 'read failed';
+  const http = HTTP_FAILURE.exec(message);
+  if (http) {
+    const said = serviceMessage(err);
+    const shown = said ? reasonWindow(said, REASON_CUT) : null;
+    return shown ? `HTTP ${http[1]}: ${shown}` : `HTTP ${http[1]}`;
+  }
+  return reasonWindow(rawErrorText(err), REASON_CUT) || reasonWindow(message, REASON_CUT) || 'read failed';
+}
+
+// The message of an HTTP failure's body, chosen as the earlier pcf chose it (above); '' when there is none. The body is the error's
+// `cause`, read from its descriptor so that no getter is run, and a body whose fields cannot be read counts as none.
+function serviceMessage(err) {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(err, 'cause');
+    const body = descriptor && descriptor.value;
+    if (!body || typeof body !== 'object') return '';
+    const said = (body.error && body.error.message) || (body.Error && body.Error.message) || body.message;
+    return said ? String(said) : '';
+  } catch {
+    return '';
+  }
+}
+function httpStatusOf(err) {
+  try {
+    const http = HTTP_FAILURE.exec(err && err.message ? String(err.message) : '');
+    return http ? http[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 module.exports = {

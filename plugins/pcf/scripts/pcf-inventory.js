@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 
-const path = require('node:path');
 const { parseArgs, validateFlags } = require('./host/dataverse-auth.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
@@ -12,10 +11,14 @@ const {
   listCustomControls,
   dependentsOf,
 } = require('./lib/pcf-dataverse.js');
+const { errorText } = require('./lib/pcf-error-text.js');
 
 const USAGE = `Usage:
-  node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used] [--workspace <dir>]`;
+  node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used] [--workspace <dir>]
 
+--workspace is accepted and ignored: pcf writes no SDK metadata cache and creates no .maker-workspace folder.`;
+
+// `workspace` stays accepted so that an existing call keeps working, and does nothing: pcf opens no SDK workspace (lib/pcf-dataverse.js).
 const KNOWN = ['env', 'control', 'include-managed', 'where-used', 'workspace'];
 const NEED_VALUE = ['env', 'control', 'workspace'];
 
@@ -32,7 +35,7 @@ async function main(argv = process.argv.slice(2)) {
     needValue: NEED_VALUE,
     hints: {
       control: 'registered name, usually <publisherPrefix>_<namespace>.<constructor>',
-      workspace: 'directory for Dataverse SDK metadata cache',
+      workspace: 'accepted and ignored (pcf writes no SDK metadata cache)',
     },
   });
   if (flagError) usageError(flagError);
@@ -41,7 +44,6 @@ async function main(argv = process.argv.slice(2)) {
   if (!flags.env) usageError('--env is required');
 
   const env = String(flags.env);
-  const workspace = flags.workspace ? String(flags.workspace) : path.resolve('.maker-workspace', 'pcf-inventory');
   const booleanError = booleanFlagError(flags, ['include-managed', 'where-used']);
   if (booleanError) usageError(booleanError);
   const includeManaged = Boolean(flags['include-managed']);
@@ -50,7 +52,7 @@ async function main(argv = process.argv.slice(2)) {
   if (withWhereUsed) output.whereUsedCaveat = WHERE_USED_CAVEAT;
 
   try {
-    const sdk = await makePcfSdk(env, workspace);
+    const sdk = await makePcfSdk(env);
     const controls = flags.control
       ? await readOneControl(sdk, String(flags.control))
       : await readControlList(sdk, includeManaged);
@@ -136,8 +138,9 @@ function writeResult(ok, payload) {
   }
   process.exit(1);
 }
+// The error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (lib/pcf-error-text.js).
 function errorMessage(err) {
-  return err && err.message ? String(err.message) : String(err);
+  return errorText(err);
 }
 
 if (require.main === module) {
