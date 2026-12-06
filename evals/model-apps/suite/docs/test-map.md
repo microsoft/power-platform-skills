@@ -4,7 +4,7 @@
      run `node scripts/tests/helpers/test-stamps.js --write` from evals/model-apps/suite and commit the result. -->
 
 Every stamped test file of the model-apps plugin, by area, then layer, then kind. The labels are explained in
-[AGENTS.md, "Test stamps"](../../AGENTS.md). Tests of kind `transition` are listed apart, at the end: they compare the
+[AGENTS.md, "Test stamps"](../../../../plugins/model-apps/AGENTS.md). Tests of kind `transition` are listed apart, at the end: they compare the
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 

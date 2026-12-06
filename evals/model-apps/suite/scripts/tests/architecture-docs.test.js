@@ -113,8 +113,8 @@ test('a generated file is written in its own line endings, and not at all when n
   }
 });
 
-test('every relative link in docs/architecture/ resolves', () => {
-  const dir = path.join(PLUGIN_ROOT, 'docs', 'architecture');
+// The relative links of every Markdown file under `dir` that resolve to nothing, as '<file relative to base> -> <link>'.
+function brokenLinks(dir, base) {
   const broken = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -123,12 +123,33 @@ test('every relative link in docs/architecture/ resolves', () => {
       if (!e.name.endsWith('.md')) continue;
       for (const m of fs.readFileSync(abs, 'utf8').matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
         if (/^[a-z]+:/i.test(m[1])) continue;
-        if (!fs.existsSync(path.resolve(path.dirname(abs), m[1]))) broken.push(`${path.relative(PLUGIN_ROOT, abs)} -> ${m[1]}`);
+        if (!fs.existsSync(path.resolve(path.dirname(abs), m[1]))) broken.push(`${path.relative(base, abs).split(path.sep).join('/')} -> ${m[1]}`);
       }
     }
   };
   walk(dir);
-  assert.deepEqual(broken, []);
+  return broken;
+}
+
+// The plugin's architecture docs, and the suite's docs/ (the generated test map, which moved there with the tests and links back
+// into the plugin): each folder must hold Markdown, so a scan that lost a folder does not pass on nothing.
+test('every relative link in the plugin\'s docs/architecture/ and the suite\'s docs/ resolves', () => {
+  for (const dir of [path.join(PLUGIN_ROOT, 'docs', 'architecture'), path.join(TESTS_ROOT, 'docs')]) {
+    assert.ok(fs.readdirSync(dir).some((name) => name.endsWith('.md')), `${dir} holds Markdown`);
+    assert.deepEqual(brokenLinks(dir, REPO_ROOT), [], `a relative link in ${dir} resolves to nothing`);
+  }
+});
+
+test('the link check reports a link that resolves to nothing, and passes one that resolves', () => {
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'doc-links-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'docs'));
+    fs.writeFileSync(path.join(tmp, 'AGENTS.md'), '# A\n');
+    fs.writeFileSync(path.join(tmp, 'docs', 'map.md'), '[up](../AGENTS.md#x), [gone](../no-such.md), [web](https://example.com/x.md)\n');
+    assert.deepEqual(brokenLinks(path.join(tmp, 'docs'), tmp), ['docs/map.md -> ../no-such.md']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 // --- Every path into this plugin's scripts/ and engine/ that another file names resolves ---
@@ -149,14 +170,18 @@ const { execFileSync } = require('node:child_process');
 const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
 // The test trees only: the suite's runner and its test map (evals/model-apps/suite/scripts/run-tests.js, docs/test-map.md) are read.
 const UNREAD = [/^evals\/model-apps\/suite\/(scripts|engine)\/tests\//, /^scripts\/tests\//, /(^|\/)node_modules\//];
-// The plugin's tests moved to evals/model-apps/suite (a maker's install carries none of them). A comment in the plugin's own
-// JavaScript or JSON that names one by its old path is evidence text left as it was, so the shipped code did not change with the
-// move: for those files only, a test path is looked for in the suite. A document a maker or an agent reads (a skill, a reference,
-// an agent, a command, AGENTS.md) is an instruction, not evidence: it must name the suite path itself, so it gets no exemption.
+// The plugin's tests moved to evals/model-apps/suite (a maker's install carries none of them). A COMMENT in the plugin's own
+// JavaScript that names one by its old path is evidence text left as it was, so the shipped code did not change with the move: for
+// such a comment only, a test path is looked for in the suite. Code is not evidence: a string, template or regular expression of
+// the plugin's JavaScript that spells a moved path (`fs.readFileSync('plugins/model-apps/scripts/tests/…')`) names a file an
+// install does not have, so it fails, and a comment that spells the same path as a literal of its file shares that literal's fate.
+// No JSON field is designated as evidence (no product JSON names a moved path), so a JSON value that names one fails too. A
+// document a maker or an agent reads (a skill, a reference, an agent, a command, AGENTS.md) is an instruction, not evidence: it
+// must name the suite path itself, so it gets no exemption.
 const { TESTS_ROOT } = require('./helpers/plugin-root.js');
 const MOVED = /^(scripts|engine)\/tests\/|^scripts\/run-tests\.js$/;
-const EVIDENCE = /^plugins\/model-apps\/.*\.((c|m)?js|json)$/;
-const writtenTarget = (rel, target) => path.join(EVIDENCE.test(rel) && MOVED.test(target) ? TESTS_ROOT : PLUGIN_ROOT, target);
+const PRODUCT_CODE = /^plugins\/model-apps\/.*\.(c|m)?js$/;
+const LITERAL_TOKENS = new Set(['string', 'template', 'template-head', 'regex']);
 const TEXT = /\.(c|m)?js$|\.(json|md|ya?ml|txt|ps1|sh)$/i;
 const FILE = String.raw`((?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:c|m)?js|(?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:json|md|txt|ps1|sh))(?![\w*\\/-]|\.\w)`;
 const WRITTEN = new RegExp(String.raw`plugins[\\/]+model-apps[\\/]+(scripts|engine)[\\/]+` + FILE, 'g');
@@ -270,10 +295,14 @@ const underSuite = (abs) => {
 function danglingPluginPaths(rel, text) {
   const out = [];
   const lineOf = (index) => text.slice(0, index).split('\n').length;
+  // The literals of a product JavaScript file, read once and only when a moved path is spelled in it.
+  let literals = null;
+  const inLiteral = (spelled) => (literals ??= tokenize(text).filter((t) => LITERAL_TOKENS.has(t.type)).map((t) => t.value)).some((v) => v.includes(spelled));
+  const writtenTarget = (target, spelled) => path.join(PRODUCT_CODE.test(rel) && MOVED.test(target) && !inLiteral(spelled) ? TESTS_ROOT : PLUGIN_ROOT, target);
   for (const m of text.matchAll(WRITTEN)) {
     const target = `${m[1]}/${m[2].replace(/[\\/]+/g, '/')}`;
     if ((AT_ANOTHER_COMMIT[rel] || []).includes(target)) continue;
-    if (!fs.existsSync(writtenTarget(rel, target))) out.push(`${rel}:${lineOf(m.index)} names plugins/model-apps/${target}`);
+    if (!fs.existsSync(writtenTarget(target, m[0]))) out.push(`${rel}:${lineOf(m.index)} names plugins/model-apps/${target}`);
   }
   if (rel.startsWith('plugins/model-apps/')) {
     for (const m of text.matchAll(ROOTED)) {
@@ -321,14 +350,21 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
     ['plugins/model-apps/skills/s/SKILL.md:1 names ${PLUGIN_ROOT}/scripts/no-such.js']);
 });
 
-test('a moved test path is exempt only in the plugin\'s code and JSON, and a path joined into the suite is checked', () => {
+test('a moved test path is exempt only in a comment of the plugin\'s code, and a path joined into the suite is checked', () => {
   // Assembled, so a search-and-replace of moved paths never "fixes" the fixture.
   const OLD = ['plugins/model-apps/scripts', 'tests', 'run-tests.test.js'].join('/');
   const GONE = ['plugins/model-apps/scripts', 'tests', 'no-such.test.js'].join('/');
-  assert.deepEqual(danglingPluginPaths('plugins/model-apps/scripts/lib/x.js', `// pinned by ${OLD}`), []);
-  assert.deepEqual(danglingPluginPaths('plugins/model-apps/docs/x.json', `"see ${OLD}"`), []);
-  assert.deepEqual(danglingPluginPaths('plugins/model-apps/scripts/lib/x.js', `// pinned by ${GONE}`),
-    [`plugins/model-apps/scripts/lib/x.js:1 names ${GONE}`]);
+  const code = 'plugins/model-apps/scripts/lib/x.js';
+  assert.deepEqual(danglingPluginPaths(code, `// pinned by ${OLD}`), []);
+  assert.deepEqual(danglingPluginPaths(code, `/*\n * pinned by ${OLD}\n */\nmodule.exports = 1;`), []);
+  assert.deepEqual(danglingPluginPaths(code, `// pinned by ${GONE}`), [`${code}:1 names ${GONE}`]);
+  // Code that spells a moved path reads a file no install has: a string (with either slash), a template, and a comment that repeats
+  // the literal of its own file.
+  for (const src of [`const t = fs.readFileSync('${OLD}', 'utf8');`, `const t = fs.readFileSync(\`${OLD}\`);`,
+    `const t = fs.readFileSync("${OLD.replace(/\//g, '\\\\')}");`, `// ${OLD}\nconst t = require('${OLD}');`]) {
+    assert.ok(danglingPluginPaths(code, src).length > 0, src);
+  }
+  assert.deepEqual(danglingPluginPaths('plugins/model-apps/docs/x.json', `{ "see": "${OLD}" }`), [`plugins/model-apps/docs/x.json:1 names ${OLD}`]);
   for (const rel of ['plugins/model-apps/references/x.md', 'plugins/model-apps/skills/s/SKILL.md', 'plugins/model-apps/AGENTS.md', 'docs/x.md']) {
     assert.deepEqual(danglingPluginPaths(rel, `Run ${OLD}.`), [`${rel}:1 names ${OLD}`], rel);
   }

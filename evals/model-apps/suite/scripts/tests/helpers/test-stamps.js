@@ -13,7 +13,7 @@
 // file carries one, so every file belongs to exactly one area and the areas together select the whole suite: an unstamped
 // file runs in the full run but in no --area run, which is how the older files once went unselected.
 
-const { TESTS_ROOT } = require('./plugin-root.js');
+const { TESTS_ROOT, PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pluginTestFiles } = require('../../run-tests.js');
@@ -21,6 +21,9 @@ const { LABELS, TEMPLATE, readStamp } = require('./test-stamp.js');
 const { writeGenerated } = require('./write-generated.js');
 
 const DOC = path.join(TESTS_ROOT, 'docs', 'test-map.md');
+// The map lives in the suite and the label meanings in the plugin's AGENTS.md, so its link climbs out of the suite into the plugin:
+// ../../../../plugins/model-apps/AGENTS.md from evals/model-apps/suite/docs/.
+const AGENTS_LINK = path.relative(path.dirname(DOC), path.join(PLUGIN_ROOT, 'AGENTS.md')).split(path.sep).join('/');
 
 // Every test file the suite runs (scripts/run-tests.js's own discovery), as suite-relative paths with forward slashes.
 function testFiles(root = TESTS_ROOT) {
@@ -62,7 +65,7 @@ function renderMap(root = TESTS_ROOT) {
   p('     run `node scripts/tests/helpers/test-stamps.js --write` from evals/model-apps/suite and commit the result. -->');
   p();
   p('Every stamped test file of the model-apps plugin, by area, then layer, then kind. The labels are explained in');
-  p('[AGENTS.md, "Test stamps"](../../AGENTS.md). Tests of kind `transition` are listed apart, at the end: they compare the');
+  p(`[AGENTS.md, "Test stamps"](${AGENTS_LINK}). Tests of kind \`transition\` are listed apart, at the end: they compare the`);
   p('engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is');
   p('ported.');
   p();
