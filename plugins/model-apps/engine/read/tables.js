@@ -11,6 +11,7 @@ const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = req
 const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata } = require('../features/tables/schema-metadata.js');
 const { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TABLE_IMAGE_COLUMNS, TYPES_NEEDING_COMPANION_DATA, attributeLogicalName, choiceTypeFromTypeName, localizedSpecLabel, mediaColumnFields, mediaCompanionNames, mediaTypeFromTypeName, missingMediaDetail, readMediaColumns, readOptionSets } = require('./table-columns.js');
 const { columnDisplayName, labelFromDataverse, metadataEntityPath, validatedDownloadConcurrency } = require('./download-basics.js');
+const { laterPages, pagedReader } = require('../managed/later-pages.js');
 
 function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOmissions = [], languageCode, languageLost, labelClashes } = {}) {
   const primary = meta && (meta.primaryNameAttribute || meta.primaryNameLogicalName);
@@ -341,10 +342,13 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const res = await requestClientOf(sdk).get(`${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`);
+        const client = pagedReader(requestClientOf(sdk));
+        const path = `${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`;
+        const res = await client.get(path);
         if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
         if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-        return { kind: 'attributeLabels', rows: res.body.value };
+        // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped.
+        return { kind: 'attributeLabels', rows: res.body.value.concat(await laterPages(client, path, res.body, 'the column rows')) };
       } catch (err) {
         return { kind: 'attributeLabels', failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
       }

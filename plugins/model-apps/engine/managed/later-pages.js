@@ -67,4 +67,10 @@ async function laterPages(reader, path, firstBody, label, { code = 'APP_COMPONEN
   return collectionRows(guarded, next, label, { code });
 }
 
-module.exports = { laterPages };
+// The reader a paged read reads every page with: a read-only session's declared chain when the client offers one (its pages are one
+// logical call, and a next link is followed only as its own page issued it), otherwise the client itself.
+function pagedReader(client) {
+  return typeof client.chain === 'function' ? client.chain() : client;
+}
+
+module.exports = { laterPages, pagedReader };

@@ -68,6 +68,30 @@ test('a typed-column projection the service answers a page at a time is read to 
   assert.deepEqual(outside.calls.map(([m]) => m), ['get', 'get'], 'nothing is sent for a link outside the root');
 });
 
+test('the choice and the file and image column reads are read to their end when the service pages them', async () => {
+  const { readOptionSets, readMediaColumns } = require('../../engine/read/table-columns.js');
+  const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  // Every projection answered as two pages: its first row, then a link to the rest.
+  const rowsOf = (url) => (/Picklist/.test(url) ? [`${/MultiSelect/.test(url) ? 'm' : 'c'}1`, `${/MultiSelect/.test(url) ? 'm' : 'c'}2`]
+    : /FileAttribute/.test(url) ? ['f1', 'f2'] : ['i1', 'i2'])
+    .map((n) => ({ LogicalName: `contoso_${n}`, MaxSizeInKB: 10, IsPrimaryImage: false, OptionSet: { Name: `contoso_${n}`, IsGlobal: false, Options: [] } }));
+  const sent = [];
+  const sdk = { dataverse: {
+    apiUrl: (p) => `${ORIGIN}${p}`,
+    get: async (url) => { sent.push('get'); return { status: 200, body: { value: rowsOf(url).slice(0, 1), '@odata.nextLink': `${ORIGIN}${url}&$skiptoken=2` } }; },
+    getAbsolute: async (url) => { sent.push('getAbsolute'); return { status: 200, body: { value: rowsOf(url).slice(1) } }; },
+  } };
+  const choices = await readOptionSets(sdk, 'contoso_item');
+  assert.equal(choices.failed, null);
+  assert.deepEqual([...choices.byLogical.keys()].sort(), ['contoso_c1', 'contoso_c2', 'contoso_m1', 'contoso_m2']);
+  assert.deepEqual([...choices.byLogical.entries()].filter(([, v]) => v.type === 'MultiChoice').map(([k]) => k).sort(), ['contoso_m1', 'contoso_m2']);
+  const typed = (n, t) => ({ logicalName: `contoso_${n}`, AttributeTypeName: { Value: t } });
+  const media = await readMediaColumns(sdk, 'contoso_item', [typed('f1', 'FileType'), typed('f2', 'FileType'), typed('i1', 'ImageType'), typed('i2', 'ImageType')], 2);
+  assert.deepEqual(media.failed, {});
+  assert.deepEqual({ File: [...media.rows.File.keys()].sort(), Image: [...media.rows.Image.keys()].sort() }, { File: ['contoso_f1', 'contoso_f2'], Image: ['contoso_i1', 'contoso_i2'] });
+  assert.equal(sent.length, 8, 'four projections, each its first page and its second');
+});
+
 test('an absent row and a malformed selected property are named, never represented as known defaults', async () => {
   const sdk = { dataverse: { get: async () => ({ status: 200, body: { value: [
     { LogicalName: 'contoso_a', MaxLength: '160', FormatName: { Value: 'Email' }, AutoNumberFormat: null },

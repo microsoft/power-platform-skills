@@ -29,7 +29,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const { collectionRows } = require('../../managed/app-components.js');
-const { laterPages } = require('../../managed/later-pages.js');
+const { laterPages, pagedReader } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
@@ -57,14 +57,13 @@ async function appRoleIdsFor(sdk, appUnique) {
     if (!appId) return { ok: false, reason: `app '${appUnique}' could not be resolved` };
     if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
     // One reader for every page: a read-only session's chain makes them one logical call, the identity its links may be followed by.
-    const client = requestClientOf(sdk);
-    const reader = typeof client.chain === 'function' ? client.chain() : client;
+    const client = pagedReader(requestClientOf(sdk));
     const path = associationPath(appId, ['roleid']);
-    const res = await reader.get(path);
+    const res = await client.get(path);
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
     // Not spread: an answer whose value is no list must keep failing with the TypeError verify has always reported.
     const firstIds = ((res.body && res.body.value) || []).map((r) => r && r.roleid);
-    const laterIds = (await laterPages(reader, path, res.body, 'the association rows')).map((r) => r && r.roleid);
+    const laterIds = (await laterPages(client, path, res.body, 'the association rows')).map((r) => r && r.roleid);
     return {
       ok: true,
       roleIds: firstIds.concat(laterIds)

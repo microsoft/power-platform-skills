@@ -9,6 +9,7 @@ const { mapLimit } = require('../support/map-limit.js');
 const { downloadedChoiceOptions, downloadedColumnFeatures, downloadedTableFlags, readTableFlags } = require('../features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../features/tables/date-behavior.js');
 const { labelFromDataverse, metadataEntityPath } = require('./download-basics.js');
+const { laterPages, pagedReader } = require('../managed/later-pages.js');
 
 // Minimal entity spec (schemaName + primary name column). The build reuses existing tables/columns
 // idempotently, so column fidelity isn't required to re-apply an edit.
@@ -235,12 +236,14 @@ async function readOptionSets(sdk, logical) {
   for (const { cast, type } of OPTION_SET_CASTS) {
     const url = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options)`;
     try {
-      const res = await requestClientOf(sdk).get(url);
+      const client = pagedReader(requestClientOf(sdk));
+      const res = await client.get(url);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
       // explicitly — the same trap documented on the description reads above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      for (const row of res.body.value) {
+      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped.
+      for (const row of res.body.value.concat(await laterPages(client, url, res.body, 'the choice column rows'))) {
         const key = String((row && row.LogicalName) || '').toLowerCase();
         if (!key) continue;
         // The CAST that returned the row is authoritative for the TYPE, and it is recorded even when
@@ -418,11 +421,14 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
   const reads = MEDIA_CASTS.filter((m) => present.has(m.type));
   const results = await mapLimit(reads, concurrency, async ({ type, cast, select }) => {
     try {
-      const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`);
+      const client = pagedReader(requestClientOf(sdk));
+      const path = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`;
+      const res = await client.get(path);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status is checked here, as for every read above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      return { type, rows: res.body.value };
+      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped.
+      return { type, rows: res.body.value.concat(await laterPages(client, path, res.body, 'the file and image column rows')) };
     } catch (err) {
       return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
     }

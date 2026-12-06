@@ -4,7 +4,7 @@ const { mapLimit } = require('../../support/map-limit.js');
 const { odataLit } = require('../../contract/odata.js');
 const { INTEGER_FORMATS } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { laterPages } = require('../../managed/later-pages.js');
+const { laterPages, pagedReader } = require('../../managed/later-pages.js');
 
 // These are the vendored SDK's create defaults, not Maker's defaults. A download leaves them
 // implicit so an ordinary column does not acquire options its author never needed to write.
@@ -65,13 +65,12 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
       // page behind @odata.nextLink. Reading the first page alone dropped those columns' options with "its row was missing". The first
       // page is read and judged as before; laterPages reads the rest (inside the Web API root), and a later page it cannot read fails
       // this type the same way. One reader for every page: a read-only session's chain makes them one logical call.
-      const client = requestClientOf(sdk);
-      const reader = typeof client.chain === 'function' ? client.chain() : client;
+      const client = pagedReader(requestClientOf(sdk));
       const path = `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`;
-      const res = await reader.get(path);
+      const res = await client.get(path);
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      return { type, rows: res.body.value.concat(await laterPages(reader, path, res.body, 'the column rows')) };
+      return { type, rows: res.body.value.concat(await laterPages(client, path, res.body, 'the column rows')) };
     } catch (err) {
       return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
     }
