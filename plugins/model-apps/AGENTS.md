@@ -5975,6 +5975,13 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
+- **A test that waits out a real retry back-off runs it on a virtual clock** (`scripts/tests/helpers/virtual-clock.js`):
+  the product's own timers stay real, and when nothing but a timer is pending (no reply, file or process outstanding)
+  the clock moves `Date` forward to the earliest one and fires it, so the same requests go out in the same order. It
+  records every wait of 500 ms or more, and the test asserts them: `stable-view-refused-create` and
+  `dashboard-refused-create` (in the forked child, `clock: 'virtual'` in `helpers/ordinary-view-process.js`) assert each
+  re-send's back-off, and `configuration-build-real-bundle` asserts every test's waits after it (its `WAITS` table).
+  Waits made with `node:timers/promises` or `Atomics.wait` are not moved.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
   host and a plan or a preview on the plan host: `engine/build/host-select.js` `buildHostOf` chooses from the
   invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
