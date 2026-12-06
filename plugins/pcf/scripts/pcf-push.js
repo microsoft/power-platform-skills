@@ -11,6 +11,7 @@ const { validatePublisherPrefix, validateSolutionUniqueName, validateNamespace, 
 const { findControlProject } = require('./lib/pcf-build.js');
 const { pcfprojBuildMode } = require('./lib/pcf-doctor.js');
 const { makePcfSdk, findCustomControl, solutionPrefix } = require('./lib/pcf-dataverse.js');
+const { errorText, scrubSecrets } = require('./lib/pcf-error-text.js');
 const { parseManifest } = require('./lib/pcf-manifest.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { isPublishStepDeadlock, publishOnceClient, retryPublishAll } = require('./lib/pcf-publish-retry.js');
@@ -344,34 +345,9 @@ function scrubbedTail(text, maxLines) {
     .slice(-maxLines);
 }
 
-function scrubSecrets(line) {
-  const key = '(?:access_token|refresh_token|id_token|client_secret|clientSecret|password|pwd|sig|authorization|authorization_code|device_code)';
-  const keyValue = new RegExp(`(\\b${key}\\b\\s*=\\s*)[^\\s&;,]+`, 'gi');
-  const keyColon = new RegExp('(\\b(?:access_token|refresh_token|id_token|client_secret|clientSecret|password|pwd|sig|authorization_code|device_code)\\b\\s*:\\s*)[^\\s,;]+', 'gi');
-  const quotedJson = new RegExp(`(["'])(${key})(\\1\\s*:\\s*)(["'])[^"']*\\4`, 'gi');
-  const authValue = /\bauthorization\b(\s*[:=]\s*)(?!Bearer\b)[^\s&;,]+/gi;
-  return String(line || '')
-    .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '<redacted-jwt>')
-    .replace(/\bhttps?:\/\/[^\s"'<>),;]+/gi, redactUrl)
-    .replace(/\b(Authorization\s*:\s*Bearer\s+)[^\s,;]+/gi, '$1<redacted>')
-    .replace(/\b(Bearer\s+)[^\s,;]+/gi, '$1<redacted>')
-    .replace(quotedJson, '$1$2$3$4<redacted>$4')
-    .replace(keyValue, '$1<redacted>')
-    .replace(keyColon, '$1<redacted>')
-    .replace(authValue, 'authorization$1<redacted>');
-}
-
-function redactUrl(raw) {
-  try {
-    const url = new URL(raw);
-    return `${url.protocol}//${url.host}/…`;
-  } catch {
-    return 'https://<redacted>/…';
-  }
-}
-
+// An error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (errorText, lib/pcf-error-text.js).
 function errorReason(err) {
-  return err && err.message ? String(err.message) : String(err);
+  return errorText(err);
 }
 
 async function readRegistration({ envOrigin, projectDir, solution, publisherPrefix, manifest }) {
@@ -391,7 +367,7 @@ async function readRegistration({ envOrigin, projectDir, solution, publisherPref
       prefix,
     };
   } catch (err) {
-    return { ok: false, reason: scrubSecrets(err && err.message ? String(err.message) : String(err)) };
+    return { ok: false, reason: scrubSecrets(errorReason(err)) };
   }
 }
 

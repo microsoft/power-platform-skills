@@ -2,6 +2,7 @@
 
 const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { odataLit } = require('./odata.js');
+const { errorText } = require('./pcf-error-text.js');
 
 const CUSTOM_CONTROL_SELECT = ['customcontrolid', 'name', 'version', 'componentstate', 'ismanaged'];
 const FORM_SELECT = ['formid', 'name', 'type'];
@@ -200,12 +201,14 @@ function isGuid(value) {
 //   "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)?$select=formxml: request failed"
 // ("request failed" when the answer carried no Dataverse error message). The reason keeps the status and the server's
 // message, as the raw read's did ("HTTP 500: boom", "HTTP 404"); the URL is left out because it repeats the
-// environment's host into the command's output. Any other error keeps its message.
+// environment's host into the command's output. Any other error keeps its message (its first 200 characters) and, when it is
+// the SDK's failure to reach Dataverse at all, the reason the SDK keeps in the error's cause ("Run 'az login' first.", a
+// network error), cleaned and bounded by errorText (pcf-error-text.js).
 function errorReason(err) {
   const message = err && err.message ? String(err.message) : '';
   const http = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/.exec(message);
   if (http) return http[2] === 'request failed' ? `HTTP ${http[1]}` : `HTTP ${http[1]}: ${http[2].slice(0, 200)}`;
-  return message ? message.slice(0, 200) : 'read failed';
+  return message ? errorText(err, { messageMax: 200 }) : 'read failed';
 }
 
 module.exports = {

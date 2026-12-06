@@ -10,6 +10,7 @@ const {
   findForm,
   readFormXml,
 } = require('./lib/pcf-dataverse.js');
+const { errorText } = require('./lib/pcf-error-text.js');
 const {
   parseOrgControlName,
   validatePublisherPrefix,
@@ -268,8 +269,9 @@ function validateControlFlag(controlName) {
   if (controlError) usageError(controlError);
 }
 
+// The error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (lib/pcf-error-text.js).
 function errorMessage(err) {
-  return err && err.message ? String(err.message) : String(err);
+  return errorText(err);
 }
 
 function writeResult(ok, payload) {

@@ -12,6 +12,7 @@ const {
   listCustomControls,
   dependentsOf,
 } = require('./lib/pcf-dataverse.js');
+const { errorText } = require('./lib/pcf-error-text.js');
 
 const USAGE = `Usage:
   node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used] [--workspace <dir>]`;
@@ -136,8 +137,9 @@ function writeResult(ok, payload) {
   }
   process.exit(1);
 }
+// The error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (lib/pcf-error-text.js).
 function errorMessage(err) {
-  return err && err.message ? String(err.message) : String(err);
+  return errorText(err);
 }
 
 if (require.main === module) {
