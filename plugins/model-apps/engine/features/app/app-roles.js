@@ -29,6 +29,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const { collectionRows } = require('../../managed/app-components.js');
+const { laterPages } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
@@ -47,17 +48,26 @@ async function appIdFor(sdk, appUnique) {
 // verify's view: the ids of the roles the deployed app has, lower-cased, so verify proves the app<->role rows the launcher uses rather than inferring
 // access from a role's existence or from the build's result. { ok: true, roleIds } | { ok: false, reason }. Unchanged from before the design document read the
 // same relationship — including what it makes of an answer that carries no list — and kept apart from appRolesOf's strictness on purpose.
+// The first page is read and judged exactly as it always was; a role the service puts on a LATER page (an app with many roles, or a small
+// page size) is read through laterPages, strictly, inside the Web API root — reading the first page alone reported such a role "not
+// associated" although it is. A later page that cannot be read is { ok: false }: verify then fails the check, the safe side.
 async function appRoleIdsFor(sdk, appUnique) {
   try {
     const appId = await appIdFor(sdk, appUnique);
     if (!appId) return { ok: false, reason: `app '${appUnique}' could not be resolved` };
     if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
-    const res = await requestClientOf(sdk).get(associationPath(appId, ['roleid']));
+    // One reader for every page: a read-only session's chain makes them one logical call, the identity its links may be followed by.
+    const client = requestClientOf(sdk);
+    const reader = typeof client.chain === 'function' ? client.chain() : client;
+    const path = associationPath(appId, ['roleid']);
+    const res = await reader.get(path);
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
+    // Not spread: an answer whose value is no list must keep failing with the TypeError verify has always reported.
+    const firstIds = ((res.body && res.body.value) || []).map((r) => r && r.roleid);
+    const laterIds = (await laterPages(reader, path, res.body, 'the association rows')).map((r) => r && r.roleid);
     return {
       ok: true,
-      roleIds: ((res.body && res.body.value) || [])
-        .map((r) => r && r.roleid)
+      roleIds: firstIds.concat(laterIds)
         .filter(Boolean)
         .map((id) => String(id).toLowerCase()),
     };

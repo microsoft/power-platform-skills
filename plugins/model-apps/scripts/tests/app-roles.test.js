@@ -80,6 +80,54 @@ test('appRoleIdsFor reads an answer that is not a list exactly as verify always 
   );
 });
 
+// A role on a LATER page of the association is associated all the same: reading the first page alone reported it "not associated" (verify exit 1).
+// The client is the SDK's shape: `get` below the API root, `getAbsolute` for the service's absolute link, `apiUrl` the URL `get` sends.
+function pagedSdk(pages, { link = (n) => `${ORIGIN}/api/data/v9.0/appmodules(${APP_ID})/appmoduleroles_association?$select=roleid&$skiptoken=${n}` } = {}) {
+  const calls = [];
+  const page = (n) => ({ status: 200, headers: {}, body: n + 1 < pages.length ? { value: pages[n], '@odata.nextLink': link(n + 1) } : { value: pages[n] } });
+  return {
+    calls,
+    queryRecords: async () => [{ appmoduleid: APP_ID }],
+    dataverse: {
+      apiUrl: (p) => `${ORIGIN}/api/data/v9.0${p}`,
+      get: async (url) => { calls.push({ method: 'get', url }); return page(0); },
+      getAbsolute: async (url) => {
+        calls.push({ method: 'getAbsolute', url });
+        const n = Number(/skiptoken=(\d+)$/.exec(url)[1]);
+        return page(n);
+      },
+    },
+  };
+}
+
+test('appRoleIdsFor follows @odata.nextLink: a role on the second or third page is a role the app has', async () => {
+  const sdk = pagedSdk([[{ roleid: ROLE_A }], [], [{ roleid: ROLE_B }]]);
+  assert.deepStrictEqual(await appRoleIdsFor(sdk, 'contoso_app'), { ok: true, roleIds: [ROLE_A.toLowerCase(), ROLE_B.toLowerCase()] });
+  assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get', 'getAbsolute', 'getAbsolute'], 'the first page as before, then each link once');
+});
+
+test('appRoleIdsFor follows a link only inside the Web API root, and a later page it cannot read fails the check rather than shortening the list', async () => {
+  for (const [name, link] of [
+    ['another origin', () => `https://fabrikam.crm.dynamics.com/api/data/v9.0/appmodules(${APP_ID})/appmoduleroles_association?$skiptoken=1`],
+    ['outside the API root', () => `${ORIGIN}/api/other/appmoduleroles?$skiptoken=1`],
+    ['a dot segment', () => `${ORIGIN}/api/data/v9.0/../../x?$skiptoken=1`],
+    ['another API version', () => `${ORIGIN}/api/data/v9.2/appmodules(${APP_ID})/appmoduleroles_association?$skiptoken=1`],
+  ]) {
+    const sdk = pagedSdk([[{ roleid: ROLE_A }], [{ roleid: ROLE_B }]], { link });
+    const got = await appRoleIdsFor(sdk, 'contoso_app');
+    assert.strictEqual(got.ok, false, name);
+    assert.match(got.reason, /outside the Web API root/, name);
+    assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get'], `${name}: nothing is sent for the link`);
+  }
+  const malformed = fakeSdk({ body: { value: [{ roleid: ROLE_A }], '@odata.nextLink': 42 } });
+  assert.deepStrictEqual(await appRoleIdsFor(malformed, 'a'), { ok: false, reason: 'the association rows: malformed @odata.nextLink' });
+  const unplaced = fakeSdk({ body: { value: [{ roleid: ROLE_A }], '@odata.nextLink': `${ORIGIN}/api/data/v9.0/x?$skiptoken=1` } });
+  assert.strictEqual((await appRoleIdsFor(unplaced, 'a')).ok, false, 'a client that names no API root follows nothing');
+  const refused = pagedSdk([[{ roleid: ROLE_A }], [{ roleid: ROLE_B }]]);
+  refused.dataverse.getAbsolute = async () => ({ status: 503, headers: {}, body: {} });
+  assert.match((await appRoleIdsFor(refused, 'a')).reason, /^the association rows: HTTP 503/);
+});
+
 // --- the read the design document makes -----------------------------------------------------------------------------------------------
 
 test('appRolesOf finds the app in the SAVED layer — the SDK\u2019s own lookup, which finds a draft — and lists its roles, by name', async () => {

@@ -357,8 +357,9 @@ const createsModulesIn = (dir) => fs.readdirSync(path.join(PLUGIN, dir), { recur
   .filter((n) => /(^|\/)creates-[^/]*\.js$/.test(n) && !/(^|\/)tests\//.test(n) && path.posix.basename(n) !== 'creates-passthrough.js').map((n) => `${dir}/${n}`);
 assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engine')].filter((f) => !stableIdentity().includes(f)), []);
 // 531 modules before the writer's library modules moved into engine/; each module cut into its engine rules and a host binding
-// is two files of the walk since.
-const TODAYS_ROUTE = { modules: 736, sha256: '723efd8ae832d29711380caa22a8b71dddad7f16f50746bd1356f512a7b8805e' };
+// is two files of the walk since. 737 with engine/managed/later-pages.js, the pager the app's role read now follows a continuation
+// link with — no stable-identity module.
+const TODAYS_ROUTE = { modules: 737, sha256: '815c2381ec53892dad80422fdbd3af14baeb2cf78aa2808581bdcd269f469a94' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

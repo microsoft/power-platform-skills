@@ -18,8 +18,11 @@
 // Commands (COMMANDS): dry, live, sampleplan, cold, again, changed (--apply --changed-only after an apply), verify, lint, lintdef, tdplan,
 // preview, download. Inputs (INPUTS): r32, r64, r128, r220 (sample rows), wide (300 tables x 100 columns), w16, w31, w48 (one inline
 // web resource of that many MiB), pages (200 pages of 200,000-byte sources), pages3 (three small pages), pw31, pw48 (pages3 and an
-// SVG web resource of that many MiB of base64; a download of either applies pages3 first, so its earlier spec bears pages) and small
-// (the base spec alone).
+// SVG web resource of that many MiB of base64; a download of either applies pages3 first, so its earlier spec bears pages), small
+// (the base spec alone) and persona (the base spec and one persona, whose role the app is associated with).
+//
+// A test may also hand measure() an `answer(request, org)`: it is asked first for each request of the MEASURED run (never the set-up
+// apply), and answers it ({ statusCode, headers, body }) or leaves it to the fake (undefined) — to page a read the fake answers whole.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -100,6 +103,8 @@ function generate(input, dir) {
       subAreas.push({ page: `page${i}`, title: `Page ${i}` });
       fs.writeFileSync(path.join(appDir, `Page${i}.tsx`), source);
     }
+  } else if (input === 'persona') {
+    spec.personas = [{ persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] }];
   } else if (input !== 'small') {
     throw new Error(`memory-budget: unknown input ${input} (known: ${Object.keys(INPUTS).join(', ')})`);
   }
@@ -108,7 +113,7 @@ function generate(input, dir) {
   fs.writeFileSync(file, JSON.stringify(spec));
   return file;
 }
-const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Object.keys(INLINE), 'pages', 'pages3', ...Object.keys(PAGED)].map((k) => [k, true]));
+const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Object.keys(INLINE), 'pages', 'pages3', ...Object.keys(PAGED), 'persona'].map((k) => [k, true]));
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Commands: the script, its arguments (given the run's folder) and what must happen first, at the default heap, on the same
@@ -137,7 +142,7 @@ const COMMANDS = {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // The fake service: the lifecycle org behind a loopback TLS server. A request for any other host is answered 404 and counted.
-async function startService(org, certificate) {
+async function startService(org, certificate, hooks = {}) {
   const received = { count: 0, writes: 0, foreign: [] };
   const server = https.createServer({ key: certificate.key, cert: certificate.cert }, (req, res) => {
     const chunks = [];
@@ -154,7 +159,8 @@ async function startService(org, certificate) {
       const body = chunks.length ? Buffer.concat(chunks) : undefined;
       try {
         const type = String(req.headers['content-type'] || '');
-        const answer = await org.request({ url: `${ENVIRONMENT}${req.url}`, method: req.method, headers: req.headers, body: body && /json|text|multipart|http/i.test(type) ? body.toString('utf8') : body });
+        const request = { url: `${ENVIRONMENT}${req.url}`, method: req.method, headers: req.headers, body: body && /json|text|multipart|http/i.test(type) ? body.toString('utf8') : body };
+        const answer = (hooks.answer && await hooks.answer(request, org)) || await org.request(request);
         const out = answer.body === undefined || answer.body === null ? '' : typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body);
         res.writeHead(answer.statusCode, answer.headers || {}).end(out);
       } catch (error) {
@@ -277,7 +283,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
  * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed — once the run and every process it
  * started have exited (spawnRun), and registered with the suite's temporary folders in case this does not get that far.
  */
-async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [] }) {
+async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null }) {
   const spec = COMMANDS[command];
   if (!spec) throw new Error(`memory-budget: unknown command ${command} (known: ${Object.keys(COMMANDS).join(', ')})`);
   // A run's folder is registered with the suite's temporary folders (helpers/temp-dirs.js) unless it is kept or given a root: a case that
@@ -285,7 +291,8 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
   const run = keep || root ? fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${command}-${input}-`)) : makeTempDir(`mem-${command}-${input}-`);
   const certificate = makeTestCertificate({ dnsNames: ['contoso.crm.dynamics.com'] });
   const org = createLifecycleOrg();
-  const service = await startService(org, certificate);
+  const hooks = {};
+  const service = await startService(org, certificate, hooks);
   let failed = true;
   try {
     const azDir = path.join(run, 'az');
@@ -313,6 +320,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const before = new Set(listTree(path.join(run, 'tmp')));
     const sentBefore = service.received.count;
     const writesBefore = service.received.writes;
+    hooks.answer = answer;
     const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc, nodeFlags });
     if (result.outlived) throw new Error(`memory-budget: a process the ${command} run started was still running ${OUTLIVED_MS / 1000} s after it exited (exit ${result.status})`);
     const writes = service.received.writes - writesBefore;

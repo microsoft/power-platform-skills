@@ -478,12 +478,16 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/support/map-limit.js', 'engine/support/push-facts.js', 'engine/features/security/role-privileges.js',
     'engine/contract/compare-text.js', 'engine/features/app/app-roles.js', 'engine/verify/component-targets.js', 'engine/support/unique-keys.js',
     'engine/read/navigation-language.js']);
+  // Exempt too, by name, since the app's role associations are read to their last page (engine/managed/later-pages.js, which the role
+  // read requires): the continuation-link rules that pager requires now load when the verify reader loads the roles, before the gates
+  // that loaded them first. A module of pure functions, so its place changes nothing; every other module keeps its place.
+  const LOADED_BY_THE_ROLE_PAGER = new Set(['engine/support/continuation-link.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
-      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name));
+      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
