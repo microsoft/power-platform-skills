@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const { openLifecycle, storedFor, runSet, PHASES, THEME_PHASES } = require('./helpers/replay-lifecycle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
-const { createReadPolicy, readShapeRefusal, READ_ONLY_SESSION_WRITE_REFUSED } = require('#model-apps/engine/transport/read-policy.js');
+const { createReadPolicy, readShapeRefusal, READ_ONLY_SESSION_WRITE_REFUSED } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
 
 const skip = recordingsSkip('schedule-replay');
 const ORIGIN = 'https://contoso.crm.dynamics.com';

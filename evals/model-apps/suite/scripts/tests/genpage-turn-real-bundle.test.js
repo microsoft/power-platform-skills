@@ -14,8 +14,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -474,7 +474,7 @@ function retiredV1Identity() {
 }
 
 test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
-  const { normalizeTurnRequest, makeTurnRecord } = require('#model-apps/scripts/host/page-turn-intent.js');
+  const { normalizeTurnRequest, makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   await inWorld(async ({ server, genpage, open, turnsDir }) => {
     const args = { source: SOURCE, prompt: 'change', turnId: TURN };
     loseTheAnswer(server);

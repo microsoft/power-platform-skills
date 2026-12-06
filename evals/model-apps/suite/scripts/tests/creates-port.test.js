@@ -7,10 +7,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('#model-apps/scripts/host/creates-port.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('#model-apps/engine/contract/creates-capabilities.js');
-const { stableCreateIdV1 } = require('#model-apps/engine/contract/creates-identity.js');
+const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../../../../../plugins/model-apps/scripts/host/creates-port.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js');
+const { stableCreateIdV1 } = require('../../../../../plugins/model-apps/engine/contract/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 const { readMoves } = require('./helpers/module-history.js');
 const { libOrHost } = require('./helpers/lib-or-host.js');
@@ -96,8 +96,8 @@ test('a by-value failure is thrown as its own error, annotated; ARTIFACT_ALREADY
 // A push's facts are judged "unknown" as every other write is (engine/transport/write-outcome.js outcomeUnknown): the SDK's typed outcome
 // bound to them counts as their own `outcome` field does, for the create's evidence of dispatch and for the SDK error a halt names.
 test('push facts the SDK types as unknown are an unknown push, as facts that say so themselves', () => {
-  const { bindWriteOutcome } = require('#model-apps/engine/transport/write-outcome.js');
-  const { sdkErrorOf } = require('#model-apps/engine/managed/push-outcome.js');
+  const { bindWriteOutcome } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+  const { sdkErrorOf } = require('../../../../../plugins/model-apps/engine/managed/push-outcome.js');
   const withFacts = (facts) => Object.defineProperty(new Error('push failed'), 'pushFacts', { value: facts });
   const typedUnknown = (facts) => bindWriteOutcome(facts, () => ({ outcome: 'unknown', retryable: false }));
   const inner = new Error('the SDK\'s own error');
@@ -590,7 +590,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   const facade = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
   const supplier = /\n {4}protectedConfigurationFor: (\(\.\.\.args\) => [^\n]*),\n/.exec(facade);
   assert.ok(supplier, 'the facade\'s hookup forwarder is found (control)');
-  const context = require('#model-apps/scripts/host/managed-create-context.js');
+  const context = require('../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
   const own = Object.getOwnPropertyDescriptor(context, 'createManagedCreateContext');
   t.after(() => Object.defineProperty(context, 'createManagedCreateContext', own));
   const makeContext = () => { events.push('context'); return {}; };
@@ -621,7 +621,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   // eslint-disable-next-line no-new-func
   const protectedConfigurationFor = new Function('require', `return ${supplier[1]};`)(tracedRequire);
   const defaults = Object.freeze({ configuration: Object.freeze({ protectedConfigurationFor }) });
-  const { callsProtectedHookup } = require('#model-apps/engine/build/writer/when-used.js');
+  const { callsProtectedHookup } = require('../../../../../plugins/model-apps/engine/build/writer/when-used.js');
   return new Function('require', 'defaults', 'callsProtectedHookup', `${memo.join('\n')}\nconst invocation = Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts, invocation, defaults };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire, defaults, callsProtectedHookup);
 }
 
@@ -731,16 +731,16 @@ test('a stable port refuses an unknown kind before anything runs; known unprotec
   }
   assert.deepStrictEqual(['command', 'business-process-flow', 'web-resource', 'dashboard-tile', 'formPageEmbed', 'chrat'].map(kindAliasOf), ['appaction', 'bpf', 'webResource', 'formCell', 'formCell', null]);
   // No alias stands for a kind that is sent with a stable identity: an alias can never route a protected create around its port.
-  for (const [alias, target] of Object.entries(require('#model-apps/engine/contract/creates-capabilities.js').KIND_ALIASES)) {
-    const known = Object.prototype.hasOwnProperty.call(require('#model-apps/engine/contract/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
+  for (const [alias, target] of Object.entries(require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js').KIND_ALIASES)) {
+    const known = Object.prototype.hasOwnProperty.call(require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
     assert.ok(known, `${alias} → ${target}`);
   }
   // The pass-through port stays permissive: it never refuses a kind.
   assert.strictEqual((await createCreatesPort({ mode: 'passthrough' }).run({ kind: 'chrat', key: 'x' }, async ({ id }) => ({ id }))).outcome, 'created');
 });
 test('a create stop is a refusal only with the port\u2019s pre-send certificate: the same code from a step after the send is an unknown outcome', async () => {
-  const { createThroughPort } = require('#model-apps/engine/contract/declared-reconcile.js');
-  const { markPreSend } = require('#model-apps/scripts/host/creates-port.js');
+  const { createThroughPort } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+  const { markPreSend } = require('../../../../../plugins/model-apps/scripts/host/creates-port.js');
   const portThrowing = (err) => ({ creates: { run: async () => { throw err; } } });
   const request = { kind: 'view', key: 'contoso_order|active' };
   const execute = async () => { throw new Error('execute is not reached'); };
@@ -754,7 +754,7 @@ test('a create stop is a refusal only with the port\u2019s pre-send certificate:
   }
 });
 test('a native match of a command bar is taken only at a name: a missing id is never read as the text "undefined" or "null"', async () => {
-  const { createThroughPort } = require('#model-apps/engine/contract/declared-reconcile.js');
+  const { createThroughPort } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
   const request = { kind: 'command', key: 'contoso_order|main' };
   const portAnswering = (out) => ({ creates: { run: async () => out } });
   const execute = async () => { throw new Error('execute is not reached'); };

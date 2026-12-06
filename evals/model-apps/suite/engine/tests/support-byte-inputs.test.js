@@ -8,15 +8,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
-const bytes = require('#model-apps/engine/support/bytes.js');
-const utf8 = require('#model-apps/engine/support/utf8.js');
-const pagesUtf8 = require('#model-apps/engine/pages/utf8.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { encodeBase64, encodeBase64Url, decodeBase64 } = require('#model-apps/engine/support/base64.js');
-const { encodeHex, decodeHex } = require('#model-apps/engine/support/hex.js');
-const { clonePlain } = require('#model-apps/engine/support/clone.js');
+const bytes = require('../../../../../plugins/model-apps/engine/support/bytes.js');
+const utf8 = require('../../../../../plugins/model-apps/engine/support/utf8.js');
+const pagesUtf8 = require('../../../../../plugins/model-apps/engine/pages/utf8.js');
+const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
+const { encodeBase64, encodeBase64Url, decodeBase64 } = require('../../../../../plugins/model-apps/engine/support/base64.js');
+const { encodeHex, decodeHex } = require('../../../../../plugins/model-apps/engine/support/hex.js');
+const { clonePlain } = require('../../../../../plugins/model-apps/engine/support/clone.js');
 // Loaded in the tests that use it, so the rest of the file still reports on a tree without it.
-const blocks = () => require('#model-apps/engine/support/hash-blocks.js');
+const blocks = () => require('../../../../../plugins/model-apps/engine/support/hash-blocks.js');
 
 // [name, helper, what Node answers for the same bytes as a Buffer]. The helper's answer is turned into something deepEqual compares.
 // While the typed-array intrinsics are replaced (below), spreading an array would call the replaced iterator, so the helper's own answer

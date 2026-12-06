@@ -8,10 +8,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { composeHost } = require('#model-apps/engine/ports/capabilities.js');
-const { createSessionRoot, admitDeclaration, SESSION_ROOT_CODES: CODES } = require('#model-apps/engine/gates/session-root.js');
-const { createRunTransport } = require('#model-apps/engine/transport/run-transport.js');
-const { READ_MODEL_APP_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED } = require('#model-apps/engine/transport/read-only-session.js');
+const { composeHost } = require('../../../../../plugins/model-apps/engine/ports/capabilities.js');
+const { createSessionRoot, admitDeclaration, SESSION_ROOT_CODES: CODES } = require('../../../../../plugins/model-apps/engine/gates/session-root.js');
+const { createRunTransport } = require('../../../../../plugins/model-apps/engine/transport/run-transport.js');
+const { READ_MODEL_APP_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED } = require('../../../../../plugins/model-apps/engine/transport/read-only-session.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const APPS = '/api/data/v9.2/appmodules';

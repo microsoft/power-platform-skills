@@ -12,9 +12,9 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
-const { TYPE_MAP } = require('#model-apps/scripts/host/app-spec.js');
-const { provisionEntities } = require('#model-apps/scripts/provision-entities.js');
+const { validateProvisionInput } = require('../../../../../plugins/model-apps/engine/features/tables/provision-input.js');
+const { TYPE_MAP } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { provisionEntities } = require('../../../../../plugins/model-apps/scripts/provision-entities.js');
 
 const DOC = path.join(PLUGIN_ROOT, 'agents', 'genpage-entity-builder.md');
 

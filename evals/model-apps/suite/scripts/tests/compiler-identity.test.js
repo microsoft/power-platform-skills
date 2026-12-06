@@ -9,9 +9,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
-const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
-const engine = require('#model-apps/engine/features/pages/compiler-identity.js');
-const lib = require('#model-apps/scripts/host/genpage-compiler-identity.js');
+const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
+const engine = require('../../../../../plugins/model-apps/engine/features/pages/compiler-identity.js');
+const lib = require('../../../../../plugins/model-apps/scripts/host/genpage-compiler-identity.js');
 
 const ENGINE = 'engine/features/pages/compiler-identity.js';
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -75,7 +75,7 @@ test('compiler identity: the library answers as it did before the split', () => 
 });
 
 test('compiler identity: a request bound under the retired SDK is told from one that was not', () => {
-  const { normalizeTurnRequest } = require('#model-apps/scripts/host/page-turn-intent.js');
+  const { normalizeTurnRequest } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   const files = {
     'typescript/PROVENANCE.json': { version: '5.8.3', minified: { sha256: 'b'.repeat(64) } },
   };

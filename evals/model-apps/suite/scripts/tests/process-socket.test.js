@@ -25,9 +25,9 @@ const nodeHttps = require('node:https');
 const { spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { processSocket } = require('#model-apps/scripts/host/node-transport.js');
-const { takeSocket } = require('#model-apps/scripts/host/injected-socket.js');
-const { recordPageCreation, recordPagePending } = require('#model-apps/scripts/host/page-ownership-records.js');
+const { processSocket } = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
+const { takeSocket } = require('../../../../../plugins/model-apps/scripts/host/injected-socket.js');
+const { recordPageCreation, recordPagePending } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 
 const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const CHILD = path.join(__dirname, 'helpers', 'process-socket-child.js');

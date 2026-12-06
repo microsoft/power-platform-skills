@@ -14,18 +14,18 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('#model-apps/engine/transport/push-result.js');
+const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
   resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
-} = require('#model-apps/engine/teardown/delete-outcomes.js');
-const { createRunGuard, planFor, guardedFlags } = require('#model-apps/engine/teardown/run-guard.js');
-const { concreteVersion } = require('#model-apps/engine/contract/row-version.js');
-const records = require('#model-apps/scripts/host/page-ownership-records.js');
-const { SDK_ROLE_MARKER } = require('#model-apps/engine/contract/app-spec.js');
-const { commandBarScope, commandBarPreview, FOREIGN_BAR_REASON } = require('#model-apps/engine/features/commands/bar-scope.js');
+} = require('../../../../../plugins/model-apps/engine/teardown/delete-outcomes.js');
+const { createRunGuard, planFor, guardedFlags } = require('../../../../../plugins/model-apps/engine/teardown/run-guard.js');
+const { concreteVersion } = require('../../../../../plugins/model-apps/engine/contract/row-version.js');
+const records = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
+const { commandBarScope, commandBarPreview, FOREIGN_BAR_REASON } = require('../../../../../plugins/model-apps/engine/features/commands/bar-scope.js');
 
 const sdkError = (code, message, status) => Object.assign(new Error(message), code ? { code } : {}, status ? { statusCode: status } : {});
 const conflict = () => sdkError('VERSION_CONFLICT', 'Version conflict for savedquery/v-1: local=W/"7", server=W/"9". Re-fetch and reapply changes.', 412);
@@ -309,8 +309,8 @@ const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROLE_2 = '6f3c1b2a-0000-4000-8000-00000000c002';
 // Runs `use(sdk)` on a real-bundle SDK whose fake service answers `sets` (see below); a throw is answered as { threw: message }.
 async function withRealSdk(sets, use) {
-  const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { withThrowawaySdk } = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const sent = [];
   // Each entity set answers its pages in turn; a page is addressed by `$skiptoken=pN` in the next link the previous one named. A set
   // given as a function answers (url, page) itself — a query whose answer depends on its filter.
@@ -1059,7 +1059,7 @@ test('an answered role delete is absent only on a complete, empty read of its id
 // The bundle the plugin loads (sdk-bundle.js) carries guarded deletes, and its conditional deletes go to the fake service as the guarded
 // handlers send them.
 test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bundle fetches each view, chart, form and dashboard and deletes it on the version it fetched', async (t) => {
-  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+  const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   // A row changed by someone else between the fetch and the delete: the service moves its version just before that DELETE lands.
   const STALE = '6f3c1b2a-0000-4000-8000-00000000b002';
@@ -1113,7 +1113,7 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
 // words, marked for the table's delete to settle — after one fetch and one conditional delete, and
 // with no row kept as a survivor (a re-run is refused the same way, so a stop there could never end).
 test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the run marked for its table\'s delete, never a survivor', async (t) => {
-  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+  const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   const FORM = '6f3c1b2a-0000-4000-8000-00000000f661';
   const WORDS = 'This operation can’t be completed. You must have at least one active Main form.';
@@ -1144,7 +1144,7 @@ test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the r
 // RetrieveDependenciesForDelete names one row per app (dependent component type 80) — both answers as live-captured. The guarded dashboard
 // is then kept as shared, not a survivor; the dependency read is sent only after that refusal, and anything it cannot prove stays unresolved.
 test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use refusal, confirmed by a dependency read naming apps only — never a survivor', async (t) => {
-  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+  const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const DASH = '6f3c1b2a-0000-4000-8000-00000000f01f';
   const inUse = (code) => ({ status: 400, headers: {}, body: { error: { code, message: `The SystemForm(${DASH}) component cannot be deleted because it is referenced by 1 other components. For a list of referenced components, use the RetrieveDependenciesForDeleteRequest.` } } });
   const appRow = (n) => ({ dependencyid: `00000000-0000-4000-8000-00000000000${n}`, dependencytype: 4, requiredcomponenttype: 60, requiredcomponentobjectid: DASH, dependentcomponenttype: 80, dependentcomponentobjectid: `aaaaaaaa-0000-4000-8000-00000000000${n}` });

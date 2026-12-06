@@ -7,9 +7,9 @@
 // (scripts/tests/publication-barrier-matrix.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makePublicationBarriers, READER_FAULTS } = require('#model-apps/engine/gates/publication-barrier.js');
-const { engineHostBytes } = require('#model-apps/engine/ports/host-bytes.js');
-const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
+const { makePublicationBarriers, READER_FAULTS } = require('../../../../../plugins/model-apps/engine/gates/publication-barrier.js');
+const { engineHostBytes } = require('../../../../../plugins/model-apps/engine/ports/host-bytes.js');
+const { withRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.2/';

@@ -17,8 +17,8 @@ const os = require('node:os');
 
 const { loadBare } = require('./helpers/bare-context');
 const { hostBootstrap, provenanceRecord } = require('./helpers/sdk-host-bootstrap');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { moduleLoads } = require('#model-apps/scripts/_vendor-build/build-sdk.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { moduleLoads } = require('../../../../../plugins/model-apps/scripts/_vendor-build/build-sdk.js');
 
 const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
 const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');

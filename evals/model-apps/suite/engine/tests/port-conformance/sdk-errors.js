@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkSdkErrors } = require('#model-apps/engine/ports/sdk-errors.js');
+const { checkSdkErrors } = require('../../../../../../plugins/model-apps/engine/ports/sdk-errors.js');
 
 const isThenable = (value) => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
 

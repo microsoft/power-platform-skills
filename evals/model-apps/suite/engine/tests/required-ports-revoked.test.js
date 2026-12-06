@@ -19,7 +19,7 @@ const ENTRIES = {
   preview: 'build/push-preview.js',
   content: 'features/web-resources/web-resource-content.js',
 };
-const node = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const node = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const REALMS = [

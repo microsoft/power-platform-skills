@@ -71,9 +71,9 @@ test('the engine\'s dashboard modules in a bare-V8 realm, handed memory ports an
 // made, loaded or sent: no hand-in at all, a member whose read throws (counted absent, as takePorts counts it), and members missing from
 // two hand-ins at once. Every function of a complete hand-in set counts its calls; none may be called by the factory, refused or not.
 test('each dashboard factory refuses missing hand-ins by name, all at once, before it does anything', () => {
-  const { createDashboardRecoveryWorkspace } = require('#model-apps/engine/features/dashboards/dashboard-recovery-workspace.js');
-  const { createDashboardReconcile } = require('#model-apps/engine/features/dashboards/dashboard-reconcile.js');
-  const { createDashboardPlainPublication } = require('#model-apps/engine/features/dashboards/dashboard-plain-publication.js');
+  const { createDashboardRecoveryWorkspace } = require('../../../../../plugins/model-apps/engine/features/dashboards/dashboard-recovery-workspace.js');
+  const { createDashboardReconcile } = require('../../../../../plugins/model-apps/engine/features/dashboards/dashboard-reconcile.js');
+  const { createDashboardPlainPublication } = require('../../../../../plugins/model-apps/engine/features/dashboards/dashboard-plain-publication.js');
   const calls = [];
   const port = (name, methods) => Object.fromEntries(methods.map((m) => [m, () => { calls.push(`${name}.${m}`); }]));
   const factories = {
@@ -115,7 +115,7 @@ test('each dashboard factory refuses missing hand-ins by name, all at once, befo
 // The declared reconcile bounds a completion record by its UTF-8 size, counted on every host by the engine's own count where the
 // library asked Buffer.byteLength: the same number for every text it is handed, a lone surrogate (3 bytes, as Node encodes it) included.
 test('the engine\'s UTF-8 count is Buffer.byteLength\'s for every text the completion bound counts', () => {
-  const { utf8ByteLength } = require('#model-apps/engine/support/utf8.js');
+  const { utf8ByteLength } = require('../../../../../plugins/model-apps/engine/support/utf8.js');
   for (const text of ['', 'contoso_app', 'status board/tile-1', 'Status \u00e9 \u4e2d \ud83d\ude00', 'lone \ud800 high', 'lone \udc00 low', '\ud83d', 'end \udbff',
     JSON.stringify({ name: 'Status \ud800 \u00e9', tiles: [{ key: 'k' }] }, null, 2)]) {
     assert.strictEqual(utf8ByteLength(text), Buffer.byteLength(text, 'utf8'), JSON.stringify(text));
@@ -170,8 +170,8 @@ test('the library dashboard paths keep the call surface they had before the move
 // create from its publish. A function the library once called as a plain import is called bare (`this` undefined), as it was;
 // a port for I/O the module did itself is bound to its port, as takePorts binds it; and a refusal is the shared one, word for word.
 test('the dashboard factories take each hand-in once, call the library\'s imports bare and refuse as takePorts does', () => {
-  const { takeHandIns } = require('#model-apps/engine/features/dashboards/hand-ins.js');
-  const { takePorts } = require('#model-apps/engine/support/required-ports.js');
+  const { takeHandIns } = require('../../../../../plugins/model-apps/engine/features/dashboards/hand-ins.js');
+  const { takePorts } = require('../../../../../plugins/model-apps/engine/support/required-ports.js');
   let reads = 0;
   const seen = [];
   const contract = { get runManagedFeature() { reads += 1; return reads === 1 ? function run() { seen.push(this); return 'ran'; } : null; } };
@@ -194,8 +194,8 @@ test('the dashboard factories take each hand-in once, call the library\'s import
 // port, and ports kept in a dotted group) and every way a hand-in set can be wrong, takeHandIns refuses exactly when takePorts refuses,
 // with the same error word for word, and otherwise answers the same ports; only a port named bare keeps its functions unbound.
 test('takeHandIns is takePorts for every spec form, bare ports aside', () => {
-  const { takeHandIns } = require('#model-apps/engine/features/dashboards/hand-ins.js');
-  const { takePorts } = require('#model-apps/engine/support/required-ports.js');
+  const { takeHandIns } = require('../../../../../plugins/model-apps/engine/features/dashboards/hand-ins.js');
+  const { takePorts } = require('../../../../../plugins/model-apps/engine/support/required-ports.js');
   const spec = { env: [], fn: null, port: ['a', 'b'], 'group.inner': ['c'], 'group.other': null };
   const valid = () => ({ env: { k: 1 }, fn() { return this; }, port: { a() { return this; }, b() { return this; } }, group: { inner: { c() { return this; } }, other() { return this; } } });
   const variants = [undefined, null, {}, 1, 'text'];

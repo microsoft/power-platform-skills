@@ -311,7 +311,7 @@ test('a sibling plugin\'s load of the internal factory is reported whether it is
 // Every host binds the engine through this one factory, so its shape is what they share: one export, and a fresh frozen set of
 // ports per call, one property per port. Which ports it holds is not pinned: a change that needs one adds it.
 test('the shared Node ports factory is plain: one export, nodePorts, answering a fresh frozen object of ports', () => {
-  const ports = require('#model-apps/scripts/host/node/ports.js');
+  const ports = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
   assert.deepEqual(Object.keys(ports), ['nodePorts']);
   const a = ports.nodePorts();
   const b = ports.nodePorts();
@@ -330,7 +330,7 @@ test('each key module of the factory exports one function, <key>Port, answering 
   assert.ok(keys.length > 0);
   // What a key present only on request needs (ports.js GIVEN); every other key ignores it.
   const options = { languageReads: { load: () => ({}), request: async () => null } };
-  const composed = require('#model-apps/scripts/host/node/ports.js').nodePorts(options);
+  const composed = require('../../../../../plugins/model-apps/scripts/host/node/ports.js').nodePorts(options);
   const shape = nodePortsFactoryShape(path.join(PLUGIN_ROOT));
   assert.deepEqual(shape.findings, []);
   for (const key of Object.keys(composed)) {

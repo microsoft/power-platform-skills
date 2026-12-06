@@ -17,11 +17,11 @@ const assert = require('node:assert/strict');
 const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { sdkErrorName } = require('./helpers/sdk-error-name.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const runner = require('#model-apps/scripts/host/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const runner = require('../../../../../plugins/model-apps/scripts/host/data-fix-runner.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 const { ORIGIN, SENTINEL, USER, ORG, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
 const NAME = 'data-fix-runner-vectors.json';
@@ -340,7 +340,7 @@ const portText = (v) => `${[...v.steps.map((s) => JSON.stringify(s)), JSON.strin
 
 test('the data fix over plain ports matches its golden (Node, the engine module)', async () => {
   const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port-vectors.js');
-  assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('#model-apps/engine/data/fix-runner.js'))));
+  assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('../../../../../plugins/model-apps/engine/data/fix-runner.js'))));
 });
 
 // Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
@@ -350,7 +350,7 @@ test('the data fix reads each port once, when it is made', async () => {
   let reads;
   const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
   const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port-vectors.js');
-  assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('#model-apps/engine/data/fix-runner.js'), wrap)));
+  assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('../../../../../plugins/model-apps/engine/data/fix-runner.js'), wrap)));
   assert.deepEqual(readAgain(reads), []);
 });
 
@@ -365,7 +365,7 @@ test('the data fix over plain ports matches its golden (bare V8)', async () => {
 });
 
 test('a host that hands the data fix too few ports is refused by name, before anything is read or made', () => {
-  const { createDataFixRunner } = require('#model-apps/engine/data/fix-runner.js');
+  const { createDataFixRunner } = require('../../../../../plugins/model-apps/engine/data/fix-runner.js');
   const calls = [];
   const spy = (name) => () => { calls.push(name); };
   const group = (name, members) => Object.fromEntries(members.map((m) => [m, spy(`${name}.${m}`)]));

@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const facts = require('#model-apps/engine/support/push-facts.js');
+const facts = require('../../../../../plugins/model-apps/engine/support/push-facts.js');
 
 // The adapter's own shape: frozen facts on a non-enumerable own data property.
 function withFacts(target, value) {

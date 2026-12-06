@@ -4,7 +4,7 @@
 // document both read the spec through it, so they cannot disagree about which tables nothing grants or which marks say an app already exists.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const access = require('#model-apps/engine/contract/app-access.js');
+const access = require('../../../../../plugins/model-apps/engine/contract/app-access.js');
 const { extensionSpec, newAppSpec, grant, persona } = require('./helpers/app-access-specs.js');
 
 const { existingAppMarkers, introducedTables, tablePrivileges, uncoveredTables } = access;
@@ -72,8 +72,8 @@ test('an uncovered table is an introduced one that no source names, in the order
 });
 
 test('the sentences the lint and the document share say the same thing in both', () => {
-  const lint = require('#model-apps/engine/contract/spec-lint.js').lintAppSpec(extensionSpec());
-  const gap = require('#model-apps/scripts/write-app-spec-doc.js').designGaps(extensionSpec()).find((g) => /no access declared/.test(g));
+  const lint = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js').lintAppSpec(extensionSpec());
+  const gap = require('../../../../../plugins/model-apps/scripts/write-app-spec-doc.js').designGaps(extensionSpec()).find((g) => /no access declared/.test(g));
   const flagged = lint.warnings.find((w) => /no access declared/.test(w));
   assert.ok(flagged && gap, 'both flag the table');
   assert.equal(gap, flagged, 'in the same words');

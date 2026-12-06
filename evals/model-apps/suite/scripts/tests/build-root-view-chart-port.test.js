@@ -9,7 +9,7 @@
 require('./helpers/own-temp-folder.js');
 // Each lease's dry opener (engine/build/dry-opener.js), the create pins it makes and the run hooks those arm counted per opener. Wrapped
 // before the root's leases module is loaded: that module takes the opener once, as it loads.
-const dryOpener = require('#model-apps/engine/build/dry-opener.js');
+const dryOpener = require('../../../../../plugins/model-apps/engine/build/dry-opener.js');
 const openers = [];
 const realOpener = dryOpener.createDryOpener;
 dryOpener.createDryOpener = (...made) => {
@@ -26,10 +26,10 @@ dryOpener.createDryOpener = (...made) => {
 };
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
+const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const { secureBuildRoot, ORG, DEFS, control } = require('./helpers/secure-build-root.js');
 
 const VIEW = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
@@ -220,8 +220,8 @@ test('with no latched store a create is refused protected-store-missing before i
 // managed maker made: the context's `managedPort` holds that port's `creates` alone, and its `creates` is a pass-through port that
 // hands each create its reserved row and reads the push's outcome as the outer stable composite would (that composite, which
 // interprets the outcome, is the build's own: this port only runs the pin and the push).
-const { applyViewReconcile } = require('#model-apps/engine/managed/view-reconcile.js');
-const { applyChartReconcile } = require('#model-apps/engine/managed/chart-reconcile.js');
+const { applyViewReconcile } = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
+const { applyChartReconcile } = require('../../../../../plugins/model-apps/engine/managed/chart-reconcile.js');
 const withoutId = ({ id, ...rest }) => rest;
 const PLANS = Object.freeze({
   view: { action: 'create', refused: [], unknown: [], key: 'items', intent: { entity: 'contoso_item', name: DEFS.view.name }, createArtifact: withoutId(DEFS.view) },

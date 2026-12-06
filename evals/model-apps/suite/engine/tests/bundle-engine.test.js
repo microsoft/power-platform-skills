@@ -10,7 +10,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
 
-const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
+const { bundleEngine } = require('../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 
 const plant = require('./helpers/plant-engine.js').planter(test);
 
@@ -36,7 +36,7 @@ test('the bundle evaluates to the same exports as require(engine/index.js), with
   const bundled = vm.runInContext(code, context, { filename: 'engine.bundle.js' });
   assert.strictEqual(vm.runInContext('Object.getOwnPropertyNames(globalThis).sort().join()', context), before);
   assert.deepStrictEqual(Object.keys(context), []);
-  const node = require('#model-apps/engine/index.js');
+  const node = require('../../../../../plugins/model-apps/engine/index.js');
   assert.deepStrictEqual(Object.keys(bundled).sort(), Object.keys(node).sort());
   assert.deepStrictEqual(plain(bundled.CODES), plain(node.CODES));
   assert.deepStrictEqual(plain(bundled.PROFILES), plain(node.PROFILES));
@@ -271,7 +271,7 @@ test('the command line writes the bundle where it is told and prints its hash an
   const { execFileSync } = require('node:child_process');
   const root = plant({ 'index.js': "module.exports = 42;\n" });
   const out = path.join(root, 'out', 'engine.bundle.js');
-  const printed = execFileSync(process.execPath, [require.resolve('#model-apps/scripts/host/bundle-engine.js'), '--root', root, '--out', out], { encoding: 'utf8' });
+  const printed = execFileSync(process.execPath, [require.resolve('../../../../../plugins/model-apps/scripts/host/bundle-engine.js'), '--root', root, '--out', out], { encoding: 'utf8' });
   const code = fs.readFileSync(out, 'utf8');
   assert.strictEqual(evaluate(code), 42);
   const sha = crypto.createHash('sha256').update(code, 'utf8').digest('hex');

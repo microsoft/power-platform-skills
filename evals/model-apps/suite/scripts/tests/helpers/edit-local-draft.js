@@ -4,7 +4,7 @@
 // of the artifact through the SDK's public API and sends no request.
 //   node edit-local-draft.js <workspaceDir> <instanceUrl> <kind> <id> <field> <value>
 // Prints { "edited": true, "pid": <pid> } on success.
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const [dir, origin, kind, id, field, value] = process.argv.slice(2);
 const neverSend = async () => { throw new Error('the local editor sends no request'); };

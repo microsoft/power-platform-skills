@@ -10,10 +10,10 @@
 // the same rules the library binds to Node's (scripts/host/dashboard-create-answers.js). Which bodies are bytes the rules
 // decide themselves (any Uint8Array, of any realm), so a body that crossed a realm bridge needs no conversion.
 
-const { createDashboardCreateAnswers } = require('#model-apps/engine/managed/dashboard-create-answers.js');
-const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
+const { createDashboardCreateAnswers } = require('../../../../../../plugins/model-apps/engine/managed/dashboard-create-answers.js');
+const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
+const { decodeUtf8, UTF8_MODES } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

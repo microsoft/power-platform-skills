@@ -16,7 +16,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { CORPUS, seeded, int, bareSupport } = require('./helpers/support-corpus.js');
-const { isoUtcFromMs, parseHttpDate } = require('#model-apps/engine/support/time.js');
+const { isoUtcFromMs, parseHttpDate } = require('../../../../../plugins/model-apps/engine/support/time.js');
 
 const MAX = 8.64e15;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

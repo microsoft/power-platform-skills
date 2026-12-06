@@ -13,7 +13,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
-const { defaultViewColumns } = require('#model-apps/scripts/host/sdk-build.js');
+const { defaultViewColumns } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });

@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { membershipSpec, APP, PUBLISHED, CURRENT, FORM_A, FORM_B, DASHBOARD, META } = require('./helpers/app-membership-sdk.js');
 const QUICK = '33333333-0000-4000-8000-000000000004';
 const UNKNOWN = '33333333-0000-4000-8000-000000000005';

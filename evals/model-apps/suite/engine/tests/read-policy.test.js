@@ -6,7 +6,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createReadPolicy, readShapeRefusal, READ_ONLY_SESSION_WRITE_REFUSED } = require('#model-apps/engine/transport/read-policy.js');
+const { createReadPolicy, readShapeRefusal, READ_ONLY_SESSION_WRITE_REFUSED } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = `${ORIGIN}/api/data/v9.2`;
@@ -156,7 +156,7 @@ test('the policy is pinned to one https origin and ignores the scope a request c
 // that segment folds: a Function name, a metadata set, a GUID, a query option name or value is compared exactly as before, and a
 // set that is not an admitted one stays refused in every case. Both checks refuse a link to ANOTHER collection.
 test('an admitted entity set named in another case is the same set at both checks; another collection stays refused', () => {
-  const { pageAfter, apiParts, formParam } = require('#model-apps/engine/gates/theme-read.js');
+  const { pageAfter, apiParts, formParam } = require('../../../../../plugins/model-apps/engine/gates/theme-read.js');
   const partsOf = (link) => {
     const u = new URL(link);
     return apiParts(u.origin, u.pathname, formParam(u.search, '$select'), formParam(u.search, '$filter'));
@@ -226,7 +226,7 @@ test('beside a listed target, everything else stays refused: another set, a body
 });
 
 test('the policy is the operation\'s own: an operation that lists no read targets has no read policy', () => {
-  const { readsThroughSession, READ_TARGETS } = require('#model-apps/engine/transport/read-policy.js');
+  const { readsThroughSession, READ_TARGETS } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
   assert.deepEqual(Object.keys(READ_TARGETS), ['app.read', 'app.teardown.plan']);
   assert.equal(readsThroughSession('app.read'), true);
   assert.equal(readsThroughSession('app.teardown.plan'), true);
@@ -263,7 +263,7 @@ const MANAGED_ONLY = [
 ];
 
 test('a managed restore\'s reads are refused by a plain app.read policy, local or hosting, and by a managed policy only for what it does not list', () => {
-  const { MANAGED_READ_ADDITIONS } = require('#model-apps/engine/transport/read-policy.js');
+  const { MANAGED_READ_ADDITIONS } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
   assert.deepEqual([...MANAGED_READ_ADDITIONS.entitySets], [
     'businessunits', 'connectionreferences', 'customapirequestparameters', 'customapiresponseproperties', 'customapis',
     'environmentvariabledefinitions', 'environmentvariablevalues', 'privileges', 'roleprivilegescollection', 'roles',

@@ -33,8 +33,8 @@ const assert = require('node:assert');
 const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { ORG, sdkRealm, engineRealm, disposeSdkRealm, settleThenJudge } = require('./helpers/strict-sdk-realms.js');
-const PROFILES = require('#model-apps/engine/profiles/index.js');
-const { admissionNeeds } = require('#model-apps/engine/ports/requirements.js');
+const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
+const { admissionNeeds } = require('../../../../../plugins/model-apps/engine/ports/requirements.js');
 
 test.after(disposeSdkRealm);
 

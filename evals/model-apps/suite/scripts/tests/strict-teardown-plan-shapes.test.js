@@ -19,8 +19,8 @@ const { recordPlan, planBuilds, runPlanInNode, runPlanInStrictRealm } = require(
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { ORG } = require('./helpers/teardown-plan-oracle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { cliEmit } = require('#model-apps/scripts/teardown-model-app.js');
-const writers = require('#model-apps/scripts/host/page-ownership-records.js');
+const { cliEmit } = require('../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const writers = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 
 const ROOT = makeTempDir('strict-teardown-plan-shapes-');
 test.after(() => { disposeSdkRealm(); fs.rmSync(ROOT, { recursive: true, force: true }); });

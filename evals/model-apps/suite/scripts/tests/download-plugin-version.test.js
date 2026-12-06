@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const contract = require('#model-apps/engine/contract/app-spec.js');
+const contract = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
 const { CASES, goldenFile } = require('./helpers/download-oracle.js');
 const { HUGE_VERSIONS } = require('./helpers/huge-versions.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
@@ -57,7 +57,7 @@ test('before the switch, a version with more digits than a number holds met the 
 
 // host/app-spec.js with this plugin's manifests read as holding `version` (null: unreadable), loaded afresh: it keeps the version it read.
 function libWith(version) {
-  const lib = require.resolve('#model-apps/scripts/host/app-spec.js');
+  const lib = require.resolve('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   const readFileSync = fs.readFileSync;
   fs.readFileSync = function manifest(file, ...rest) {
     if (typeof file === 'string' && path.basename(file) === 'plugin.json') {

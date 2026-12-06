@@ -22,7 +22,7 @@ const { TESTS_ROOT } = require('./helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
+const { blankLiterals } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const FOLDERS = [path.join('scripts', 'tests'), path.join('engine', 'tests')];
 const POSIX_PLATFORMS = ['linux', 'darwin'];

@@ -11,13 +11,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { openJournal } = require('#model-apps/scripts/host/build-journal.js');
-const { assertPlainFileTarget } = require('#model-apps/scripts/host/safe-fs.js');
-const { main: downloadMain } = require('#model-apps/scripts/download-model-app.js');
+const { openJournal } = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
+const { assertPlainFileTarget } = require('../../../../../plugins/model-apps/scripts/host/safe-fs.js');
+const { main: downloadMain } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
-const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { withDefaultRunner } = require('./helpers/build-host-for-test.js');
-const { buildModelApp } = withDefaultRunner(require('#model-apps/scripts/build-model-app.js'));
+const { buildModelApp } = withDefaultRunner(require('../../../../../plugins/model-apps/scripts/build-model-app.js'));
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { engineAnswer } = require('./helpers/engine-answer.js');
@@ -612,7 +612,7 @@ test('download refuses a junction at .maker-workspace before writing the baselin
 // --- build workspace and approval record -------------------------------------------
 
 const BUILD_CLI = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 // emitResult lives in a required module, so it sees the real process.exit. A stub that throws
 // keeps the test runner alive and still proves the CLI halted.
@@ -958,7 +958,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
       },
       // Offline: the real language resolution acquires a token for the environment.
       './host/entity-provision.js': {
-        ...require('#model-apps/scripts/host/entity-provision.js'),
+        ...require('../../../../../plugins/model-apps/scripts/host/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
       ...engine.host().modules,

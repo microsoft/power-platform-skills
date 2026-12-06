@@ -42,8 +42,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { hostAnswering, ORG } = require('./app-read-replay.js');
 const { runPlanInNode } = require('./teardown-plan-replay.js');
-const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
-const { makeWritesBlocking } = require('#model-apps/scripts/host/output-redaction.js');
+const { createNodeRecords } = require('../../../../../../plugins/model-apps/scripts/host/node/records.js');
+const { makeWritesBlocking } = require('../../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const { scenario } = input;

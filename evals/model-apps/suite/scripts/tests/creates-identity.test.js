@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const I = require('#model-apps/engine/contract/creates-identity.js');
-const { intentFor } = require('#model-apps/engine/contract/creates-capabilities.js');
+const I = require('../../../../../plugins/model-apps/engine/contract/creates-identity.js');
+const { intentFor } = require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js');
 
 const SOL = { kind: 'solution', solution: 'ContosoCore' };
 const TABLE = { kind: 'table', solution: 'ContosoCore', table: 'contoso_Order' };

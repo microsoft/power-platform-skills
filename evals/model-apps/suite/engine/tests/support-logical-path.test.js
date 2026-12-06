@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { CORPUS, seeded, int, bareSupport } = require('./helpers/support-corpus.js');
-const { joinPath, normalizePath, dirnamePath, basenamePath, extnamePath, confinePosixName, confinePortableName } = require('#model-apps/engine/support/logical-path.js');
-const { pageFileProblems } = require('#model-apps/scripts/host/page-file-targets.js');
+const { joinPath, normalizePath, dirnamePath, basenamePath, extnamePath, confinePosixName, confinePortableName } = require('../../../../../plugins/model-apps/engine/support/logical-path.js');
+const { pageFileProblems } = require('../../../../../plugins/model-apps/scripts/host/page-file-targets.js');
 
 const TOKENS = ['', '', '.', '..', '...', 'a', 'b.c', '.d', 'e.', 'x.y.z', '..f', 'g..', '\\', 'h\\i', ' ', 'é', '😀.ts'];
 

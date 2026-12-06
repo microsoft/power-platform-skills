@@ -19,15 +19,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createMakerSdk: createClientSdk } = require('#model-apps/scripts/host/maker-sdk.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
-const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { requireSuccessfulPush } = require('#model-apps/scripts/host/entity-provision.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk: createClientSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { runSdkBuild, appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { withAppBuildLease } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { requireSuccessfulPush } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-const { retryPolicyFor, judgeFailure, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
-const { openUnconfirmedWebResources, readUnconfirmedWebResources, unconfirmedRecordPath, PREFIX } = require('#model-apps/scripts/host/web-resource-records.js');
+const { retryPolicyFor, judgeFailure, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { openUnconfirmedWebResources, readUnconfirmedWebResources, unconfirmedRecordPath, PREFIX } = require('../../../../../plugins/model-apps/scripts/host/web-resource-records.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 
 const dirs = [];
@@ -281,7 +281,7 @@ for (const stalePublished of [false, true]) {
 
     fs.writeFileSync(path.join(s.dir, 'last-applied.json'), '{"baseline":"keep"}\n');
     fs.writeFileSync(path.join(s.dir, 'destructive-approval.json'), '{"approved":"keep"}\n');
-    const pages = require('#model-apps/scripts/host/page-ownership-records.js');
+    const pages = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
     pages.recordPageCreation(s.dir, 'contoso_reset', 'overview', ID_A, 'Overview', s.org.origin);
     pages.recordPagePending(s.dir, 'contoso_reset', 'detail', ID_B, 'Detail', s.org.origin, 'a'.repeat(64));
     pages.recordPageTeardown(s.dir, 'contoso_reset', [{ id: ID_A, key: 'overview', name: 'Overview' }], s.org.origin);
@@ -619,7 +619,7 @@ test('the generated icon recovers by id inside the build retry loop without crea
 // resource of the app's fake. The page's identity is the manifest, the page list, and the workspace's creation receipts: what a run after an unconfirmed
 // manifest write does is proven here — it binds the page it created by its receipt, creates no second page, and writes the manifest again by id where its
 // published copy is not what the run wants, or keeps that copy where it is.
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { FakeGenPageServer, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const PAGE_CODE = "import * as React from 'react';\nexport default function Overview() { return <div>Overview</div>; }\n";
 const MANIFEST = 'contoso_publishreview_pagemanifest';

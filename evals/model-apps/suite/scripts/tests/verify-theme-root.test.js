@@ -15,21 +15,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { seedAppTheme, THEME_IDS } = require('./helpers/app-theme-seed.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
-const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { isolatedReaderFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { inlineVerifyReader } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
 const { witness, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
-const { makers: PRODUCTION_MAKERS } = require('#model-apps/engine/build/lease-makers.js');
-const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { ensureAppThemeMembership } = require('#model-apps/engine/features/app/app-theme.js');
+const { makers: PRODUCTION_MAKERS } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
+const { engineBuildDeps } = require('../../../../../plugins/model-apps/scripts/host/engine-build-deps.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { ensureAppThemeMembership } = require('../../../../../plugins/model-apps/engine/features/app/app-theme.js');
 
 const APP = 'contoso_kitchensink';
 const SOLUTION = 'ContosoReach';
@@ -158,7 +158,7 @@ test('today\'s inline verify after a build checks the theme with these reads, ea
 // opened, as the build's theme work would; `alsoOver(lease, handed)` runs after the check, in the lease; `after(w, kept)` once the
 // lease has ended, before the root does. `reopened` is the root's 'provision' run as a later attempt lease opens it.
 async function engineThemeCheck(env, t, { build, alsoOver, after } = {}) {
-  const owner = require('#model-apps/scripts/host/app-theme-reads.js');
+  const owner = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
   let ambient = 0;
   t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });
   t.mock.method(owner, 'guardAppThemeReads', () => { ambient += 1; throw new Error('the ambient theme decorator was installed'); });
@@ -515,7 +515,7 @@ test('today\'s asks of verify\'s isolated reader read the options as they always
 // A name alone, as the engine's lease gives it over the lease's own client (host/engine-build-parts.js), may be either of the two
 // names verify knows and makes no theme policy; any other is refused before a folder or an SDK is made.
 test('verify\'s isolated reader names its throwaway from themeReads as it always did, takes a name alone only when it is one of the two, and refuses any other before anything is made', async (t) => {
-  const owner = require('#model-apps/scripts/host/app-theme-reads.js');
+  const owner = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
   let guarded = 0;
   const real = owner.guardAppThemeReads;
   t.mock.method(owner, 'guardAppThemeReads', (...args) => { guarded += 1; return real(...args); });

@@ -9,8 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { insertOutcomeVectors } = require('../../engine/tests/helpers/insert-outcome-vectors.js');
-const evidence = require('#model-apps/engine/transport/answer-evidence.js');
-const outcome = require('#model-apps/engine/transport/insert-outcome.js');
+const evidence = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
+const outcome = require('../../../../../plugins/model-apps/engine/transport/insert-outcome.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'insert-outcome-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
+const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 
@@ -51,7 +51,7 @@ test('the plan takes every validation profile the build validates with, structur
   }
   // The profile named is the one the spec is checked with: a web resource whose source path leaves the app folder is an error for
   // every profile but structural, so each answer is the validator's own for that profile, and the answers differ.
-  const { validateAppSpec } = require('#model-apps/engine/contract/app-spec.js');
+  const { validateAppSpec } = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
   const leaving = { ...spec(), webResources: [{ name: 'contoso_/scripts/x.js', displayName: 'X', type: 'js', contentPath: '../outside.js' }] };
   const verdicts = new Set();
   for (const name of ['design', 'plan', 'deploy', 'structural']) {

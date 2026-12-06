@@ -9,9 +9,9 @@
 //   publisherEdges, recoveryEdges  the same modules' edge scenarios (stable-publication-vectors.js publisherEdgeAnswers, recoveryEdgeAnswers);
 //   intents, bytes   engine/managed/stable-create-facts.js: the catalog intents a stable create starts from and the completion
 //                    bound of its change, for the keys the test hands in (`cases`, as the record holds them).
-const { managedScopePublisher } = require('#model-apps/engine/managed/managed-scope-publisher.js');
-const { viewPublicationRecovery } = require('#model-apps/engine/managed/view-publication-recovery.js');
-const { stableIntents, SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor } = require('#model-apps/engine/managed/stable-create-facts.js');
+const { managedScopePublisher } = require('../../../../../../plugins/model-apps/engine/managed/managed-scope-publisher.js');
+const { viewPublicationRecovery } = require('../../../../../../plugins/model-apps/engine/managed/view-publication-recovery.js');
+const { stableIntents, SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor } = require('../../../../../../plugins/model-apps/engine/managed/stable-create-facts.js');
 const { hostedContract } = require('./managed-contract-hosted.js');
 const V = require('./stable-publication-vectors.js');
 

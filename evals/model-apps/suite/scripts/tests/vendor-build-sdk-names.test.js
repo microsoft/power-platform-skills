@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const BUILD_DIR = path.resolve(PLUGIN_ROOT, 'scripts', '_vendor-build');
-const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules } = require('#model-apps/scripts/_vendor-build/sdk-package.js');
+const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules } = require('../../../../../plugins/model-apps/scripts/_vendor-build/sdk-package.js');
 
 // A folder laid out like an SDK checkout: the package's package.json and, when asked, the two built entries build.js looks for.
 function checkout(packageJson, { entries = false, projects } = {}) {

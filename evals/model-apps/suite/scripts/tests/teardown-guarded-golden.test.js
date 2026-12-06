@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { guardedVectors } = require('../../engine/tests/helpers/teardown-guarded-vectors.js');
-const subject = require('#model-apps/engine/teardown/guarded.js');
+const subject = require('../../../../../plugins/model-apps/engine/teardown/guarded.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'teardown-guarded-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

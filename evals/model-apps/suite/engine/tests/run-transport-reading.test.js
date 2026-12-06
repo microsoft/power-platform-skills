@@ -8,10 +8,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { createRunTransport, SESSION_CLOSED } = require('#model-apps/engine/transport/run-transport.js');
-const { createReadPolicy } = require('#model-apps/engine/transport/read-policy.js');
-const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
-const { SCOPE_REFUSED } = require('#model-apps/engine/context/scope-lineage.js');
+const { createRunTransport, SESSION_CLOSED } = require('../../../../../plugins/model-apps/engine/transport/run-transport.js');
+const { createReadPolicy } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
+const { createGateRun } = require('../../../../../plugins/model-apps/engine/gates/gate-run.js');
+const { SCOPE_REFUSED } = require('../../../../../plugins/model-apps/engine/context/scope-lineage.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'run-transport-reading-token-0123456789';

@@ -8,7 +8,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./lifecycle-harness.js');
-const { withVendoredCompiler, createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
+const { withVendoredCompiler, createMakerSdk } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { requirePrevious } = require('./previous-bundle.js');
 
 // The projection version of every copy in a workspace, per artifact folder: { apps: [8], forms: [8, 8, 8, 8], ... }.

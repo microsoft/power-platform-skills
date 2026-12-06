@@ -18,13 +18,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const V = require('./configuration-fold-vectors.js');
 const { createConfigOrg } = require('./fake-config-org.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('#model-apps/scripts/host/managed-create-transport.js');
-const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { configurationSendOnce } = require('../../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const { createManagedCreateContext } = require('../../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
+const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { appUniqueName } = require('../../../../../../plugins/model-apps/engine/contract/app-unique-name.js');
 
 const SOL = 'ContosoSol';
 const APP = 'contoso_configured';
@@ -332,7 +332,7 @@ const ROOT_LISTS = { 'env-definition': 'environmentVariables', 'connection-refer
 // The read-only recovery command (scripts/configuration-recovery.js) as a maker runs it, over the case's org; every request it sends
 // is recorded with its answer.
 async function recoveryRun(h, norm, argv) {
-  const { runRecoveryCommand } = require('#model-apps/scripts/configuration-recovery.js');
+  const { runRecoveryCommand } = require('../../../../../../plugins/model-apps/scripts/configuration-recovery.js');
   const mark = h.org.requests.length;
   const httpClient = (origin) => createAzHttpClient(origin, { getToken: () => 'test-token-0123456789abcdef', request: (r) => h.org.request(r), sleep: async () => {} });
   const warned = [];

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 const WORK_ITEM = 'contoso_workitem';
 const PROJECT = 'contoso_project';

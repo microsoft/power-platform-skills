@@ -5,7 +5,7 @@
 // read as the failure it is classifying. The port over the vendored bundle itself is held in scripts/tests/host-node-conformance.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { sdkErrorsOf } = require('#model-apps/engine/support/sdk-errors.js');
+const { sdkErrorsOf } = require('../../../../../plugins/model-apps/engine/support/sdk-errors.js');
 
 class SdkError extends Error {
   constructor(code, message) { super(message); this.code = code; }

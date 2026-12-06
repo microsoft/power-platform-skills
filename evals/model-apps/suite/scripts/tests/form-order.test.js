@@ -13,7 +13,7 @@ const {
   plannedMainFormSequence,
   displayConditionsOrder,
   compareServedOrder,
-} = require('#model-apps/engine/contract/form-order.js');
+} = require('../../../../../plugins/model-apps/engine/contract/form-order.js');
 
 const WORK_ITEM = 'contoso_workitem';
 const OTHER_TABLE = 'contoso_project';

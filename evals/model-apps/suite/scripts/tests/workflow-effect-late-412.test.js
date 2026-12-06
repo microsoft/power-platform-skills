@@ -10,10 +10,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const LIVE = require('#model-apps/engine/context/workflow-effect-gate.js');
+const { openManagedBindings } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const LIVE = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'test-token-0123456789abcdef';

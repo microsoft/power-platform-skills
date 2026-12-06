@@ -17,8 +17,8 @@ const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
 const { loadBare } = require('./helpers/bare-context.js');
-const shim = require('#model-apps/scripts/host/zip-read.js');
-const engine = require('#model-apps/engine/codec/zip-read.js');
+const shim = require('../../../../../plugins/model-apps/scripts/host/zip-read.js');
+const engine = require('../../../../../plugins/model-apps/engine/codec/zip-read.js');
 
 const ROOT = path.join(PLUGIN_ROOT);
 const CODEC_FILES = ['engine/codec/inflate.js', 'engine/codec/zip-read.js'].map((file) => path.join(ROOT, file));

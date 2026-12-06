@@ -17,7 +17,7 @@ const { bareSdkRealm, nodeMemoryStorage } = require('./helpers/bare-sdk.js');
 const { PLUGIN } = require('./helpers/bare-commonjs.js');
 const { committedPages } = require('./helpers/page-corpus.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
-const { typescriptFromScript } = require('#model-apps/engine/pages/typescript-script.js');
+const { typescriptFromScript } = require('../../../../../plugins/model-apps/engine/pages/typescript-script.js');
 
 const PAGE_FILES = ['src/pages/page.tsx', 'src/pages/page.compiled', 'config.json'];
 
@@ -76,7 +76,7 @@ test('the SDK compiles every committed page in a bare V8 realm into what the Nod
   const tsLoadMs = performance.now() - start;
   const heapLoaded = heapUsed();
 
-  const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const nodeTiming = [];
   const bareTiming = [];
   const fromNode = await compileAll((httpClient) => createMakerSdk({ workspaceStorage: nodeMemoryStorage()('/ws'), instanceUrl: INSTANCE, httpClient }), pages, nodeTiming);

@@ -19,11 +19,11 @@ const { ORG, CASES } = require('./helpers/teardown-plan-oracle.js');
 const { recordPlan, planBuilds, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { cliEmit } = require('#model-apps/scripts/teardown-model-app.js');
-const writers = require('#model-apps/scripts/host/page-ownership-records.js');
-const engineRecords = require('#model-apps/engine/features/pages/ownership-records.js');
-const { createNodeRecordReader } = require('#model-apps/scripts/host/node/records-reader.js');
-const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
+const { cliEmit } = require('../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const writers = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const engineRecords = require('../../../../../plugins/model-apps/engine/features/pages/ownership-records.js');
+const { createNodeRecordReader } = require('../../../../../plugins/model-apps/scripts/host/node/records-reader.js');
+const { createNodeClock } = require('../../../../../plugins/model-apps/scripts/host/node/clock.js');
 
 const PAGES_STEP = 'generative pages proven for this app';
 // The kitchen-sink app's page, as the oracle's seeded GUID stream makes it (scripts/tests/golden/teardown-plan-oracle/pages.json).

@@ -20,8 +20,8 @@ const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.j
 const PLUGIN = path.resolve(PLUGIN_ROOT);
 const FIXTURE = path.join(__dirname, 'fixtures', 'leaf-goldens.json');
 const MANIFESTS = [path.join(PLUGIN, '.plugin', 'plugin.json'), path.join(PLUGIN, '.claude-plugin', 'plugin.json')];
-const lib = (name) => require(`#model-apps/scripts/lib/${name}.js`);
-const host = (name) => require(`#model-apps/scripts/host/${name}.js`);
+const lib = (name) => require(`../../../../../plugins/model-apps/scripts/lib/${name}.js`);
+const host = (name) => require(`../../../../../plugins/model-apps/scripts/host/${name}.js`);
 
 // The library App Spec binding as it answers with a manifest that holds `version` (null: no readable manifest). The binding reads
 // the manifest through fs.readFileSync, looked up at call time, once per load, so it is loaded afresh with the read stubbed.
@@ -35,7 +35,7 @@ async function withManifest(run) {
     }
     return real.call(this, file, ...rest);
   };
-  const modulePath = require.resolve('#model-apps/scripts/host/app-spec.js');
+  const modulePath = require.resolve('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   const saved = require.cache[modulePath];
   try {
     return await run((version) => {
@@ -63,15 +63,15 @@ async function nodeProof() {
 
 async function nodeAnswers() {
   return {
-    hash: V.hashVectors(require('#model-apps/engine/support/hash.js')),
+    hash: V.hashVectors(require('../../../../../plugins/model-apps/engine/support/hash.js')),
     contentHash: V.contentHashVectors(host('content-hash')),
-    appSpecVersions: await withManifest((hostFor) => V.appSpecVersionVectors(hostFor, require('#model-apps/engine/contract/app-spec.js'))),
+    appSpecVersions: await withManifest((hostFor) => V.appSpecVersionVectors(hostFor, require('../../../../../plugins/model-apps/engine/contract/app-spec.js'))),
     commandState: V.commandStateVectors(host('command-state-contract')),
     aiProof: await nodeProof(),
     cultures: V.cultureVectors(host('lcid-cultures')),
     featureFlags: V.featureFlagVectors(host('feature-flags')),
     node: V.nodeVectors({
-      hash: require('#model-apps/engine/support/hash.js'), contentHash: host('content-hash'), appSpec: host('app-spec'), commandState: host('command-state-contract'), featureFlags: host('feature-flags'),
+      hash: require('../../../../../plugins/model-apps/engine/support/hash.js'), contentHash: host('content-hash'), appSpec: host('app-spec'), commandState: host('command-state-contract'), featureFlags: host('feature-flags'),
       appComponents: host('app-components'), aiAppSettings: host('ai-app-settings'), lcidCultures: host('lcid-cultures'),
     }),
   };
@@ -107,9 +107,9 @@ if (process.argv.includes('--write')) {
   // realm values cross (a JSON text in, a JSON text out). The URL port there answers from a table Node's own URL parser filled while the
   // same vectors ran over the same module in Node, so the realm parses exactly what Node parsed and nothing else.
   test('hosted V8: the pure halves answer the goldens through their ports', async () => {
-    const { parse } = require('#model-apps/scripts/host/node/url.js');
-    const commandStateEngine = require('#model-apps/engine/contract/command-state-contract.js');
-    const approvalsEngine = require('#model-apps/engine/contract/command-state-approvals.js');
+    const { parse } = require('../../../../../plugins/model-apps/scripts/host/node/url.js');
+    const commandStateEngine = require('../../../../../plugins/model-apps/engine/contract/command-state-contract.js');
+    const approvalsEngine = require('../../../../../plugins/model-apps/engine/contract/command-state-approvals.js');
     const table = {};
     const recording = { parse: (text, base) => { const facts = parse(text, base); table[text] = facts; return facts; } };
     V.commandStateVectors(bindCommandState(commandStateEngine, approvalsEngine, recording));

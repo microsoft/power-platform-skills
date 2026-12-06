@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
-const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
+const { appUniqueName } = require('../../../../../plugins/model-apps/engine/contract/app-unique-name.js');
 
 const ROOT = path.resolve(PLUGIN_ROOT);
 const ENV = 'https://contoso.crm.dynamics.com';

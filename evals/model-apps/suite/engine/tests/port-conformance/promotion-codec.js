@@ -5,8 +5,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkPromotionCodec } = require('#model-apps/engine/ports/promotion-codec.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { checkPromotionCodec } = require('../../../../../../plugins/model-apps/engine/ports/promotion-codec.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
 
 const isThenable = (value) => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
 const bytes = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));

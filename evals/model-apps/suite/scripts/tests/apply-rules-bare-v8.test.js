@@ -11,19 +11,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
-const entry = require('#model-apps/scripts/build-model-app.js');
-const { commandStateAuthorizationKeys } = require('#model-apps/scripts/host/command-state-contract.js');
-const { configurationAuthorizationKeys } = require('#model-apps/scripts/host/configuration-artifacts.js');
-const { isDeclaredForm, formLayoutKey } = require('#model-apps/scripts/host/form-layout-reconcile.js');
-const { isDeclaredDashboard, dashboardKey } = require('#model-apps/scripts/host/dashboard-reconcile.js');
-const { isDeclaredWebResource } = require('#model-apps/engine/features/web-resources/web-resource-reconcile.js');
-const { publicationRiskApproval } = require('#model-apps/scripts/host/managed-bindings.js');
+const entry = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+const { commandStateAuthorizationKeys } = require('../../../../../plugins/model-apps/scripts/host/command-state-contract.js');
+const { configurationAuthorizationKeys } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+const { isDeclaredForm, formLayoutKey } = require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
+const { isDeclaredDashboard, dashboardKey } = require('../../../../../plugins/model-apps/scripts/host/dashboard-reconcile.js');
+const { isDeclaredWebResource } = require('../../../../../plugins/model-apps/engine/features/web-resources/web-resource-reconcile.js');
+const { publicationRiskApproval } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const CASES = require('./fixtures/apply-pins/rule-cases.json');
 
 const MODULES = Object.freeze({ authorize: 'build/apply-authorize.js', discovery: 'build/apply-discovery.js', rules: 'build/apply-rules.js' });
 const asData = (abs, source) => (abs.endsWith('.json') ? `module.exports = ${source};` : source);
 const bare = () => loadBare(MODULES, { transform: asData }).exports;
-const onNode = Object.fromEntries(Object.entries(MODULES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const onNode = Object.fromEntries(Object.entries(MODULES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 
 // A Set, a Map or an Error made in the other realm is not an instance of this realm's, so each is told by its tag.
 const tag = (x) => Object.prototype.toString.call(x);

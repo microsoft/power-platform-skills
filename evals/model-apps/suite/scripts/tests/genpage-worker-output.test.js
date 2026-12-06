@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { validatePageOutput, stampPageTarget } = require('#model-apps/scripts/genpage-worker-output.js');
+const { validatePageOutput, stampPageTarget } = require('../../../../../plugins/model-apps/scripts/genpage-worker-output.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 function write(code) {

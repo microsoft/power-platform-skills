@@ -5,8 +5,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { scopedClient, scopeOf } = require('#model-apps/engine/context/request-scope.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { scopedClient, scopeOf } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;
@@ -31,8 +31,8 @@ test('a scoped request hands its scope to the low-level request', async () => {
 });
 
 test('the build client sends a configuration write once by its explicit scope, with no ambient scope around it', async () => {
-  const { buildSendOnce } = require('#model-apps/scripts/build-model-app.js');
-  const { CONFIGURATION_WRITE } = require('#model-apps/engine/context/configuration-scope.js');
+  const { buildSendOnce } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+  const { CONFIGURATION_WRITE } = require('../../../../../plugins/model-apps/engine/context/configuration-scope.js');
   const seen = [];
   const request = async (req) => {
     seen.push(req);

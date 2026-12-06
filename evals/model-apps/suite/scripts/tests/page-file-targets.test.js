@@ -10,8 +10,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('#model-apps/scripts/host/page-file-targets.js');
-const { checkPageFiles } = require('#model-apps/scripts/check-page-files.js');
+const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('../../../../../plugins/model-apps/scripts/host/page-file-targets.js');
+const { checkPageFiles } = require('../../../../../plugins/model-apps/scripts/check-page-files.js');
 
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'check-page-files.js');
 const codes = (files, opts) => pageFileProblems(files, opts).map((p) => `${p.code}:${p.file}`);

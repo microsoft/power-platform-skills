@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
-const { readZipEntry } = require('#model-apps/scripts/host/zip-read.js');
+const { readZipEntry } = require('../../../../../plugins/model-apps/scripts/host/zip-read.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'zip-read-corpus.json');
 const CASES = corpus();

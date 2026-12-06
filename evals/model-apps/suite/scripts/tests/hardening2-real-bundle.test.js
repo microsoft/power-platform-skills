@@ -13,7 +13,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
-const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
+const ai = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
 const { formFacts } = require('./wire-facts.js');
 
 const SUBGRID_CLASS_ID = 'E7A81278-8635-4D9E-8D4D-59480B391C5B';

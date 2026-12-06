@@ -7,19 +7,19 @@
 // fails the download entry if it makes an SDK or a client of its own.
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('#model-apps/scripts/host/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('../../../../../../plugins/model-apps/scripts/host/safe-fs.js');
 const {
   writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused,
-} = require('#model-apps/scripts/host/node/page-tree-swap.js');
-const { requireDataverseOrigin, webApiUrl } = require('#model-apps/scripts/host/dataverse-auth.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { nodeTransport } = require('#model-apps/scripts/host/node-transport.js');
-const { nodeReadServices, loadPageParser } = require('#model-apps/scripts/host/download-read.js');
-const { makeTempWorkspace, sdkWorkspace } = require('#model-apps/scripts/host/temp-workspace.js');
-const { validatedDownloadConcurrency } = require('#model-apps/engine/read/download-basics.js');
-const { readModelApp } = require('#model-apps/engine/read/model-app.js');
-const { readNavigationLanguage: readNavigationLanguageFrom } = require('#model-apps/engine/read/navigation-language.js');
-const { parseDownloadedPages, specFileReaders } = require('#model-apps/scripts/download-model-app.js');
+} = require('../../../../../../plugins/model-apps/scripts/host/node/page-tree-swap.js');
+const { requireDataverseOrigin, webApiUrl } = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { nodeTransport } = require('../../../../../../plugins/model-apps/scripts/host/node-transport.js');
+const { nodeReadServices, loadPageParser } = require('../../../../../../plugins/model-apps/scripts/host/download-read.js');
+const { makeTempWorkspace, sdkWorkspace } = require('../../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
+const { validatedDownloadConcurrency } = require('../../../../../../plugins/model-apps/engine/read/download-basics.js');
+const { readModelApp } = require('../../../../../../plugins/model-apps/engine/read/model-app.js');
+const { readNavigationLanguage: readNavigationLanguageFrom } = require('../../../../../../plugins/model-apps/engine/read/navigation-language.js');
+const { parseDownloadedPages, specFileReaders } = require('../../../../../../plugins/model-apps/scripts/download-model-app.js');
 
 // The language the SDK reads the app in (engine/read/navigation-language.js), its base-language read made through the same HTTP
 // client. The client takes a FULL URL under the environment and refuses anything else (it attaches the access token), so the query
@@ -39,7 +39,7 @@ async function makeDownloadSdk(env, deps = {}) {
   try {
     const { createMakerSdk, createNodeWorkspaceStorage } = (deps.createMakerSdk && deps.createNodeWorkspaceStorage)
       ? deps
-      : require('#model-apps/scripts/host/maker-sdk.js');
+      : require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
     const transport = deps.transport || nodeTransport(env);
     // A theme capture goes through the explicit theme read session (helpers/download-theme-reads.js), every request sent through its run;
     // a client made elsewhere (`deps.httpClient`) cannot be put under its fence, so there the capture is refused (no port).

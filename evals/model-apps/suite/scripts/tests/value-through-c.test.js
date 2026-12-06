@@ -12,7 +12,7 @@
 
 // The completion takes withConfigurationWrite when its module is first loaded, so the count is installed before anything
 // requires it: a call made from the completion on the port's route is a scope the completion opened itself.
-const T = require('#model-apps/scripts/host/configuration-transport.js');
+const T = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
 const realWrite = T.withConfigurationWrite;
 const writesFromCompletion = [];
 T.withConfigurationWrite = function withConfigurationWrite(...args) {
@@ -22,14 +22,14 @@ T.withConfigurationWrite = function withConfigurationWrite(...args) {
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
-const { createTerminalAuthority } = require('#model-apps/engine/gates/build-ports.js');
-const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
-const E = require('#model-apps/scripts/host/configuration-value-entrance.js');
+const { readDeploymentBindings } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+const { createTerminalAuthority } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const B = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
+const E = require('../../../../../plugins/model-apps/scripts/host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
-const { withManagedCreateSetView } = require('#model-apps/scripts/host/managed-create-transport.js');
-const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
-const { protectedLeasePort } = require('#model-apps/scripts/host/configuration-protected-sets.js');
+const { withManagedCreateSetView } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const { checkedRunOf } = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
+const { protectedLeasePort } = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
 
 const KV = '/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/vault-sample/secrets/key-sample';
 const SPEC = configSpec({ customApis: [], environmentVariables: [{ schemaName: 'contoso_Key', type: 'secret' }] });

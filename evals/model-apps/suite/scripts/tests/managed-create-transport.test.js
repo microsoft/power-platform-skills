@@ -8,10 +8,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { CODES } = require('#model-apps/scripts/host/managed-bindings.js');
-const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets, composeWriteGates, answerOf } = require('#model-apps/scripts/host/managed-create-transport.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { CODES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { apiPath } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets, composeWriteGates, answerOf } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
 const { ENV, API, REQ, URL_API, URL_MEMBER, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
 
 const OTHER = '77777777-7777-4777-8777-777777777777';
@@ -355,7 +355,7 @@ test('inside a set, a refusal anywhere in the composed boundary is kept as the l
 // called, as this path always did: a reader that cannot be read leaves the store's send window as the send left it, and a predicate
 // that replaces the other reader does not change the code read for this answer.
 test('a rejection reads the contract\'s two rejection readers together, before calling either', async () => {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const own = Object.getOwnPropertyDescriptors(contract);
   const restore = () => { for (const k of ['notStartedAnswer', 'dataverseErrorCode']) Object.defineProperty(contract, k, own[k]); };
   const rejected = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });
@@ -392,7 +392,7 @@ test('a rejection reads the contract\'s two rejection readers together, before c
 // Each rejection holds its own pair: a predicate that installs another code reader and answers a second handle (another store, another
 // gate, through the same module) before it returns does not change the code the first handle's facts carry, as on the base.
 test('a rejection answered inside another rejection\'s predicate keeps each its own code reader', async () => {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const own = Object.getOwnPropertyDescriptors(contract);
   const set = (k, v) => Object.defineProperty(contract, k, { value: v, configurable: true, writable: true, enumerable: true });
   const rejected = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });

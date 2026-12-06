@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote } = require('#model-apps/engine/transport/throttle-budget.js');
+const { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
 
 test('the budget is five minutes, and a wait of up to five seconds is not worth a line', () => {
   assert.strictEqual(THROTTLE_BUDGET_MS, 5 * 60 * 1000);

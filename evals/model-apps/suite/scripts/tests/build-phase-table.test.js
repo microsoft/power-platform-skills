@@ -7,10 +7,10 @@ const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { BUILD_STEPS, driveBuildSteps } = require('#model-apps/scripts/host/sdk-build.js');
-const { PHASES } = require('#model-apps/engine/support/stages.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { mapLimit } = require('#model-apps/engine/support/map-limit.js');
+const { BUILD_STEPS, driveBuildSteps } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { PHASES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { mapLimit } = require('../../../../../plugins/model-apps/engine/support/map-limit.js');
 
 test('the step table names each step, its phase and its function, in the order the build runs them', () => {
   assert.deepEqual(BUILD_STEPS.map(({ id, phase, run }) => [id, phase, run.name]), [
@@ -187,6 +187,6 @@ test('requiring the phase list loads neither the retry policy nor the HTTP clien
   const loaded = JSON.parse(execFileSync(process.execPath, ['-e', probe], { encoding: 'utf8' }));
   assert.ok(loaded.includes('stages.js'));
   assert.deepEqual(loaded.filter((name) => ['retry-policy.js', 'sdk-http-client.js', 'http-client.js'].includes(name)), []);
-  const { resolvePhases } = require('#model-apps/engine/support/stages.js');
+  const { resolvePhases } = require('../../../../../plugins/model-apps/engine/support/stages.js');
   assert.throws(() => resolvePhases({ only: ['nope'] }), (err) => err.transient === false && /unknown phase\(s\): nope/.test(err.message));
 });

@@ -12,13 +12,13 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
-const genpageMain = require('#model-apps/scripts/genpage.js').main;
-const uploadMain = require('#model-apps/scripts/genpage-upload.js').main;
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { makeAppComponentScope } = require('../../../../../plugins/model-apps/scripts/host/app-component-scope.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { runSdkBuild, appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const genpageMain = require('../../../../../plugins/model-apps/scripts/genpage.js').main;
+const uploadMain = require('../../../../../plugins/model-apps/scripts/genpage-upload.js').main;
 // Both commands take the app's pages lease in a folder's .maker-workspace: this file's own folder, never the one the tests run in.
 const genpageVerbs = (argv, deps) => genpageMain(argv, { appDir: leaseDir(), ...deps });
 const upload = (argv, deps) => uploadMain(argv, { appDir: leaseDir(), ...deps });
@@ -633,7 +633,7 @@ test('REAL BUNDLE: the same state reaches the SDK\'s guarded pin — through a t
 // such entry is refused before anything is written — no navigation write, no AddAppComponents, no publish. An app folder with no store is unchanged
 // (every test above).
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { applyWorkspaceOf } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 
 function appFolderWithDebt(debt) {
   const appDir = tmp();
@@ -682,9 +682,9 @@ test('managed fence: an upload that names an app is refused with nothing written
 // reads the app's unique name to key the lease by — in which a build of the same workspace can run and leave debt; the build then lets its
 // lease go, and the entry takes it. Here that build runs inside the name read, under the real build lease, against a store that is absent at
 // the start and against one that is present and clean. The edit must see the debt it left and refuse with nothing written.
-const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { openStandaloneManagedFence } = require('#model-apps/scripts/host/managed-standalone-fence.js');
+const { withAppBuildLease } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { openManagedBindings } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { openStandaloneManagedFence } = require('../../../../../plugins/model-apps/scripts/host/managed-standalone-fence.js');
 
 // A store file with no debt in it: an attempt that never started, retired through the store's own operation.
 function cleanStore(args) {

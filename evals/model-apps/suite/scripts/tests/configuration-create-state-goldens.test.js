@@ -27,11 +27,11 @@ function memoryAnswers(options) {
 }
 
 if (process.argv.includes('--write')) {
-  nodeAnswers(require('#model-apps/scripts/host/configuration-create-state.js')).then((answers) => fs.writeFileSync(FIXTURE, `${JSON.stringify(answers, null, 2)}\n`));
+  nodeAnswers(require('../../../../../plugins/model-apps/scripts/host/configuration-create-state.js')).then((answers) => fs.writeFileSync(FIXTURE, `${JSON.stringify(answers, null, 2)}\n`));
 } else {
   test('the library binding answers and writes what the released receipt did', async () => {
     const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-    assert.deepStrictEqual(await nodeAnswers(require('#model-apps/scripts/host/configuration-create-state.js')), golden);
+    assert.deepStrictEqual(await nodeAnswers(require('../../../../../plugins/model-apps/scripts/host/configuration-create-state.js')), golden);
   });
 
   test('the engine half answers and writes the same on in-memory ports', () => {

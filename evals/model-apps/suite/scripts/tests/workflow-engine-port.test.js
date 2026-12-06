@@ -8,12 +8,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { witness } = require('./helpers/build-root-witness.js');
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
-const { makers: { workflow } } = require('#model-apps/engine/build/lease-makers.js');
+const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
+const { makers: { workflow } } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { AS, leaseRoot, wireAnswer, writes, end, settleOver } = require('./helpers/workflow-port-settle.js');
-const { MISMATCH } = require('#model-apps/engine/context/workflow-effect-gate.js');
-const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
+const { MISMATCH } = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
+const { requestClientOf } = require('../../../../../plugins/model-apps/engine/transport/dataverse-requests.js');
 
 for (const kind of ['rule', 'bpf']) {
   const as = AS[kind];

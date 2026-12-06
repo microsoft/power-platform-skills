@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { hostsCustomControl, NATIVE_GRID_CLASS_ID } = require('#model-apps/engine/features/dashboards/tiles.js');
+const { hostsCustomControl, NATIVE_GRID_CLASS_ID } = require('../../../../../plugins/model-apps/engine/features/dashboards/tiles.js');
 
 const CUSTOM = '{F9A8A302-114E-466A-B582-6771B2AE0D92}';
 

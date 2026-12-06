@@ -12,10 +12,10 @@ const path = require('node:path');
 
 const {
   main,
-} = require('#model-apps/scripts/download-model-app.js');
+} = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
-const { writeBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
-const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { writeBaseline } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');

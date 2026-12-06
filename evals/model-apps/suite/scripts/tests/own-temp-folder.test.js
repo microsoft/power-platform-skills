@@ -13,7 +13,7 @@ const path = require('node:path');
 const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { withTempDir } = require('../run-tests.js');
-const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 
 const HELPER = path.join(__dirname, 'helpers', 'own-temp-folder.js');
 const TEMP_WORKSPACE = path.join(PLUGIN_ROOT, 'scripts', 'host', 'temp-workspace.js');

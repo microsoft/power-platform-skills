@@ -14,8 +14,8 @@
 // Paths in a message are the host's: they are written here with the workspace as `<ws>` and every separator as '/', and each record
 // revision (a random UUID on the Node route) as `rev-<n>` in the order the scenario met them.
 
-const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
+const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'Contoso_App';

@@ -2,7 +2,7 @@
 // A stand-in environment for teardown runs: the widget spec (one table, a view on it, a global choice its column binds, a solution, and
 // with APP an app with its page manifest) and widgetWorld, which replaces each of the plan's handlers with a stand-in over named rows,
 // for the stop-rule tests (scripts/tests/teardown-delete-outcomes.test.js, scripts/tests/teardown-run-guard.test.js).
-const { planTeardown, runTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { planTeardown, runTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 
 const PRISTINE_HANDLERS = new Map(Object.entries(KIND_HANDLERS));
 const ENV = 'https://contoso.crm.dynamics.com';

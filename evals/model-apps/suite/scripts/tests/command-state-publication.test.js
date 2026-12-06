@@ -6,7 +6,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createCommandStatePublicationObserver, CODES } = require('#model-apps/engine/features/commands/command-state-run.js');
+const { createCommandStatePublicationObserver, CODES } = require('../../../../../plugins/model-apps/engine/features/commands/command-state-run.js');
 
 const observerWith = (...tables) => {
   const o = createCommandStatePublicationObserver();

@@ -30,7 +30,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const oracle = require('./helpers/teardown-plan-oracle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { WHOLE_PLAN } = require('#model-apps/scripts/host/app-teardown-plan.js');
+const { WHOLE_PLAN } = require('../../../../../plugins/model-apps/scripts/host/app-teardown-plan.js');
 
 const FROZEN = path.join(__dirname, 'helpers', 'frozen-clock-preload.js');
 const ORDER = path.join(__dirname, 'helpers', 'stream-order-preload.js');

@@ -50,7 +50,7 @@ test('scripts/genpage.js has the page verbs pac used to run, asks the page backe
   const script = path.join(SCRIPTS_DIR, 'genpage.js');
   assert.strictEqual(fs.existsSync(script), true);
   assert.ok(productionScripts().includes(script), 'the scans above read it');
-  const { VERBS } = require('#model-apps/scripts/genpage.js');
+  const { VERBS } = require('../../../../../plugins/model-apps/scripts/genpage.js');
   assert.deepStrictEqual(Object.keys(VERBS), ['list', 'download', 'types', 'add-to-app', 'remove-from-app', 'delete', 'prepare-compiler-refresh']);
   const code = withoutComments(fs.readFileSync(script, 'utf8'));
   assert.match(code, /require\('\.\/host\/genpage-sdk\.js'\)/, 'it goes through the page backend');

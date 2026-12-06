@@ -10,25 +10,25 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
-const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('#model-apps/scripts/host/app-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { ACTIVATION_VALUE } = require('#model-apps/engine/contract/creates-identity.js');
-const { createStableCreates, stableViewIdentityFor } = require('#model-apps/scripts/host/creates-stable-build.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { ACTIVATION_VALUE } = require('../../../../../plugins/model-apps/engine/contract/creates-identity.js');
+const { createStableCreates, stableViewIdentityFor } = require('../../../../../plugins/model-apps/scripts/host/creates-stable-build.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { appComponentsFor, declaredAppPins } = require('#model-apps/engine/managed/app-components.js');
-const { compileViewIntent } = require('#model-apps/engine/contract/view-reconcile.js');
-const { indexArtifacts } = require('#model-apps/engine/build/changed-only/snapshot-index.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { appComponentsFor, declaredAppPins } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
+const { compileViewIntent } = require('../../../../../plugins/model-apps/engine/contract/view-reconcile.js');
+const { indexArtifacts } = require('../../../../../plugins/model-apps/engine/build/changed-only/snapshot-index.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -379,7 +379,7 @@ test('an attempt an earlier run left pending holds its table until this build pr
 
   // Control: the same store, opened on a barrier with no build to prove it, holds the table.
   const held = createPublicationBarrier();
-  require('#model-apps/scripts/host/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
+  require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
   assert.equal(held.allow('contoso_item', 'no proof'), false);
 
   // No answer acknowledged the create, so nothing proves this run made the row: the proof alone binds nothing.
@@ -901,7 +901,7 @@ test('a pending edit whose record claims an acknowledged create is proved as an 
 // or chart group has no place for one (its consumer state is the baseline alone), so a plan never hands it to prepareAttempt and
 // the store commits no originalDeclaration for either. Nothing in the build reads a group's declaration back.
 test('a stable view and chart commit with their baseline alone: no declaration is handed to the store, none is committed', async () => {
-  const { checkDeclaration, CODES } = require('#model-apps/scripts/host/managed-bindings.js');
+  const { checkDeclaration, CODES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const dir = newDir();
   const r = await build(org, dir, stableSpec());
@@ -913,7 +913,7 @@ test('a stable view and chart commit with their baseline alone: no declaration i
     assert.deepEqual(Object.keys(g.consumerState), ['baseline'], `${g.family}: its consumer state is the baseline alone`);
   }
   // The store's rule the build relies on: a view or chart declaration would be refused, so none is ever offered.
-  for (const i of require('#model-apps/scripts/host/creates-stable-build.js').stableIntents(stableSpec())) {
+  for (const i of require('../../../../../plugins/model-apps/scripts/host/creates-stable-build.js').stableIntents(stableSpec())) {
     assert.throws(() => checkDeclaration(i.catalogKind, i.key, i.declaration), (e) => e.code === CODES.declarationRefused);
   }
 });
@@ -1081,11 +1081,11 @@ test('the documented recovery keeps the store: no advice to move, delete or rese
 });
 
 // --- the build's own unacknowledged local create ---------------------------------------------------------------------------------
-const { readLocalCreateState } = require('#model-apps/engine/managed/creates-local.js');
+const { readLocalCreateState } = require('../../../../../plugins/model-apps/engine/managed/creates-local.js');
 const { execFileSync } = require('node:child_process');
 const normalize = (g) => String(g || '').replace(/[{}]/g, '').toLowerCase();
-const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
+const { withAppBuildLease } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { appUniqueName } = require('../../../../../plugins/model-apps/engine/contract/app-unique-name.js');
 
 // Every file under `dir`, by relative path, to compare a workspace byte for byte.
 function filesOf(dir) {
@@ -1629,7 +1629,7 @@ test('a long view key reserves the room its commit takes; a key too long to reco
 
 // --- standalone discovery of a build whose spec leaves the app's unique name to be derived --------------------------------------
 test('standalone discovery finds the store of a build whose spec omits app.uniqueName, by the name the build derived', async () => {
-  const { openStandaloneManagedFence } = require('#model-apps/scripts/host/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../../../../../plugins/model-apps/scripts/host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const appDir = newDir();
   const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -1651,7 +1651,7 @@ test('standalone discovery finds the store of a build whose spec omits app.uniqu
 // path under a file and POSIX answers ENOTDIR; a path that IS a file answers ENOTDIR on both. Each means "no workspace there", as a
 // missing folder does, so discovery finds no debt and the caller's own folder check (host/safe-fs.js) is what refuses the write.
 test('standalone discovery reads a workspace path that is a file, or lies under one, as holding no store on every platform', () => {
-  const { openStandaloneManagedFence } = require('#model-apps/scripts/host/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../../../../../plugins/model-apps/scripts/host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const file = path.join(newDir(), 'app-folder.txt');
   fs.writeFileSync(file, 'a file, not a folder\n');

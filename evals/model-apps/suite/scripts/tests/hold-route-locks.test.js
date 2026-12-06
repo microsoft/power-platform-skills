@@ -17,11 +17,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
-const { runManagedFeature, createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { holdThrough } = require('#model-apps/engine/gates/epoch-hold.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { holdThrough } = require('../../../../../plugins/model-apps/engine/gates/epoch-hold.js');
 const { grantLease, settled } = require('./helpers/epoch-grant-lease.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION, BUILD_ROUTE_SITES } = require('./helpers/architecture.js');
 

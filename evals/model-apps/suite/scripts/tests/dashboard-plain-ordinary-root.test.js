@@ -8,9 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { plainDashboardBuild, dashboardsOf, recordsIn: records, RECORD, BOARD, SOLUTION } = require('./helpers/plain-dashboard-root.js');
-const { openPlainDashboardPublication } = require('#model-apps/scripts/host/dashboard-plain-publication.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { TERMINAL_CODES, LEASE_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { openPlainDashboardPublication } = require('../../../../../plugins/model-apps/scripts/host/dashboard-plain-publication.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { TERMINAL_CODES, LEASE_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const { witness, TERMINAL } = require('./helpers/build-root-witness.js');
 
 const isPublish = (s) => s.method === 'POST' && /\/PublishXml$/.test(s.path);
@@ -357,7 +357,7 @@ test('a record whose id a declared or settled dashboard binding holds under anot
     ['declared now', (id) => ({ family: 'dashboard', key: 'other', group: { root: { id }, originalDeclaration: { name: 'Other board' }, publication: { state: 'confirmed' } } }), [{ name: 'Other board', key: 'other', reconcile: 'declared', tiles }]],
     ['settled, no longer declared', (id) => ({ family: 'dashboard', key: 'retired', group: { root: { id }, originalDeclaration: { name: 'Retired board' }, publication: { state: 'confirmed' } } }), []],
   ];
-  const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../../../../plugins/model-apps/engine/contract/declared-features.js');
   for (const [name, unit, declared] of kinds) {
     const state = { made: new Map(), shown: new Set() };
     const restore = unmarkable();

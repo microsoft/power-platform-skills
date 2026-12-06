@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const {
   buildPagePlan, REQUIRED_PAGE_FIELDS, pageFile, pageEntities, pageDataMode, needsCaching, navTargets,
-} = require('#model-apps/engine/features/pages/page-plan.js');
+} = require('../../../../../plugins/model-apps/engine/features/pages/page-plan.js');
 
 function spec() {
   return {

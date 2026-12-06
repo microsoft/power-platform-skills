@@ -42,8 +42,8 @@
 
 const util = require('node:util');
 const vm = require('node:vm');
-const { READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE } = require('#model-apps/engine/transport/read-only-session.js');
-const { PLACEMENT } = require('#model-apps/engine/transport/sdk-facade.js');
+const { READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE } = require('../../../../../../plugins/model-apps/engine/transport/read-only-session.js');
+const { PLACEMENT } = require('../../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 
 // The core's members the compat layer calls to build a read session, and what each answers: an opaque handle, or one family.
 const FACTORIES = Object.freeze({

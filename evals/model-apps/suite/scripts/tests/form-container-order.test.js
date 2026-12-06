@@ -8,7 +8,7 @@
 // pre-removal array is off by one against the real one.
 const test = require('node:test');
 const assert = require('node:assert');
-const { planOrderMoves, matchContainer, claimedByAuthoredName } = require('#model-apps/engine/contract/form-container-match.js');
+const { planOrderMoves, matchContainer, claimedByAuthoredName } = require('../../../../../plugins/model-apps/engine/contract/form-container-match.js');
 
 // The SDK's moveElement on one array: remove first, then insert at `to` in the shortened array.
 const applyMove = (list, { from, to }) => {

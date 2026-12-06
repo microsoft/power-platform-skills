@@ -15,9 +15,9 @@ const os = require('node:os');
 const path = require('node:path');
 const {
   parseDownloadedPages, assignPageKeys, readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, compareText,
-} = require('#model-apps/scripts/download-model-app.js');
+} = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
-const { subtractRestored } = require('#model-apps/scripts/host/managed-restore-report.js');
+const { subtractRestored } = require('../../../../../plugins/model-apps/scripts/host/managed-restore-report.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
@@ -185,7 +185,7 @@ test('compareText orders by UTF-16 code units after lower-casing, so it gives th
   assert.ok(compareText(undefined, 'a') < 0);
   assert.ok(compareText('Page', 'page') < 0 && compareText('page', 'Page') > 0, 'texts that differ only in case still have one fixed order');
   // One comparator for the whole download: the Main-form names the membership read lists use the very function the rest does.
-  assert.strictEqual(compareText, require('#model-apps/engine/contract/compare-text.js').compareText);
+  assert.strictEqual(compareText, require('../../../../../plugins/model-apps/engine/contract/compare-text.js').compareText);
 });
 
 test('two downloads of one app write the same bytes whatever order the server answers in (pages, artifacts, tables, notes)', async () => {

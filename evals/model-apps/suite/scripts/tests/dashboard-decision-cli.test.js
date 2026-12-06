@@ -11,10 +11,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
-const { withAppBuildLease, isBuildLeaseActive } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { openDashboardJournal, readJournalFile, journalFile, applyDashboardDecision } = require('#model-apps/scripts/host/dashboard-create-journal.js');
-const { environmentFingerprint, workspaceRoot } = require('#model-apps/scripts/host/page-ownership-records.js');
+const { appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { withAppBuildLease, isBuildLeaseActive } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { openDashboardJournal, readJournalFile, journalFile, applyDashboardDecision } = require('../../../../../plugins/model-apps/scripts/host/dashboard-create-journal.js');
+const { environmentFingerprint, workspaceRoot } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
 const ENV = 'https://contoso.crm.dynamics.com';

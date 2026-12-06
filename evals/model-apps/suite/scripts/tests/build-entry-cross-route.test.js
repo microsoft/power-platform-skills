@@ -16,10 +16,10 @@ const { connectionRow } = require('./helpers/fake-power-platform.js');
 const org = require('./helpers/route-oracle-org.js');
 const lostDashboard = require('./helpers/dashboard-lost-create.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { runRecoveryCommand } = require('#model-apps/scripts/configuration-recovery.js');
-const createPlan = require('#model-apps/scripts/host/configuration-create-plan.js');
-const createState = require('#model-apps/scripts/host/configuration-create-state.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { runRecoveryCommand } = require('../../../../../plugins/model-apps/scripts/configuration-recovery.js');
+const createPlan = require('../../../../../plugins/model-apps/scripts/host/configuration-create-plan.js');
+const createState = require('../../../../../plugins/model-apps/scripts/host/configuration-create-state.js');
 
 async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV }) {
   const r = await mainRun(t, spec, { folder, orgOf, argv, answer: answer ? (req, text) => answer(req, text, 'engine') : null });
@@ -250,7 +250,7 @@ test('a configuration item whose receipt is owed and not settled stops the next 
 // the binding itself, with fresh reads, before the page is written. Each route in its own world. The gate's reads are those sent before
 // the build's first write; the engine route's go through its root and must be today's, in today's order, and the page then written.
 const { TOKEN } = require('./helpers/reach-cli.js');
-const sdkHttp = require('#model-apps/scripts/host/sdk-http-client.js');
+const sdkHttp = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const makeClient = sdkHttp.createAzHttpClient;
 const GATE_READS = /RetrieveCurrentOrganization|\/connectionreferences(\?\$select=connectionreferenceid|\()/;
 test('on the engine route a page naming a connection reference is written once the pages gate\'s own reads prove the binding, as on today\'s route', async (t) => {

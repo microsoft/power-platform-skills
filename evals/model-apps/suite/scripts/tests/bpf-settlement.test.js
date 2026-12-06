@@ -13,17 +13,17 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createWorkflowEffectGate } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
-const { settleDeclaredBpf, validateDeclaredBpf } = require('#model-apps/scripts/host/bpf-settlement.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createIntentCatalog } = require('../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { settleDeclaredBpf, validateDeclaredBpf } = require('../../../../../plugins/model-apps/scripts/host/bpf-settlement.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
 const { largestFlow } = require('./helpers/workflow-largest.js');
 
 const APP = 'contoso_app';
@@ -216,7 +216,7 @@ const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
 const answer400 = (code, message) => ({ statusCode: 400, body: { error: { code, message } } });
 
 test('an identity read that meets the metadata-cache lag of a table the build just created stops as the retry may ride out, sends nothing, and the next settlement creates once', async () => {
-  const { retryPolicyFor, isFreshTableReadLag } = require('#model-apps/scripts/host/retry-policy.js');
+  const { retryPolicyFor, isFreshTableReadLag } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-settle-');
   wire.script(nameRead, answer400('0x80041102', notInCache('account')));
@@ -232,7 +232,7 @@ test('an identity read that meets the metadata-cache lag of a table the build ju
 });
 
 test('an identity read that fails for a table the build did not create, for another table, or with any other answer stays final', async () => {
-  const { retryPolicyFor, isFreshTableReadLag } = require('#model-apps/scripts/host/retry-policy.js');
+  const { retryPolicyFor, isFreshTableReadLag } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   for (const [label, answer, freshTable] of [
     ['no freshTable', answer400('0x80041102', notInCache('account')), undefined],
     ['the answer names another table', answer400('0x80041102', notInCache('contoso_other')), 'account'],
@@ -661,7 +661,7 @@ test('a local copy with an edit no run sent stops every path before any request 
     advice = String(out.error.cause && out.error.cause.message);
     assert.equal(causeCategory(out.error), 'workspace-copy-unsent-edits');
     // A table the build just created changes nothing here (#796): the stop is the local copy's, never the lag's.
-    assert.equal(require('#model-apps/scripts/host/retry-policy.js').isFreshTableReadLag(out.error), false);
+    assert.equal(require('../../../../../plugins/model-apps/scripts/host/retry-policy.js').isFreshTableReadLag(out.error), false);
     assert.deepEqual(wire.log.slice(out.from), [], 'no request at all');
     assert.deepEqual(fs.readFileSync(file), bytes, 'the local copy is kept');
   }
@@ -791,7 +791,7 @@ test('a linear flow whose control steps are renamed, unnamed or indented is stil
 });
 
 test('every new workflow effect carries the edit switch to the shared gate as a boolean', async (t) => {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.workflowConditionalEdits]); return real(args, fn); };
@@ -832,7 +832,7 @@ test('a create that failed on this side before any request is sent again under i
 // The shared edit gate exempts the attempt's own activation only on a fresh read that found its row Draft
 // (editSwitchRequired `observedState`): every new effect says what the read before it observed.
 test('the default activation of its own create carries the Draft its fresh read observed; no other effect claims a read', async (t) => {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.effect.desiredState || null, args.observedState]); return real(args, fn); };
@@ -844,7 +844,7 @@ test('the default activation of its own create carries the Draft its fresh read 
 // A refusal of the shared gate is thrown before its effect is recorded: no effect exists to look up, so the driver
 // must not answer it as a write failure (that path reads the effect it expects to have been recorded).
 test('a refusal of the shared edit gate is the coded refusal of the run: nothing recorded or sent after it, and the attempt finishes later', async (t) => {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const reached = [];
   // The read the activation was planned on is withheld from the shared gate only, so the gate itself refuses.
@@ -899,7 +899,7 @@ test('the authored flow is recorded with the attempt and committed apart from th
 // The first process can be stopped inside that activation: its effect is recorded and the write's callback throws before
 // any request leaves, so a later process finds the create confirmed and the activation definitely unsent.
 async function heldAtActivation(wire, dir, decl = FLOW) {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   contract.withWorkflowEffect = (args, fn) => real(args, args.effect.effect === 'state'
     ? async () => { throw Object.assign(new Error('stopped before the activation left'), { code: 'LOCAL_STOP' }); } : fn);
@@ -977,7 +977,7 @@ for (const recovery of [false, true]) {
 test('an activation recorded without a row version is never sent; once the maker activates the proved row it settles with no write', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-settle-');
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Stop before the activation is recorded, then record it as an unconditional activation was recorded before.
   contract.withWorkflowEffect = (args, fn) => (args.effect.effect === 'state'
@@ -1155,7 +1155,7 @@ for (const mode of ['found-at-activation', 'already-active', 'sent']) {
 test('an activation another process found made while this one was about to record it is met: nothing is sent, and the attempt commits', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-met-race-');
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Between this run's read and its record of the activation, the maker activates the row and another process of the
   // same attempt records that fact.
@@ -1223,7 +1223,7 @@ function denseFlow(name, stages, steps) {
 const catalogFor = (flow) => createIntentCatalog([{ catalogKind: 'bpf', key: `account/${flow.name}`, scope: { kind: 'table', solution: SOL, table: 'account' }, declaration: flow }]);
 
 test('the completion bound is never cut down: a dense flow near the limit is reserved whole, and one beyond it is refused by its plan before anything is recorded or sent', async () => {
-  const { COMPLETION_MAX_BYTES } = require('#model-apps/scripts/host/managed-bindings.js');
+  const { COMPLETION_MAX_BYTES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-dense-');
   // Near the limit: what the commit adds to the store from the first write on stays within the attempt's reservation.

@@ -27,11 +27,11 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storedName, copyFixture } = require('./helpers/digest-fixture-names.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const loadedSdk = require('#model-apps/scripts/host/maker-sdk.js');
-const { buildLockName } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { pluginVersion } = require('#model-apps/scripts/host/app-spec.js');
-const { readOnlyWorkspaceStorage, WORKSPACE_PROBE_READ_ONLY } = require('#model-apps/scripts/host/workspace-binding.js');
-const { overlayStorage, announcingStorage, FIRST_FORMAT_2_PLUGIN_VERSION } = require('#model-apps/scripts/host/node/workspace-upgrade.js');
+const loadedSdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { buildLockName } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { pluginVersion } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { readOnlyWorkspaceStorage, WORKSPACE_PROBE_READ_ONLY } = require('../../../../../plugins/model-apps/scripts/host/workspace-binding.js');
+const { overlayStorage, announcingStorage, FIRST_FORMAT_2_PLUGIN_VERSION } = require('../../../../../plugins/model-apps/scripts/host/node/workspace-upgrade.js');
 
 const OWN = appUniqueName(kitchenSinkSpec());
 
@@ -149,7 +149,7 @@ function openedTheFolder(run) {
 
 // host/build-root-bases.js makeBuildBases — the engine host's writer of the app folder — opening `app`'s folder for `spec`.
 async function openWith(app, { spec = kitchenSinkSpec() } = {}) {
-  const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+  const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
   return hearing(async () => {
     (await makeBuildBases({ env: app.origin, spec, workspaceDir: app.workspace, persistent: true }, inertClient())).release();
   });

@@ -18,13 +18,13 @@ const { diskFixtures } = require('./helpers/view-continuation-disk.js');
 test('every decision of a kept view create, its record and its requests, on the Node route, are exactly as recorded', async (t) => {
   const disk = diskFixtures();
   t.after(disk.cleanup);
-  const answers = await V.continuationTraces(require('#model-apps/scripts/host/ordinary-view-continuation.js'), disk.fixtureFor);
+  const answers = await V.continuationTraces(require('../../../../../plugins/model-apps/scripts/host/ordinary-view-continuation.js'), disk.fixtureFor);
   assert.deepStrictEqual(Object.keys(answers), Object.keys(GOLDEN.continuation));
   for (const [name, steps] of Object.entries(answers)) assert.deepStrictEqual(steps, GOLDEN.continuation[name], name);
 });
 
 test('every answer of the proof by reads alone, and what reached its SDK and client, are exactly as recorded', async () => {
-  const { proveViewCreate } = require('#model-apps/engine/features/views/ordinary-view-proof.js');
+  const { proveViewCreate } = require('../../../../../plugins/model-apps/engine/features/views/ordinary-view-proof.js');
   const answers = await V.proofTraces((args, maker) => proveViewCreate({ ...args, makerSdk: Object.freeze({ load: () => maker }) }));
   assert.deepStrictEqual(answers, GOLDEN.proof);
 });
@@ -32,7 +32,7 @@ test('every answer of the proof by reads alone, and what reached its SDK and cli
 // --clear-workspace's check: a proved record is disposable; a create still owed, a record it cannot read and any other file of that name
 // (a lock, a write in flight) keep the workspace.
 test('what --clear-workspace keeps a workspace for is exactly as recorded', async (t) => {
-  const { assertClear } = require('#model-apps/scripts/host/ordinary-view-continuation.js');
+  const { assertClear } = require('../../../../../plugins/model-apps/scripts/host/ordinary-view-continuation.js');
   const disk = diskFixtures();
   t.after(disk.cleanup);
   const other = V.fileOf({ environmentFingerprint: V.recordOf().environmentFingerprint, appUniqueName: 'contoso_app', solutionUniqueName: 'contososolution', table: 'contoso_project', queryType: 0, nameKey: 'closed projects' });

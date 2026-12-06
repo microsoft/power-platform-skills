@@ -6,7 +6,7 @@
 // ever asked). A run records every request — method, path, headers (a declared length among them), the kind of its body and its bytes
 // (length and SHA-256) — and what the caller was answered: the create, the update, and the published copy compared with the last source.
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./fake-genpage-server.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
 
 const page = (body) => `import * as React from 'react';\nexport default function Page() { return <div>${body}</div>; }\n`;
 const big = () => {

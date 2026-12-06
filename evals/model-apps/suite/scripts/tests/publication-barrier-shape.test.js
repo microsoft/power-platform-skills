@@ -5,7 +5,7 @@
 // count a gate keeps of its changes moves only when its state does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier, createWithholdAllBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createPublicationBarrier, createWithholdAllBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 
 // [name, length] of each method, recorded from the module before any gate could be bound to it. The port publishScreen() answers
 // has three members more since: `watch`, through which a bound gate counts the barrier's
@@ -133,7 +133,7 @@ test('an ordinary barrier reads nothing it is handed; a withhold-all barrier is 
 });
 
 test('the pin screen answers its read methods and batch path as predicates: no Set, pattern or other mutable value is exported', () => {
-  const screen = require('#model-apps/scripts/host/publication-pin-screen.js');
+  const screen = require('../../../../../plugins/model-apps/scripts/host/publication-pin-screen.js');
   assert.deepEqual(Object.entries(screen).filter(([, value]) => typeof value !== 'function').map(([key]) => key), []);
   assert.deepEqual([screen.isReadMethod('GET'), screen.isReadMethod('HEAD'), screen.isReadMethod('DELETE'), screen.isReadMethod('get')], [true, true, false, false]);
   // Asked twice in a row: a shared global pattern would move its lastIndex and answer the second ask differently.

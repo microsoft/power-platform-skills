@@ -12,7 +12,7 @@ const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
 const MODULES = ['shape', 'http', 'credentials', 'cancel', 'clock', 'entropy', 'sources', 'records', 'records-reader', 'records-owner', 'storage', 'staging', 'authority', 'grant', 'sinks', 'url', 'compiler', 'sdk', 'requirements', 'capabilities'];
-const ports = Object.fromEntries(MODULES.map((name) => [name, require(`#model-apps/engine/ports/${name}.js`)]));
+const ports = Object.fromEntries(MODULES.map((name) => [name, require(`../../../../../plugins/model-apps/engine/ports/${name}.js`)]));
 const { PORT_PROBLEMS } = ports.shape;
 const CODES = new Set(Object.values(PORT_PROBLEMS));
 const { createCancelController } = ports.cancel;

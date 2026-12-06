@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
-const REGISTER = require('#model-apps/engine/contract/create-kinds.json');
+const REGISTER = require('../../../../../plugins/model-apps/engine/contract/create-kinds.json');
 // seeder is the sample-data step's view of the SDK that counts the writes it sends (entity-provision.js): its creates are the SDK's.
 // `ports.<capability>` is an engine operation's port (engine/operations/*.js): an operation reaches the environment only through
 // it, so its creates are made there and the entry script's port binding (`sdk.createSolution(` inside it) is a second site.
@@ -114,7 +114,7 @@ test('every SDK method the plugin calls, and every one its compatibility entry e
 });
 
 test('a kind\'s recovery class agrees with what the live run measured', () => {
-  const { createPolicyFor } = require('#model-apps/engine/contract/resend-policy.js');
+  const { createPolicyFor } = require('../../../../../plugins/model-apps/engine/contract/resend-policy.js');
   for (const kind of REGISTER.kinds) {
     const entries = kind.subkinds ? kind.subkinds : kind.kind.split('|').map((k) => ({ kind: k, recoveryClass: kind.recoveryClass }));
     for (const e of entries) {
@@ -205,7 +205,7 @@ test('every kind the build sends says what is known of its client id and duplica
 });
 
 test('the resend policy takes resendWhenAbsent from the register, and an unknown or unverified kind holds', () => {
-  const { resendWhenAbsentFor } = require('#model-apps/engine/contract/resend-policy.js');
+  const { resendWhenAbsentFor } = require('../../../../../plugins/model-apps/engine/contract/resend-policy.js');
   for (const [kind, e] of Object.entries(REGISTER.clientIds)) assert.equal(resendWhenAbsentFor(kind), e.resendWhenAbsent === true && Boolean(e.liveVerified), kind);
   assert.equal(resendWhenAbsentFor('no-such-kind'), false);
   assert.equal(resendWhenAbsentFor('constructor'), false);

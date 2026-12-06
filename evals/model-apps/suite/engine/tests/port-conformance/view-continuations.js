@@ -11,7 +11,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
 
 const METHODS = ['readRecord', 'amendRecord', 'holdsDraftFile'];
 const VIEW_ID = '11111111-2222-4333-8444-555555555555';

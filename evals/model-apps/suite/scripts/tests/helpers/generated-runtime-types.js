@@ -11,7 +11,7 @@
 // (The SDK of the previous major version read the metadata through a facade member a test could replace; the current one reads it inside the
 // generator, so the transport is the seam.)
 const { makeTempDir } = require('./temp-dirs.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const label = (text) => ({ LocalizedLabels: [{ Label: text, LanguageCode: 1033 }], UserLocalizedLabel: { Label: text, LanguageCode: 1033 } });
 const column = (logicalName, attributeType, display) => ({

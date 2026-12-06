@@ -16,10 +16,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { serviceCodeOf, retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { serviceCodeOf, retryPolicyFor } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { isTransientHalt, buildModelApp } = require('./helpers/build-host-for-test.js');
 const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
 

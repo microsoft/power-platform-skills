@@ -7,13 +7,13 @@
 // form-subgrid-placement-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const placement = require('#model-apps/engine/contract/form-subgrid-placement.js');
-const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('#model-apps/scripts/host/app-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { renderFormWireframe } = require('#model-apps/engine/features/forms/preview.js');
-const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
+const placement = require('../../../../../plugins/model-apps/engine/contract/form-subgrid-placement.js');
+const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { compileFormIntent } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { renderFormWireframe } = require('../../../../../plugins/model-apps/engine/features/forms/preview.js');
+const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
 
 const SUBGRID_CLASS = '{E7A81278-8635-4D9E-8D4D-59480B391C5B}';
 

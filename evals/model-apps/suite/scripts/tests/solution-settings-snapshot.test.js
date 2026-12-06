@@ -15,12 +15,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { fork, spawnSync } = require('node:child_process');
 const { once } = require('node:events');
-const ss = require('#model-apps/scripts/solution-settings.js');
+const ss = require('../../../../../plugins/model-apps/scripts/solution-settings.js');
 const { createCloud, ORG } = require('./helpers/fake-power-platform.js');
 const { runInConsoles, controlProblem } = require('./helpers/console-event.js');
 const { untilPidGone, onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
-const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('#model-apps/scripts/host/temp-workspace.js');
-const { createPrivateFile } = require('#model-apps/scripts/host/private-folder.js');
+const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
+const { createPrivateFile } = require('../../../../../plugins/model-apps/scripts/host/private-folder.js');
 const { pluginFolderOf, workFoldersIn, filesUnder, ownerRecordOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
 
 const SECRET = 'synthetic-snapshot-secret-not-a-real-value';

@@ -13,10 +13,10 @@ const path = require('node:path');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { makeOrg, spec: orgSpec } = require('./helpers/route-oracle-org.js');
-const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
-const realEngineDeps = require('#model-apps/scripts/host/engine-build-deps.js');
-const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
-const { makeRunner, provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+const realSdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const realEngineDeps = require('../../../../../plugins/model-apps/scripts/host/engine-build-deps.js');
+const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
+const { makeRunner, provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';

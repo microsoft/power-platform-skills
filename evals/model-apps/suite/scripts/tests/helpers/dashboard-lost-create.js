@@ -125,8 +125,8 @@ function editCopy(folder, id) {
 }
 // The maker SDK over the organisation, its requests counted in `sent`.
 function makerSdk({ folder, orgOf }, sent = []) {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+  const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const own = answers(orgOf);
   const request = async (req) => { sent.push(`${req.method} ${req.url}`); return (await own(req, req.body, 'today')) || orgOf.request(req); };
   return createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder.workspaceDir), instanceUrl: org.ENVIRONMENT,

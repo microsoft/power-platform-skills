@@ -14,15 +14,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
-const { createEngine, CAPABILITIES } = require('#model-apps/engine/index.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-const { CONFIGURATION_RECOVER_PORTS } = require('#model-apps/engine/contract/configuration-recover-ports.js');
-const { createConfigurationRecoveryRun } = require('#model-apps/engine/features/configuration/configuration-recovery-run.js');
-const { pluginVersion } = require('#model-apps/scripts/host/app-spec.js');
-const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { createEngine, CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const { CONFIGURATION_RECOVER_PORTS } = require('../../../../../plugins/model-apps/engine/contract/configuration-recover-ports.js');
+const { createConfigurationRecoveryRun } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-recovery-run.js');
+const { pluginVersion } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/host/node/url.js');
 // The recovery command line registers the host the operation runs over as it loads.
-require('#model-apps/scripts/configuration-recovery.js');
-const { registeredRecoveryHost } = require('#model-apps/scripts/host/configuration-recovery-node.js');
+require('../../../../../plugins/model-apps/scripts/configuration-recovery.js');
+const { registeredRecoveryHost } = require('../../../../../plugins/model-apps/scripts/host/configuration-recovery-node.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const W = require('./helpers/configuration-foldb-vectors.js');
 

@@ -11,11 +11,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Wrapped before the reconcilers and the harness load: both take these exports when they are required.
-const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
+const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const runs = [];
 const runManagedFeature = contract.runManagedFeature;
 contract.runManagedFeature = (args) => { runs.push(args); return runManagedFeature(args); };
-const barrierModule = require('#model-apps/scripts/host/publication-barrier.js');
+const barrierModule = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const createPublicationBarrier = barrierModule.createPublicationBarrier;
 let onBarrier = null;
 barrierModule.createPublicationBarrier = (...a) => { const b = createPublicationBarrier(...a); return onBarrier ? onBarrier(b) : b; };
@@ -26,16 +26,16 @@ const { makerRun, settle, declared, catalogFor } = require('./helpers/dashboard-
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { guid, createHarness, seedForm } = require('./helpers/form-store-harness.js');
-const { publishDeclaredDashboard } = require('#model-apps/scripts/host/dashboard-reconcile.js');
-const flr = require('#model-apps/scripts/host/form-layout-reconcile.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { dashboardNameKey } = require('#model-apps/scripts/host/app-spec.js');
-const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js'); // the client the engine sends its Dataverse requests through
+const { publishDeclaredDashboard } = require('../../../../../plugins/model-apps/scripts/host/dashboard-reconcile.js');
+const flr = require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createIntentCatalog } = require('../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const { compileFormIntent } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { dashboardNameKey } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { requestClientOf } = require('../../../../../plugins/model-apps/engine/transport/dataverse-requests.js'); // the client the engine sends its Dataverse requests through
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 

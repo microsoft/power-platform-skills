@@ -14,10 +14,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const runner = require('#model-apps/scripts/host/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const runner = require('../../../../../plugins/model-apps/scripts/host/data-fix-runner.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
 const TOKEN = 'x'.repeat(48);

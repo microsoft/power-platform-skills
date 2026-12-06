@@ -10,8 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sameInRealmAsOnNode } = require('./write-realm.js');
 const { registeredEngine } = require('./registered-engine.js');
-const { PAGE_UPLOAD_PORTS } = require('#model-apps/engine/contract/page-upload-ports.js');
-const { PAGE_COMMAND_PORTS } = require('#model-apps/engine/contract/page-command-ports.js');
+const { PAGE_UPLOAD_PORTS } = require('../../../../../../plugins/model-apps/engine/contract/page-upload-ports.js');
+const { PAGE_COMMAND_PORTS } = require('../../../../../../plugins/model-apps/engine/contract/page-command-ports.js');
 const memory = require('./page-upload-memory.js');
 
 const TESTS = path.resolve(__dirname, '..');

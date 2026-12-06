@@ -8,8 +8,8 @@ const BAD_UTF8 = [...Buffer.from('{"workflowid":"11111111-1111-4111-8111-1111111
 const outcome = (fn) => { try { const v = fn(); return { value: v === undefined ? null : JSON.parse(JSON.stringify(v)) }; } catch (e) { return { threw: e.code || e.name }; } };
 
 function nodeSources() {
-  const W = require('#model-apps/scripts/host/workflow-effect-context.js');
-  const A = require('#model-apps/scripts/host/dashboard-create-answers.js');
+  const W = require('../../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+  const A = require('../../../../../../plugins/model-apps/scripts/host/dashboard-create-answers.js');
   const bodies = {
     text: '{"workflowid":"11111111-1111-4111-8111-111111111111","name":"x"}',
     buffer: Buffer.from('{"workflowid":"11111111-1111-4111-8111-111111111111","name":"x"}'),

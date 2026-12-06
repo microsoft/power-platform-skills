@@ -4,10 +4,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('node:crypto');
-const { decodeUtf8Fatal, encodeUtf8 } = require('#model-apps/engine/pages/utf8.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { typescriptFromScript } = require('#model-apps/engine/pages/typescript-script.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { decodeUtf8Fatal, encodeUtf8 } = require('../../../../../plugins/model-apps/engine/pages/utf8.js');
+const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
+const { typescriptFromScript } = require('../../../../../plugins/model-apps/engine/pages/typescript-script.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 // mulberry32: a seeded stream, so a failure names bytes that can be replayed.
 function random(seed) {
@@ -61,8 +61,8 @@ test('the engine encodes and hashes a text as Node does: the same UTF-8 bytes an
 });
 
 test('the compiler is evaluated from its script text with nothing but the language, and a wrong version is refused', () => {
-  const script = require('node:zlib').brotliDecompressSync(require('node:fs').readFileSync(require.resolve('#model-apps/scripts/vendor/typescript/typescript.min.js.br'))).toString('utf8');
-  const { version } = require('#model-apps/scripts/vendor/typescript/PROVENANCE.json');
+  const script = require('node:zlib').brotliDecompressSync(require('node:fs').readFileSync(require.resolve('../../../../../plugins/model-apps/scripts/vendor/typescript/typescript.min.js.br'))).toString('utf8');
+  const { version } = require('../../../../../plugins/model-apps/scripts/vendor/typescript/PROVENANCE.json');
   const ts = typescriptFromScript(script, { version });
   assert.strictEqual(ts.version, loadVendoredTypeScript().version);
   assert.strictEqual(typeof globalThis.ts, 'undefined', 'the compiler leaves nothing on the global object');

@@ -23,19 +23,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const S = require('./helpers/request-scope-scenarios.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { withConfigurationWriteView, configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
-const { withWorkflowEffectView, createWorkflowEffectGate } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
-const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
-const { scopedClient, scopeOf } = require('#model-apps/engine/context/request-scope.js');
-const { CONFIGURATION_WRITE } = require('#model-apps/engine/context/configuration-scope.js');
-const { openWorkflowEffect } = require('#model-apps/engine/context/workflow-effect-gate.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { withConfigurationWriteView, configurationSendOnce } = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { withWorkflowEffectView, createWorkflowEffectGate } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
+const { scopedClient, scopeOf } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
+const { CONFIGURATION_WRITE } = require('../../../../../plugins/model-apps/engine/context/configuration-scope.js');
+const { openWorkflowEffect } = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
 
 // The vendored SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (it installs the
 // headless `window` the core needs at load) and the compat entry is handed the core.
-const SDK_NODE = require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_NODE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 const { ROW_A, ROW_B, deferred } = S;
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 const json = (value) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });

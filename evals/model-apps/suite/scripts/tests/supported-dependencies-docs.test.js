@@ -13,7 +13,7 @@ const {
   FEATURE_DEV_KEYS,
   buildDependencyMap,
   buildDevDependencyMap,
-} = require('#model-apps/engine/features/pages/supported-dependencies.js');
+} = require('../../../../../plugins/model-apps/engine/features/pages/supported-dependencies.js');
 
 const ROOT = path.join(PLUGIN_ROOT);
 

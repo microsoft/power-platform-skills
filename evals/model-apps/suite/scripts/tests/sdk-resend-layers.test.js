@@ -21,10 +21,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { deleteStep, runTeardown, teardownHandlers } = require('#model-apps/scripts/host/sdk-teardown.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { deleteStep, runTeardown, teardownHandlers } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
-const { answersTypedOutcomes } = require('#model-apps/engine/transport/push-result.js');
+const { answersTypedOutcomes } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const TYPED = answersTypedOutcomes(require(BUNDLE));
@@ -409,8 +409,8 @@ test('a publish the lock refuses is sent ONCE by the SDK and the client alike, a
 
 test('a publish the plugin sends itself (publishTablesXml, publishAppComponents) is re-sent for a deadlock by the client alone — 1 s, 2 s, 4 s, four sends at most — and sent once when the lock refuses it', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { publishTablesXml } = require('#model-apps/engine/managed/table-publish.js');
-  const { publishAppComponents } = require('#model-apps/engine/managed/app-components.js');
+  const { publishTablesXml } = require('../../../../../plugins/model-apps/engine/managed/table-publish.js');
+  const { publishAppComponents } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
   for (const [what, answers, sends, waits, ok] of [
     ['one deadlock', ['deadlock', 'ok'], 2, [1000], true],
     ['a deadlock that never clears', ['deadlock'], 4, [1000, 2000, 4000], false],

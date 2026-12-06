@@ -15,8 +15,8 @@ const GOLDEN = path.join(__dirname, 'fixtures', 'build-host-scenarios.golden.jso
 const golden = () => JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
 
 test('the build host decides, informs and ends a run as the golden recorded (Node)', async () => {
-  const select = require('#model-apps/engine/build/host-select.js');
-  assert.equal(select.settleNet, require('#model-apps/engine/build/root-settle.js').settleNet, 'the selection hands on the root end\'s own net');
+  const select = require('../../../../../plugins/model-apps/engine/build/host-select.js');
+  assert.equal(select.settleNet, require('../../../../../plugins/model-apps/engine/build/root-settle.js').settleNet, 'the selection hands on the root end\'s own net');
   assert.deepEqual(JSON.parse(await traceWith(select)), golden());
 });
 
@@ -41,7 +41,7 @@ test('the build modules moved into the engine load on the hosted realm without t
 });
 
 test('a net made without a report port is refused by name, before the root is touched', () => {
-  const { settleNet } = require('#model-apps/engine/build/root-settle.js');
+  const { settleNet } = require('../../../../../plugins/model-apps/engine/build/root-settle.js');
   const touched = [];
   const built = new Proxy({}, { get: (_, key) => { touched.push(key); return async () => {}; } });
   for (const ports of [undefined, null, {}, { report: 'stderr' }]) {
@@ -50,7 +50,7 @@ test('a net made without a report port is refused by name, before the root is to
   assert.deepEqual(touched, []);
 });
 test('a report port behind an accessor is read once, as the net is made, and that one read is the report used', async () => {
-  const { settleNet } = require('#model-apps/engine/build/root-settle.js');
+  const { settleNet } = require('../../../../../plugins/model-apps/engine/build/root-settle.js');
   let reads = 0;
   const lines = [];
   const ports = { get report() { reads += 1; if (reads > 1) throw new Error('second read of report'); return (line) => { lines.push(line); }; } };

@@ -11,15 +11,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('#model-apps/engine/ports/writer.js');
-const { takeStoreMembers } = require('#model-apps/engine/ports/managed-bindings-store.js');
+const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
+const { takeStoreMembers } = require('../../../../../plugins/model-apps/engine/ports/managed-bindings-store.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerLagConformance } = require('../../engine/tests/port-conformance/lag.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
-const lease = require('#model-apps/scripts/host/app-operation-lease.js');
+const { nodeWriterPorts } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const lease = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 
 registerLeasesConformance('node writer ports', async () => ({
   port: nodeWriterPorts().leases,
@@ -90,7 +90,7 @@ test('the memory lag reads the memory clock, and its jitter is its own seeded st
 });
 
 test('both compositions\' clocks refuse a sleep the Node clock refuses: a bad time, or no cancel port', async () => {
-  const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
+  const { createCancelController } = require('../../../../../plugins/model-apps/engine/ports/cancel.js');
   const { signal } = createCancelController();
   for (const [name, { clock }] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
     for (const [ms, options] of [[-1, { cancel: signal }], [Infinity, { cancel: signal }], ['5', { cancel: signal }], [5, undefined], [5, {}], [5, { cancel: {} }]]) {
@@ -102,7 +102,7 @@ test('both compositions\' clocks refuse a sleep the Node clock refuses: a bad ti
 // The url parse either composition hands the writer resolves a relative text against a base, as the url port says: the url-facts
 // corpus, which holds relative inputs with their base, answered case for case.
 test('both compositions\' url parse answers every case of the url-facts corpus, with its base', () => {
-  const CORPUS = require('#model-apps/engine/support/url-facts.corpus.json');
+  const CORPUS = require('../../../../../plugins/model-apps/engine/support/url-facts.corpus.json');
   assert.ok(CORPUS.cases.some((c) => c.base !== undefined), 'the corpus holds cases with a base');
   for (const [name, { url }] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
     for (const c of CORPUS.cases) assert.deepEqual(url.parse(c.input, c.base), c.facts, `${name}: ${JSON.stringify([c.input, c.base])}`);
@@ -179,7 +179,7 @@ test('in a bare V8 context too, the writer\'s ports and latches are taken once',
 // store, and the protected-configuration question answers yes (fail closed). Only a caller that names no workspace and hands no lease
 // port is refused, as a missing port, before anything is read.
 test('the binding-group openers keep their refusals: a workspace the lease port cannot resolve is an unreadable store', () => {
-  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('#model-apps/scripts/host/sdk-build.js');
+  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const spec = { app: { name: 'Probe' }, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' } };
   const leaseOnly = Object.freeze({ leases: Object.freeze({ workspaceOf: lease.applyWorkspaceOf }) });
   const given = { apply: true, env: 'https://contoso.crm.dynamics.com', appDir: 42, ports: leaseOnly };
@@ -197,10 +197,10 @@ test('the Node leases and stores are the library bindings\' own, one instance pe
   assert.equal(a.leases.acquirePages, lease.acquireAppPagesLease);
   assert.equal(a.leases.isBuildActive, lease.isBuildLeaseActive);
   assert.equal(a.leases.workspaceOf, lease.applyWorkspaceOf);
-  assert.equal(a.stores.pageOwnership, require('#model-apps/scripts/host/page-ownership-records.js'));
-  assert.equal(a.stores.pagePublish, require('#model-apps/scripts/host/page-publish-records.js'));
-  assert.equal(a.stores.webResources, require('#model-apps/scripts/host/web-resource-records.js'));
-  assert.equal(a.stores.dashboardCreations, require('#model-apps/scripts/host/dashboard-creation-records.js'));
+  assert.equal(a.stores.pageOwnership, require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js'));
+  assert.equal(a.stores.pagePublish, require('../../../../../plugins/model-apps/scripts/host/page-publish-records.js'));
+  assert.equal(a.stores.webResources, require('../../../../../plugins/model-apps/scripts/host/web-resource-records.js'));
+  assert.equal(a.stores.dashboardCreations, require('../../../../../plugins/model-apps/scripts/host/dashboard-creation-records.js'));
   for (const key of ['pageOwnership', 'pagePublish', 'webResources', 'dashboardCreations']) assert.equal(a.stores[key], b.stores[key], key);
   for (const key of ['withBuild', 'acquirePages', 'isBuildActive', 'workspaceOf']) assert.equal(a.leases[key], b.leases[key], key);
 });
@@ -215,7 +215,7 @@ test('a capability one composition\'s lease made is held for another composition
 });
 
 test('the default-view holds store forwards to the library binding at each call, so naming it loads nothing', () => {
-  const holds = require('#model-apps/scripts/host/default-view-holds.js');
+  const holds = require('../../../../../plugins/model-apps/scripts/host/default-view-holds.js');
   const seen = [];
   const own = { defaultViewHolds: holds.defaultViewHolds, holdPersistedDefaultViews: holds.holdPersistedDefaultViews };
   try {

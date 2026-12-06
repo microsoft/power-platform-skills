@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { webResourceOpts, runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
-const { pageSourceFileErrors, webResourceSourceFileErrors, appSourceFileErrors } = require('#model-apps/scripts/host/content-hash.js');
-const { confinedReader } = require('#model-apps/scripts/host/deployed-baseline.js');
-const { resolveAppSource } = require('#model-apps/scripts/host/app-source-path.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { webResourceOpts, runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { pageSourceFileErrors, webResourceSourceFileErrors, appSourceFileErrors } = require('../../../../../plugins/model-apps/scripts/host/content-hash.js');
+const { confinedReader } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+const { resolveAppSource } = require('../../../../../plugins/model-apps/scripts/host/app-source-path.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 function specWithSource(file) {

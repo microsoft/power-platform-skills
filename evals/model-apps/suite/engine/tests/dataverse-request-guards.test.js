@@ -5,8 +5,8 @@
 // the registered hosting profile has it on as well, for a host that supplies the environment port and the url service.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngineWithProfile } = require('#model-apps/engine/create-with-profile.js');
-const registered = require('#model-apps/engine/index.js');
+const { createEngineWithProfile } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
+const registered = require('../../../../../plugins/model-apps/engine/index.js');
 const { createMemoryEnvironment } = require('./helpers/memory-environment.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { ENV, JWT, guardCases, runGuardCase, judgeGuardCase, probeEngineApi } = require('./helpers/dataverse-request-guards.js');

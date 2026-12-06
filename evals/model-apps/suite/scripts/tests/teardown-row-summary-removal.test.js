@@ -10,10 +10,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { runTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { teardownModelApp: engineTeardownModelApp } = require('#model-apps/scripts/teardown-model-app.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { runTeardown, KIND_HANDLERS } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { teardownModelApp: engineTeardownModelApp } = require('../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);

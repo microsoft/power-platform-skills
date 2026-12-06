@@ -29,7 +29,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('./helpers/read-targets.js');
 const { sinkArguments } = require('./helpers/read-reach.js');
-const { readShapeRefusal, READ_TARGETS, API_VERSIONS, READ_QUERY_OPTIONS } = require('#model-apps/engine/transport/read-policy.js');
+const { readShapeRefusal, READ_TARGETS, API_VERSIONS, READ_QUERY_OPTIONS } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TARGETS = READ_TARGETS['app.read'];

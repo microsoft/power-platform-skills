@@ -20,14 +20,14 @@ const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const outputRedaction = require('#model-apps/scripts/host/output-redaction.js');
-const { sdkFirst, connectivity, powerAppsPreflight } = require('#model-apps/scripts/host/sdk-first.js');
-const { createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
-const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
-const { writeRootOver } = require('#model-apps/scripts/host/build-write-parts.js');
-const { createNodeCancel } = require('#model-apps/scripts/host/node/cancel.js');
-const { onProcessEnd } = require('#model-apps/scripts/host/node/exit-cleanup.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const outputRedaction = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+const { sdkFirst, connectivity, powerAppsPreflight } = require('../../../../../plugins/model-apps/scripts/host/sdk-first.js');
+const { createBuildWriteRoot } = require('../../../../../plugins/model-apps/engine/gates/write-root.js');
+const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
+const { writeRootOver } = require('../../../../../plugins/model-apps/scripts/host/build-write-parts.js');
+const { createNodeCancel } = require('../../../../../plugins/model-apps/scripts/host/node/cancel.js');
+const { onProcessEnd } = require('../../../../../plugins/model-apps/scripts/host/node/exit-cleanup.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { fakeCli, alive, until, LIVE_TOKEN } = require('./helpers/secure-build-root.js');
 
@@ -276,7 +276,7 @@ test('engine route: a Dataverse token read that runs out of time ends the Azure 
 });
 
 test('older apply route: the HTTP client\'s timed-out Dataverse token read ends the Azure CLI tree before the request is refused, and sends nothing', async (t) => {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const org = 'https://contoso-lifetime-sync-apply.crm.dynamics.com';
   let sent = 0;
   const client = createAzHttpClient(org, { request: async () => { sent += 1; return { status: 200, headers: {}, body: '{}' }; }, sleep: async () => {} });

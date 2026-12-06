@@ -8,9 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
-const { readLookupMetadata, tableLookups } = require('#model-apps/engine/read/lookup-metadata.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
+const { readLookupMetadata, tableLookups } = require('../../../../../plugins/model-apps/engine/read/lookup-metadata.js');
 
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'get-lookup-metadata.js');
 const ENV = 'https://contoso.crm.dynamics.com';

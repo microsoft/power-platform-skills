@@ -6,9 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const realPac = require('#model-apps/scripts/host/pac-fallback.js');
-const { connectivity, connectivityRefusal } = require('#model-apps/scripts/host/sdk-first.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const realPac = require('../../../../../plugins/model-apps/scripts/host/pac-fallback.js');
+const { connectivity, connectivityRefusal } = require('../../../../../plugins/model-apps/scripts/host/sdk-first.js');
 
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'connector.js');
 const { readRequest, pacArgs, answer, describeFailure, connectorShortName } = require(SCRIPT);

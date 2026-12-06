@@ -11,9 +11,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
+const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { planFiles } = require('./helpers/plan-files.js');
 
@@ -111,13 +111,13 @@ test('the services are read as they always were: a key the engine does not name 
   for (const services of [null, 3, 'x']) {
     assert.throws(() => createEngine({}, { profile: 'local', services }), { name: 'TypeError', message: 'createEngine: services must be an object ({ url, facts })' }, JSON.stringify(services));
   }
-  const { readServices } = require('#model-apps/engine/services.js');
+  const { readServices } = require('../../../../../plugins/model-apps/engine/services.js');
   assert.deepEqual(Object.keys(readServices(SERVICES).facts).sort(), ['parseUrl', 'pluginVersion']);
 });
 
 test("the command line host's own extras come only through its set of owned inputs, and change nothing an engine offers", async () => {
-  const { LocalInputs } = require('#model-apps/engine/support/local-inputs.js');
-  const { runFacts } = require('#model-apps/engine/snapshot.js');
+  const { LocalInputs } = require('../../../../../plugins/model-apps/engine/support/local-inputs.js');
+  const { runFacts } = require('../../../../../plugins/model-apps/engine/snapshot.js');
   const facts = Object.freeze({ pluginVersion: '2.25.0' });
   const local = new LocalInputs({ decodeReplace: (bytes) => String(bytes.byteLength), readOnlyPorts: ['files.appSourceFileErrors'] });
   const given = runFacts(local, facts);
@@ -171,18 +171,18 @@ test('an operation is handed a frozen context that holds only what its descripto
 });
 
 test('the validation profiles are one frozen list, the contract\'s, which the operations take', () => {
-  const contract = require('#model-apps/engine/contract/app-spec.js');
+  const contract = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
   assert.ok(Object.isFrozen(contract.VALIDATION_PROFILES));
-  assert.equal(require('#model-apps/engine/operations/spec-validate.js').VALIDATION_PROFILES, contract.VALIDATION_PROFILES);
-  assert.equal(require('#model-apps/engine/contract/index.js').VALIDATION_PROFILES, contract.VALIDATION_PROFILES);
+  assert.equal(require('../../../../../plugins/model-apps/engine/operations/spec-validate.js').VALIDATION_PROFILES, contract.VALIDATION_PROFILES);
+  assert.equal(require('../../../../../plugins/model-apps/engine/contract/index.js').VALIDATION_PROFILES, contract.VALIDATION_PROFILES);
 });
 
 // app.verify migrates and judges the spec in the engine, with verification's own leniency, as the authoring operations judge theirs:
 // it needs the engine services and no legacy port. A rule an earlier release did not enforce (here a view key the build now refuses)
 // is a warning, streamed before the environment is asked; a spec verification still refuses is SPEC_INVALID, its warnings first.
 test('app.verify judges the spec in the engine with verification\'s leniency, needing the services and no legacy port', async () => {
-  const contract = require('#model-apps/engine/contract/app-spec.js');
-  const op = require('#model-apps/engine/operations/app-verify.js');
+  const contract = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
+  const op = require('../../../../../plugins/model-apps/engine/operations/app-verify.js');
   assert.equal(op.legacy, undefined);
   assert.deepEqual(op.services, ['url', 'facts']);
   const input = (over) => ({ spec: spec(over), env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' });

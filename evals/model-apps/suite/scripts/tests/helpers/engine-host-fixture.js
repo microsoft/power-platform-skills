@@ -28,8 +28,8 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
   const ownHttps = socket !== null && typeof socket === 'object' && Object.hasOwn(socket, 'agents') && socket.agents !== null
     && typeof socket.agents === 'object' && Object.hasOwn(socket.agents, 'https') && socket.agents.https instanceof https.Agent;
   if (!ownHttps) throw new Error('the engine host fixture needs a socket with its own https agent under `agents`');
-  const realParts = require('#model-apps/scripts/host/engine-build-parts.js');
-  const realRoot = require('#model-apps/scripts/host/build-root.js');
+  const realParts = require('../../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+  const realRoot = require('../../../../../../plugins/model-apps/scripts/host/build-root.js');
   // `makerSdk`: a test's watch on the SDKs the bases part makes (its host/maker-sdk.js module), for a test that counts the SDKs a build
   // makes or the workspaces it prepares. The production bases part is then loaded over that module and nothing else.
   const madeBases = makerSdk ? basesOver(makerSdk) : null;
@@ -79,7 +79,7 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
 // the host's maker port (host/node/maker-ports.js), which is where the part makes its SDKs and workspace stores — an override of
 // host/maker-sdk.js on the part itself would bind a module the part never requires, and the real SDK would run unseen.
 function basesOver(makerSdk) {
-  const { nodeMakerPorts } = require('#model-apps/scripts/host/node/maker-ports.js');
+  const { nodeMakerPorts } = require('../../../../../../plugins/model-apps/scripts/host/node/maker-ports.js');
   const port = { nodeMakerPorts: () => nodeMakerPorts(() => makerSdk) };
   return loadCli(BASES, { requires: { './node/maker-ports.js': port } }).exports.makeBuildBases;
 }

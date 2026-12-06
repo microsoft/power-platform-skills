@@ -239,8 +239,8 @@ test('dataverse-request.js sends a method the port does not take (M-SEARCH, an i
 });
 
 test('socketForBody keeps the built-in socket for exactly the methods the port refuses', () => {
-  const { socketForBody } = require('#model-apps/scripts/host/dataverse-auth.js');
-  const { checkSendCall } = require('#model-apps/engine/ports/http.js');
+  const { socketForBody } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const { checkSendCall } = require('../../../../../plugins/model-apps/engine/ports/http.js');
   const chosen = { request: () => {} };
   const call = (method) => ({ method, url: `${CONTOSO}/api/data/v9.2/x`, headers: {}, audience: 'dataverse', deadlineMs: 1, maxResponseBytes: 1,
     cancel: { isCancelled: () => false, onCancel: () => () => {} } });
@@ -269,7 +269,7 @@ const HEADER_NAMED_KEYS = Object.freeze({
 });
 
 test('no source writes a request header the port refuses but the pinned sites, and each Authorization it writes is one bearer value', () => {
-  const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS } = require('#model-apps/engine/ports/http.js');
+  const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS } = require('../../../../../plugins/model-apps/engine/ports/http.js');
   const refused = new Set([...FORBIDDEN_REQUEST_HEADERS, ...FRAMING_REQUEST_HEADERS.filter((n) => n !== 'content-length'), 'authorization', 'content-length']);
   const found = {};
   const walk = (dir) => {

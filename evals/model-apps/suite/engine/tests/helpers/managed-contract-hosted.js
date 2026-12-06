@@ -11,13 +11,13 @@
 //   answers           the answer rules over the engine's SHA-256, UTF-8 decoding and the host's url parse (`parse`, handed in
 //                     from the test as helpers/node-url-facts.js answers it, since the realm has no URL); which bodies are bytes
 //                     the rules decide themselves (any Uint8Array), as they do on Node.
-const { createManagedFeatureContract } = require('#model-apps/engine/managed/managed-feature-contract.js');
-const { createDashboardCreateAnswers } = require('#model-apps/engine/managed/dashboard-create-answers.js');
-const { withWorkflowEffectView } = require('#model-apps/engine/managed/workflow-effect-context.js');
-const { declarationChecker } = require('#model-apps/engine/managed/binding-facts.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
-const { uuidV4FromBytes } = require('#model-apps/engine/ports/entropy.js');
+const { createManagedFeatureContract } = require('../../../../../../plugins/model-apps/engine/managed/managed-feature-contract.js');
+const { createDashboardCreateAnswers } = require('../../../../../../plugins/model-apps/engine/managed/dashboard-create-answers.js');
+const { withWorkflowEffectView } = require('../../../../../../plugins/model-apps/engine/managed/workflow-effect-context.js');
+const { declarationChecker } = require('../../../../../../plugins/model-apps/engine/managed/binding-facts.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
+const { decodeUtf8, UTF8_MODES } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const { uuidV4FromBytes } = require('../../../../../../plugins/model-apps/engine/ports/entropy.js');
 const { createHostedClock, createHostedEntropy } = require('./hosted-ports.js');
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
 const V = require('./managed-contract-vectors.js');

@@ -10,10 +10,10 @@
 // One read each, for a table that declares any, and none for a table that declares neither (the request pins below).
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
-const { readChoiceAttributes } = require('#model-apps/engine/features/tables/filter-labels.js');
-const { statusReasonTargets } = require('#model-apps/scripts/host/entity-provision.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { readChoiceAttributes } = require('../../../../../plugins/model-apps/engine/features/tables/filter-labels.js');
+const { statusReasonTargets } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { instrument } = require('./helpers/read-probe.js');
 
 // A status option as the reader answers it: { value, state, labels, shown }.

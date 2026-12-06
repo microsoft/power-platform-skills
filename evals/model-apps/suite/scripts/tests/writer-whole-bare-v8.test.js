@@ -47,9 +47,9 @@ const lease = require('./helpers/plain-configuration-lease.js');
 const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, APP_ID } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, API, HIDE } = require('./helpers/command-state-build-harness.js');
-const { redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { nodeWriterDefaults: host } = require('#model-apps/scripts/host/sdk-build.js');
+const { redactOutput } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { nodeWriterDefaults: host } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const ROOT = path.resolve(PLUGIN_ROOT);
 const ENV = 'https://contoso.crm.dynamics.com';

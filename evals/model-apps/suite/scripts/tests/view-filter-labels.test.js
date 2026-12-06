@@ -34,13 +34,13 @@ const {
   readGlobalChoiceOptions,
   makeChoiceReader,
   makeGlobalChoiceReader,
-} = require('#model-apps/engine/features/tables/filter-labels.js');
+} = require('../../../../../plugins/model-apps/engine/features/tables/filter-labels.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, viewDef, annotateLivePlan, planFor, BuildHalt } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, viewDef, annotateLivePlan, planFor, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { isTransientHalt, buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
@@ -2194,7 +2194,7 @@ test('ADO 6691114 verify: with the environment readable, a wrong deployed value 
 });
 
 test('ADO 6691114 verify: the CLI\'s own reader supplies choiceAttributes through the SDK\'s raw client, and never throws', async () => {
-  const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+  const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
   const client = choiceClient({ new_customer: { Picklist: { new_tier: TIER } } });
   const sdk = {
     queryRecords: async (set) => (set === 'savedquery'

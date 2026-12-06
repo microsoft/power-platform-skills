@@ -8,8 +8,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const businessRules = require('#model-apps/engine/build/writer/business-rules.js');
-const commands = require('#model-apps/engine/build/writer/commands.js');
+const businessRules = require('../../../../../plugins/model-apps/engine/build/writer/business-rules.js');
+const commands = require('../../../../../plugins/model-apps/engine/build/writer/commands.js');
 
 // The ports of the next phase call are replaced by what `swap` makes of the captured ones; null leaves them as captured.
 const swap = { businessRules: null, commands: null };
@@ -20,8 +20,8 @@ commands.commandsPhase = (callInputs, attemptState) => realCommandsPhase(swap.co
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
-const { HTTP_SEND_HISTORY } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { HTTP_SEND_HISTORY } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 
 const runBuild = inOwnFolder(runSdkBuild);
 const MEMBER_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';

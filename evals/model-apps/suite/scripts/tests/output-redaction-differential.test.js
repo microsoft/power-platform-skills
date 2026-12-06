@@ -18,7 +18,7 @@ const path = require('node:path');
 const Module = require('node:module');
 const { inspect } = require('node:util');
 
-const current = require('#model-apps/scripts/host/output-redaction.js');
+const current = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 const { TOKEN, LEADING_N_TOKEN } = require('./helpers/synthetic-token.js');
 
 // Compiled as if it sat beside today's binding, so its relative requires (the engine's token-scrub and stored-text-scrub) resolve.

@@ -38,8 +38,8 @@ const { CASES } = require('./teardown-plan-oracle.js');
 const { ORG, sharedEngine, PLUGIN_VERSION } = require('./app-read-replay.js');
 const { sdkRealm, settleThenJudge } = require('../../../engine/tests/helpers/strict-sdk-realms.js');
 const { createSdkAdapter } = require('../../../engine/tests/helpers/sdk-marshalling-adapter.js');
-const { createNodeRecordReader } = require('#model-apps/scripts/host/node/records-reader.js');
-const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { createNodeRecordReader } = require('../../../../../../plugins/model-apps/scripts/host/node/records-reader.js');
+const { migrateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 const OP = 'app.teardown.plan';
 
@@ -157,10 +157,10 @@ function planInvocation(answering, recorded, records) {
 function runPlanInNode(answering, recorded, { diagnostics, ports: portsOf = null, records = null, onWarning, input = null } = {}) {
   if (!nodeCore) {
     // The Node adapters first: they install the headless `window` the core needs when it loads.
-    require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-    nodeCore = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+    require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+    nodeCore = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
   }
-  const { createEngine } = require('#model-apps/engine/index.js');
+  const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
   const invocation = planInvocation(answering, recorded, records);
   invocation.ports.sdk = { core: nodeCore, attestation: ATTESTATION };
   if (portsOf) invocation.ports = portsOf(invocation.ports);

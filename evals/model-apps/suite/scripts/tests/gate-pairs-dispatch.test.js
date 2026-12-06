@@ -554,8 +554,8 @@ test('gate dispatch pairs: a service protection 429 to a receipt\'s own create i
 });
 
 test('a receipt create\'s 429 is read as not started, by the gate and by the ambient reader alike, only when complete, service-protection coded, unconditional and the receipt\'s own', () => {
-  const RE = require('#model-apps/engine/gates/receipt-evidence.js');
-  const { notStartedAnswer } = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const RE = require('../../../../../plugins/model-apps/engine/gates/receipt-evidence.js');
+  const { notStartedAnswer } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const spec = { rootId: D.ROOT, bodySha256: G.sha256Of(D.FORM) };
   const create = (over = {}) => ({ method: 'POST', url: D.FORMS, headers: { 'content-type': 'application/json' }, body: JSON.stringify(D.FORM), ...over });
   const readers = (req, res, s = spec) => [RE.notStartedEvidence(req, res, s), notStartedAnswer(req, res, s)];
@@ -670,7 +670,7 @@ test('gate dispatch pairs: matrix rows — a two-publish $batch first, a permit 
 // gateRequest (the ambient route) and one through publishScreen().screen, must hand the transport the same request
 // (trimmed alike) or answer the same local answer, and record the same withheld scopes.
 test('barrier differential: publishScreen screens exactly what gateRequest screens, with the same answers and withheld records', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const post = (path, body) => ({ method: 'POST', url: `${S.API}/${path}`, headers: { 'content-type': 'application/json' }, body });
   const corpus = [
@@ -717,7 +717,7 @@ test('barrier differential: publishScreen screens exactly what gateRequest scree
   }
   // The permit answers: the texts the barrier's own gate answers a permitted publish with are the port's. The permit rides on each
   // request, as a request of the permit's view carries it (sendPermitFacets), and ends once the publishes have settled.
-  const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
+  const { withRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
   const port = createPublicationBarrier().publishScreen();
   const ambientPermit = async (holds, permitScope, bodies) => {
     const barrier = createPublicationBarrier();
@@ -755,8 +755,8 @@ test('barrier differential: publishScreen screens exactly what gateRequest scree
 test('barrier differential: every trim the real barrier makes is read as a cut the gate rebuilds byte for byte, one changed byte is not; the barrier still spells the copied expressions', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const T = require('#model-apps/engine/gates/publish-trim.js');
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const T = require('../../../../../plugins/model-apps/engine/gates/publish-trim.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const xml = (tables, dashboards = [], { pad = '', upper = false, tail = '<nodes/>' } = {}) => {
     const e = tables.map((t) => `<entity>${pad}${upper ? t.toUpperCase() : t}${pad}</entity>`).join(pad);
@@ -823,7 +823,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
 // each must hand it the cut it is reading and act on what it answers: the stand-in passes the scan's answer through, then
 // answers "nothing left" for a cut that holds text, which the barrier must withhold and the gate must not rebuild.
 test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by calling the shared scan, and act on its answer', () => {
-  const files = ['#model-apps/engine/gates/publication-answers.js', '#model-apps/engine/gates/publish-trim.js', '#model-apps/engine/gates/publication-barrier.js', '#model-apps/scripts/host/publication-barrier.js'].map((f) => require.resolve(f));
+  const files = ['../../../../../plugins/model-apps/engine/gates/publication-answers.js', '../../../../../plugins/model-apps/engine/gates/publish-trim.js', '../../../../../plugins/model-apps/engine/gates/publication-barrier.js', '../../../../../plugins/model-apps/scripts/host/publication-barrier.js'].map((f) => require.resolve(f));
   const saved = files.map((f) => require.cache[f]);
   const read = (scan) => {
     for (const f of files) delete require.cache[f];
@@ -860,8 +860,8 @@ test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by c
 test('barrier differential: the gate reads a publish and its targets as the barrier does, stricter only where it says; its parameterTargets is spelled as the barrier\'s', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const P = require('#model-apps/engine/gates/publish-request.js');
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const P = require('../../../../../plugins/model-apps/engine/gates/publish-request.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const port = createPublicationBarrier().publishScreen();
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const px = (x) => JSON.stringify({ ParameterXml: x });

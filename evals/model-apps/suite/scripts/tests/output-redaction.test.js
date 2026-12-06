@@ -11,9 +11,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('#model-apps/scripts/host/output-redaction.js');
-const { scrub } = require('#model-apps/scripts/host/sdk-http-client.js');
-const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+const { scrub } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { PARTS, TOKEN, SECRETS } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -560,7 +560,7 @@ test('a token read from the Azure CLI — synchronously or not — and a token a
 // ── The error that ends the process ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('the handler for an error that ends the process is added only when nothing else handles one, and leaves the decision to a handler that is added after it', () => {
-  const { guardFatalErrors } = require('#model-apps/scripts/host/output-redaction.js');
+  const { guardFatalErrors } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
   const other = () => {};
   process.on('uncaughtException', other);
   try {
@@ -696,7 +696,7 @@ test('a guarded workspace storage whose methods keep private state still works �
 });
 
 test('REAL BUNDLE: the SDK made by the factory works over a storage whose methods keep private state — as it does made by the bundle — and writes its manifest through it', async () => {
-  const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   // Every verb a real HttpClient has: the SDK refuses, when it is made, a client without get, post, patch and delete.
   const none = async () => { throw new Error('no service call is expected'); };
   const httpClient = { get: none, post: none, patch: none, delete: none };

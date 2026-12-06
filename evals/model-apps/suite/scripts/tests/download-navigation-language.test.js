@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { main } = require('#model-apps/scripts/download-model-app.js');
+const { main } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
 const { createSitemapOrg, sitemapXml, json, ENV, APP_UNIQUE } = require('./helpers/app-sitemap-org.js');
 

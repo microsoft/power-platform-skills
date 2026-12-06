@@ -24,9 +24,9 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('#model-apps/scripts/host/sdk-build.js');
-const { provisionDataModel, provisionSolution } = require('#model-apps/scripts/host/entity-provision.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { provisionDataModel, provisionSolution } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const DESC = 'Tracks a customer support ticket from intake to resolution.';

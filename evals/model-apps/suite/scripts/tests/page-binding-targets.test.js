@@ -6,7 +6,7 @@
 // exists for ANOTHER connector is refused — the page would call that connector under this name, and the name cannot tell them apart — and a name that is not there, or a Custom API of another kind, is said by name.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { connectorKey, pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, definedOperations } = require('#model-apps/engine/features/pages/page-binding-targets.js');
+const { connectorKey, pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, definedOperations } = require('../../../../../plugins/model-apps/engine/features/pages/page-binding-targets.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const SHAREPOINT = { logicalName: 'contoso_sharepoint', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline', dataset: 'https://contoso.sharepoint.com/sites/x', tables: ['11111111-2222-3333-4444-555555555555'] };
@@ -667,7 +667,7 @@ test('page binding targets: the same answers in a bare V8 realm as on Node', asy
   const MODULE = 'engine/features/pages/page-binding-targets.js';
   const ROWS = { connectionreference: [reference('contoso_msnweather', 'shared_msnweather')], customapi: [customApi('contoso_ApproveOrder', { bindingtype: 1, boundentitylogicalname: 'contoso_item' })] };
   const spec = { pages: [pageOf('weather', { connectorBindings: [WEATHER, SHAREPOINT], actionBindings: [APPROVE, SUMMARY] })] };
-  const onNode = await bindingAnswers(require('#model-apps/engine/features/pages/page-binding-targets.js'), spec, ROWS);
+  const onNode = await bindingAnswers(require('../../../../../plugins/model-apps/engine/features/pages/page-binding-targets.js'), spec, ROWS);
   assert.match(onNode, /contoso_msnweather/);
   const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
   const data = realm.run(`(${JSON.stringify({ spec, ROWS })})`);

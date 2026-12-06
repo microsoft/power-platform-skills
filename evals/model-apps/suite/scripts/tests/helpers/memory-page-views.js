@@ -6,7 +6,7 @@
 //
 //   const { port, calls, loads } = createMemoryPageViews({ ts });   ts: a TypeScript namespace, or omitted (no parser to give)
 
-const { createPageViews } = require('#model-apps/engine/features/pages/typescript-views.js');
+const { createPageViews } = require('../../../../../../plugins/model-apps/engine/features/pages/typescript-views.js');
 
 function createMemoryPageViews({ ts = null } = {}) {
   const calls = [];

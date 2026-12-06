@@ -26,7 +26,7 @@ const v8 = require('node:v8');
 const vm = require('node:vm');
 const path = require('node:path');
 const { measure } = require('./helpers/memory-budget.js');
-const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
+const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
 const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
 // Loaded here, at the top of the file, so its removal of the temp folders is a hook of the file's root test: loaded first inside one of
 // the concurrent cases below, it would be that case's hook and remove the other cases' certificates the moment that case ended.

@@ -53,7 +53,7 @@ test('the script fallback in the reference classifies every right-to-left cultur
 // closure, so the reference resolves the UI language in a top-level resolvePageLanguage() and makes translate() top
 // level too. These tests run that ACTUAL code — transpiled with the vendored TypeScript, a transpile and not a type
 // check — against a stand-in Xrm global.
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const blocksOf = (text) => [...text.replace(/\r\n/g, '\n').matchAll(/```(?:typescript|tsx)\n([\s\S]*?)\n```/g)].map((match) => match[1]);
 function localizedPage(dictionary) {

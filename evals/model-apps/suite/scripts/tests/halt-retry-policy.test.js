@@ -29,13 +29,13 @@ const { WRITER_DIRS } = require('./helpers/fresh-writer.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const {
   runSdkBuild: runSdkBuildInPlace, haltOnUnpublishedAppHeader, acquireAppPagesLease, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt,
-} = require('#model-apps/scripts/host/sdk-build.js');
+} = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('#model-apps/scripts/host/entity-provision.js');
+const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { serviceFailure } = require('#model-apps/scripts/host/retry-policy.js');
-const { acquireLease } = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { serviceFailure } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { acquireLease } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
@@ -427,8 +427,8 @@ const ROWS = {
     return buildHalt(bpfSpec(LABEL), bpfDouble({ queryRecords: async (entity) => { if (entity === 'workflow') { asked += 1; return asked === 1 ? [] : [{ workflowid: ROLE, name: 'Another flow', primaryentity: 'contoso_other' }]; } return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['business-process-flows']);
   },
   'already-exists': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'ARTIFACT_ALREADY_EXISTS' }) }, `view ${LABEL}`)),
-  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('#model-apps/scripts/host/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
-  'view-continuation-refused': () => haltOf(async () => { throw require('#model-apps/scripts/host/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
+  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/scripts/host/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
+  'view-continuation-refused': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/scripts/host/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
@@ -521,7 +521,7 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
     assert.strictEqual(isTransientHalt(halt), false, what);
     assert.ok(halt instanceof BuildHalt);
   }
-  const refused = await wrap(require('#model-apps/scripts/host/retry-policy.js').refusal(`could not find "${LABEL}"`));
+  const refused = await wrap(require('../../../../../plugins/model-apps/scripts/host/retry-policy.js').refusal(`could not find "${LABEL}"`));
   assert.strictEqual(isTransientHalt(refused), false, 'an error the engine itself marks as a refusal');
   for (const [what, failureOf] of GENUINE) assert.strictEqual(isTransientHalt(await wrap(failureOf())), true, what);
   assert.strictEqual(isTransientHalt(await wrap(new Error('Microsoft.Crm.ObjectModel.CustomizationLockException: try again later'))), true, 'the service\'s words, in an error with no status');
@@ -534,7 +534,7 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
 // The table list the build falls back to when the narrow read of a table is inconclusive, answered with a success that is no list of tables — a sign-in page, here — through the
 // guard every SDK a script makes carries (engine/transport/collection-answers.js guardTableLists): the build cannot tell whether the table exists, and stops before any create.
 test('halt policy: table-list-unreadable is raised for a table named like a transient error, and is never run again', async () => {
-  const { guardTableLists } = require('#model-apps/engine/transport/collection-answers.js');
+  const { guardTableLists } = require('../../../../../plugins/model-apps/engine/transport/collection-answers.js');
   const tableList = guardTableLists({ get: async () => ({ status: 200, headers: {}, body: '<html><title>Sign in to your account</title></html>' }) });
   const provision = {
     dataverse: { get: async () => ({ status: 500, headers: {}, body: { error: { message: 'An unexpected error occurred.' } } }) },
@@ -718,7 +718,7 @@ test('halt policy: a persona named like the deadlock signature does not make the
 // The transport's own failures, through the PRODUCTION HTTP client, the real SDK (which wraps what the client throws in a ConnectionError of status 0 and keeps it as the cause) and the real retry loop. A certificate that does not verify
 // quotes the names it carries, and a name can spell a transport code: it is a fact about this machine, never a blip — by Node's code when the transport gave one, and by the certificate's own phrases when it did not.
 test('halt policy: a certificate failure whose names spell a transport code is run once through the real HTTP client, the real SDK and the real loop — and a reset, with or without Node\'s code, is run again', async () => {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const CASES = [
     ['a certificate that does not name the host, with its code', { error: ALTNAME_FAILURE, code: 'ERR_TLS_CERT_ALTNAME_INVALID' }, 1],
     ['the same failure from a transport that reports no code', { error: ALTNAME_FAILURE }, 1],

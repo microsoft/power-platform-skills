@@ -5,11 +5,11 @@
 // and the feature's transport, the way command-state-outcomes.test.js does.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
-const { createCommandStateRun, createCommandStatePublicationObserver, CODES } = require('#model-apps/scripts/host/command-state-run.js');
-const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { createCommandStateRun, createCommandStatePublicationObserver, CODES } = require('../../../../../plugins/model-apps/scripts/host/command-state-run.js');
+const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN } = require('./helpers/command-state-org.js');
 
 const T = 'new_ticket';

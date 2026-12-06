@@ -15,12 +15,12 @@ const {
   openManagedBindings, openManagedContext, discoverManagedStore, classifyPersisted, managedManifestView, CODES, MAX_BYTES,
   PREPARE_RESERVE_BYTES, DECLARATION_MAX_BYTES, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, checkDeclaration, publicationRiskApproval, publicationRemedy,
   RETIRED_GROUPS_KEPT, INCARNATIONS_KEPT,
-} = require('#model-apps/scripts/host/managed-bindings.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
-const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
-const { withRecordLease } = require('#model-apps/scripts/host/record-lease.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+} = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+const { noteToken } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+const { withRecordLease } = require('../../../../../plugins/model-apps/scripts/host/record-lease.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -401,7 +401,7 @@ test('a state change never sent, whose state a read already finds on the row, is
 // checks that dispatch, in the change that writes the outcome, so a note that waited (a store over a remote port) cannot
 // overwrite what a newer dispatch, another note or another attempt recorded meanwhile.
 test('an effect outcome noted for one dispatch is written only while the record is still that dispatch; without one the transition is unchanged', () => {
-  const { OUTCOME_STALE } = require('#model-apps/engine/context/workflow-effect-gate.js');
+  const { OUTCOME_STALE } = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
   assert.equal(CODES.outcomeStale, OUTCOME_STALE, 'the code the gates read a stale note by');
   const store = open(makeTempDir('mb-outcome-expect-'));
   const { state } = settleRule(store, 'account/hide', RULE, { confirm: false });
@@ -2298,7 +2298,7 @@ test('created dashboard root: the store mints its create evidence from the ackno
 // possibly sent (`possible: 1`, the release's own uncounted send), so neither a count, a not-started answer to the new send nor
 // any reader — the release's own included — ever takes the attempt for one proved unsent or retires it as such.
 const { skipWithoutDowngrade, requireDowngrade } = require('./helpers/downgrade-release.js');
-const { fingerprint } = require('#model-apps/engine/managed/managed-activation-reclaim.js');
+const { fingerprint } = require('../../../../../plugins/model-apps/engine/managed/managed-activation-reclaim.js');
 const UNWINDOWED = { rule: [RULE, 'business-rule', 'rule-v1'], bpf: [BPF, 'bpf', 'bpf-v1'] };
 const RELEASED_SKIP = skipWithoutDowngrade();
 const released = (dir) => requireDowngrade('lib/managed-bindings.js').openManagedBindings({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL });

@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { seeded, int, randomText, bareSupport } = require('./helpers/support-corpus.js');
-const { clonePlain, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT } = require('#model-apps/engine/support/clone.js');
+const { clonePlain, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT } = require('../../../../../plugins/model-apps/engine/support/clone.js');
 
 function randomTree(next, depth) {
   const r = next();

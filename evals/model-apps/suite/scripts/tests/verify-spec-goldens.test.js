@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { replay } = require('../../engine/tests/helpers/verify-goldens-replay.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 
 const FIXTURE = path.join(__dirname, 'golden', 'verify-spec-goldens.json.gz');
 const { records } = JSON.parse(zlib.gunzipSync(fs.readFileSync(FIXTURE)).toString('utf8'));

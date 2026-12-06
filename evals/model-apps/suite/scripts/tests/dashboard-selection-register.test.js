@@ -7,8 +7,8 @@
 // the scope registers nothing.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { withDashboardWorkspaceScope } = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { withDashboardWorkspaceScope } = require('../../../../../plugins/model-apps/scripts/host/dashboard-recovery-workspace.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 
 const H = (c) => c.repeat(64);

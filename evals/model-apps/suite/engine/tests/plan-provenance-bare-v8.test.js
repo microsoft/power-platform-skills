@@ -10,8 +10,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const { loadBare } = require('./helpers/bare-vm.js');
-const nodeRealm = require('#model-apps/engine/features/pages/plan-provenance.js');
-const { pagesTables } = require('#model-apps/scripts/host/page-file-targets.js');
+const nodeRealm = require('../../../../../plugins/model-apps/engine/features/pages/plan-provenance.js');
+const { pagesTables } = require('../../../../../plugins/model-apps/scripts/host/page-file-targets.js');
 
 const RULE = 'features/pages/plan-provenance.js';
 

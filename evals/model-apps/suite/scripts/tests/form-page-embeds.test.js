@@ -4,9 +4,9 @@
 // systemform row, so the typed genPage binding, the ids the SDK allocates and its own missing-page refusal are the bundle's, not a fake's.
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateFormPageEmbeds, planFormPageEmbeds, applyFormPageEmbeds, requireEmbedsApplied, runFormPageEmbeds, pagesPhaseMissingForEmbeds, requirePagesPhaseForEmbeds, verifyFormPageEmbed, formEmbedsOfPage, PAGE_ROWSPAN } = require('#model-apps/engine/features/app/form-page-embeds.js');
+const { validateFormPageEmbeds, planFormPageEmbeds, applyFormPageEmbeds, requireEmbedsApplied, runFormPageEmbeds, pagesPhaseMissingForEmbeds, requirePagesPhaseForEmbeds, verifyFormPageEmbed, formEmbedsOfPage, PAGE_ROWSPAN } = require('../../../../../plugins/model-apps/engine/features/app/form-page-embeds.js');
 const { createCreatesPortDouble } = require('./helpers/creates-port-double.js');
-const { createMakerSdk } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { createHarness, seedForm, guid, clone } = require('./helpers/form-store-harness.js');
 
 const PAGE = guid(42);
@@ -162,7 +162,7 @@ test('the plan adds, keeps, updates in place, and refuses what it does not own',
 });
 
 test('an embed is added as its page row and five empty rows, so the section keeps fitting its grid; a place inside a row span is refused', async () => {
-  const { fitsGrid } = require('#model-apps/engine/contract/form-occupancy.js');
+  const { fitsGrid } = require('../../../../../plugins/model-apps/engine/contract/form-occupancy.js');
   // One column, `after` the first of two fields: the page's six-row span must not sit on the second field.
   let provision = fakeProvision(formArtifact([general(FIELD_ROWS())]));
   let ctx = ctxFor(provision);
@@ -531,7 +531,7 @@ test('REAL BUNDLE: the embed round-trips through the SDK — the port\'s ids per
       return { result, writes: h.writes.slice(writes).map((w) => w.method) };
     };
     const readRows = async () => (await (await h.freshSdk()).sdk.fetchArtifact('form', FORM)).tabs[0].columns[0].sections[0].rows;
-    const { fitsGrid } = require('#model-apps/engine/contract/form-occupancy.js');
+    const { fitsGrid } = require('../../../../../plugins/model-apps/engine/contract/form-occupancy.js');
 
     const first = await run([{ ...EMBED, after: 'new_name', inputData: { mode: 'compact' } }]);
     assert.deepStrictEqual(first.writes, ['patch'], 'one form write');

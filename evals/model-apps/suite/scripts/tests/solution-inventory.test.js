@@ -10,9 +10,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { inspectFromFlags } = require('#model-apps/scripts/solutions.js');
-const { SUPPORTED_KINDS } = require('#model-apps/engine/read/solution-inventory.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { inspectFromFlags } = require('../../../../../plugins/model-apps/scripts/solutions.js');
+const { SUPPORTED_KINDS } = require('../../../../../plugins/model-apps/engine/read/solution-inventory.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const SOLUTION_ID = '44444444-4444-4444-4444-444444444444';

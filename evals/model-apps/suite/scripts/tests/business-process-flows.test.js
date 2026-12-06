@@ -20,14 +20,14 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('#model-apps/scripts/host/sdk-build.js');
+const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { planTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { PHASES: STAGE_PHASES, STAGES } = require('#model-apps/engine/support/stages.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { planTeardown, KIND_HANDLERS } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { PHASES: STAGE_PHASES, STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
@@ -132,7 +132,7 @@ test('two flows whose names derive the same Dataverse unique name are rejected',
 });
 
 test('bpfUniqueName mirrors the SDK derivation exactly', () => {
-  const { bpfUniqueName } = require('#model-apps/scripts/host/app-spec.js');
+  const { bpfUniqueName } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   assert.strictEqual(bpfUniqueName('Ticket Handling'), 'new_tickethandling');
   assert.strictEqual(bpfUniqueName('ticket-handling'), 'new_tickethandling');
   assert.strictEqual(bpfUniqueName('Ticket   Handling!'), 'new_tickethandling');
@@ -144,7 +144,7 @@ test('bpfUniqueName mirrors the SDK derivation exactly', () => {
 test('REAL BUNDLE: the derived uniquename really does ignore the table and the punctuation', async () => {
   // bpfUniqueName is a MIRROR of SDK behaviour, so it has to be checked against the bundle — a mirror
   // that drifts would silently stop catching the collision it exists to catch.
-  const { bpfUniqueName } = require('#model-apps/scripts/host/app-spec.js');
+  const { bpfUniqueName } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   for (const [name, entity] of [['Ticket Handling', 'new_ticket'], ['ticket-handling', 'new_case'], ['!!!', 'new_ticket']]) {
     const { sdk, writes } = await realSdk();
     const art = await sdk.createArtifact('bpf', bpfDef({ name, entity, status: 'Draft', stages: [{ name: 'S', steps: [{ name: 'P' }] }] }));
@@ -498,7 +498,7 @@ test('REAL BUNDLE: an Active flow is activated in the same push (statecode 1 / s
 // itself back on that false "concurrent edit". Driven through the plugin's REAL transport, because
 // that is where the re-send lived; every other test here injects its own client.
 test('REAL BUNDLE + REAL TRANSPORT: an activation that commits after the client stopped waiting is not re-sent', async () => {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpf-timeout-'));
   dirs.push(dir);
@@ -800,8 +800,8 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // reports "nothing changed" and `--changed-only` classifies a real edit as a NO-OP and does nothing.
 // business-rules was in exactly that state, which is why these assertions cover both phases.
 
-const { diffPhases } = require('#model-apps/engine/contract/phase-diff.js');
-const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
+const { diffPhases } = require('../../../../../plugins/model-apps/engine/contract/phase-diff.js');
+const { classifyChanges } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
 
 test('a flow-only edit is a real change, not a no-op', () => {
   const prior = specWith([FLOW]);
@@ -989,7 +989,7 @@ test('REGRESSION: a status-only edit is a full build but NOT permanent debt', ()
   // The build DOES converge status (the reuse branch flips statecode in both directions), so filing
   // `-edit-not-convergent` debt claimed a divergence that a rebuild removes. Anything else about the
   // flow genuinely is not reapplied, so it must still be recorded.
-  const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
+  const { classifyChanges } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
   const draft = specWith([{ ...FLOW, status: 'Draft' }]);
   const active = specWith([{ ...FLOW, status: 'Active' }]);
 
@@ -1010,7 +1010,7 @@ test('REGRESSION: a securityRoles-only edit is a full build but NOT permanent de
   // newly-declared persona and REMOVES one that was dropped. Filing permanent debt disabled every
   // later fast apply over a divergence a full build erases. (`roleGrants[]` would NOT qualify: it is
   // additive and cannot revoke.)
-  const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
+  const { classifyChanges } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
   const withPersonas = (personas) => {
     const s = specWith([personas ? { ...FLOW, securityRoles: { personas } } : { ...FLOW }]);
     s.personas = [{ persona: 'Dispatcher', jobs: [{ name: 'J', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }];
@@ -1030,7 +1030,7 @@ test('REGRESSION: a securityRoles-only edit is a full build but NOT permanent de
 
 test('REGRESSION: the same status-only rule applies to business rules', () => {
   // Business rules converge status in their reuse branch too, so they shared the bug and the fix.
-  const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
+  const { classifyChanges } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
   const rule = (status) => ({
     solution: { uniqueName: 'BPF', displayName: 'BPF', publisherPrefix: 'new' },
     app: { name: 'BPF App', description: '' },
@@ -1079,7 +1079,7 @@ test('REAL BUNDLE: the 30-stage / 30-step ceilings match the SDK rule, not a mag
 // have all been created. The maker is left with a half-built app and a platform error naming a
 // table they did not think they were creating.
 test('a flow whose derived unique name collides with a DECLARED TABLE is rejected', () => {
-  const { bpfUniqueName } = require('#model-apps/scripts/host/app-spec.js');
+  const { bpfUniqueName } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   // Guard the premise, so this test cannot quietly stop testing anything if the derivation changes.
   assert.strictEqual(bpfUniqueName('Ticket'), 'new_ticket',
     'the premise of this test is that the derivation can produce a declared table name');

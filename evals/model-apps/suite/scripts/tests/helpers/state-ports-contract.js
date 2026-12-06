@@ -13,8 +13,8 @@
 // NEXT atomic replace fail at its last step — the moment a killed process or a full disk would stop it — so the contract can prove a
 // reader never sees part of a new text.
 const assert = require('node:assert/strict');
-const { createWebResourceRecords, MAX_BYTES } = require('#model-apps/engine/state/web-resource-records.js');
-const { createDefaultViewHolds } = require('#model-apps/engine/features/views/default-view-holds.js');
+const { createWebResourceRecords, MAX_BYTES } = require('../../../../../../plugins/model-apps/engine/state/web-resource-records.js');
+const { createDefaultViewHolds } = require('../../../../../../plugins/model-apps/engine/features/views/default-view-holds.js');
 const { registerWriterFilesConformance } = require('../../../engine/tests/port-conformance/writer-files.js');
 
 const errorOf = (fn) => {

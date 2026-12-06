@@ -20,7 +20,7 @@
 // folder holds. The text is passed through the plugin's output redaction and a Bearer-token mask before it is kept.
 const fs = require('node:fs');
 const path = require('node:path');
-const { redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
+const { redactOutput } = require('../../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 
 const MAX_LISTING_ENTRIES = 200;
 const MAX_DIRECTORY_READS = 500;

@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runTeardown } = require('#model-apps/engine/support/teardown.js');
+const { runTeardown } = require('../../../../../plugins/model-apps/engine/support/teardown.js');
 
 const failure = (code) => Object.assign(new Error('the host failed'), { code });
 const allThrow = () => { throw new Error('this cannot be read'); };

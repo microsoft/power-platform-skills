@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { disposeSdkRealm } = require('../../engine/tests/helpers/strict-sdk-realms.js');
 const { recordDownload, hostAnswering, runInNode, runInStrictRealm, bytes } = require('./helpers/app-read-replay.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
 
 test.after(disposeSdkRealm);
 

@@ -13,8 +13,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
-const { designGaps } = require('#model-apps/scripts/write-app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
+const { designGaps } = require('../../../../../plugins/model-apps/scripts/write-app-spec-doc.js');
 const { extensionSpec, newAppSpec, grant, persona, appWithRoles } = require('./helpers/app-access-specs.js');
 
 const CLI = path.join(PLUGIN_ROOT, 'scripts', 'write-app-spec-doc.js');
@@ -305,7 +305,7 @@ test('with the roles read, the build\u2019s action on each persona is said by wh
 // answer combine, the document, the warnings and the model agree on who gets the app and on whether it is administrator-only.
 
 test('across personas that get the app, personas that opt out, and every state of the read, the sentences agree with the model', () => {
-  const { appAccessModel } = require('#model-apps/engine/contract/app-access.js');
+  const { appAccessModel } = require('../../../../../plugins/model-apps/engine/contract/app-access.js');
   const personaSets = {
     none: () => [],
     gets: () => [persona('Agent', [{ entity: 'contoso_ticket', access: ['read'] }])],
@@ -412,7 +412,7 @@ test('a malformed discovery answer or spec renders instead of throwing', () => {
 // An entry that names its role twice (`role` and `roleId`), or not at all, is refused by the gate a build and lint-app-spec.js run. The
 // document used to show it as a grant the build would make; it now says what lint says, in lint's words, and lists none of its privileges.
 test('a roleGrants[] entry the build refuses is refused in the document and its warnings in the words lint uses, and nothing of it is shown as granted', () => {
-  const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
+  const { lintSpec } = require('../../../../../plugins/model-apps/scripts/lint-app-spec.js');
   const spec = extensionSpec();
   spec.roleGrants = [
     grant('Contoso PM - Viewer', 'contoso_baseline'),

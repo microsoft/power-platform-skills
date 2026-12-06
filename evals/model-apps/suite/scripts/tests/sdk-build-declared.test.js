@@ -11,12 +11,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { runSdkBuild, previewTargetOf } = require('#model-apps/scripts/host/sdk-build.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const { authorizationKeys } = require('#model-apps/scripts/build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild, previewTargetOf } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const { authorizationKeys } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 
 const dirs = [];
@@ -606,7 +606,7 @@ test('a build, applying or planning, refuses two same-key declared views or char
 });
 
 test('teardown still plans a spec with two same-key declared views or charts: the structural profile takes the finding as a warning', async () => {
-  const { teardownModelApp } = require('#model-apps/scripts/teardown-model-app.js');
+  const { teardownModelApp } = require('../../../../../plugins/model-apps/scripts/teardown-model-app.js');
   for (const [family, name] of [['view', 'Declared Items'], ['chart', 'By Kind']]) {
     const spec = sameKeySpec(family);
     const structural = validateAppSpec(spec, { profile: 'structural' });

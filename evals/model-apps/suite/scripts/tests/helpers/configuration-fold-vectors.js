@@ -14,12 +14,12 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
-const { createMemoryStorage } = require('#model-apps/engine/support/memory-storage.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { createMemoryStorage } = require('../../../../../../plugins/model-apps/engine/support/memory-storage.js');
 const { createConfigOrg } = require('./fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./stable-create-port.js');
-const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
+const { configurationSendOnce } = require('../../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -172,7 +172,7 @@ async function step(h, norm, s, extra = {}) {
 // One build step of the build runtime (host/configuration-build.js) with the build's default create writer (no create port of its
 // own): the route the default create plan and bindings modules serve.
 async function runtimeStep(h, norm, s, { bindings, workspaceDir, creates }) {
-  const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
+  const { createConfigurationRuntime } = require('../../../../../../plugins/model-apps/scripts/host/configuration-build.js');
   const mark = h.org.requests.length;
   const out = {};
   try {
@@ -187,7 +187,7 @@ async function runtimeStep(h, norm, s, { bindings, workspaceDir, creates }) {
 }
 
 function bridge(h) {
-  const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
+  const { attachConfigurationCreateBridge } = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-writer.js');
   attachConfigurationCreateBridge(h.sdk, { httpClient: h.httpClient, apiUrl: (p) => h.sdk.dataverse.apiUrl(p), sleep: async () => {} });
 }
 

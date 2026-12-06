@@ -21,7 +21,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
+const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');

@@ -8,7 +8,7 @@
 //
 //   const languages = createMemoryLanguages({ 'https://contoso.crm.dynamics.com': { base: 1033, provisioned: [1033, 3082] },
 //     'https://fabrikam.crm.dynamics.com': { unreachable: 'HTTP 503' } });
-const { checkProvisionedLanguages } = require('#model-apps/engine/ports/languages.js');
+const { checkProvisionedLanguages } = require('../../../../../../plugins/model-apps/engine/ports/languages.js');
 
 function createMemoryLanguages(environments = {}) {
   const reads = [];

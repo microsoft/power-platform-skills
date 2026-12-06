@@ -16,11 +16,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('#model-apps/engine/features/pages/source-literals.js');
-const { typescriptViews, guessedPageViews, setParserCheck } = require('#model-apps/scripts/host/typescript-views.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('#model-apps/scripts/host/pageref-resolver.js');
-const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
+const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
+const { typescriptViews, guessedPageViews, setParserCheck } = require('../../../../../plugins/model-apps/scripts/host/typescript-views.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('../../../../../plugins/model-apps/scripts/host/pageref-resolver.js');
+const { pageStructureProblems } = require('../../../../../plugins/model-apps/scripts/host/page-structure.js');
 const { validPages, heldOpenLinePages, NAVIGATION_CALL } = require('./helpers/valid-pages.js');
 const { loadBabelOracle } = require('./helpers/typescript-oracle.js');
 
@@ -162,8 +162,8 @@ test('parser check: the shapes the lexer refused after a guess resolve their nav
 // handed, keeps its own parses, and asks its check before each; the navigation oracle in the engine reads a page only with readers its caller hands it — the
 // host wrappers hand this process's set (host/typescript-views.js, host/pageref-resolver.js), the download's read one of its own per read.
 test('parser check: a set of page readers parses with the parser it is handed and keeps its own parses; the engine oracle reads a page only with readers handed in', () => {
-  const { createPageViews } = require('#model-apps/engine/features/pages/typescript-views.js');
-  const engineResolver = require('#model-apps/engine/features/pages/pageref-resolver.js');
+  const { createPageViews } = require('../../../../../plugins/model-apps/engine/features/pages/typescript-views.js');
+  const engineResolver = require('../../../../../plugins/model-apps/engine/features/pages/pageref-resolver.js');
   const [what, snippet] = GUESSED_SHAPES[0];
   const code = WRAP(snippet);
   let loads = 0;

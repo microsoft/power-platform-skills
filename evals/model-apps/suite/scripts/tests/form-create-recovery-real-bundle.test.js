@@ -24,10 +24,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('#model-apps/scripts/host/entity-provision.js');
-const { RETRY, retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
-const { unansweredCreateHalt } = require('#model-apps/scripts/host/push-outcome.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { RETRY, retryPolicyFor } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { unansweredCreateHalt } = require('../../../../../plugins/model-apps/scripts/host/push-outcome.js');
 
 const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');

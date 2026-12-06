@@ -11,8 +11,8 @@
 // matches it; a rule may answer a sequence (one entry per send) and may run a side effect (`onSend`), such as arming a store fault.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdkFactory } = require('../../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -107,7 +107,7 @@ async function sdkOver(bundle, org, options = {}) {
   const dir = makeTempDir('push-result-diff-');
   const { store, fault } = faultyStore(bundle, dir);
   const httpClient = given || createAzHttpClient(ORIGIN, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
-  const make = pageCompiler ? require('#model-apps/scripts/host/maker-sdk.js').withVendoredCompiler(bundle.createMakerSdk) : bundle.createMakerSdk;
+  const make = pageCompiler ? require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js').withVendoredCompiler(bundle.createMakerSdk) : bundle.createMakerSdk;
   const sdk = make({ workspaceStorage: store, instanceUrl: ORIGIN, httpClient, ...rest });
   await sdk.initWorkspace();
   return { sdk, fault };

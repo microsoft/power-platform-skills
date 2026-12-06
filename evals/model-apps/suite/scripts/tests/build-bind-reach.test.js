@@ -95,7 +95,7 @@ function scan(read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')) {
 }
 
 test('gate-run.js exports its factory only: `bind` is reachable only as the argument of a derive', () => {
-  assert.deepEqual(Object.keys(require('#model-apps/engine/gates/gate-run.js')), ['createGateRun']);
+  assert.deepEqual(Object.keys(require('../../../../../plugins/model-apps/engine/gates/gate-run.js')), ['createGateRun']);
 });
 
 test('only owner modules write a derive that receives `bind`; no producer requires the gate run', () => {

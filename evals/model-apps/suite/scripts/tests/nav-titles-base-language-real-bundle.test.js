@@ -14,9 +14,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { main } = require('#model-apps/scripts/download-model-app.js');
-const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
-const { adoptLiveSitemap, describeSitemapNotes, chromeByTargetKey } = require('#model-apps/engine/features/app/sitemap-merge.js');
+const { main } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
+const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { adoptLiveSitemap, describeSitemapNotes, chromeByTargetKey } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-merge.js');
 const { createSitemapOrg, createSdk, sitemapXml, titles, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
 
 const DASHBOARD_NAME = 'Case overview';

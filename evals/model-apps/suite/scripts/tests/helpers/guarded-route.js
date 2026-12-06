@@ -7,9 +7,9 @@
 // it. That is the only difference in ORDER the guarded route makes. The records, goldens and inline expectations below were taken on
 // today's route and stay as taken; a test reads them through `onRoute`, which makes exactly that one move on the guarded route and
 // returns them unchanged on today's.
-const { answersTypedOutcomes } = require('#model-apps/engine/transport/push-result.js');
+const { answersTypedOutcomes } = require('../../../../../../plugins/model-apps/engine/transport/push-result.js');
 
-const GUARDED = answersTypedOutcomes(require('#model-apps/scripts/host/sdk-bundle.js'));
+const GUARDED = answersTypedOutcomes(require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js'));
 
 // A plan label that is the page manifest's step: `web resource <app>_pagemanifest (page manifest)`, with whatever an apply adds after
 // it (` (1 deleted)`, ` (not found)`).

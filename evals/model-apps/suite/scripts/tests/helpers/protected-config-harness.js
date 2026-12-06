@@ -6,16 +6,16 @@
 
 const { makeTempDir } = require('./temp-dirs.js');
 const { createConfigOrg } = require('./fake-config-org.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('#model-apps/scripts/host/managed-create-transport.js');
-const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
-const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
-const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
-const P = require('#model-apps/scripts/host/configuration-protected.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { configurationSendOnce } = require('../../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const { createManagedCreateContext } = require('../../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
+const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createConfigurationRuntime } = require('../../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const { attachConfigurationCreateBridge } = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-writer.js');
+const B = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
+const P = require('../../../../../../plugins/model-apps/scripts/host/configuration-protected.js');
 
 const SOL = 'ContosoSol';
 const API = { uniqueName: 'contoso_Calc', isFunction: true, requestParameters: [{ uniqueName: 'A', type: 'integer' }], responseProperties: [{ uniqueName: 'R', type: 'string' }] };

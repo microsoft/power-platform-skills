@@ -9,7 +9,7 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { makeRunner, provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+const { makeRunner, provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -88,7 +88,7 @@ test('REAL BUNDLE: a declared secured column whose columns read failed and whose
 // ------------------------------------------------------------------------------------------------ column types from the existing read
 
 test('REAL BUNDLE: the findColumns rows verification already reads carry the type the column-type check needs, with no other request', async () => {
-  const { columnTypeChecks } = require('#model-apps/engine/features/tables/schema-feature-contract.js');
+  const { columnTypeChecks } = require('../../../../../plugins/model-apps/engine/features/tables/schema-feature-contract.js');
   const r = realSdk((verb, p) => {
     if (verb === 'GET' && /\/Attributes\?\$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute$/.test(p)) {
       return ok({ value: [
@@ -354,7 +354,7 @@ test('REAL BUNDLE: preflight on — a table found only after its create is read 
 });
 
 test('REAL BUNDLE: a build with sample data secures a declared secured lookup the table already has before the first row is seeded', async () => {
-  const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+  const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const s = lookupServer();
   const r = realSdk(s.route);
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-real-app-'));

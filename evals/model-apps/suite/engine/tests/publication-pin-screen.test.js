@@ -7,9 +7,9 @@
 // hostBytes port is held to the port's conformance cases here; Node's in scripts/tests/host-node-conformance.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makePublicationPinScreen } = require('#model-apps/engine/gates/publication-pin-screen.js');
-const { makeWithholdAllBatch } = require('#model-apps/engine/gates/withhold-all-batch.js');
-const { engineHostBytes } = require('#model-apps/engine/ports/host-bytes.js');
+const { makePublicationPinScreen } = require('../../../../../plugins/model-apps/engine/gates/publication-pin-screen.js');
+const { makeWithholdAllBatch } = require('../../../../../plugins/model-apps/engine/gates/withhold-all-batch.js');
+const { engineHostBytes } = require('../../../../../plugins/model-apps/engine/ports/host-bytes.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { registerHostBytesConformance } = require('./port-conformance/host-bytes.js');
 const { oddPortRows, ODD_PORT_EXPECTED } = require('./helpers/publication-screen-odd-ports.js');

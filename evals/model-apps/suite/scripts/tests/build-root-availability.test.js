@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const org = require('./helpers/route-oracle-org.js');
 const { secureBuildRoot, fakeCli } = require('./helpers/secure-build-root.js');
-const { makers: PRODUCTION } = require('#model-apps/engine/build/lease-makers.js');
+const { makers: PRODUCTION } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 

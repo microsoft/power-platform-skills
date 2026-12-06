@@ -13,15 +13,15 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { guid, createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { createManagedWire, sdkOver, clientOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
-const { slotGrid, rowOccupancy } = require('#model-apps/engine/contract/form-occupancy.js');
-const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const flr = require('#model-apps/scripts/host/form-layout-reconcile.js');
-const { systemFormLayerSha256 } = require('#model-apps/engine/managed/systemform-published.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { compileFormIntent } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
+const { slotGrid, rowOccupancy } = require('../../../../../plugins/model-apps/engine/contract/form-occupancy.js');
+const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createIntentCatalog } = require('../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const flr = require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
+const { systemFormLayerSha256 } = require('../../../../../plugins/model-apps/engine/managed/systemform-published.js');
 
 const harnesses = [];
 test.after(() => { for (const h of harnesses) h.cleanup(); });
@@ -1060,8 +1060,8 @@ async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDecl
 // (sendPermitFacets), not around it, so its answer is seen only where the shared publication receives it. The cached
 // modules are put back after the load (this test only: production code has no switch for it).
 function formTableReturning(sink) {
-  const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
-  const flrPath = require.resolve('#model-apps/scripts/host/form-layout-reconcile.js');
+  const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+  const flrPath = require.resolve('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
   const real = contract.publishManagedScope;
   const cached = require.cache[flrPath];
   delete require.cache[flrPath];
@@ -1116,7 +1116,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
     const answers = [];
     // The publish is sent on the SDK's request client (engine/transport/dataverse-requests.js), which is frozen: the answer is
     // replaced on a copy of it, handed in a holder with no request port, which the engine reads its own `dataverse` from.
-    const { requestClientOf } = require('#model-apps/engine/transport/dataverse-requests.js');
+    const { requestClientOf } = require('../../../../../plugins/model-apps/engine/transport/dataverse-requests.js');
     const dv = { ...requestClientOf(first.sdk) };
     const post = dv.post.bind(dv);
     dv.post = async (url, ...rest) => {

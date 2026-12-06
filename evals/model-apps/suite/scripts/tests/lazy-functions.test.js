@@ -13,10 +13,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { lazyFunctions, lazyExport } = require('#model-apps/engine/support/lazy-functions.js');
+const { lazyFunctions, lazyExport } = require('../../../../../plugins/model-apps/engine/support/lazy-functions.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
-const HELPER = require.resolve('#model-apps/engine/support/lazy-functions.js');
+const HELPER = require.resolve('../../../../../plugins/model-apps/engine/support/lazy-functions.js');
 
 function productFiles(dir) {
   const out = [];

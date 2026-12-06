@@ -7,7 +7,7 @@
 // It loads in a hosted realm too (engine/tests/helpers/hosted-realm.js): it requires only engine modules and helpers that load there,
 // and reaches no Node global. A realm caller hands its own `url` port; `take(ports)` is what the receipt's factory is given (a test
 // hands ports that change after the factory read them).
-const { createConfigurationCreateState, ...constants } = require('#model-apps/engine/features/configuration/configuration-create-state.js');
+const { createConfigurationCreateState, ...constants } = require('../../../../../../plugins/model-apps/engine/features/configuration/configuration-create-state.js');
 const V = require('./configuration-create-state-vectors.js');
 const { createMemoryStatePorts } = require('./memory-state-ports.js');
 const { createMemoryReceipts } = require('./memory-receipts.js');

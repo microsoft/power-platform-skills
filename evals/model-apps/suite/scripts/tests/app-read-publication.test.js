@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordDownload, hostAnswering, runInNode, stagedBytes } = require('./helpers/app-read-replay.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
 
 let recorded = null;
 const recording = async () => (recorded ||= await recordDownload({ root: makeTempDir('app-read-publication-'), guessedPage: false }));

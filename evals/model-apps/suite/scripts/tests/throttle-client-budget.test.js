@@ -11,8 +11,8 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
 
 const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
@@ -112,14 +112,14 @@ test('a budget that is not one is no budget — the backend\'s write makes one o
 // run's transport (engine/transport/run-transport.js), which is made with the budget, and the engine is the invocation's entry runner — stand-ins for the SDK and the runner, so the wires are what is held.
 test('build-model-app.js makes ONE budget and hands it to the HTTP client of its SDK and to the engine — the same object, with the warn seam on stderr', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'throttle-wiring-'));
-  const runTransport = require('#model-apps/engine/transport/run-transport.js');
+  const runTransport = require('../../../../../plugins/model-apps/engine/transport/run-transport.js');
   const realTransport = runTransport.createRunTransport;
   try {
     fs.copyFileSync(path.join(scriptsDir, '..', 'samples', 'app-spec.support-desk.json'), path.join(dir, 'app-spec.json'));
     const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
     const clients = [];
     const engines = [];
-    const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
+    const sdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
     const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
       argv: ['--env', INSTANCE, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
       requires: {

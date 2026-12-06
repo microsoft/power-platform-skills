@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   CODES, RTL_LCIDS, cultureForLcid, languageName, describeLanguage, languageLine, describeEnvironmentLanguages,
-} = require('#model-apps/scripts/host/lcid-cultures.js');
+} = require('../../../../../plugins/model-apps/scripts/host/lcid-cultures.js');
 
 // The languages Dataverse provisions, by LCID, as [MS-LCID] names them.
 // See: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-lcid/70feba9f-294e-491e-b6eb-56532684c37f

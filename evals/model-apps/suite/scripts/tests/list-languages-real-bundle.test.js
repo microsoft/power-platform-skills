@@ -13,9 +13,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { readLanguages } = require('#model-apps/scripts/list-languages.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { readLanguages } = require('../../../../../plugins/model-apps/scripts/list-languages.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';

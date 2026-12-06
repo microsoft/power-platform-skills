@@ -9,8 +9,8 @@
 // so a wrapper installed later would never see their calls.
 
 require('./helpers/own-temp-folder.js');
-const checkedRuns = require('#model-apps/scripts/host/managed-checked-run.js');
-const protectedSets = require('#model-apps/scripts/host/configuration-protected-sets.js');
+const checkedRuns = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
+const protectedSets = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
 
 const contexts = [];
 const realCheckedRunOf = checkedRuns.checkedRunOf;
@@ -22,9 +22,9 @@ protectedSets.protectedLeasePort = (hookup, args, given) => { leaseBindings.push
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, TERMINAL, failure } = require('./helpers/build-root-witness.js');
 

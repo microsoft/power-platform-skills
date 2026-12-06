@@ -15,7 +15,7 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedWarning } = require('#model-apps/scripts/download-model-app.js');
+const { readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedWarning } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
 const { currentReadSdk, APP, CURRENT } = require('./helpers/app-membership-sdk.js');
 

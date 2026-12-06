@@ -21,14 +21,14 @@ const { nodeHost, withNodeEntropy, memoryWorld, readOnce, hostedAnswers } = requ
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-create-recovery-goldens.json');
 
 const nodeAnswers = () => withNodeEntropy((entropy) => createRecoveryVectors({
-  S: require('#model-apps/scripts/host/configuration-create-state.js'),
-  R: require('#model-apps/scripts/host/configuration-create-recovery.js'),
+  S: require('../../../../../plugins/model-apps/scripts/host/configuration-create-state.js'),
+  R: require('../../../../../plugins/model-apps/scripts/host/configuration-create-recovery.js'),
   host: nodeHost(),
   entropy,
 }));
 
 function memoryAnswers(take = (ports) => ports) {
-  const { createConfigurationCreateRecovery } = require('#model-apps/engine/features/configuration/configuration-create-recovery.js');
+  const { createConfigurationCreateRecovery } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-create-recovery.js');
   const { S, host, entropy, files, receipts } = memoryWorld();
   const R = createConfigurationCreateRecovery(take({ files, receipts, state: S }));
   return createRecoveryVectors({ S, R, host, entropy });
@@ -48,7 +48,7 @@ if (process.argv.includes('--write')) {
   });
 
   test('the engine half refuses a missing port before any I/O', () => {
-    const { createConfigurationCreateRecovery } = require('#model-apps/engine/features/configuration/configuration-create-recovery.js');
+    const { createConfigurationCreateRecovery } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-create-recovery.js');
     const { S, files } = memoryWorld();
     assert.throws(() => createConfigurationCreateRecovery({ files: {}, state: S }), (e) => e.code === 'PORT_MISSING' && /receipts\.invalidateSnapshot/.test(e.message) && /files\.resolve/.test(e.message));
     assert.throws(() => createConfigurationCreateRecovery({ files, receipts: { invalidateSnapshot() {} }, state: { ...S, resolveResolutionOffer: undefined } }), (e) => e.code === 'PORT_MISSING' && /state\.resolveResolutionOffer/.test(e.message));

@@ -4,7 +4,7 @@
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { readRelationships, relationshipsSkippedWarning } = require('#model-apps/scripts/download-model-app.js');
+const { readRelationships, relationshipsSkippedWarning } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 
 const label = (s) => ({ LocalizedLabels: [{ Label: s, LanguageCode: 1033 }] });
 
@@ -273,7 +273,7 @@ test('the skipped-relationship warning names each one and its reason (#567)', ()
 });
 
 
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 function downloadedSpec(relationships) {
   return {
@@ -319,7 +319,7 @@ test('known prefix: a foreign 1:N and N:N on one pair keep both deployed names',
   assert.strictEqual(v.ok, true, JSON.stringify(v.errors));
 });
 
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
 
 test('a colliding foreign-prefix download lints with warnings only', async () => {
   const sdk = makeSdk({
@@ -353,7 +353,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
   assert.strictEqual(lint.ok, true, JSON.stringify(lint.errors));
   assert.ok(warnings.some((w) => /legacy_ProjectTask/.test(w) && /new environment/i.test(w)), JSON.stringify(warnings));
 
-  const { provisionDataModel, makeRunner } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel, makeRunner } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   let created = 0;
   const buildSdk = {
     createTable: async (o) => ({ logicalName: o.schemaName.toLowerCase(), entitySetName: o.schemaName.toLowerCase() + 's', metadataId: 't' }),

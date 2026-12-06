@@ -14,8 +14,8 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
-const { callEntryOf } = require('#model-apps/engine/context/scope-lineage.js');
+const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { callEntryOf } = require('../../../../../plugins/model-apps/engine/context/scope-lineage.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedRoot, serve, settle } = require('./helpers/write-root-probe.js');
 
@@ -261,7 +261,7 @@ test('separate solution and provision workspaces, disposed by their owner at the
 // `withSessionTransport` has no guard of its own, so the only refusal left is the layer's — the one a bundle lacking that guard
 // would rely on.
 test('the compatibility layer\'s own dispose guard: over an SDK whose session view has no guard, a view derived after `dispose` is still refused, before `wrap` or the SDK is asked', async () => {
-  const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
+  const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
   let asked = 0;
   const guardless = { ...bundle, withSessionTransport: (session) => { asked += 1; return session; } };
   const createMakerSdk = createMakerSdkFactory(guardless, { parseUrl: (text) => new URL(text) });

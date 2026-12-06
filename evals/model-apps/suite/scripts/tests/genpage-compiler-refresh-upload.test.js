@@ -10,11 +10,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { COMPILER_REFRESH_MARKER } = require('#model-apps/scripts/host/compiler-refresh.js');
-const { markerPath, readMarker } = require('#model-apps/scripts/host/genpage-base.js');
-const uploadMain = require('#model-apps/scripts/genpage-upload.js').main;
-const verbsMain = require('#model-apps/scripts/genpage.js').main;
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { COMPILER_REFRESH_MARKER } = require('../../../../../plugins/model-apps/scripts/host/compiler-refresh.js');
+const { markerPath, readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
+const uploadMain = require('../../../../../plugins/model-apps/scripts/genpage-upload.js').main;
+const verbsMain = require('../../../../../plugins/model-apps/scripts/genpage.js').main;
 const { FakeGenPageServer, INSTANCE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Stock</div>; }\n";

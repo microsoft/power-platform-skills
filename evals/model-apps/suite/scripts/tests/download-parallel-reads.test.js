@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
-const { readEntityWithDescriptions, readRelationships } = require('#model-apps/scripts/download-model-app.js');
+const { readEntityWithDescriptions, readRelationships } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');

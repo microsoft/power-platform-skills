@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 
-const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
+const { parseUrlFacts } = require('../../../../../plugins/model-apps/scripts/host/contract-host.js');
 
 const { engine: E } = registeredEngine();
 // Every engine here has the url service (Node's parser, what the command line hands), so an operation that parses a URL is refused for
@@ -193,7 +193,7 @@ function memoryFiles(tree) {
 }
 const baseEngine = (profile, ports) => E.createEngine(ports, { profile, capabilities: Object.keys(ports), diagnostics: profile === 'local' ? 'full' : 'safe' });
 const BASE_INPUT = { pageId: PAGE, appId: APP, file: '/work/page.tsx' };
-const { pageHash } = require('#model-apps/engine/state/genpage-base.js');
+const { pageHash } = require('../../../../../plugins/model-apps/engine/state/genpage-base.js');
 const markerOf = (deployed, local) => JSON.stringify({ version: 1, pageId: PAGE, appId: APP, deployedSha256: pageHash(deployed), localSha256: pageHash(local), source: 'download' });
 
 test('page.baseCheck is on locally and off for hosting; without its files or environment port it is refused naming the port before any read', async () => {
@@ -317,7 +317,7 @@ test('table.lookupMetadata: a failed or incomplete read is OPERATION_FAILED carr
 });
 // app.commandStates: the environment's raw reader is the port — here the plugin's own raw client over the fake environment the command
 // line's tests read (scripts/tests/helpers/command-state-org.js), so the GETs the operation sends are the ones the script sent.
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createCommandStateOrg, commandRow, ORIGIN, APP_ID } = require('../../scripts/tests/helpers/command-state-org.js');
 const NOTE = '44444444-4444-4444-8444-444444444444';
 const commandOrg = () => createCommandStateOrg({ tables: { contoso_note: { metadataId: NOTE } }, rows: [commandRow('55555555-5555-4555-8555-555555555555', 'contoso_note', NOTE, { _appmoduleid_value: APP_ID })] });

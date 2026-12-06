@@ -28,7 +28,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
+const { blankLiterals } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build', 'engine'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));

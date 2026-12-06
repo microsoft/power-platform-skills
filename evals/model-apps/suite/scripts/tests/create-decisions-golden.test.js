@@ -8,9 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/create-decisions-golden.json');
 const V = require('../../engine/tests/helpers/create-decisions-vectors.js');
-const I = require('#model-apps/engine/contract/creates-identity.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const U = require('#model-apps/engine/transport/unanswered-create.js');
+const I = require('../../../../../plugins/model-apps/engine/contract/creates-identity.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const U = require('../../../../../plugins/model-apps/engine/transport/unanswered-create.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 const errOf = (fn) => {

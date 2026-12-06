@@ -24,15 +24,15 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf } = require('./helpers/records-trace.js');
 const harness = require('./helpers/records-harness.js');
 const { APP, ENV, ownershipFile, publishedName, publishedText, baselineBytes, lastRaw } = require('./helpers/records-page-patterns.js');
-const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName, legacyPagesLockName, WORKSPACE_TAKE_ATTEMPTS } = require('#model-apps/scripts/host/app-operation-lease.js');
-const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName, legacyPagesLockName, WORKSPACE_TAKE_ATTEMPTS } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const store = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { LEASE_FILE } = store;
-const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
-const { readPageOwnership, readPendingCreations } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { readPublishedPages } = require('#model-apps/scripts/host/page-publish-records.js');
-const { readBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
-const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
-const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
+const { ownerStamp } = require('../../../../../plugins/model-apps/scripts/host/process-owner.js');
+const { readPageOwnership, readPendingCreations } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { readPublishedPages } = require('../../../../../plugins/model-apps/scripts/host/page-publish-records.js');
+const { readBaseline } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+const { createNodeRecords } = require('../../../../../plugins/model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('../../../../../plugins/model-apps/scripts/host/node/clock.js');
 
 const BASE = makeTempDir('node-records-pages-');
 const folder = harness.folders(BASE);
@@ -105,7 +105,7 @@ const RENAMES = [
 ];
 for (const [title, pattern, arg, target, attempts, expected] of RENAMES) {
   test(`PARITY ${title}: a rename refused once by a sharing lock is tried as today — the attempts, the answer and the folder`, async () => {
-    const { setProcessWaitedMs } = require('#model-apps/scripts/host/rename-retry.js');
+    const { setProcessWaitedMs } = require('../../../../../plugins/model-apps/scripts/host/rename-retry.js');
     const seen = {};
     for (const side of ['legacy', 'adapter']) {
       const root = folder(`rename-${side}`);

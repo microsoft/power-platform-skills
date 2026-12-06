@@ -8,9 +8,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { main: upload } = require('#model-apps/scripts/genpage-upload.js');
-const genpageBase = require('#model-apps/scripts/host/genpage-base.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { main: upload } = require('../../../../../plugins/model-apps/scripts/genpage-upload.js');
+const genpageBase = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
 const { readMarker, markerPath } = genpageBase;
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -528,8 +528,8 @@ test('the retired v1 bundle\'s digest the engine recognises is the one recorded 
 // never read, so every one of those cases gets the one answer: the record is incomplete, look before a new turn id. Each case makes the file
 // "exist" for this process only (fs is answered for that one path), so nothing is written to the plugin.
 test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same diagnosis — nothing written, the record kept — whether or not any v1 provenance file exists, reads or holds that digest', async () => {
-  const { normalizeTurnRequest, makeTurnRecord } = require('#model-apps/scripts/host/page-turn-intent.js');
-  const { vendoredCompiler } = require('#model-apps/scripts/host/genpage-compiler-identity.js');
+  const { normalizeTurnRequest, makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const { vendoredCompiler } = require('../../../../../plugins/model-apps/scripts/host/genpage-compiler-identity.js');
   const created = [];
   const makeBackend = (makeOf) => (env, deps) => {
     const genpage = makeOf(env, deps);

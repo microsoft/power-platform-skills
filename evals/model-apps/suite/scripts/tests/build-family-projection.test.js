@@ -9,7 +9,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const { grantLease, settled, MAIN, H, BASES } = require('./helpers/epoch-grant-lease.js');
 
 const KIND = Object.freeze({ form: 'form', view: 'view', chart: 'chart', dashboard: 'dashboard', rule: 'business-rule', bpf: 'bpf' });

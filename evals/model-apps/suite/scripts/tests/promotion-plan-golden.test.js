@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { promotionPlanVectors } = require('../../engine/tests/helpers/promotion-plan-vectors.js');
-const pp = require('#model-apps/engine/read/promotion-plan.js');
+const pp = require('../../../../../plugins/model-apps/engine/read/promotion-plan.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'promotion-plan-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

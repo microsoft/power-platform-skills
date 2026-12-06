@@ -6,7 +6,7 @@
 // has settled.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makeRunner } = require('#model-apps/scripts/host/entity-provision.js');
+const { makeRunner } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const { mapLimit } = makeRunner({ emit() {}, total: 0 });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,7 +44,7 @@ test('mapLimit rethrows the first failure when several in-flight items fail', as
 
 // verify and download fan out READS whose report must not depend on which response came back first.
 test('the runner and the module export are one limiter', () => {
-  assert.strictEqual(require('#model-apps/scripts/host/entity-provision.js').mapLimit, mapLimit);
+  assert.strictEqual(require('../../../../../plugins/model-apps/scripts/host/entity-provision.js').mapLimit, mapLimit);
 });
 
 test('firstInOrder rethrows the failure of the lowest-indexed item, not the first to settle', async () => {

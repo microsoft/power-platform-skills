@@ -23,10 +23,10 @@
 //   addEntityPrivilegesToRole(...) -> role held prvReadnew_probeflow217190 afterwards (was false)
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { planFor, runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { planFor, runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
 const PERSONA = { persona: 'Dispatcher', jobs: [{ name: 'Dispatch', privileges: [{ entity: 'contoso_ticket', access: ['read'] }] }] };
@@ -136,7 +136,7 @@ test('the table existence probe is a NARROW metadata read, not findTables', asyn
   //
   // This test pins the MECHANISM (which read is issued), because the consequence is only observable
   // against an org with two languages provisioned.
-  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const gets = [];
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
@@ -170,7 +170,7 @@ test('the table existence probe is a NARROW metadata read, not findTables', asyn
 });
 
 test('a 404 from the narrow probe means "absent", and a 200 means "reuse"', async () => {
-  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
     skip: () => {},
@@ -207,7 +207,7 @@ test('a 404 from the narrow probe means "absent", and a 200 means "reuse"', asyn
 
 test('an INCONCLUSIVE probe falls back to findTables rather than assuming absent', async () => {
   // Assuming "absent" on a 500 would turn a transient read failure into a duplicate-create attempt.
-  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
     skip: () => {},
@@ -247,7 +247,7 @@ test('the COLUMN existence probe is a narrow read too — the reuse path was mis
   //     createColumn only          kept both languages 4/4
   //     findColumns + createColumn kept both languages 0/4
   // After the fix, the plugin's reuse path measured 4/4 against the same org.
-  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const gets = [];
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
@@ -299,7 +299,7 @@ test('an unreadable column list does NOT fall back to findColumns — that would
   // exists to avoid, and this branch is the one where `createColumn` is guaranteed to run next, so
   // falling back would silently restore the defect on the very path it targets. Instead: warn, treat
   // every column as new, and let the create's already-exists handling de-duplicate.
-  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   let findColumnsCalled = 0;
   const createdColumns = [];
   const warnings = [];
@@ -344,7 +344,7 @@ test('a raw read that THROWS is handled too — the client throws only on a pers
   // resolves `{status}` for 404s and even persistent 5xx, and throws only when the transport itself
   // never produced a response; letting that propagate would abort a build over a blip that the
   // documented fallbacks are designed to survive.
-  const { provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+  const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const createdColumns = [];
   const warnings = [];
   let findTablesCalled = 0;
@@ -471,7 +471,7 @@ test('#513 verify resolves the persona case-insensitively too, or it would repor
   // build and verify must agree. If build grants a case-differing persona but verify queries
   // `role` by the AS-WRITTEN casing, verify reports a missing grant that is actually present —
   // which is worse than no check, because it trains the operator to ignore the check.
-  const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+  const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
   const BACKING = 'new_tickethandling';
   const privs = BPF_ROLE_ACCESS.map((a) => ({
     Name: `prv${a[0].toUpperCase()}${a.slice(1)}${BACKING}`, PrivilegeId: `bpf-${a}`, PrivilegeType: a[0].toUpperCase() + a.slice(1),
@@ -509,7 +509,7 @@ test('#513 verify FAILS when the flow does not exist, instead of probing a deriv
   // process flow that does not exist at all. A successful query returning NO ROWS is positive
   // evidence of absence — quite different from a read that threw, where the derivation still stands
   // and the privilege read fails closed on its own.
-  const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+  const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
   const asked = [];
   const read = {
     findTable: async () => null,
@@ -536,7 +536,7 @@ test('#513 verify FAILS when the flow does not exist, instead of probing a deriv
   // Scoped to the DERIVED backing-table name. The persona role-privileges check legitimately reads
   // privileges for the spec's own entities, so asserting "nothing was asked" would fail for an
   // unrelated reason and prove nothing about this fix.
-  const derived = require('#model-apps/scripts/host/app-spec.js').bpfUniqueName(FLOW.name);
+  const derived = require('../../../../../plugins/model-apps/scripts/host/app-spec.js').bpfUniqueName(FLOW.name);
   assert.ok(!asked.includes(derived),
     `it must not read privileges on '${derived}' — a name it could not confirm belongs to the flow; asked=${JSON.stringify(asked)}`);
 });
@@ -603,7 +603,7 @@ test('#513 a row with no uniquename falls back to the derivation rather than gra
 });
 
 test('#513 verify reads the deployed uniquename too, or build and verify disagree', async () => {
-  const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+  const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
   const DEPLOYED = 'contoso_ticketprocess';
   const privs = BPF_ROLE_ACCESS.map((a) => ({
     Name: `prv${a[0].toUpperCase()}${a.slice(1)}${DEPLOYED}`, PrivilegeId: `bpf-${a}`, PrivilegeType: a[0].toUpperCase() + a.slice(1),
@@ -634,7 +634,7 @@ test('#513 verify checks a DECLARED flow\'s grants on the table of the row its b
   // reads the same row: a same-named flow found by name has another table, and so may the display-name derivation. A binding the store
   // cannot settle (an unusable record, an unreadable store, a pending attempt that names no row), or a row read without its stored
   // table, leaves the grants unverified rather than proved on a table found by name or derived.
-  const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+  const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
   const BOUND = '11111111-2222-4333-8444-555555555555';
   const OWN = 'contoso_ticketprocess';
   const OTHER = 'contoso_namesake';

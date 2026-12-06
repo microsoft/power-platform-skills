@@ -21,8 +21,8 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHostedRealm, WORKER_GLOBALS } = require('./helpers/hosted-realm.js');
-const node = require('#model-apps/engine/index.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/index.js');
+const node = require('../../../../../plugins/model-apps/engine/index.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/index.js');
 
 const CATALOG = path.join(PLUGIN_ROOT, 'engine', 'operations', 'catalog');
 

@@ -31,7 +31,7 @@ const { execFile } = require('node:child_process');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./lifecycle-harness.js');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
-const pages = require('#model-apps/scripts/host/page-ownership-records.js');
+const pages = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { install } = require('./stub-listing.js');
 
 const { ORG, TOKEN, requestRecord, bytesRecord, filesOf, assertConsistent, restartGuids, serve, normalizer, socketRecord } = download;
@@ -308,10 +308,10 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   if (record.exit !== 0 || !answer || answer.ok !== true || !Array.isArray(answer.plan)) return null;
   const deletes = new RegExp(`^${PAGES_STEP}: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) .* \\(would delete\\)$`);
   const preview = answer.plan.map((label) => deletes.exec(label)).filter(Boolean).map((m) => m[1].toLowerCase()).sort();
-  const { planTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-  const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+  const { planTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+  const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+  const { migrateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(path.join(app, 'app-spec.json'), 'utf8')));
   const at = (def.extra || []).indexOf('--workspace');
   const workspaceDir = at >= 0 ? path.resolve(work, def.extra[at + 1]) : path.join(app, '.maker-workspace');

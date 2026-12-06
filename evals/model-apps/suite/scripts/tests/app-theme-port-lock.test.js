@@ -16,12 +16,12 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { membershipSpec, APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer } = require('./helpers/app-theme-server.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const owner = require('#model-apps/scripts/host/app-theme-reads.js');
-const { runSdkBuild, createEngineEntry } = require('#model-apps/scripts/host/sdk-build.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const owner = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
+const { runSdkBuild, createEngineEntry } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 // The engine route's options are the command's without the root's own (its create port among them), as the engine deps hand them.
-const { withoutRootOwned } = require('#model-apps/scripts/host/engine-build-deps.js');
+const { withoutRootOwned } = require('../../../../../plugins/model-apps/scripts/host/engine-build-deps.js');
 
 const THEME = { basePaletteColor: '#0F6CBD', appHeader: { background: '#112233', foreground: '#FFFFFF' } };
 const THEME_CHANGED = { basePaletteColor: '#0F6CBD', appHeader: { background: '#445566', foreground: '#FFFFFF' } };

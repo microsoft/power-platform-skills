@@ -41,7 +41,7 @@ function summary(run) {
 // pins are meant to hold).
 function faultSuite({ fixture, record, plan }) {
   const FIXTURE = path.join(__dirname, '..', 'fixtures', fixture);
-  const C = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const C = require('../../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const answers = {};
   let tmpRoot = null;
   let restoreTimers = null;

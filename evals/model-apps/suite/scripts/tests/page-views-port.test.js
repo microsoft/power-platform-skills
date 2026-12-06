@@ -9,10 +9,10 @@ const assert = require('node:assert/strict');
 
 const { PAGE_VIEWS_CASES, PAGES } = require('./helpers/page-views-contract.js');
 const { createMemoryPageViews } = require('./helpers/memory-page-views.js');
-const hostViews = require('#model-apps/scripts/host/typescript-views.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const resolver = require('#model-apps/engine/features/pages/pageref-resolver.js');
-const structure = require('#model-apps/engine/features/pages/page-structure.js');
+const hostViews = require('../../../../../plugins/model-apps/scripts/host/typescript-views.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const resolver = require('../../../../../plugins/model-apps/engine/features/pages/pageref-resolver.js');
+const structure = require('../../../../../plugins/model-apps/engine/features/pages/page-structure.js');
 
 const ts = loadVendoredTypeScript();
 const IMPLEMENTATIONS = {
@@ -81,8 +81,8 @@ test('pageViews: the in-memory set made with no compiler answers a plain page an
 // The marker a host can check before it writes anything (engine/ports/page-views.js "pageViews.parser"): a set made with no loader of its
 // own says it has no parser, one made with a loader says it has, and the plugin's command line hands the build a reader that has one.
 test('pageViews.parser: false for a set made with no loader, true for one made with a loader and for the Node writer port', () => {
-  const { createPageViews } = require('#model-apps/engine/features/pages/typescript-views.js');
+  const { createPageViews } = require('../../../../../plugins/model-apps/engine/features/pages/typescript-views.js');
   assert.equal(createPageViews().parser, false);
   assert.equal(createPageViews({ defaultLoader: loadVendoredTypeScript }).parser, true);
-  assert.equal(require('#model-apps/scripts/host/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
+  assert.equal(require('../../../../../plugins/model-apps/scripts/host/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
 });

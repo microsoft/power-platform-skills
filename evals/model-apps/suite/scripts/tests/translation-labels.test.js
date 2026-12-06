@@ -9,8 +9,8 @@
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('#model-apps/scripts/host/translation-labels.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('../../../../../plugins/model-apps/scripts/host/translation-labels.js');
 const { workbookXml, zipOf, exportZip, exportAnswer, EXPORT_PATH, SPREADSHEET_NAMESPACE } = require('./helpers/translation-export.js');
 
 const TAB = '0a0a0a0a-0000-4000-8000-000000000001';

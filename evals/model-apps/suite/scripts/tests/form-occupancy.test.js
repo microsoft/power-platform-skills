@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
-const { rowOccupancy, fitsGrid, strandedRows } = require('#model-apps/engine/contract/form-occupancy.js');
+const { rowOccupancy, fitsGrid, strandedRows } = require('../../../../../plugins/model-apps/engine/contract/form-occupancy.js');
 
 test('rowOccupancy carries row-spanning reservations into later rows', () => {
   const rows = [

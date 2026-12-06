@@ -12,12 +12,12 @@
 // for a Main form with an explicit and with an auto layout; the QuickCreate form (which has no header or footer) is the control.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('#model-apps/engine/features/forms/artifact-intent.js');
+const ai = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { guid, createHarness, seedForm, verifyForms } = require('./helpers/form-store-harness.js');
 
 const TEXT_CLASS = '{4273EDBD-AC1D-40D3-9FB2-095C621B552D}';

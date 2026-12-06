@@ -18,10 +18,10 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('#model-apps/engine/features/app/sitemap-merge.js');
-const { subareaDashboardHasLauncher, subareaHasDashboard } = require('#model-apps/scripts/host/verify-spec.js');
-const { deployedIdsFor } = require('#model-apps/scripts/host/deployed-baseline.js');
+const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-merge.js');
+const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { deployedIdsFor } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
@@ -266,7 +266,7 @@ test('REAL BUNDLE: a group the spec gives no label keeps its title, with its des
 // A generative page entry the spec gives no icon holds the page icon the platform gives it — the SDK writes it, as the app designer does — so a rebuild finds an icon live that neither the spec nor its
 // baseline named, and used to say, on every rebuild of every app with a page, that it had KEPT the environment's icon, "changed there after this spec was last applied". That is not a change made in the
 // designer. These tests ask the real bundle which icon that is, and hold the rebuild to saying nothing for it and still saying so for an icon a maker chose.
-const { GENPAGE_DEFAULT_VECTOR_ICON } = require('#model-apps/engine/features/app/genpage-subarea.js');
+const { GENPAGE_DEFAULT_VECTOR_ICON } = require('../../../../../plugins/model-apps/engine/features/app/genpage-subarea.js');
 const PAGE_DEFAULT_ICON = '/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg';
 const CREATED_PAGE = { pages: { home: PAGE_ID } };
 const pageSpec = (icon) => ({

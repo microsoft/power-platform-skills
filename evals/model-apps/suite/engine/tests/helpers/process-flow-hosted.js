@@ -8,19 +8,19 @@
 //                   (engine/context/workflow-effect-gate.js createWorkflowEffectKit) over the same SHA-256 and UTF-8;
 //   url             `{ parse }`, handed in by the test (helpers/node-url-facts.js), since the realm has no URL.
 // ONE drive is made and handed to both settlements, as the Node host shares its one driver.
-const { createManagedFeatureContract } = require('#model-apps/engine/managed/managed-feature-contract.js');
-const { createDashboardCreateAnswers } = require('#model-apps/engine/managed/dashboard-create-answers.js');
-const { withWorkflowEffectView } = require('#model-apps/engine/managed/workflow-effect-context.js');
-const { createWorkflowEffectKit } = require('#model-apps/engine/context/workflow-effect-gate.js');
-const { declarationChecker } = require('#model-apps/engine/managed/binding-facts.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
-const { uuidV4FromBytes } = require('#model-apps/engine/ports/entropy.js');
-const { HTTP_SEND_HISTORY } = require('#model-apps/engine/transport/http-client.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const { createWorkflowDrive, completionBytesFor } = require('#model-apps/engine/features/process-flows/workflow-drive.js');
-const { createRuleSettlement } = require('#model-apps/engine/features/process-flows/rule-settlement.js');
-const { createBpfSettlement } = require('#model-apps/engine/features/process-flows/bpf-settlement.js');
+const { createManagedFeatureContract } = require('../../../../../../plugins/model-apps/engine/managed/managed-feature-contract.js');
+const { createDashboardCreateAnswers } = require('../../../../../../plugins/model-apps/engine/managed/dashboard-create-answers.js');
+const { withWorkflowEffectView } = require('../../../../../../plugins/model-apps/engine/managed/workflow-effect-context.js');
+const { createWorkflowEffectKit } = require('../../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
+const { declarationChecker } = require('../../../../../../plugins/model-apps/engine/managed/binding-facts.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
+const { decodeUtf8, UTF8_MODES } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const { uuidV4FromBytes } = require('../../../../../../plugins/model-apps/engine/ports/entropy.js');
+const { HTTP_SEND_HISTORY } = require('../../../../../../plugins/model-apps/engine/transport/http-client.js');
+const { createIntentCatalog } = require('../../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const { createWorkflowDrive, completionBytesFor } = require('../../../../../../plugins/model-apps/engine/features/process-flows/workflow-drive.js');
+const { createRuleSettlement } = require('../../../../../../plugins/model-apps/engine/features/process-flows/rule-settlement.js');
+const { createBpfSettlement } = require('../../../../../../plugins/model-apps/engine/features/process-flows/bpf-settlement.js');
 const { createHostedClock, createHostedEntropy } = require('./hosted-ports.js');
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
 const V = require('./process-flow-vectors.js');

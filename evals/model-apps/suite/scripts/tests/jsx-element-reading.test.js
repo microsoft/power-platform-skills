@@ -15,7 +15,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { loadTypescriptOracle } = require('./helpers/typescript-oracle.js');
 const { runFuzz, runSignatureFuzz, signaturePrograms, judgeDirect, judgeTypes, judgeSignatures, TRACKED_SPACE } = require('./helpers/jsx-element-fuzz.js');
-const { elementFailsAt, elementChildren, opensTypeParameters } = require('#model-apps/engine/features/pages/source-literals.js');
+const { elementFailsAt, elementChildren, opensTypeParameters } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const SKIP = 'no TypeScript parser oracle: set TYPESCRIPT_ORACLE_PATH to a typescript package to run it';
 const opens = (body) => opensTypeParameters(body, 0);

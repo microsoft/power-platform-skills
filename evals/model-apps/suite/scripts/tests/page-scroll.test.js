@@ -17,9 +17,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('#model-apps/scripts/host/page-scroll.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { griffelStyleProblems } = require('#model-apps/engine/features/pages/griffel-styles.js');
+const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../../../../../plugins/model-apps/scripts/host/page-scroll.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { griffelStyleProblems } = require('../../../../../plugins/model-apps/engine/features/pages/griffel-styles.js');
 
 const ts = loadVendoredTypeScript();
 const PLUGIN = path.join(PLUGIN_ROOT);
@@ -556,7 +556,7 @@ test('page-scroll: every code sample in the plugin\'s instructions that is a who
 // loads one, it is refused at entry, by name, with nothing loaded — a fragment included; and handed the host's compiler it judges every
 // case above in a V8 realm with nothing of Node exactly as the library judges it on Node.
 test('page-scroll: the engine half refuses a host with no compiler, and judges alike in a bare V8 realm', () => {
-  const engine = require('#model-apps/engine/features/pages/page-scroll.js');
+  const engine = require('../../../../../plugins/model-apps/engine/features/pages/page-scroll.js');
   const loads = [];
   for (const options of [undefined, {}, { ts: null }, { loadTypeScript: 'vendored' }]) {
     for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
@@ -582,7 +582,7 @@ test('page-scroll: the engine half refuses a host with no compiler, and judges a
 // before the page is read — a fragment included, which never reaches the parser — and so are options that are not an object at all. Each
 // entry point refuses under its own name.
 test('page-scroll: a malformed compiler or no options at all is refused at entry, by the name of the entry point called', () => {
-  const engine = require('#model-apps/engine/features/pages/page-scroll.js');
+  const engine = require('../../../../../plugins/model-apps/engine/features/pages/page-scroll.js');
   for (const [where, call] of [['analyzePageScroll', engine.analyzePageScroll], ['pageScrollProblems', engine.pageScrollProblems]]) {
     for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
       for (const [options, missing] of [[null, ['loadTypeScript']], [{ ts: {} }, ['ts.createSourceFile', 'ts.forEachChild']], [{ ts: 'typescript' }, ['ts.createSourceFile', 'ts.forEachChild']], [{}, ['loadTypeScript']]]) {

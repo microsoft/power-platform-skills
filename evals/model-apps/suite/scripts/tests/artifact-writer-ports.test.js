@@ -42,7 +42,7 @@ function formRun(ports, sends) {
 }
 
 const engines = () => [
-  ['node', require('#model-apps/engine/build/writer/run-artifacts.js')],
+  ['node', require('../../../../../plugins/model-apps/engine/build/writer/run-artifacts.js')],
   ['bare', loadBare({ artifacts: 'build/writer/run-artifacts.js' }).exports.artifacts],
 ];
 

@@ -10,8 +10,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 // The four warning message signatures we assert on. Kept as regexes so a copy-edit that keeps the
 // meaning does not break the tests, but a semantic change (e.g. downgraded from warning to nothing)

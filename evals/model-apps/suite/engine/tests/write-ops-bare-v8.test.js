@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm, sdkRealm, ORG, memoryStorage, disposeSdkRealm, settleThenJudge } = require('./helpers/strict-sdk-realms.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
@@ -315,7 +315,7 @@ function composeBase(engineApi, outer) {
 test('page.baseCheck in a bare V8 host reads what it reads on Node and answers the same for the same input', async () => {
   const realms = engineRealm({ root: engineDir });
   const { engine: E } = registeredEngine();
-  const { pageHash } = require('#model-apps/engine/state/genpage-base.js');
+  const { pageHash } = require('../../../../../plugins/model-apps/engine/state/genpage-base.js');
   const local = 'export default 1;\n';
   const marker = JSON.stringify({ version: 1, pageId: SHARED_PAGE, appId: SHARED_FROM, deployedSha256: pageHash('export default 2;'), localSha256: pageHash(local), source: 'download' });
   for (const [tree, deployed] of [

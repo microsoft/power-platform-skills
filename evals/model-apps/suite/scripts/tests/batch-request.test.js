@@ -5,7 +5,7 @@
 // still the same batch) and what it refuses (anything the guard could not be sure it reads as the service does).
 const test = require('node:test');
 const assert = require('node:assert');
-const { readBatchRequest } = require('#model-apps/engine/codec/batch.js');
+const { readBatchRequest } = require('../../../../../plugins/model-apps/engine/codec/batch.js');
 const { API, APP, renderChangeSet, renderDocumentedBatch } = require('./helpers/batch-bodies.js');
 
 const ROW = `${API}/appmodules(${APP})`;

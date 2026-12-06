@@ -20,7 +20,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { rows } = require('./fixtures/writer-library-calls.json');
 
-const { runSdkBuild, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild, nodeWriterDefaults } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { mainRun, ok, ruleSpec, workflowsOn } = require('./helpers/engine-entry-route.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
@@ -111,10 +111,10 @@ test('a dry run that previews its push looks the preview up when it runs it, and
 test('the view recovery and the protected hookup are looked up when the run asks for them, each called as the run called it', () => {
   // Each export is replaced after the writer has loaded by a probe that notes its receiver; the probes answer stand-ins, so nothing below
   // reaches a store or a service. The receivers are the table's.
-  const recovery = require('#model-apps/scripts/host/view-publication-recovery.js');
-  const context = require('#model-apps/scripts/host/managed-create-context.js');
-  const codes = require('#model-apps/scripts/host/configuration-create-bindings.js');
-  const protectedMaker = require('#model-apps/scripts/host/configuration-protected.js');
+  const recovery = require('../../../../../plugins/model-apps/scripts/host/view-publication-recovery.js');
+  const context = require('../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
+  const codes = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
+  const protectedMaker = require('../../../../../plugins/model-apps/scripts/host/configuration-protected.js');
   const real = [recovery.visit, context.protectedConfigurationFor, codes.NOT_FOUND_CODE, protectedMaker.createProtectedConfiguration];
   const receivers = {};
   const receiverOf = (self, binding) => (self === undefined ? 'bare' : self === binding ? 'module' : 'other');

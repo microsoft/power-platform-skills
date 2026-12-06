@@ -8,9 +8,9 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const { grantLease, settled, MAIN, OTHER, H, ENV, APP, SOL } = require('./helpers/epoch-grant-lease.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 
 const ACCOUNT = Object.freeze({ type: 'table', table: 'account' });
 const KEY = 'account/main';

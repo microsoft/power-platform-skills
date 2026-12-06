@@ -8,8 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { registerPlanFilesConformance } = require('../../engine/tests/port-conformance/plan-files.js');
-const { planPortsOver, hostCaptures } = require('#model-apps/scripts/host/build-plan-ports.js');
-const { NODE_CAPABILITIES } = require('#model-apps/scripts/host/engine-node-core.js');
+const { planPortsOver, hostCaptures } = require('../../../../../plugins/model-apps/scripts/host/build-plan-ports.js');
+const { NODE_CAPABILITIES } = require('../../../../../plugins/model-apps/scripts/host/engine-node-core.js');
 
 const made = [];
 test.after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });

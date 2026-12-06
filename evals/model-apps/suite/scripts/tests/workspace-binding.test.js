@@ -42,9 +42,9 @@ const { engineAnswer } = require('./helpers/engine-answer.js');
 const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-host-maker-sdk.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
-const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('#model-apps/scripts/host/workspace-binding.js');
-const { recordPageCreation } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../../../../../plugins/model-apps/scripts/host/workspace-binding.js');
+const { recordPageCreation } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 
 const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
@@ -388,12 +388,12 @@ for (const [what, add] of Object.entries(SOMETHING_SAVED)) {
 // written, which the plugin asks for its manifest and nothing else.
 function probeFor(dir, instanceUrl) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { readOnlyWorkspaceStorage } = require('#model-apps/scripts/host/workspace-binding.js');
+  const { readOnlyWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/workspace-binding.js');
   return createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(dir)), instanceUrl, httpClient: inertClient() });
 }
 
 test('the dry run\'s probe is made read-only, disposed once asked, and gives no note when it cannot even be made', async () => {
-  const { probeWorkspaceBindingNote } = require('#model-apps/scripts/host/workspace-binding.js');
+  const { probeWorkspaceBindingNote } = require('../../../../../plugins/model-apps/scripts/host/workspace-binding.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const empty = tempDir('binding-probe-');
   const disposed = [];
@@ -411,7 +411,7 @@ test('the dry run\'s probe is made read-only, disposed once asked, and gives no 
 });
 
 test('an apply that stops before it opens the app folder asks the folder for the halt it would meet there, writing nothing and sending nothing', async () => {
-  const { probeWorkspaceBindingError } = require('#model-apps/scripts/host/workspace-binding.js');
+  const { probeWorkspaceBindingError } = require('../../../../../plugins/model-apps/scripts/host/workspace-binding.js');
   const real = require(FACTORY);
   const requests = [];
   const disposed = [];
@@ -845,9 +845,9 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 });
 
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
-  const { writeBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
-  const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-  const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+  const { writeBaseline } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+  const { migrateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+  const { appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder a build finished in, as far as the preview can tell: the baseline, and no SDK workspace in it.
@@ -1138,9 +1138,9 @@ test('verify does not bind a folder that has no workspace yet to the environment
 });
 
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
-  const { writeBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
-  const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-  const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+  const { writeBaseline } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+  const { migrateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+  const { appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder built against WORKSPACE_ENV: the SDK's own workspace is bound to it, and the baseline is stamped with it.

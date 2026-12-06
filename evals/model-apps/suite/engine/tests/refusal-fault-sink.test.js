@@ -198,9 +198,9 @@ test('the negative control: a refusal added without the sink is found', () => {
 // inventory's files makes is on it, so a refusal never reaches the safe answer as an unnamed SESSION_FAULTED by accident. The
 // teardown's own codes (a cancel listener or an unsubscribe that failed) report a release, not a refused read: they are not faults.
 test('every code a refusal site makes is on the closed list the safe answer names a fault by', () => {
-  const { SESSION_FAULT_CODES } = require('#model-apps/engine/errors.js');
-  const { SCOPE_REFUSED } = require('#model-apps/engine/context/scope-lineage.js');
-  const { SESSION_ROOT_CODES } = require('#model-apps/engine/gates/session-admission.js');
+  const { SESSION_FAULT_CODES } = require('../../../../../plugins/model-apps/engine/errors.js');
+  const { SCOPE_REFUSED } = require('../../../../../plugins/model-apps/engine/context/scope-lineage.js');
+  const { SESSION_ROOT_CODES } = require('../../../../../plugins/model-apps/engine/gates/session-admission.js');
   const TEARDOWN = ['SESSION_CANCEL_LISTENER_FAILED', 'SESSION_UNSUBSCRIBE_FAILED'];
   const files = ['transport/continuation-chain.js', 'transport/read-only-session.js', 'transport/read-policy.js', 'transport/run-transport.js'];
   const made = new Set([SCOPE_REFUSED, SESSION_ROOT_CODES.THEME_SCOPE_FOREIGN, 'SESSION_CLOSED']);

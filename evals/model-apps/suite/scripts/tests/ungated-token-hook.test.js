@@ -52,8 +52,8 @@ async function trace([, file, kind]) {
   };
   let client;
   if (kind === 'raw') {
-    const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
-    const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
+    const { parseUrlFacts } = require('../../../../../plugins/model-apps/scripts/host/contract-host.js');
+    const { dataverseOrigin } = require('../../../../../plugins/model-apps/scripts/host/dataverse-origin.js');
     Object.assign(base, { url: { parse: parseUrlFacts }, parseDate: Date.parse, dataverseOrigin });
     client = require(file).createHttpClient(ORG, strictHost(base, reads));
   } else {

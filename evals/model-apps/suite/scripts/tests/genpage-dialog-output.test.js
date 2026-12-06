@@ -13,10 +13,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { griffelStyleProblems } = require('#model-apps/engine/features/pages/griffel-styles.js');
-const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('#model-apps/scripts/host/pageref-resolver.js');
-const { pageStructureProblems } = require('#model-apps/scripts/host/page-structure.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { griffelStyleProblems } = require('../../../../../plugins/model-apps/engine/features/pages/griffel-styles.js');
+const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../../../../../plugins/model-apps/scripts/host/pageref-resolver.js');
+const { pageStructureProblems } = require('../../../../../plugins/model-apps/scripts/host/page-structure.js');
 
 // rules.md is read with its line ends normalized: a Windows checkout gives it CRLF (git's core.autocrlf), and the snippets are found by LF patterns — the section's
 // end, the code fences — and joined into a page line by line.

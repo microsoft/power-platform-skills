@@ -13,11 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { parseUrl: bindingParse } = require('#model-apps/scripts/host/contract-host.js');
-const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
-const { takeUrl, contractParse } = require('#model-apps/engine/ports/url.js');
-const contract = require('#model-apps/engine/contract/app-spec.js');
-const { VALIDATION_PROFILES } = require('#model-apps/engine/operations/spec-validate.js');
+const { parseUrl: bindingParse } = require('../../../../../plugins/model-apps/scripts/host/contract-host.js');
+const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/host/node/url.js');
+const { takeUrl, contractParse } = require('../../../../../plugins/model-apps/engine/ports/url.js');
+const contract = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
+const { VALIDATION_PROFILES } = require('../../../../../plugins/model-apps/engine/operations/spec-validate.js');
 const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
@@ -113,10 +113,10 @@ test('every corpus spec gets the same verdict under every validation profile fro
 // The read hands the same parser to the two places it judges a URL (download-model-app.js readModelApp `services`): a URL subarea's
 // link (hydrate-spec.js subAreaToSpec, the contract's isSafeHttpUrl) and a connector binding's dataset (parseDownloadedPages, the
 // contract's statableBindings). Each is held to what the Node binding decided there before the read was handed its parser.
-const readContract = { appSpec: require('#model-apps/scripts/host/app-spec.js'), pageBindings: require('#model-apps/scripts/host/page-bindings.js') };
-const enginePageBindings = require('#model-apps/engine/contract/page-bindings.js');
-const { subAreaToSpec } = require('#model-apps/engine/features/app/hydrate-spec.js');
-const { readModelApp, nodeReadServices } = require('#model-apps/scripts/download-model-app.js');
+const readContract = { appSpec: require('../../../../../plugins/model-apps/scripts/host/app-spec.js'), pageBindings: require('../../../../../plugins/model-apps/scripts/host/page-bindings.js') };
+const enginePageBindings = require('../../../../../plugins/model-apps/engine/contract/page-bindings.js');
+const { subAreaToSpec } = require('../../../../../plugins/model-apps/engine/features/app/hydrate-spec.js');
+const { readModelApp, nodeReadServices } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const readParse = nodeReadServices().parseUrl;
 const connector = (dataset) => [{ logicalName: 'new_weather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset, operations: ['CurrentWeather'] }];
 
@@ -174,7 +174,7 @@ test('a read handed no URL parser is refused before it reads anything', async ()
   for (const bag of [undefined, {}, { services: {} }, { services: { parseUrl: 'new URL' } }]) {
     await assert.rejects(readModelApp(sdk, { appId: 'x' }, bag), (error) => error instanceof TypeError && /services\.parseUrl/.test(error.message));
   }
-  await assert.rejects(require('#model-apps/engine/features/app/hydrate-spec.js').hydrateSpec({}, undefined), TypeError);
+  await assert.rejects(require('../../../../../plugins/model-apps/engine/features/app/hydrate-spec.js').hydrateSpec({}, undefined), TypeError);
   assert.throws(() => subAreaToSpec({ type: 'URL', url: 'https://contoso.example/' }, new Map(), new Map()), TypeError);
   assert.equal(reads, 0);
 });
@@ -183,8 +183,8 @@ test('a read handed no URL parser is refused before it reads anything', async ()
 // judge a URL and a version floor only on the facts createEngine was given, and an operation that dropped them would refuse
 // every http(s) URL and fail every floor in BOTH profiles alike, so the cross-profile parity eval cannot see it.
 test('spec.validate and spec.lint judge URLs and the version floor on the services the engine was given', async () => {
-  const { createEngine } = require('#model-apps/engine/index.js');
-  const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-core.js');
+  const { createEngine } = require('../../../../../plugins/model-apps/engine/index.js');
+  const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-core.js');
   // The declared-dashboard fixture has an https iframe tile and a floor this plugin meets.
   const spec = JSON.parse(fs.readFileSync(path.join(REPO, 'evals', 'model-apps', 'app-builder', 'fixtures', '22-declared-dashboard', 'app-spec.json'), 'utf8'));
   const validate = (engine, input, op = 'spec.validate') => engine.run({ op, input });

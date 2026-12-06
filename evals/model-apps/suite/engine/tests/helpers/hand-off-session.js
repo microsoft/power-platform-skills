@@ -6,16 +6,16 @@
 // runs in a process of its own), before anything that loads the transport.
 
 const log = [];
-const utf8 = require('#model-apps/engine/support/utf8.js');
-const form = require('#model-apps/engine/transport/request-form.js');
+const utf8 = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const form = require('../../../../../../plugins/model-apps/engine/transport/request-form.js');
 for (const [mod, name, as] of [[utf8, 'encodeUtf8', 'encode'], [form, 'requestHeaders', 'headers'], [form, 'requestTarget', 'target']]) {
   const real = mod[name];
   mod[name] = function logged(...args) { log.push(as); return Reflect.apply(real, this, args); };
 }
 
 const { createMemoryHost } = require('./memory-host.js');
-const { createRunTransport } = require('#model-apps/engine/transport/run-transport.js');
-const { createGateRun } = require('#model-apps/engine/gates/gate-run.js');
+const { createRunTransport } = require('../../../../../../plugins/model-apps/engine/transport/run-transport.js');
+const { createGateRun } = require('../../../../../../plugins/model-apps/engine/gates/gate-run.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'hand-off-order-token-0123456789';

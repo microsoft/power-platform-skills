@@ -11,7 +11,7 @@ const path = require('node:path');
 const { appFolder: folderFor, command } = require('./helpers/build-command-harness.js');
 const { engineEntryOver, tokenFor, ENVIRONMENT } = require('./helpers/engine-entry-route.js');
 const { spec: oracleSpec } = require('./helpers/route-oracle-org.js');
-const { buildHostOf } = require('#model-apps/engine/build/host-select.js');
+const { buildHostOf } = require('../../../../../plugins/model-apps/engine/build/host-select.js');
 
 const ENGINE_HOST_MODULE = path.join(PLUGIN_ROOT, 'scripts', 'host', 'engine-build-host.js');
 

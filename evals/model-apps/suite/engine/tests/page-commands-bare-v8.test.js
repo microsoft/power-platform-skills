@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const { loadBare } = require('./helpers/bare-vm.js');
-const nodeRealm = require('#model-apps/engine/features/pages/page-commands.js');
+const nodeRealm = require('../../../../../plugins/model-apps/engine/features/pages/page-commands.js');
 
 const RULE = 'features/pages/page-commands.js';
 const PAGE = '11111111-2222-3333-4444-555555555555';

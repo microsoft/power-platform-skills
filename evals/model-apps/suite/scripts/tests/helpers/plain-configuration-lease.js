@@ -5,7 +5,7 @@
 // App Spec uses configuration, and refuses to run without both, so such a test seals them beside its own operations. Every
 // entrance throws: a test that reaches a configuration write through this stand-in fails loudly instead of passing unnoticed.
 
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { createPassthroughCreates } = require('../../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
 
 const refuse = (name) => () => { throw new Error(`the stand-in configuration port's ${name} was called`); };
 

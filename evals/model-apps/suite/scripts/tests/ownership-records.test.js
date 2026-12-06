@@ -8,8 +8,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const legacy = require('#model-apps/scripts/host/page-ownership-records.js');
-const records = require('#model-apps/engine/features/pages/ownership-records.js');
+const legacy = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const records = require('../../../../../plugins/model-apps/engine/features/pages/ownership-records.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -241,7 +241,7 @@ test('the fingerprint is taken only of a canonical https origin', () => {
 // THE ONE NAME CLASSIFIER (contract/page-ownership-names.js), the same function the Node host's listing uses. These controls are
 // portable: they judge names as text and never depend on how this machine's volume compares names.
 test('one classifier: a name that may be a record under another spelling is an alias and refuses the scan; any other name is ignored', async () => {
-  const { skeleton, receiptNameKind, underPrefix } = require('#model-apps/engine/contract/page-ownership-names.js');
+  const { skeleton, receiptNameKind, underPrefix } = require('../../../../../plugins/model-apps/engine/contract/page-ownership-names.js');
   const r = record('created');
   const name = records.recordName(r);
   const hash = name.slice('page-ownership.created.'.length, -'.json'.length);

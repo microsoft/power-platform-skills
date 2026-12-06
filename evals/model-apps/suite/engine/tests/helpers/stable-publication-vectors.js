@@ -22,7 +22,7 @@
 // they are replaced by `<uuid>` before anything is compared; every row id here is a version-1 shape that never matches.
 // Plain JavaScript with no host API; every input is made here, in the realm the scenarios run in.
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
-const { savedQueryLayerSha256 } = require('#model-apps/engine/managed/savedquery-published.js');
+const { savedQueryLayerSha256 } = require('../../../../../../plugins/model-apps/engine/managed/savedquery-published.js');
 
 const VIEW_ID = '11111111-1111-1111-1111-111111111111';
 const OTHER_ID = '22222222-2222-1222-8222-222222222222';

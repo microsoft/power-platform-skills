@@ -11,17 +11,17 @@ const path = require('node:path');
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { childConfigDir } = require('./helpers/temp-dirs.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk, APP } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const theme = require('#model-apps/engine/features/app/app-theme.js');
-const { classifyAppShell } = require('#model-apps/engine/build/changed-only/classify.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
-const { planTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { appMembershipWarnings, validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { setAppThemeFloor } = require('#model-apps/engine/managed/app-components.js');
+const theme = require('../../../../../plugins/model-apps/engine/features/app/app-theme.js');
+const { classifyAppShell } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { planTeardown } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { appMembershipWarnings, validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { setAppThemeFloor } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
 
 const THEME = { basePaletteColor: '#0f6cbd' };
 const LOGO = 'contoso_/images/logo.svg';
@@ -175,8 +175,8 @@ test('a dry run lists the theme as one app step and applies nothing', async (t) 
 });
 
 test('the SDK factory guards theme reads only when asked (themeReads), innermost, and does not pass the option on', () => {
-  const { withVendoredCompiler } = require('#model-apps/scripts/host/maker-sdk.js');
-  const { isThemeReadGuarded } = require('#model-apps/scripts/host/app-theme-reads.js');
+  const { withVendoredCompiler } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+  const { isThemeReadGuarded } = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
   const passed = [];
   const factory = withVendoredCompiler((options) => { passed.push(options); return {}; });
   const httpClient = { get: async () => ({ status: 200, body: { value: [] } }) };
@@ -290,9 +290,9 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   const { spawnSync } = require('node:child_process');
   const script = `
     const { inOwnFolder } = require('./helpers/own-app-folder.js');
-    const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+    const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
     const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-    const { validateAppSpec, appMembershipWarnings } = require('#model-apps/scripts/host/app-spec.js');
+    const { validateAppSpec, appMembershipWarnings } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
     (async () => {
       const spec = membershipSpec();
       validateAppSpec(spec); appMembershipWarnings(spec);

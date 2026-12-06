@@ -148,8 +148,8 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
   const companion = (folder) => fs.readdirSync(folder.workspaceDir).filter((n) => /^stable-view-refused\.[0-9a-f]{64}\.json$/.test(n)).map((n) => path.join(folder.workspaceDir, n));
   // The maker SDK's local discard of view `id`'s copy (deleteArtifact), which removes nothing on the service: a step the stops name.
   async function discardCopy(folder, orgOf, id) {
-    const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-    const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+    const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+    const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder.workspaceDir), instanceUrl: org.ENVIRONMENT,
       httpClient: createAzHttpClient(org.ENVIRONMENT, { getToken: () => 'x'.repeat(40), request: (req) => orgOf.request(req), sleep: async () => {} }), languageCode: 1033 });
     await sdk.deleteArtifact('view', id);
@@ -327,7 +327,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
   // definite line and never as a create that may have reached the server. The next build, unable to read that record, sends nothing and
   // gives the kept draft's steps, naming the record the maker may remove; once the local copy is discarded (step 3), the build goes on.
   test('a refused declared view create whose refusal cannot be recorded stops on either route without the definite line; the rerun sends nothing and gives the steps, after which the build goes on', async () => {
-    const { sha256 } = require('#model-apps/engine/support/hash.js');
+    const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
     for (const route of ROUTES) {
       const app = spec();
       const folder = appFolder(app);
@@ -362,7 +362,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
   // The store must have counted a not-started answer on the apply's own window: an attempt it proves unsent because nothing of it was
   // counted at all (no send observed) is no refusal, whatever the reconciler's 429 said, so the stop is never the definite line.
   test('a rate-limited view create whose window counted no not-started answer is never stopped with the definite line', () => {
-    const { refusedStop } = require('#model-apps/scripts/host/stable-view-refusal.js');
+    const { refusedStop } = require('../../../../../plugins/model-apps/scripts/host/stable-view-refusal.js');
     const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'refused-stop-'));
     const id = '11111111-2222-3333-4444-555555555555';
     const stopWith = (notStarted) => {

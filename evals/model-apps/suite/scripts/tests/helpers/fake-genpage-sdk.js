@@ -32,7 +32,7 @@ const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stri
 // The SDK's own error classes, from the bundle every script makes its SDK through: the backend tells a typed SdkError (what the SDK raises
 // before it writes) from any other error (a filesystem error has a string `code` too), so a stand-in that threw plain objects would be
 // answered as the "other" kind.
-const { SdkError, ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 function sdkError(code, message, extra = {}) {
   return Object.assign(new SdkError(code, message), extra);

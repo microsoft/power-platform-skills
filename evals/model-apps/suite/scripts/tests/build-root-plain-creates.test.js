@@ -8,11 +8,11 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TERMINAL_CODES, LEASE_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { TERMINAL_CODES, LEASE_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { witness, TERMINAL, failure, reachable } = require('./helpers/build-root-witness.js');

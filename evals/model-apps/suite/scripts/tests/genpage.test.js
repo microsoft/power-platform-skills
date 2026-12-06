@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { main, parseCommand, UsageError, VERBS } = require('#model-apps/scripts/genpage.js');
+const { main, parseCommand, UsageError, VERBS } = require('../../../../../plugins/model-apps/scripts/genpage.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

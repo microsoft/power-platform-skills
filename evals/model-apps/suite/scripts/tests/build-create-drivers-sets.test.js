@@ -9,7 +9,7 @@
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): a set the drivers
 // ran through it would be counted.
-const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
+const MCT = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
 const realSet = MCT.runWithManagedCreateSet;
 let todayCalls = 0;
 MCT.runWithManagedCreateSet = function runWithManagedCreateSet(...args) {
@@ -20,15 +20,15 @@ MCT.runWithManagedCreateSet = function runWithManagedCreateSet(...args) {
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
-const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
-const E = require('#model-apps/scripts/host/configuration-value-entrance.js');
-const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const B = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
+const E = require('../../../../../plugins/model-apps/scripts/host/configuration-value-entrance.js');
+const { readDeploymentBindings } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 const { configSpec, configHarness, withContext, configPass } = require('./helpers/protected-config-harness.js');
-const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { createConfigurationOpener, createSetDrivers, familyAnswer } = require('#model-apps/scripts/host/build-create-drivers.js');
-const { sealOperationSeam } = require('#model-apps/scripts/host/configuration-protected-sets.js');
-const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('#model-apps/engine/gates/build-operations.js');
-const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createConfigurationOpener, createSetDrivers, familyAnswer } = require('../../../../../plugins/model-apps/scripts/host/build-create-drivers.js');
+const { sealOperationSeam } = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
+const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('../../../../../plugins/model-apps/engine/gates/build-operations.js');
+const { checkedRunOf } = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
 
 const KV = '/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/vault-sample/secrets/key-sample';
 const SPEC = configSpec({ customApis: [], environmentVariables: [{ schemaName: 'contoso_Key', type: 'secret' }] });

@@ -18,9 +18,9 @@ const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { makeRequest, dataverseRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { nodeTransport } = require('#model-apps/scripts/host/node-transport.js');
+const { makeRequest, dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { nodeTransport } = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2/`;

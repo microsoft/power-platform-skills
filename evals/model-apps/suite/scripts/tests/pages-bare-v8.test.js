@@ -21,7 +21,7 @@ const { performance } = require('node:perf_hooks');
 const { createBareRealm, moduleTexts, PLUGIN } = require('./helpers/bare-commonjs.js');
 const { committedPages } = require('./helpers/page-corpus.js');
 const live = require('./helpers/live-shaped-pages.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const ROOTS = ['scripts/host/prepare-genpage.js', 'scripts/host/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/host/pageref-resolver.js',
   'scripts/host/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];

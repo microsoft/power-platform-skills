@@ -1049,8 +1049,8 @@ test('provisionSampleData does NOT warn when the primary name gives a stable key
 async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real', fail = [] } = {}) {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-reuse-'));
   const writes = [];
   let made = 0;
@@ -1136,7 +1136,7 @@ test('sample rows seeded in self-reference waves end as a reuse only when no wav
 // once; the step stops with words a maker can act on, final for the build's automatic retry, never as a clean seed with one id.
 const GATEWAY = (status) => ({ statusCode: status, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'Gateway Timeout' } }) });
 test('a sample-row insert answered by a gateway is sent once and stops the build, final, with what may have been written and how to check', async () => {
-  const { RETRY } = require('#model-apps/engine/support/retry.js');
+  const { RETRY } = require('../../../../../plugins/model-apps/engine/support/retry.js');
   const LOG_CREATE = 'https://contoso.crm.dynamics.com/api/data/v9.0/new_logs/Microsoft.Dynamics.CRM.CreateMultiple';
   for (const failure of [GATEWAY(504), GATEWAY(502), GATEWAY(503), { error: 'socket hang up', code: 'ECONNRESET' }]) {
     const sent = [];

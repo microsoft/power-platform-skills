@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const {
   sha256, formProjection, formProjectionHash, sitemapProjection, sitemapProjectionHash,
   cellProjection, normId,
-} = require('#model-apps/engine/build/changed-only/projection.js');
+} = require('../../../../../plugins/model-apps/engine/build/changed-only/projection.js');
 
 // No build reads these projections: the v1 fast path is pages-only and is checked by the build's page verify. What the module
 // and the design record say must match that, so neither can again present them as the checks a fast apply passes.

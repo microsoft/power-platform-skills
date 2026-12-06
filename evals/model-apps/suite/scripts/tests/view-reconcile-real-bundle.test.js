@@ -6,14 +6,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
-const { settledPublications } = require('#model-apps/engine/contract/declared-reconcile.js');
+const { settledPublications } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
 const {
   isDeclaredView,
   compileViewIntent,
   viewCreateArtifact,
   planViewReconcile,
   applyViewReconcile,
-} = require('#model-apps/engine/managed/view-reconcile.js');
+} = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
 
 const VID = '22222222-0000-4000-8000-000000000001';
 const LAYOUT = '<grid name="resultset" object="2" jump="fullname" select="1" icon="1" preview="1"><row name="result" id="contactid"><cell name="fullname" width="300" disableSorting="1" /><cell name="emailaddress1" width="150" /></row></grid>';

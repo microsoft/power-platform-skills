@@ -9,12 +9,12 @@ const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { createEngine, CODES } = require('#model-apps/engine/index.js');
+const { createEngine, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment, untouchedVerifyEnvironment, withVerifyRun } = require('./helpers/verify-environment.js');
-const { leftOnDiskWarning } = require('#model-apps/engine/support/left-on-disk.js');
-const { projectFailure } = require('#model-apps/engine/create-with-profile.js');
+const { leftOnDiskWarning } = require('../../../../../plugins/model-apps/engine/support/left-on-disk.js');
+const { projectFailure } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
 
 const SDK = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
 
@@ -154,8 +154,8 @@ test('an unknown diagnostics level, or an SDK that is not one, is refused when t
 // Safe errors are rebuilt, not filtered: under 'safe' every envelope is a newly built plain object of a registered code, a fixed
 // message for that code (engine-owned identifiers only), the outcome and allow-listed details.
 
-const { CAPABILITIES } = require('#model-apps/engine/index.js');
-const { fallbackEnvelope, WITHHELD_WARNINGS } = require('#model-apps/engine/safe-envelope.js');
+const { CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { fallbackEnvelope, WITHHELD_WARNINGS } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
 const PRIVATE = 'private service diagnostic at https://contoso.crm.dynamics.com/api Bearer eyJ0eXAi';
 // A spec verification accepts, so an app.verify run reaches the environment's port (verification judges the spec in the engine).
 const VALID_SPEC = Object.freeze({
@@ -380,7 +380,7 @@ test("under 'safe', a verify report that failed, and the warnings beside it, car
 });
 
 test('every registered operation declares the schema its safe answer is assembled from, and no hand-written projection', () => {
-  const { checkSchema } = require('#model-apps/engine/contract/result-schema.js');
+  const { checkSchema } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
   for (const op of OPERATIONS) {
     assert.doesNotThrow(() => checkSchema(op.result, op.id), op.id);
     assert.equal(op.safeResult, undefined, `${op.id}: a safe answer is assembled from the schema, not rebuilt by hand`);
@@ -423,7 +423,7 @@ test("under 'safe', a plan whose build answers { ok: false } is a refused plan, 
 
 test("the SDK's projection is read guarded, and only a code the SDK's own table pins is accepted, with the pinned message", async () => {
   class FakeSdkError extends Error {}
-  const pinned = require('#model-apps/engine/sdk-safe-codes.json');
+  const pinned = require('../../../../../plugins/model-apps/engine/sdk-safe-codes.json');
   const cases = [
     ['a throwing message getter', () => Object.defineProperty({ code: 'AMBIGUOUS_ARTIFACT' }, 'message', { get() { throw new Error(PRIVATE); } }), 'pinned'],
     ['a throwing trap', () => new Proxy({}, { get() { throw new Error(PRIVATE); }, getOwnPropertyDescriptor() { throw new Error(PRIVATE); } }), 'generic'],
@@ -461,11 +461,11 @@ test("under 'safe', every failure envelope is newly built plain data, whatever t
 // notice — each with a marker in every caller string it can hold. The marker must be absent from the whole serialized envelope and
 // from every string reachable from it. The kinds are derived from the engine's own lists, so a new kind without a case fails here.
 
-const { createEngineWithProfile } = require('#model-apps/engine/create-with-profile.js');
-const { createSafeProjector } = require('#model-apps/engine/safe-envelope.js');
-const { RULE_CODES, KIND_CODE, NOTICE_MESSAGES, REFUSAL_MESSAGES } = require('#model-apps/engine/contract/request-policy.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-const PROFILES = require('#model-apps/engine/profiles/index.js');
+const { createEngineWithProfile } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
+const { createSafeProjector } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
+const { RULE_CODES, KIND_CODE, NOTICE_MESSAGES, REFUSAL_MESSAGES } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 
 const MARK = 'zqmark';
 const MARKED_ENV = 'https://zqmark.crm.dynamics.com';
@@ -547,7 +547,7 @@ function kindsOf(envelope) {
 }
 
 test('no caller text anywhere in a safe envelope: every kind of answer, its refusals, details, notices and warnings', async () => {
-  const projector = createSafeProjector({ profile: PROFILES.hosting, capabilities: [...CAPABILITIES], services: require('#model-apps/engine/services.js').SERVICES, operations: OPERATIONS });
+  const projector = createSafeProjector({ profile: PROFILES.hosting, capabilities: [...CAPABILITIES], services: require('../../../../../plugins/model-apps/engine/services.js').SERVICES, operations: OPERATIONS });
   const derived = [
     ...projector.codes.filter((c) => c !== CODES.POLICY_REFUSED && c !== CODES.NOT_ENABLED_IN_PROFILE).map((c) => `error:${c}`),
     ...['operation', 'variant', 'feature'].map((k) => `error:${CODES.NOT_ENABLED_IN_PROFILE}:${k}`),
@@ -568,7 +568,7 @@ test('no caller text anywhere in a safe envelope: every kind of answer, its refu
 });
 
 test('a finding count is the real number of findings, however many there are, and only the first ones are shown', async () => {
-  const { MAX_FINDINGS } = require('#model-apps/engine/safe-envelope.js');
+  const { MAX_FINDINGS } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
   for (const total of [MAX_FINDINGS + 1, 12345]) {
     const errors = new Array(total).fill('entities[0]: bad');
     // spec.validate judges the spec in the engine, so its many findings come from a spec with many faulty tables; the count is

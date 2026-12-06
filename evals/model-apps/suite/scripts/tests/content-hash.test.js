@@ -1,8 +1,8 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { annotateContentHashes, recordedContentSha, pageContentPath, pageSourceFileErrors } = require('#model-apps/scripts/host/content-hash.js');
-const { diffPhases } = require('#model-apps/engine/contract/phase-diff.js');
+const { annotateContentHashes, recordedContentSha, pageContentPath, pageSourceFileErrors } = require('../../../../../plugins/model-apps/scripts/host/content-hash.js');
+const { diffPhases } = require('../../../../../plugins/model-apps/engine/contract/phase-diff.js');
 
 // A minimal spec with one implemented tsx page + one contentPath web resource + one inline web resource.
 const spec = () => ({

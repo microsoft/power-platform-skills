@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const { loadBare } = require('./helpers/bare-context.js');
-const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
+const { makeAppComponentScope } = require('../../../../../plugins/model-apps/scripts/host/app-component-scope.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
 
 const ENGINE = path.join(PLUGIN_ROOT, 'engine');

@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
+const { dataverseOrigin } = require('../../../../../plugins/model-apps/scripts/host/dataverse-origin.js');
 const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
 
 const ENTRIES = {
@@ -24,7 +24,7 @@ const ENTRIES = {
   policy: 'transport/read-policy.js',
   hooks: 'transport/send-hooks.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const nodeHost = {
@@ -619,7 +619,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
 }
 
 test('theme read facet: the explicit route judges with the same rules as the ambient guard — one module, required by both', () => {
-  const ambient = require('#model-apps/scripts/host/app-theme-reads.js');
+  const ambient = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
   assert.equal(ambient.MAX_PAGES, loaded.theme.MAX_PAGES);
   assert.equal(ambient.READ_INCOMPLETE, loaded.theme.READ_INCOMPLETE);
 });
@@ -644,7 +644,7 @@ test('theme read facet: a host may make the incomplete read\'s error; anything b
   const error = await root.withScope(run.themeRead({ appId: APP }), (child) => child.dataverse.get(READ).then(() => null, (e) => e));
   assert.ok(error instanceof ThemeError);
   assert.equal(error.code, 'APP_THEME_READ_INCOMPLETE');
-  assert.equal(require('#model-apps/scripts/host/app-theme-reads.js').isReadIncomplete(error), true);
+  assert.equal(require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js').isReadIncomplete(error), true);
 });
 
 // ---- every hand-off point the theme facet's source has is classified (helpers/hand-off-points.js) ----

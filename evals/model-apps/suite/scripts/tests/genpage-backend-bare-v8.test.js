@@ -21,7 +21,7 @@ const { loadBare, ENGINE_ROOT } = require('../../engine/tests/helpers/bare-vm.js
 const { CASES, record, runAll } = require('./helpers/genpage-body-cases.js');
 
 const ENTRY = 'features/app/genpage-backend.js';
-const BINDING = require.resolve('#model-apps/scripts/host/genpage-sdk.js');
+const BINDING = require.resolve('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'genpage-backend-bodies.json');
 
 // The host the Node binding hands its backend: a fresh copy of the binding is loaded while the engine's factory is wrapped, so the

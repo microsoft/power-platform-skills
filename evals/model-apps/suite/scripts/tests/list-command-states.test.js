@@ -6,9 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const realHttp = require('#model-apps/scripts/host/sdk-http-client.js');
-const { listCommandStates } = require('#model-apps/scripts/list-command-states.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const realHttp = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { listCommandStates } = require('../../../../../plugins/model-apps/scripts/list-command-states.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID } = require('./helpers/command-state-org.js');
 
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-command-states.js');

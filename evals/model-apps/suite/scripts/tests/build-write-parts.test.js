@@ -12,14 +12,14 @@ const fs = require('node:fs');
 const https = require('node:https');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const MFC = require('#model-apps/scripts/host/managed-feature-contract.js');
-const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
-const MCB = require('#model-apps/scripts/host/managed-create-batch.js');
-const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { createBuildWriteRoot } = require('#model-apps/engine/gates/write-root.js');
-const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
-const { writeRootOver } = require('#model-apps/scripts/host/build-write-parts.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const MFC = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const MCT = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const MCB = require('../../../../../plugins/model-apps/scripts/host/managed-create-batch.js');
+const { apiPath } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { createBuildWriteRoot } = require('../../../../../plugins/model-apps/engine/gates/write-root.js');
+const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
+const { writeRootOver } = require('../../../../../plugins/model-apps/scripts/host/build-write-parts.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -144,7 +144,7 @@ test('the write parts refuse a host with no socket of its own and an org that is
 
 test('the write parts load no teardown root, test kit or ambient build host', () => {
   // A fresh process, so what is loaded is what build-write-parts.js itself requires.
-  const probe = `require(${JSON.stringify(require.resolve('#model-apps/scripts/host/build-write-parts.js'))});`
+  const probe = `require(${JSON.stringify(require.resolve('../../../../../plugins/model-apps/scripts/host/build-write-parts.js'))});`
     + 'process.stdout.write(JSON.stringify(Object.keys(require.cache)));';
   const run = spawnSync(process.execPath, ['-e', probe], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);

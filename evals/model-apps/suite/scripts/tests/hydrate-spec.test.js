@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { hydrateSpec } = require('./helpers/node-read.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 // A deployed app with an entity subarea (+ icon) and a GenPage subarea, one entity, one genpage
 // (as if authored in Maker), and a solution.

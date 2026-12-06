@@ -89,7 +89,7 @@ function installStoreProbe() {
   const labels = new WeakMap();
   const counts = Object.fromEntries(NAMES.map((name) => [name, { entered: 0, readValue: 0, readEmpty: 0, carried: 0 }]));
   // Wrapped on the module's exports before the gate modules load and take them (each takes them once, as it loads).
-  const gates = require('#model-apps/engine/context/run-scope-gates.js');
+  const gates = require('../../../../../../plugins/model-apps/engine/context/run-scope-gates.js');
   const realFacets = { gateFacet: gates.gateFacet, requestFacet: gates.requestFacet };
   for (const [fn, real] of Object.entries(realFacets)) {
     gates[fn] = function probedFacet(carrier, name, ...rest) {

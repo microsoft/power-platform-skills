@@ -9,15 +9,15 @@ const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/writer-leaves-golden.json');
 const V = require('../../engine/tests/helpers/writer-leaves-vectors.js');
-const { decodeBase64 } = require('#model-apps/engine/support/base64.js');
-const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
+const { decodeBase64 } = require('../../../../../plugins/model-apps/engine/support/base64.js');
+const { decodeUtf8, UTF8_MODES } = require('../../../../../plugins/model-apps/engine/support/utf8.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 const parts = () => ({
-  artifacts: require('#model-apps/engine/build/writer/app-artifacts.js'),
-  identity: require('#model-apps/engine/build/writer/pages-identity.js'),
-  deployment: require('#model-apps/engine/build/writer/pages-deployment.js'),
-  inPlace: require('#model-apps/engine/build/writer/pages-write-in-place.js'),
+  artifacts: require('../../../../../plugins/model-apps/engine/build/writer/app-artifacts.js'),
+  identity: require('../../../../../plugins/model-apps/engine/build/writer/pages-identity.js'),
+  deployment: require('../../../../../plugins/model-apps/engine/build/writer/pages-deployment.js'),
+  inPlace: require('../../../../../plugins/model-apps/engine/build/writer/pages-write-in-place.js'),
 });
 
 test('the four writer leaves answer, send and record exactly as recorded', async () => {
@@ -49,9 +49,9 @@ test('the same leaves, run by the engine alone in a bare-V8 realm, are exactly a
 test('the shared-page scan, the form grids and the site map fence, run by the engine alone in a bare-V8 realm, send, wait and answer as on Node', async () => {
   const W = require('../../engine/tests/helpers/writer-waits-vectors.js');
   const node = JSON.parse(JSON.stringify(await W.waitAnswers({
-    sharedScan: require('#model-apps/engine/build/writer/pages-shared-scan.js'),
-    formGrids: require('#model-apps/engine/build/writer/run-form-grids.js'),
-    fence: require('#model-apps/engine/build/writer/sitemap-fence.js'),
+    sharedScan: require('../../../../../plugins/model-apps/engine/build/writer/pages-shared-scan.js'),
+    formGrids: require('../../../../../plugins/model-apps/engine/build/writer/run-form-grids.js'),
+    fence: require('../../../../../plugins/model-apps/engine/build/writer/sitemap-fence.js'),
   })));
   const sleeps = (log) => log.filter((entry) => entry[0] === 'sleep').map(([, ms]) => ms);
   assert.deepStrictEqual(sleeps(node.sharedScan.rescanOnClock.log), [5000, 10000, 20000]);

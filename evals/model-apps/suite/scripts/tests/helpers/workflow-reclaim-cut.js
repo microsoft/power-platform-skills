@@ -19,22 +19,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { witness, TERMINAL } = require('./build-root-witness.js');
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { makers: { workflow } } = require('#model-apps/engine/build/lease-makers.js');
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const { engineBuildParts } = require('../../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { makers: { workflow } } = require('../../../../../../plugins/model-apps/engine/build/lease-makers.js');
+const { makeBuildBases } = require('../../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
 const { createWorkflowWire, ORIGIN } = require('./workflow-wire.js');
 const { wireAnswer, writes, end } = require('./workflow-port-settle.js');
 const { sdkOver } = require('./managed-wire.js');
 const { D_KIT } = require('./gate-pairs-dispatch.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { configuration, leaseCreates } = require('./plain-configuration-lease.js');
-const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createAttemptSendObserver, runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('#model-apps/scripts/host/deferred-workflow-gate.js');
-const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('#model-apps/scripts/host/sdk-build.js');
-const rules = require('#model-apps/scripts/host/rule-settlement.js');
-const flows = require('#model-apps/scripts/host/bpf-settlement.js');
+const { DECLARED_FEATURES } = require('../../../../../../plugins/model-apps/engine/contract/declared-features.js');
+const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver, runManagedFeature } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('../../../../../../plugins/model-apps/scripts/host/deferred-workflow-gate.js');
+const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const rules = require('../../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
+const flows = require('../../../../../../plugins/model-apps/scripts/host/bpf-settlement.js');
 const RULE = {
   entity: 'new_ticket', name: 'Hide notes when closed', reconcile: 'declared',
   conditions: [{ key: 'closed', field: 'new_status', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],
@@ -282,7 +282,7 @@ async function cutChild(jobFile) {
   };
   // The reclaim's private SDK is made through this module's factory when it is asked for (engine-build-parts), so its create plan's
   // `createArtifact` is observed here; the lease's own SDKs are observed by `engineBuild` itself.
-  const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
+  const makerSdk = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const make = makerSdk.createMakerSdk;
   makerSdk.createMakerSdk = (options) => new Proxy(make(options), { get: (t, key) => {
     const v = Reflect.get(t, key);

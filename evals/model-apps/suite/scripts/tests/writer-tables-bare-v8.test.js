@@ -17,10 +17,10 @@ const { writerTablesVectors } = require('../../engine/tests/helpers/writer-table
 
 const text = (vectors) => JSON.stringify(vectors, null, 1);
 const nodeVectors = () => writerTablesVectors({
-  dataModel: require('#model-apps/engine/build/writer/data-model.js'),
-  charts: require('#model-apps/engine/build/writer/charts.js'),
-  sampleData: require('#model-apps/engine/build/writer/sample-data.js'),
-  makeRunner: require('#model-apps/engine/features/tables/entity-provision.js').makeRunner,
+  dataModel: require('../../../../../plugins/model-apps/engine/build/writer/data-model.js'),
+  charts: require('../../../../../plugins/model-apps/engine/build/writer/charts.js'),
+  sampleData: require('../../../../../plugins/model-apps/engine/build/writer/sample-data.js'),
+  makeRunner: require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js').makeRunner,
 });
 
 test('under Node every call the slice sends was declared before it was sent, and every declared call was sent', async () => {

@@ -10,8 +10,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { registerSourcesConformance, SOURCE_FILES } = require('../../engine/tests/port-conformance/sources.js');
-const { checkSourceSnapshot } = require('#model-apps/engine/ports/sources.js');
-const { createNodeSources } = require('#model-apps/scripts/host/node/sources.js');
+const { checkSourceSnapshot } = require('../../../../../plugins/model-apps/engine/ports/sources.js');
+const { createNodeSources } = require('../../../../../plugins/model-apps/scripts/host/node/sources.js');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'node-sources-'));
 test.after(() => { fs.rmSync(BASE, { recursive: true, force: true }); });

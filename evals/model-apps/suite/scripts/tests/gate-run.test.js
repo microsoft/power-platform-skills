@@ -10,10 +10,10 @@ const crypto = require('node:crypto');
 const vm = require('node:vm');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-const { dataverseOrigin } = require('#model-apps/engine/contract/dataverse-origin.js');
+const { dataverseOrigin } = require('../../../../../plugins/model-apps/engine/contract/dataverse-origin.js');
 const S = require('../../engine/tests/helpers/scope-fixtures.js');
 const { D_KIT, publishOf } = require('../../engine/tests/helpers/dispatch-fixtures.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 
 const ENTRIES = {
   run: 'gates/gate-run.js',
@@ -26,7 +26,7 @@ const ENTRIES = {
   evidence: 'transport/answer-evidence.js',
   readCalls: 'gates/read-calls.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 // Bytes of any realm (the client hands a request body of bytes on as a view of the caller's buffer) read as UTF-8.

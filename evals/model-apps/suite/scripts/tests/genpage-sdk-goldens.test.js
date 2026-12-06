@@ -20,14 +20,14 @@ const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.j
 const FIXTURE = path.join(__dirname, 'fixtures', 'genpage-sdk-goldens.json');
 
 if (process.argv.includes('--write')) {
-  fs.writeFileSync(FIXTURE, `${JSON.stringify(JSON.parse(helperVectors(require('#model-apps/scripts/host/genpage-sdk.js'))), null, 1)}\n`);
+  fs.writeFileSync(FIXTURE, `${JSON.stringify(JSON.parse(helperVectors(require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js'))), null, 1)}\n`);
   process.stdout.write(`wrote ${path.relative(path.resolve(PLUGIN_ROOT), FIXTURE)}\n`);
 } else {
   const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 
   test('Node: the library helpers answer as they did before they were given an engine home', () => {
-    assert.deepStrictEqual(JSON.parse(helperVectors(require('#model-apps/scripts/host/genpage-sdk.js'))), golden);
-    assert.deepStrictEqual(JSON.parse(helperVectors(require('#model-apps/engine/features/app/genpage-sdk.js'))), golden);
+    assert.deepStrictEqual(JSON.parse(helperVectors(require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js'))), golden);
+    assert.deepStrictEqual(JSON.parse(helperVectors(require('../../../../../plugins/model-apps/engine/features/app/genpage-sdk.js'))), golden);
   });
 
   // The engine half in a vm context with nothing of Node in it: a require of a Node built-in, or of a file not handed in, is refused

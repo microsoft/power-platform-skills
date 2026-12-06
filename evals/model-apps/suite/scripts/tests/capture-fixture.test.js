@@ -15,7 +15,7 @@ const {
   copyAllowedFiles,
   parseTapSummary,
   extractFailures,
-} = require('#model-apps/scripts/capture-fixture.js');
+} = require('../../../../../plugins/model-apps/scripts/capture-fixture.js');
 
 function mkTempDir(prefix = 'capture-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

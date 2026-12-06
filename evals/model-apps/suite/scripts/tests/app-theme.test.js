@@ -8,11 +8,11 @@ const assert = require('node:assert/strict');
 const {
   validateAppTheme, canonicalTheme, planAppTheme, applyAppTheme, captureAppTheme, appThemeDownloadOutcome, appThemeIncomplete, isComplete, KEY,
   createAppThemeRun, downloadAppTheme,
-} = require('#model-apps/engine/features/app/app-theme.js');
-const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, themeReadView } = require('#model-apps/scripts/host/app-theme-reads.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+} = require('../../../../../plugins/model-apps/engine/features/app/app-theme.js');
+const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, themeReadView } = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
+const { RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 
 const APP = '11111111-1111-4111-8111-111111111111';
 const DEF = '22222222-2222-4222-8222-222222222222';

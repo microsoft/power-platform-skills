@@ -22,7 +22,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 const LANGUAGES = { baseLanguage: 1033, provisionedLanguages: [1033, 1036, 3082] };
 // A Choice column whose options are labelled in French and Spanish only, built in an environment whose base language is English.

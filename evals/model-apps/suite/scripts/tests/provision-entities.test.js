@@ -337,7 +337,7 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
     // printed — is as it was. Their removal (sdkWorkspace) is the real one, removing through the stand-in above.
     './host/temp-workspace.js': {
       makeTempWorkspace: (prefix) => requires['node:fs'].mkdtempSync(path.join(os.tmpdir(), prefix)),
-      sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
+      sdkWorkspace: (dirs) => require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
     },
     './host/sdk-http-client.js': {
       createAzHttpClient: (env) => {

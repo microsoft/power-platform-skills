@@ -10,12 +10,12 @@ const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, passThroughCreates } = require('./helpers/feature-ports.js');
 const { stableCreates } = require('./helpers/stable-creates.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { webResourceOpts } = require('#model-apps/scripts/host/sdk-build.js');
-const { openUnconfirmedWebResources, readUnconfirmedWebResources } = require('#model-apps/scripts/host/web-resource-records.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { webResourceOpts } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { openUnconfirmedWebResources, readUnconfirmedWebResources } = require('../../../../../plugins/model-apps/scripts/host/web-resource-records.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 const {
   webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt,
-} = require('#model-apps/engine/features/web-resources/web-resource-reconcile.js');
+} = require('../../../../../plugins/model-apps/engine/features/web-resources/web-resource-reconcile.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const WID = '88888888-0000-4000-8000-000000000001';

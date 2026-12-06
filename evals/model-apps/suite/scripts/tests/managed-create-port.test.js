@@ -9,17 +9,17 @@
 // draft's push must carry (host/create-request-body.js expectedCreateBody) is replaced before the stable creates load, by the
 // fake workspace's own answer: a draft { id, name } becomes { name, <idField>: id }.
 
-const crb = require('#model-apps/scripts/host/create-request-body.js');
+const crb = require('../../../../../plugins/model-apps/scripts/host/create-request-body.js');
 
 crb.expectedCreateBody = async (sdk, family, id, artifact) => ({ name: artifact.name, [family.idField]: id });
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createStableCreates } = require('#model-apps/scripts/host/creates-stable-build.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { applyViewReconcile } = require('#model-apps/engine/managed/view-reconcile.js');
-const { applyChartReconcile } = require('#model-apps/engine/managed/chart-reconcile.js');
+const { createStableCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-stable-build.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { applyViewReconcile } = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
+const { applyChartReconcile } = require('../../../../../plugins/model-apps/engine/managed/chart-reconcile.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;

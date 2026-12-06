@@ -8,9 +8,9 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { receiptsContract } = require('./helpers/receipts-port-contract.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 const { createMemoryReceipts } = require('./helpers/memory-receipts.js');
-const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
-const { receiptsPort } = require('#model-apps/scripts/host/node/ports/receipts.js');
-const { createConfigurationCreateState } = require('#model-apps/engine/features/configuration/configuration-create-state.js');
+const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
+const { receiptsPort } = require('../../../../../plugins/model-apps/scripts/host/node/ports/receipts.js');
+const { createConfigurationCreateState } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-create-state.js');
 
 receiptsContract(test, 'node receipts', () => ({ files: nodePorts().files, receipts: receiptsPort(), root: makeTempDir('receipts-port-') }));
 receiptsContract(test, 'memory receipts', () => {

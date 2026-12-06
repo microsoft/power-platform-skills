@@ -21,7 +21,7 @@ const realRandom = Math.random;
 Date.now = function now() { note(`Date.now:${this === Date ? 'Date' : this === undefined ? 'undefined' : typeof this}`); return 1735689600000; };
 Math.random = function random() { note(`Math.random:${this === Math ? 'Math' : this === undefined ? 'undefined' : typeof this}`); return 0.5; };
 
-const { buildModelApp } = require('#model-apps/scripts/build-model-app.js');
+const { buildModelApp } = require('../../../../../../plugins/model-apps/scripts/build-model-app.js');
 
 const spec = {
   schemaVersion: 2,

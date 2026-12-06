@@ -13,8 +13,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm } = require('./helpers/strict-sdk-realms.js');
-const { verifyDeployment } = require('#model-apps/engine/verify/verify-run.js');
-const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('#model-apps/engine/contract/app-verify-ports.js');
+const { verifyDeployment } = require('../../../../../plugins/model-apps/engine/verify/verify-run.js');
+const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 

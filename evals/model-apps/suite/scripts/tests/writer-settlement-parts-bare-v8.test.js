@@ -240,7 +240,7 @@ const CASES = {
 
 for (const [name, c] of Object.entries(CASES)) {
   test(`${name}: bare V8 does what Node does`, async () => {
-    const node = require(`#model-apps/engine/build/writer/${c.part}.js`)[c.phase];
+    const node = require(`../../../../../plugins/model-apps/engine/build/writer/${c.part}.js`)[c.phase];
     const bare = loadBare({ part: `build/writer/${c.part}.js` }).exports.part[c.phase];
     const underNode = await trace(node, c);
     assert.equal(await trace(bare, c), underNode, name);

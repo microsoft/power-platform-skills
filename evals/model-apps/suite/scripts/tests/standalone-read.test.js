@@ -20,7 +20,7 @@ test('the standalone read session requires nothing and builds with the factory, 
   const src = fs.readFileSync(path.join(SCRIPTS, 'host', 'standalone-read.js'), 'utf8');
   assert.deepEqual(scanSource(src).requires, []);
   assert.ok(!/\brequire\b/.test(src.replace(/\/\/.*$/gm, '')), 'no require of any kind outside comments');
-  const { standaloneClient } = require('#model-apps/scripts/host/standalone-read.js');
+  const { standaloneClient } = require('../../../../../plugins/model-apps/scripts/host/standalone-read.js');
   const made = [];
   const createAzHttpClient = (env, options) => { made.push({ env, options }); return { client: made.length }; };
   const nodeTransport = (env) => ({ transport: env.name });

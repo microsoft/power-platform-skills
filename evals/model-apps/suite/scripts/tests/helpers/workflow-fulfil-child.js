@@ -7,7 +7,7 @@
 //   input: { dir, origin, app, solution, token, observed: { observedState, observedVersion } }
 // Answers { pid, state } as JSON on stdout.
 const fs = require('node:fs');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 
 const { dir, origin, app, solution, token, observed } = JSON.parse(fs.readFileSync(0, 'utf8'));
 const store = openManagedBindings({ workspaceDir: dir, environment: origin, appUniqueName: app, solutionUniqueName: solution });

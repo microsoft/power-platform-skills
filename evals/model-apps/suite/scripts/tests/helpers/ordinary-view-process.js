@@ -36,8 +36,8 @@ async function build(job, orgOf, t) {
   // and the organisation (patched before host/sdk-build.js first loads, as it binds the factory), so that a page client the job makes
   // outside a lease, as the files that start these processes once did, can never reach for `az`.
   if (job.route !== 'engine') {
-    const genpage = require('#model-apps/scripts/host/genpage-sdk.js');
-    const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+    const genpage = require('../../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+    const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
     const { TOKEN } = require('./reach-cli.js');
     const make = genpage.makeGenpageSdk;
     const send = async (req) => (await answer('today')(req, req.body)) ?? orgOf.request(req);

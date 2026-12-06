@@ -50,27 +50,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const S = require('./request-scope-scenarios.js');
 const { makeTempDir } = require('./temp-dirs.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { dataverseOrigin, tokenFailureMessage } = require('#model-apps/scripts/host/dataverse-auth.js');
-const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
-const { parseUrlFacts } = require('#model-apps/scripts/host/contract-host.js');
-const { bundleEngine, ENGINE_ROOT } = require('#model-apps/scripts/host/bundle-engine.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { dataverseOrigin, tokenFailureMessage } = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { noteToken } = require('../../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+const { parseUrlFacts } = require('../../../../../../plugins/model-apps/scripts/host/contract-host.js');
+const { bundleEngine, ENGINE_ROOT } = require('../../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 const { scanBundle, createStrictRealm } = require('../../../engine/tests/helpers/strict-realm.js');
 const { createBridge } = require('../../../engine/tests/helpers/realm-bridge.js');
-const { withConfigurationWrite, configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
-const { runWithWorkflowEffect, createWorkflowEffectGate } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('#model-apps/scripts/host/app-theme-reads.js');
-const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
-const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
-const { METHODS, OPTIONS_AT } = require('#model-apps/engine/context/scope-lineage.js');
-const MCT = require('#model-apps/scripts/host/managed-create-transport.js');
-const MCB = require('#model-apps/scripts/host/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { apiPath } = require('#model-apps/scripts/host/workflow-effect-context.js');
+const { withConfigurationWrite, configurationSendOnce } = require('../../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
+const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
+const { createMakerSdkFactory } = require('../../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
+const { METHODS, OPTIONS_AT } = require('../../../../../../plugins/model-apps/engine/context/scope-lineage.js');
+const MCT = require('../../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const MCB = require('../../../../../../plugins/model-apps/scripts/host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { apiPath } = require('../../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
 
 // The vendored SDK: the Node adapters load first (they install the headless `window` the core needs at load).
-const SDK_NODE = require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_NODE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 
 // Every real AsyncLocalStorage call made while an explicit side ran, and every event its realm recorded (countingProcessStores, pair).
 const denied = [];

@@ -20,9 +20,9 @@
 //   - appSource takes '/' and '\' alike as separators, as host/app-source-path.js does on every host, and refuses with its messages.
 // It loads in a hosted realm too (engine/tests/helpers/hosted-realm.js): it reaches no Node global, and a realm caller hands its own
 // `url` port, so the Node one (scripts/host/node/url.js) is required only when none is given.
-const { isAppSourcePath } = require('#model-apps/engine/contract/app-source-path.js');
-const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('#model-apps/engine/support/utf8.js');
-const { isBytes, ownedCopy } = require('#model-apps/engine/support/bytes.js');
+const { isAppSourcePath } = require('../../../../../../plugins/model-apps/engine/contract/app-source-path.js');
+const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const { isBytes, ownedCopy } = require('../../../../../../plugins/model-apps/engine/support/bytes.js');
 
 const failure = (code, message, extra) => Object.assign(new Error(message), { code, ...extra });
 const notFound = (p) => failure('ENOENT', `ENOENT: no such file or directory, '${p}'`);
@@ -166,7 +166,7 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
       uuid: () => `00000000-0000-4000-8000-${String(++counted).padStart(12, '0')}`,
       bytes: (n) => Uint8Array.from({ length: n }, () => ++counted & 0xff),
     }),
-    url: url || require('#model-apps/scripts/host/node/url.js').createNodeUrl(),
+    url: url || require('../../../../../../plugins/model-apps/scripts/host/node/url.js').createNodeUrl(),
     redact: Object.freeze({ text: (text) => text }),
   });
   return { files, locks, root, ports, interruptNextWrite: () => { interrupt = true; } };

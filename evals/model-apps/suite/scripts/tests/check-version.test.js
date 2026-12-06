@@ -13,7 +13,7 @@ const {
   detectHost,
   formatUpdateMessage,
   readMarketplaceName,
-} = require('#model-apps/scripts/check-version.js');
+} = require('../../../../../plugins/model-apps/scripts/check-version.js');
 
 test('compareSemver compares major, minor, and patch versions', () => {
   assert.equal(compareSemver('1.2.0', '1.2.0'), 0);

@@ -74,7 +74,7 @@ test('a NO_SPEC operation does not read the enabledKinds hook, which only the po
 });
 
 test('an existing operation answers the same with the new operations registered', async () => {
-  const live = require('#model-apps/engine/index.js');
+  const live = require('../../../../../plugins/model-apps/engine/index.js');
   const spec = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
   const run = (api) => api.createEngine({}, { profile: 'hosting' }).run({ op: 'spec.validate', input: { spec } });
   assert.deepEqual(await run(E), await run(live));

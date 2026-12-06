@@ -10,10 +10,10 @@
 //   maker     the maker SDK module: createNodeWorkspaceStorage(dir) and createMakerSdk(options) are logged with what decides
 //             them; the SDK it makes logs initWorkspace (which throws when `failInit` is set) and dispose.
 // Nothing here reads a clock, a file or the network.
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
+const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
-const { systemFormRootLayerSha256 } = require('#model-apps/engine/managed/systemform-published.js');
+const { systemFormRootLayerSha256 } = require('../../../../../../plugins/model-apps/engine/managed/systemform-published.js');
 
 const DASH = '0d0d0d0d-1111-4111-8111-111111111111';
 const OTHER = '0d0d0d0d-2222-4222-8222-222222222222';

@@ -23,7 +23,7 @@
 const { PLUGIN_ROOT, specifierPath } = require('../../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
+const { bundleEngine } = require('../../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 const { createStrictRealm } = require('./strict-realm.js');
 
 const ENGINE_ROOT = path.resolve(PLUGIN_ROOT, 'engine');

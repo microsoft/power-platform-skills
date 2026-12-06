@@ -6,8 +6,8 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const lineage = require('#model-apps/engine/context/scope-lineage.js');
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const lineage = require('../../../../../plugins/model-apps/engine/context/scope-lineage.js');
+const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
 const { witness } = require('./helpers/build-root-witness.js');
 
 test('the run\'s bind is handed, by identity, the transport each base\'s wrap was given, for both bases and in each lease', async (t) => {

@@ -5,14 +5,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const ownership = require('#model-apps/scripts/host/page-ownership-records.js');
-const snapshots = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const ownership = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const snapshots = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
-const { withAppBuildLease, buildLockName } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
+const { withAppBuildLease, buildLockName } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { appUniqueName } = require('../../../../../plugins/model-apps/engine/contract/app-unique-name.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const OTHER_ENV = 'https://fabrikam.crm.dynamics.com';
@@ -29,7 +29,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 // A record of a view create as host/ordinary-view-continuation.js writes one, at the path its scope hashes to.
 const VIEW_ID = '22222222-2222-4222-8222-222222222222';
 function viewRecord({ phase = 'sent', app = APP, env = ENV, name = 'Open Projects', ...over } = {}) {
-  const { sha256 } = require('#model-apps/engine/support/hash.js');
+  const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
   const scope = { environmentFingerprint: ownership.environmentFingerprint(env), appUniqueName: app, solutionUniqueName: 'contosopages', table: 'contoso_project', queryType: 0, nameKey: name.toLowerCase() };
   const record = { schemaVersion: 1, ...scope, viewId: VIEW_ID, definitionSha256: 'a'.repeat(64), draftSha256: 'b'.repeat(64), phase, revision: 'r1', ...over };
   return { file: `ordinary-view-create.${sha256(JSON.stringify(Object.values(scope)))}.json`, text: JSON.stringify(record) };
@@ -66,7 +66,7 @@ async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {
       } : {}),
       ...(store ? { './host/apply-snapshot-store.js': store } : {}),
       './host/dataverse-auth.js': {
-        ...require('#model-apps/scripts/host/dataverse-auth.js'),
+        ...require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js'),
         readJsonArg: () => spec,
         emitResult: (ok, result) => { emissions.push({ ok, result }); },
       },
@@ -354,7 +354,7 @@ for (const outcome of ['deleted', 'confirmed absent']) {
         state.creates++;
       },
     });
-    await require('#model-apps/scripts/host/sdk-build.js').runSdkBuild(spec, {
+    await require('../../../../../plugins/model-apps/scripts/host/sdk-build.js').runSdkBuild(spec, {
       sdk, apply: true, env: ENV, appDir, workspaceDir: dir, phases: ['pages'],
       changedOnly: { resolvedAppId: appId, skipSitemapFinalize: true },
       genpage,

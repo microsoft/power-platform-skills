@@ -11,7 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { pagesPhase: phaseOfDefaults } = require('#model-apps/engine/build/writer/pages.js');
+const { pagesPhase: phaseOfDefaults } = require('../../../../../plugins/model-apps/engine/build/writer/pages.js');
 
 // The pages phase over a stand-in for the backend's maker: the phase makes its backend with the composition's maker, handed in the call
 // inputs (`callInputs.defaults.genpageSdk`, engine/ports/writer.js WRITER_DEFAULTS), which on Node is host/genpage-sdk.js makeGenpageSdk.

@@ -6,10 +6,10 @@
 // against. genpage-verbs-real-bundle.test.js runs the same operations through the real vendored bundle.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeGenpageSdk, genPagesOfSiteMap } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { genPageSubArea, genPageSubAreaId } = require('#model-apps/engine/features/app/genpage-subarea.js');
+const { makeGenpageSdk, genPagesOfSiteMap } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { genPageSubArea, genPageSubAreaId } = require('../../../../../plugins/model-apps/engine/features/app/genpage-subarea.js');
 const { FakeSdk, sdkError, connectionError } = require('./helpers/fake-genpage-sdk.js');
-const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = '22222222-0000-4000-8000-0000000000bb';

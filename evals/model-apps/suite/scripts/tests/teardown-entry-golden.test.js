@@ -26,7 +26,7 @@ const { assertGolden, GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runOn } = require('./helpers/teardown-socket-run.js');
-const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const { scenarios, ENVIRONMENT } = require('./helpers/teardown-entry-scenarios.js');
 
 const NAME = 'teardown-entry-vectors.json';

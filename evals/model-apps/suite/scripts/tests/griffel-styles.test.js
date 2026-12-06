@@ -14,8 +14,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('#model-apps/engine/features/pages/griffel-styles.js');
-const { checkGriffelStyles } = require('#model-apps/scripts/check-griffel-styles.js');
+const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('../../../../../plugins/model-apps/engine/features/pages/griffel-styles.js');
+const { checkGriffelStyles } = require('../../../../../plugins/model-apps/scripts/check-griffel-styles.js');
 
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'check-griffel-styles.js');
 const PLUGIN = path.join(PLUGIN_ROOT);
@@ -610,7 +610,7 @@ test('griffel-styles: what follows a cast\'s type is code again, and a read of a
 // never anywhere else. And the forms it reads (`const`, a name with or without type arguments) are read exactly, before what can follow a type.
 test('griffel-styles: the type of an assertion ends where TypeScript\'s parser ends it', { skip: !process.env.TYPESCRIPT_ORACLE_PATH && 'TYPESCRIPT_ORACLE_PATH is not set' }, () => {
   const { loadTypescriptOracle } = require('./helpers/typescript-oracle.js');
-  const { assertedTypeEnd } = require('#model-apps/engine/features/pages/griffel-styles.js');
+  const { assertedTypeEnd } = require('../../../../../plugins/model-apps/engine/features/pages/griffel-styles.js');
   const ts = loadTypescriptOracle();
   const TYPES = ['number', 'string', 'boolean', 'any', 'unknown', 'object', 'null', 'undefined', 'void', 'never', 'bigint', 'symbol', 'true', 'false', 'this', 'const',
     'number.A', 'number.A<B>', 'T', 'A.B', 'A.B.C<D>', 'Record<string, number>',
@@ -655,7 +655,7 @@ test('griffel-styles: the type of an assertion ends where TypeScript\'s parser e
 
 // The decisions that settle where a member ends, without the oracle: a form the check reads ends where TypeScript ends it, and anything else is not read (-1).
 test('griffel-styles: an assertion\'s type ends where TypeScript ends it — the cases that decide where a member ends', () => {
-  const { assertedTypeEnd } = require('#model-apps/engine/features/pages/griffel-styles.js');
+  const { assertedTypeEnd } = require('../../../../../plugins/model-apps/engine/features/pages/griffel-styles.js');
   const typeOf = (code) => {
     const from = code.indexOf(' as ') + 3;
     const end = assertedTypeEnd(code, from);

@@ -16,12 +16,12 @@
 //        today's writer replacing the records <names> round after round (says `churning`, then `done churn`).
 const fs = require('node:fs');
 const path = require('node:path');
-const { createNodeRecords } = require('#model-apps/scripts/host/node/records.js');
-const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
-const { acquireLease, releaseLease, writeFileAtomic } = require('#model-apps/scripts/host/apply-snapshot-store.js');
-const { withRecordLease } = require('#model-apps/scripts/host/record-lease.js');
-const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { physicalOf } = require('#model-apps/scripts/host/node/records-names.js');
+const { createNodeRecords } = require('../../../../../../plugins/model-apps/scripts/host/node/records.js');
+const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');
+const { acquireLease, releaseLease, writeFileAtomic } = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const { withRecordLease } = require('../../../../../../plugins/model-apps/scripts/host/record-lease.js');
+const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName } = require('../../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { physicalOf } = require('../../../../../../plugins/model-apps/scripts/host/node/records-names.js');
 const patterns = require('./records-patterns.js');
 const { traceSteps } = require('./records-trace.js');
 

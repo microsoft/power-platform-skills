@@ -13,8 +13,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('#model-apps/scripts/host/maker-sdk.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { API, APP, renderChangeSet } = require('./helpers/batch-bodies.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -154,7 +154,7 @@ const changeSetAnswer = ({ body }) => ({
 });
 
 test('REAL BUNDLE + REAL CLIENT: the change set the SDK itself renders (createColumns) goes out untouched, is read back operation by operation, and is what the test renderer renders', async () => {
-  const { readBatchRequest } = require('#model-apps/engine/codec/batch.js');
+  const { readBatchRequest } = require('../../../../../plugins/model-apps/engine/codec/batch.js');
   const { client, sent } = transport(changeSetAnswer);
   const sdk = makeSdk(client);
   await sdk.createColumns('new_ticket', [{ schemaName: 'new_a', displayName: 'A', type: 'string' }, { schemaName: 'new_b', displayName: 'B', type: 'integer' }]);
@@ -209,9 +209,9 @@ async function deleteAppOver(sdkModule) {
 const withoutIds = (text) => String(text).replace(/batch_[0-9a-f-]{36}/g, 'batch_X').replace(/changeset_[0-9a-f-]{36}/g, 'changeset_X');
 
 test('REAL BUNDLE + REAL CLIENT: the SDK\'s own app delete — a change set that names the app module table — goes out exactly as the bare bundle sends it, and is read as two conditional deletes', async () => {
-  const { readBatchRequest } = require('#model-apps/engine/codec/batch.js');
+  const { readBatchRequest } = require('../../../../../plugins/model-apps/engine/codec/batch.js');
   const bare = await deleteAppOver(require(BUNDLE));
-  const guarded = await deleteAppOver(require('#model-apps/scripts/host/maker-sdk.js'));
+  const guarded = await deleteAppOver(require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js'));
   assert.strictEqual(bare.result.success, true, JSON.stringify(bare.result.failures));
   assert.strictEqual(guarded.result.success, true, JSON.stringify(guarded.result.failures));
   const traffic = ({ wire }) => wire.map((req) => [req.method, req.url, withoutIds(req.body), withoutIds(req.headers['Content-Type'])]);

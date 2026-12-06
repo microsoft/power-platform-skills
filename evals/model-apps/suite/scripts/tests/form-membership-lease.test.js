@@ -11,11 +11,11 @@ const assert = require('node:assert/strict');
 const { grantLease, settled, SOL } = require('./helpers/epoch-grant-lease.js');
 const { createHarness, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const { ensureSolutionComponent } = require('#model-apps/engine/managed/membership.js');
-const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
-const flr = require('#model-apps/scripts/host/form-layout-reconcile.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createIntentCatalog } = require('../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const { ensureSolutionComponent } = require('../../../../../plugins/model-apps/engine/managed/membership.js');
+const { compileFormIntent } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
+const flr = require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
 
 const WRITES = ['prepareAttempt', 'markSending', 'noteAttemptDispatch', 'noteDashboardCreateDraft', 'noteDashboardCreateDispatch', 'noteDashboardCreateAnswer', 'noteSaved', 'commitGroup', 'retireUnsentAttempt', 'retireProvenUnsentAttempt', 'abandonAttempt'];
 const KEYED = ['noteDashboardCreateDraft', 'noteDashboardCreateDispatch', 'noteDashboardCreateAnswer', 'noteSaved'];

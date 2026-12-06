@@ -10,14 +10,14 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
-const { createAzTokenSource, legacyTokenGetter } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { DEFAULT_REFRESH_BEFORE_MS } = require('#model-apps/engine/tokens.js');
+const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
+const { createAzTokenSource, legacyTokenGetter } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { DEFAULT_REFRESH_BEFORE_MS } = require('../../../../../plugins/model-apps/engine/tokens.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 
-const SAMPLE = require('#model-apps/samples/app-spec.project-tracker.json');
+const SAMPLE = require('../../../../../plugins/model-apps/samples/app-spec.project-tracker.json');
 const CONTOSO = 'https://contoso.crm.dynamics.com';
 const FABRIKAM = 'https://fabrikam.crm.dynamics.com';
 const T0 = Date.UTC(2030, 0, 1);
@@ -168,7 +168,7 @@ test('(c) a batch\'s live plans sign with their own run\'s tokens: a sign-in cha
   // that reads one token the way the plan host's client does and answers a build with no phases. Before the plan carried the run's
   // tokens it read the process memo instead, which is keyed by resource alone, so the second plan would have signed as the first
   // plan's account.
-  const build = require('#model-apps/scripts/host/build-plan-host.js');
+  const build = require('../../../../../plugins/model-apps/scripts/host/build-plan-host.js');
   const real = build.planBuildHost;
   const seen = [];
   build.planBuildHost = {

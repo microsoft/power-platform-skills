@@ -13,20 +13,20 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { openManagedBindings } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { buildModelApp, authorizationKeys, haltDisplay, reportMainFailure } = require('./helpers/build-host-for-test.js');
-const { readerFor, isolatedReaderFor } = require('#model-apps/scripts/verify-model-app.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { readVerifyManifest } = require('#model-apps/scripts/host/declared-form-io.js');
-const { storeFileName } = require('#model-apps/scripts/host/managed-bindings.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+const { readerFor, isolatedReaderFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { readVerifyManifest } = require('../../../../../plugins/model-apps/scripts/host/declared-form-io.js');
+const { storeFileName } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { DECLARED_FEATURES } = require('../../../../../plugins/model-apps/engine/contract/declared-features.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { withSecondLanguageCaptions, withoutLanguage } = require('./helpers/platform-labels.js');
@@ -578,7 +578,7 @@ test('publication risk: an acceptance whose store replacement lost its answer ha
   await withForms(true, async () => {
     const { org, dir, token } = await lostDispatch();
     let fault = true;
-    const atomic = require('#model-apps/scripts/host/apply-snapshot-store.js');
+    const atomic = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
     const store = openManagedBindings({
       workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION,
       deps: { writeFileAtomic(file, text) {
@@ -1755,7 +1755,7 @@ test('a settled removed declared form does not hold an unchanged plain form of i
 // declared form named "contoso_item form" whose create lost its answer (a pending attempt under `contoso_item/main/contoso_item form`)
 // is held for a plain form that omits its name too, before any request: the guard keys the compiled name, not the raw spec. The
 // control writes the name out.
-const { formLayoutKey } = require('#model-apps/scripts/host/form-layout-reconcile.js');
+const { formLayoutKey } = require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
 for (const mode of ['no name', 'the same name']) {
   test(`a declared create whose answer was lost keeps its compiled name held: a plain form with ${mode} is refused before any write`, async () => {
     await withForms(true, async () => {
@@ -1900,7 +1900,7 @@ test('the shared-cell note is printed after the halt\'s message and never persis
     const control = await sharedCellStop({ shared: false });
     const note = noteOf(run.err);
     assert.ok(note, 'the real final halt carries a sharing observation');
-    const { openJournal } = require('#model-apps/scripts/host/build-journal.js');
+    const { openJournal } = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
     const halted = {};
     for (const [name, r] of [['run', run], ['control', control]]) {
       const dir = newDir();

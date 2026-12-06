@@ -6,11 +6,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine } = require('#model-apps/engine/index.js');
-const { checkSchema, undeclared, assemble, R, MAX_REQUESTED_DEPTH } = require('#model-apps/engine/contract/result-schema.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
+const { createEngine } = require('../../../../../plugins/model-apps/engine/index.js');
+const { checkSchema, undeclared, assemble, R, MAX_REQUESTED_DEPTH } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
-const { fallbackEnvelope, MAX_FINDINGS } = require('#model-apps/engine/safe-envelope.js');
+const { fallbackEnvelope, MAX_FINDINGS } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 

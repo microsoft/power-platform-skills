@@ -11,11 +11,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { main } = require('#model-apps/scripts/download-model-app.js');
-const { capturePrior, readForDownload } = require('#model-apps/scripts/host/app-read-download.js');
-const { createAzTokenSource, tokenPrincipal } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
+const { main } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
+const { capturePrior, readForDownload } = require('../../../../../plugins/model-apps/scripts/host/app-read-download.js');
+const { createAzTokenSource, tokenPrincipal } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 const { runCase, EARLIER_SPEC } = require('./helpers/download-oracle.js');
-const { getAuthToken } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { getAuthToken } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });

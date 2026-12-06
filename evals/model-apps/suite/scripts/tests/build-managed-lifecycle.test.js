@@ -9,21 +9,21 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createManagedLifecycle } = require('#model-apps/engine/build/managed-lifecycle.js');
-const { createLeasePublication } = require('#model-apps/engine/build/apply-lease-ports.js');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { createWriteRoot } = require('#model-apps/engine/gates/write-root.js');
+const { createManagedLifecycle } = require('../../../../../plugins/model-apps/engine/build/managed-lifecycle.js');
+const { createLeasePublication } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createWriteRoot } = require('../../../../../plugins/model-apps/engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createAttemptSendObserver, runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createAttemptSendObserver, runManagedFeature } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 const { witness, TERMINAL } = require('./helpers/build-root-witness.js');
-const { ROOT_OWNED_OPTS } = require('#model-apps/engine/build/entry-pair.js');
+const { ROOT_OWNED_OPTS } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -370,7 +370,7 @@ test('the root carries its lease\'s runners to the build body through the sealer
 // feature's read-only `activationPending` reads its Draft still at the held version: one fresh claim (epoch 2, the stale
 // invocation's witness refused), then its keyed `apply` under `reclaiming`. Every other case recovers through `prove`.
 const { refusedActivation } = require('./helpers/refused-activation.js');
-const { CODES } = require('#model-apps/scripts/host/managed-bindings.js');
+const { CODES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const HELD = Object.freeze(new Error('held at apply'));
 const PROVED = Object.freeze(new Error('held at prove'));
 const flagsOf = (o) => ['continuing', 'resuming', 'reclaiming'].filter((f) => o && o[f] === true);
@@ -410,7 +410,7 @@ for (const family of ['rule', 'bpf']) {
 // reaches the ingress as production's does — the real gate's screen of the keyed record, then its mark — and stops at the mark.
 test('the keyed activation mark carries its window\'s frozen claim, not one read from the store when it marks', async () => {
   const crypto = require('node:crypto');
-  const { createWorkflowEffectKit, openWorkflowEffect } = require('#model-apps/engine/context/workflow-effect-gate.js');
+  const { createWorkflowEffectKit, openWorkflowEffect } = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
   const host = { sha256Hex: (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex'), newToken: () => crypto.randomUUID(), decodeText: (b) => (typeof b === 'string' ? b : new TextDecoder().decode(b)), pathnameOf: (u) => { try { return new URL(u).pathname; } catch { return null; } } };
   const MARKED = Object.freeze(new Error('marked'));
   const marks = [];
@@ -595,7 +595,7 @@ test('a readBody kept past its lease reads nothing', async () => {
 // A resume carries a store fingerprint only as this invocation took it, before its own absence read: one a caller hands the
 // keyed store is refused there and never reaches the store, so no feature can open a window over a file it did not read.
 test('a fingerprint a caller hands the keyed store\'s resume never reaches the store', async () => {
-  const { fingerprint } = require('#model-apps/engine/managed/managed-activation-reclaim.js');
+  const { fingerprint } = require('../../../../../plugins/model-apps/engine/managed/managed-activation-reclaim.js');
   const reached = [];
   await lease(async ({ lp, takeOwner, feature, state, real }) => {
     const token = real.prepareAttempt({ family: 'rule', key: 'account/hide', baseGeneration: null, root: { kind: 'business-rule', key: 'account/hide', id: MAIN }, knownScopes: [], declarationSha256: H('e') });
@@ -617,7 +617,7 @@ test('a pending stop that is not the refused mark\'s keeps its own text, however
   const OTHER = 'another settlement is still pending for this attempt';
   const override = () => ({ markEffectDispatching: () => { throw MARKED; } });
   const crypto = require('node:crypto');
-  const { createWorkflowEffectKit, openWorkflowEffect } = require('#model-apps/engine/context/workflow-effect-gate.js');
+  const { createWorkflowEffectKit, openWorkflowEffect } = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
   const host = { sha256Hex: (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex'), newToken: () => crypto.randomUUID(), decodeText: (b) => (typeof b === 'string' ? b : new TextDecoder().decode(b)), pathnameOf: (u) => { try { return new URL(u).pathname; } catch { return null; } } };
   const effects = (real) => {
     const gate = createWorkflowEffectKit(host).createWorkflowEffectGate({ store: real });

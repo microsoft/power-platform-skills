@@ -9,16 +9,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createWorkflowWire, ORIGIN } = require('./workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createWorkflowEffectGate } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
-const { settleDeclaredRule } = require('#model-apps/scripts/host/rule-settlement.js');
-const { settleDeclaredBpf } = require('#model-apps/scripts/host/bpf-settlement.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createIntentCatalog } = require('../../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const { BuildHalt } = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { settleDeclaredRule } = require('../../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
+const { settleDeclaredBpf } = require('../../../../../../plugins/model-apps/scripts/host/bpf-settlement.js');
 
 // The maker's edit of the stored body: the rule's description, or the field of the flow's first step (name → fax).
 function edit(family, row) {

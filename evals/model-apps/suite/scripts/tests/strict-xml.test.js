@@ -3,7 +3,7 @@
 // strict-xml-oracle.test.js; what a page is deleted by is in sitemap-pages.test.js and teardown-navigation-proof-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { readXmlElements, XML_PREDEFINED, work } = require('#model-apps/engine/codec/strict-xml.js');
+const { readXmlElements, XML_PREDEFINED, work } = require('../../../../../plugins/model-apps/engine/codec/strict-xml.js');
 
 const all = () => true;
 // What reading a document costs, without a clock that a loaded machine can stretch: the characters of paths built (see `work` in engine/codec/strict-xml.js) by one read.

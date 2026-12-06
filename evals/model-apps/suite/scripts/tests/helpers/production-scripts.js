@@ -10,7 +10,7 @@
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { commentRanges } = require('#model-apps/engine/features/pages/source-literals.js');
+const { commentRanges } = require('../../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const SCRIPTS_DIR = path.resolve(PLUGIN_ROOT, 'scripts');
 const HOOKS_DIR = path.resolve(SCRIPTS_DIR, '..', 'hooks');

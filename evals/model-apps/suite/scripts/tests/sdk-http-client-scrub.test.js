@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createAzHttpClient, scrub, scrubAnswer, completeBatchStatus } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient, scrub, scrubAnswer, completeBatchStatus } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = `${ORIGIN}/api/data/v9.0`;

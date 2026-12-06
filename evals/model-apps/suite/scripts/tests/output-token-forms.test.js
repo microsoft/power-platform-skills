@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const redaction = require('#model-apps/scripts/host/output-redaction.js');
+const redaction = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 const { redactTokens, guardStream } = redaction;
 const { PARTS, TOKEN } = require('./helpers/synthetic-token.js');
 
@@ -312,7 +312,7 @@ test('what the base64 of a part does NOT reach: a part shorter than 24 character
   assert.ok(spellingsOf(eighteen).includes(first));
   assert.equal(redactTokens(`x ${first} y`, [eighteen]), `x ${MARK} y`);
   // The client's scrubber reads the token and its parts, as it did: the base64 of a part stays in what it scrubs.
-  const { scrub } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { scrub } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const partBase64 = base64Of(PARTS[1], 'base64')[0];
   assert.ok(scrub(`refused: ${partBase64}`, TOKEN).includes(partBase64), 'the client scrubs with needlesOf, which is what it was');
   assert.deepEqual(needlesOf(RESIDUE_TOKEN), [RESIDUE_TOKEN, RESIDUE_PARTS[2], RESIDUE_PARTS[1], RESIDUE_PARTS[0]]);

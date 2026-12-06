@@ -2,15 +2,15 @@
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('#model-apps/scripts/host/verify-spec.js');
-const { sitemapXmlFor } = require('#model-apps/scripts/verify-model-app.js');
-const { SDK_ROLE_MARKER } = require('#model-apps/scripts/host/app-spec.js');
-const { parseTranslationWorkbook, readTranslationLabels } = require('#model-apps/scripts/host/translation-labels.js');
+const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { sitemapXmlFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { parseTranslationWorkbook, readTranslationLabels } = require('../../../../../plugins/model-apps/scripts/host/translation-labels.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('#model-apps/scripts/host/typescript-views.js');
+const { setParserCheck } = require('../../../../../plugins/model-apps/scripts/host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 const idFor = (set) => ({ savedquery: 'savedqueryid', savedqueryvisualization: 'savedqueryvisualizationid', systemform: 'formid' }[set] || 'id');
@@ -3645,7 +3645,7 @@ test('REAL BUNDLE: verify fails a column deployed with another type, says so by 
   const fsx = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+  const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
   const B = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
   const run = async (spec) => {
@@ -3696,7 +3696,7 @@ test('REAL BUNDLE: verify holds declared date behaviours, table flags and field 
   const fsx = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+  const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
   const B = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
   const PROFILE = '11111111-1111-4111-8111-111111111111';
   const USER = '33333333-3333-4333-8333-333333333333';
@@ -3890,7 +3890,7 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   const fs = require('node:fs');
   const path = require('node:path');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
-  const { openManagedBindings, readManagedManifest, PREFIX } = require('#model-apps/scripts/host/managed-bindings.js');
+  const { openManagedBindings, readManagedManifest, PREFIX } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
   const dir = makeTempDir('verify-managed-');
   const args = { workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'Contoso' };
   assert.deepStrictEqual(readManagedManifest(args), { revision: 0, groups: [], pending: [], invalid: [] });
@@ -4183,7 +4183,7 @@ test('verifySpec: a declared form\'s layout read is its own: a second identity r
 });
 
 test('verifySpec: an undeclared form, a declared one with nothing in the store, and any with the declared build off are still found by their names', async () => {
-  const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../../../../plugins/model-apps/engine/contract/declared-features.js');
   const named = (o) => /name eq 'F'/.test(o.filter) ? [dfRow({ name: 'F' })] : [];
   for (const [what, form, manifest, off] of [
     ['undeclared, beside a binding of its key', { reconcile: undefined }, boundFormManifest(DF_OTHER)],

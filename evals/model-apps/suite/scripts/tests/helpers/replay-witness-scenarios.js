@@ -5,7 +5,7 @@
 require('./replay-determinism.js');
 const assert = require('node:assert/strict');
 const { openLifecycle } = require('./replay-lifecycle.js');
-const { createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 
 const TABLE = 'contoso_item';
 const SHELL = { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: TABLE, title: 'Items' }] }] }] };

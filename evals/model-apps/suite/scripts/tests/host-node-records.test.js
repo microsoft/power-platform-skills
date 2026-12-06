@@ -13,14 +13,14 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const { registerRecordsConformance } = require('../../engine/tests/port-conformance/records.js');
-const { lockNames } = require('#model-apps/engine/ports/records.js');
-const { createNodeRecords, RECORD_WAIT_MS } = require('#model-apps/scripts/host/node/records.js');
-const { physicalOf, logicalOf, isStaged, mayAlias, MAX_PHYSICAL } = require('#model-apps/scripts/host/node/records-names.js');
-const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
-const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('#model-apps/scripts/host/app-operation-lease.js');
-const { acquireLease, releaseLease, writeFileAtomic } = require('#model-apps/scripts/host/apply-snapshot-store.js');
-const { withRecordLease } = require('#model-apps/scripts/host/record-lease.js');
-const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
+const { lockNames } = require('../../../../../plugins/model-apps/engine/ports/records.js');
+const { createNodeRecords, RECORD_WAIT_MS } = require('../../../../../plugins/model-apps/scripts/host/node/records.js');
+const { physicalOf, logicalOf, isStaged, mayAlias, MAX_PHYSICAL } = require('../../../../../plugins/model-apps/scripts/host/node/records-names.js');
+const { ownerStamp } = require('../../../../../plugins/model-apps/scripts/host/process-owner.js');
+const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const { acquireLease, releaseLease, writeFileAtomic } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const { withRecordLease } = require('../../../../../plugins/model-apps/scripts/host/record-lease.js');
+const { noteToken } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'node-records-'));
@@ -272,7 +272,7 @@ test('BOUND: a write over maxRecordBytes is refused as misuse before anything is
 });
 
 // ---- the name map ----------------------------------------------------------------------------------------------------------
-const { WIN_DEVICE } = require('#model-apps/scripts/host/node/source-names.js');
+const { WIN_DEVICE } = require('../../../../../plugins/model-apps/scripts/host/node/source-names.js');
 
 // source-names.js gained one export for the name map, WIN_DEVICE, and nothing else. Its text before (the SHA-256 of its LF text)
 // is rebuilt from the text now by taking back the two changed lines; both are loaded as each platform sees them, and the old

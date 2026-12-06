@@ -8,8 +8,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
-const { withConfigurationWrite } = require('#model-apps/scripts/host/configuration-transport.js');
+const { createConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const { withConfigurationWrite } = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { API, configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

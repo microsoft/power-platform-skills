@@ -25,7 +25,7 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { adoptLiveSitemap } = require('#model-apps/engine/features/app/sitemap-merge.js');
+const { adoptLiveSitemap } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-merge.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 

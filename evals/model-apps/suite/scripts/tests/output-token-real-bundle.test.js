@@ -9,10 +9,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createMakerSdk, withVendoredCompiler } = require('#model-apps/scripts/host/maker-sdk.js');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { completeBatchStatus } = require('#model-apps/scripts/host/sdk-http-client.js');
+const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk, withVendoredCompiler } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { completeBatchStatus } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const { productionClient, flowEdit, refusedEdit } = require('./helpers/bpf-batch-service.js');
 const { TOKEN, SECRETS, NL, CODE, REFUSALS } = require('./helpers/synthetic-token.js');

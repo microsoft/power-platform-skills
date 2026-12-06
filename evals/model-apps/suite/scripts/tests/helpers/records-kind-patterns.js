@@ -13,10 +13,10 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { because } = require('./records-reasons.js');
-const dashboards = require('#model-apps/scripts/host/dashboard-creation-records.js');
-const webResources = require('#model-apps/scripts/host/web-resource-records.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { dashboardNameKey } = require('#model-apps/scripts/host/app-spec.js');
+const dashboards = require('../../../../../../plugins/model-apps/scripts/host/dashboard-creation-records.js');
+const webResources = require('../../../../../../plugins/model-apps/scripts/host/web-resource-records.js');
+const { environmentFingerprint } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { dashboardNameKey } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

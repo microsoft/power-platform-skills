@@ -5,8 +5,8 @@
 // the shipped route's (runEntry with a host), and the recorder answers the engine's Node requests (route-oracle-recorder.js, a
 // recording whose scenario module says `route: 'product'`). A throw is emitted as a failed result, as the entry's own guard does.
 const https = require('node:https');
-const { runOnEngine } = require('#model-apps/scripts/teardown-model-app.js');
-const { emitResult } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { runOnEngine } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const { emitResult } = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 function enterEngine() {
   return runOnEngine({ agents: { https: new https.Agent({ keepAlive: true }) } }).catch((err) => emitResult(false, err));

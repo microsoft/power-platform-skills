@@ -5,10 +5,10 @@
 // Dataverse that answers in the platform's shapes (helpers/command-state-org.js), so the requests counted are the ones that reach the wire.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
-const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, listCommandStateRows, verifyCommandStates } = require('#model-apps/engine/features/commands/command-state-read.js');
-const { REASONS, codeForReasons, canonicalRowId, ROW_SELECT } = require('#model-apps/scripts/host/command-state-contract.js');
+const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, listCommandStateRows, verifyCommandStates } = require('../../../../../plugins/model-apps/engine/features/commands/command-state-read.js');
+const { REASONS, codeForReasons, canonicalRowId, ROW_SELECT } = require('../../../../../plugins/model-apps/scripts/host/command-state-contract.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID, SELECT_ALL } = require('./helpers/command-state-org.js');
 
 const API = `${ORIGIN}/api/data/v9.0`;

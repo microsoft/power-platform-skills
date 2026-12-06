@@ -17,10 +17,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
+const { bundleEngine } = require('../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 const { createStrictRealm } = require('../../engine/tests/helpers/strict-realm.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-const { readServices } = require('#model-apps/engine/services.js');
+const { readServices } = require('../../../../../plugins/model-apps/engine/services.js');
 const { THEME_PHASES } = require('./helpers/replay-lifecycle.js');
 const { isRecordedTrace } = require('./helpers/seeded-names.js');
 

@@ -6,9 +6,9 @@
 // killed the authoring flow instead of reporting the problem.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { normalizeSpecShape } = require('#model-apps/engine/contract/spec-shape.js');
+const { validateAppSpec, migrateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { normalizeSpecShape } = require('../../../../../plugins/model-apps/engine/contract/spec-shape.js');
 
 const base = { solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A' } };
 const ent0 = [{ schemaName: 'new_t', displayName: 'T', primaryAttribute: { schemaName: 'new_name', displayName: 'N' }, columns: [] }];

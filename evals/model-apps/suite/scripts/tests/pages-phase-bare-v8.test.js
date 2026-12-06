@@ -11,8 +11,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const node = require('#model-apps/engine/build/writer/pages.js');
-const { takeWriterDefaults } = require('#model-apps/engine/ports/writer.js');
+const node = require('../../../../../plugins/model-apps/engine/build/writer/pages.js');
+const { takeWriterDefaults } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const LISTING_FAILED = { ok: false, error: 'the page listing answered 503', cause: { status: 503 } };
