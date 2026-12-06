@@ -599,8 +599,19 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   // And what is listed as obtaining none is not a finding.
   assert.deepStrictEqual(tokenReach(plant('safe.js', `const { parseArgs, emitResult } = require(${real('host/dataverse-auth.js')});\nconst made = [parseArgs, emitResult];`)), []);
   // A file of the suite (its runner) names the plugin by a relative path that climbs out of its own folder: that require is followed
-  // like any other. A file one folder down climbs to the wrapper above with '../', which is relative wherever the temporary folder is
-  // (the runner's own require, pinned above, obtains no token, so it cannot show that a climbing edge is followed).
+  // like any other. A writer planted at a path of the suite (read from the text given, never written there) climbs into the plugin
+  // with the same '../../../../plugins/model-apps/' the runner spells, so the edge that enters the plugin is itself relative, on any
+  // drive the temporary folder is on, and it must lead to the token source — directly, or through a plugin module that wraps one.
+  const atSuite = path.join(path.dirname(SUITE_RUNNER), 'planted-writer.js');
+  assert.ok(!fs.existsSync(atSuite), `${atSuite} is a virtual path: nothing is there to read instead of the planted text`);
+  const fromSuite = (code) => tokenReach(atSuite, `'use strict';\nconst fs = require('node:fs');\n${code}\nfs.writeFileSync('out.txt', String(made));\n`);
+  assert.deepStrictEqual(fromSuite("const { getAuthToken } = require('../../../../plugins/model-apps/scripts/host/dataverse-auth.js');\nconst made = getAuthToken;"),
+    ['planted-writer.js: takes getAuthToken from host/dataverse-auth.js, which obtains a token']);
+  const wrapped = fromSuite("const made = require('../../../../plugins/model-apps/scripts/host/engine-node-host.js').createNodeEngine;");
+  assert.ok(wrapped.some((finding) => /^host\/engine-node-host\.js: takes (?:createAzTokenSource|legacyTokenGetter) from host\/node\/engine-node-tokens\.js/.test(finding)), wrapped.join('\n'));
+  // And the same relative edge to what obtains none is not a finding.
+  assert.deepStrictEqual(fromSuite("const { parseArgs } = require('../../../../plugins/model-apps/scripts/host/dataverse-auth.js');\nconst made = parseArgs;"), []);
+  // A file one folder down climbs to the wrapper above with '../', which is relative wherever the temporary folder is.
   fs.mkdirSync(path.join(dir, 'sub'));
   assert.deepStrictEqual(tokenReach(plant(path.join('sub', 'climbing.js'), "const made = require('../wrapper.js')();")),
     ['wrapper.js: takes createAzTokenSource from host/node/engine-node-tokens.js, which obtains a token']);

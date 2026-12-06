@@ -7,12 +7,13 @@
 //   - no module of the plugin requires into evals/: an installed plugin has no evals folder, so such a require would work in the
 //     repository and fail on every maker's machine;
 //   - no module of the plugin loads a path that climbs out of the plugin folder, even one that comes back in through the checkout
-//     (`../../../plugins/model-apps/engine/index.js` from scripts/): it resolves in the repository and fails in an installed copy;
+//     (`../../../plugins/model-apps/engine/index.js` from scripts/), or names an absolute path or a file: URL: it resolves in the
+//     repository and fails in an installed copy;
 //   - there is no package.json at the repository root. One there would make the whole checkout a package: npm would take the root
 //     as the project for every folder without a manifest of its own, Node would read it for the module type of every other plugin's
 //     scripts, and an `imports` alias in it would be visible to every plugin. The suite needs none of that;
 //   - no code, configuration or contributor document names the import alias the suite once used instead of relative paths, so nothing
-//     comes to depend on it again;
+//     comes to depend on it again (recorded evidence, which is never rewritten, is not looked at);
 //   - the evaluation job's node commands (their globs brace-expanded) do not reach into the suite, which runs in its own job (the
 //     suite is ~20,000 tests);
 //   - the roots helper never climbs past a repository boundary into an enclosing checkout.
@@ -45,10 +46,12 @@ const leaves = (spec) => /(?:^|[^\w.-])evals\//.test(spec);
 // mention. Built from parts so that this file, which must spell it to look for it, is not itself a mention.
 const OLD_ALIAS = ['#', 'model-apps', '/'].join('');
 // Where a mention of the alias would matter: code and configuration anywhere in the repository (a specifier fails with no
-// package.json to define it), and the documents a contributor to this plugin reads. Other plugins' prose and a changelog, which
-// may record that the alias was removed, are not looked at.
-const ALIAS_SCOPE = ['*.js', '*.cjs', '*.mjs', '*.ts', '*.tsx', '*.json', '*.yml', '*.yaml', 'plugins/model-apps', 'evals/model-apps', 'AGENTS.md',
-  'docs/development.md', '.npmrc', ':(exclude,glob)**/CHANGELOG.md'];
+// package.json to define it), and the documents a contributor to this plugin or the repository reads. Not looked at: other plugins'
+// prose; a changelog, which may record that the alias was removed; and recorded evidence (the engine's recordings, the suite's
+// goldens, routing transcripts), which is kept as it was captured and never rewritten, so it must not be able to fail this check.
+const ALIAS_SCOPE = ['*.js', '*.cjs', '*.mjs', '*.ts', '*.cts', '*.mts', '*.tsx', '*.json', '*.yml', '*.yaml', 'plugins/model-apps', 'evals/model-apps',
+  'AGENTS.md', 'CONTRIBUTING.md', 'docs/development.md', '.npmrc', ':(exclude,glob)**/CHANGELOG.md', ':(exclude,glob)**/recordings/**',
+  ':(exclude,glob)**/golden/**', ':(exclude,glob)**/goldens/**', ':(exclude,glob)**/transcripts/**'];
 
 function tracked(t, dir = PLUGIN) {
   try {
@@ -79,12 +82,14 @@ test('no test, test helper, fixture, golden or runner is tracked under plugins/m
 // stand-in root that shares no folder name with the checkout (an install may name the plugin's folder anything, so climbing out and
 // back in by the folder's own name is a load from outside too). A specifier that climbs out of the plugin and back in through the checkout
 // (`../../../plugins/model-apps/engine/index.js` from scripts/x.js) lands outside the stand-in; one that stays inside
-// (`../engine/index.js`) lands in it. An absolute specifier names a place on this machine, so it leaves too. A backslash is read as a
-// separator, as Windows reads it. Bare names (`node:fs`, a package) are not paths into the checkout and are left out.
+// (`../engine/index.js`) lands in it. An absolute specifier names a place on this machine, so it leaves too, and so does a file: URL
+// (`import('file:///C:/repo/plugins/model-apps/engine/index.js')`): every file: URL is absolute (WHATWG URL parsing reads
+// `file:../x` as `file:///x`). A backslash is read as a separator, as Windows reads it. Other bare names (`node:fs`, a package) are
+// not paths into the checkout and are left out.
 const INSTALLED = '/elsewhere/a-copy-of-the-plugin';
 function leavesInstall(rel, spec) {
   const posix = spec.replace(/\\/g, '/');
-  if (path.win32.isAbsolute(spec) || posix.startsWith('/')) return true;
+  if (/^file:/i.test(spec) || path.win32.isAbsolute(spec) || posix.startsWith('/')) return true;
   if (posix !== '.' && posix !== '..' && !posix.startsWith('./') && !posix.startsWith('../')) return false;
   const at = path.posix.resolve(INSTALLED, path.posix.dirname(rel), posix);
   return at !== INSTALLED && !at.startsWith(`${INSTALLED}/`);
@@ -140,6 +145,15 @@ test('the climbing scan bites: a load that leaves an installed copy is caught, o
     "const e = require('../../..');",
   ]), [2, 5]);
   assert.deepEqual(at('index.js', ["const a = require('.');", "const b = require('..');", "const c = require('./engine');"]), [2]);
+  // A file: URL is absolute however it is spelled; a name that only contains file, a node: built-in and a URL quoted in a string are not.
+  assert.deepEqual(at('scripts/entry.js', [
+    "const a = import('file:///C:/repo/plugins/model-apps/engine/index.js');",
+    "import { b } from 'FILE:///opt/model-apps/engine/index.js';",
+    "const c = import('file:../engine/index.js');",
+    "const d = import('./file-urls.js');",
+    "const e = import('node:url');",
+    "const f = 'file:///C:/repo/plugins/model-apps/engine/index.js';",
+  ]), [1, 2, 3]);
   // A comment or a string that only quotes such a path is not a load.
   assert.deepEqual(at('scripts/entry.js', [
     "// require('../../../plugins/model-apps/engine/index.js') is what the plugin must not write",
@@ -331,7 +345,7 @@ test('no code, configuration or contributor document names the import alias the 
   assert.deepEqual(found, [], 'require the product from the suite by its relative path (../../../../../plugins/model-apps/<path> from scripts/tests/)');
 });
 
-test('the alias scan bites: a planted specifier and a planted contributor note are found; an anchor, a CSS id, a changelog line and a relative path are not', (t) => {
+test('the alias scan bites: a planted specifier and a planted contributor note are found; an anchor, a CSS id, a changelog line, recorded evidence and a relative path are not', (t) => {
   const repo = makeTempDir('alias-scan-');
   try {
     execFileSync('git', ['init', '-q'], { cwd: repo, stdio: 'ignore' });
@@ -353,9 +367,20 @@ test('the alias scan bites: a planted specifier and a planted contributor note a
   plant('site/style.css', `${anchor} { color: red; }\n`);
   plant('site/app.js', `location.hash = '${anchor}';\n`);
   plant('plugins/model-apps/CHANGELOG.md', `- The suite no longer uses the \`${OLD_ALIAS}*\` import alias.\n`);
+  plant('lib/a.cts', `import engine = require('${OLD_ALIAS}engine/index.js');\n`);
+  plant('lib/b.mts', `import '${OLD_ALIAS}engine/index.js';\n`);
+  plant('CONTRIBUTING.md', `Tests reach the plugin through \`${OLD_ALIAS}*\`.\n`);
+  plant('plugins/other/CONTRIBUTING.md', `Model apps once used \`${OLD_ALIAS}*\`.\n`);
+  // Recorded evidence keeps what was captured, alias and all, even under a scoped folder and with a scoped extension.
+  plant('evals/model-apps/engine/recordings/run.json', `{ "loaded": "${OLD_ALIAS}engine/index.js" }\n`);
+  plant('evals/model-apps/suite/scripts/tests/golden/run.json', `{ "loaded": "${OLD_ALIAS}engine/index.js" }\n`);
+  plant('evals/model-apps/routing/tests/transcripts/run.md', `loaded ${OLD_ALIAS}engine/index.js\n`);
+  // A file named like evidence outside an evidence folder is code like any other.
+  plant('evals/model-apps/suite/scripts/recordings.js', `require('${OLD_ALIAS}engine/index.js');\n`);
   plant('plugins/other/README.md', `Unlike model-apps, which once used \`${OLD_ALIAS}*\`, this plugin has no suite.\n`);
   plant('clean.js', "require('../../../../../plugins/model-apps/engine/index.js');\n");
   execFileSync('git', ['add', '-A'], { cwd: repo, stdio: 'ignore' });
   assert.deepEqual(aliasMentions(t, repo).map((hit) => hit.split(':').slice(0, 2).join(':')).sort(),
-    ['AGENTS.md:1', 'a.test.js:2', 'plugins/model-apps/docs/guide.md:1']);
+    ['AGENTS.md:1', 'CONTRIBUTING.md:1', 'a.test.js:2', 'evals/model-apps/suite/scripts/recordings.js:1', 'lib/a.cts:1', 'lib/b.mts:1',
+      'plugins/model-apps/docs/guide.md:1']);
 });
