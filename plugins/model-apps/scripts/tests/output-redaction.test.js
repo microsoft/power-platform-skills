@@ -1,5 +1,5 @@
-'use strict';
-// lib/output-redaction.js — the access tokens a process obtained, kept out of everything it writes.
+'use strict'; // @test area=hosts layer=entry kind=behaviour
+// host/output-redaction.js — the access tokens a process obtained, kept out of everything it writes.
 //
 // The matcher reads a text as it SPELLS a token (a character itself or a JSON escape of it, with folds between the characters), so these tests hold it against the spellings a service's diagnostic can take, against a plain
 // reference that shares none of its code, and against the cost of a large text. The registry, the guard on a stream and the guard on the SDK's workspace storage are held here too; what reaches a process's descriptors and files
@@ -10,9 +10,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../lib/output-redaction.js');
-const { scrub } = require('../lib/sdk-http-client.js');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../host/output-redaction.js');
+const { scrub } = require('../host/sdk-http-client.js');
+const bundle = require('../host/sdk-bundle.js');
 const { PARTS, TOKEN, SECRETS } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -500,7 +500,7 @@ test('a token is noted once, the first time installs the guards, and a value sho
   const run = inChild(`
     const writeBefore = [process.stdout.write, process.stderr.write];
     const listenersBefore = process.listenerCount('uncaughtException');
-    const r = require('./lib/output-redaction.js');
+    const r = require('./host/output-redaction.js');
     const states = [];
     states.push(r.redactOutput('bearer ${TOKEN}'));
     r.noteToken('short-token'); r.noteToken(42); r.noteToken(undefined);
@@ -523,10 +523,10 @@ test('a token is noted once, the first time installs the guards, and a value sho
 test('a process that never notes a token is untouched: no stream is wrapped, no listener is added — loading the plugin\'s auth and client modules does not note one', () => {
   const run = inChild(`
     const before = [process.stdout.write, process.stderr.write, process.listenerCount('uncaughtException')];
-    require('./lib/dataverse-auth.js'); require('./lib/sdk-http-client.js'); require('./lib/maker-sdk.js'); require('./lib/safe-fs.js');
-    const { getAuthToken } = require('./lib/dataverse-auth.js');
+    require('./host/dataverse-auth.js'); require('./host/sdk-http-client.js'); require('./host/maker-sdk.js'); require('./host/safe-fs.js');
+    const { getAuthToken } = require('./host/dataverse-auth.js');
     const missing = getAuthToken('https://contoso.crm.dynamics.com', { exec: () => { throw new Error('az is not here'); } });
-    const r = require('./lib/output-redaction.js');
+    const r = require('./host/output-redaction.js');
     require('node:fs').writeSync(1, JSON.stringify({ same: process.stdout.write === before[0] && process.stderr.write === before[1], listeners: process.listenerCount('uncaughtException') === before[2], missing, tokens: r.obtainedTokens().length }));
   `);
   assert.deepEqual(JSON.parse(run.stdout), { same: true, listeners: true, missing: null, tokens: 0 });
@@ -535,9 +535,9 @@ test('a process that never notes a token is untouched: no stream is wrapped, no 
 test('a token read from the Azure CLI — synchronously or not — and a token a client sends are noted; one that is not a token is not', async () => {
   const run = inChild(`
     (async () => {
-      const auth = require('./lib/dataverse-auth.js');
-      const r = require('./lib/output-redaction.js');
-      const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+      const auth = require('./host/dataverse-auth.js');
+      const r = require('./host/output-redaction.js');
+      const { createAzHttpClient } = require('./host/sdk-http-client.js');
       const seen = [];
       const url = 'https://contoso.crm.dynamics.com';
       seen.push(auth.getAuthToken(url, { exec: () => '${TOKEN}\\n' }) === '${TOKEN}', r.obtainedTokens().length);
@@ -559,7 +559,7 @@ test('a token read from the Azure CLI — synchronously or not — and a token a
 // ── The error that ends the process ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('the handler for an error that ends the process is added only when nothing else handles one, and leaves the decision to a handler that is added after it', () => {
-  const { guardFatalErrors } = require('../lib/output-redaction.js');
+  const { guardFatalErrors } = require('../host/output-redaction.js');
   const other = () => {};
   process.on('uncaughtException', other);
   try {
@@ -570,7 +570,7 @@ test('the handler for an error that ends the process is added only when nothing 
     process.off('uncaughtException', other);
   }
   const run = inChild(`
-    require('./lib/output-redaction.js').noteToken('${TOKEN}');
+    require('./host/output-redaction.js').noteToken('${TOKEN}');
     process.on('uncaughtException', (error) => { process.stdout.write('the host handled: ' + error.message + '\\n'); });
     setTimeout(() => { throw new Error('bearer ${TOKEN}'); }, 1);
     setTimeout(() => process.stdout.write('and the process went on\\n'), 50);
@@ -695,8 +695,10 @@ test('a guarded workspace storage whose methods keep private state still works �
 });
 
 test('REAL BUNDLE: the SDK made by the factory works over a storage whose methods keep private state — as it does made by the bundle — and writes its manifest through it', async () => {
-  const { createMakerSdk } = require('../lib/maker-sdk.js');
-  const httpClient = { get: async () => { throw new Error('no service call is expected'); } };
+  const { createMakerSdk } = require('../host/maker-sdk.js');
+  // Every verb a real HttpClient has: the SDK refuses, when it is made, a client without get, post, patch and delete.
+  const none = async () => { throw new Error('no service call is expected'); };
+  const httpClient = { get: none, post: none, patch: none, delete: none };
   for (const [label, create] of [['the bundle', bundle.createMakerSdk], ['the factory', createMakerSdk]]) {
     const storage = new PrivateStorage();
     const sdk = create({ workspaceStorage: storage, instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });

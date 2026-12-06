@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // Teardown engine coverage: the pure plan (order + omissions), dry-run purity, and the
 // resolve→delete execution against a stateful mock SDK — happy path, not-found skips, the
 // table not-found tolerance, appaction cascade 404s, and best-effort continue-on-error.
@@ -6,10 +6,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
-const { planTeardown, runTeardown: engineTeardown, deleteStep, odataStr, KIND_HANDLERS } = require(path.join(__dirname, '..', 'lib', 'sdk-teardown.js'));
+const { planTeardown, runTeardown: engineTeardown, deleteStep, odataStr, KIND_HANDLERS } = require(path.join(__dirname, '..', 'host', 'sdk-teardown.js'));
 const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
-const { appUniqueName } = require(path.join(__dirname, '..', 'lib', 'sdk-build.js'));
-const { SDK_ROLE_MARKER } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { appUniqueName } = require(path.join(__dirname, '..', 'host', 'sdk-build.js'));
+const { SDK_ROLE_MARKER } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
 const pageWorkspaces = [];
 function pageWorkspace() {
@@ -2340,7 +2340,7 @@ test('planTeardown omits ai-summaries steps when the spec has no `ai` block at a
 // over the identical set, which is the property that was violated, and a one-off existence check
 // would not catch the next divergence (`default: 'off'` plus a per-table opt-in, say).
 test('teardown plans a row-summary removal for a spec with ai.appFeatures and NO summaries block', () => {
-  const { selectSummaryTables } = require(path.join(__dirname, '..', 'lib', 'ai-candidates.js'));
+  const { selectSummaryTables } = require(path.join(__dirname, '..', '..', 'engine', 'contract', 'ai-candidates.js'));
   const spec = {
     solution: { uniqueName: 'AiTest', publisherPrefix: 'new' },
     app: { name: 'AiApp' },
@@ -2434,13 +2434,13 @@ test('planTeardown orders persona roles AFTER forms and before the data model', 
 
 test('role handler resolves ONLY SDK-authored (marker) unmanaged roles — never a foreign same-name role', async () => {
   const rows = [
-    { roleid: 'r1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }, // ours → delete
-    { roleid: 'r2', name: 'Agent', description: 'hand-built by an admin', ismanaged: false }, // foreign → skip (SEC-1)
-    { roleid: 'r3', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: true }, // managed → skip
+    { roleid: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }, // ours → delete
+    { roleid: '6f3c1b2a-0000-4000-8000-0000000000b2', name: 'Agent', description: 'hand-built by an admin', ismanaged: false }, // foreign → skip (SEC-1)
+    { roleid: '6f3c1b2a-0000-4000-8000-0000000000b3', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: true }, // managed → skip
   ];
   const sdk = { queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: '00000000-0000-0000-0000-000000000001' }] : entity === 'appmodule' ? [] : rows), deleteSecurityRole: async () => {} };
   const items = await KIND_HANDLERS.role.resolve(sdk, { name: 'Agent' });
-  assert.deepStrictEqual(items, [{ id: 'r1', name: 'Agent' }]);
+  assert.deepStrictEqual(items, [{ id: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent' }]);
 });
 
 test('role handler SKIPS a role still associated with another app (never breaks a shared persona role)', async () => {
@@ -2485,12 +2485,13 @@ test('role handler scopes the role query to the resolved root business unit (pre
     queryRecords: async (entity, opts) => {
       queries.push({ entity, filter: opts.filter });
       if (entity === 'businessunit') return [{ businessunitid: BU }]; // root BU (no explicit persona BU)
-      return [{ roleid: 'r1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }];
+      if (entity === 'appmodule') return []; // no app still uses it
+      return [{ roleid: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }];
     },
     deleteSecurityRole: async () => {},
   };
   const items = await KIND_HANDLERS.role.resolve(sdk, { name: 'Agent' });
-  assert.deepStrictEqual(items, [{ id: 'r1', name: 'Agent' }]);
+  assert.deepStrictEqual(items, [{ id: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent' }]);
   const roleQ = queries.find((q) => q.entity === 'role');
   assert.ok(roleQ.filter.includes(`_businessunitid_value eq ${BU}`), `role query must be BU-scoped: ${roleQ.filter}`);
 });
@@ -2499,7 +2500,7 @@ test('role handler uses an explicit persona businessUnitId (no root-BU lookup ne
   const BU = '00000000-0000-0000-0000-0000000000ab';
   const queries = [];
   const sdk = {
-    queryRecords: async (entity, opts) => { queries.push({ entity, filter: opts.filter }); return entity === 'role' ? [{ roleid: 'r1', description: SDK_ROLE_MARKER, ismanaged: false }] : []; },
+    queryRecords: async (entity, opts) => { queries.push({ entity, filter: opts.filter }); return entity === 'role' ? [{ roleid: '6f3c1b2a-0000-4000-8000-0000000000b1', description: SDK_ROLE_MARKER, ismanaged: false }] : []; },
     deleteSecurityRole: async () => {},
   };
   await KIND_HANDLERS.role.resolve(sdk, { name: 'Agent', businessUnitId: BU });
@@ -3080,7 +3081,8 @@ test('the teardown filter does NOT depend on businessRuleFilter\'s spelling', as
   // COMMENTS ARE STRIPPED FIRST. The fix's own comment quotes the old pattern verbatim to explain
   // what changed, and a naive source scan matched that prose — a test that fails on its own
   // documentation is worse than no test.
-  const raw = fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-teardown.js'), 'utf8');
+  // The runner is its Node host module and the pure half the host module hands the Node ports (engine/teardown/apply.js): both are read.
+  const raw = [['scripts', 'host', 'sdk-teardown.js'], ['engine', 'teardown', 'apply.js']].map((file) => fs.readFileSync(path.join(__dirname, '..', '..', ...file), 'utf8')).join('\n');
   const code = raw
     .split(/\r?\n/)
     // No `$` anchor: this file is CRLF, and in JS `.` does not match `\r`, so `.*$` never reached the
@@ -3091,11 +3093,9 @@ test('the teardown filter does NOT depend on businessRuleFilter\'s spelling', as
     .replace(/\/\*[\s\S]*?\*\//g, '');           // block comments
   assert.doesNotMatch(code, /businessRuleFilter\([^)]*\)\s*\.replace\(/,
     'teardown must not string-patch businessRuleFilter output');
-  // And it must not import the symbol at all, so the coupling cannot creep back in another form.
-  const importLine = code.split('\n').find((l) => l.includes("require('./sdk-build.js')")) || '';
-  assert.ok(importLine, 'the sdk-build import line must still be findable for this check to mean anything');
-  assert.strictEqual(importLine.includes('businessRuleFilter'), false,
-    `teardown must not import businessRuleFilter; got: ${importLine.trim().slice(0, 160)}`);
+  // And it must not import the symbol at all, from any module and in any form (the comments are stripped above, so any mention
+  // left is code), so the coupling cannot creep back in another form.
+  assert.doesNotMatch(code, /\bbusinessRuleFilter\b/, 'teardown must not import or use businessRuleFilter');
 });
 
 // #587 item 7 — the role resolver read the appmodule<->role association to avoid deleting a role
@@ -3295,14 +3295,10 @@ test('#587 an app that is genuinely absent is still tolerated as already deleted
   assert.strictEqual(base.db.tables.size, 0, 'and its dependents are still torn down');
 });
 
-// The OTHER branch of the same resolver, pinned so it is not "fixed" later without being thought
-// through. A roleid that is not a GUID skips the association query entirely — deliberately:
-// FORM_GUID_RE is an injection guard on the OData filter, not an existence check. Every Dataverse
-// roleid is an Edm.Guid, so an id failing it never came from the platform and has no app
-// association to protect.
-// Making it fail closed was considered and rejected: no real row benefits, and role ownership would
-// start depending on id formatting.
-test('#587 a non-GUID role id still resolves — the GUID test is an injection guard, not a safety check', async () => {
+// A roleid that is not a GUID is a row the inventory did not answer whole: every Dataverse roleid is an Edm.Guid. Both teardown
+// routes read the role inventory by one rule (delete-outcomes.js settleRoleRows), and the guarded route never could act on such an
+// id, so this route stops on it too rather than deleting a role it could not have checked for an app association.
+test('#587 a non-GUID role id stops the role step, as a malformed inventory row does on the guarded route', async () => {
   const sdk = {
     deleteSecurityRole: async () => {},
     queryRecords: async (set) => {
@@ -3311,8 +3307,7 @@ test('#587 a non-GUID role id still resolves — the GUID test is an injection g
       return [];
     },
   };
-  assert.deepStrictEqual(await KIND_HANDLERS.role.resolve(sdk, { name: 'Dispatcher' }),
-    [{ id: 'r1', name: 'Dispatcher' }]);
+  await assert.rejects(KIND_HANDLERS.role.resolve(sdk, { name: 'Dispatcher' }), (error) => error.failClosed === true && /could not be read whole/.test(error.message));
 });
 
 // The only active Main form of a table the build created: the platform refuses the explicit form delete (HTTP 400, "You must have at least one active
@@ -3489,6 +3484,32 @@ test('a table with several Main forms is unchanged: every form is deleted explic
   assert.deepStrictEqual(sdk.calls.filter((c) => /^delete/.test(c.method)).map((c) => `${c.method} ${c.id || c.logical || ''}`.trim()),
     [`deleteRemoteArtifact ${MAIN_FORM_ID}`, `deleteRemoteArtifact ${second}`, 'deleteTable new_ticket', 'deleteSolution sol-1']);
   assert.ok(events.filter((e) => e.status === 'ok').every((e) => !/removed with its table/.test(e.label)));
+});
+
+// On an SDK whose deletes are guarded (engine/transport/push-result.js) the form is fetched, then sent one conditional delete, and the
+// platform refuses that delete as it refuses today's: the refusal names a row that is certainly still there, not an answer whose
+// meaning is unknown, so the run neither stops nor tells the maker to re-run (a re-run is refused the same way, for ever). It is
+// settled by the table's delete exactly as today: the same result, the same lines, the same deletes — after one fetch.
+test('on a guarded SDK the refusal of a table\'s only Main form settles with its table as today\'s does: one run, the same lines, no stop', async () => {
+  const { markGuardedDeletes } = require(path.join(__dirname, '..', '..', 'engine', 'transport', 'push-result.js'));
+  const guardedWorld = (opts) => {
+    const sdk = mainFormWorld(opts);
+    sdk.fetchArtifact = async (type, id) => { sdk.calls.push({ method: 'fetchArtifact', type, id }); return {}; };
+    markGuardedDeletes(sdk, true);
+    return sdk;
+  };
+  for (const spec of [mainFormSpec(), mainFormSpec({ existing: true })]) {
+    const today = await runMainFormTeardown(mainFormWorld(), spec);
+    const sdk = guardedWorld();
+    const guarded = await runMainFormTeardown(sdk, spec);
+    assert.strictEqual(guarded.res.survivors, undefined, 'no row is kept as protected or unresolved: nothing stops the run');
+    assert.deepStrictEqual([guarded.res.ok, guarded.res.errors, guarded.res.deleted, guarded.res.skipped], [today.res.ok, today.res.errors, today.res.deleted, today.res.skipped]);
+    assert.deepStrictEqual(guarded.events, today.events);
+    assert.deepStrictEqual([guarded.lines, guarded.counts], [today.lines, today.counts]);
+    assert.ok(guarded.lines.filter((l) => l.includes('form "Information"')).every((l) => !l.includes('re-run')), guarded.lines.join('\n'));
+    const sent = sdk.calls.filter((c) => /^(delete|fetch)/.test(c.method)).map((c) => `${c.method} ${c.type || c.logical || ''}`.trim());
+    assert.deepStrictEqual(sent.slice(0, 2), ['fetchArtifact form', 'deleteRemoteArtifact form'], 'fetched once, then one conditional delete');
+  }
 });
 
 test('a refused last Main form of one table settles with its table while another form of the run fails for its own reason', async () => {

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The batched publish opt-in (SDK `publishArtifacts` + `enrichDefaultViews(…, { publish: false })`).
 //
 // The SDK measured a PublishXml at ~2-2.5 s even with nothing pending, with parallel ones queueing
@@ -13,7 +13,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, publishTargets, partialEnrichment, settleOwedPublishes, collectOwedPublishes, BuildHalt } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, publishTargets, partialEnrichment, settleOwedPublishes, collectOwedPublishes, BuildHalt } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 

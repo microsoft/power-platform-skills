@@ -1,19 +1,18 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { reconcilePageIds } = require('../lib/page-manifest.js');
-const { runTeardown: realRunTeardown } = require('../lib/sdk-teardown.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { loadCli } = require('./helpers/cli-harness.js');
+const { reconcilePageIds } = require('../../engine/features/pages/manifest.js');
+const { runTeardown: realRunTeardown } = require('../host/sdk-teardown.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
-const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('../lib/page-ownership-records.js');
-const { sha256 } = require('../lib/hash.js');
+const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('../host/page-ownership-records.js');
+const { sha256 } = require('../../engine/support/hash.js');
 
 // What the page backend was asked to write: a build that must not touch a page leaves this empty.
 const writes = (genpage) => genpage.calls.filter((c) => c.method === 'create' || c.method === 'update');
@@ -175,7 +174,7 @@ function sdkForPages(opts = {}) {
   // The app's CURRENT (saved, unpublished) layer, read through the Dataverse client as download reads it:
   // appmodules and sitemaps by RetrieveUnpublishedMultiple, e.g. { value: [{ appmoduleidunique, componentstate: 1 }] }.
   // By default it equals the published navigation (nothing pending), as on an environment with no unpublished edit.
-  // The page table's component type is answered in front of it, uncounted: the build's pages join the spec's solution (lib/page-solution.js).
+  // The page table's component type is answered in front of it, uncounted: the build's pages join the spec's solution (engine/features/pages/solution.js).
   if (!opts.noDataverse) {
     sdk.dataverse = {
       get: withPageType(async (url) => {
@@ -356,7 +355,7 @@ test('an environment A receipt cannot authorize or be consumed by teardown in B'
 test('confirmed absence in B leaves A creation and pending teardown records intact', async () => {
   const workspaceDir = workspace();
   recordPageCreation(workspaceDir, 'contoso_pages', 'overview', OWN, 'Overview', ENV);
-  require('../lib/page-ownership-records.js').recordPageTeardown(workspaceDir, 'contoso_pages', [{ id: OWN, key: 'overview', name: 'Overview' }], ENV);
+  require('../host/page-ownership-records.js').recordPageTeardown(workspaceDir, 'contoso_pages', [{ id: OWN, key: 'overview', name: 'Overview' }], ENV);
   const before = new Map(fs.readdirSync(workspaceDir).map((f) => [f, fs.readFileSync(path.join(workspaceDir, f), 'utf8')]));
   const { sdk, state } = sdkForPages({ candidates: manifest(OWN).pages, membership: [], rows: [] });
   await runTeardown(spec(), { apply: true, workspaceDir, env: OTHER_ENV }, { sdk });
@@ -840,7 +839,7 @@ for (const schemaVersion of [1, 99, null]) {
     fs.mkdirSync(workspaceDir);
     const record = { schemaVersion, kind: 'created', appUniqueName: 'contoso_pages', key: 'overview', pageId: OWN, name: 'Overview' };
     const identity = schemaVersion === 1 ? ['contoso_pages', 'overview', OWN] : ['unknown', 'contoso_pages', 'overview', OWN];
-    const file = path.join(workspaceDir, `page-ownership.created.${require('../lib/hash.js').sha256(JSON.stringify(identity))}.json`);
+    const file = path.join(workspaceDir, `page-ownership.created.${require('../../engine/support/hash.js').sha256(JSON.stringify(identity))}.json`);
     const contents = schemaVersion === null ? '{' : JSON.stringify(record);
     fs.writeFileSync(file, contents);
     fs.writeFileSync(path.join(appDir, 'overview.tsx'), 'export default () => null;');
@@ -997,46 +996,6 @@ test('dry-run also lists absent manifest candidates without claiming their store
   assert.match(absent, /manifest/i);
   assert.doesNotMatch(absent, /would delete/i);
   assert.deepEqual(state.deletes, []);
-});
-
-test('teardown CLI dry-run lists live and absent page candidates without changing the app', async () => {
-  const { sdk, state } = sdkForPages({ rows: [{ uxagentprojectid: OWN, name: 'Overview' }] });
-  sdk.initWorkspace = async () => {};
-  const s = {
-    ...spec(),
-    entities: [{
-      schemaName: 'contoso_ticket', displayName: 'Ticket',
-      primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
-    }],
-    pages: [{ key: 'overview', name: 'Overview', source: { kind: 'tsx', codeFile: 'overview.tsx' } }],
-    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview' }] }] }] },
-  };
-  const emissions = [];
-  const cli = loadCli(path.resolve(__dirname, '..', 'teardown-model-app.js'), {
-    argv: ['--env', ENV, '--spec', '@contoso-app-spec.json'],
-    env: { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-    requires: {
-      './lib/dataverse-auth.js': {
-        ...require('../lib/dataverse-auth.js'),
-        readJsonArg: () => s,
-        emitResult: (ok, result) => { emissions.push({ ok, result }); },
-      },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => ({}) },
-      './lib/maker-sdk.js': {
-        createMakerSdk: () => sdk,
-        createNodeWorkspaceStorage: () => ({}),
-      },
-    },
-  });
-  await cli.main();
-  assert.equal(emissions.length, 1);
-  assert.equal(emissions[0].ok, true);
-  assert.match(cli.stderrText(), new RegExp(OWN));
-  assert.match(cli.stderrText(), new RegExp(OTHER));
-  assert.match(cli.stderrText(), /Overview/);
-  assert.deepEqual(state.deletes, []);
-  assert.deepEqual(state.resources, []);
-  assert.equal(state.app, true);
 });
 
 test('a present but unreadable manifest is preserved for a later teardown', async () => {

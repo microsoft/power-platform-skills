@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // What a `pages-locked` halt means for a FULL build, and what the build skill tells the maker about it. A standalone page edit (genpage.js add-to-app /
 // remove-from-app, genpage-upload.js --app-id) takes the app's pages lease before it reads or writes anything, so its refusal wrote nothing. A build takes
 // that lease only when it reaches its pages phase: the solution, tables, forms and app shell phases before it may already have saved their changes. The
@@ -9,8 +9,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 

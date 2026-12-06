@@ -1,13 +1,13 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=pin
 // `surfaces[]` was documentary only, so a job could claim a screen that exists nowhere in the spec
 // and every gate stayed green. These tests pin the resolution and — just as importantly — pin that
 // an unresolved surface stays a WARNING, because a surface may legitimately name an out-of-the-box
 // artifact this spec never authors.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { resolveSurfaces, declaredSurfaces, unresolvedSurfaceMessage } = require('../lib/surface-resolver.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { resolveSurfaces, declaredSurfaces, unresolvedSurfaceMessage } = require('../../engine/contract/surface-resolver.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const base = () => ({
   schemaVersion: 2,
@@ -116,7 +116,7 @@ test('spec-lint stays silent when every surface resolves', () => {
 // --- verifySpec job-surface rollup ---------------------------------------------------------------
 // A PURE rollup over checks already computed: it translates a technical failure ("view X missing")
 // into the business impact it caused ("Technician cannot Complete work orders").
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const reader = (present) => ({
   findTable: async () => ({ LogicalName: 'new_workorder' }),

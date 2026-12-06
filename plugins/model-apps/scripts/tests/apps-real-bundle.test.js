@@ -1,18 +1,22 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // REAL BUNDLE: scripts/apps.js through the plugin's real az-token HttpClient and the real vendored SDK, over a fake Dataverse
 // (helpers/fake-apps-org.js) that answers the reads the script makes and the writes the SDK's app create makes in the shapes the real bundle
 // asks for them. A stub of the SDK can only agree with the script about the SDK; this is what tells the plugin that a re-vendored bundle
 // moved a read, wrote in another order, stopped taking a field of the app, or began to publish inside the create.
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first workspace sweeps the plugin's temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createFakeAppsOrg, json, batchResponse } = require('./helpers/fake-apps-org.js');
 const { listApps, createApp } = require('../apps.js');
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const PAGE_A = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -67,7 +71,7 @@ test('REAL BUNDLE: list asks the platform for the current layer of every app, dr
 // The script reads the collection itself because the SDK's list keeps only id and name. If the SDK's own list request ever stops being this one
 // (another endpoint, so apps with no published row go missing) or the SDK's list starts to carry the unique name, this says so.
 test('REAL BUNDLE: the list is the collection the SDK\u2019s own fetchArtifactList(\'app\') reads, with the one column it would need added — and the same apps', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const apps = [row('00000000-0000-4000-8000-000000000001', 'Alpha', 'alpha', 0), row('00000000-0000-4000-8000-000000000002', 'Draft', 'draft', 1)];
   const sdkOrg = createFakeAppsOrg({ apps });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apps-list-parity-'));
@@ -255,7 +259,7 @@ test('REAL BUNDLE: what the platform holds after a create — the app row, the s
   assert.deepStrictEqual(org.state.components, [
     { solution: 'ContosoCore', objectid: result.appId, type: 80 },
     { solution: 'ContosoCore', objectid: result.sitemapId, type: 62 },
-    // The page, as a component of the page table's type the environment answered (lib/page-solution.js), with its files: AddRequiredComponents.
+    // The page, as a component of the page table's type the environment answered (engine/features/pages/solution.js), with its files: AddRequiredComponents.
     { solution: 'ContosoCore', objectid: PAGE_A, type: 10372 },
   ]);
   const addComponent = org.requests.filter((r) => r.path === '/AddSolutionComponent').map((r) => r.body);
@@ -291,10 +295,10 @@ test('REAL BUNDLE: the navigation\u2019s titles are in the environment\u2019s ba
   }
 });
 
-// What `lib/sdk-build.js` appDef writes for the same navigation, through the same SDK: so a change to the build's sub-area shape (a vector
+// What `host/sdk-build.js` appDef writes for the same navigation, through the same SDK: so a change to the build's sub-area shape (a vector
 // icon, the ids) is a change this script is told about.
 test('REAL BUNDLE: the sitemap written is byte for byte the one the build\u2019s appDef gives the same navigation', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const org = orgWithPages();
   const result = await createApp(args({ pageIds: [PAGE_A, PAGE_B] }), client(org), seams);
   const spec = {
@@ -619,7 +623,10 @@ for (const wholeChangeSet of [true, false]) {
       assert.match(result.error, /Once the lock frees .*check that the rows exist and are this create's own before removing them/);
     } else {
       // postRaw preserves response TEXT, including a JSON error outside a change set. The SDK cannot
-      // prove that answer refused an atomic rollback: keep its unknown verdict and cause, not KEPT.
+      // prove that answer refused an atomic rollback: keep its unknown verdict and cause, not KEPT. The push's outcome is the typed
+      // unknown, and the SDK's own account of the rollback follows its words (apps.js wordsOf).
+      assert.strictEqual(result.code, 'PUSH_OUTCOME_UNKNOWN');
+      assert.match(result.error, /^push app [0-9a-f-]+: a write was sent and its answer was lost or ambiguous/);
       assert.match(result.error, /could not be confirmed, because its delete was sent but its outcome is unknown/);
       assert.match(result.error, /0x80071151.*EntityCustomization/);
       assert.match(result.error, /once you have confirmed the rows are this create's own/);
@@ -820,7 +827,10 @@ test('REAL BUNDLE: the SDK\u2019s own warning on the push — the role it could 
   const result = await createApp(args(), client(org), seams);
   assert.deepStrictEqual([result.ok, result.stage, result.inSolution], [false, 'solution', ['app']]);
   assert.strictEqual(result.warnings.length, 1);
-  assert.match(result.warnings[0], /^App roles: could not associate the 'System Administrator' role with the app .*role association refused.*not be visible or playable until a role is granted access to it\.$/);
+  // The newer SDK words its warning with the safe projection of the failure (its code, and the status with no platform text), so the
+  // platform's own answer is not quoted in it.
+  assert.match(result.warnings[0], /^App roles: could not associate the 'System Administrator' role with the app \(CONNECTION_ERROR, HTTP 400: The request failed\); it will not be visible or playable until a role is granted access to it\.$/);
+  assert.doesNotMatch(result.warnings[0], /role association refused/);
 });
 
 test('REAL BUNDLE: a publish the platform refuses fails at the publish stage with the app, its sitemap and its page already in the solution, and the app still a draft', async () => {
@@ -875,7 +885,7 @@ test('REAL BUNDLE: a draft app made by the script has its setting only in the un
   const result = await createApp(args(), client(org), seams);
   assert.strictEqual(result.ok, true, JSON.stringify(result));
   assert.deepStrictEqual(org.state.appSettings.map((s) => [s.parentappmoduleid, s.value, s.published]), [[result.appId, '2', false]]);
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apps-setting-'));
   try {
     const c = client(org);
@@ -894,7 +904,9 @@ test('REAL BUNDLE: an environment with no HeaderAndNavigationRefresh setting get
   assert.strictEqual(result.ok, true, JSON.stringify(result));
   assert.deepStrictEqual(org.state.appSettings, []);
   assert.strictEqual(result.warnings.length, 1);
-  assert.match(result.warnings[0], /^App setting 'HeaderAndNavigationRefresh' was not applied: App setting 'HeaderAndNavigationRefresh' is not available in this environment/);
+  // The newer SDK words the warning with the safe projection of its own refusal; that refusal is not one of its coded errors, so the
+  // projection is SDK_UNKNOWN_ERROR and the reason (no settingdefinition row) is not in it.
+  assert.strictEqual(result.warnings[0], "App setting 'HeaderAndNavigationRefresh' was not applied (SDK_UNKNOWN_ERROR: The operation failed). The app was created; set it later with setAppSetting().");
   assert.strictEqual(org.state.apps.length, 1);
   assert.deepStrictEqual(org.writeNames().filter((n) => n === 'POST appsettings'), []);
 });
@@ -912,7 +924,7 @@ test('REAL BUNDLE: the throwaway workspace is removed after a create, after a re
     fs.mkdtempSync = mkdtemp;
   }
   // One folder for each of the four runs, and one more for the page backend of the two creates that got as far as the pages' reads (the refusal did not). Each is
-  // named for what made it: its prefix, this process, and mkdtemp's six characters (lib/temp-workspace.js).
+  // named for what made it: its prefix, this process, and mkdtemp's six characters (host/temp-workspace.js).
   const prefixOf = (dir) => path.basename(dir).replace(new RegExp(`${process.pid}-[A-Za-z0-9]{6}$`), '');
   assert.deepStrictEqual(made.map(prefixOf).sort(), ['apps-', 'apps-', 'apps-', 'apps-', 'genpage-', 'genpage-']);
   for (const dir of made) assert.strictEqual(fs.existsSync(dir), false, dir);
@@ -1023,7 +1035,7 @@ test('END TO END, a platform that refuses the read: one { ok: false } line with 
 });
 
 test('END TO END, with the Azure CLI not on PATH: a failed read is an { ok: false } line and exit 1 — never an empty list', () => {
-  const { resolveExecutable } = require('../lib/process-runner.js');
+  const { resolveExecutable } = require('../host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

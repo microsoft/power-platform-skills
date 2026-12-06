@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLE: the header/navigation refresh VALUE ENCODING.
 //
 // `app.headerNavigationRefresh` delegates to the SDK's `setHeaderAndNavigationRefresh` precisely
@@ -19,7 +19,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 // Every app the PLUGIN creates carries an icon (`ensureAppIcon` -> `appDef.iconWebResourceId`), and
 // the SDK now REQUIRES one: it auto-resolves an IMAGE web resource and throws `APP_ICON_UNRESOLVED`
@@ -47,7 +47,7 @@ async function sdkWithCapture({ existingRow = null } = {}) {
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { writes.push({ verb: 'post', url: String(url), body }); return { status: 204, headers: { 'odata-entityid': 'https://x/appsettings(33333333-3333-3333-3333-333333333333)' }, body: {} }; },
+    post: async (url, body) => { writes.push({ verb: 'post', url: String(url), body }); return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || '33333333-3333-3333-3333-333333333333'})` }, body: {} }; }, // the SDK mints an app's appmoduleid and refuses an answer naming another
     patch: async (url, body) => { writes.push({ verb: 'patch', url: String(url), body }); return { status: 204, headers: {}, body: {} }; },
     put: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),

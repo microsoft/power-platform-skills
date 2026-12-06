@@ -1,5 +1,5 @@
 'use strict';
-// The system forms of a LARGE environment, as the page-reference guard (lib/page-reference-guard.js) reads them, over the low-level transport the plugin's
+// The system forms of a LARGE environment, as the page-reference guard (engine/features/forms/page-reference-guard.js) reads them, over the low-level transport the plugin's
 // az-token HttpClient takes (`request({ url, method, headers, timeout })` -> `{ statusCode, headers, body }`):
 //   GET /systemforms?$select=formid,objecttypecode,name,type,formxml                                                     the published layer
 //   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml  the saved layer

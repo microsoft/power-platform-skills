@@ -3,7 +3,8 @@
 // export a real environment answers carries that environment's organization id, so none is ever stored here — what is stored is the SHAPE
 // the platform was measured to answer, made again from made-up rows.
 //
-//   POST …/api/data/v9.2/solutions/Microsoft.Dynamics.CRM.ExportTranslation   { "SolutionName": "<uniquename>" }
+//   POST …/api/data/v9.0/solutions/Microsoft.Dynamics.CRM.ExportTranslation   { "SolutionName": "<uniquename>" }
+//     (the action under the SDK's API root, v9.0, where both build routes post it; the answer's shape below was measured at v9.2)
 //   → 200 { "@odata.context": "…#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
 //
 // The zip holds `CrmTranslations.xml` (an Excel 2003 XML spreadsheet) and `[Content_Types].xml`, each deflated, with flags 0x0002, version needed 20,

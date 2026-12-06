@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A persistent `.maker-workspace` belongs to the ONE environment it was first opened for: the vendored SDK
 // records that environment in the workspace manifest and refuses an SDK for another one
 // (`WORKSPACE_ORG_MISMATCH`) before it reads or writes anything. The plugin can be pointed at another
@@ -27,7 +27,7 @@
 //     need to be.
 // The bundle's own decision (which URLs name one environment) is deliberately NOT re-implemented in the plugin:
 // a stub that mimicked it would stay green if the SDK changed it.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -37,15 +37,18 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { engineAnswer } = require('./helpers/engine-answer.js');
+const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-host-maker-sdk.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
-const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../lib/workspace-binding.js');
-const { recordPageCreation } = require('../lib/page-ownership-records.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { pastTransientRefusal } = require('./helpers/transient-fs.js');
+const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../host/workspace-binding.js');
+const { recordPageCreation } = require('../host/page-ownership-records.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 
 const scriptsDir = path.join(__dirname, '..');
-const BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
-// What the scripts make their SDK with: the bundle, given the vendored compiler (lib/maker-sdk.js).
-const FACTORY = path.join(scriptsDir, 'lib', 'maker-sdk.js');
+const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
+// What the scripts make their SDK with: the bundle, given the vendored compiler (host/maker-sdk.js).
+const FACTORY = path.join(scriptsDir, 'host', 'maker-sdk.js');
 const WORKSPACE_ENV = 'https://contoso.crm.dynamics.com';
 const RUN_ENV = 'https://fabrikam.crm.dynamics.com';
 // A folder that does not exist, for halts built from a hand-made error: nothing in the plugin looks inside it.
@@ -68,13 +71,32 @@ function inertClient(requests = []) {
   return { get: refuse('GET'), post: refuse('POST'), patch: refuse('PATCH'), delete: refuse('DELETE'), put: refuse('PUT'), postRaw: refuse('POST') };
 }
 
+// What the earlier SDK (the retired v1 bundle, SDK commit 0eef55f8c2d0) left when it OPENED a workspace, recorded from that bundle
+// while it was vendored: an empty folder per artifact kind (each also under .metadata, where entities have one more) and its manifest,
+// which records the URL as it was given. It wrote the manifest as below: two-space JSON with a final newline, in this key order.
+const V1_ARTIFACT_FOLDERS = ['apps', 'business-process-flows', 'business-rules', 'charts', 'commands', 'connection-references', 'custom-apis', 'dashboards', 'duplicate-rules', 'environment-variables', 'field-security-profiles', 'forms', 'gen-pages', 'views'];
+function v1Workspace(dir, instanceUrl) {
+  for (const kind of [...V1_ARTIFACT_FOLDERS, 'entities']) fs.mkdirSync(path.join(dir, '.metadata', kind), { recursive: true });
+  for (const kind of V1_ARTIFACT_FOLDERS) fs.mkdirSync(path.join(dir, kind), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify({ instanceUrl, createdAt: new Date().toISOString(), artifacts: [], schemaVersion: 1 }, null, 2)}\n`);
+}
+
 // A workspace the real bundle created for `instanceUrl`. Alone it is exactly what OPENING a workspace leaves: the SDK's
 // manifest and its empty folders, nothing saved. `built` adds the baseline a build that finished writes beside them, so
 // the folder holds something, as one a build was run in does.
 async function workspaceFor(instanceUrl, dir = tempDir('binding-ws-'), { built = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
-  await sdk.initWorkspace();
+  // The SDK refuses to be made for a URL with a path, or for plain http to any host but this machine, so a workspace that records
+  // one is an OLD workspace: the earlier SDK (v1) recorded the URL it was given as it was. It is laid out as that SDK left it.
+  const url = new URL(instanceUrl);
+  const isOld = url.pathname.replace(/\/+$/, '') !== '' || (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+  if (isOld) {
+    v1Workspace(dir, instanceUrl);
+  } else {
+    const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+    const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
+    await sdk.initWorkspace();
+    if (typeof sdk.dispose === 'function') sdk.dispose();
+  }
   if (built) fs.writeFileSync(path.join(dir, 'last-applied.json'), '{}\n');
   return dir;
 }
@@ -92,14 +114,15 @@ async function mismatchFrom(dir, instanceUrl) {
   throw new Error('expected the bundle to refuse this workspace');
 }
 
-// Every file under `dir` with the hash of its bytes, so "nothing was written" is a comparison, not a hope.
+// Every file under `dir` with the hash of its bytes, so "nothing was written" is a comparison, not a hope. The test's own look is waited out for a
+// moment on Windows when a scanner refuses it (helpers/transient-fs.js); what it finds is compared as it is.
 function treeOf(dir) {
   const out = {};
   const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+    for (const entry of pastTransientRefusal(() => fs.readdirSync(current, { withFileTypes: true }))) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) { out[`${path.relative(dir, full)}/`] = 'dir'; walk(full); }
-      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(pastTransientRefusal(() => fs.readFileSync(full))).digest('hex');
     }
   };
   walk(dir);
@@ -360,11 +383,61 @@ for (const [what, add] of Object.entries(SOMETHING_SAVED)) {
 
 // --- what a dry run says about the folder it did not use ----------------------------------------------
 
-// The read-only probe a dry run puts to the folder: a real SDK over it, which the plugin asks for its manifest and nothing else.
+// The read-only probe a dry run puts to the folder (scripts/build-model-app.js): a real SDK over a store that can be read and never
+// written, which the plugin asks for its manifest and nothing else.
 function probeFor(dir, instanceUrl) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  return createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
+  const { readOnlyWorkspaceStorage } = require('../host/workspace-binding.js');
+  return createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(dir)), instanceUrl, httpClient: inertClient() });
 }
+
+test('the dry run\'s probe is made read-only, disposed once asked, and gives no note when it cannot even be made', async () => {
+  const { probeWorkspaceBindingNote } = require('../host/workspace-binding.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+  const empty = tempDir('binding-probe-');
+  const disposed = [];
+  const making = (options) => {
+    const sdk = createMakerSdk(options);
+    const dispose = sdk.dispose;
+    return Object.assign(Object.create(sdk), { dispose: () => { disposed.push(true); dispose(); } });
+  };
+  const ctx = { env: RUN_ENV, workspaceDir: empty, httpClient: inertClient() };
+  assert.strictEqual(await probeWorkspaceBindingNote(making, createNodeWorkspaceStorage(empty), ctx), null);
+  assert.deepStrictEqual(fs.readdirSync(empty), [], 'the probe wrote nothing');
+  assert.strictEqual(disposed.length, 1, 'the probe was disposed');
+  const refused = () => { throw new Error('no SDK'); };
+  assert.strictEqual(await probeWorkspaceBindingNote(refused, createNodeWorkspaceStorage(empty), ctx), null);
+});
+
+test('an apply that stops before it opens the app folder asks the folder for the halt it would meet there, writing nothing and sending nothing', async () => {
+  const { probeWorkspaceBindingError } = require('../host/workspace-binding.js');
+  const real = require(FACTORY);
+  const requests = [];
+  const disposed = [];
+  const factory = { ...real, createMakerSdk: (options) => {
+    const sdk = real.createMakerSdk({ ...options, httpClient: inertClient(requests) });
+    const dispose = sdk.dispose;
+    return Object.assign(Object.create(sdk), { dispose: () => { disposed.push(true); dispose(); } });
+  } };
+  const foreign = await workspaceFor(WORKSPACE_ENV, undefined, { built: true });
+  const expected = workspaceBindingError(await mismatchFrom(foreign, RUN_ENV), { env: RUN_ENV, workspaceDir: foreign });
+  const before = treeOf(foreign);
+  const halt = await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: foreign });
+  assert.deepStrictEqual({ code: halt.code, message: halt.message }, { code: expected.code, message: expected.message });
+  assert.strictEqual(await probeWorkspaceBindingError(factory, { env: WORKSPACE_ENV, workspaceDir: foreign }), null, 'its own environment');
+  assert.deepStrictEqual(treeOf(foreign), before, 'nothing in the folder is touched');
+  const nowhere = path.join(tempDir('binding-halt-'), 'nowhere');
+  assert.strictEqual(await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: nowhere }), null, 'no folder yet');
+  assert.ok(!fs.existsSync(nowhere), 'and none is made');
+  const empty = tempDir('binding-halt-empty-');
+  assert.strictEqual(await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: empty }), null, 'no workspace yet');
+  assert.deepStrictEqual(fs.readdirSync(empty), [], 'and none is opened');
+  fs.writeFileSync(path.join(empty, 'manifest.json'), '{"instanceUrl": ');
+  assert.strictEqual((await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: empty })).code, 'WORKSPACE_MANIFEST_INVALID', 'a manifest the parser rejects');
+  assert.deepStrictEqual(requests, [], 'no request is sent');
+  assert.strictEqual(disposed.length, 5, 'every probe is disposed');
+  assert.strictEqual(await probeWorkspaceBindingError({ ...real, createMakerSdk: () => { throw new Error('no SDK'); } }, { env: RUN_ENV, workspaceDir: foreign }), null, 'a probe that cannot be made gives no halt');
+});
 
 test('the preview note: a folder that belongs to this environment, or has no workspace yet, gets none — and asking opens and writes nothing', async () => {
   const nowhere = path.join(tempDir('binding-note-'), 'nowhere');
@@ -426,16 +499,31 @@ test('the preview note for a manifest the JSON parser rejects names the folder a
 const APP_COPY_ID = '11111111-1111-4111-8111-111111111111';
 
 // A workspace the real bundle opened for `instanceUrl` and a build saved an app into: a valid manifest that lists the app, the
-// app's saved copy, and the metadata the SDK keeps beside it. `copy` and `meta` are written as given, so a test can make either
-// one something the JSON parser rejects.
-async function workspaceWithAppCopy(instanceUrl, dir, { copy = '{"name":"Support Desk"}', meta = '{"etag":null,"snapshot":{"name":"Support Desk"}}' } = {}) {
+// app's saved copy, and the metadata the SDK keeps beside it. `copy` and `meta`, when given, are then written over the copy or its
+// metadata as given, so a test can make either one something the JSON parser rejects.
+// The healthy pair is written in the earlier layout (the snapshot inline in the metadata) and then listed once by the real bundle over
+// the folder itself, which rewrites it in the layout the bundle keeps today (the snapshot in `<id>.baseline.json`, workspace format 2):
+// a folder a build saved into holds that layout, and the bundle rewrites the earlier one when it lists — a write a read-only probe refuses.
+async function workspaceWithAppCopy(instanceUrl, dir, { copy, meta } = {}) {
   const folder = await workspaceFor(instanceUrl, dir, { built: true });
   const file = path.join(folder, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
   manifest.artifacts.push({ type: 'app', id: APP_COPY_ID, name: 'Support Desk', isDirty: false });
   fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-  fs.writeFileSync(path.join(folder, 'apps', `${APP_COPY_ID}.json`), copy);
-  fs.writeFileSync(path.join(folder, '.metadata', 'apps', `${APP_COPY_ID}.meta.json`), meta);
+  const copyFile = path.join(folder, 'apps', `${APP_COPY_ID}.json`);
+  const metaFile = path.join(folder, '.metadata', 'apps', `${APP_COPY_ID}.meta.json`);
+  fs.writeFileSync(copyFile, '{"name":"Support Desk"}');
+  fs.writeFileSync(metaFile, '{"etag":null,"snapshot":{"name":"Support Desk"}}');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+  const saver = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder), instanceUrl, httpClient: inertClient() });
+  try {
+    assert.strictEqual((await saver.listArtifacts('app')).length, 1, 'the bundle lists the copy it saved');
+  } finally {
+    if (typeof saver.dispose === 'function') saver.dispose();
+  }
+  assert.ok(fs.existsSync(path.join(folder, '.metadata', 'apps', `${APP_COPY_ID}.baseline.json`)), 'in the layout the bundle keeps today');
+  if (copy !== undefined) fs.writeFileSync(copyFile, copy);
+  if (meta !== undefined) fs.writeFileSync(metaFile, meta);
   return folder;
 }
 
@@ -443,13 +531,15 @@ test('the preview note: a corrupt saved copy in a folder that belongs to this en
   const healthy = await workspaceWithAppCopy(RUN_ENV);
   assert.strictEqual((await probeFor(healthy, RUN_ENV).listArtifacts('app')).length, 1, 'the fixture is a folder the bundle can list');
   assert.strictEqual(await workspaceBindingNote(probeFor(healthy, RUN_ENV), { env: RUN_ENV, workspaceDir: healthy }), null);
-  for (const [what, damage] of [
-    ['a saved copy', { copy: '{"name": "Support' }],
-    ['the metadata saved beside a copy', { meta: '{"etag":' }],
+  // How the bundle trips over each when it lists: a copy that is not JSON is the very SyntaxError a manifest that is not JSON is;
+  // metadata that is not JSON is the bundle's own refusal of a damaged record (workspace format 2 reads the header first).
+  for (const [what, damage, tripped] of [
+    ['a saved copy', { copy: '{"name": "Support' }, (err) => err.name === 'SyntaxError'],
+    ['the metadata saved beside a copy', { meta: '{"etag":' }, (err) => err.code === 'WORKSPACE_BASELINE_CORRUPT' && err.reason === 'malformed'],
   ]) {
     const dir = await workspaceWithAppCopy(RUN_ENV, undefined, damage);
     // The bundle really does trip over it when it lists: that is what the probe must not be taken in by.
-    await assert.rejects(probeFor(dir, RUN_ENV).listArtifacts('app'), (err) => err.name === 'SyntaxError', what);
+    await assert.rejects(probeFor(dir, RUN_ENV).listArtifacts('app'), tripped, what);
     const before = treeOf(dir);
     assert.strictEqual(await workspaceBindingNote(probeFor(dir, RUN_ENV), { env: RUN_ENV, workspaceDir: dir }), null, `${what} that is not JSON`);
     assert.deepStrictEqual(treeOf(dir), before, 'and nothing in it is touched');
@@ -509,35 +599,53 @@ function appFolder() {
   return { dir, spec: path.join(dir, 'app-spec.json'), workspace: path.join(dir, '.maker-workspace') };
 }
 
-// An HttpClient for a dry run's live plan: every read is answered with no rows (so the plan finds nothing deployed), and
-// every write fails the test — a preview changes nothing in the environment.
-function readOnlyClient(requests = []) {
-  const refuse = (verb) => async (url) => { requests.push(`${verb} ${url}`); throw new Error(`a dry run must not ${verb} ${url}`); };
-  return {
-    get: async (url) => { requests.push(`GET ${url}`); return { status: 200, headers: {}, body: { value: [] } }; },
-    post: refuse('POST'), patch: refuse('PATCH'), delete: refuse('DELETE'), put: refuse('PUT'), postRaw: refuse('POST'),
+// A dry run's live plan is answered on the plan host's socket (helpers/plan-host-maker-sdk.js withPlanHostSocket): every read is answered
+// with no rows (so the plan finds nothing deployed), and every write fails the test — a preview changes nothing in the environment.
+function readOnlyAnswer(requests = []) {
+  return async ({ method, url }) => {
+    requests.push(`${method} ${url}`);
+    if (method !== 'GET') throw new Error(`a dry run must not ${method} ${url}`);
+    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [] }) };
   };
 }
 
 // build-model-app.js with the real bundle and the real emitter (in its own sandbox, so exit is catchable).
 // Only authentication and the language read are stubbed — they are network, and the run must stop before
-// anything else is asked of the environment. `client` replaces the inert HTTP client, for a run that is to read.
-function loadBuild(argv, { requests = [], sdkTempDirs = [], client = null } = {}) {
-  const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
+// anything else is asked of the environment. An apply runs on the engine host and a preview on the plan host, and both send on a socket
+// of their own with a token of their own, which the entry's doubles do not reach: each run of main() is given one in-memory socket
+// for both (helpers/engine-answer.js, helpers/plan-host-maker-sdk.js withPlanHostSocket), where every send is noted in `requests` and,
+// as the inert client did, refused — unless `answer` answers it (a preview that is to read). The SDK workspaces either host makes are
+// noted in `sdkTempDirs`, as the entry's own are.
+function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}) {
+  const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
   const real = require(FACTORY);
+  // Taken now: withPlanHostMakerSdk puts this very module's functions on host/maker-sdk.js for the run, so a later read of `real` is this one.
+  const { createMakerSdk, createNodeWorkspaceStorage } = real;
+  const makerSdk = {
+    ...real,
+    createMakerSdk,
+    createNodeWorkspaceStorage: (dir) => { sdkTempDirs.push(dir); return createNodeWorkspaceStorage(dir); },
+  };
+  // A refused send is answered as Dataverse refuses one (a 403 with its OData error), not with a reset: the engine retries a reset as a
+  // transport failure for about half a minute before it gives up, where the inert client's throw ended the read at once.
+  const refuse = ({ method, url }) => {
+    requests.push(`${method} ${url}`);
+    return { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: `unexpected ${method} ${url}` } }) };
+  };
+  const answered = engineAnswer(answer || refuse, { makerSdk });
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
-      './lib/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => client || inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': {
-        createMakerSdk: real.createMakerSdk,
-        createNodeWorkspaceStorage: (dir) => { sdkTempDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },
-      },
+      './host/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
+      './host/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
+      './host/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
+      './host/maker-sdk.js': makerSdk,
+      ...answered.host().modules,
     },
   });
+  const main = cli.main;
+  cli.main = (...args) => withPlanHostMakerSdk(makerSdk, () => withPlanHostSocket(answered, () => main(...args))).finally(() => answered.close());
   return { cli, authCli };
 }
 
@@ -562,11 +670,67 @@ test('build --apply against another environment\u2019s workspace halts before to
   assert.ok(sdkTempDirs.length >= 1 && sdkTempDirs.every((d) => d === app.workspace || !fs.existsSync(d)), 'the throwaway workspace the build made is removed again');
 });
 
+// --- an environment that cannot be reached ---------------------------------------------------------------
+
+// The build as it meets RUN_ENV when its host name does not resolve: the sign-in check cannot reach it (inconclusive, so it only warns) and
+// the base-language read throws the transport's error, through the real language resolution. The language read is counted; the SDK's
+// client sends nothing. What is pinned here happens before the engine host is made, so it is answered by nothing but these doubles.
+const UNREACHABLE = `Request failed: getaddrinfo ENOTFOUND ${new URL(RUN_ENV).hostname}`;
+function loadUnreachableBuild(argv, { requests = [], languageReads = [] }) {
+  const auth = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js')).exports;
+  const real = require(FACTORY);
+  return loadCli(path.join(scriptsDir, 'build-model-app.js'), {
+    argv,
+    env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+    requires: {
+      './host/dataverse-auth.js': {
+        ...auth,
+        preflightAuth: async () => ({ ok: false, inconclusive: true, error: `the identity check could not reach ${RUN_ENV}: ${UNREACHABLE}` }),
+        readOrgLanguageCode: (url, _request, failed) => auth.readOrgLanguageCode(url, async () => { languageReads.push(url); throw new Error(UNREACHABLE); }, failed),
+      },
+      './host/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
+      './host/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
+    },
+  });
+}
+
+test(`build --apply (engine route) against an environment it cannot reach, from another environment\u2019s workspace, stops at the workspace halt and touches nothing`, async () => {
+  const app = appFolder();
+  await workspaceFor(WORKSPACE_ENV, app.workspace, { built: true });
+  const expected = workspaceBindingError(await mismatchFrom(app.workspace, RUN_ENV), { env: RUN_ENV, workspaceDir: app.workspace });
+  const before = treeOf(app.workspace);
+  const requests = [];
+  const languageReads = [];
+  const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { requests, languageReads });
+  await assert.rejects(cli.main(), (err) => {
+    assert.strictEqual(err.code, 'WORKSPACE_ORG_MISMATCH', err.message);
+    assert.strictEqual(err.message, expected.message, 'the halt an apply meets when it opens the folder');
+    return true;
+  });
+  assert.ok(!cli.stderr.join('').includes('base language'), cli.stderr.join(''));
+  assert.strictEqual(languageReads.length, 1, 'the identity and language reads are made as before; nothing else is asked');
+  assert.deepStrictEqual(requests, [], 'nothing is sent through an SDK');
+  assert.deepStrictEqual(treeOf(app.workspace), before, 'nothing is written into the foreign workspace');
+});
+
+test(`build --apply (engine route) against an environment it cannot reach, from a fresh folder, says the environment could not be reached, not that a language code is missing`, async () => {
+  const app = appFolder();
+  const requests = [];
+  const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { requests });
+  await assert.rejects(cli.main(), (err) => {
+    assert.strictEqual(err.code, 'LANGUAGE_UNRESOLVED', err.message);
+    assert.strictEqual(err.message, `could not read the organization's base language from ${RUN_ENV} (${UNREACHABLE}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`);
+    return true;
+  });
+  assert.deepStrictEqual(requests, []);
+  assert.deepStrictEqual(treeOf(app.workspace), {}, 'the folder an --apply opens is left empty: no workspace is written');
+});
+
 // --- a dry run opens nothing --------------------------------------------------------------------------
 
 // A dry run — the default mode — through the real entry point and the real bundle, resolved with what it printed: `stderr` as the
 // separate writes it was made in (the note about the folder is one of them), `stdout` the JSON result. It is offline
-// (`--no-live-plan`) unless a test passes its own `args` and a client that answers.
+// (`--no-live-plan`) unless a test passes its own `args` and an `answer` for the plan host's reads.
 async function preview(app, env, { args = ['--no-live-plan'], ...options } = {}) {
   const { cli, authCli } = loadBuild(['--env', env, '--spec', `@${app.spec}`, ...args], options);
   await assert.rejects(cli.main(), (err) => err.exitCode === 0, 'a dry run exits 0');
@@ -680,9 +844,9 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 });
 
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
-  const { writeBaseline } = require('../lib/deployed-baseline.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { writeBaseline } = require('../host/deployed-baseline.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder a build finished in, as far as the preview can tell: the baseline, and no SDK workspace in it.
@@ -711,7 +875,7 @@ test('a dry run\u2019s live plan reads the environment through a temporary works
   const before = treeOf(app.workspace);
   const requests = [];
   const sdkTempDirs = [];
-  const result = await preview(app, RUN_ENV, { args: [], client: readOnlyClient(requests), sdkTempDirs });
+  const result = await preview(app, RUN_ENV, { args: [], answer: readOnlyAnswer(requests), sdkTempDirs });
   assert.ok(requests.length > 0 && requests.every((request) => request.startsWith('GET ')), `it reads the environment, and only reads: ${JSON.stringify(requests.slice(0, 3))}`);
   assert.ok(requests.every((request) => request.includes('/api/data/')), JSON.stringify(requests.slice(0, 3)));
   assert.ok(!result.stderr.some((chunk) => /no live probe/.test(chunk)), 'it is the live plan, not the offline listing');
@@ -893,7 +1057,7 @@ test('the same environment spelled differently is not a mismatch', async () => {
 
 test('build --apply opens a folder that belongs to its environment although a saved copy in it is corrupt: that is no halt for a manifest', async () => {
   // Opening a workspace parses its manifest and nothing else, so a corrupt saved copy is not met here — which is what makes the
-  // parser's error name enough to recognize a corrupt MANIFEST (lib/workspace-binding.js): nothing asked of a workspace at this
+  // parser's error name enough to recognize a corrupt MANIFEST (host/workspace-binding.js): nothing asked of a workspace at this
   // point can throw it for a copy. The SDK meets the copy when it first reads it, later in the build.
   for (const damage of [{ copy: '{"name": "Support' }, { meta: '{"etag":' }]) {
     const app = appFolder();
@@ -928,17 +1092,17 @@ test('a folder the build bound under one spelling of the host is reopened under 
 // The HTTP client is inert: every read is refused, so a run that gets past the workspace stops at its first read,
 // with the transport failure that read raised.
 function loadVerify(argv, { requests = [], sdkDirs = [], verifySpec = null } = {}) {
-  const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
   const real = require(FACTORY);
   const requires = {
-    './lib/dataverse-auth.js': authCli.exports,
-    './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests) },
-    './lib/maker-sdk.js': {
+    './host/dataverse-auth.js': authCli.exports,
+    './host/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests) },
+    './host/maker-sdk.js': {
       createMakerSdk: real.createMakerSdk,
       createNodeWorkspaceStorage: (dir) => { sdkDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },
     },
   };
-  if (verifySpec) requires['./lib/verify-spec.js'] = { verifySpec };
+  if (verifySpec) requires['./host/verify-spec.js'] = { verifySpec };
   const cli = loadCli(path.join(scriptsDir, 'verify-model-app.js'), { argv, requires });
   return { cli, output: () => `${authCli.stdoutText()}${authCli.stderrText()}` };
 }
@@ -973,9 +1137,9 @@ test('verify does not bind a folder that has no workspace yet to the environment
 });
 
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
-  const { writeBaseline } = require('../lib/deployed-baseline.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { writeBaseline } = require('../host/deployed-baseline.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder built against WORKSPACE_ENV: the SDK's own workspace is bound to it, and the baseline is stamped with it.

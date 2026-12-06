@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // typescriptProviderOptions: one caller's compiler, resolved once, handed to the page parsers as the namespace (`ts`) and to the page backend as
 // `typescript` — the two shapes those consumers read. Handing a parser the SDK's function shape, or the backend a `ts` key, silently does
 // something else (a false "cut off" for a valid page; a page compiled by the vendored compiler), so both forms are pinned through the real
@@ -7,10 +7,10 @@
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('../lib/typescript-provider.js');
-const { pageStructure } = require('../lib/page-structure.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('../../engine/features/pages/typescript-provider.js');
+const { pageStructure } = require('../host/page-structure.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const ts = loadVendoredTypeScript();

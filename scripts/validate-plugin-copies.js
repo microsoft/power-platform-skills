@@ -17,27 +17,54 @@ const path = require('node:path');
 const REPO_ROOT = path.resolve(__dirname, '..');
 // The model-apps TSX lexer, loaded from THIS checkout (never from the repository being checked, whose files a test may replace):
 // it blanks every comment, string, template and regex literal while keeping offsets, which is what finding a function's end needs.
-const { blankLiterals } = require(path.join(REPO_ROOT, 'plugins', 'model-apps', 'scripts', 'lib', 'source-literals.js'));
+const { blankLiterals } = require(path.join(REPO_ROOT, 'plugins', 'model-apps', 'engine', 'features', 'pages', 'source-literals.js'));
 
 const COPY_SETS = [
   {
     name: 'pcf-from-model-apps',
     verbatim: [
-      ['scripts/lib/process-runner.js', 'scripts/lib/process-runner.js'],
-      ['scripts/lib/sdk-http-client.js', 'scripts/lib/sdk-http-client.js'],
-      ['scripts/lib/output-redaction.js', 'scripts/lib/output-redaction.js'],
-      ['scripts/lib/odata.js', 'scripts/lib/odata.js'],
-      ['scripts/lib/source-literals.js', 'scripts/lib/source-literals.js'],
-      ['scripts/lib/interaction-mode.js', 'scripts/lib/interaction-mode.js'],
-      ['scripts/lib/nearest-name.js', 'scripts/lib/nearest-name.js'],
-      ['scripts/lib/utf8-stream.js', 'scripts/lib/utf8-stream.js'],
-      ['scripts/lib/cli-failure.js', 'scripts/lib/cli-failure.js'],
+      ['scripts/host/process-runner.js', 'scripts/host/process-runner.js'],
+      ['scripts/host/sdk-http-client.js', 'scripts/host/sdk-http-client.js'],
+      ['scripts/host/dataverse-origin.js', 'scripts/host/dataverse-origin.js'],
+      ['engine/contract/dataverse-origin.js', 'engine/contract/dataverse-origin.js'],
+      ['scripts/host/output-redaction.js', 'scripts/host/output-redaction.js'],
+      ['engine/contract/output-redaction.js', 'engine/contract/output-redaction.js'],
+      ['engine/contract/token-spellings.js', 'engine/contract/token-spellings.js'],
+      ['engine/contract/token-bytes.js', 'engine/contract/token-bytes.js'],
+      ['engine/contract/odata.js', 'scripts/lib/odata.js'],
+      ['engine/features/pages/source-literals.js', 'scripts/lib/source-literals.js'],
+      ['scripts/host/interaction-mode.js', 'scripts/host/interaction-mode.js'],
+      ['engine/contract/interaction-mode.js', 'engine/contract/interaction-mode.js'],
+      ['engine/contract/nearest-name.js', 'engine/contract/nearest-name.js'],
+      ['engine/contract/utf8-stream.js', 'engine/contract/utf8-stream.js'],
+      ['scripts/host/cli-failure.js', 'scripts/host/cli-failure.js'],
+      ['engine/contract/cli-failure.js', 'engine/contract/cli-failure.js'],
+      ['engine/support/token-scrub.js', 'engine/support/token-scrub.js'],
+      ['engine/support/required-ports.js', 'engine/support/required-ports.js'],
+      ['engine/transport/stored-text-scrub.js', 'engine/transport/stored-text-scrub.js'],
+      ['scripts/host/contract-host.js', 'scripts/host/contract-host.js'],
+      ['engine/transport/http-client.js', 'engine/transport/http-client.js'],
+      ['engine/transport/answer-evidence.js', 'engine/transport/answer-evidence.js'],
+      ['engine/context/request-scope.js', 'engine/context/request-scope.js'],
+      ['engine/context/mark-join.js', 'engine/context/mark-join.js'],
+      ['engine/transport/send-hooks.js', 'engine/transport/send-hooks.js'],
+      ['engine/ports/url.js', 'engine/ports/url.js'],
+      ['engine/ports/shape.js', 'engine/ports/shape.js'],
+      ['engine/support/bytes.js', 'engine/support/bytes.js'],
+      ['engine/support/utf8.js', 'engine/support/utf8.js'],
+      ['engine/support/base64.js', 'engine/support/base64.js'],
+      ['engine/support/errors.js', 'engine/support/errors.js'],
+      ['engine/support/url-facts.js', 'engine/support/url-facts.js'],
       ['scripts/lib/telemetry/skill-completed.js', 'scripts/lib/telemetry/skill-completed.js'],
       ['scripts/check-auth.js', 'scripts/check-auth.js'],
       ['scripts/resolve-interaction-mode.js', 'scripts/resolve-interaction-mode.js'],
-      ['scripts/vendor/cds-maker-sdk.cjs', 'scripts/vendor/cds-maker-sdk.cjs'],
-      ['scripts/vendor/PROVENANCE.json', 'scripts/vendor/PROVENANCE.json'],
+      ['scripts/vendor/cds-maker-sdk.v2.core.cjs', 'scripts/vendor/cds-maker-sdk.v2.core.cjs'],
+      ['scripts/vendor/cds-maker-sdk.provenance.json', 'scripts/vendor/cds-maker-sdk.provenance.json'],
       ['scripts/vendor/.gitattributes', 'scripts/vendor/.gitattributes'],
+      ['scripts/tests/helpers/capability-ledger.js', 'scripts/tests/helpers/capability-ledger.js'],
+      ['scripts/tests/helpers/flag-probe-preload.js', 'scripts/tests/helpers/flag-probe-preload.js'],
+      ['scripts/tests/helpers/az-guard.js', 'scripts/tests/helpers/az-guard.js'],
+      ['scripts/tests/helpers/node-test-suite.js', 'scripts/tests/helpers/node-test-suite.js'],
     ].map(([source, copy]) => ({
       source: path.posix.join('plugins/model-apps', source),
       copy: path.posix.join('plugins/pcf', copy),
@@ -62,8 +89,8 @@ const COPY_SETS = [
       },
     ],
     subset: {
-      source: 'plugins/model-apps/scripts/lib/dataverse-auth.js',
-      copy: 'plugins/pcf/scripts/lib/dataverse-auth.js',
+      source: 'plugins/model-apps/scripts/host/dataverse-auth.js',
+      copy: 'plugins/pcf/scripts/host/dataverse-auth.js',
       exceptExport: 'emitResult',
       requiredExports: [
         'dataverseOrigin',
@@ -85,8 +112,8 @@ const COPY_SETS = [
         'readJsonArg',
         'emitResult',
       ],
+      // DATAVERSE_HOST is not listed: it lives in engine/contract/dataverse-origin.js, which pcf copies verbatim (above), so it is checked byte for byte there.
       requiredDeclarations: [
-        'DATAVERSE_HOST',
         'authTokenMemo',
       ],
     },
@@ -117,7 +144,7 @@ function copyFileFix(finding) {
 }
 
 function subsetFix(name) {
-  return `Copy the ${name} function or declaration from plugins/model-apps/scripts/lib/dataverse-auth.js into plugins/pcf/scripts/lib/dataverse-auth.js.`;
+  return `Copy the ${name} function or declaration from plugins/model-apps/scripts/host/dataverse-auth.js into plugins/pcf/scripts/host/dataverse-auth.js.`;
 }
 
 function finding(set, kind, source, copy, fix) {
@@ -359,6 +386,17 @@ function checkCopySets({ repoRoot = REPO_ROOT, sets = COPY_SETS } = {}) {
   return { ok: findings.length === 0, checked, findings };
 }
 
+// Every repository path a copy set names: the sources it reads and the copies it checks. Plugin test workflows are path-filtered,
+// so a set is only enforced in the PR that breaks it when the workflow of each plugin it joins lists both sides; the tests of this
+// file hold the workflows to this list, so a pair added above cannot be left out of a filter.
+function copySetPaths(set) {
+  const pairs = [...(set.verbatim || []), ...(set.subset ? [set.subset] : [])];
+  return {
+    sources: pairs.map((pair) => pair.source),
+    copies: [...pairs.map((pair) => pair.copy), ...(set.wrappers || []).map((wrapper) => wrapper.copy)],
+  };
+}
+
 function formatFinding(item) {
   const source = item.source ? ` source=${item.source}` : '';
   const copy = item.copy ? ` copy=${item.copy}` : '';
@@ -383,6 +421,7 @@ if (require.main === module) {
 
 module.exports = {
   COPY_SETS,
+  copySetPaths,
   checkCopySets,
   checkVerbatimPair,
   checkSubset,

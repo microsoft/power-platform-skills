@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // Where an agent finds the inputs another generative page accepts (AB#6247727). The platform shows no list of a page's inputs, so passing `data` to a page
 // was trial and error: a guessed key is dropped without a word. references/rules.md ("Page Input > What another page accepts") says where they are — the
 // App Spec's `pages[].pageInput.data` for a page /app-builder built, and the page's own `pageInput` reads for any other page, read from a download — and how
@@ -13,8 +13,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
 const { VERBS } = require('../genpage.js');
-const { pageFolderFiles } = require('../lib/genpage-sdk.js');
-const { buildManifest } = require('../lib/page-manifest.js');
+const { pageFolderFiles } = require('../host/genpage-sdk.js');
+const { buildManifest } = require('../../engine/features/pages/manifest.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');
 // Every document is read with its line ends normalized: a Windows checkout gives it CRLF (git's core.autocrlf), and the command and the example are found by LF
@@ -80,7 +80,8 @@ test('the App Spec declaration the text names is the one the page manifest carri
   assert.deepEqual(detail.pageInput, { data: { orderId: 'string' } });
   const list = manifest.pages.find((p) => p.key === 'list');
   assert.deepEqual(list.navigatesTo, [{ targetKey: 'detail', data: { orderId: 'string' } }]);
-  assert.match(read('scripts', 'download-model-app.js'), /if \(m\.pageInput !== undefined\) p\.pageInput = m\.pageInput;/, 'a download writes the manifest\u2019s declaration into the spec');
+  // The download's read (readModelApp) is engine/read/; the manifest's declarations are copied onto the spec's pages there.
+  assert.match(read('engine', 'read', 'prior-spec.js'), /if \(m\.pageInput !== undefined\) p\.pageInput = m\.pageInput;/, 'a download writes the manifest\u2019s declaration into the spec');
 });
 
 test('the navigation rule, the planner and the page-builder send an agent to that subsection before it passes data to a page the plan does not build', () => {

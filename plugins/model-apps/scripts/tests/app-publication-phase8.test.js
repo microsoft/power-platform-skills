@@ -1,7 +1,7 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 // The publish phase (phase 8) publishes the app through its own target list, not through the build's app-publication
-// port (lib/app-publication-policy.js), so it reports every app publish it makes to the port: an accepted answer is a
+// port (engine/features/app/app-publication-policy.js), so it reports every app publish it makes to the port: an accepted answer is a
 // publish, a failed-by-value answer that may have reached the server and a throw un-prove an exact Main-form list, and
 // a WITHHELD / CONFLICT refusal (nothing was published) keeps the earlier proof. An exact list left unproven makes the
 // build incomplete: it stops after every phase ran, with the change saved.
@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 
 // The engine takes createAppPublication when it loads, so the spy is in place before it is required: it hands the test
 // each port the engine makes.
-const policy = require('../lib/app-publication-policy.js');
+const policy = require('../../engine/features/app/app-publication-policy.js');
 const createAppPublication = policy.createAppPublication;
 let onPort = null;
 policy.createAppPublication = (...args) => {
@@ -20,7 +20,7 @@ policy.createAppPublication = (...args) => {
   return port;
 };
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { membershipSpec, membershipSdk, APP, FORM_A } = require('./helpers/app-membership-sdk.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -98,4 +98,55 @@ test('renders scalar persona privilege access without crashing', () => {
 
   assert.equal(res.status, 0, res.stderr);
   assert.match(res.stdout, /new_ticket: read @ user/);
+});
+
+// The command hands the engine its spec without the sample rows (engine/support/spec-without-sample-rows.js), because the whole-app view draws
+// none. That is only the same preview if the view truly never reads them: the renderer is handed a spec whose rows throw when read,
+// every corpus spec renders alike with valid, malformed and no rows, and the command prints the same bytes for a spec with rows as
+// for the same spec without them.
+test('the preview never reads the sample rows, so leaving them out draws the same text', async () => {
+  const { renderAppPreview } = require('../../engine/features/app/preview.js');
+  const { createNodeEngine } = require('../host/engine-node-core.js');
+  const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
+  const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
+  const { migrateAppSpec } = require('../../engine/contract/app-spec.js');
+
+  const rowsOf = (spec) => Object.fromEntries((spec.entities || []).map((e) => [e.schemaName, [{ [e.primaryAttribute.schemaName]: 'Row 1' }, { [e.primaryAttribute.schemaName]: 'Row 2' }]]));
+  const corpus = ['appSpec', 'ruleSpec', 'declaredFormSpec', 'declaredDashboardSpec', 'managedSpec', 'protectedSpec', 'configSpec', 'pageSpec', 'viewSpec'].map((name) => [name, specs[name]()]);
+  const legacy = specs.appSpec();
+  delete legacy.schemaVersion;
+  corpus.push(['legacy (version 1)', legacy]);
+  const engine = createNodeEngine({ env: {} });
+  const render = async (spec) => JSON.stringify(await engine.run({ op: 'spec.render', input: { view: 'app', spec } }));
+  for (const [name, spec] of corpus) {
+    delete spec.sampleData;
+    const expected = await render(spec);
+    assert.match(JSON.parse(expected).result.text, /APP: /, name);
+    for (const sampleData of [rowsOf(spec), 42, [1, 2], { nowhere: [{ deep: { deeper: [[[1]]] } }] }]) {
+      const withRows = { ...spec, sampleData };
+      assert.equal(await render(withRows), expected, `${name}: the rows change nothing drawn`);
+      assert.equal(await render(withoutSampleRows(withRows)), expected, `${name}: nor does leaving them out`);
+    }
+    const trapped = { ...spec };
+    Object.defineProperty(trapped, 'sampleData', { enumerable: true, get() { throw new Error('the preview read the sample rows'); } });
+    if (spec.schemaVersion >= 2) assert.equal(renderAppPreview(migrateAppSpec(trapped)), JSON.parse(expected).result.text, name);
+  }
+
+  const spec = specs.appSpec();
+  const bare = run(['--spec', '@' + writeSpec(spec)]);
+  const rows = run(['--spec', '@' + writeSpec({ ...spec, sampleData: rowsOf(spec) })]);
+  assert.equal(bare.status, 0, bare.stderr);
+  assert.deepEqual([rows.status, rows.stdout, rows.stderr], [bare.status, bare.stdout, bare.stderr]);
+});
+
+test('withoutSampleRows hands a spec without rows, or a value that is not a plain object, as it is', () => {
+  const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
+  for (const value of [null, undefined, 42, 'spec', [{ sampleData: 1 }], { app: { name: 'A' } }]) assert.equal(withoutSampleRows(value), value);
+  const spec = JSON.parse('{"app":{"name":"A"},"sampleData":{"t":[1]},"__proto__":{"x":1},"entities":[]}');
+  const handed = withoutSampleRows(spec);
+  assert.notEqual(handed, spec);
+  assert.deepEqual(Object.keys(handed), ['app', '__proto__', 'entities']);
+  assert.equal(Object.getPrototypeOf(handed), Object.prototype);
+  assert.equal(handed.app, spec.app);
+  assert.ok('sampleData' in spec, 'the caller keeps its rows');
 });

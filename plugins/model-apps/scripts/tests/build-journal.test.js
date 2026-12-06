@@ -1,10 +1,10 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { openJournal } = require('../lib/build-journal.js');
+const { openJournal } = require('../host/build-journal.js');
 
 const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'journal-'));
 const lines = (dir) => fs.readFileSync(path.join(dir, 'build-log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);

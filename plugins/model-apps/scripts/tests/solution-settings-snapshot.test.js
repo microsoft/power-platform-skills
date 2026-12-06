@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // The settings copy the pac import fallback gives pac (importThroughPac), as the operating system sees it. What solution-settings.test.js and its real-bundle twin cannot say — because it is a statement about
 // the file system and about processes, not about a call — is said here:
 //   - the copy is its owner's alone, and not by the grace of the folder it happens to be in: on Windows an access list with the current user as its one entry, whatever the temporary folder grants others
@@ -7,7 +7,7 @@
 //   - the copy is removed however the process ends that JavaScript can see — `process.exit`, an uncaught error, SIGINT, SIGTERM and SIGHUP — and the process then ends as it would have: BY the signal on POSIX, and on
 //     Windows, where a user's Ctrl+C or Ctrl+Break is a console event and not a signal, with the status such an event gives a process that nothing handles (0xC000013A: the run was cancelled, it did not fail).
 // A process that is KILLED (SIGKILL, TerminateProcess) cannot run anything: the copy of such a run stays, in the folder the run made for it — in the plugin's own folder of the temp directory, named for the run's pid, with
-// the owner record a later run's sweep reads (lib/temp-workspace.js) and LENT to pac, which a sweep keeps until the folder is old, whether or not the run is still going. The last test says what the sweep does with it.
+// the owner record a later run's sweep reads (host/temp-workspace.js) and LENT to pac, which a sweep keeps until the folder is old, whether or not the run is still going. The last test says what the sweep does with it.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -18,8 +18,9 @@ const { once } = require('node:events');
 const ss = require('../solution-settings.js');
 const { createCloud, ORG } = require('./helpers/fake-power-platform.js');
 const { runInConsoles, controlProblem } = require('./helpers/console-event.js');
-const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('../lib/temp-workspace.js');
-const { createPrivateFile } = require('../lib/private-folder.js');
+const { untilPidGone, onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
+const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('../host/temp-workspace.js');
+const { createPrivateFile } = require('../host/private-folder.js');
 const { pluginFolderOf, workFoldersIn, filesUnder, ownerRecordOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
 
 const SECRET = 'synthetic-snapshot-secret-not-a-real-value';
@@ -66,7 +67,7 @@ async function importingWithTemp(t, temp, request, pac, extra = {}) {
   }
 }
 
-// The work folder is made in one of two places (lib/temp-workspace.js): in the plugin's own folder of the temp folder — which the maker gives an access list of its own, protected, before anything is put in it — or, where
+// The work folder is made in one of two places (host/temp-workspace.js): in the plugin's own folder of the temp folder — which the maker gives an access list of its own, protected, before anything is put in it — or, where
 // that folder cannot be used, in the temp folder itself. What the run guarantees about the copy and its folder is the same in both, so both are run (`workFoldersIn` looks in both for what a run left). The plugin's
 // folder is left to the maker — on POSIX it is made here, before the test sets its hostile umask: made under that mask it would be 0500, which the maker rightly refuses, and the run would go on in the temp folder
 // itself, which is what the other way is for. For the other way the plugin's folder is made unusable: a FILE where the folder would be, which the maker finds is not a folder.
@@ -298,7 +299,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 // --- a run that is KILLED ----------------------------------------------------------------------------------------------------------------------------
 
 // A process that is KILLED (SIGKILL, TerminateProcess, an agent's timeout) runs nothing, so the copy of the settings it was giving pac stays, in the folder the run made for it. That folder is the maker's
-// (lib/temp-workspace.js): in the plugin's own folder, named for the run's pid, with an owner record, and LENT to pac — another process, which a kill of the run does not end on POSIX, and which no record names. So a later
+// (host/temp-workspace.js): in the plugin's own folder, named for the run's pid, with an owner record, and LENT to pac — another process, which a kill of the run does not end on POSIX, and which no record names. So a later
 // run's sweep keeps the folder while it is young, although the run that made it is gone for certain, and removes it, copy and all, once it is old. Here the importer is the real one, with its real folder (inWorkFolder) and a
 // real private copy; the run is killed for real, and the sweep is the maker's own (sweepDeadWorkspaces), over the temp folder the run had.
 test('a run that is KILLED while pac runs leaves its folder, copy and all, recorded and lent — a later run\'s sweep keeps it while it is young and removes it once it is old, and no value stays on disk', async (t) => {
@@ -306,6 +307,8 @@ test('a run that is KILLED while pac runs leaves its folder, copy and all, recor
   const left = path.dirname(run.copy);
   run.child.kill('SIGKILL');
   await run.exited;
+  // The sweeps below judge the folder by whether its pid is free, and Windows can give a freed pid to another process first (helpers/pid-gone.js).
+  await untilPidGone(run.pid);
   assert.strictEqual(fs.readFileSync(run.copy, 'utf8').includes(SECRET), true, 'a killed run removes nothing: its copy is where it was, with the value in it');
   const record = assertMadeByTheMaker(left, { temp: run.temp, pid: run.pid });
   const deps = { os: { tmpdir: () => run.temp } };
@@ -317,8 +320,10 @@ test('a run that is KILLED while pac runs leaves its folder, copy and all, recor
   assert.deepStrictEqual(ownerRecordOf(left), record, 'and the record is as the run wrote it: nothing was changed after the folder was made');
 
   // A week and a day on, nothing has written in the folder for longer than a lent folder is kept: the sweep removes it, and the copy with it.
-  const old = sweepDeadWorkspaces({ ...deps, owner: { now: () => Date.now() + LENT_KEEP_MS + DAY } });
-  assert.deepStrictEqual([old.removed.map(({ name }) => name), old.failed], [[path.basename(left)], []], 'the sweep removed the folder');
+  // The sweep judges the folder by whether its pid is free, so that is proved again right before it runs (helpers/pid-gone.js); the sweep runs once,
+  // and what it answers first is what is asserted.
+  const old = await onceOwnerGone(run.pid, () => sweepDeadWorkspaces({ ...deps, owner: { now: () => Date.now() + LENT_KEEP_MS + DAY } }));
+  assert.deepStrictEqual([old.removed.map(({ name }) => name), old.failed], [[path.basename(left)], []], `the sweep removed the folder${reuseNote(run.pid)}`);
   assert.strictEqual(fs.existsSync(left), false, 'the folder is gone');
   assert.deepStrictEqual(filesUnder(run.temp), [], 'and no file of it is left in the temp folder: not the copy, not the record');
 });

@@ -1,0 +1,242 @@
+{
+  "source": "41b4d59d",
+  "traces": {
+    "logging": {
+      "construct": {
+        "log": [
+          "get put",
+          "descriptor put",
+          "get put",
+          "descriptor put",
+          "get postRaw",
+          "descriptor postRaw",
+          "get postRaw",
+          "descriptor postRaw",
+          "get patchRaw",
+          "descriptor patchRaw",
+          "get patchRaw",
+          "descriptor patchRaw"
+        ],
+        "out": "ok"
+      },
+      "get": {
+        "log": [
+          "headers",
+          "headers",
+          "get get",
+          "descriptor get",
+          "call get"
+        ],
+        "out": "ok"
+      },
+      "getAbsolute": {
+        "log": [
+          "parse",
+          "parse",
+          "headers",
+          "headers",
+          "get get",
+          "descriptor get",
+          "call get"
+        ],
+        "out": "ok"
+      },
+      "post": {
+        "log": [
+          "get post",
+          "descriptor post",
+          "headers",
+          "headers",
+          "call post"
+        ],
+        "out": "ok"
+      },
+      "patch": {
+        "log": [
+          "get patch",
+          "descriptor patch",
+          "headers",
+          "headers",
+          "call patch"
+        ],
+        "out": "ok"
+      },
+      "patchRaw": {
+        "log": [
+          "get patchRaw",
+          "descriptor patchRaw",
+          "get patchRaw",
+          "descriptor patchRaw",
+          "headers",
+          "headers",
+          "call patchRaw"
+        ],
+        "out": "ok"
+      },
+      "put": {
+        "log": [
+          "get put",
+          "descriptor put",
+          "get put",
+          "descriptor put",
+          "headers",
+          "headers",
+          "call put"
+        ],
+        "out": "ok"
+      },
+      "delete": {
+        "log": [
+          "get delete",
+          "descriptor delete",
+          "headers",
+          "headers",
+          "call delete"
+        ],
+        "out": "ok"
+      },
+      "postBatch": {
+        "log": [
+          "get postRaw",
+          "descriptor postRaw",
+          "headers",
+          "headers",
+          "get postRaw",
+          "descriptor postRaw",
+          "call postRaw"
+        ],
+        "out": "ok"
+      },
+      "withTransport": {
+        "log": [
+          "get get",
+          "descriptor get",
+          "descriptor get",
+          "get post",
+          "descriptor post",
+          "descriptor post",
+          "get put",
+          "descriptor put",
+          "get put",
+          "descriptor put",
+          "get postRaw",
+          "descriptor postRaw",
+          "get postRaw",
+          "descriptor postRaw",
+          "get patchRaw",
+          "descriptor patchRaw",
+          "get patchRaw",
+          "descriptor patchRaw",
+          "get put",
+          "descriptor put",
+          "get put",
+          "descriptor put",
+          "get postRaw",
+          "descriptor postRaw",
+          "get postRaw",
+          "descriptor postRaw",
+          "get patchRaw",
+          "descriptor patchRaw",
+          "get patchRaw",
+          "descriptor patchRaw"
+        ],
+        "out": "ok"
+      },
+      "view get": {
+        "log": [
+          "headers",
+          "headers",
+          "get get",
+          "descriptor get",
+          "descriptor get",
+          "call get"
+        ],
+        "out": "ok"
+      }
+    },
+    "namedOnly": {
+      "construct": {
+        "log": [],
+        "out": "ok"
+      },
+      "get": {
+        "log": [
+          "headers",
+          "headers",
+          "call get"
+        ],
+        "out": "ok"
+      },
+      "getAbsolute": {
+        "log": [
+          "parse",
+          "parse",
+          "headers",
+          "headers",
+          "call get"
+        ],
+        "out": "ok"
+      },
+      "post": {
+        "log": [
+          "headers",
+          "headers",
+          "call post"
+        ],
+        "out": "ok"
+      },
+      "patch": {
+        "log": [
+          "headers",
+          "headers",
+          "call patch"
+        ],
+        "out": "ok"
+      },
+      "patchRaw": {
+        "log": [
+          "headers",
+          "headers",
+          "call patchRaw"
+        ],
+        "out": "ok"
+      },
+      "put": {
+        "log": [
+          "headers",
+          "headers",
+          "call put"
+        ],
+        "out": "ok"
+      },
+      "delete": {
+        "log": [
+          "headers",
+          "headers",
+          "call delete"
+        ],
+        "out": "ok"
+      },
+      "postBatch": {
+        "log": [
+          "headers",
+          "headers",
+          "call postRaw"
+        ],
+        "out": "ok"
+      },
+      "withTransport": {
+        "log": [],
+        "out": "ok"
+      },
+      "view get": {
+        "log": [
+          "headers",
+          "headers",
+          "call get"
+        ],
+        "out": "ok"
+      }
+    }
+  }
+}

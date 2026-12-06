@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', '26-customer-lookup');
 const PAGE = fs.readFileSync(path.join(FIXTURE, 'customer-lookup.tsx'), 'utf8');

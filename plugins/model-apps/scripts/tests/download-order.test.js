@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // Two downloads of the same app must write the same bytes. The server does not promise an order: a query with no
 // `$orderby` answers its rows in whatever order the platform holds them, and a directory listing (`fs.readdirSync`) is
 // in the file system's order — name order on NTFS, hash order on ext4. A download that wrote pages, the artifacts it
@@ -14,9 +14,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  runDownload, parseDownloadedPages, assignPageKeys, readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, compareText,
+  parseDownloadedPages, assignPageKeys, readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, compareText,
 } = require('../download-model-app.js');
-const { subtractRestored } = require('../lib/managed-restore-report.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
+const { subtractRestored } = require('../host/managed-restore-report.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
@@ -184,7 +185,7 @@ test('compareText orders by UTF-16 code units after lower-casing, so it gives th
   assert.ok(compareText(undefined, 'a') < 0);
   assert.ok(compareText('Page', 'page') < 0 && compareText('page', 'Page') > 0, 'texts that differ only in case still have one fixed order');
   // One comparator for the whole download: the Main-form names the membership read lists use the very function the rest does.
-  assert.strictEqual(compareText, require('../lib/compare-text.js').compareText);
+  assert.strictEqual(compareText, require('../../engine/contract/compare-text.js').compareText);
 });
 
 test('two downloads of one app write the same bytes whatever order the server answers in (pages, artifacts, tables, notes)', async () => {

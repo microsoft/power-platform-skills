@@ -1,5 +1,5 @@
-'use strict';
-// lib/app-roles.js: what the environment says about who can OPEN an app — the security roles associated with it (the `appmoduleroles` relationship) —
+'use strict'; // @test area=features layer=root kind=behaviour
+// engine/features/app/app-roles.js: what the environment says about who can OPEN an app — the security roles associated with it (the `appmoduleroles` relationship) —
 // read through the SDK, read-only. verify-model-app.js reads the same relationship for the roles its personas author (appIdFor, appRoleIdsFor: moved there
 // unchanged), and the design document reads it for the roles the app already has (appRolesOf).
 //
@@ -7,10 +7,10 @@
 // platform answered a list with nothing in it — a draft that was never published, a refused read and an answer that is no list are each "not checked".
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
-const roles = require('../lib/app-roles.js');
+const roles = require('../../engine/features/app/app-roles.js');
 
 const { appIdFor, appRoleIdsFor, appRolesOf } = roles;
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -78,6 +78,94 @@ test('appRoleIdsFor reads an answer that is not a list exactly as verify always 
     { ok: false, reason: '((res.body && res.body.value) || []).map is not a function' },
     'the reason verify gave before the design document read the same relationship',
   );
+});
+
+// A role on a LATER page of the association is associated all the same: reading the first page alone reported it "not associated" (verify exit 1).
+// The client is the SDK's shape: `get` below the API root, `getAbsolute` for the service's absolute link, `apiUrl` the URL `get` sends.
+function pagedSdk(pages, { link = (n) => `${ORIGIN}/api/data/v9.0/appmodules(${APP_ID})/appmoduleroles_association?$select=roleid&$skiptoken=${n}` } = {}) {
+  const calls = [];
+  const page = (n) => ({ status: 200, headers: {}, body: n + 1 < pages.length ? { value: pages[n], '@odata.nextLink': link(n + 1) } : { value: pages[n] } });
+  return {
+    calls,
+    queryRecords: async () => [{ appmoduleid: APP_ID }],
+    dataverse: {
+      apiUrl: (p) => `${ORIGIN}/api/data/v9.0${p}`,
+      get: async (url) => { calls.push({ method: 'get', url }); return page(0); },
+      getAbsolute: async (url) => {
+        calls.push({ method: 'getAbsolute', url });
+        const n = Number(/skiptoken=(\d+)$/.exec(url)[1]);
+        return page(n);
+      },
+    },
+  };
+}
+
+test('appRoleIdsFor follows @odata.nextLink: a role on the second or third page is a role the app has', async () => {
+  const sdk = pagedSdk([[{ roleid: ROLE_A }], [], [{ roleid: ROLE_B }]]);
+  assert.deepStrictEqual(await appRoleIdsFor(sdk, 'contoso_app'), { ok: true, roleIds: [ROLE_A.toLowerCase(), ROLE_B.toLowerCase()] });
+  assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get', 'getAbsolute', 'getAbsolute'], 'the first page as before, then each link once');
+});
+
+// A later page that cannot be read never makes the answer worse than reading page one alone: every id already read is kept, and the
+// answer says the list is incomplete (verify then accepts a role it saw, and says the list could not be read in full for one it did not).
+test('appRoleIdsFor follows a link only inside the Web API root; a later page it cannot read keeps the ids already read and marks the list incomplete', async () => {
+  const keptA = (got, pattern, name) => {
+    assert.deepStrictEqual(got.roleIds, [ROLE_A.toLowerCase()], `${name}: the first page's ids are kept`);
+    assert.strictEqual(got.ok, true, name);
+    assert.match(got.incomplete, pattern, name);
+  };
+  for (const [name, link] of [
+    ['another origin', () => `https://fabrikam.crm.dynamics.com/api/data/v9.0/appmodules(${APP_ID})/appmoduleroles_association?$skiptoken=1`],
+    ['outside the API root', () => `${ORIGIN}/api/other/appmoduleroles?$skiptoken=1`],
+    ['a dot segment', () => `${ORIGIN}/api/data/v9.0/../../x?$skiptoken=1`],
+    ['another API version', () => `${ORIGIN}/api/data/v9.2/appmodules(${APP_ID})/appmoduleroles_association?$skiptoken=1`],
+  ]) {
+    const sdk = pagedSdk([[{ roleid: ROLE_A }], [{ roleid: ROLE_B }]], { link });
+    keptA(await appRoleIdsFor(sdk, 'contoso_app'), /^the association rows: @odata\.nextLink is outside the Web API root$/, name);
+    assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get'], `${name}: nothing is sent for the link`);
+  }
+  const elsewhere = pagedSdk([[{ roleid: ROLE_A }], [{ roleid: ROLE_B }]], { link: () => `${ORIGIN}/api/data/v9.0/roles?$skiptoken=1` });
+  keptA(await appRoleIdsFor(elsewhere, 'a'), /names another collection/, 'another collection');
+  assert.deepStrictEqual(elsewhere.calls.map((c) => c.method), ['get']);
+  keptA(await appRoleIdsFor(fakeSdk({ body: { value: [{ roleid: ROLE_A }], '@odata.nextLink': 42 } }), 'a'), /^the association rows: malformed @odata\.nextLink$/, 'malformed');
+  const unplaced = fakeSdk({ body: { value: [{ roleid: ROLE_A }], '@odata.nextLink': `${ORIGIN}/api/data/v9.0/x?$skiptoken=1` } });
+  keptA(await appRoleIdsFor(unplaced, 'a'), /no Web API root/, 'a client that names no API root follows nothing');
+  assert.deepStrictEqual(unplaced.calls.filter((c) => c.method === 'get').length, 1);
+});
+
+// The ways a later page can fail, each with every role verify needs already on page one: none may end worse than page one alone did.
+test('appRoleIdsFor: a later page that repeats, is refused, keeps failing or is cut keeps every role of the pages read', async () => {
+  const assoc = (n) => `${ORIGIN}/api/data/v9.0/appmodules(${APP_ID})/appmoduleroles_association?$select=roleid${n ? `&$skiptoken=${n}` : ''}`;
+  const cases = [
+    // page one links to itself: a repeat, caught before anything is sent
+    ['page one links to itself', { link: () => assoc(0) }, null, /repeated @odata\.nextLink/, ['get']],
+    // page two links to itself
+    ['page two links to itself', { link: () => assoc(1) }, null, /repeated @odata\.nextLink/, ['get', 'getAbsolute']],
+    ['403', {}, async () => ({ status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'denied' } } }), /^the association rows: HTTP 403: denied$/, ['get', 'getAbsolute']],
+    // the answer the transport gives after its own retries of a 503 ran out
+    ['persistent 503', {}, async () => ({ status: 503, headers: {}, body: {} }), /^the association rows: HTTP 503$/, ['get', 'getAbsolute']],
+    ['cut connection', {}, async () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); }, /^the association rows: socket hang up$/, ['get', 'getAbsolute']],
+  ];
+  for (const [name, options, later, pattern, sent] of cases) {
+    const sdk = pagedSdk([[{ roleid: ROLE_A }, { roleid: ROLE_B }], [], []], options);
+    if (later) {
+      const own = sdk.dataverse.getAbsolute;
+      sdk.dataverse.getAbsolute = async (url) => { await own(url); return later(); };
+    }
+    const got = await appRoleIdsFor(sdk, 'contoso_app');
+    assert.deepStrictEqual(got.roleIds, [ROLE_A.toLowerCase(), ROLE_B.toLowerCase()], name);
+    assert.match(got.incomplete, pattern, name);
+    assert.deepStrictEqual(sdk.calls.map((c) => c.method), sent, name);
+  }
+});
+
+test('appRoleIdsFor stops at the page limit: a service that answers a new link on every page ends as an incomplete list, not a loop', async () => {
+  const { MAX_PAGES } = require('../../engine/managed/later-pages.js');
+  const sdk = pagedSdk(Array.from({ length: MAX_PAGES + 5 }, () => [{ roleid: ROLE_A }]));
+  const got = await appRoleIdsFor(sdk, 'contoso_app');
+  assert.match(got.incomplete, new RegExp(`needed more than ${MAX_PAGES} pages`));
+  assert.strictEqual(sdk.calls.length, MAX_PAGES, 'the first page and every later one up to the limit, no more');
+  assert.deepStrictEqual(got.roleIds, Array(MAX_PAGES).fill(ROLE_A.toLowerCase()));
 });
 
 // --- the read the design document makes -----------------------------------------------------------------------------------------------

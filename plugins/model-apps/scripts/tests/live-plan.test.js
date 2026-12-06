@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // #559 — the live dry-run plan. `runSdkBuild` used to print planFor's static, spec-derived listing
 // and exit before any discovery, so the SAME plan appeared for a spec whose artifacts all exist and
 // for one that would create everything from nothing.
@@ -10,8 +10,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { annotateLivePlan, planFor } = require(path.join(__dirname, '..', 'lib', 'sdk-build.js'));
-const { relationshipSchemaName, manyToManySchemaName } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { annotateLivePlan, planFor } = require(path.join(__dirname, '..', 'host', 'sdk-build.js'));
+const { relationshipSchemaName, manyToManySchemaName } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 // A minimal provision double. `tables` maps logical -> { columns: [], relationships: [] }; `rows`
 // maps an entity set to the rows a query should return. Records every read so the tests can assert

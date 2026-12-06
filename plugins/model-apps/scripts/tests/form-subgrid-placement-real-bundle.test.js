@@ -1,14 +1,14 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: where a form's sub-grid sections go (forms[].subgrids[].tab / column / after / before) — what the
 // build writes for a new grid, how a rebuild moves an older one into place, what it never touches, and what
 // `--verify` says about it. The vendored SDK serializes and re-reads every form here, against a stub HTTP client
 // that stores one systemform row. The pure rules and the spec gate are in form-subgrid-placement.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createHarness, seedForm, verifyForms, clone, NOTES_CLASS_ID, SUBGRID_CLASS_ID, VIEW_ID } = require('./helpers/form-store-harness.js');
 

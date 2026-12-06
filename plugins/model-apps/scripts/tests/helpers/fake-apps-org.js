@@ -25,11 +25,14 @@
 //                                                                          saved edit, whose published row is still there
 //   sitemaps    [{ sitemapid, sitemapnameunique, sitemapname, sitemapxml }]
 //   forms       [{ formid, objecttypecode, name, type, formxml }]          the system forms (default none), in both layers: a page delete reads them all to refuse a
-//                                                                          page a form still embeds (lib/page-reference-guard.js)
+//                                                                          page a form still embeds (engine/features/forms/page-reference-guard.js)
 //   tables      [{ logicalName, schemaName, displayName, isCustom, entitySetName }]   the table definitions (`EntityDefinitions`)
 //   pageType    the page table's ObjectTypeCode, its solution component type (`options.pageType`, default 10372)
 //   components  [{ solution, objectid, type }]                             what AddSolutionComponent was given
 //   publishes   [appmoduleid]                                              what PublishXml named
+//   appComponents [{ objectid, componenttype, _appmoduleidunique_value }]  the sitemap links (type 62) AddAppComponents filed under an app's layer
+//                                                                          (`appmoduleidunique`, one per app here: a publish keeps the layer), read the way
+//                                                                          the SDK proves which sitemap is an app's (helpers/app-sitemap-link-rows.js)
 //   appSettings [{ appsettingid, parentappmoduleid, settingdefinitionid, value, published }]   the app settings the SDK wrote. A new row is in the
 //                                                                          unpublished layer only: `RetrieveUnpublishedMultiple` reads it, a plain
 //                                                                          read of `appsettings` does not until a PublishXml names its app
@@ -38,6 +41,7 @@
 // answer that many rows at a time, with an absolute `@odata.nextLink`.
 const { randomUUID } = require('node:crypto');
 const { FakeGenPageServer, API: PAGE_API } = require('./fake-genpage-server.js');
+const { appSitemapLinkRows } = require('./app-sitemap-link-rows.js');
 
 const ENTITY_SETS = { solution: 'solutions', organization: 'organizations', webresource: 'webresourceset', sitemap: 'sitemaps', appmodule: 'appmodules', uxagentproject: 'uxagentprojects', savedquery: 'savedqueries' };
 const GUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -133,12 +137,16 @@ function batchResponse(parts) {
   return { statusCode: 200, headers: { 'content-type': `multipart/mixed; boundary=${batch}` }, body };
 }
 
+// The tokens a row holds, per table: the fake keeps no row versions, so each table's rows share them — what a read by id answers
+// (`W/"1001"`), and for a sitemap what its create answers (`W/"2001"`).
+const TOKENS = { appmodules: ['W/"1001"'], sitemaps: ['W/"1001"', 'W/"2001"'] };
+
 function createFakeAppsOrg(options = {}) {
   const origin = options.origin || 'https://contoso.crm.dynamics.com';
   const state = {
     solutions: options.solutions || [{ solutionid: randomUUID(), uniquename: 'ContosoCore', friendlyname: 'Contoso Core', ismanaged: false }],
     pages: (options.pages || []).map((page) => ({ componentstate: 0, ...page })),
-    apps: (options.apps || []).map((app) => ({ description: null, componentstate: 0, ...app })),
+    apps: (options.apps || []).map((app) => ({ description: null, componentstate: 0, appmoduleidunique: randomUUID(), ...app })),
     sitemaps: (options.sitemaps || []).map((sitemap) => ({ sitemapname: sitemap.sitemapnameunique, sitemapxml: '<SiteMap />', ...sitemap })),
     tables: options.tables || [],
     forms: options.forms || [],
@@ -146,6 +154,7 @@ function createFakeAppsOrg(options = {}) {
     settingDefinitions: (options.settingDefinitions || ['HeaderAndNavigationRefresh']).map((uniquename) => ({ settingdefinitionid: randomUUID(), uniquename, displayname: uniquename })),
     appSettings: [],
     components: [],
+    appComponents: options.appComponents || [],
     publishes: [],
     views: options.views || [],
     pageType: options.pageType === undefined ? 10372 : options.pageType,
@@ -232,13 +241,25 @@ function createFakeAppsOrg(options = {}) {
       const wanted = equalsGuids(filter, 'uxagentprojectid');
       return rows(state.pages.filter((page) => wanted.includes(lc(page.id))).map((page) => ({ uxagentprojectid: page.id, name: page.name, componentstate: page.componentstate })));
     }
-    // Every form of every table, published or saved — the scan a page delete makes before it deletes (no filter: lib/page-reference-guard.js).
+    // Every form of every table, published or saved — the scan a page delete makes before it deletes (no filter: engine/features/forms/page-reference-guard.js).
     if (/^\/systemforms(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=formid,objecttypecode,name,type,formxml$/.test(where)) return rows(state.forms);
+    const linked = appSitemapLinkRows(`${origin}/api/data/v9.0${where}`, { apps: state.apps, components: state.appComponents });
+    if (linked) return rows(linked);
     if (/^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?/.test(where)) {
       const unique = equalsText(filter, 'uniquename');
       const ids = equalsGuids(filter, 'appmoduleid');
       const matching = state.apps.filter((app) => (unique === null || lc(app.uniquename) === unique) && (!ids.length || ids.includes(lc(app.appmoduleid))));
       return page(where, matching);
+    }
+    // One sitemap by id, as Dataverse answers a single-row read: with the row's `@odata.etag`, which the SDK's app delete reads as the
+    // sitemap's row version and sends as the delete's `If-Match` (no row, or no etag, and it refuses to delete):
+    //   GET /sitemaps(<id>)?$select=sitemapid   ->   { "@odata.etag": "W/\"2001\"", "sitemapid": "<id>" }
+    // A row the fake created holds no token of its own, so it answers the table's read-by-id token (TOKENS).
+    const oneSitemap = new RegExp(`^/sitemaps\\((${GUID})\\)(\\?|$)`, 'i').exec(where);
+    if (oneSitemap) {
+      const row = state.sitemaps.find((sitemap) => lc(sitemap.sitemapid) === lc(oneSitemap[1]));
+      const etag = row && (row['@odata.etag'] || TOKENS.sitemaps[0]);
+      return row ? json(200, { '@odata.etag': etag, sitemapid: row.sitemapid }, { etag }) : null;
     }
     if (/^\/sitemaps(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?/.test(where)) {
       const unique = equalsText(filter, 'sitemapnameunique');
@@ -293,7 +314,7 @@ function createFakeAppsOrg(options = {}) {
       if (state.apps.some((app) => lc(app.uniquename) === lc(body.uniquename))) {
         return json(400, { error: { code: '0x80040237', message: `A record with the same unique name '${body.uniquename}' already exists.` } });
       }
-      state.apps.push({ appmoduleid: body.appmoduleid, name: body.name, uniquename: body.uniquename, description: body.description || null, componentstate: 1 });
+      state.apps.push({ appmoduleid: body.appmoduleid, appmoduleidunique: randomUUID(), name: body.name, uniquename: body.uniquename, description: body.description || null, componentstate: 1 });
       return noContent({ 'odata-entityid': `${origin}/api/data/v9.0/appmodules(${body.appmoduleid})` });
     }
     if (/^\/sitemaps(\?|$)/.test(where)) {
@@ -303,7 +324,14 @@ function createFakeAppsOrg(options = {}) {
       state.sitemaps.push({ sitemapid: body.sitemapid, sitemapnameunique: body.sitemapnameunique, sitemapname: body.sitemapname, sitemapxml: body.sitemapxml });
       return json(201, { sitemapid: body.sitemapid, '@odata.etag': 'W/"2001"' }, { etag: 'W/"2001"' });
     }
-    if (/^\/AddAppComponents$/.test(where)) return noContent();
+    // The sitemap a create links: { "AppId": "<id>", "Components": [ { "sitemapid": "<id>", "@odata.type": "Microsoft.Dynamics.CRM.sitemap" }, … ] }
+    if (/^\/AddAppComponents$/.test(where)) {
+      const app = state.apps.find((row) => lc(row.appmoduleid) === lc(body.AppId));
+      for (const component of (app && body.Components) || []) {
+        if (component && component.sitemapid) state.appComponents.push({ objectid: lc(component.sitemapid), componenttype: 62, _appmoduleidunique_value: app.appmoduleidunique });
+      }
+      return noContent();
+    }
     if (/^\/appmodules\(.+\)\/appmoduleroles_association\/\$ref$/.test(where)) return noContent();
     if (/^\/appsettings(\?|$)/.test(where)) {
       // The row binds the app and the definition, and carries the value:
@@ -338,10 +366,23 @@ function createFakeAppsOrg(options = {}) {
     return null;
   }
 
-  function remove(where) {
+  // A DELETE's If-Match is checked as a conditional write's is: a row's tokens here are fixed per table (TOKENS), so a token other
+  // than those, `*`, or none is stale — refused 412, and nothing is deleted. A row that is not there deletes as before.
+  // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+  function staleDelete(where, headers) {
+    const m = new RegExp(`^/(appmodules|sitemaps)\\((${GUID})\\)`).exec(where);
+    if (!m) return false;
+    const ifMatch = (Object.entries(headers || {}).find(([name]) => name.toLowerCase() === 'if-match') || [])[1];
+    const list = m[1] === 'appmodules' ? state.apps : state.sitemaps;
+    const key = m[1] === 'appmodules' ? 'appmoduleid' : 'sitemapid';
+    return Boolean(ifMatch && ifMatch !== '*' && !TOKENS[m[1]].includes(ifMatch) && list.some((row) => lc(row[key]) === lc(m[2])));
+  }
+
+  function remove(where, headers) {
     // The SDK removes what a failed create wrote: the appmodule by id (and a sitemap it had written, by id).
     const m = new RegExp(`^/(appmodules|sitemaps)\\((${GUID})\\)`).exec(where);
     if (!m) return null;
+    if (staleDelete(where, headers)) return json(412, { error: { code: '0x80060882', message: "The version of the existing record doesn't match the RowVersion property provided." } });
     const list = m[1] === 'appmodules' ? state.apps : state.sitemaps;
     const key = m[1] === 'appmodules' ? 'appmoduleid' : 'sitemapid';
     const at = list.findIndex((row) => lc(row[key]) === lc(m[2]));
@@ -358,6 +399,9 @@ function createFakeAppsOrg(options = {}) {
       unexpected.push(`POST $batch (${refused ? `${refused.method} ${refused.path}` : 'no operations'})`);
       return json(400, { error: { code: '0x80060888', message: 'the fake org applies only change sets of deletes by id' } });
     }
+    // A stale part refuses the whole change set: only that part is answered, and nothing is deleted.
+    const stale = operations.find((op) => staleDelete(op.path, op.headers));
+    if (stale) return batchResponse([{ contentId: stale.contentId, status: 412 }]);
     for (const op of operations) remove(op.path);
     return batchResponse(operations.map((op) => ({ contentId: op.contentId, status: 204 })));
   }
@@ -374,7 +418,7 @@ function createFakeAppsOrg(options = {}) {
     const early = options.answer && options.answer(recorded);
     if (early) return early;
     if (PAGE_PATH.test(where)) return pageRequest({ method, headers, body: isJson ? body : undefined }, where);
-    const answered = method === 'GET' ? get(where) : method === 'POST' ? (recorded.operations ? batch(recorded) : post(where, recorded.body || {})) : method === 'DELETE' ? remove(where) : null;
+    const answered = method === 'GET' ? get(where) : method === 'POST' ? (recorded.operations ? batch(recorded) : post(where, recorded.body || {})) : method === 'DELETE' ? remove(where, headers) : null;
     if (answered) return answered;
     unexpected.push(`${method} ${where}`);
     return json(404, { error: { code: '0x80060888', message: `the fake org does not answer ${method} ${where}` } });

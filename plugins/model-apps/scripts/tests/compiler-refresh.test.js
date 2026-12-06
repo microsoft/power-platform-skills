@@ -1,15 +1,15 @@
-'use strict';
-// The explicit compiler refresh (lib/compiler-refresh.js): one reviewed comment line appended to a page's source, written by the ordinary update, so the SDK
+'use strict'; // @test area=genpage layer=unit kind=behaviour
+// The explicit compiler refresh (host/compiler-refresh.js): one reviewed comment line appended to a page's source, written by the ordinary update, so the SDK
 // compiles the page again with its current iteration profile. Through the REAL vendored SDK bundle over the stateful fake of the page tables
 // (helpers/fake-genpage-server.js). The legacy page is seeded the way such a page was made: its compiled row is the vendored compiler's output under the
 // 'legacy' profile (no `downlevelIteration`, see iteration-emit.test.js), for a source that iterates a Map and a Set.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { prepareCompilerRefresh, readCompilerRefreshReceipt, COMPILER_REFRESH_MARKER } = require('../lib/compiler-refresh.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { sha256 } = require('../lib/hash.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { prepareCompilerRefresh, readCompilerRefreshReceipt, COMPILER_REFRESH_MARKER } = require('../host/compiler-refresh.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const PAGE = 'c0000000-0000-4000-8000-0000000000c1';
@@ -132,4 +132,30 @@ test('the marker counts only as a line of its own, a CRLF source keeps CRLF, and
   const out = await prepareCompilerRefresh({ pageId: PAGE, localSource: crlf }, { genpage, typescript: () => provider });
   assert.strictEqual(out.proposedSource, `${crlf}\r\n${COMPILER_REFRESH_MARKER}\r\n`);
   assert.strictEqual(parsed, 2, 'before and after');
+});
+
+// The engine half (engine/features/pages/compiler-refresh.js) refuses a host that hands in no page backend or no compiler, by name and
+// with the page not read; and, handed both, proposes in a V8 realm with nothing of Node what the library proposes on Node.
+test('compiler refresh: the engine half refuses a missing port at entry, and answers alike in a bare V8 realm', async () => {
+  const engine = require('../../engine/features/pages/compiler-refresh.js');
+  const reads = [];
+  const genpage = { read: async (id) => { reads.push(id); return { source: SOURCE }; } };
+  for (const [deps, missing] of [[undefined, ['genpage.read', 'typescript']], [null, ['genpage.read', 'typescript']], [{ genpage }, ['typescript']], [{ typescript: ts }, ['genpage.read']]]) {
+    await assert.rejects(engine.prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, deps), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+      && JSON.stringify(e.ports) === JSON.stringify(missing) && e.message.startsWith('compiler-refresh prepareCompilerRefresh:'));
+  }
+  assert.deepStrictEqual(reads, []);
+  // The library binding hands `deps` on whole: given none at all (`null`), it refuses by the engine's names, not with a TypeError of its own.
+  await assert.rejects(prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, null), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+    && JSON.stringify(e.ports) === '["genpage.read"]');
+  const onNode = await prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, { genpage });
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const MODULE = 'engine/features/pages/compiler-refresh.js';
+  const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
+  const bare = realm.require(MODULE);
+  const inRealm = await bare.prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, { genpage, typescript: ts });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(inRealm)), JSON.parse(JSON.stringify(onNode)));
+  assert.equal(onNode.action, 'refresh');
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
 });

@@ -1,10 +1,10 @@
-'use strict';
-// The normalized page turn request (lib/page-turn-intent.js): what a caller-held turn id is bound to, and the closed record that keeps it.
+'use strict'; // @test area=genpage layer=unit kind=behaviour
+// The normalized page turn request (host/page-turn-intent.js): what a caller-held turn id is bound to, and the closed record that keeps it.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
   normalizeTurnId, normalizeTurnRequest, makeTurnRecord, validateTurnRecord, hashEffectiveInputs, strictJsonCopy, turnDifference,
-} = require('../lib/page-turn-intent.js');
+} = require('../host/page-turn-intent.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const TURN = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';

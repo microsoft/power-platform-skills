@@ -1,31 +1,32 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared form layouts (forms[].reconcile: "declared") wired into the build: the spec gate, the forms phase's dispatch to the
-// managed form helper (lib/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
+// managed form helper (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
-// Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
+// Everything runs through the real engine (host/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
 // with the CLI's transport shape (helpers/gated-fake-client.js: the publication barrier with the send observer inside it).
-// The build path is behind lib/declared-features.js; each test that needs it switches it on and back.
+// The build path is behind engine/contract/declared-features.js; each test that needs it switches it on and back.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { buildModelApp, authorizationKeys, haltDisplay, reportMainFailure } = require('../build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { buildModelApp, authorizationKeys, haltDisplay, reportMainFailure } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { withSecondLanguageCaptions, withoutLanguage } = require('./helpers/platform-labels.js');
@@ -63,9 +64,9 @@ const rootOrigin = (g) => (g.records.find((r) => r.kind === 'form' && r.key === 
 const storeOf = (org, dir) => openManagedBindings({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION });
 
 // One invocation: a fresh barrier, observer and SDK over `dir` (a stopped invocation's SDK and observer are retired).
-async function build(org, dir, spec, { barrier = createPublicationBarrier(), ...opts } = {}) {
+async function build(org, dir, spec, { barrier = createPublicationBarrier(), languageCode, ...opts } = {}) {
   const sendObserver = createAttemptSendObserver();
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, sendObserver) });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, sendObserver), ...(languageCode ? { languageCode } : {}) });
   await sdk.initWorkspace();
   const mark = org.calls.length;
   let out;
@@ -577,7 +578,7 @@ test('publication risk: an acceptance whose store replacement lost its answer ha
   await withForms(true, async () => {
     const { org, dir, token } = await lostDispatch();
     let fault = true;
-    const atomic = require('../lib/apply-snapshot-store.js');
+    const atomic = require('../host/apply-snapshot-store.js');
     const store = openManagedBindings({
       workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION,
       deps: { writeFileAtomic(file, text) {
@@ -818,33 +819,19 @@ test('verify still holds a plain Main form beside a declared one to the default 
   });
 });
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the fake org (it answers the app's
-// unique name itself), and runDownload answers the spec a download of this app would hydrate (forms[] empty, as every download) and the
-// publisher it read (`publisher`: this app's own, verified, unless a test says otherwise).
+// The command line's download (download-model-app.js main) over the fake org (helpers/managed-download.js): the app's read answers the
+// spec a download of this app would hydrate (forms[] empty, as every download) and the publisher it read (`publisher`: this app's
+// own, verified, unless a test says otherwise). `validateAppSpec` in `extra` stands in for the downloaded spec's validation.
 async function download(org, out, argv, extra = {}, publisher = { prefix: 'contoso', resolved: true }) {
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(newDir()), instanceUrl: org.origin, httpClient: org.httpClient });
-  await sdk.initWorkspace();
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
   const downloaded = makeSpec({ declared: false });
   downloaded.forms = [];
-  const emitted = [];
-  const said = [];
-  let exited = null;
   const mark = org.calls.length;
-  await downloadMain({
-    argv: ['--env', org.origin, '--app', '00000000-0000-0000-0000-00000000a221', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: (code) => { exited = code; },
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: ['contoso_item'], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], publisher }),
-    ...extra,
+  const { emitted, said, exited } = await managedDownload({
+    httpClient: org.httpClient, origin: org.origin, app: APP, appId: '00000000-0000-0000-0000-00000000a221', out, argv, ...extra,
+    read: () => ({ spec: downloaded, entities: ['contoso_item'], publisher }),
   });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), exited, calls: org.calls.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, exited, calls: org.calls.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (org, dir) => path.join(dir, storeFileName(environmentFingerprint(org.origin), APP, SOLUTION));
 
@@ -954,7 +941,7 @@ test('the explicit managed download refuses a handler library it cannot prove is
     const refusing = await download(org, newDir(), flags, {
       validateAppSpec: (s, o) => ((s.forms || []).length ? { ok: false, errors: ['forms: not in this download'], warnings: [] } : validateAppSpec(s, o)),
     });
-    assert.equal(refusing.emitted[0].ok, true);
+    assert.equal(refusing.emitted[0].ok, true, JSON.stringify(refusing.emitted) + refusing.said);
     assert.match(refusing.emitted[0].payload.managedForms.stale[0].reason, /does not validate in the downloaded spec/);
     assert.equal('managedFragments' in refusing.emitted[0].payload, false);
     assert.equal(refusing.written.webResources, undefined, 'a library is committed only with its form');
@@ -1033,7 +1020,7 @@ test('the explicit managed download restores a proved declared form from the nam
     const refusing = await download(org, newDir(), flags, {
       validateAppSpec: (s, o) => ((s.forms || []).length ? { ok: false, errors: ['forms: not in this download'], warnings: [] } : validateAppSpec(s, o)),
     });
-    assert.equal(refusing.emitted[0].ok, true);
+    assert.equal(refusing.emitted[0].ok, true, JSON.stringify(refusing.emitted) + refusing.said);
     assert.match(refusing.emitted[0].payload.managedForms.stale[0].reason, /does not validate in the downloaded spec \(forms: not in this download\)/);
     assert.deepEqual(refusing.written.forms, []);
   });
@@ -1768,7 +1755,7 @@ test('a settled removed declared form does not hold an unchanged plain form of i
 // declared form named "contoso_item form" whose create lost its answer (a pending attempt under `contoso_item/main/contoso_item form`)
 // is held for a plain form that omits its name too, before any request: the guard keys the compiled name, not the raw spec. The
 // control writes the name out.
-const { formLayoutKey } = require('../lib/form-layout-reconcile.js');
+const { formLayoutKey } = require('../host/form-layout-reconcile.js');
 for (const mode of ['no name', 'the same name']) {
   test(`a declared create whose answer was lost keeps its compiled name held: a plain form with ${mode} is refused before any write`, async () => {
     await withForms(true, async () => {
@@ -1913,7 +1900,7 @@ test('the shared-cell note is printed after the halt\'s message and never persis
     const control = await sharedCellStop({ shared: false });
     const note = noteOf(run.err);
     assert.ok(note, 'the real final halt carries a sharing observation');
-    const { openJournal } = require('../lib/build-journal.js');
+    const { openJournal } = require('../host/build-journal.js');
     const halted = {};
     for (const [name, r] of [['run', run], ['control', control]]) {
       const dir = newDir();
@@ -1959,7 +1946,7 @@ test('both retirement passes run before any write, the halt names every key, and
       return { status: 204, headers: {}, body: null };
     });
     // A dashboard tile is created, so the build reads the organization's languages (one here).
-    assert.equal((await build(org, dir, seeded, { phases: ['forms', 'dashboards'], provisionedLanguages: async () => [1033] })).err, undefined);
+    assert.equal((await build(org, dir, seeded, { phases: ['forms', 'dashboards'], provisionedLanguages: async () => [1033], languageCode: 1033 })).err, undefined);
     restoreDashboardPublish();
     const store = storeOf(org, dir);
     const order = [];

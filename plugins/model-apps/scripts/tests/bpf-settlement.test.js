@@ -1,5 +1,5 @@
-'use strict';
-// Declared business process flows on the managed settlement (lib/bpf-settlement.js settleDeclaredBpf), through the
+'use strict'; // @test area=features layer=entry kind=behaviour
+// Declared business process flows on the managed settlement (host/bpf-settlement.js settleDeclaredBpf), through the
 // REAL vendored SDK and the plugin's REAL HTTP client with the workflow-effect gate, over an in-memory workflow table
 // (helpers/workflow-wire.js). Every request is counted: a flow the plugin manages is one workflow row whose stage and
 // step ids the create catalog reserves before anything is sent, a write is sent once inside its persisted effect, a
@@ -11,18 +11,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../lib/managed-bindings.js');
-const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createIntentCatalog } = require('../lib/creates-catalog.js');
-const { BuildHalt } = require('../lib/entity-provision.js');
-const { RETRY } = require('../lib/retry-policy.js');
-const { settleDeclaredBpf, validateDeclaredBpf } = require('../lib/bpf-settlement.js');
-const { canonicalJson } = require('../lib/reconcile-common.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
+const { BuildHalt } = require('../host/entity-provision.js');
+const { RETRY } = require('../host/retry-policy.js');
+const { settleDeclaredBpf, validateDeclaredBpf } = require('../host/bpf-settlement.js');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestFlow } = require('./helpers/workflow-largest.js');
 
 const APP = 'contoso_app';
@@ -40,7 +41,7 @@ const approve = () => new Set([`bpf:${KEY}`]);
 const getToken = () => 'x'.repeat(40);
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-// The build's managedStop, as lib/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
+// The build's managedStop, as host/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
 const managedStop = (phase, label, code, { cause } = {}) => new BuildHalt(`${label}: ${code}`, { phase, code, recoverable: false, retry: RETRY.NEVER, cause });
 
 // One build process: a fresh store handle, barrier, gated client and SDK over the shared wire and workspace.
@@ -62,20 +63,23 @@ const catalogOf = (flow = FLOW) => createIntentCatalog([{ catalogKind: 'bpf', ke
 
 // Run one settlement in a fresh process; answers { result | error, from, p, membership } with the wire position it
 // started at and the wire position at each solution-membership call.
-// `failLocally`: the first `executePrepared` throws on this side, after the effect is recorded and before any request
+// `failLocally`: the first `pushPrepared` throws on this side, after the effect is recorded and before any request
 // leaves (a local failure of the SDK's own send step), so the write stays definitely unsent.
 function failFirstSend(sdk) {
-  const real = sdk.executePrepared.bind(sdk);
   let failed = false;
-  sdk.executePrepared = async (...args) => {
-    if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
-    return real(...args);
-  };
+  carryToViews(sdk, (target) => {
+    const real = target.pushPrepared.bind(target);
+    target.pushPrepared = async (...args) => {
+      if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
+      return real(...args);
+    };
+  });
 }
 
-async function settle(wire, dir, flow, { observed = false, failLocally = false, ...extra } = {}) {
+async function settle(wire, dir, flow, { observed = false, failLocally = false, around = null, ...extra } = {}) {
   const p = await processOver(wire, dir, { observed });
   if (failLocally) failFirstSend(p.sdk);
+  if (around) around(p.sdk);
   const from = wire.log.length;
   const membership = [];
   const ensureMembership = async () => { membership.push(wire.log.length); };
@@ -124,16 +128,22 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows?$select',
+    // The backing-table probe: no other flow holds new_<name>.
+    'GET workflows?$select',
     'GET organizations?$select',
     'POST workflows',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    // The newer SDK's fetch of a flow also reads its backing table's privileges, from which it answers the roles granted it.
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writeLines(wire, out.from), ['POST workflows', 'PATCH workflows(<id>)']);
   const [create, activate] = writesSince(wire, out.from);
@@ -161,6 +171,7 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writesSince(wire, next.from), []);
   assert.equal(next.result.uniqueName, out.result.uniqueName);
@@ -205,7 +216,7 @@ const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
 const answer400 = (code, message) => ({ statusCode: 400, body: { error: { code, message } } });
 
 test('an identity read that meets the metadata-cache lag of a table the build just created stops as the retry may ride out, sends nothing, and the next settlement creates once', async () => {
-  const { retryPolicyFor, isFreshTableReadLag } = require('../lib/retry-policy.js');
+  const { retryPolicyFor, isFreshTableReadLag } = require('../host/retry-policy.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-settle-');
   wire.script(nameRead, answer400('0x80041102', notInCache('account')));
@@ -221,7 +232,7 @@ test('an identity read that meets the metadata-cache lag of a table the build ju
 });
 
 test('an identity read that fails for a table the build did not create, for another table, or with any other answer stays final', async () => {
-  const { retryPolicyFor, isFreshTableReadLag } = require('../lib/retry-policy.js');
+  const { retryPolicyFor, isFreshTableReadLag } = require('../host/retry-policy.js');
   for (const [label, answer, freshTable] of [
     ['no freshTable', answer400('0x80041102', notInCache('account')), undefined],
     ['the answer names another table', answer400('0x80041102', notInCache('contoso_other')), 'account'],
@@ -299,19 +310,26 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'GET organizations?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
-    'GET workflows(<id>)?$select',
-    'PATCH workflows(<id>)',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
+    // The build's own second read of the version: the SDK's prepared version is opaque, so the body is bracketed by two reads.
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
+    'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
+    'PATCH workflows(<id>)',
+    'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)', 'PATCH workflows(<id>)', 'PATCH workflows(<id>)']);
   assert.deepEqual(writes[0].body, { statecode: 0, statuscode: 1 });
@@ -338,6 +356,44 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
   assert.ifError(next.error);
   assert.equal(next.result.noop, true);
   assert.deepEqual(writesSince(wire, next.from), []);
+});
+
+// The SDK's PushPreparation.version is opaque for every kind but a command bar: a held, possibly composite precondition that
+// two pushes sending the same If-Match can report differently. This SDK reports such a value while sending what it always sends.
+function opaqueVersions(sdk) {
+  const real = new WeakMap();
+  const prepare = sdk.preparePush.bind(sdk);
+  sdk.preparePush = async (...args) => {
+    const prep = await prepare(...args);
+    const shown = Object.freeze({ ...prep, version: prep.version ? `${prep.version};held=composite` : prep.version });
+    real.set(shown, prep);
+    return shown;
+  };
+  carryToViews(sdk, (target) => {
+    const push = target.pushPrepared.bind(target);
+    target.pushPrepared = async (prep, ...rest) => push(real.get(prep) || prep, ...rest);
+  });
+}
+
+test('an edit never compares the SDK\'s opaque prepared version: it is conditioned on the version the build read, which it reads again', async () => {
+  const { wire, dir } = await created();
+  const out = await settle(wire, dir, GROWN, { opts: SWITCH, around: opaqueVersions });
+  assert.ifError(out.error);
+  assert.deepEqual(writesSince(wire, out.from).map(ifMatchOf), ['W/"2"', 'W/"3"', 'W/"4"'], 'the body carries the version just read');
+
+  // The row moves while the SDK reads the body the edit is staged on (after its own read of the row): the build's second read of
+  // the version sees it, so the edit stops before its body is sent — only the Draft that opened it went.
+  const moved = await created();
+  let drafted = false;
+  let bumped = false;
+  moved.wire.script((e) => {
+    if (e.method === 'PATCH' && e.body && e.body.statecode === 0) drafted = true;
+    if (drafted && !bumped && e.method === 'GET' && /new_ticketflow/.test(e.path)) { bumped = true; moved.wire.row(moved.id).version += 1; }
+    return false;
+  }, null);
+  const stopped = await settle(moved.wire, moved.dir, GROWN, { opts: SWITCH });
+  assert.equal(stopped.error && stopped.error.code, 'bpf-drift');
+  assert.deepEqual(writesSince(moved.wire, stopped.from).map((e) => e.body), [{ statecode: 0, statuscode: 1 }]);
 });
 
 test('a body write the service acknowledged but did not apply is never bound and never sent again; its ids stay the catalog ids', async () => {
@@ -410,6 +466,23 @@ test('a flow of the same name the spec does not manage is never adopted without 
   assert.ifError(adopted.error);
   assert.deepEqual(writesSince(wire, from), [], 'adoption writes nothing');
   assert.deepEqual(committedOf(adopted.p).records.map((r) => r.origin), committedOf(adopted.p).records.map(() => 'adopted'));
+});
+test('a flow whose backing table another process flow holds is refused before its create, naming that flow and what to do', async () => {
+  // The platform names a flow's backing table from its name alone (engine/contract/app-spec.js bpfUniqueName), so another app's
+  // "Ticket flow" on contact holds new_ticketflow, and this flow's create would be answered HTTP 400 "BPF entity with this name
+  // already exists" — an answer that does not prove the create never started, so it would stop the flow for good.
+  const holder = '0b0b0b0b-0000-4000-8000-000000000001';
+  // A task flow (businessprocesstype 1) holds a backing table too, but it cannot be adopted as a process flow even on this table.
+  for (const [entity, adopt, kind] of [['contact', false, 0], ['account', true, 0], ['account', false, 1]]) {
+    const wire = createWorkflowWire();
+    wire.rows.set(holder, { kind: 'bpf', workflowid: holder, name: entity === 'account' ? 'Ticket-Flow' : 'Ticket flow', category: 4, type: 1, businessprocesstype: kind, primaryentity: entity, uniquename: 'new_ticketflow', statecode: 1, statuscode: 2, version: 1 });
+    const out = await settle(wire, makeTempDir('bpf-settle-'), FLOW, { approvals: approve() });
+    assert.equal(out.error && out.error.cause && out.error.cause.code, 'create-identity-conflict', String(out.error && out.error.message));
+    assert.match(out.error.cause.message, new RegExp(`^declared business process flow "Ticket flow" on account: its backing table new_ticketflow is held by the ${kind ? 'task' : 'process'} flow "Ticket[ -][Ff]low" on ${entity} \\(${holder}\\).*nothing is created. Give this flow a name that differs in more than case, spaces or punctuation`));
+    assert.equal(/adopt:bpf:/.test(out.error.cause.message), adopt, out.error.cause.message);
+    if (adopt) assert.match(out.error.cause.message, /approve adopt:bpf:account\/Ticket-Flow to manage that flow/);
+    assert.deepEqual(writesSince(wire, out.from), [], 'nothing is sent');
+  }
 });
 test('an unmanaged shape is refused before any request, and a managed flow changed outside the spec is drift, not overwritten', async () => {
   const { wire, dir, id } = await created();
@@ -516,6 +589,62 @@ test('an answered refusal or a lost answer to an activation is not proof that it
   assert.deepEqual(wire.deleted, []);
 });
 
+// The way out a lost final-state answer's stop names (workflow-drive.js driveState): the maker sets the exact row to the
+// declared state by hand and reruns. The rerun proves it by reading, binds it, and sends no state change; the row's solution
+// membership is still asserted (sdk-build-declared-bpf.test.js shows that add on the wire).
+test('a lost final-state answer: once the maker sets the row to the declared state by hand, the rerun binds it by reading, with no workflow write', async () => {
+  const lost = { error: 'socket hang up', code: 'ECONNRESET', unapplied: true };
+  const toActive = async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('bpf-settle-');
+    wire.script((e) => e.method === 'PATCH', lost);
+    return { wire, dir, decl: FLOW, extra: {}, first: await settle(wire, dir, FLOW) };
+  };
+  const toDraft = async () => {
+    const { wire, dir } = await created();
+    const decl = { ...FLOW, status: 'Draft' };
+    wire.script((e) => e.method === 'PATCH', lost);
+    return { wire, dir, decl, extra: { opts: SWITCH }, first: await settle(wire, dir, decl, { opts: SWITCH }) };
+  };
+  for (const [state, start, by] of [['Active', toActive, { statecode: 1, statuscode: 2 }], ['Draft', toDraft, { statecode: 0, statuscode: 1 }]]) {
+    const { wire, dir, decl, extra, first } = await start();
+    assert.equal(first.error && first.error.code, CODES.pending, state);
+    const stuck = await settle(wire, dir, decl, extra);
+    assert.equal(stuck.error && stuck.error.code, CODES.pending, state);
+    assert.match(stuck.error.cause.message, state === 'Active' ? /Activate the process flow yourself if it is as declared, then rerun/ : /Set the process flow to Draft in Maker yourself if it is as declared, then rerun/);
+    assert.deepEqual(writesSince(wire, stuck.from), [], `${state}: never sent again`);
+    const row = [...wire.rows.values()][0];
+    Object.assign(row, by, { version: row.version + 1 });
+    const out = await settle(wire, dir, decl, extra);
+    assert.ifError(out.error);
+    assert.deepEqual(writesSince(wire, out.from), [], `${state}: no workflow write`);
+    assert.ok(wire.lines(out.from).includes('GET workflows(<id>)?$select'), `${state}: proved by reading the row`);
+    assert.equal(out.p.store.readGroup('bpf', KEY).pending, null);
+    assert.equal(committedOf(out.p).root.id, row.workflowid, `${state}: the exact row is bound`);
+    assert.equal(out.membership.length, 1, `${state}: its membership is asserted once`);
+    assert.deepEqual([row.statecode, row.statuscode], [by.statecode, by.statuscode]);
+  }
+});
+
+// The Draft that opens an opt-in edit of an Active flow is not a state the spec declares, so its stop offers no "set it
+// yourself" way out: a Draft set by hand leaves the old body, and the rerun still stops on the edit's proof, sending nothing.
+test('a lost answer to the Draft that opens an edit: a Draft set by hand does not finish the edit, and the rerun stops on its proof with no write', async () => {
+  const { wire, dir, id } = await created();
+  const before = wire.row(id).xaml;
+  wire.script((e) => e.method === 'PATCH' && e.body && e.body.statecode === 0, { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+  const first = await settle(wire, dir, GROWN, { opts: SWITCH });
+  assert.equal(first.error && first.error.code, CODES.pending);
+  assert.match(first.error.cause.message, /setting the process flow Draft, the first step of its edit, is not proved yet and is not sent again\. Setting it Draft yourself does not complete the edit/);
+  assert.doesNotMatch(first.error.cause.message, /in Maker yourself if it is as declared/);
+  Object.assign(wire.row(id), { statecode: 0, statuscode: 1, version: wire.row(id).version + 1 });
+  const again = await settle(wire, dir, GROWN, { opts: SWITCH });
+  assert.equal(again.error && again.error.code, CODES.pending);
+  assert.match(again.error.cause.message, /an earlier edit of this flow is not proved by the row as it is now; it is not sent again/);
+  assert.deepEqual(writesSince(wire, again.from), [], 'no write');
+  assert.equal(committedOf(again.p).root.id, id, 'the earlier binding is kept');
+  assert.equal(wire.row(id).xaml, before, 'the old body stays');
+});
+
 const flowCopy = (dir, id) => [path.join(dir, 'sdk', 'business-process-flows', `${id}.json`), path.join(dir, 'sdk', '.metadata', 'business-process-flows', `${id}.meta.json`)];
 const causeCategory = (err) => { for (let e = err; e; e = e.cause) if (e.category) return e.category; return null; };
 
@@ -525,16 +654,26 @@ test('a local copy with an edit no run sent stops every path before any request 
   await p.sdk.updateElement('bpf', id, '/stages/0/name', 'Edited by hand');
   const [file] = flowCopy(dir, id);
   const bytes = fs.readFileSync(file);
+  let advice = '';
   for (const [flow, extra] of [[FLOW, {}], [GROWN, { opts: SWITCH }], [{ ...FLOW, status: 'Draft' }, { opts: SWITCH }], [FLOW, {}], [FLOW, { freshTable: 'account' }]]) {
     const out = await settle(wire, dir, flow, extra);
     assert.equal(out.error && out.error.code, 'create-completion-required');
+    advice = String(out.error.cause && out.error.cause.message);
     assert.equal(causeCategory(out.error), 'workspace-copy-unsent-edits');
     // A table the build just created changes nothing here (#796): the stop is the local copy's, never the lag's.
-    assert.equal(require('../lib/retry-policy.js').isFreshTableReadLag(out.error), false);
+    assert.equal(require('../host/retry-policy.js').isFreshTableReadLag(out.error), false);
     assert.deepEqual(wire.log.slice(out.from), [], 'no request at all');
     assert.deepEqual(fs.readFileSync(file), bytes, 'the local copy is kept');
   }
-  for (const f of flowCopy(dir, id)) fs.rmSync(f, { force: true });
+  // The maker follows the stop's advice word for word: every file it names, and only those, is deleted from the sdk folder. The newer
+  // SDK keeps a third file per copy (<id>.baseline.json), so advice naming two of them left a copy the next run still stopped on.
+  const named = /the files named (.+?) under the workspace's sdk folder/.exec(advice);
+  assert.ok(named, advice);
+  const names = named[1].split(/, | and /).map((n) => n.replace('<id>', id));
+  assert.ok(names.includes(`${id}.baseline.json`), named[1]);
+  const sdkDir = path.join(dir, 'sdk');
+  for (const f of fs.readdirSync(sdkDir, { recursive: true })) if (names.includes(path.basename(f))) fs.rmSync(path.join(sdkDir, f), { force: true });
+  for (const f of flowCopy(dir, id)) assert.equal(fs.existsSync(f), false, f);
   const next = await settle(wire, dir, FLOW);
   assert.ifError(next.error);
   assert.equal(next.result.noop, true);
@@ -572,10 +711,13 @@ test('a state-only change is one conditional state write with no body, and is re
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)']);
   const [write] = writesSince(wire, out.from);
@@ -649,7 +791,7 @@ test('a linear flow whose control steps are renamed, unnamed or indented is stil
 });
 
 test('every new workflow effect carries the edit switch to the shared gate as a boolean', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.workflowConditionalEdits]); return real(args, fn); };
@@ -690,7 +832,7 @@ test('a create that failed on this side before any request is sent again under i
 // The shared edit gate exempts the attempt's own activation only on a fresh read that found its row Draft
 // (editSwitchRequired `observedState`): every new effect says what the read before it observed.
 test('the default activation of its own create carries the Draft its fresh read observed; no other effect claims a read', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.effect.desiredState || null, args.observedState]); return real(args, fn); };
@@ -702,7 +844,7 @@ test('the default activation of its own create carries the Draft its fresh read 
 // A refusal of the shared gate is thrown before its effect is recorded: no effect exists to look up, so the driver
 // must not answer it as a write failure (that path reads the effect it expects to have been recorded).
 test('a refusal of the shared edit gate is the coded refusal of the run: nothing recorded or sent after it, and the attempt finishes later', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const reached = [];
   // The read the activation was planned on is withheld from the shared gate only, so the gate itself refuses.
@@ -757,7 +899,7 @@ test('the authored flow is recorded with the attempt and committed apart from th
 // The first process can be stopped inside that activation: its effect is recorded and the write's callback throws before
 // any request leaves, so a later process finds the create confirmed and the activation definitely unsent.
 async function heldAtActivation(wire, dir, decl = FLOW) {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   contract.withWorkflowEffect = (args, fn) => real(args, args.effect.effect === 'state'
     ? async () => { throw Object.assign(new Error('stopped before the activation left'), { code: 'LOCAL_STOP' }); } : fn);
@@ -835,7 +977,7 @@ for (const recovery of [false, true]) {
 test('an activation recorded without a row version is never sent; once the maker activates the proved row it settles with no write', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-settle-');
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Stop before the activation is recorded, then record it as an unconditional activation was recorded before.
   contract.withWorkflowEffect = (args, fn) => (args.effect.effect === 'state'
@@ -1013,7 +1155,7 @@ for (const mode of ['found-at-activation', 'already-active', 'sent']) {
 test('an activation another process found made while this one was about to record it is met: nothing is sent, and the attempt commits', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-met-race-');
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Between this run's read and its record of the activation, the maker activates the row and another process of the
   // same attempt records that fact.
@@ -1081,7 +1223,7 @@ function denseFlow(name, stages, steps) {
 const catalogFor = (flow) => createIntentCatalog([{ catalogKind: 'bpf', key: `account/${flow.name}`, scope: { kind: 'table', solution: SOL, table: 'account' }, declaration: flow }]);
 
 test('the completion bound is never cut down: a dense flow near the limit is reserved whole, and one beyond it is refused by its plan before anything is recorded or sent', async () => {
-  const { COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
+  const { COMPLETION_MAX_BYTES } = require('../host/managed-bindings.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-dense-');
   // Near the limit: what the commit adds to the store from the first write on stays within the attempt's reservation.

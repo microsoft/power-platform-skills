@@ -1,8 +1,8 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The two reviewed built-in Dataverse operations (WhoAmI, RetrieveVersion) as page bindings through the REAL vendored SDK, over the stateful fake of the tables behind a page
 // (helpers/fake-genpage-server.js).
 //
-// What only the real bundle can say: the four-key entries lib/dataverse-operations.js projects (toActionBinding), written beside an unrelated Custom API binding, are persisted in the page's
+// What only the real bundle can say: the four-key entries engine/contract/dataverse-operations.js projects (toActionBinding), written beside an unrelated Custom API binding, are persisted in the page's
 // config.json exactly — no property added, none dropped, the order kept — they are read back the same, a download states the whole list in the spec (no descriptor key reached the wire, so the
 // list is not left out) and names them apart from the Custom APIs, and a rebuild that sends back what the download stated writes nothing. This proves persistence, not the player: no call of
 // either operation is made or simulated here.
@@ -10,9 +10,9 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles } = require('../lib/genpage-sdk.js');
-const { statedPageBindings } = require('../lib/app-spec.js');
-const { getReviewedDataverseOperation, toActionBinding } = require('../lib/dataverse-operations.js');
+const { makeGenpageSdk, pageFolderFiles } = require('../host/genpage-sdk.js');
+const { statedPageBindings } = require('../host/app-spec.js');
+const { getReviewedDataverseOperation, toActionBinding } = require('../../engine/contract/dataverse-operations.js');
 const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../download-model-app.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport } = require('./helpers/fake-genpage-server.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

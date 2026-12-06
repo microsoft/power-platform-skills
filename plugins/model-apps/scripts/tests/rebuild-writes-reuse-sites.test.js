@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Rebuild writes, continued — the reuse sites of the business-rules and business-process-flows phases. A reused rule or
 // flow joins the solution again only when the solution is not PROVEN to hold it (solution-membership.js); the views,
 // charts, forms, app, sitemap, page manifest and persona roles are pinned in sdk-build.test.js, and the wire-level
@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 

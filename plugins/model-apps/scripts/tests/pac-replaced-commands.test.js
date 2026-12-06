@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/apps.js and scripts/list-tables.js do what `pac model list`, `pac model create` and `pac model list-tables` do, and read and write through
 // the bundled SDK. No production script may run one of the three: it would put the Power Platform CLI back in a path the SDK serves, with its own
 // sign-in, its own time limits and an output to parse, beside the Azure CLI token every other script reads with.

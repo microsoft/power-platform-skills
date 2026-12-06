@@ -1,9 +1,9 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // Shared OData string-literal escaping helper: quote-doubling + null/undefined -> empty literal.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { odataLit } = require(path.join(__dirname, '..', 'lib', 'odata.js'));
+const { odataLit } = require(path.join(__dirname, '..', '..', 'engine', 'contract', 'odata.js'));
 
 test('odataLit doubles single quotes (OData v4 literal escaping)', () => {
   assert.strictEqual(odataLit("O'Brien"), "O''Brien");

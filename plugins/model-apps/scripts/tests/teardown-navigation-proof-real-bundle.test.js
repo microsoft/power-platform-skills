@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // REAL-BUNDLE tests of what the teardown takes as PROOF that a page is an app's page: the pages in the navigation of the app's sitemap, read as navigation.
 //
 // A page that the app's navigation holds is deleted with no record of this workspace to say it is the app's, so what counts as "the navigation holds it" decides which pages are deleted. A sitemap is XML. A
@@ -13,17 +13,18 @@
 // The bundle is the real one, over the plugin's own transport and the fake org of helpers/fake-apps-org.js. What the fake org does not model — the app's layer key, its sitemap component (componenttype 62), the page
 // manifest, the web resource and solution deletes, and a read capped at one row — is answered by the test, as in teardown-never-published-real-bundle.test.js.
 //
-// The navigation is read by ONE strict XML reader (lib/strict-xml.js; the section "One strict reader for the navigation" below): the markers of one kind of construct inside another are data, and a sitemap that is not one
+// The navigation is read by ONE strict XML reader (engine/codec/strict-xml.js; the section "One strict reader for the navigation" below): the markers of one kind of construct inside another are data, and a sitemap that is not one
 // well-formed document is unreadable before any page is recorded as the app's. tests/strict-xml-oracle.test.js holds that reader to the parser the SDK itself reads the sitemap with.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { runTeardown } = require('../lib/sdk-teardown.js');
-const { manifestResourceName } = require('../lib/page-manifest.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
+const { guardedDeletesOf } = require('../../engine/transport/push-result.js');
+const { manifestResourceName } = require('../../engine/features/pages/manifest.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { assertGolden } = require('./helpers/golden.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
@@ -109,7 +110,7 @@ async function world(t, { xml = navigation(entry(PAGE_A), entry(PAGE_B)), sitema
   const writes = () => org.requests.filter((r) => r.method !== 'GET').flatMap((r) => (r.operations || [r]).map((op) => `${op.method} ${op.path}`));
   // The records of the pages a teardown is about to delete, which it writes before it deletes the app: nothing else can find them again.
   const records = () => fs.readdirSync(workspaceDir).filter((name) => name.startsWith('page-ownership.teardown.'));
-  return { org, teardown, writes, records, retained };
+  return { org, sdk, teardown, writes, records, retained };
 }
 
 const pagesWritten = (writes) => writes.filter((w) => w.startsWith('DELETE /uxagentprojects(')).map((w) => w.slice('DELETE /uxagentprojects('.length, -1));
@@ -394,25 +395,30 @@ for (const [route, setup] of PROOF_ROUTES) {
 // plus that owner's current app: six reads replace one name lookup, net +5. The plugin's published/saved
 // navigation proof and every write stay unchanged. A refused saved-layer proof still stops before the
 // SDK delete and gains no reads. Pin all three sequences, not just a larger request ceiling.
+// The SDK keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.
 const requestLog = (org) => org.requests.map((r) => (r.operations ? `${r.method} ${r.path} [${r.operations.map((op) => `${op.method} ${op.path}`).join(', ')}]` : `${r.method} ${r.path}`));
 const REFUSED_SAVED_LAYER = (req) => (req.method === 'GET' && req.path.startsWith('/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')
   ? json(503, { error: { message: 'Offline refusal' } }) : null);
+// A bundle whose deletes are guarded (compat `guardedDeletesOf`) fetches each page once before its one delete, so it has its own
+// sequence and golden; today's bundle keeps the sequence above, byte for byte.
 const PUBLISHED_SCENARIOS = [
-  ['its published navigation names both pages', { published: true }, { requests: 39, ok: true }],
-  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 43, ok: true }],
-  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 18, ok: false }],
+  ['its published navigation names both pages', { published: true }, { requests: 39, guarded: 57, ok: true }],
+  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 43, guarded: 61, ok: true }],
+  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 18, guarded: 18, ok: false }],
 ];
 
 test('REAL BUNDLE: published teardown pins the SDK identity proofs, unchanged navigation reads and every conditional write', async (t) => {
   const sections = [];
+  let guarded = null;
   for (const [what, options, expected] of PUBLISHED_SCENARIOS) {
     const w = await world(t, options);
+    guarded = guardedDeletesOf(w.sdk);
     const result = await w.teardown();
     assert.strictEqual(result.ok, expected.ok, `${what}: ${JSON.stringify(result.errors)}`);
     assert.deepStrictEqual(w.org.unexpected, [], `${what}: the fake org knew every request`);
     const log = requestLog(w.org);
-    assert.strictEqual(log.length, expected.requests, what);
+    assert.strictEqual(log.length, guarded ? expected.guarded : expected.requests, what);
     sections.push(`## ${what} (${log.length} requests)\n${log.join('\n')}`);
   }
-  assertGolden('teardown-published-requests.txt', `${sections.join('\n\n')}\n`);
+  assertGolden(guarded ? 'teardown-published-requests.guarded.txt' : 'teardown-published-requests.txt', `${sections.join('\n\n')}\n`);
 });

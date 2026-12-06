@@ -1,18 +1,19 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 
 // app.theme against the REAL vendored SDK (setAppTheme / getAppTheme) and a stateful fake of what it reads and writes
 // (helpers/app-theme-server.js), layered on the app-membership fake so the SAME SDK instance also holds the app's exact
-// Main-form obligation. The SDK is made over the strict theme read policy (lib/app-theme-reads.js), header-less like the
+// Main-form obligation. The SDK is made over the strict theme read policy (host/app-theme-reads.js), header-less like the
 // build's, unless a test asks for the solution header. These pin, at the wire: the request budget (a set publishes its
 // new version web resource and nothing else; the app is published once, through the publication port), what a set may
 // claim (a property, never a created record), and what a read the policy cannot place does to the outcome.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme } = require('../lib/app-theme.js');
-const { createAppPublication } = require('../lib/app-publication-policy.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { applyAppMainForms } = require('../lib/app-components.js');
+const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
+const { ambientThemeReads } = require('../host/app-theme-reads.js');
+const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const { applyAppMainForms } = require('../../engine/managed/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { SITEMAP } = require('./helpers/app-pin-server.js');
 const { appThemeServer, SENTINEL, SOLUTION, THEME_DEF, APPSETTING_TYPE } = require('./helpers/app-theme-server.js');
@@ -28,7 +29,7 @@ const appPublishes = (server) => server.writes().filter((line) => /<appmodule>/.
 const publishXml = (server) => server.writes().filter((line) => line.startsWith('POST /PublishXml'));
 const versionOf = (server) => server.theme.webResources.find((resource) => /\/apptheme\//.test(resource.name));
 
-// The build's create port as it is today (lib/creates-passthrough.js), recording every request it was handed.
+// The build's create port as it is today (host/creates-passthrough.js), recording every request it was handed.
 function recordingPort() {
   const inner = createPassthroughCreates();
   const port = { runs: [], run: (request, execute) => { port.runs.push(request); return inner.run(request, execute); } };
@@ -42,7 +43,8 @@ async function build(t, options = {}) {
   const appWrite = { publish: (id) => server.sdk.publishArtifact('app', id) };
   const publication = createAppPublication({ appWrite, client: server.sdk.dataverse });
   const creates = recordingPort();
-  const ctx = { sdk: server.sdk, appId: APP, publication, creates, publisherPrefix: 'contoso', ...(options.noSolution ? {} : { solution: SOLUTION }) };
+  // One theme run per build, as host/sdk-build.js makes one for a build's apply and verify.
+  const ctx = { sdk: server.sdk, themeRun: createAppThemeRun(ambientThemeReads), appId: APP, publication, creates, publisherPrefix: 'contoso', ...(options.noSolution ? {} : { solution: SOLUTION }) };
   const plan = (theme) => planAppTheme(spec(theme), ctx);
   const run = async (theme) => applyAppTheme(await plan(theme), ctx);
   return { ...server, ctx, publication, creates, plan, run };
@@ -291,7 +293,7 @@ test('REAL BUNDLE: a lost answer to the row write is unknown; a later build read
   assert.ok(server.themeRow(), 'the row write landed');
   const sdk = server.freshSdk();
   const publication = createAppPublication({ appWrite: { publish: () => { throw new Error('not in this test'); } }, client: sdk.dataverse });
-  const ctx = { ...server.ctx, sdk, publication };
+  const ctx = { ...server.ctx, sdk, publication, themeRun: createAppThemeRun(ambientThemeReads) };
   const mark = server.writes().length;
   const rerun = await applyAppTheme(await planAppTheme(spec(THEME), ctx), ctx);
   assert.deepEqual(rerun.unknown, [], JSON.stringify(rerun));
@@ -455,11 +457,11 @@ test('REAL BUNDLE: download captures a theme whose header logo exists with no co
   assert.deepEqual(captured.logo, { webResourceName: LOGO, webResourceType: 11 });
 });
 
-// The build engine (lib/sdk-build.js) over the same server and SDK: a themed build reads the theme back once, after the
+// The build engine (host/sdk-build.js) over the same server and SDK: a themed build reads the theme back once, after the
 // app publication that paid it, before it calls itself complete. An accepted publish is not proof that the app resolves
 // the theme; a build with no theme makes no theme read at all.
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const THEME_READS = /^GET \/(appsettings|RetrieveSetting|settingdefinitions)/;
@@ -506,6 +508,38 @@ test('REAL BUNDLE ENGINE: a theme the app does not resolve after its accepted pu
   assert.match(error.incomplete[0].message, /--verify/);
   assert.equal(error.retry, 'never');
   assert.equal(appPublishes, live.appPublishes, 'the app publication is not retried');
+});
+
+// A whole-build retry (build-model-app.js runs the build again with the same SDK after a recoverable halt) keeps what the
+// theme proved on that SDK, as it always has: here the setting row key is read Active once, the pages phase then halts
+// on a listing the service refused (recoverable), and from then on the key read fails. The retry must not read the key
+// again — with a fresh run state it would, and the retry would halt as APP_THEME_IDENTITY_UNPROVEN.
+test('REAL BUNDLE ENGINE: a whole-build retry with the same SDK keeps the theme\'s proven key; it is not read again', async (t) => {
+  const { buildModelApp: buildInPlace } = require('./helpers/build-host-for-test.js');
+  const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
+  const { fakeGenpage } = require('./helpers/fake-genpage.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
+  const KEYS = "GET /EntityDefinitions(LogicalName='appsetting')/Keys";
+  const server = appThemeServer(t, { engine: true });
+  await server.sdk.initWorkspace();
+  await server.sdk.fetchArtifact('app', APP);
+  // Enough failures to outlast the client's own 503 retries: every later key read fails.
+  server.afterNext(KEYS, () => { for (let i = 0; i < 20; i += 1) server.failNext(KEYS, 503); });
+  const genpage = fakeGenpage();
+  const enumerate = genpage.enumerateEnv;
+  let listings = 0;
+  genpage.enumerateEnv = async (...args) => (listings++ === 0
+    ? { ok: false, error: 'HTTP 503 Service Unavailable', cause: new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/uxagentprojects', 503, 'Service Unavailable', {}) }
+    : enumerate(...args));
+  const built = membershipSpec({ hidden: false, mainForms: false });
+  built.app.theme = THEME;
+  const result = await inOwnWorkspace(buildInPlace)(built, { apply: true, env: 'https://contoso.crm.dynamics.com', retryDelayMs: 0, languageCode: 1033, preResolvedLanguageCode: 1033 },
+    { sdk: server.sdk, provisionSdk: server.sdk, genpage, creates: createPassthroughCreates(), warn: () => {} });
+  assert.equal(result.ok, true);
+  assert.equal(listings, 2, 'the build was run again after the refused listing');
+  assert.equal(server.theme.requests.filter((line) => line.startsWith(KEYS)).length, 1, 'the key is read once, by the first attempt');
+  assert.equal(server.writes().filter((line) => line.startsWith('POST /appsettings')).length, 1, 'the theme row is created once');
+  assert.ok(server.themeRow(), 'the theme is in place');
 });
 
 test('REAL BUNDLE ENGINE: a build whose spec declares no theme makes no theme read', async (t) => {

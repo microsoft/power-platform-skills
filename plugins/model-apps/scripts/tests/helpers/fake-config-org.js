@@ -2,7 +2,7 @@
 // A small, strict, stateful Dataverse for the configuration artifacts the plugin writes through the bundled SDK: environment
 // variable definitions and values, connection references, Custom API definitions (with their request parameters and response
 // properties), duplicate-detection rules (with their conditions), the solution row (its version) and a table's
-// duplicate-detection flag. The real SDK bundle talks to it through `request`, the transport `lib/sdk-http-client.js` takes,
+// duplicate-detection flag. The real SDK bundle talks to it through `request`, the transport `host/sdk-http-client.js` takes,
 // so a test proves the wire the bundle actually sends — not a mock of the SDK.
 //
 // Strict on purpose: a path, a column, a navigation or an action this fake does not model answers 501 and is recorded in
@@ -149,7 +149,7 @@ function createConfigOrg(options = {}) {
   for (const [logicalName, objectTypeCode, entitySetName] of [['connectionreference', 10132, 'connectionreferences'], ['customapi', 10133, 'customapis'],
     ['customapirequestparameter', 10134, 'customapirequestparameters'], ['customapiresponseproperty', 10135, 'customapiresponseproperties'],
     ['duplicaterule', 4414, 'duplicaterules'], ['duplicaterulecondition', 4416, 'duplicateruleconditions'],
-    ['solution', 7100, 'solutions'], ['solutioncomponent', 7103, 'solutioncomponents']]) {
+    ['solution', 7100, 'solutions'], ['solutioncomponent', 7103, 'solutioncomponents'], ['organization', 1019, 'organizations']]) {
     if (!tables.has(logicalName)) tables.set(logicalName, { logicalName, duplicateDetectionEnabled: false, attributes: [], objectTypeCode, entitySetName });
   }
   let version = 1;
@@ -349,6 +349,9 @@ function createConfigOrg(options = {}) {
 
   // The duplicate-detection publish job: `PublishDuplicateRule` queues an asyncoperation that, once read, has completed and set the
   // rule to Published (statecode 1, statuscode 2). Learn: duplicaterule StatusCode — 0/0 Unpublished, 0/1 Publishing, 1/2 Published.
+  // IMMEDIATE COMPLETION, by design of this double: the job is already completed and the rule already Published when the action
+  // answers, so no read ever sees 0/1 Publishing. A recording that publishes a rule through it pins the build's handling of a job
+  // that has completed, never its polling of one still in progress.
   function publishRule(id) {
     const row = sets.get('duplicaterules').get(normGuid(id));
     if (!row) return failure(404, '0x80040217', `duplicaterule With Id = ${id} Does Not Exist`);
@@ -451,6 +454,34 @@ function createConfigOrg(options = {}) {
     return json(200, { id: row.solutioncomponentid });
   }
 
+  function locLabels(query) {
+    const decode = (text) => { try { return decodeURIComponent(text); } catch { return text; } };
+    let target;
+    try { target = /^([a-z]+)\(([^)]+)\)$/.exec(JSON.parse(decode(query['@e'] || ''))['@odata.id']); } catch { target = null; }
+    const column = (/^'([a-z]+)'$/.exec(decode(query['@a'] || '')) || [])[1];
+    if (!target || !SETS[target[1]] || !column) throw new Unmodelled('a RetrieveLocLabels moniker');
+    const row = sets.get(target[1]).get(normGuid(target[2]));
+    if (!row) return failure(404, '0x80040217', `${target[1]} With Id = ${target[2]} Does Not Exist`);
+    const text = row[column] === undefined || row[column] === null ? '' : String(row[column]);
+    const labels = (options.languages || [1033]).map((code) => ({ Label: text, LanguageCode: code }));
+    return json(200, { Label: { LocalizedLabels: labels, UserLocalizedLabel: labels[0] } });
+  }
+  // One text per column: the label written in the org's base language is that text; a label in any other language is not
+  // modelled, so it is refused rather than dropped.
+  function setLocLabels(body) {
+    const target = /^([a-z]+)\(([^)]+)\)$/.exec(String(body && body.EntityMoniker && body.EntityMoniker['@odata.id']));
+    const column = body && body.AttributeName;
+    const labels = Array.isArray(body && body.Labels) ? body.Labels : [];
+    const base = (options.languages || [1033])[0];
+    if (!target || !SETS[target[1]] || typeof column !== 'string' || labels.length !== 1 || labels[0].LanguageCode !== base) throw new Unmodelled('a SetLocLabels body');
+    const row = sets.get(target[1]).get(normGuid(target[2]));
+    if (!row) return failure(404, '0x80040217', `${target[1]} With Id = ${target[2]} Does Not Exist`);
+    checkColumns(target[1], [column], 'SetLocLabels');
+    row[column] = labels[0].Label;
+    row.versionnumber = version++;
+    return { statusCode: 204, headers: { 'odata-version': '4.0' }, body: '' };
+  }
+
   function entityDefinition(logical, query) {
     const table = tables.get(lc(logical));
     if (!table) return failure(404, '0x80060888', `Could not find an entity with name ${logical}`);
@@ -461,6 +492,10 @@ function createConfigOrg(options = {}) {
       else if (col === 'LogicalName' || col === 'MetadataId') continue;
       else if (col === 'ObjectTypeCode') out.ObjectTypeCode = table.objectTypeCode;
       else if (col === 'EntitySetName') out.EntitySetName = table.entitySetName || `${table.logicalName}s`;
+      // The SDK's once-only record create reads `EntitySetName,PrimaryIdAttribute,TableType` before it sends rows with ids it
+      // chose; every table modelled here is a standard one keyed `<logical>id` (contact → contactid).
+      else if (col === 'PrimaryIdAttribute') out.PrimaryIdAttribute = `${table.logicalName}id`;
+      else if (col === 'TableType') out.TableType = 'Standard';
       else throw new Unmodelled(`EntityDefinitions $select ${col}`);
     }
     return json(200, out);
@@ -494,9 +529,23 @@ function createConfigOrg(options = {}) {
     if (m && method === 'POST') return publishRule(m[1]);
     if (pathPart === '/CompoundUpdateDuplicateDetectionRule' && method === 'POST') return compoundUpdateRule(body);
     if (pathPart === '/AddSolutionComponent' && method === 'POST') return addSolutionComponent(body);
-    // The languages provisioned in the org; a Custom API label edit is written only when exactly one is (else it is refused).
-    if (pathPart === '/RetrieveProvisionedLanguages()' && method === 'GET') return json(200, { RetrieveProvisionedLanguages: options.languages || [1033] });
-    if (pathPart === '/WhoAmI()' && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
+    // The languages provisioned in the org; with several, a Custom API label edit is written through SetLocLabels (below).
+    if (/^\/RetrieveProvisionedLanguages(\(\))?$/.test(pathPart) && method === 'GET') return json(200, { RetrieveProvisionedLanguages: options.languages || [1033] });
+    // On an org with several languages the SDK reads a Custom API row's labels in every language, because a plain read of a
+    // label column answers the last text written in any of them:
+    //   GET /RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=true)?@e={"@odata.id":"customapis(<id>)"}&@a='displayname'
+    //   -> { "Label": { "LocalizedLabels": [{ "Label": "<text>", "LanguageCode": 1033 }, …], "UserLocalizedLabel": { … } } }
+    // This org keeps one text per column, so every provisioned language answers it.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveloclabels
+    if (/^\/RetrieveLocLabels\(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=true\)$/.test(pathPart) && method === 'GET') return locLabels(query);
+    // There the SDK writes a label edit as SetLocLabels beside the row's PATCH, in the same change set:
+    //   POST /SetLocLabels { "EntityMoniker": { "@odata.id": "customapis(<id>)" }, "AttributeName": "displayname",
+    //                        "Labels": [{ "Label": "<text>", "LanguageCode": 1033 }] }  -> 204
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/setloclabels
+    if (pathPart === '/SetLocLabels' && method === 'POST') return setLocLabels(body);
+    // The organization's base language, which a build resolves before it writes any label (it refuses when none is reported).
+    if (pathPart === '/organizations' && method === 'GET') return json(200, { value: [{ languagecode: (options.languages || [1033])[0] }] });
+    if (/^\/WhoAmI(\(\))?$/.test(pathPart) && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
     m = /^\/([a-z]+)(?:\(([^)]+)\))?$/.exec(pathPart);
     if (!m || !SETS[m[1]]) throw new Unmodelled('the path');
     const [, set, key] = m;

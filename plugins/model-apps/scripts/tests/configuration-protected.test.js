@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Protected configuration (`configurationIdentity: "stable-v1"`): the opt-in, the whole-plan read-only preflight that stops an
 // unsupported edit before the build changes anything, and the build-side hookup of the configuration create driver.
 
@@ -7,26 +7,27 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { carryToViews } = require('./helpers/sdk-views.js');
 const { skipWithoutDowngrade, requireDowngrade } = require('./helpers/downgrade-release.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('../lib/managed-create-transport.js');
-const { createManagedCreateContext } = require('../lib/managed-create-context.js');
-const { openManagedBindings, managedManifestView, storeFileName } = require('../lib/managed-bindings.js');
+const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../host/managed-create-transport.js');
+const { createManagedCreateContext } = require('../host/managed-create-context.js');
+const { openManagedBindings, managedManifestView, storeFileName } = require('../host/managed-bindings.js');
 const { readerFor } = require('../verify-model-app.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
-const { readDeploymentBindings, configurationAuthorizationKeys, authorizeFlags, configurationHaltMessage } = require('../lib/configuration-artifacts.js');
-const C = require('../lib/configuration-artifacts.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { STAGES } = require('../lib/stages.js');
-const { RETRY } = require('../lib/retry-policy.js');
-const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-protected.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
+const { readDeploymentBindings, configurationAuthorizationKeys, authorizeFlags, configurationHaltMessage } = require('../host/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { STAGES } = require('../../engine/support/stages.js');
+const { RETRY } = require('../host/retry-policy.js');
+const B = require('../host/configuration-create-bindings.js');
+const P = require('../host/configuration-protected.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
 function baseSpec(extra = {}) {
@@ -904,7 +905,7 @@ test('a bound protected item whose workspace copy differs from the server\'s is 
   const before = committed(h, 'customApi', 'contoso_calc');
   const id = before.records.find((r) => r.kind === 'customApi').id;
   await h.sdk.updateElement('customApi', id, '/description', 'Retained maker draft');
-  const { hasUnsyncedEdits } = require('../lib/unsynced-edits.js');
+  const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
   const dirty = () => hasUnsyncedEdits(h.sdk, 'customApi', id);
   assert.equal(await dirty(), true);
   const out = await pass(reopen(h), spec);
@@ -943,10 +944,10 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   const h = await harness();
   const spec = apiSpec();
   await created(h, spec);
-  const bundle = require('../vendor/cds-maker-sdk.cjs');
-  const { LEGACY_COPY_CODE } = require('../lib/workspace-configuration-memory.js');
+  const bundle = require('../host/sdk-bundle.js');
+  const { LEGACY_COPY_CODE } = require('../host/workspace-configuration-memory.js');
   // The refusal the workspace overlay raises at the SDK's first touch of a legacy copy it cannot prove clean
-  // (lib/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
+  // (host/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
   // could never clear it; only the maker's removal of the two files does.
   const diff = h.sdk.diffArtifact.bind(h.sdk);
   h.sdk.diffArtifact = async (kind, ...rest) => {
@@ -961,14 +962,17 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
 });
 
 // A protected edit the org refuses, with a local edit written into the shared workspace copy at some point of the
-// build's own send. `inject(h, id, sdk)` installs the edit; answers the harness, the root id and the edited App Spec.
+// build's own send. `inject(h, id, sdk, state)` installs the edit; answers the harness, the root id and the edited App Spec.
 async function refusedSendWith(inject) {
   let reject = false;
   const h = await harness({ intercept: ({ method, path }) => (reject && method === 'PATCH' && path.startsWith('/customapis(')
     ? { statusCode: 400, body: { error: { code: '0x80040216', message: 'refused edit' } } } : undefined) });
   await created(h, apiSpec());
   const id = committed(h, 'customApi', 'contoso_calc').records.find((r) => r.kind === 'customApi').id;
-  const state = inject(h, id, { update: h.sdk.updateElement.bind(h.sdk), push: h.sdk.pushArtifact.bind(h.sdk), diff: h.sdk.diffArtifact.bind(h.sdk) });
+  // The build sends through views of the SDK (managed-create-context.js run hands one): the edit is installed on the SDK and
+  // on each view, over that view's own members, and every install shares one `state`.
+  const state = {};
+  carryToViews(h.sdk, (sdk) => inject({ ...h, sdk }, id, { update: sdk.updateElement.bind(sdk), push: sdk.pushArtifact.bind(sdk), diff: sdk.diffArtifact.bind(sdk) }, state));
   reject = true;
   const edited = apiSpec(api({ description: 'Build-owned edit' }));
   const out = await pass(h, edited);
@@ -992,8 +996,7 @@ async function assertKeptUntilApproved(h, id, edited, text, { unsent = false } =
 }
 
 test('a failed protected send keeps the whole workspace copy: a local edit written while the push was pending survives, and the next build stops with the overwrite approval', async () => {
-  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk) => {
-    const state = { injected: false };
+  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk, state) => {
     h.sdk.pushArtifact = async (...args) => {
       const result = await sdk.push(...args);
       if (!state.injected && args[0] === 'customApi') {
@@ -1002,7 +1005,6 @@ test('a failed protected send keeps the whole workspace copy: a local edit writt
       }
       return result;
     };
-    return state;
   });
   assert.ok(state.injected);
   assert.ok(out.halt);
@@ -1013,8 +1015,7 @@ test('a failed protected send keeps the whole workspace copy: a local edit writt
 });
 
 test('a local edit made while the build prepares its protected send is never taken for the build\'s own: the failed send keeps it', async () => {
-  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk) => {
-    const state = { injected: false };
+  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk, state) => {
     // The maker's edit lands between the build's own element updates and its push, through the same SDK.
     h.sdk.updateElement = async (...args) => {
       const value = await sdk.update(...args);
@@ -1024,7 +1025,6 @@ test('a local edit made while the build prepares its protected send is never tak
       }
       return value;
     };
-    return state;
   });
   assert.ok(state.injected);
   assert.ok(out.halt);
@@ -1035,8 +1035,7 @@ test('a local edit made while the build prepares its protected send is never tak
 });
 
 test('a local edit made after a failed protected send, while a build compares the copy, survives: the next build stops with the overwrite approval', async () => {
-  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk) => {
-    const state = { failed: false, injected: false };
+  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk, state) => {
     h.sdk.pushArtifact = async (...args) => {
       try {
         return await sdk.push(...args);
@@ -1054,7 +1053,6 @@ test('a local edit made after a failed protected send, while a build compares th
       }
       return diff;
     };
-    return state;
   });
   assert.ok(out.halt);
   assertCopyStop(await pass(reopen(h), edited), 'customApi', 'contoso_calc');
@@ -1109,16 +1107,16 @@ async function savedUnpublishedRule(h, { settle }) {
   const classify = B.createSetClassifier([{ token: attempt.token, planned }]);
   const artifact = B.artifactFor(planned);
   artifact.status = 'unpublished';
-  const saved = await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, acceptResult: B.acceptResultFor(planned) }, async () => {
+  const saved = await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, acceptResult: B.acceptResultFor(planned) }, async (view) => {
     await h.sdk.createArtifact('duplicateRule', artifact);
-    return h.sdk.pushArtifact('duplicateRule', planned.rows[0].id);
+    return view(h.sdk).pushArtifact('duplicateRule', planned.rows[0].id);
   });
   assert.equal(saved.checked, true, 'the content was saved and acknowledged');
   const absent = (await B.observe(h.sdk.dataverse, planned)).members.filter((m) => m.state === 'absent');
-  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE }, async () => {
+  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE }, async (view) => {
     for (const m of absent) {
       const want = planned.plan.members.find((x) => x.id === m.id);
-      await h.sdk.dataverse.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: want.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
+      await view(h.sdk.dataverse).post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: want.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
     }
   });
   if (settle) {
@@ -1221,6 +1219,20 @@ test('the one send of an unsent rule publication is fenced: a refused publish st
   const done = await pass(reopen(h), ruleOnly());
   assert.equal(done.halt, null, done.halt && `${done.halt.code}: ${done.halt.message}`);
   assert.deepEqual(done.sent, []);
+});
+
+// The claim of an unsent rule publication arms the claiming invocation's witness (managed-epoch-hold.js) like markSending:
+// the same key's next write keeps it, so a late send granted under that key is handed off and one under another key is not.
+test('a keyed claim of an unsent rule publication arms that key\'s witness: after its own keyed note a grant under the key is handed off, under another key refused', async () => {
+  const h = await harness();
+  const { ruleId, token } = await savedUnpublishedRule(h, { settle: true });
+  const [key, other] = [Object.freeze({}), Object.freeze({})];
+  const { epoch } = h.store.claimUnsentRowEffect({ token, kind: 'rule-state', id: ruleId }, key);
+  h.store.noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending', epoch }, key);
+  const [grant, ran] = [{ kind: 'activation', rowId: ruleId, live: () => true }, []];
+  assert.throws(() => h.store.holdEpoch(token, epoch, () => ran.push('other'), grant, other), (e) => e.code === 'managed-settlement-pending');
+  h.store.holdEpoch(token, epoch, () => ran.push('own'), grant, key);
+  assert.deepEqual(ran, ['own']);
 });
 
 test('only one claim may send an unsent rule publication: an older claim is refused at dispatch, and a dispatched one is never claimed again', async () => {
@@ -2398,7 +2410,7 @@ test('a read-only acceptance needs an attempt begun with its expected proof, nev
   const base = await B.readConfigurationRow(h.sdk.dataverse, 'customApi', id);
   const types = await B.readComponentTypes(h.sdk.dataverse);
   const planned = B.planOf(spec, { kind: 'customApi', key: 'contoso_Calc', solution: SOL, componentTypes: types.types, bases: new Map([[id, base]]), boundIdOf: () => id, asIs: true });
-  const built = require('../lib/managed-create-context.js').buildRowPlan(planned.plan);
+  const built = require('../host/managed-create-context.js').buildRowPlan(planned.plan);
   const [unbegun] = h.store.prepareAttemptSet([built.prepare]);
   const [capture0] = approved.ctx.captureReadOnly([unbegun]);
   const observation0 = await B.observe(h.sdk.dataverse, planned);
@@ -2830,6 +2842,56 @@ const variablePosts = (out) => out.sent.filter(isVariableCreate).map((r) => r.pa
 const LOST_ANSWER = { statusCode: 503, body: { error: { code: '0x80040216', message: 'the answer was lost' } } };
 const VALUE_APPROVAL = 'adopt:environmentVariableValue:contoso_key/value';
 const said = (out) => `${out.halt ? `${out.halt.code}: ${out.halt.message}` : ''} ${JSON.stringify(out.step && out.step.outcome)}`;
+
+test('a resumed variable value opens its captured configuration scope before the managed send', async (t) => {
+  const { callClock, fresh, binding, measureCall } = require('./helpers/build-reach.js');
+  const transport = require('../host/configuration-transport.js');
+  const events = [];
+  const error = new Error('managed value stopped before sending');
+  let mark;
+  let thrown;
+  const opener = binding(t, transport, 'withConfigurationWriteView', {
+    invoke(real, receiver, args) {
+      mark = callClock(events);
+      try { return measureCall(mark, real, receiver, args); } catch (seen) { thrown = seen; throw seen; }
+    },
+  });
+  const protectedModule = fresh(require.resolve('../host/configuration-protected.js'));
+  opener.replace();
+  const send = B.postPlannedVariableValue;
+  t.mock.method(B, 'postPlannedVariableValue', function (...args) {
+    assert.equal(this, B);
+    // The value leaves through the scope's view (a scoped client, request-scope.js scopedClient), not the shared client.
+    assert.equal(typeof args[0].withoutSolution().withScope, 'function');
+    mark('send');
+    return Reflect.apply(send, this, args);
+  });
+  for (const fail of [false, true]) {
+    const { h, allow } = await valueRefusedSecret();
+    allow();
+    const next = await laterProcess(h, [], { ...CURRENT, P: protectedModule });
+    const run = next.ctx.run;
+    t.mock.method(next.ctx, 'run', function (...args) {
+      assert.equal(this, next.ctx);
+      assert.deepEqual(opener.trace.at(-1), ['call before', undefined]);
+      mark('managed run');
+      if (fail) throw error;
+      return Reflect.apply(run, this, args);
+    });
+    const done = await pass(next, secretSpec(), secretValue());
+    assert.equal(!done.halt, !fail, said(done));
+    assert.deepEqual(variablePosts(done), fail ? [] : ['/environmentvariablevalues']);
+    const managedRun = events.findIndex(([name]) => name === 'managed run');
+    assert.ok(managedRun > 0);
+    assert.deepEqual(events.splice(0).slice(managedRun - 1, managedRun + (fail ? 2 : 3)), [
+      ['scope', 0], ['managed run', 0], ...(fail ? [['scope threw', 0]] : [['send', 0], ['scope returned', 0]]),
+    ]);
+  }
+  assert.equal(thrown, error);
+  assert.deepEqual(opener.trace.filter(([op]) => op.endsWith('before')), [
+    ['lookup before'], ['call before', undefined], ['call before', undefined],
+  ]);
+});
 
 // #847: the definition this run's own answer acknowledged is proved by a fresh exact read and receipted whenever its value
 // request did not complete — not only when the service refused it. A value whose answer was lost may have been sent, so

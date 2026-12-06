@@ -1,6 +1,6 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // A rename that Windows refuses for a moment (EPERM, EACCES or EBUSY while a scanner, an indexer or a second
-// process holds the file) must not stop a build (lib/rename-retry.js). These tests hold the helper to its contract
+// process holds the file) must not stop a build (host/rename-retry.js). These tests hold the helper to its contract
 // and the callers that atomically replace a workspace file to their own messages and codes on a lock that stays.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -8,15 +8,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { renameWithRetry, RENAME_RETRY_BUDGET_MS, PROCESS_WAIT_TOTAL_MS } = require('../lib/rename-retry.js');
+const { renameWithRetry, RENAME_RETRY_BUDGET_MS, PROCESS_WAIT_TOTAL_MS } = require('../host/rename-retry.js');
 const { shortRenameWait, freshRenameWaitTotal } = require('./helpers/short-rename-wait.js');
-const { writeFileSafe } = require('../lib/safe-fs.js');
-const { openJournal } = require('../lib/build-journal.js');
-const records = require('../lib/page-ownership-records.js');
-const baseline = require('../lib/deployed-baseline.js');
-const store = require('../lib/apply-snapshot-store.js');
-const S = require('../lib/apply-snapshot.js');
-const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
+const { writeFileSafe } = require('../host/safe-fs.js');
+const { openJournal } = require('../host/build-journal.js');
+const records = require('../host/page-ownership-records.js');
+const baseline = require('../host/deployed-baseline.js');
+const store = require('../host/apply-snapshot-store.js');
+const S = require('../host/apply-snapshot.js');
+const { openManagedBindings, CODES } = require('../host/managed-bindings.js');
 
 const refusal = (code) => Object.assign(new Error(`${code}: resource busy or locked, rename 'a' -> 'b'`), { code, syscall: 'rename', path: 'a', dest: 'b' });
 const real = fs.renameSync;
@@ -119,7 +119,7 @@ test('a process that has waited out 30 s of locks makes every later refused rena
     "try { renameWithRetry({ renameSync: () => { attempts += 1; throw Object.assign(new Error('x'), { code: 'EBUSY' }); } }, 'a', 'b', { platform: 'win32', pause: (ms) => pauses.push(ms) }); } catch {}",
     "console.log(JSON.stringify({ attempts, waited: pauses.reduce((a, b) => a + b, 0) }));",
   ].join('\n');
-  const fresh = JSON.parse(execFileSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'lib', 'rename-retry.js')], { encoding: 'utf8' }));
+  const fresh = JSON.parse(execFileSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'host', 'rename-retry.js')], { encoding: 'utf8' }));
   assert.equal(fresh.waited, RENAME_RETRY_BUDGET_MS, 'a new process has its whole budget');
   assert.ok(fresh.attempts > 2);
 });

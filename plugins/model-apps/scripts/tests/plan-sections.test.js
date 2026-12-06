@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The three plan-section primitives moved from the eval harness into the plugin, unchanged: the eval module re-exports the very
 // same functions (so every evaluator and every plugin reader agree), and their behaviour is pinned on the plan shapes the
 // schema documents — level-two headings only, any letter case, the first table with the named columns, rows to the first
@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const sections = require('../lib/plan-sections.js');
+const sections = require('../../engine/features/pages/plan-sections.js');
 const PLAN_EVIDENCE = path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'lib', 'plan-evidence.js');
 
 test('the eval harness re-exports the plugin\'s plan-section primitives, the same functions', () => {

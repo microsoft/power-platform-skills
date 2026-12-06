@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The lint's access advice, for an app that is EXTENDED rather than built: a maker downloads an app that already has usable security roles
 // and adds a table, leaving `personas[]` out on purpose (a persona's role is converged to the privileges the spec declares, so it is not
 // how to add one table to somebody else's role) and planning the additive grants with `roleGrants[]`.
@@ -12,7 +12,7 @@
 // is worded as a condition.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { extensionSpec, newAppSpec, grant, persona } = require('./helpers/app-access-specs.js');
 

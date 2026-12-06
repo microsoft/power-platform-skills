@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
 // The design document and its design-gap warnings, for the same two situations the lint is told apart by (spec-lint-app-access.test.js): a
 // downloaded app extended with a new table while `personas[]` is left empty on purpose, and a spec for an app that does not exist yet.
 //
@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { designGaps } = require('../write-app-spec-doc.js');
 const { extensionSpec, newAppSpec, grant, persona, appWithRoles } = require('./helpers/app-access-specs.js');
 
@@ -300,11 +300,11 @@ test('with the roles read, the build\u2019s action on each persona is said by wh
 });
 
 // --- every line of the access section follows the structured answer --------------------------------------------------------------------------
-// The sentences are chosen from the personas' `appAccess` and from the read's state, in one place (lib/app-access.js appAccessModel): whichever way a spec and an
+// The sentences are chosen from the personas' `appAccess` and from the read's state, in one place (engine/contract/app-access.js appAccessModel): whichever way a spec and an
 // answer combine, the document, the warnings and the model agree on who gets the app and on whether it is administrator-only.
 
 test('across personas that get the app, personas that opt out, and every state of the read, the sentences agree with the model', () => {
-  const { appAccessModel } = require('../lib/app-access.js');
+  const { appAccessModel } = require('../../engine/contract/app-access.js');
   const personaSets = {
     none: () => [],
     gets: () => [persona('Agent', [{ entity: 'contoso_ticket', access: ['read'] }])],

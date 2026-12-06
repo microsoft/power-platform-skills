@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The pre-app publish (publishTablesBeforeApp, sdk-build.js) names tables to Dataverse itself, so the SDK does not make it and does not
 // re-baseline its workspace copies of the views and forms the request publishes: a publish moves a row's version token, and the SDK
 // adopts the new one only for a publish of its own. The build relies on nothing pushing one of those copies again in the same run, and on
@@ -10,10 +10,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 

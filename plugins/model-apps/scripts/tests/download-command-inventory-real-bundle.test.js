@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The command-bar customisations of an app's tables in the download's "not round-tripped" report — over the REAL vendored SDK, the
 // plugin's own HTTP client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js).
 //
@@ -14,7 +14,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, appUniqueName, FOREIGN } = require('./helpers/lifecycle-harness.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const spec = {
   schemaVersion: 2,

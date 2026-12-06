@@ -1,7 +1,7 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildPromptSpec } = require('../lib/ai-prompt.js');
+const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
 
 const entity = { schemaName:'New_Case', displayName:'Case', primaryAttribute:{schemaName:'new_caseid'}, columns:[
   {schemaName:'new_caseid',type:'AutoNumber',displayName:'Case #'},

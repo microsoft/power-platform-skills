@@ -1,11 +1,11 @@
-'use strict';
-// The page backend's `fileVersions`: the versionnumber of every file row of each page, from one plain query — what the build's publish record (lib/page-publish-records.js) is made and checked with.
+'use strict'; // @test area=genpage layer=unit kind=behaviour
+// The page backend's `fileVersions`: the versionnumber of every file row of each page, from one plain query — what the build's publish record (host/page-publish-records.js) is made and checked with.
 // Its LOGIC runs against the in-memory SDK stand-in (what it asks, how it chunks, which answers it will not take as a set); the real bundle runs over the stateful fake of the page tables, whose file rows
 // carry versions that move as measured on a real environment (a draft-only write moves one, a publish moves the rows whose content changed).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeSdk, connectionError } = require('./helpers/fake-genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
 

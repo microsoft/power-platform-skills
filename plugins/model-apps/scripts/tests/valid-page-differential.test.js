@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The regression net of the lexer: pages TypeScript parses, each with a navigation call after it, read by this lexer and by the base it was derived from.
 //
 // The navigation reader refuses what its lexer cannot read for certain (source-literals.js, `onAmbiguity`), and a refusal of a page that compiles costs the author a retry. So the claim the
@@ -22,10 +22,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { loadTypescriptOracle, loadBaseLexer } = require('./helpers/typescript-oracle.js');
 const { validPages, heldOpenLinePages, NAVIGATION_CALL, SIGNATURE_MEMBERS, HIDDEN_CLOSING_MEMBERS, KEYWORD_PARAMETER_MEMBERS, KEYWORD_HIDDEN_MEMBERS, KEYWORD_HEAD_ELEMENTS, KEYWORD_HIDING_ELEMENTS, HIDING_ELEMENTS, INITIALIZER_ELEMENTS, FAILING_LIST_ELEMENTS, EXACT_INITIALIZER_ELEMENTS, PROSE_ELEMENTS, SHAPED_PROSE_ELEMENTS, PROSE_OPEN_ELEMENTS, HELD_OPEN_ELEMENTS, VALUE_POSITIONS, page: pageOf } = require('./helpers/valid-pages.js');
-const next = require('../lib/pageref-resolver.js');
+const next = require('../host/pageref-resolver.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require('../lib/typescript-views.js').setParserCheck(false);
+require('../host/typescript-views.js').setParserCheck(false);
 
 const SKIP = 'no TypeScript parser oracle: set TYPESCRIPT_ORACLE_PATH to a typescript package to run it';
 const ID = '11111111-1111-4111-8111-111111111111';

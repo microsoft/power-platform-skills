@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // Relationship reconstruction on download (#567). The shapes asserted here were LIVE-MEASURED
 // against a Dataverse organization; see the comment on `readRelationships` for the raw payloads.
 const { test } = require('node:test');
@@ -272,7 +272,7 @@ test('the skipped-relationship warning names each one and its reason (#567)', ()
 });
 
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 function downloadedSpec(relationships) {
   return {
@@ -318,7 +318,7 @@ test('known prefix: a foreign 1:N and N:N on one pair keep both deployed names',
   assert.strictEqual(v.ok, true, JSON.stringify(v.errors));
 });
 
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 
 test('a colliding foreign-prefix download lints with warnings only', async () => {
   const sdk = makeSdk({
@@ -352,7 +352,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
   assert.strictEqual(lint.ok, true, JSON.stringify(lint.errors));
   assert.ok(warnings.some((w) => /legacy_ProjectTask/.test(w) && /new environment/i.test(w)), JSON.stringify(warnings));
 
-  const { provisionDataModel, makeRunner } = require('../lib/entity-provision.js');
+  const { provisionDataModel, makeRunner } = require('../host/entity-provision.js');
   let created = 0;
   const buildSdk = {
     createTable: async (o) => ({ logicalName: o.schemaName.toLowerCase(), entitySetName: o.schemaName.toLowerCase() + 's', metadataId: 't' }),
@@ -378,7 +378,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
   const events = [];
   await provisionDataModel({
     sdk: buildSdk, provision, runner: makeRunner({ emit: (e) => events.push(e), total: 8 }),
-    spec: built, apply: true, sleep: async () => {},
+    spec: built, apply: true, preResolvedLanguageCode: 1033, sleep: async () => {},
   });
   assert.strictEqual(created, 0);
   assert.ok(events.some((e) => e.status === 'skip' && /legacy_ProjectTask/.test(e.label) && /\(exists\)/.test(e.label)), JSON.stringify(events));

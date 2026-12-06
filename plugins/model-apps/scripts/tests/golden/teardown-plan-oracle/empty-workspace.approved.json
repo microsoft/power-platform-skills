@@ -1,0 +1,8 @@
+{
+  "case": "empty-workspace",
+  "differences": [
+    "scratch",
+    "manifest-last"
+  ],
+  "recordSha256": "dc1d3431ffdf42fd47629a796967d216ef8898749a0a7d6dc7e35325e46d02fd"
+}

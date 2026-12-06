@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // ASYNC-SURFACE INVARIANT — the guard for the SDK's sync -> async read/mutate change.
 //
 // Upstream made the generic artifact surface asynchronous ("300s cache staleness with async
@@ -48,8 +48,13 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
+const ENGINE_WRITER_DIR = path.resolve(__dirname, '..', '..', 'engine', 'build', 'writer');
+// The SDK calls the scan finds in engine/build/writer once the leaf parts (forms grids, site map fence, …) and the table parts
+// (view-defs, security, publish, …) had moved in; see the floor assertion in the scan test. Raise it as parts move in; never lower it.
+const WRITER_CALLS_FLOOR = 77;
 
 // The generic-surface methods that became async. Keep in sync with the dynamic check below — that
 // test fails if the bundle disagrees with this list, in either direction.
@@ -353,6 +358,9 @@ function pluginSourceFiles() {
     }
   };
   walk(SCRIPTS_DIR);
+  // The build writer's parts are held to the same rule where they moved: a part moved from scripts/lib/build-writer into
+  // engine/build/writer must not drop out of the scan when it moves.
+  walk(ENGINE_WRITER_DIR);
   return out;
 }
 
@@ -360,6 +368,7 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
   const findings = [];
   let scanned = 0;
   let calls = 0;
+  let writerCalls = 0;
   let waived = 0;
 
   for (const file of pluginSourceFiles()) {
@@ -370,6 +379,7 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
     scanned++;
     const hits = findUnawaitedCalls(raw);
     calls += hits.candidates;
+    if (file.startsWith(ENGINE_WRITER_DIR + path.sep)) writerCalls += hits.candidates;
     waived += hits.waived || 0;
     for (const h of hits) {
       const finding = `${path.relative(SCRIPTS_DIR, file)}:${h.line}: [${h.kind}] ${h.text}`;
@@ -380,6 +390,9 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
   // Positive assertions first: a scan that silently matched nothing would "pass" forever.
   assert.ok(scanned > 50, `the scan walked the plugin source (saw ${scanned} files)`);
   assert.ok(calls > 30, `the scan found the SDK calls it is meant to guard (saw ${calls})`);
+  // The parts of the build writer that moved into the engine hold most of the form and site map calls; seeing them proves the
+  // second root is walked. A floor, not an exact count: a part moving in adds calls, and none should ever silently leave.
+  assert.ok(writerCalls >= WRITER_CALLS_FLOOR, `the scan found the SDK calls in engine/build/writer (saw ${writerCalls})`);
   // The waiver must stay RARE and deliberate. If this ever grows large, the rule is being routed
   // around rather than followed.
   assert.ok(waived <= 5, `only a handful of deliberate ${OPT_OUT} waivers exist (saw ${waived})`);
@@ -556,7 +569,7 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
   // The requirement is NOT that the engine recovers — it is that it fails CLOSED and says what to
   // do, rather than continuing and shipping a half-applied artifact. This pins that, so a future
   // refactor of the error path cannot quietly downgrade it to a warning.
-  const { makeRunner, BuildHalt } = require(path.resolve(SCRIPTS_DIR, 'lib', 'entity-provision.js'));
+  const { makeRunner, BuildHalt } = require(path.resolve(SCRIPTS_DIR, 'host', 'entity-provision.js'));
   const { SdkError, createNodeWorkspaceStorage } = require(BUNDLE);
 
   const events = [];
@@ -580,32 +593,13 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
     'the failure is reported on the phase, not swallowed');
 });
 
-test('the committed bundle MATCHES its recorded provenance (a bundle-only change cannot go unnoticed)', () => {
-  // Provenance that is not checked against the artifact is decoration. Without this, someone could
-  // rebuild or hand-edit the bundle and leave PROVENANCE.json describing the previous one — which
-  // is a more convincing version of exactly the failure that motivated the file: a committed bundle
-  // whose stated origin was not its real origin.
-  const provPath = path.resolve(__dirname, '..', 'vendor', 'PROVENANCE.json');
-  assert.ok(fs.existsSync(provPath), 'the vendored bundle ships a PROVENANCE.json');
+// The provenance of the vendored SDK (cds-maker-sdk.provenance.json) records a clean, reproducible build. The hash and size of every vendored
+// file against that record are checked in vendor-sdk-split.test.js; this checks the build's hygiene fields. (The same checks once
+// ran over the v1 bundle's PROVENANCE.json; that bundle is no longer vendored.)
+test('the committed SDK provenance records a clean, reproducible build', () => {
+  const provPath = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.provenance.json');
+  assert.ok(fs.existsSync(provPath), 'the vendored SDK ships a cds-maker-sdk.provenance.json');
   const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
-
-  const bytes = fs.readFileSync(BUNDLE);
-  // Hash the LF-NORMALISED content, not the raw bytes.
-  //
-  // The raw bytes are not stable across platforms: git's end-of-line normalisation rewrites LF to
-  // CRLF on a Windows checkout, so the same commit yields a different size and hash than on Linux.
-  // This was not theoretical — the first version of this test passed on ubuntu and macOS and failed
-  // on windows-latest by exactly 60 bytes. `vendor/.gitattributes` marks the bundle `-text` so git
-  // stops converting it, and this normalisation keeps the assertion true even in a checkout that
-  // predates that rule or ignores it.
-  const normalised = Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-  const sha256 = require('node:crypto').createHash('sha256').update(normalised).digest('hex');
-  assert.strictEqual(prov.bundleBytes, normalised.length,
-    'PROVENANCE.json records the size of the bundle actually committed');
-  assert.strictEqual(prov.bundleSha256, sha256,
-    'PROVENANCE.json records the sha256 of the bundle actually committed — re-run '
-    + 'scripts/_vendor-build/build.js so the record matches the artifact');
-
   // A committed bundle must be reproducible: it may not come from an unknown or dirty source.
   assert.strictEqual(typeof prov.commit, 'string', 'the upstream commit is recorded');
   assert.match(prov.commit, /^[0-9a-f]{40}$/, 'the upstream commit is a full SHA, not a moving ref');
@@ -624,7 +618,7 @@ test('the committed bundle MATCHES its recorded provenance (a bundle-only change
   // The record names its source by commit SHA alone. It once also carried the subject of the commit the build ran on — normally
   // the monorepo's HEAD, a change that is usually not about the SDK at all — and a commit subject in a public file is an internal
   // change title, which can even carry a merge tool's PR id. The build no longer writes one; this keeps one from coming back.
-  assert.strictEqual('subject' in prov, false, 'PROVENANCE.json carries no commit subject: the SHA is what identifies the source');
+  assert.strictEqual('subject' in prov, false, 'cds-maker-sdk.provenance.json carries no commit subject: the SHA is what identifies the source');
 });
 
 test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either direction)', async () => {
@@ -670,20 +664,22 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
     // messages stated the opposite of the truth. The counter-example is now a genuinely
     // synchronous method, probed WITHOUT `await`.
     // The counter-example that makes "in either direction" true rather than a slogan, probed WITHOUT
-    // `await` so the check can actually fail. `assignMissingIds` is one of only three genuinely
-    // synchronous methods left on the bundle (with `assertLanguageMatches`/`assertStructurallyValid`)
-    // — measured by calling every SDK method and classifying the return.
+    // `await` so the check can actually fail. On the vendored SDK every member the plugin calls is
+    // async except `setHeaderAndNavigationRefresh`, which validates its argument and throws
+    // synchronously, as it did on v1 (the v1 counter-example, `assignMissingIds`, is not a member the
+    // plugin calls and is not exposed).
     //
     // Asserted to EXIST rather than guarded with `typeof`: a guarded probe silently becomes a no-op
     // the moment the method is renamed, which is exactly how the previous version of this check
     // rotted.
-    const stillSync = 'assignMissingIds';
+    const stillSync = 'setHeaderAndNavigationRefresh';
     assert.strictEqual(typeof sdk[stillSync], 'function',
       `${stillSync} must exist on the bundle — this counter-example is the only thing proving the async list is not just "everything"`);
-    const syncReturn = sdk[stillSync]({ tabs: [] });
-    assert.ok(!(syncReturn && typeof syncReturn.then === 'function'),
-      `${stillSync} is still synchronous. If it became async, its un-awaited call sites become the same `
-      + 'silent-corruption bug the list above exists to prevent — add it to ASYNC_SDK_METHODS and await it.');
+    let threw = null;
+    try { sdk[stillSync]('11111111-1111-1111-1111-111111111111', 'not a boolean'); } catch (error) { threw = error; }
+    assert.ok(threw && threw.code === 'VALIDATION_ERROR',
+      `${stillSync} still refuses a bad argument synchronously. If it became async, its refusal arrives as a rejection — `
+      + 'add it to ASYNC_SDK_METHODS and await it.');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -695,16 +691,23 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
 // the end-to-end path the CI test uses: production source in, findings out.
 test('MUTATION: dropping an await in real plugin source is caught', () => {
   const fsx = require('node:fs');
-  const target = path.join(SCRIPTS_DIR, 'lib', 'sdk-build.js');
-  const src = fsx.readFileSync(target, 'utf8');
-  // Find a genuine awaited call on the guarded surface and remove just the `await`.
-  const m = new RegExp(`await\\s+(\\w+)\\.(${ASYNC_SDK_METHODS.join('|')})\\(`).exec(src);
-  assert.ok(m, 'expected at least one awaited generic-surface call in sdk-build.js');
-  const mutated = src.slice(0, m.index) + src.slice(m.index + 'await '.length);
-  const hits = findUnawaitedCalls(mutated).filter((h) => h.kind === 'call');
-  assert.ok(hits.length > 0, 'removing an await must produce a finding');
-  // And the unmutated file is clean, so the finding came from the mutation and not from noise.
-  assert.deepStrictEqual(findUnawaitedCalls(src).filter((h) => h.kind === 'call'), []);
+  // The build writer was host/sdk-build.js alone; it is now that facade and the parts it was cut into (lib/build-writer/). Mutate the
+  // first guarded call in EVERY writer file that has one, so the path is pinned on each part's own source, not on one file only.
+  const { writerFiles } = require('./helpers/fresh-writer.js');
+  let mutatedFiles = 0;
+  for (const target of writerFiles()) {
+    const src = fsx.readFileSync(target, 'utf8');
+    // Every unmutated writer file is clean (the whole writer, as the one file was), so a finding below came from the mutation and not from noise.
+    assert.deepStrictEqual(findUnawaitedCalls(src).filter((h) => h.kind === 'call'), [], path.basename(target));
+    // Find a genuine awaited call on the guarded surface and remove just the `await`.
+    const m = new RegExp(`await\\s+(\\w+)\\.(${ASYNC_SDK_METHODS.join('|')})\\(`).exec(src);
+    if (!m) continue;
+    mutatedFiles += 1;
+    const mutated = src.slice(0, m.index) + src.slice(m.index + 'await '.length);
+    const hits = findUnawaitedCalls(mutated).filter((h) => h.kind === 'call');
+    assert.ok(hits.length > 0, `removing an await in ${path.basename(target)} must produce a finding`);
+  }
+  assert.ok(mutatedFiles > 0, 'expected at least one awaited generic-surface call in the build writer');
 });
 
 test('an unparseable file is REPORTED, never silently skipped', () => {
@@ -772,7 +775,7 @@ function throwawayWorkspaceGuard(src) {
     // `ancestors` is closest first: the first function in it is the one this node is written in (null at the top level).
     const scope = ancestors.find((a) => FUNCTION_NODES.has(a.type)) || null;
     // The directory is made by `fs.mkdtempSync` — what every entry point called before the plugin had one maker of throwaway workspaces — or by a call of
-    // `makeTempWorkspace` (lib/temp-workspace.js), which is what they call now. A CALL: the name is also in the import that brings the function in.
+    // `makeTempWorkspace` (host/temp-workspace.js), which is what they call now. A CALL: the name is also in the import that brings the function in.
     if (node.type === 'Identifier' && node.name === 'mkdtempSync') made.push({ node, scope });
     else if (node.type === 'CallExpression' && calledName(node) === 'makeTempWorkspace') made.push({ node, scope });
     else if (node.type === 'CallExpression' && calledName(node) === 'createMakerSdk') constructions.push({ node, scope });
@@ -983,7 +986,8 @@ test('the guard check has nothing to say about a file that makes no workspace or
 
 test('every CLI that mints a throwaway workspace constructs the SDK INSIDE its cleanup guard', () => {
   const dir = path.join(__dirname, '..');
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
+  // host/ is scanned beside the entry points: a host that made an SDK in a throwaway workspace would be held to the same guard.
+  const files = [...fs.readdirSync(dir).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(dir, 'host')).filter((f) => f.endsWith('.js')).map((f) => `host/${f}`)];
   const checked = [];
   for (const file of files) {
     const src = fs.readFileSync(path.join(dir, file), 'utf8');
@@ -993,9 +997,12 @@ test('every CLI that mints a throwaway workspace constructs the SDK INSIDE its c
     assert.ok(guard.problem === null, `${file}: ${guard.problem}`);
     checked.push(file);
   }
-  // A scan that matches nothing "passes" forever. These are the seven entry points that own a
+  // A scan that matches nothing "passes" forever. These are the five entry points that own a
   // throwaway workspace today, named below as well as counted, so that none can drop out of the scan while the count still holds.
-  const entryPoints = ['ai-preflight.js', 'build-model-app.js', 'download-model-app.js', 'provision-entities.js', 'provision-solution.js', 'teardown-model-app.js', 'verify-model-app.js'];
+  // The download is not one: its read runs on app.read over the process's own transport and makes no SDK or workspace
+  // (helpers/one-route.js NO_OWN_CONSTRUCTION holds it to that).
+  // verify-model-app.js hands its workspace and SDK to the Node verify environment, so its guard is scanned where it now lives.
+  const entryPoints = ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'teardown-model-app.js', 'host/verify-node.js'];
   for (const entry of entryPoints) assert.ok(checked.includes(entry), `${entry} was not scanned; scanned ${checked.join(', ')}`);
   assert.ok(checked.length >= entryPoints.length, `expected to scan at least ${entryPoints.length} entry points, scanned ${checked.length}: ${checked.join(', ')}`);
 });

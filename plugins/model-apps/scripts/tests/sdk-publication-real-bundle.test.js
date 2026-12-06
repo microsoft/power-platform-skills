@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=pin
 // THE PUBLICATION RULES OF THE BUNDLED SDK THAT THE SKILLS ARE BUILT ON, pinned at its boundary.
 //
 // What a maker sees in a model-driven app is what was PUBLISHED, and each skill decides its own publishes from what the SDK publishes
@@ -7,7 +7,7 @@
 // saved and never live. These are the rules the skills rely on, each asserted on the requests the SDK sends to the stateful fake
 // environment (helpers/fake-lifecycle-org.js) through the plugin's own HTTP client:
 //
-//   - a generative page push — create or update — publishes NOTHING. The page backend (lib/genpage-sdk.js) publishes the page itself
+//   - a generative page push — create or update — publishes NOTHING. The page backend (host/genpage-sdk.js) publishes the page itself
 //     after it has checked what was written (`publish`, `publishArtifact('genPage', id, { verify: true })`), and the build publishes the
 //     app after the page is in its navigation; a push that published would put an unchecked draft live.
 //   - publishArtifact('genPage') sends exactly one PublishXml, naming the page, and the published copy is then what was pushed.
@@ -22,8 +22,8 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 
 const PAGE_ID = '33333333-0000-4000-8000-000000000001';
 const SOURCE = "import * as React from 'react';\nexport default function WidgetPage() { return <div>Widgets</div>; }\n";

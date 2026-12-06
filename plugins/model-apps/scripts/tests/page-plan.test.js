@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Coverage for the App Spec -> genpage-plan.md adapter (/app-builder Phase 1.5 had no
 // executable page-worker contract). The worker's contract is references/plan-schema.md, so these
 // tests assert the projection is schema-faithful — every required section, in order, and every
@@ -12,7 +12,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const {
   buildPagePlan, REQUIRED_PAGE_FIELDS, pageFile, pageEntities, pageDataMode, needsCaching, navTargets,
-} = require('../lib/page-plan.js');
+} = require('../../engine/features/pages/page-plan.js');
 
 function spec() {
   return {
@@ -498,7 +498,7 @@ test('CLI refuses to write the plan through a link, a hard link or a folder, and
 });
 
 test('CLI refuses a plan path it cannot inspect, and writes no plan', (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-pageplan-leafstat-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pageplan-leafstat-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
@@ -526,7 +526,7 @@ test('CLI refuses a plan path it cannot inspect, and writes no plan', (t) => {
 });
 
 test('CLI refuses a working directory it cannot inspect, and writes no plan', (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-pageplan-lstat-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pageplan-lstat-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
@@ -553,7 +553,7 @@ test('CLI refuses a working directory it cannot inspect, and writes no plan', (t
 });
 
 test('CLI refuses to write a plan when a referenced sample is absent', (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-pageplan-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pageplan-nosample-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   const outPath = path.join(dir, 'app-builder-page-plan.md');

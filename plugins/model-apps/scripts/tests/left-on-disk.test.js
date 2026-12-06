@@ -1,10 +1,10 @@
-'use strict';
-// lib/left-on-disk.js: the one wording of what a command says when the page backend could not remove a workspace it made. The commands that use it — and
+'use strict'; // @test area=support layer=unit kind=behaviour
+// engine/support/left-on-disk.js: the one wording of what a command says when the page backend could not remove a workspace it made. The commands that use it — and
 // that each say it, in the channel of their own — are tested with the commands (genpage.test.js, genpage-upload.test.js, genpage-base.test.js, apps.test.js,
 // verify-model-app.test.js, sdk-build-pages-deploy.test.js, build-model-app.test.js).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { leftOnDiskWarning } = require('../lib/left-on-disk.js');
+const { leftOnDiskWarning } = require('../../engine/support/left-on-disk.js');
 
 test('a non-empty `{ left }` is one warning that names every folder and says what to do; anything else says nothing', () => {
   assert.strictEqual(

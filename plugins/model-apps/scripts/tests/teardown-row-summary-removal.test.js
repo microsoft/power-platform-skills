@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // Teardown's row-summary step says what the SDK found. `removeRowSummary` looks the table's skill row up itself and answers `{ removed: true }` when the table had a row summary and it is
 // gone, and `{ removed: false }` — deleting nothing — when it had none (cds-maker-sdk 9a0c9f03). The SDK used to answer nothing in both cases, so the step took "the call did not throw" for "one
 // was deleted" and a table with no row summary was reported `✓ row summary <table> (1 deleted)`; 2.16.0 looked for the skill row first, with a read of its own, to tell them apart. The step now
@@ -10,10 +10,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { runTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
@@ -138,7 +138,7 @@ test('a removal that fails is not a deletion: said on the step in the SDK\u2019s
   assert.deepStrictEqual(result.skipped.filter((s) => /^row summary new_memo/.test(s)), [`row summary new_memo (1 not removed: ${words} \u2014 skipped)`]);
 });
 
-// The review's case: the table is kept (`existing: true`) and every other artifact is absent, so nothing at all is deleted. The closing line counts the events the engine emitted, so a wholly failed
+// The case: the table is kept (`existing: true`) and every other artifact is absent, so nothing at all is deleted. The closing line counts the events the engine emitted, so a wholly failed
 // removal that was emitted as a step that deleted something put a deletion in the total that the step line and the JSON result both deny.
 const RETAINED = { ...SPEC, entities: [{ ...SPEC.entities[0], existing: true }] };
 const CLOSING_WHEN_NOTHING_WAS_DELETED = /\u2014 0 deleted, 5 not found, 0 failed, 2 kept \(7 steps\)$/;

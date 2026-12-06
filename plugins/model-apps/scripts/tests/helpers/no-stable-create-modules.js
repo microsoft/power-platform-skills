@@ -1,7 +1,7 @@
 'use strict';
 
 // Runs `fn` as if no stable-id create module were part of the plugin, and reports every attempt to load one.
-// The configuration kinds use the plain create path (lib/creates-passthrough.js) in this release, so the default build
+// The configuration kinds use the plain create path (host/creates-passthrough.js) in this release, so the default build
 // port and the standalone CLI must work when those modules do not exist at all, and must not try to load them. A
 // require of any of these names (the stable-id port, its plan, its local record, its reader, its capability catalog,
 // its id derivation) is recorded and fails as a missing module does, whatever is on disk:

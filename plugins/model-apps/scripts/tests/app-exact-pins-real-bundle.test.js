@@ -1,14 +1,14 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 
 // app.mainFormsOnUpdate "exact" and app.pinDeclaredArtifacts, through the REAL vendored SDK (helpers/app-pin-server.js),
 // plus the plugin-side rules that decide what reaches it.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { applyAppMainForms, pinDeclaredArtifacts, declaredAppPins, appComponentsFor, exactMembershipOutcome, publishedMainFormsProof } = require('../lib/app-components.js');
+const { applyAppMainForms, pinDeclaredArtifacts, declaredAppPins, appComponentsFor, exactMembershipOutcome, publishedMainFormsProof } = require('../../engine/managed/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
-const { createAppPublication } = require('../lib/app-publication-policy.js');
-const { publishTargets } = require('../lib/sdk-build.js');
+const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
+const { publishTargets } = require('../host/sdk-build.js');
 const { appPinServer, SITEMAP, VIEW, CHART, OFFNAV_CHART, FORM_QUICK, OFFNAV_FORM_A, OFFNAV_FORM_B } = require('./helpers/app-pin-server.js');
 
 const MAIN = { contoso_item: [FORM_A] };

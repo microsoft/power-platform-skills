@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The navigation verbs through the REAL vendored SDK, end to end from the command line:
 //   --draft   saves the app's navigation and publishes nothing; the answer says what was saved and what runs as the service was read to say, never
 //             that the change is live.
@@ -10,11 +10,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const genpageMain = require('../genpage.js').main;
 const uploadMain = require('../genpage-upload.js').main;
-const genpageBase = require('../lib/genpage-base.js');
+const genpageBase = require('../host/genpage-base.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 const { withAppComponents } = require('./helpers/fake-app-components.js');
 
@@ -133,7 +133,7 @@ test('REAL BUNDLE: while a build of the same app holds its pages lease, add-to-a
   });
 });
 
-// The app's unique name names its lease, and is read before the edit (lib/standalone-page-lease.js). A read that fails — the service unavailable, or an answer that is
+// The app's unique name names its lease, and is read before the edit (host/standalone-page-lease.js). A read that fails — the service unavailable, or an answer that is
 // not the collection asked for — leaves the lease unresolvable: each command is refused with one JSON result, GENPAGE_APP_LEASE_UNRESOLVED and outcome "nothing", the
 // read's own failure in its message, nothing written, and the backend's throwaway workspace removed (inWorld). The command is never left to throw with nothing on stdout.
 const NAME_READ = /RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,uniquename&/;

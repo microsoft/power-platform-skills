@@ -1,17 +1,17 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runDownload, main } = require('../download-model-app.js');
-const { migrateAppSpec, validateAppSpec } = require('../lib/app-spec.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { planTeardown } = require('../lib/sdk-teardown.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
+const { migrateAppSpec, validateAppSpec } = require('../host/app-spec.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
+const { planTeardown } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
-const snapshot = require('../lib/apply-snapshot.js');
-const snapshotStore = require('../lib/apply-snapshot-store.js');
+const snapshot = require('../host/apply-snapshot.js');
+const snapshotStore = require('../host/apply-snapshot-store.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
@@ -270,7 +270,7 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
     });
     assert.strictEqual(rebuild.ok, true);
     assert.strictEqual(rebuild.created.app, APP_ID, 'a display-name rename cannot redirect the rebuild');
-    // `created.pages` is a null-prototype map (lib/own-keys.js: a page's key can be `constructor`), so its entries are compared.
+    // `created.pages` is a null-prototype map (engine/support/own-keys.js: a page's key can be `constructor`), so its entries are compared.
     assert.deepStrictEqual({ ...rebuild.created.pages }, { overview: OVERVIEW_ID, detail: DETAIL_ID });
     assert.ok(!fixture.calls.some((c) => ['createTable', 'createRelationship', 'enrichDefaultViews'].includes(c.method)),
       `reused tables and relationships are not recreated or enriched: ${JSON.stringify(fixture.calls.filter((c) => ['createTable', 'createRelationship', 'enrichDefaultViews'].includes(c.method)))}`);
@@ -328,15 +328,26 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
     assert.deepStrictEqual(calls, [], 'absence of destructive approval prevents every remote call');
     assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), before, 'approval refusal leaves eligibility untouched');
 
-    const lease = snapshotStore.acquireLease(workspaceDir);
-    assert.strictEqual(lease.ok, true);
+    // Another writer holds the workspace lease when the teardown fences the snapshot. It is taken at the fence, not before the teardown starts:
+    // the teardown's own lease takes the workspace lease first, at its start, and would wait for it there instead (host/app-operation-lease.js).
+    const realTombstone = snapshotStore.tombstoneSnapshot;
+    let lease = null;
+    snapshotStore.tombstoneSnapshot = (...args) => {
+      lease = snapshotStore.acquireLease(workspaceDir);
+      assert.strictEqual(lease.ok, true);
+      return realTombstone(...args);
+    };
     try {
       const blocked = await teardownModelApp(spec, { apply: true, allowDestructive: true, workspaceDir }, { sdk });
+      assert.ok(lease, 'the teardown reached its fence');
       assert.strictEqual(blocked.ok, false);
       assert.match(blocked.errors.join(' '), /could not fence.*nothing was deleted/);
       assert.deepStrictEqual(calls, [], 'tombstone contention prevents every remote call');
       assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), before);
-    } finally { snapshotStore.releaseLease(lease); }
+    } finally {
+      snapshotStore.tombstoneSnapshot = realTombstone;
+      snapshotStore.releaseLease(lease);
+    }
 
     const events = [];
     const clean = await teardownModelApp(spec, { apply: true, allowDestructive: true, workspaceDir }, { sdk, emit: (e) => events.push(e) });
@@ -436,9 +447,9 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
 // The source environment is an app made in Maker, so it carries no page manifest, with two pages whose names make one slug. The lower id is "Work_Order"; by
 // name "Work Order" comes first (a space sorts before an underscore), so the order the pages are written in is not the id order. `earlierKeyOfId` is how
 // the earlier download — an earlier release's — keyed them: in id order (a file system that lists folders by name) or in the other order (one that does not).
-// The other environment holds its pages under ids of its own. `beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, runCli, treeOf })` is
+// The other environment holds its pages under ids of its own. `beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, treeOf })` is
 // called once the copy is deployed and before the app is downloaded again, to leave the working folder as a test needs it; `attempt(options)` is one
-// `runDownload` and `runCli(...flags)` one run of the command line's `main`. Answers what the last download said on stderr.
+// `runDownload`. Answers what the last download said on stderr. The command line's own answer to such a folder is download-page-keys.test.js's (`--reset-page-keys is a switch of the download`).
 async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false, beforeRedownload = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'download-keys-redeploy-'));
   const previousPath = process.env.PATH;
@@ -522,20 +533,6 @@ async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false
     const attempt = (options = {}) => saying(async () => ({
       result: await runDownload({ sdk: await readerOf(), genpage: source.genpage, outDir: sourceDir, appId: APP_ID, appUnique: APP_UNIQUE, ...options }),
     }));
-    // The same through the command line's own entry point, with only its side effects replaced.
-    const runCli = (...flags) => saying(async () => {
-      const emitted = [];
-      const sdk = await readerOf();
-      await main({
-        argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', sourceDir, ...flags],
-        preflightAuth: async () => ({ ok: true }),
-        makeDownloadSdk: async () => ({ sdk, cleanup() {} }),
-        makeGenpageSdk: () => source.genpage,
-        emitResult: (ok, payload) => emitted.push({ ok, payload }),
-        exit: (code) => assert.fail(`unexpected exit ${code}`),
-      });
-      return { emitted };
-    });
     let lastStderr = '';
     const download = async () => {
       const { result, stderr } = await attempt();
@@ -571,7 +568,7 @@ async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false
 
     // The unchanged app is downloaded again, into the same folder (as a test may have left it) or (the earlier spec being gone) into an empty one.
     if (fromEmptyFolder) fs.rmSync(path.join(sourceDir, 'app-spec.json'));
-    if (beforeRedownload) await beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, runCli, treeOf });
+    if (beforeRedownload) await beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, treeOf });
     const again = await download();
     const rebuilt = await deploy(portable(again));
     // What matters first: the other environment's pages. Each id holds its own name and content, as it did before the second download.
@@ -603,7 +600,7 @@ test('with the earlier spec gone, a download into an empty folder mints the keys
 
 // A page id does not say which app a key belongs to — a page can be in several apps, each with its own page manifest and so its own keys — so a spec in the working
 // folder is the earlier keys of THIS app only when it says it is of this app (`app.uniqueName`). An authored spec derives its identity from its publisher prefix and
-// name (appUniqueName in lib/sdk-build.js) and writes none, and it can hold the page ids of this app with the keys of another.
+// name (appUniqueName in host/sdk-build.js) and writes none, and it can hold the page ids of this app with the keys of another.
 test('a spec of another app that names no app.uniqueName cannot give the pages of a deployed copy each other\'s keys, and the download says the file was not used', async () => {
   const { stderr } = await redeployAfterRedownload({ [OVERVIEW_ID]: 'work-order', [DETAIL_ID]: 'work-order-2' }, {
     beforeRedownload: async ({ sourceDir, first, rekeyed, portable }) => {
@@ -623,7 +620,7 @@ test('a spec of another app that names no app.uniqueName cannot give the pages o
 // the file, so the download stops instead of guessing; once the file is corrected it keeps the earlier keys.
 test('an earlier spec that gives one key to two pages is refused without touching the folder, and once it is corrected a re-download still cannot swap the pages of a deployed copy', async () => {
   await redeployAfterRedownload({ [OVERVIEW_ID]: 'work-order-2', [DETAIL_ID]: 'work-order' }, {
-    beforeRedownload: async ({ sourceDir, first, attempt, runCli, treeOf }) => {
+    beforeRedownload: async ({ sourceDir, first, attempt, treeOf }) => {
       const specPath = path.join(sourceDir, 'app-spec.json');
       const erroneous = clone(first);
       erroneous.pages.push({ ...clone(erroneous.pages.find((p) => p.pageId === OVERVIEW_ID)), key: 'work-order' });
@@ -634,9 +631,8 @@ test('an earlier spec that gives one key to two pages is refused without touchin
       assert.strictEqual(refused.result.ok, false, 'the download does not guess which page owns `work-order`');
       assert.strictEqual(refused.result.code, 'page-keys-ambiguous');
       assert.ok(refused.result.error.includes('--reset-page-keys'), refused.result.error);
-      // The command line gives the same answer, in the JSON a caller reads, and the folder is as it was.
-      const cli = await runCli();
-      assert.deepStrictEqual(cli.emitted.map((e) => [e.ok, e.payload.code, e.payload.pages.map((p) => p.name)]), [[false, 'page-keys-ambiguous', ['Work Order', 'Work_Order']]]);
+      // The command line prints the same answer in the JSON a caller reads (download-page-keys.test.js); the folder is as it was.
+      assert.deepStrictEqual(refused.result.pages.map((p) => p.name), ['Work Order', 'Work_Order']);
       assert.deepStrictEqual(treeOf(sourceDir), untouched, 'a refused download changes nothing in the working folder');
 
       // The explicit way on: fresh keys for the two pages, by page id, and the download says so. (That is the one way left to exchange what they hold.)

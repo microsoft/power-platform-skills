@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Task tracking is optional for an agent. A host that recognizes the `todo` alias has not thereby handed a subagent a
 // task tool: a Copilot CLI session gave genpage-page-builder only view, create, edit and grep although its frontmatter
 // declares TaskCreate, TaskUpdate and todo. An agent whose steps say "call TaskCreate" and nothing else has an

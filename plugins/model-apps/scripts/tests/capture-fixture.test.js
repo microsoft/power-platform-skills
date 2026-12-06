@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -28,9 +28,33 @@ function writeFiles(dir, files) {
   }
 }
 
-function runScript(args) {
-  const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+function runScript(args, scriptPath = script) {
+  const r = spawnSync(process.execPath, [scriptPath, ...args], { encoding: 'utf8' });
   return { code: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+// The CLI writes its fixture beside itself (REPO_ROOT/evals/model-apps/genpage/fixtures), and the suite runs in parallel with tests that
+// walk that folder (url-service-parity reads every .md under evals/model-apps): a walk that listed a capture this test was removing failed
+// on ENOENT/EPERM, one run in a few on a loaded machine. So the cases that write run the script itself — a byte-for-byte copy — from a tree
+// of their own: its one library resolves to the real one, and evals.json is the real list, so the eval ids are what the real CLI knows.
+// Each folder's removal is registered with the test as soon as the folder exists, so a step of the set-up that fails leaves nothing behind.
+function tempDirFor(t, prefix) {
+  const dir = mkTempDir(prefix);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+function isolatedCapture(t) {
+  const root = tempDirFor(t, 'capture-cli-tree-');
+  const scriptsDir = path.join(root, 'plugins', 'model-apps', 'scripts');
+  writeFiles(root, {
+    'plugins/model-apps/scripts/host/output-redaction.js': `module.exports = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'output-redaction.js'))});\n`,
+    'evals/model-apps/genpage/evals.json': fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'evals.json')),
+  });
+  fs.copyFileSync(script, path.join(scriptsDir, 'capture-fixture.js'));
+  return {
+    script: path.join(scriptsDir, 'capture-fixture.js'),
+    fixtureDir: (name) => path.join(root, 'evals', 'model-apps', 'genpage', 'fixtures', name),
+  };
 }
 
 // ---------- parseArgs ----------
@@ -118,56 +142,46 @@ test('shouldCopyFile: rejects .DS_Store / Thumbs.db', () => {
 
 // ---------- copyAllowedFiles ----------
 
-test('copyAllowedFiles: copies allowlisted files, skips others', () => {
-  const src = mkTempDir('src-');
-  const dst = mkTempDir('dst-');
+test('copyAllowedFiles: copies allowlisted files, skips others', (t) => {
+  const src = tempDirFor(t, 'src-');
+  const dst = tempDirFor(t, 'dst-');
   fs.rmSync(dst, { recursive: true, force: true }); // function will recreate
-  try {
-    writeFiles(src, {
-      'page.tsx': 'export default GeneratedComponent;',
-      'RuntimeTypes.ts': 'export interface Account {}',
-      'workflow-log.md': '# log',
-      'genpage-plan.md': '# plan',
-      'entity-creation-log.md': '# entity log',
-      'package.json': '{"name":"x"}',
-      'genpage.d.ts': 'declare global {}',
-      'something.log': 'noise',
-      'weird.txt': 'no',
-    });
-    const result = copyAllowedFiles(src, dst);
-    assert.deepEqual(
-      result.copied.sort(),
-      ['entity-creation-log.md', 'genpage-plan.md', 'page.tsx', 'RuntimeTypes.ts', 'workflow-log.md'].sort(),
-    );
-    // Verify the right files actually landed
-    assert.ok(fs.existsSync(path.join(dst, 'page.tsx')));
-    assert.ok(fs.existsSync(path.join(dst, 'workflow-log.md')));
-    assert.ok(!fs.existsSync(path.join(dst, 'package.json')));
-    assert.ok(!fs.existsSync(path.join(dst, 'genpage.d.ts')));
-    assert.ok(!fs.existsSync(path.join(dst, 'something.log')));
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-    fs.rmSync(dst, { recursive: true, force: true });
-  }
+  writeFiles(src, {
+    'page.tsx': 'export default GeneratedComponent;',
+    'RuntimeTypes.ts': 'export interface Account {}',
+    'workflow-log.md': '# log',
+    'genpage-plan.md': '# plan',
+    'entity-creation-log.md': '# entity log',
+    'package.json': '{"name":"x"}',
+    'genpage.d.ts': 'declare global {}',
+    'something.log': 'noise',
+    'weird.txt': 'no',
+  });
+  const result = copyAllowedFiles(src, dst);
+  assert.deepEqual(
+    result.copied.sort(),
+    ['entity-creation-log.md', 'genpage-plan.md', 'page.tsx', 'RuntimeTypes.ts', 'workflow-log.md'].sort(),
+  );
+  // Verify the right files actually landed
+  assert.ok(fs.existsSync(path.join(dst, 'page.tsx')));
+  assert.ok(fs.existsSync(path.join(dst, 'workflow-log.md')));
+  assert.ok(!fs.existsSync(path.join(dst, 'package.json')));
+  assert.ok(!fs.existsSync(path.join(dst, 'genpage.d.ts')));
+  assert.ok(!fs.existsSync(path.join(dst, 'something.log')));
 });
 
-test('copyAllowedFiles: skips node_modules directory', () => {
-  const src = mkTempDir('src-');
-  const dst = mkTempDir('dst-');
+test('copyAllowedFiles: skips node_modules directory', (t) => {
+  const src = tempDirFor(t, 'src-');
+  const dst = tempDirFor(t, 'dst-');
   fs.rmSync(dst, { recursive: true, force: true });
-  try {
-    writeFiles(src, {
-      'page.tsx': 'x',
-      'node_modules/react/index.js': 'noise',
-    });
-    const result = copyAllowedFiles(src, dst);
-    assert.ok(result.copied.includes('page.tsx'));
-    assert.ok(!fs.existsSync(path.join(dst, 'node_modules')));
-    assert.ok(result.skipped.some((s) => s.name.startsWith('node_modules')));
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-    fs.rmSync(dst, { recursive: true, force: true });
-  }
+  writeFiles(src, {
+    'page.tsx': 'x',
+    'node_modules/react/index.js': 'noise',
+  });
+  const result = copyAllowedFiles(src, dst);
+  assert.ok(result.copied.includes('page.tsx'));
+  assert.ok(!fs.existsSync(path.join(dst, 'node_modules')));
+  assert.ok(result.skipped.some((s) => s.name.startsWith('node_modules')));
 });
 
 // ---------- parseTapSummary ----------
@@ -232,132 +246,99 @@ test('CLI: exits 1 when working dir does not exist', () => {
   assert.match(r.stderr, /does not exist/);
 });
 
-test('CLI: exits 1 when eval id unknown', () => {
-  const src = mkTempDir('src-');
-  try {
-    writeFiles(src, { 'page.tsx': 'x' });
-    const r = runScript([
-      '--working-dir', src,
-      '--eval', '999',
-      '--slug', 'test',
-      '--skip-verify',
-    ]);
-    assert.equal(r.code, 1);
-    assert.match(r.stderr, /no eval with id 999/);
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-  }
+test('CLI: exits 1 when eval id unknown', (t) => {
+  const src = tempDirFor(t, 'src-');
+  writeFiles(src, { 'page.tsx': 'x' });
+  const r = runScript([
+    '--working-dir', src,
+    '--eval', '999',
+    '--slug', 'test',
+    '--skip-verify',
+  ]);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /no eval with id 999/);
 });
 
-test('CLI: exits 2 when no allowlisted files in working dir', () => {
-  const src = mkTempDir('src-');
-  try {
-    writeFiles(src, { 'noise.log': 'x', 'package.json': '{}' });
-    const r = runScript([
-      '--working-dir', src,
-      '--eval', '2',
-      '--slug', 'empty-test',
-      '--skip-verify',
-    ]);
-    assert.equal(r.code, 2);
-    assert.match(r.stderr, /no allowlisted files/);
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-  }
+test('CLI: exits 2 when no allowlisted files in working dir', (t) => {
+  const src = tempDirFor(t, 'src-');
+  writeFiles(src, { 'noise.log': 'x', 'package.json': '{}' });
+  const r = runScript([
+    '--working-dir', src,
+    '--eval', '2',
+    '--slug', 'empty-test',
+    '--skip-verify',
+  ]);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /no allowlisted files/);
 });
 
-test('CLI: writes fixture and reports JSON summary', () => {
-  const src = mkTempDir('src-');
+test('CLI: writes fixture and reports JSON summary', (t) => {
+  const src = tempDirFor(t, 'src-');
   const slug = `capture-cli-test-${Date.now()}`;
-  const fixtureDir = path.join(
-    __dirname, '..', '..', '..', '..',
-    'evals', 'model-apps', 'genpage', 'fixtures',
-    `2-${slug}`,
-  );
-  try {
-    writeFiles(src, {
-      'page.tsx': `import { makeStyles } from '@fluentui/react-components';
+  const tree = isolatedCapture(t);
+  const fixtureDir = tree.fixtureDir(`2-${slug}`);
+  writeFiles(src, {
+    'page.tsx': `import { makeStyles } from '@fluentui/react-components';
 const useStyles = makeStyles({ r: {} });
 const data = [{a:1},{a:2}];
 const GeneratedComponent = (props) => { const { pageInput } = props; void pageInput; return <div/>; };
 export default GeneratedComponent;`,
-      'workflow-log.md': '# log\n',
-      'package.json': '{"name":"x"}', // should be skipped
-    });
-    const r = runScript([
-      '--working-dir', src,
-      '--eval', '2',
-      '--slug', slug,
-      '--skip-verify',
-    ]);
-    assert.equal(r.code, 0, `stderr: ${r.stderr}`);
-    const summary = JSON.parse(r.stdout);
-    assert.equal(summary.eval, 2);
-    assert.equal(summary.slug, slug);
-    assert.ok(summary.copied.includes('page.tsx'));
-    assert.ok(summary.copied.includes('workflow-log.md'));
-    assert.ok(!summary.copied.includes('package.json'));
-    assert.equal(summary.layer1, undefined, '--skip-verify omits layer1');
-    assert.ok(fs.existsSync(fixtureDir));
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-    fs.rmSync(fixtureDir, { recursive: true, force: true });
-  }
+    'workflow-log.md': '# log\n',
+    'package.json': '{"name":"x"}', // should be skipped
+  });
+  const r = runScript([
+    '--working-dir', src,
+    '--eval', '2',
+    '--slug', slug,
+    '--skip-verify',
+  ], tree.script);
+  assert.equal(r.code, 0, `stderr: ${r.stderr}`);
+  const summary = JSON.parse(r.stdout);
+  assert.equal(summary.eval, 2);
+  assert.equal(summary.slug, slug);
+  assert.ok(summary.copied.includes('page.tsx'));
+  assert.ok(summary.copied.includes('workflow-log.md'));
+  assert.ok(!summary.copied.includes('package.json'));
+  assert.equal(summary.layer1, undefined, '--skip-verify omits layer1');
+  assert.ok(fs.existsSync(fixtureDir));
 });
 
-test('CLI: refuses to overwrite without --force', () => {
-  const src = mkTempDir('src-');
+test('CLI: refuses to overwrite without --force', (t) => {
+  const src = tempDirFor(t, 'src-');
   const slug = `force-test-${Date.now()}`;
-  const fixtureDir = path.join(
-    __dirname, '..', '..', '..', '..',
-    'evals', 'model-apps', 'genpage', 'fixtures',
-    `2-${slug}`,
-  );
-  try {
-    // First capture
-    writeFiles(src, { 'page.tsx': 'first', 'workflow-log.md': '#' });
-    const r1 = runScript([
-      '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify',
-    ]);
-    assert.equal(r1.code, 0);
+  const tree = isolatedCapture(t);
+  // First capture
+  writeFiles(src, { 'page.tsx': 'first', 'workflow-log.md': '#' });
+  const r1 = runScript([
+    '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify',
+  ], tree.script);
+  assert.equal(r1.code, 0);
 
-    // Second capture without --force should fail
-    const r2 = runScript([
-      '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify',
-    ]);
-    assert.equal(r2.code, 2);
-    assert.match(r2.stderr, /already exists/);
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-    fs.rmSync(fixtureDir, { recursive: true, force: true });
-  }
+  // Second capture without --force should fail
+  const r2 = runScript([
+    '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify',
+  ], tree.script);
+  assert.equal(r2.code, 2);
+  assert.match(r2.stderr, /already exists/);
 });
 
-test('CLI: --force overwrites existing fixture', () => {
-  const src = mkTempDir('src-');
+test('CLI: --force overwrites existing fixture', (t) => {
+  const src = tempDirFor(t, 'src-');
   const slug = `overwrite-test-${Date.now()}`;
-  const fixtureDir = path.join(
-    __dirname, '..', '..', '..', '..',
-    'evals', 'model-apps', 'genpage', 'fixtures',
-    `2-${slug}`,
-  );
-  try {
-    writeFiles(src, { 'page.tsx': 'v1', 'workflow-log.md': '# v1' });
-    runScript([
-      '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify',
-    ]);
-    // overwrite source
-    fs.writeFileSync(path.join(src, 'page.tsx'), 'v2');
-    const r = runScript([
-      '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify', '--force',
-    ]);
-    assert.equal(r.code, 0);
-    const content = fs.readFileSync(path.join(fixtureDir, 'page.tsx'), 'utf8');
-    assert.equal(content, 'v2');
-  } finally {
-    fs.rmSync(src, { recursive: true, force: true });
-    fs.rmSync(fixtureDir, { recursive: true, force: true });
-  }
+  const tree = isolatedCapture(t);
+  const fixtureDir = tree.fixtureDir(`2-${slug}`);
+  writeFiles(src, { 'page.tsx': 'v1', 'workflow-log.md': '# v1' });
+  runScript([
+    '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify',
+  ], tree.script);
+  // overwrite source
+  fs.writeFileSync(path.join(src, 'page.tsx'), 'v2');
+  const r = runScript([
+    '--working-dir', src, '--eval', '2', '--slug', slug, '--skip-verify', '--force',
+  ], tree.script);
+  assert.equal(r.code, 0);
+  const content = fs.readFileSync(path.join(fixtureDir, 'page.tsx'), 'utf8');
+  assert.equal(content, 'v2');
 });
 
 // Every other CLI success path passes --skip-verify, so a capture that never starts the runners —
@@ -366,12 +347,12 @@ test('CLI: --force overwrites existing fixture', () => {
 // variable at an isolated tree before compiling. The documented review rule is "both `failures`
 // arrays empty → good to commit", so a runner that produced no verdict (nonzero exit without a
 // failing assertion, or no assertions at all) must land in `failures`, not leave them empty.
-test('default capture executes both layers and reports runner failure', async () => {
-  const root = mkTempDir('capture-tree-');
+test('default capture executes both layers and reports runner failure', async (t) => {
+  const root = tempDirFor(t, 'capture-tree-');
   const scriptsDir = path.join(root, 'plugins', 'model-apps', 'scripts');
   const evalDir = path.join(root, 'evals', 'model-apps', 'genpage');
   const marker = path.join(root, 'runners.log');
-  const working = mkTempDir('capture-work-');
+  const working = tempDirFor(t, 'capture-work-');
   const prevDirname = global.__dirname;
   const prevLog = console.log;
   const prevErr = console.error;
@@ -507,7 +488,5 @@ process.exit(Number(process.env.CAPTURE_L${layer}_CODE || 0));
       if (savedEnv[k] === undefined) delete process.env[k];
       else process.env[k] = savedEnv[k];
     }
-    fs.rmSync(root, { recursive: true, force: true });
-    fs.rmSync(working, { recursive: true, force: true });
   }
 });

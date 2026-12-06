@@ -1,8 +1,9 @@
+// @test area=engine-core layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
-const { buildSeedGroup } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
+const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { buildSeedGroup } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
 
 function base() {
   return {
@@ -887,13 +888,13 @@ test('minimumPluginVersion refuses a spec that needs a newer plugin than the one
   // requirement neither satisfied nor overridden. Driven by making BOTH manifest reads throw.
   const fs = require('node:fs');
   const realRead = fs.readFileSync;
-  delete require.cache[require.resolve('../lib/app-spec.js')];
+  delete require.cache[require.resolve('../host/app-spec.js')];
   fs.readFileSync = function (p, ...rest) {
     if (String(p).includes('plugin.json')) { const e = new Error('EACCES'); e.code = 'EACCES'; throw e; }
     return realRead.call(this, p, ...rest);
   };
   try {
-    const isolated = require('../lib/app-spec.js');
+    const isolated = require('../host/app-spec.js');
     const r = isolated.validateAppSpec(Object.assign(base(), { minimumPluginVersion: '99.0.0' }), { profile: 'plan' });
     assert.strictEqual(r.ok, false, 'an unreadable manifest must not satisfy a declared minimum');
     assert.ok(r.errors.some((e) => /could not be read/.test(e)),
@@ -903,7 +904,7 @@ test('minimumPluginVersion refuses a spec that needs a newer plugin than the one
       'a spec with no minimumPluginVersion must still validate when the manifest is unreadable');
   } finally {
     fs.readFileSync = realRead;
-    delete require.cache[require.resolve('../lib/app-spec.js')];
+    delete require.cache[require.resolve('../host/app-spec.js')];
   }
 });
 
@@ -982,9 +983,9 @@ test('#827: a view written with `where`, `conditions`, `orderBy` or `table` is r
   }
 });
 
-test('#827: no script but the verify CLI passes the view key downgrade', () => {
+test('#827: no script but the verify operation passes the view key downgrade', () => {
   const { scriptsMatching } = require('./helpers/production-scripts.js');
-  assert.deepStrictEqual(scriptsMatching(/viewKeys\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/viewKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });
 
 test('#799: every key the build reads on a view and its filters stays error- and warning-free', () => {

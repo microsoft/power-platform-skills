@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // Verify runs its independent reads side by side. These tests prove three things about that:
 //   * the reads really overlap (and stay bounded);
@@ -11,10 +11,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { resolveRoleBusinessUnit } = require('../lib/sdk-build.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { resolveRoleBusinessUnit } = require('../host/sdk-build.js');
 const { readerFor } = require('../verify-model-app.js');
-const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
+const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
 const { turn, hash, instrument, callKeys } = require('./helpers/read-probe.js');
 
 // --- a spec and reader that reach most sections of verify ------------------------------------------
@@ -407,7 +407,7 @@ test('endPageReads starts nothing after it — no read of a page, no listing —
 // taken back. So the reader asks the backend to close that workspace: the read still in flight is refused its next write, and the folder is removed (once
 // the storage calls under way have settled) before endPageReads answers — a verify CLI that exits right after has left no folder of page sources behind.
 test('endPageReads closes and removes the workspace the page reads were writing into before it answers — the read in flight is cut short and cannot put it back — and starts nothing after it', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const server = new FakeGenPageServer();
   server.seedPage(PAGE_OVERVIEW, { name: 'Overview', source: 'export default function Overview() { return null; }\n' });
@@ -466,8 +466,8 @@ test('endPageReads waits for the backend to close its workspace only for a bound
 // dispose() is verify's last act before the process exits, so it has to JOIN that cleanup: answering while the page's source is still on disk would end the
 // process with the source left behind.
 test('the final dispose() joins the cleanup a bounded endPageReads left draining — it answers only once the workspace, and the page source in it, are gone', { timeout: 30000 }, async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-  const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+  const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const server = new FakeGenPageServer();
   server.seedPage(PAGE_OVERVIEW, { name: 'Overview', source: 'export default function Overview() { return null; }\n' });
@@ -683,7 +683,7 @@ test('the reader reaches every other SDK member unchanged — methods keep their
 
 // --- the real SDK bundle behind the reader ---------------------------------------------------------------
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 function recordingHttpClient() {
   const gets = [];
@@ -749,7 +749,10 @@ test('through the real SDK, overlapping reads send the same requests as the one-
   assert.ok(overlapped.stats.maxInFlight >= 2 && overlapped.stats.maxInFlight <= 4, `${overlapped.stats.maxInFlight} requests overlapped`);
   assert.deepStrictEqual(overlapped.gets, sequential.gets, 'the same requests, none added by the overlap');
   const nameLookups = overlapped.gets.map((u) => /EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=EntitySetName$/.exec(decodeURIComponent(u))).filter(Boolean).map((m) => m[1]);
-  assert.deepStrictEqual(nameLookups, [...new Set(nameLookups)], 'no table\'s EntitySetName was asked for twice');
+  // The SDK memoizes a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read
+  // once in the whole verify; the overlap adds none (the two runs above are equal).
+  const perTable = nameLookups.reduce((m, t) => ({ ...m, [t]: (m[t] || 0) + 1 }), {});
+  assert.deepStrictEqual(perTable, { appmodule: 1, businessunit: 1, role: 1, roleprivileges: 1, savedquery: 1, savedqueryvisualization: 1 }, 'each table\'s EntitySetName is read once in the run, and no more');
   assert.ok(nameLookups.includes('savedquery') && nameLookups.includes('role'), 'the tables the checks share were looked up');
   assert.deepStrictEqual(overlapped.result, sequential.result);
   assert.ok(overlapped.result.checks.filter((c) => c.kind === 'role').every((c) => c.present), 'roles are found in the root business unit');

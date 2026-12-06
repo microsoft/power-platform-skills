@@ -1,12 +1,12 @@
-'use strict';
-// lib/dashboard-tiles.js: which tile of a deployed dashboard a custom control hosts. The download (which leaves such a tile out of
+'use strict'; // @test area=features layer=unit kind=behaviour
+// engine/features/dashboards/tiles.js: which tile of a deployed dashboard a custom control hosts. The download (which leaves such a tile out of
 // the spec) and verify (which does not hold it to a chart and view of its table) share this one classification, so it is pinned
 // here once — and so is the fact that neither of them keeps a copy of its own.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { hostsCustomControl, NATIVE_GRID_CLASS_ID } = require('../lib/dashboard-tiles.js');
+const { hostsCustomControl, NATIVE_GRID_CLASS_ID } = require('../../engine/features/dashboards/tiles.js');
 
 const CUSTOM = '{F9A8A302-114E-466A-B582-6771B2AE0D92}';
 
@@ -46,10 +46,13 @@ test('the native class is the bare upper-case GUID the comparison makes of every
 });
 
 test('the download and verify use this classification, and neither defines one of its own', () => {
-  const scripts = path.resolve(__dirname, '..');
-  for (const file of ['download-model-app.js', path.join('lib', 'verify-spec.js')]) {
-    const source = fs.readFileSync(path.join(scripts, file), 'utf8');
-    assert.match(source, /const \{ hostsCustomControl \} = require\('\.\/(?:lib\/)?dashboard-tiles\.js'\);/, `${file} requires lib/dashboard-tiles.js`);
+  const plugin = path.resolve(__dirname, '..', '..');
+  // The download's dashboard read lives in engine/read/dashboards.js (the read the download script hands its run to), so the
+  // classification is asked there; the verify asks it in its pass under engine/verify/ (host/verify-spec.js only binds it), read whole.
+  for (const file of [path.join('engine', 'read', 'dashboards.js'), path.join('engine', 'verify')]) {
+    const source = file === path.join('engine', 'verify') ? require('./helpers/verify-pass-source.js').verifyPassSource().text
+      : fs.readFileSync(path.join(plugin, file), 'utf8');
+    assert.match(source, /const \{ hostsCustomControl \} = require\('(?:\.\.\/)+(?:engine\/)?features\/dashboards\/tiles\.js'\);/, `${file} requires engine/features/dashboards/tiles.js`);
     assert.match(source, /\bhostsCustomControl\(/, `${file} asks it`);
     assert.doesNotMatch(source, /\b(?:const|let|function)\s+(?:hostsCustomControl|NATIVE_GRID_CLASS_ID|bareClassId)\b/, `${file} keeps no copy of it`);
   }

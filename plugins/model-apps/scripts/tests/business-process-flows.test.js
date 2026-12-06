@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `businessProcessFlows[]` — the App Spec surface over the SDK's BPF authoring.
 //
 // Layered the same way as business-rules.test.js, because each layer fails silently in its own way:
@@ -19,16 +19,17 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../lib/sdk-build.js');
+const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
-const { planTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
-const { PHASES: STAGE_PHASES, STAGES } = require('../lib/stages.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { planTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
+const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -130,7 +131,7 @@ test('two flows whose names derive the same Dataverse unique name are rejected',
 });
 
 test('bpfUniqueName mirrors the SDK derivation exactly', () => {
-  const { bpfUniqueName } = require('../lib/app-spec.js');
+  const { bpfUniqueName } = require('../host/app-spec.js');
   assert.strictEqual(bpfUniqueName('Ticket Handling'), 'new_tickethandling');
   assert.strictEqual(bpfUniqueName('ticket-handling'), 'new_tickethandling');
   assert.strictEqual(bpfUniqueName('Ticket   Handling!'), 'new_tickethandling');
@@ -142,7 +143,7 @@ test('bpfUniqueName mirrors the SDK derivation exactly', () => {
 test('REAL BUNDLE: the derived uniquename really does ignore the table and the punctuation', async () => {
   // bpfUniqueName is a MIRROR of SDK behaviour, so it has to be checked against the bundle — a mirror
   // that drifts would silently stop catching the collision it exists to catch.
-  const { bpfUniqueName } = require('../lib/app-spec.js');
+  const { bpfUniqueName } = require('../host/app-spec.js');
   for (const [name, entity] of [['Ticket Handling', 'new_ticket'], ['ticket-handling', 'new_case'], ['!!!', 'new_ticket']]) {
     const { sdk, writes } = await realSdk();
     const art = await sdk.createArtifact('bpf', bpfDef({ name, entity, status: 'Draft', stages: [{ name: 'S', steps: [{ name: 'P' }] }] }));
@@ -278,19 +279,23 @@ test('bpfFilter selects the BPF definition only — not the activated copy, not 
   assert.match(bpfFilter('x', 'NEW_Ticket'), /primaryentity eq 'new_ticket'/, 'the entity is lower-cased');
 });
 
-test('every BPF query in build, verify and teardown goes through bpfFilter', () => {
+test('every BPF query in build, verify, teardown and the BPF settlement goes through bpfFilter', () => {
   // The business-rule equivalent of this test exists because an unfiltered query made teardown fail
-  // on every activated rule. Enforce the same discipline here by construction rather than by review.
-  for (const file of ['sdk-build.js', 'verify-spec.js', 'sdk-teardown.js']) {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
-    const category4 = [...src.matchAll(/category eq 4/g)].length;
-    const inFilter = [...src.matchAll(/bpfFilter\(/g)].length;
-    if (file === 'sdk-build.js') {
-      assert.strictEqual(category4, 1, 'sdk-build.js defines the filter exactly once');
-    } else {
-      assert.strictEqual(category4, 0, `${file} must not hand-roll a category-4 filter`);
-      assert.ok(inFilter > 0, `${file} must use bpfFilter`);
-    }
+  // on every activated rule. Enforce the same discipline here by construction rather than by review:
+  // the filter is defined once, in bpf-def.js, and no module that queries flows hand-rolls it.
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+  const central = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'process-flows', 'bpf-def.js'), 'utf8');
+  assert.strictEqual([...central.matchAll(/category eq 4/g)].length, 1, 'bpf-def.js defines the filter exactly once');
+  assert.match(central, /^function bpfFilter\(/m, 'the one definition is bpfFilter');
+  // The teardown's queries are in its pure half (engine/teardown/apply.js), which host/sdk-teardown.js binds to the Node ports; the
+  // BPF settlement's are in its pure half too, which host/bpf-settlement.js binds. The verify's are in the pass under engine/verify/
+  // (host/verify-spec.js only binds it), read whole.
+  for (const file of ['sdk-build.js', 'verify-spec.js', '../../engine/teardown/apply.js', '../../engine/features/process-flows/bpf-settlement.js']) {
+    // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole.
+    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text
+      : file === 'verify-spec.js' ? require('./helpers/verify-pass-source.js').verifyPassSource().text : read(file);
+    assert.strictEqual([...src.matchAll(/category eq 4/g)].length, 0, `${file} must not hand-roll a category-4 filter`);
+    assert.ok([...src.matchAll(/bpfFilter\(/g)].length > 0, `${file} must use bpfFilter`);
   }
 });
 
@@ -492,7 +497,7 @@ test('REAL BUNDLE: an Active flow is activated in the same push (statecode 1 / s
 // itself back on that false "concurrent edit". Driven through the plugin's REAL transport, because
 // that is where the re-send lived; every other test here injects its own client.
 test('REAL BUNDLE + REAL TRANSPORT: an activation that commits after the client stopped waiting is not re-sent', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpf-timeout-'));
   dirs.push(dir);
@@ -534,8 +539,13 @@ test('REAL BUNDLE + REAL TRANSPORT: an activation that commits after the client 
   await sdk.initWorkspace();
   const art = await sdk.createArtifact('bpf', bpfDef({ ...FLOW, status: 'Active' }));
   await assert.rejects(() => sdk.pushArtifact('bpf', art.id), (e) => {
-    assert.doesNotMatch(String(e.message), /Original failure: Version conflict/, 'a committed activation must not be reported as somebody else\'s edit');
-    assert.match(String(e.message), /Request timed out/, 'the real cause — an unanswered write — is what must be reported');
+    // The typed push outcome names the unanswered write as unknown; the SDK's own account of it, with the transport failure it
+    // stopped on, is its cause.
+    assert.strictEqual(e.code, 'PUSH_OUTCOME_UNKNOWN');
+    assert.match(String(e.message), /a write was sent and its answer was lost or ambiguous/);
+    const cause = String(e.cause && e.cause.message);
+    for (const said of [String(e.message), cause]) assert.doesNotMatch(said, /Original failure: Version conflict/, 'a committed activation must not be reported as somebody else\'s edit');
+    assert.match(cause, /Request timed out/, 'the real cause — an unanswered write — is what must be reported');
     return true;
   });
   assert.strictEqual(activations.length, 1, `the activation must be sent exactly once; got ${activations.length}`);
@@ -789,8 +799,8 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // reports "nothing changed" and `--changed-only` classifies a real edit as a NO-OP and does nothing.
 // business-rules was in exactly that state, which is why these assertions cover both phases.
 
-const { diffPhases } = require('../lib/phase-diff.js');
-const { classifyChanges } = require('../lib/classify-changes.js');
+const { diffPhases } = require('../../engine/contract/phase-diff.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
 test('a flow-only edit is a real change, not a no-op', () => {
   const prior = specWith([FLOW]);
@@ -978,7 +988,7 @@ test('REGRESSION: a status-only edit is a full build but NOT permanent debt', ()
   // The build DOES converge status (the reuse branch flips statecode in both directions), so filing
   // `-edit-not-convergent` debt claimed a divergence that a rebuild removes. Anything else about the
   // flow genuinely is not reapplied, so it must still be recorded.
-  const { classifyChanges } = require('../lib/classify-changes.js');
+  const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
   const draft = specWith([{ ...FLOW, status: 'Draft' }]);
   const active = specWith([{ ...FLOW, status: 'Active' }]);
 
@@ -999,7 +1009,7 @@ test('REGRESSION: a securityRoles-only edit is a full build but NOT permanent de
   // newly-declared persona and REMOVES one that was dropped. Filing permanent debt disabled every
   // later fast apply over a divergence a full build erases. (`roleGrants[]` would NOT qualify: it is
   // additive and cannot revoke.)
-  const { classifyChanges } = require('../lib/classify-changes.js');
+  const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
   const withPersonas = (personas) => {
     const s = specWith([personas ? { ...FLOW, securityRoles: { personas } } : { ...FLOW }]);
     s.personas = [{ persona: 'Dispatcher', jobs: [{ name: 'J', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }];
@@ -1019,7 +1029,7 @@ test('REGRESSION: a securityRoles-only edit is a full build but NOT permanent de
 
 test('REGRESSION: the same status-only rule applies to business rules', () => {
   // Business rules converge status in their reuse branch too, so they shared the bug and the fix.
-  const { classifyChanges } = require('../lib/classify-changes.js');
+  const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
   const rule = (status) => ({
     solution: { uniqueName: 'BPF', displayName: 'BPF', publisherPrefix: 'new' },
     app: { name: 'BPF App', description: '' },
@@ -1038,7 +1048,7 @@ test('REAL BUNDLE: the 30-stage / 30-step ceilings match the SDK rule, not a mag
   // makes it worth pinning, and it cannot be pinned behaviourally: assert the bundle still states the
   // same number, so a re-vendor that changes the limit fails here rather than letting the spec quietly
   // reject flows the platform would now accept (or accept ones it would not).
-  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   const stageRule = bundle.match(/a BPF allows at most (\d+) stages/);
   const stepRule = bundle.match(/a stage allows at most (\d+) steps/);
   assert.ok(stageRule, "the bundle no longer states a stage ceiling — re-check what the SDK enforces");
@@ -1068,7 +1078,7 @@ test('REAL BUNDLE: the 30-stage / 30-step ceilings match the SDK rule, not a mag
 // have all been created. The maker is left with a half-built app and a platform error naming a
 // table they did not think they were creating.
 test('a flow whose derived unique name collides with a DECLARED TABLE is rejected', () => {
-  const { bpfUniqueName } = require('../lib/app-spec.js');
+  const { bpfUniqueName } = require('../host/app-spec.js');
   // Guard the premise, so this test cannot quietly stop testing anything if the derivation changes.
   assert.strictEqual(bpfUniqueName('Ticket'), 'new_ticket',
     'the premise of this test is that the derivation can produce a declared table name');

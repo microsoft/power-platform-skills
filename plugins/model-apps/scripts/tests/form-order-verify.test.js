@@ -1,7 +1,7 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const ENTITY = 'new_workitem';
 const EXISTING_ENTITY = 'account';

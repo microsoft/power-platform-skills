@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Verify checks a table's STATUS REASONS and ALTERNATE KEYS (`entities[].statusReasons[]`, `entities[].alternateKeys[]`).
 //
 // Before, neither was checked: a status reason the build skipped because its value was already another reason's, one a maker renamed
@@ -10,10 +10,10 @@
 // One read each, for a table that declares any, and none for a table that declares neither (the request pins below).
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
-const { readChoiceAttributes } = require('../lib/view-filter-labels.js');
-const { statusReasonTargets } = require('../lib/entity-provision.js');
+const { readChoiceAttributes } = require('../../engine/features/tables/filter-labels.js');
+const { statusReasonTargets } = require('../host/entity-provision.js');
 const { instrument } = require('./helpers/read-probe.js');
 
 // A status option as the reader answers it: { value, state, labels, shown }.

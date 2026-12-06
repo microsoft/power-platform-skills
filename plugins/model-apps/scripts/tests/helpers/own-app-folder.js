@@ -1,7 +1,7 @@
 'use strict';
 // A folder of its own for a test's apply.
 //
-// An apply opens its workspace — and holds the app's build lease in it (lib/app-operation-lease.js) — in `<app folder>/.maker-workspace`, and a call
+// An apply opens its workspace — and holds the app's build lease in it (host/app-operation-lease.js) — in `<app folder>/.maker-workspace`, and a call
 // that names no app folder and no workspace means `.`: the folder the suite runs in, which is the plugin's own, and which scripts/run-tests.js
 // refuses to see a `.maker-workspace` made in. So a test that runs an apply and names neither is given a folder of its own, removed with the file's
 // other temporary folders (helpers/temp-dirs.js). A call that names either keeps what it named, and a dry run, which opens no workspace and takes no

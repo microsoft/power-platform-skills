@@ -1,9 +1,9 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 
 function specWith(tables) {
   return {
@@ -61,14 +61,14 @@ test('membership fields warn without a 2.13 capability floor and retain the olde
   // Simulate an installed 2.12 consumer without modifying either committed manifest.
   const fs = require('node:fs');
   const original = fs.readFileSync;
-  const modulePath = require.resolve('../lib/app-spec.js');
+  const modulePath = require.resolve('../host/app-spec.js');
   delete require.cache[modulePath];
   fs.readFileSync = function (file, ...args) {
     if (String(file).endsWith('plugin.json')) return '{"version":"2.12.0"}';
     return original.call(this, file, ...args);
   };
   try {
-    const older = require('../lib/app-spec.js');
+    const older = require('../host/app-spec.js');
     spec.minimumPluginVersion = '2.13.0';
     const result = older.validateAppSpec(spec, { profile: 'plan' });
     assert.equal(result.ok, false);

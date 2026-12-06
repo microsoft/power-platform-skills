@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The documents that teach the agents the two built-in Dataverse operations (WhoAmI, RetrieveVersion) say what the code does — and keep saying it.
 //
 // The agents act on these words, not on the code: the builder must probe the one gate left, `dataverse-operations` (Custom API support has no
@@ -11,8 +11,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { AUTHORING_CODES } = require('../lib/dataverse-operations.js');
-const { dataverseOperationsDisabledMessage } = require('../lib/feature-flags.js');
+const { AUTHORING_CODES } = require('../../engine/contract/dataverse-operations.js');
+const { dataverseOperationsDisabledMessage } = require('../host/feature-flags.js');
 const { USAGE, CATALOGUE_UNAVAILABLE } = require('../list-dataverse-operations.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');
@@ -49,7 +49,7 @@ test('the reference says why nothing beyond the pair is offered, and that the of
 test('the builder probes the dataverse-operations gate alone — Custom API support has no flag, and the gate being off never ends the run or writes [] over kept bindings — and owns the offer, the selection and the one actions.json', () => {
   const builder = squash(read('agents', 'genpage-customapi-builder.md'));
   has(builder, /## Step 1 — The `dataverse-operations` gate \(you own it; run it FIRST, always\)/);
-  has(builder, /```powershell node "\$\{PLUGIN_ROOT\}\/scripts\/lib\/feature-flags\.js" dataverse-operations ```/);
+  has(builder, /```powershell node "\$\{PLUGIN_ROOT\}\/scripts\/feature-flags\.js" dataverse-operations ```/);
   assert.ok(!/feature-flags\.js" custom-api/.test(builder), 'no custom-api probe is left');
   has(builder, /It decides the built-in branch \(Step 2b\) only: being off never stops Custom API discovery, never ends this run early, and never writes `\[\]` over bindings a page keeps\./);
   has(builder, /Custom API support has no feature flag: discovery, authoring and upload are always available, so run Step 2 whenever the intent needs a Custom API\./);
@@ -215,7 +215,7 @@ test('the edit flow handles the built-in signal, forwards this run\'s contract t
   has(squash(read('agents', 'genpage-edit-planner.md')), /When your prompt says `none — not added this run`, the builder added none: plan the edit without that call and do not signal again/);
   has(planning, /every prior discovery \(connector, Custom API and built-in operation contracts, and their upload file status; entities\)/);
   // Turned off in between: the edit intent selects a re-probe right before the source is edited, and OFF halts without touching the bindings.
-  has(planning, /node "\$\{PLUGIN_ROOT\}\/scripts\/lib\/feature-flags\.js" dataverse-operations/);
+  has(planning, /node "\$\{PLUGIN_ROOT\}\/scripts\/feature-flags\.js" dataverse-operations/);
   has(planning, /the edit intent, not a plan heading, selects this probe/);
   has(planning, /\*\*If it prints `disabled`:\*\* halt before Edit Phase 5 edits the source\. Write no replacement `actions\.json`, pass no `--actions`, and never write `\[\]` in its place/);
   has(planning, /A preserve, a remove or a confirmed clear never runs this probe/);

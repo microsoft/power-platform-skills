@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // A look of the maker's own wins over the default model-driven look (AB#6320143). The skills used to turn every request for a style — a screenshot to follow, a website
 // to match, a description — into the default model-driven styling: the rules said "tokens", the plan's Styling line was free prose the page-builder read as a wish, and
 // nothing said a maker's look replaces the defaults. These tests hold the chain to one contract: the planner writes the look as a `Styling:` line that starts with

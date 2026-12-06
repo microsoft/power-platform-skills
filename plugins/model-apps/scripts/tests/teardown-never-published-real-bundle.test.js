@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // REAL-BUNDLE tests of the teardown of an app that was created and never published — the app-level twin of a page that was created and never published.
 //
 // A plain read answers the PUBLISHED layer, and an app that was created and not published (a build killed before its publish, an app saved in the maker and left) has no row in it, so the
@@ -15,10 +15,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { runTeardown } = require('../lib/sdk-teardown.js');
-const { manifestResourceName } = require('../lib/page-manifest.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
+const { manifestResourceName } = require('../../engine/features/pages/manifest.js');
 const { createApp } = require('../apps.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');

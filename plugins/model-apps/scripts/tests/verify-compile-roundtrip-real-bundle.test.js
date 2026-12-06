@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // COMPILE -> SERIALIZE -> VERIFY round trip against the REAL vendored bundle.
 //
 // `--verify` judges a deployed form against the spec; the compiler decides what that form should
@@ -18,9 +18,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
-const ai = require('../lib/artifact-intent.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const META = { new_ticket: { new_name: 'String', new_notes: 'Memo', new_code: 'String', new_area: 'String', new_customerid: 'Lookup' } };
 const NOTES_CLASS_ID = '06375649-C143-495E-A496-C962E5B4488E';

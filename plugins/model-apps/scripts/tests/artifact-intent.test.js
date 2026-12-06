@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -17,7 +17,7 @@ const {
   findFieldCellPointer,
   findSectionLocation,
   findSectionById,
-} = require(path.join(__dirname, '..', 'lib', 'artifact-intent.js'));
+} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'forms', 'artifact-intent.js'));
 
 // ---------------------------------------------------------------------------
 // Test fixtures

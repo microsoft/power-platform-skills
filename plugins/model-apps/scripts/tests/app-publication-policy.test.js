@@ -1,11 +1,11 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 // The publication port: what features owe is published once, through the build's own SDK app writer, and an app that
 // asked for exact Main-form membership cannot be published around the SDK's guard.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAppPublication } = require('../lib/app-publication-policy.js');
+const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
 
 const APP = '11111111-0000-4000-8000-000000000001';
 const OTHER = '11111111-0000-4000-8000-000000000009';

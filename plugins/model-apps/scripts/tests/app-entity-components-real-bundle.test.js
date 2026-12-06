@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL-BUNDLE contract tests for app TABLE (entity) components — ADO 6612527.
 //
 // The reported defect: an app built by the SDK came back with its Account/Contact/Activity table
@@ -19,8 +19,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
-const { appDef } = require('../lib/sdk-build.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const { appDef } = require('../host/sdk-build.js');
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
 // `spec.app.icon` or generates an SVG web resource, and `appDef` passes its id as
 // `iconWebResourceId`. These tests drive the SDK directly, so they must supply one too or they are
@@ -97,7 +97,8 @@ async function freshSdk(tables, opts = {}) {
     },
     post: async (url, body) => {
       reqs.push({ method: 'POST', url, body });
-      return { status: 204, headers: { 'odata-entityid': `https://x/y(${APP_ID})` }, body: {} };
+      // The SDK mints the app's appmoduleid and refuses an answer naming another one: the create is answered with the id it sent.
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || APP_ID})` }, body: {} };
     },
     patch: async (url, body) => { reqs.push({ method: 'PATCH', url, body }); return { status: 204, headers: {}, body: {} }; },
     delete: async () => ({ status: 204, headers: {}, body: {} }),

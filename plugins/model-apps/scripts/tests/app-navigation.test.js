@@ -1,5 +1,5 @@
-'use strict';
-// The navigation check (lib/app-navigation.js): which navigations the build refuses before it writes anything.
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
+// The navigation check (engine/contract/app-navigation.js): which navigations the build refuses before it writes anything.
 //
 // A new app is created with its navigation MINUS the pages (they do not exist yet), and Dataverse refuses to CREATE a
 // sitemap with no non-empty area holding a non-empty group (HTTP 400, measured). It accepts the same navigation when
@@ -17,10 +17,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../lib/app-navigation.js');
-const { appDef } = require('../lib/sdk-build.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../../engine/contract/app-navigation.js');
+const { appDef } = require('../host/sdk-build.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { SHAPES, specFor, oneGroup, page, table } = require('./helpers/navigation-shapes.js');
 

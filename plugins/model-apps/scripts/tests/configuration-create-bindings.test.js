@@ -1,5 +1,5 @@
-'use strict';
-// The protected create driver of the configuration families (lib/configuration-create-bindings.js), which the build uses
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The protected create driver of the configuration families (host/configuration-create-bindings.js), which the build uses
 // under the opt-in: its plan, its exact and namesake reads, its classifier of the SDK's own requests, and one full create set
 // through the real SDK, the real send-once gate and the real binding store against the fake org.
 const test = require('node:test');
@@ -8,14 +8,15 @@ const fs = require('fs');
 const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('../lib/managed-create-transport.js');
-const { CODES, createManagedCreateContext } = require('../lib/managed-create-context.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../host/managed-create-transport.js');
+const { CODES, createManagedCreateContext } = require('../host/managed-create-context.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const A = require('../host/configuration-artifacts.js');
+const B = require('../host/configuration-create-bindings.js');
+const { parseCustomApiChangeset, batchConfig } = require('../host/managed-create-batch.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -400,7 +401,7 @@ test('postPlannedVariableValue sends the value row exactly as the SDK does, outs
   assert.equal(sent.length, 2, 'neither refusal sends anything');
 });
 
-test('a bound Custom API edit as the real SDK sends it: the root PATCH on its own or in a change set, a child\'s labels on their own', async () => {
+test('a bound Custom API edit as the real SDK sends it: the root PATCH on its own or in a change set, a child\'s labels on their own or as their SetLocLabels change set', async () => {
   const fresh = planned('customApi', 'contoso_Calc');
   const w = await wireOf(fresh);
   const [apiPost, member] = w.sent;
@@ -424,7 +425,8 @@ test('a bound Custom API edit as the real SDK sends it: the root PATCH on its ow
   assert.equal(B.createClassifier(entries)({ ...patch, url: `${patch.url},name` }), null, 'selecting more');
   assert.equal(B.createClassifier(entries)(withBody(patch, (b) => { b.isprivate = false; })), null, 'a PATCH to another value');
 
-  // A child's labels alone, in both directions: a direct PATCH of that child.
+  // A child's labels alone, in both directions: a direct PATCH of that child, or — on an environment with several languages,
+  // where the SDK moves the labels into SetLocLabels calls the change-set parser folds back into it — a constituent.
   for (const [pointer, value, over, kind] of [
     ['/requestParameters/0/description', 'Arg', { requestParameters: [{ uniqueName: 'A', type: 'integer', description: 'Arg' }] }, 'customApiRequestParameter'],
     ['/responseProperties/0/name', 'contoso_Calc.R2', { responseProperties: [{ uniqueName: 'R', type: 'string', name: 'contoso_Calc.R2' }] }, 'customApiResponseProperty'],
@@ -435,7 +437,9 @@ test('a bound Custom API edit as the real SDK sends it: the root PATCH on its ow
     assert.equal(edit.sent.length, 1);
     const named = B.createClassifier([{ token: 't', planned: p }])(edit.sent[0]);
     assert.deepEqual(named && named.rows.map((r) => [r.kind, r.parentId]), [[kind, root]], `${kind}: the SDK's own label PATCH`);
-    assert.equal(B.classifyConstituent([{ token: 't', planned: p }], edit.sent[0]), null, `${kind}: never a constituent`);
+    const k = B.classifyConstituent([{ token: 't', planned: p }], edit.sent[0]);
+    assert.deepEqual(k && [k.rows.map((r) => [r.kind, r.parentId]), k.ifMatch], [[[kind, root]], edit.sent[0].headers['If-Match']], `${kind}: a constituent, conditional on its held version`);
+    assert.equal(B.classifyConstituent([{ token: 't', planned: p }], withBody(edit.sent[0], (b) => { b.type = 10; })), null, `${kind}: a constituent with more than its labels`);
     assert.equal(B.createClassifier([{ token: 't', planned: p }])(withBody(edit.sent[0], (b) => { b.type = 10; })), null, `${kind}: more than its labels`);
   }
 
@@ -464,13 +468,17 @@ test('a bound Custom API edit as the real SDK sends it: the root PATCH on its ow
     assert.equal(B.classifyConstituent([{ token: 't', planned: created }], parts[1]), null, 'the same child POST when the plan creates its root');
   }
 
-  // The root with a child's labels: the change set's child PATCH is refused; it is admitted only on its own.
+  // The root with a child's labels: the child's PATCH classifies as its row (it is one when its labels go through SetLocLabels),
+  // so it is the change-set parser that refuses it beside the root's — an existing child is edited in a change set only for
+  // its labels, on its own — and the same PATCH is admitted when sent on its own.
   const both = await rebound(w.sdk.dataverse, fresh, { spec: api({ isPrivate: false, requestParameters: [{ uniqueName: 'A', type: 'integer', displayName: 'X' }] }) });
   const mixed = await pushEdit(w, 'customApi', root, [['/isPrivate', false], ['/requestParameters/0/displayName', 'X']]);
   const parts = constituentsOf(mixed.sent[0]);
   assert.deepEqual(parts.map((c) => [c.method, c.url.replace(/^.*\/api\/data\/v9\.\d\/|\(.*$/g, '')]), [['PATCH', 'customapis'], ['PATCH', 'customapirequestparameters']]);
   assert.ok(B.classifyConstituent([{ token: 't', planned: both }], parts[0]));
-  assert.equal(B.classifyConstituent([{ token: 't', planned: both }], parts[1]), null, 'a child label PATCH in a change set');
+  assert.ok(B.classifyConstituent([{ token: 't', planned: both }], parts[1]), 'a child label PATCH classifies as its row');
+  const batch = { apiBase: mixed.sent[0].url.replace(/\/\$batch$/, ''), solution: parts[0].headers['MSCRM.SolutionUniqueName'] || null };
+  assert.throws(() => parseCustomApiChangeset(mixed.sent[0], batchConfig(batch)), /edits an existing child other than for its labels/, 'a child label PATCH beside the root\'s is refused');
   assert.ok(B.createClassifier([{ token: 't', planned: both }])(parts[1]), 'the same PATCH sent on its own');
 });
 
@@ -580,15 +588,15 @@ test('one create set end to end: the SDK\'s own push and memberships through the
   const classify = B.createClassifier(plans.map((p, i) => ({ token: attempts[i].token, planned: p })));
   const scope = (i, acceptResult, fn) => ctx.run({ attempts: [attempts[i]], classify, deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult }, fn);
   for (const [i, p] of plans.entries()) {
-    const pushed = await scope(i, B.acceptResultFor(p), async () => {
+    const pushed = await scope(i, B.acceptResultFor(p), async (view) => {
       await sdk.createArtifact(p.kind, B.artifactFor(p));
-      return sdk.pushArtifact(p.kind, p.plan.rows[0].id);
+      return view(sdk).pushArtifact(p.kind, p.plan.rows[0].id);
     });
     assert.deepEqual([pushed.error, pushed.localError, pushed.checked], [null, null, true], `${p.kind}: a checked push`);
     // The members the platform did not add with the solution header (a rule's condition), added by the driver.
     const missing = (await B.observe(dv, p)).members.filter((m) => m.state === 'absent').map((m) => p.plan.members.find((x) => x.id === m.id));
-    const added = await scope(i, undefined, async () => {
-      for (const m of missing) await dv.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: m.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
+    const added = await scope(i, undefined, async (view) => {
+      for (const m of missing) await view(dv).post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: m.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
     });
     assert.equal(added.localError, null);
     const [settled] = ctx.settle([{ token: attempts[i].token, observation: await B.observe(dv, p) }]);
@@ -607,11 +615,11 @@ test('a push carrying another private input is refused unsent, and the refusal n
   const { org, sdk, dv, ctx } = await lifecycle();
   const p = planned('environmentVariable', 'contoso_ApiBase');
   const [attempt] = ctx.begin([p.plan]);
-  const out = await ctx.run({ attempts: [attempt], classify: B.createClassifier([{ token: attempt.token, planned: p }]), deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult: B.acceptResultFor(p) }, async () => {
+  const out = await ctx.run({ attempts: [attempt], classify: B.createClassifier([{ token: attempt.token, planned: p }]), deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult: B.acceptResultFor(p) }, async (view) => {
     const artifact = B.artifactFor(p);
     artifact.currentValue.value = 'someone-else';
     await sdk.createArtifact(p.kind, artifact);
-    return sdk.pushArtifact(p.kind, p.plan.rows[0].id);
+    return view(sdk).pushArtifact(p.kind, p.plan.rows[0].id);
   });
   assert.equal(out.localError && out.localError.code, B.PRIVATE_MISMATCH);
   assert.equal(out.checked, false);
@@ -702,15 +710,15 @@ test('completion reads the root\'s whole child graph: a child the plan does not 
     const run = (fn, acceptResult) => ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult }, fn);
     const artifact = B.artifactFor(p);
     artifact.status = 'unpublished';
-    const pushed = await run(async () => { await sdk.createArtifact(p.kind, artifact); return sdk.pushArtifact(p.kind, p.plan.rows[0].id); }, B.acceptResultFor(p));
+    const pushed = await run(async (view) => { await sdk.createArtifact(p.kind, artifact); return view(sdk).pushArtifact(p.kind, p.plan.rows[0].id); }, B.acceptResultFor(p));
     assert.equal(pushed.checked, true);
     await seed(org, 'duplicateruleconditions', { duplicateruleconditionid: OTHER, baseattributename: 'lastname', matchingattributename: 'lastname', operatorcode: 0, ignoreblankvalues: false, 'regardingobjectid@odata.bind': `/duplicaterules(${p.rows[0].id})` });
-    const done = await run(async () => {
+    const done = await run(async (view) => {
       for (const m of (await B.observe(dv, p)).members.filter((x) => x.state === 'absent')) {
         const full = p.plan.members.find((x) => x.id === m.id);
-        await dv.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: full.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
+        await view(dv).post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: full.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
       }
-      await dv.post(`/duplicaterules(${p.rows[0].id})/Microsoft.Dynamics.CRM.PublishDuplicateRule`, {});
+      await view(dv).post(`/duplicaterules(${p.rows[0].id})/Microsoft.Dynamics.CRM.PublishDuplicateRule`, {});
     });
     assert.equal(done.localError, null);
     const observation = await B.observe(dv, p);
@@ -771,9 +779,9 @@ test('a label someone else changed, or one the plan never held, is never certifi
   const artifact = B.artifactFor(p);
   artifact.name = 'Unplanned root label';
   artifact.requestParameters[0].name = 'Unplanned child label';
-  const run = await ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult: B.acceptResultFor(p) }, async () => {
+  const run = await ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult: B.acceptResultFor(p) }, async (view) => {
     await sdk.createArtifact(p.kind, artifact);
-    return sdk.pushArtifact(p.kind, p.plan.rows[0].id);
+    return view(sdk).pushArtifact(p.kind, p.plan.rows[0].id);
   });
   assert.equal(run.checked, false);
   assert.deepEqual(org.rows('customapis'), [], 'refused unsent');
@@ -910,9 +918,9 @@ async function createCommitted(h, p) {
   const [attempt] = h.ctx.begin([p.plan]);
   const classify = B.createSetClassifier([{ token: attempt.token, planned: p }]);
   const scope = (fn, acceptResult) => h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: 'configuration create', acceptResult }, fn);
-  const pushed = await scope(async () => {
+  const pushed = await scope(async (view) => {
     await h.sdk.createArtifact(p.kind, B.artifactFor(p));
-    return h.sdk.pushArtifact(p.kind, p.plan.rows[0].id);
+    return view(h.sdk).pushArtifact(p.kind, p.plan.rows[0].id);
   }, B.acceptResultFor(p));
   assert.deepEqual([pushed.error, pushed.localError, pushed.checked], [null, null, true]);
   await addMissingMembers(h, p, scope);
@@ -923,8 +931,8 @@ async function createCommitted(h, p) {
 async function addMissingMembers(h, p, scope) {
   const missing = (await B.observe(h.dv, p)).members.filter((m) => m.state === 'absent').map((m) => p.plan.members.find((x) => x.id === m.id));
   if (!missing.length) return;
-  const added = await scope(async () => {
-    for (const m of missing) await h.dv.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: m.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
+  const added = await scope(async (view) => {
+    for (const m of missing) await view(h.dv).post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: m.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
   });
   assert.equal(added.localError, null);
 }
@@ -948,10 +956,10 @@ test('a bound Custom API edit is one checked change set end to end: the root PAT
     const scope = (fn, acceptResult) => h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: 'configuration edit', acceptResult, batch }, fn);
     const root = fresh.plan.rows[0].id;
     const mark = h.org.requests.length;
-    const pushed = await scope(async () => {
+    const pushed = await scope(async (view) => {
       await h.sdk.fetchArtifact('customApi', root, { overwrite: true });
       for (const [pointer, value] of ops(p)) await h.sdk.updateElement('customApi', root, pointer, value);
-      return h.sdk.pushArtifact('customApi', root);
+      return view(h.sdk).pushArtifact('customApi', root);
     }, B.acceptResultFor(p));
     const requests = h.org.requests.slice(mark).filter((r) => r.method !== 'GET');
     assert.deepEqual([pushed.error, pushed.localError, pushed.checked], [null, null, true], `${label}: a checked change set`);
@@ -981,11 +989,11 @@ test('a change-set constituent the plan did not prepare is refused before anythi
   const out = await h.ctx.run({
     attempts: [attempt], classify: B.createSetClassifier([{ token: attempt.token, planned: p }]), deleteCode: B.DELETE_CODE, label: 'configuration edit',
     acceptResult: B.acceptResultFor(p), batch: { apiBase: `${h.org.origin}/api/data/v9.0`, solution: SOL },
-  }, async () => {
+  }, async (view) => {
     await h.sdk.fetchArtifact('customApi', root, { overwrite: true });
     await h.sdk.updateElement('customApi', root, '/isPrivate', true);
     await h.sdk.updateElement('customApi', root, '/requestParameters', other);
-    return h.sdk.pushArtifact('customApi', root);
+    return view(h.sdk).pushArtifact('customApi', root);
   });
   const requests = h.org.requests.slice(mark).filter((r) => r.method !== 'GET');
   assert.notEqual(out.localError, null, 'refused locally');

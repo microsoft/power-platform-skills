@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // THE REQUEST TRAIL OF THE WHOLE LIFECYCLE, pinned request by request, over the REAL vendored SDK.
 //
 // lifecycle-matrix-real-bundle.test.js pins what each phase WRITES (a count per `METHOD resource`) and what it PUBLISHES, and holds its
@@ -37,119 +37,40 @@
 // (PowerShell: `$env:UPDATE_GOLDENS='1'; node --test …; Remove-Item Env:UPDATE_GOLDENS`.) A run that rewrites a golden FAILS, so it is
 // never what turns a run green: run again without UPDATE_GOLDENS. Under CI (CI, GITHUB_ACTIONS or TF_BUILD set) UPDATE_GOLDENS=1 is
 // refused before anything runs or is written.
+//
+// THE EDIT PHASE RUNS UNDER THE REPLAY CONTROLS (helpers/schedule-replay.js, eager: each request answered as soon as it is asked); the
+// other phases run as they always did. Measured: run free, the edit phase's REQUEST COUNT varied between runs (one to three more
+// `RetrieveUnpublished` reads of a view or form and the row read before each), with every write, body shape and publish the same. The SDK
+// re-reads a local copy of an artifact before using it unless the copy is "fresh": fetched within its staleness window (5 minutes; every
+// copy here is under a second old, so the clock never decides it) AND noted as synced since the last write the SDK saw (any write
+// through its client clears that note for every artifact). Between fetching a copy and noting it synced, the SDK awaits its own file
+// writes (fs.promises, which complete on libuv's thread pool whenever the disk answers), and the build's other workers send writes
+// meanwhile — so whether a write lands in that gap, and a copy is re-read, depends on disk timing. The replay controls carry out
+// fs.promises synchronously, in the order issued (and hold the clock, timers and entropy), so the edit phase asks the same requests on
+// every run: the ones in its golden. Holding the clock alone does not settle it; making the file work synchronous alone does.
+// What is compared is unchanged and the same for every phase, with no tolerance: the golden's exact text as described above — each
+// request's method, masked path and query, body SHAPE (not its values) and status, counted per segment, and the publishes in order.
+// Headers (an If-Match, say), body values and the order of requests within a segment were never pinned. The cost of the control: a
+// regression that shows only when file work completes out of issue order (a sibling write landing in the gap above) is outside what
+// this test sees for the edit phase; the free-running phases still sample real disk timing.
+require('./helpers/replay-determinism.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
+const { createLifecycleHarness, seedForeignWork } = require('./helpers/lifecycle-harness.js');
+const { PHASES, mask, shape, publishTargetsOf, trailOf, lifecycleSteps } = require('./helpers/lifecycle-trail-format.js');
 const { GOLDEN_DIR } = require('./helpers/golden.js');
+const { createReplay } = require('./helpers/schedule-replay.js');
+const { replayRouting, scratch } = require('./helpers/replay-lifecycle.js');
 
-const PHASES = ['build', 'rebuild', 'edit', 'download', 'verify', 'teardown'];
 const goldenFile = (phase) => path.join(GOLDEN_DIR, `lifecycle-trail.${phase}.txt`);
+// The phases run under the replay controls (see the header): only the one whose requests depended on disk timing.
+const CONTROLLED = new Set(['edit']);
 
-// The fake mints GUIDs for every row it creates, and the SDK mints some of its own (a page's conversation messages): masked, so the
-// golden pins what is asked for and not which id it was given. A timestamp in a query (a modifiedon filter) likewise.
-const GUID = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
-const TIMESTAMP = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g;
-const mask = (text) => String(text).replace(GUID, '<id>').replace(TIMESTAMP, '<time>');
-
-// A body's shape: member names and value types, recursively — `{AttributeType:string,MaxLength:number,DateTimeBehavior:{Value:string}}`.
-// An array is its elements' shapes COUNTED, in sorted order — `Attributes:[1x{…DateTimeBehavior…}|11x{…}]` — so one element more of the
-// same shape (a column more in one table create) changes it, while the order the elements were listed in does not. A raw body (a page
-// file's content) is `string`/`bytes`.
-function shape(value) {
-  if (value === null) return 'null';
-  if (Buffer.isBuffer(value)) return 'bytes';
-  if (Array.isArray(value)) {
-    const counts = new Map();
-    for (const element of value.map(shape)) counts.set(element, (counts.get(element) || 0) + 1);
-    return `[${[...counts.keys()].sort().map((element) => `${counts.get(element)}x${element}`).join('|')}]`;
-  }
-  if (typeof value === 'object') return `{${Object.keys(value).sort().map((key) => `${mask(key)}:${shape(value[key])}`).join(',')}}`;
-  return typeof value;
-}
-
-// What a publish names, WHOLE: the PublishXml's ParameterXml as a tree, every element kept, children in sorted order (the order a build
-// lists tables in is not what it publishes), GUIDs masked —
-//   <importexportxml><entities><entity>contoso_task</entity><entity>contoso_project</entity></entities><appmodules><appmodule>{id}</appmodule></appmodules></importexportxml>
-//   -> importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_task))
-// so a publish that names one more table, one more kind of component (an option set, a site map) or one fewer is a difference. A
-// ParameterXml this reader cannot take apart (an attribute, a self-closing element, text outside the one document element or beside child
-// elements, a second root) is kept as it was sent, masked: never dropped, never mistaken for a valid envelope.
-// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
-function publishTargetsOf(parameterXml) {
-  // A GUID (braced or not) is written #id here, not <id>, which would read as an element.
-  const xml = String(parameterXml).replace(/\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}?/g, '#id').replace(TIMESTAMP, '#time');
-  const token = /<(\/?)([A-Za-z_][\w.-]*)>|([^<]+)/g;
-  const root = { children: [] };
-  const stack = [root];
-  for (const m of xml.matchAll(token)) {
-    const top = stack[stack.length - 1];
-    if (m[3] !== undefined) { if (m[3].trim()) top.text = (top.text || '') + m[3].trim(); continue; }
-    if (m[1]) {
-      if (stack.length < 2 || top.tag !== m[2]) return `raw:${xml}`;
-      stack.pop();
-    } else {
-      const node = { tag: m[2], children: [] };
-      top.children.push(node);
-      stack.push(node);
-    }
-  }
-  if (stack.length !== 1 || xml.replace(token, '') !== '') return `raw:${xml}`;
-  // Only ONE element-only document is taken apart: exactly one root, no text outside it, and no element that holds both text and
-  // elements. Anything else — `undefined<importexportxml>…`, a trailing word, `<appmodules>unexpected<appmodule>…`, two roots — is
-  // kept raw, so it can never read as the valid envelope it resembles.
-  const mixed = (node) => (node.children.length > 0 && node.text !== undefined) || node.children.some(mixed);
-  if (root.text !== undefined || root.children.length !== 1 || mixed(root.children[0])) return `raw:${xml}`;
-  const render = (node) => (node.children.length ? `${node.tag}(${node.children.map(render).sort().join(' ')})` : `${node.tag}=${node.text || ''}`);
-  return render(root.children[0]);
-}
-// One phase's golden text, and the shapes its lines refer to by hash (a hash, not a running number, so one new shape does not renumber
-// every later line of the diff).
-function trailOf(org, step) {
-  const legend = new Map();
-  const ref = (body) => {
-    if (body === undefined) return '';
-    const s = shape(body);
-    const hash = crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
-    legend.set(hash, s);
-    return ` #${hash}`;
-  };
-  const publishes = org.requests.slice(step.mark, step.end).filter((r) => r.path === '/PublishXml').map((r) => publishTargetsOf(r.body && r.body.ParameterXml));
-  const segments = [[]];
-  for (const r of org.requests.slice(step.mark, step.end)) {
-    const unit = [`${r.method} ${mask(r.path)}${r.operations ? '' : ref(r.body)} -> ${r.status}`];
-    for (const op of r.operations || []) unit.push(`      > ${op.method} ${mask(op.path)}${ref(op.body)}`);
-    segments[segments.length - 1].push(unit.join('\n'));
-    if (r.path === '/PublishXml') segments.push([]);
-  }
-  const lines = [`# ${step.end - step.mark} requests, ${publishes.length} publishes`];
-  segments.forEach((units, i) => {
-    if (i === segments.length - 1 && !units.length) return;
-    lines.push(i < publishes.length ? `## up to publish ${i + 1}: ${publishes[i]}` : '## after the last publish');
-    const counts = new Map();
-    for (const unit of units) counts.set(unit, (counts.get(unit) || 0) + 1);
-    for (const unit of [...counts.keys()].sort()) lines.push(`${String(counts.get(unit)).padStart(3)}x ${unit}`);
-  });
-  const legendLines = [...legend].sort(([a], [b]) => a.localeCompare(b)).map(([hash, s]) => `#${hash} ${s}`);
-  return [...lines, '# shapes', ...legendLines].join('\n') + '\n';
-}
-
-// The edits of the `edit` phase: one of each kind a maker makes most, each an existing artifact the build changes in place.
-function editedSpec() {
-  const spec = kitchenSinkSpec();
-  spec.app.description = 'One app that uses every feature, edited.';
-  spec.entities.find((e) => e.schemaName === 'contoso_tag').columns.push({ schemaName: 'contoso_color', displayName: 'Color', type: 'Text', maxLength: 50 });
-  spec.entities.find((e) => e.schemaName === 'contoso_task').columns.push({ schemaName: 'contoso_start', displayName: 'Start', type: 'DateTime' });
-  spec.views.find((v) => v.name === 'Open Tasks').columns.push('contoso_done');
-  spec.views.find((v) => v.name === 'Open Projects').description = 'Projects still running, edited.';
-  return spec;
-}
-const EDITED_PAGE_SOURCE = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen, edited</div>; }\n";
 
 let lifecycleP;
 // Refuses first, before any work: every test that needs the lifecycle goes through here, so a CI run that asks to regenerate does none of it, whichever test
@@ -161,19 +82,23 @@ const lifecycle = () => {
 };
 async function runLifecycle() {
   const org = createLifecycleOrg();
-  const harness = createLifecycleHarness(org, makeTempDir('lifecycle-trail-'));
+  const root = makeTempDir('lifecycle-trail-');
+  // Outside a replay the routing passes every request, line and wait straight through, so the free phases send what they always did.
+  const routing = replayRouting();
+  const harness = createLifecycleHarness(org, root, { observer: routing.observer });
   await seedForeignWork(org);
-  const spec = kitchenSinkSpec();
-  const edited = editedSpec();
   const out = { org, steps: {} };
-  const stage = async (phase, fn) => { out.steps[phase] = await harness.measure(fn); };
-  await stage('build', () => harness.build(spec));
-  await stage('rebuild', () => harness.build(spec));
-  fs.writeFileSync(path.join(harness.appDir, 'KitchenPage.tsx'), EDITED_PAGE_SOURCE);
-  await stage('edit', () => harness.build(edited));
-  await stage('download', () => harness.download(appUniqueName(edited), path.join(harness.appDir, '..', 'download')));
-  await stage('verify', () => harness.verify(edited));
-  await stage('teardown', () => harness.teardown(edited));
+  for (const step of lifecycleSteps(harness)) {
+    if (step.before) step.before();
+    const run = CONTROLLED.has(step.phase)
+      ? async () => {
+        const replayed = await routing.within(createReplay({ root, scratch, label: step.phase, eager: true }), step.run);
+        if (replayed.error) throw replayed.error;
+        return replayed.value;
+      }
+      : step.run;
+    out.steps[step.phase] = await harness.measure(run);
+  }
   return out;
 }
 
@@ -272,7 +197,7 @@ function settleGolden(phase, file, actual, env = process.env) {
 }
 
 for (const phase of PHASES) {
-  test(`lifecycle trail: the ${phase} phase sends exactly the requests, bodies and publishes it sent before`, async (t) => {
+  test(`lifecycle trail: the ${phase} phase sends the requests (body shapes, statuses) and publishes, between the same publishes, that it sent before`, async (t) => {
     // A CI run that asks to regenerate is refused by lifecycle() before any work, and fails here.
     const run = await lifecycle();
     const step = run.steps[phase];

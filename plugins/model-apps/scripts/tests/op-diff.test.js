@@ -1,10 +1,13 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
-const { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals } = require(path.join(__dirname, '..', 'lib', 'op-diff.js'));
+// The destructive-operation classifier is the engine's. Teardown mode classifies the teardown plan its caller hands in
+// (engine/teardown/apply.js planTeardown): the teardown operation (engine/operations/app-teardown.js) is its one caller in that mode.
+const { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'op-diff.js'));
+const { planTeardown } = require(path.join(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'));
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
@@ -136,10 +139,16 @@ test('exactMainFormsRemovals: the dry run gets the same ops whether or not the a
 });
 
 test('classifyOps: teardown mode maps every planTeardown step to a destructive op', () => {
-  const r = classifyOps(desk, {}, { teardown: true });
+  const r = classifyOps(desk, {}, { teardown: true, teardownPlan: planTeardown(desk) });
   assert.strictEqual(r.hasDestructive, true);
   assert.ok(r.destructive.length > 0);
   assert.ok(r.destructive.every((o) => o.kind === 'teardown'));
   assert.ok(r.destructive.some((o) => /app module/.test(o.label)), 'includes the app-module delete');
   assert.ok(r.destructive.some((o) => /^table /.test(o.label)), 'includes a table delete');
+  assert.deepStrictEqual(r.destructive, planTeardown(desk).map((s) => ({ kind: 'teardown', label: s.label, detail: s.phase })));
+});
+
+// The classifier cannot build the teardown plan itself: without it, teardown mode refuses rather than answering "nothing destructive".
+test('classifyOps: teardown mode refuses without the plan', () => {
+  assert.throws(() => classifyOps(desk, {}, { teardown: true }), TypeError);
 });

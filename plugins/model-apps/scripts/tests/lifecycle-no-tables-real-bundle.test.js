@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // An app with NO TABLES, through its whole lifecycle — over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake
 // Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js), each command run the way its CLI
 // runs it.
@@ -23,7 +23,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, diffContents } = require('./helpers/lifecycle-harness.js');
 const { createApp } = require('../apps.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 // The app apps.js makes, around a page made beforehand, as a maker does with /genpage.
 const MADE_UNIQUE = 'contoso_accountmetrics';

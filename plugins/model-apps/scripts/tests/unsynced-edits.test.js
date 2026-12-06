@@ -1,9 +1,9 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 // A push is skipped only on the SDK's own proof that the workspace copy equals what was last synced, and
 // every doubt reads as "changed". The behaviour against the real bundle is pinned in rebuild-writes-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { hasUnsyncedEdits } = require('../lib/unsynced-edits.js');
+const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 
 const sdkWith = (diff) => ({ diffArtifact: async (type, id) => (typeof diff === 'function' ? diff(type, id) : diff) });
 

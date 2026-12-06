@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Enriched default views must ship WITHOUT the stock "Created On" column.
 // This is a REAL-BUNDLE integration test — it drives the vendored cds-maker-sdk exactly as
 // enrichDefaultViews does (fetch the live default view -> updateElement('/columns', ourCols) ->
@@ -11,8 +11,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
-const { defaultViewColumns } = require('../lib/sdk-build.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const { defaultViewColumns } = require('../host/sdk-build.js');
 
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // `entities[].primaryAttribute` takes the keys the build reads from it — schemaName, displayName, autoNumberFormat, required and maxLength —
 // and no other. Before it had this list a misspelled key (`maxlength`, `autonumberFormat`) or a Dataverse name for one (`requiredLevel`)
@@ -6,17 +6,17 @@
 // It now gets what an unknown key of the table itself gets (ENTITY_KEYS) and of a form's fieldOptions entry: an error, which names the
 // key, the key it most likely meant and the keys that are allowed, on every path that builds, plans, lints or provisions. Read-only paths
 // keep reading such a spec, as they do for a fieldOptions key — an earlier release accepted it and built the table without the option:
-// the structural profile (teardown, preview) and verification (`primaryAttributeKeys: 'warn'`, which only verify-model-app.js passes) take
+// the structural profile (teardown, preview) and verification (`primaryAttributeKeys: 'warn'`, which only app.verify, engine/operations/app-verify.js, passes) take
 // it as a warning in the same words.
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { lintSpec } = require('../lint-app-spec.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { provisionEntities } = require('../provision-entities.js');
-const { primaryColumnOptionFields } = require('../lib/download-column-options.js');
+const { primaryColumnOptionFields } = require('../../engine/features/tables/download-column-options.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { BUILDING_PROFILES, nameColumn, appSpec, provisionInput, watchedDeps } = require('./helpers/column-gate-specs.js');
 
@@ -116,7 +116,7 @@ test('primaryAttributeKeys: "warn" (verification) moves it to the warnings, and 
 });
 
 test('no script but the verify CLI passes the primaryAttribute downgrade', () => {
-  assert.deepStrictEqual(scriptsMatching(/primaryAttributeKeys\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/primaryAttributeKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });
 
 // --- what must not move ---------------------------------------------------------------------------------------------------------------

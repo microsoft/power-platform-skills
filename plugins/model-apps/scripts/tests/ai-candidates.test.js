@@ -1,7 +1,7 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { selectSummaryTables } = require('../lib/ai-candidates.js');
+const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
 
 test('selectSummaryTables picks content tables, skips junction/config/D365-owned, honors overrides', () => {
   const spec = { entities: [

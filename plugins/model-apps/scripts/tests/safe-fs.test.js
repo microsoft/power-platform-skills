@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=pin
 // A planted link in an output folder redirects a write or an append to whatever it points at,
 // outside the folder the caller named. These tests pin the one confinement primitive every
 // caller shares: the final component must be a real directory or a regular file, and a write
@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe, appendFileSafe, removeFileSafe, removeTreeWithRetry } = require('../lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe, appendFileSafe, removeFileSafe, removeTreeWithRetry } = require('../host/safe-fs.js');
 
 const dirs = [];
 test.after(() => {

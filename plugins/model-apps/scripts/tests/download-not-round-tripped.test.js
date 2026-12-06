@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // AB#6686423 — download-model-app reported an app as fully downloaded while emitting empty
 // `forms[]`, `views[]` and `charts[]`, "with nothing reporting the loss".
 //
@@ -149,7 +149,7 @@ test("the note's promise is TRUE: a downloaded spec plans no form/view/chart mut
   // whose spec declares an EXPLICIT layout (unreachable with `forms: []`), and the views phase
   // enriches a table's stock Active/Inactive views (skipped because download flags every recovered
   // table `existing: true`).
-  const { planFor, enrichesDefaultViews } = require('../lib/sdk-build.js');
+  const { planFor, enrichesDefaultViews } = require('../host/sdk-build.js');
   const downloaded = {
     solution: { uniqueName: 's', publisherPrefix: 'p' },
     app: { name: 'A' },
@@ -267,6 +267,22 @@ test('a TABLE-level failure is not overwritten by a later column failure', async
   assert.strictEqual(meta.labelReadFailed, 'HTTP 401');
 });
 
+test('a column list whose later page cannot be read keeps the labels of the pages read, and is recorded as read in part, not failed', async () => {
+  const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  const sdk = twoReadSdk(OK_TABLE, async (url) => {
+    const page = await OK_ATTRS();
+    return { ...page, body: { ...page.body, '@odata.nextLink': `${ROOT}${url}&$skiptoken=2` } };
+  });
+  sdk.dataverse.apiUrl = (p) => `${ROOT}${p}`;
+  sdk.dataverse.getAbsolute = async () => ({ status: 403, headers: {}, body: {} });
+  const meta = await readEntityWithDescriptions(sdk, 'new_t');
+  assert.ok(meta.attributes[0].DisplayName, 'the label read on page one is merged');
+  // A failed read's warning says EVERY column of the table fell back to one language; only a column on the page not read may have.
+  assert.strictEqual(meta.attributeReadFailed, undefined);
+  assert.strictEqual(meta.labelReadFailed, undefined);
+  assert.deepStrictEqual(meta.partialReads, { columns: 'the column rows: HTTP 403' });
+});
+
 // --- the command-bar customisations of the app's tables -------------------------------------------------------------------------
 // readDescriptionInventory reads them (readCommandInventory) when it is given the app's tables: the unmanaged `appaction` rows bound to
 // those tables, 20 tables to a request, kept when table-scoped or scoped to this app, and not a Group container or an inactive row.
@@ -333,8 +349,8 @@ test('a failed command read is reported as UNKNOWN, not as an app with no comman
     assert.deepStrictEqual(sdk.queries.filter((q) => q.set === 'appaction'), [], JSON.stringify(opts));
   }
 });
-// --- the managed download's report seam (lib/managed-restore-report.js) ---------------------------------------------------------
-const { subtractRestored, omission, REASONS } = require('../lib/managed-restore-report.js');
+// --- the managed download's report seam (host/managed-restore-report.js) ---------------------------------------------------------
+const { subtractRestored, omission, REASONS } = require('../host/managed-restore-report.js');
 
 test('subtractRestored drops the restored rows by normalized id only, drops a class it empties, and leaves everything else as it was', () => {
   const V1 = '0a0a0a0a-0000-4000-8000-000000000001';

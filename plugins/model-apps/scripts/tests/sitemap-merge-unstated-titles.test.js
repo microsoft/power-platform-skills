@@ -1,5 +1,5 @@
-'use strict';
-// Unit tests for what a rebuild does with the title of a navigation node the spec gives none (lib/sitemap-merge.js). The same rules end to end, through the real SDK, are in
+'use strict'; // @test area=build layer=root kind=behaviour
+// Unit tests for what a rebuild does with the title of a navigation node the spec gives none (engine/features/app/sitemap-merge.js). The same rules end to end, through the real SDK, are in
 // nav-titles-base-language-real-bundle.test.js and sitemap-adopt-real-bundle.test.js.
 //
 // A spec's empty label or title says nothing, it does not ask for none: the download of an environment whose base language is not 1033 once wrote every label empty, and
@@ -7,7 +7,7 @@
 // the title of an ENTRY out of a spec that had stated it, which is an edit and is applied. Areas and groups have no target to find a baseline by, so they are always kept.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../lib/sitemap-merge.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
 
 const bag = (id, children = []) => ({ a: [['Id', id]], c: children });
 const titlesChild = (i, byLanguage) => ({ i, node: { n: 'Titles', a: [], c: Object.entries(byLanguage).map(([lcid, title]) => ({ n: 'Title', a: [['LCID', lcid], ['Title', title]], c: [] })) } });

@@ -1,7 +1,7 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // REAL BUNDLE contract tests for the capabilities this SDK uptake introduced.
 //
-// These drive the shipped `vendor/cds-maker-sdk.cjs`, not a mock, because the whole failure mode of a
+// These drive the shipped `vendor/cds-maker-sdk.v2.core.cjs` (through host/sdk-bundle.js), not a mock, because the whole failure mode of a
 // re-vendor is "the bundle stopped doing what we believe it does" — a mock cannot detect that. They
 // exist so the next uptake fails loudly here instead of silently on a customer's org.
 //
@@ -18,7 +18,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 
 // Offline SDK whose POST handler the test supplies, so a server fault can be simulated exactly.
@@ -35,7 +36,7 @@ async function sdkWith({ post, get, del } = {}) {
     instanceUrl: 'https://contoso.crm.dynamics.com',
     httpClient: {
       get: async (url) => { calls.push({ verb: 'GET', url }); return (get && get(url)) || { status: 200, headers: {}, body: { value: [] } }; },
-      post: async (url, body) => { calls.push({ verb: 'POST', url, body }); return (post && post(url, body)) || ok204; },
+      post: async (url, body) => { calls.push({ verb: 'POST', url, body }); return (post && post(url, body)) || (body && body.appmoduleid ? { ...ok204, headers: { 'odata-entityid': `https://x/appmodules(${body.appmoduleid})` } } : ok204); }, // an app create is answered with the id the SDK minted, or it is refused as unconfirmed
       patch: async (url, body) => { calls.push({ verb: 'PATCH', url, body }); return { status: 204, headers: {}, body: {} }; },
       put: async (url, body) => { calls.push({ verb: 'PUT', url, body }); return { status: 204, headers: {}, body: {} }; },
       delete: async (url) => { calls.push({ verb: 'DELETE', url }); return (del && del(url)) || { status: 204, headers: {}, body: {} }; },
@@ -308,7 +309,7 @@ test('REAL BUNDLE: a wrongly-shaped condition is now REFUSED at push, closing th
 // `saved`, and the guard reading `success === false` simply stopped firing. A constant is only
 // guarded if something compares it to the BUNDLE.
 test('REAL BUNDLE: AI_APP_SETTING matches the SDK per-app setting map exactly', () => {
-  const src = fs.readFileSync(BUNDLE, 'utf8');
+  const src = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   // The maps are emitted as, e.g.:
   //   {formFill:"FormFillBarUXEnabled",formFillSuggestions:"FormPredictEnabled",
   //    formFillSmartPaste:"FormPredictSmartPasteEnabledOnByDefault",formFillFiles:"...",
@@ -330,7 +331,7 @@ test('REAL BUNDLE: AI_APP_SETTING matches the SDK per-app setting map exactly', 
   const appMap = parsed.find((p) => p.nlSearch !== 'EnableNLGridSearch');
   assert.ok(appMap, 'could not identify the per-app setting map in the bundle');
 
-  const { AI_APP_SETTING } = require('../lib/ai-app-settings.js');
+  const { AI_APP_SETTING } = require('../host/ai-app-settings.js');
   assert.deepStrictEqual(AI_APP_SETTING, appMap);
 
   // And pin the distinction itself: if these ever collapse to the same name, the "gate is not the
@@ -421,7 +422,7 @@ test('REAL BUNDLE: the deleted fallback leaves no trace in the bundle', async ()
   //
   // The one string that WAS unique to the deleted compiler is its null-parameter emission, the exact
   // shape of the #481 fix. Its return would mean the compiler is back.
-  const src = fs.readFileSync(BUNDLE, 'utf8');
+  const src = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(!src.includes('x:Null x:Key="Parameters"'),
     'the business-rule XAML compiler\'s null-parameter emission is back — the fallback has been reintroduced');
 });
@@ -436,7 +437,7 @@ test('REAL BUNDLE: the deleted fallback leaves no trace in the bundle', async ()
 // rebuilt its headers would turn the fix off without a single other test noticing.
 test('REAL BUNDLE: a metadata read reaches the wire with Consistency: Strong through the plugin client, and a data read does not', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uptake-'));
   dirs.push(dir);

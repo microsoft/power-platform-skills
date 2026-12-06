@@ -1,3 +1,4 @@
+// @test area=cli layer=entry kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -91,16 +92,39 @@ test('readMarketplaceName returns null when no marketplace exists', () => {
 const SCRIPT = path.join(__dirname, '..', 'check-version.js');
 // check-version.js starts git through the plugin's process runner, so a copied plugin needs it too.
 const copyRunner = (pluginDir) => {
-  fs.mkdirSync(path.join(pluginDir, 'scripts', 'lib'), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, '..', 'lib', 'process-runner.js'), path.join(pluginDir, 'scripts', 'lib', 'process-runner.js'));
+  fs.mkdirSync(path.join(pluginDir, 'scripts', 'host'), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, '..', 'host', 'process-runner.js'), path.join(pluginDir, 'scripts', 'host', 'process-runner.js'));
 };
 
+// The fixture's own git calls (not check-version's: the script's git runs once, as a user's would).
 function git(cwd, ...args) {
   return execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=test', ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+}
+
+// On a busy Windows machine the antivirus opens each object git has just written to scan it, and git, reading it back a moment later,
+// fails with
+//   error: unable to open loose object 389e2046…: Permission denied
+//   fatal: loose object 389e2046… (stored in .git/objects/38/9e2046…) is corrupt
+// although nothing is corrupt and the same command succeeds once the scan ends (seen on `push`). Such a failed command may already have
+// moved a ref, the index or the remote, so it is never repeated in place: the whole fixture is thrown away and built again in a new folder,
+// from nothing, a few times with a growing pause. Any other failure, or one that outlasts the pauses, fails the test as before. Only the
+// setup is built again; the script under test runs once, on a fixture that was built whole.
+const SCAN_HELD = /Permission denied|Access is denied|being used by another process/;
+function freshFixture(build, attempts = 3) {
+  for (let attempt = 1; ; attempt += 1) {
+    const tmp = shortPathOnWindows(fs.mkdtempSync(path.join(os.tmpdir(), 'check-version-e2e-')));
+    try {
+      return { tmp, ...build(tmp) };
+    } catch (e) {
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      if (process.platform !== 'win32' || attempt >= attempts || !SCAN_HELD.test(String(e.stderr || ''))) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500 * attempt);
+    }
+  }
 }
 
 // On Windows, spell a folder with its 8.3 short name when it has one (C:\Users\RUNNER~1\...). The
@@ -143,8 +167,7 @@ function runScript(scriptPath, cwd) {
 }
 
 test('check-version compares against the PLUGIN clone, not the git repo it is run from', () => {
-  const tmp = shortPathOnWindows(fs.mkdtempSync(path.join(os.tmpdir(), 'check-version-e2e-')));
-  try {
+  const { tmp, project } = freshFixture((tmp) => {
     // The plugin's own repository: origin/main publishes 1.1.0 after this clone was taken at 1.0.0.
     git(tmp, 'init', '-q', '--bare', 'origin.git');
     git(tmp, 'init', '-q', '-b', 'main', 'seed');
@@ -163,8 +186,9 @@ test('check-version compares against the PLUGIN clone, not the git repo it is ru
     writePluginManifest(seedPlugin, '1.1.0');
     git(seed, 'commit', '-q', '-am', 'v1.1.0');
     git(seed, 'push', '-q', 'origin', 'main');
-
-    const project = makeUserProject(tmp);
+    return { project: makeUserProject(tmp) };
+  });
+  try {
     const out = runScript(path.join(tmp, 'clone', 'plugins', 'model-apps', 'scripts', 'check-version.js'), project);
 
     assert.match(out, /Plugin update available: model-apps 1\.0\.0 -> 1\.1\.0\./);
@@ -173,6 +197,97 @@ test('check-version compares against the PLUGIN clone, not the git repo it is ru
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+// The shipped script itself (not a copy, so its own manifest is the local version), run as a child process with a fake `git` alone on
+// PATH (helpers/fake-pac.js): every answer git could give is scripted, so no network, clone or real git is needed. The local version
+// changes with every release, so the remote one is derived from it.
+const { installFakePac, envWithOnlyOnPath } = require('./helpers/fake-pac.js');
+const LOCAL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '.plugin', 'plugin.json'), 'utf8'));
+const NEWER = `${Number(LOCAL.version.split('.')[0]) + 1}.0.0`;
+const PREFIX = 'plugins/model-apps/';
+const SHOW_OPEN = ['show', `origin/main:${PREFIX}.plugin/plugin.json`];
+const SHOW_LEGACY = ['show', `origin/main:${PREFIX}.claude-plugin/plugin.json`];
+const FATAL = { status: 128, stderr: 'fatal: not a git repository (or any of the parent directories): .git\n' };
+
+// `git`: the fake's answers after `rev-parse` (null: no git on PATH at all); `marketplace`: the file at the repository root, if any.
+function runWithGit(git, { marketplace = JSON.stringify({ name: 'test-market' }), host = {} } = {}) {
+  const tmp = makeTempDir('check-version-git-');
+  const bin = path.join(tmp, 'bin');
+  const repo = path.join(tmp, 'repo');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(repo);
+  if (marketplace !== null) fs.writeFileSync(path.join(repo, 'marketplace.json'), marketplace);
+  const fake = git && installFakePac(bin, {
+    name: 'git',
+    responses: [{ match: ['rev-parse', '--show-toplevel'], stdout: `${repo}\n` }, { match: ['rev-parse', '--show-prefix'], stdout: `${PREFIX}\n` }, ...git],
+  });
+  const base = { ...process.env };
+  for (const key of Object.keys(base)) if (/^(COPILOT_|FAKE_PAC_)/i.test(key)) delete base[key];
+  const r = spawnSync(process.execPath, [SCRIPT], {
+    cwd: tmp,
+    encoding: 'utf8',
+    env: envWithOnlyOnPath(base, bin, { ...(fake ? { FAKE_PAC_CONFIG: fake.configPath } : {}), ...host }),
+  });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, calls: fake ? fake.calls().map((c) => c.args.join(' ')) : [] };
+}
+const remote = (version) => ({ stdout: JSON.stringify({ name: 'model-apps', version }) });
+const notice = (host, market) => `\nPlugin update available: ${LOCAL.name} ${LOCAL.version} -> ${NEWER}.\n${market
+  ? `Run:\n  ${host} plugin marketplace update ${market}\n  ${host} plugin update ${LOCAL.name}@${market}`
+  : `Run: ${host} plugin update ${LOCAL.name}`}\n`;
+
+test('check-version prints the update notice, on stdout only, when origin/main carries a newer version', () => {
+  const r = runWithGit([{ match: ['fetch'] }, { match: SHOW_OPEN, ...remote(NEWER) }], { host: { COPILOT_CLI: '1' } });
+  assert.deepStrictEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: notice('copilot', 'test-market'), stderr: '' });
+  assert.deepStrictEqual(r.calls, ['rev-parse --show-toplevel', 'rev-parse --show-prefix', 'fetch origin main --quiet', SHOW_OPEN.join(' ')]);
+
+  const plain = runWithGit([{ match: ['fetch'] }, { match: SHOW_OPEN, ...remote(NEWER) }], { marketplace: null });
+  assert.strictEqual(plain.stdout, notice('claude', null), 'no marketplace file: the plain plugin name, for the default host');
+});
+
+test('check-version is silent when origin/main carries the same or an older version', () => {
+  for (const version of [LOCAL.version, '0.0.1']) {
+    const r = runWithGit([{ match: ['fetch'] }, { match: SHOW_OPEN, ...remote(version) }]);
+    assert.deepStrictEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: '', stderr: '' }, version);
+    assert.strictEqual(r.calls.length, 4);
+  }
+});
+
+test('check-version is silent, and exits 0, when git is missing or the plugin is not a checkout', () => {
+  assert.deepStrictEqual(runWithGit(null), { status: 0, stdout: '', stderr: '', calls: [] }, 'no git on PATH');
+  const bin = makeTempDir('check-version-nogit-');
+  const fake = installFakePac(bin, { name: 'git', responses: [{ match: ['rev-parse'], ...FATAL }] });
+  const r = spawnSync(process.execPath, [SCRIPT], { cwd: bin, encoding: 'utf8', env: envWithOnlyOnPath(process.env, bin, { FAKE_PAC_CONFIG: fake.configPath }) });
+  assert.deepStrictEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: '', stderr: '' }, 'git refuses: not a repository');
+  assert.deepStrictEqual(fake.calls().map((c) => c.args.join(' ')), ['rev-parse --show-toplevel'], 'nothing is fetched');
+});
+
+test('a fetch that fails (no network, a timeout) falls back to the cached origin/main', () => {
+  const r = runWithGit([{ match: ['fetch'], status: 128, stderr: 'fatal: unable to access: Could not resolve host: github.com\n' }, { match: SHOW_OPEN, ...remote(NEWER) }], { host: { COPILOT_CLI: '1' } });
+  assert.deepStrictEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: notice('copilot', 'test-market'), stderr: '' });
+  assert.strictEqual(r.calls[3], SHOW_OPEN.join(' '));
+});
+
+test('origin/main without the Open Plugins manifest is read at the legacy path; with neither, or no usable version, nothing is said', () => {
+  const legacy = runWithGit([{ match: ['fetch'] }, { match: SHOW_OPEN, ...FATAL }, { match: SHOW_LEGACY, ...remote(NEWER) }], { host: { COPILOT_CLI: '1' } });
+  assert.strictEqual(legacy.stdout, notice('copilot', 'test-market'));
+  assert.deepStrictEqual(legacy.calls.slice(3), [SHOW_OPEN.join(' '), SHOW_LEGACY.join(' ')]);
+
+  for (const [what, answers] of [
+    ['neither path', [{ match: SHOW_OPEN, ...FATAL }, { match: SHOW_LEGACY, ...FATAL }]],
+    ['no version', [{ match: SHOW_OPEN, stdout: JSON.stringify({ name: 'model-apps' }) }]],
+    ['not JSON', [{ match: SHOW_OPEN, stdout: 'not json' }, { match: SHOW_LEGACY, stdout: '{' }]],
+  ]) {
+    const r = runWithGit([{ match: ['fetch'] }, ...answers]);
+    assert.deepStrictEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: '', stderr: '' }, what);
+    assert.strictEqual(r.calls[3], SHOW_OPEN.join(' '), `${what}: origin/main was read`);
+  }
+});
+
+test('an unreadable marketplace file at the repository root swallows the notice: every error is silent', () => {
+  const r = runWithGit([{ match: ['fetch'] }, { match: SHOW_OPEN, ...remote(NEWER) }], { marketplace: '{ not json' });
+  assert.deepStrictEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: '', stderr: '' });
+  assert.strictEqual(r.calls.length, 4, 'the newer version was read before the marketplace file');
 });
 
 test('check-version exits silently, touching no repository, when the plugin is not a git clone', () => {

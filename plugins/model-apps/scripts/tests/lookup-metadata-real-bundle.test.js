@@ -1,5 +1,5 @@
-'use strict';
-// get-lookup-metadata.js over the REAL vendored SDK (lib/maker-sdk.js, the throwaway workspace) and a stub HTTP transport answering the
+'use strict'; // @test area=cli layer=root kind=behaviour
+// get-lookup-metadata.js over the REAL vendored SDK (host/maker-sdk.js, the throwaway workspace) and a stub HTTP transport answering the
 // raw Web API shapes: the SDK's own table metadata read (the main read, the attribute casts — LookupAttributeMetadata carries each
 // lookup's Targets — and its own relationship reads), then the plugin's lookup-details ManyToOne read, paged with an absolute
 // @odata.nextLink. A mock of the SDK would keep passing against a bundle whose projection no longer carried `targets`.
@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { readLookups } = require(path.join(__dirname, '..', 'get-lookup-metadata.js'));
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const label = (text) => ({ UserLocalizedLabel: { Label: text }, LocalizedLabels: [{ Label: text, LanguageCode: 1033 }] });
@@ -98,7 +98,8 @@ for (const target of [null, true, false, ['contact']]) {
     const lookupTargets = TARGETS.map((entry) => (
       entry.LogicalName === 'customerid' ? { ...entry, Targets: ['account', target] } : entry));
     await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ lookupTargets })),
-      (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE' && /customerid/.test(err.message));
+      // The SDK refuses the malformed target itself and names its place in the read (`attributes[0].targets[1]`), not the column.
+      (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE' && /attributes\[\d+\]\.targets\[\d+\]/.test(err.message));
   });
 }
 
@@ -112,16 +113,18 @@ for (const name of [true, ['customerid']]) {
   });
 }
 
-test('REAL BUNDLE: a lookup attribute whose name is not a string fails discovery; a non-lookup one is ignored as before', async () => {
+test('REAL BUNDLE: an attribute whose name is not a string fails discovery, a lookup or not: the SDK refuses the read that holds it', async () => {
   const withExtra = (extra) => (body) => ({ ...body, Attributes: [...ATTRIBUTES, { ...ATTRIBUTES[1], ...extra }] });
   await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ main: withExtra({ LogicalName: true, AttributeType: 'Lookup', AttributeTypeName: { Value: 'LookupType' } }) })),
     (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE');
-  const answer = await readLookups(ENV, { tables: ['opportunity'] }, transport({ main: withExtra({ LogicalName: true }) }));
-  assert.deepEqual(answer.tables[0].lookups.map((lookup) => lookup.column), ['customerid', 'ownerid']);
+  // The older SDK passed a non-lookup attribute with a non-string name through and discovery ignored it; the newer SDK checks every
+  // attribute of the read and refuses it whole, so no answer is built from a read it called malformed.
+  await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ main: withExtra({ LogicalName: true }) })),
+    (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE' && /attributes\[\d+\]\.logicalName/.test(err.message));
 });
 
 for (const [field, value] of [['PrimaryIdAttribute', ['opportunityid']], ['LogicalName', ['opportunity']], ['LogicalName', true]]) {
-  test(`REAL BUNDLE: the SDK passes a non-string ${field} ${JSON.stringify(value)} through and discovery rejects it`, async () => {
+  test(`REAL BUNDLE: a non-string ${field} ${JSON.stringify(value)} fails discovery`, async () => {
     const main = (body) => ({ ...body, [field]: value });
     await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ main })), (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE');
   });
@@ -180,4 +183,40 @@ test('REAL BUNDLE: any other failure of a table\'s own read keeps the SDK\'s cod
   await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ lookupTargets: NOT_FOUND('opportunity') })), (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE', 'the targets cast');
   // The lookup-details read's own 404 for the table stays LOOKUP_TABLE_NOT_FOUND, as it was.
   await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ firstPage: NOT_FOUND('opportunity') })), (err) => err.code === 'LOOKUP_TABLE_NOT_FOUND', 'the lookup-details read');
+});
+
+// readLookups is exported, and its contract for a caller other than the command line is the one it had before the read became the
+// engine operation table.lookupMetadata: each vector's outcome, error class, code, words and request count below were recorded from
+// that earlier script (the reader lower-cases a name, reads the names one by one, and refuses with its own codes), and the same input
+// must give the same answer now. The operation's own input stays strict; the export maps onto it.
+test('REAL BUNDLE: readLookups keeps its earlier programmatic contract — a mixed-case name is read, an empty list or a bad name is refused with the reader\'s own code', async () => {
+  const one = transport();
+  const plain = await readLookups(ENV, { tables: ['opportunity'] }, one);
+  for (const [label, tables, expected] of [
+    ['mixed case', ['Opportunity'], { tables: ['opportunity'], reads: one.reads }],
+    ['one table twice, in two cases', ['OPPORTUNITY', 'Opportunity'], { tables: ['opportunity', 'opportunity'], reads: 24 }],
+    ['an empty list', [], { code: 'LOOKUP_TABLES_REQUIRED', message: 'name at least one table', reads: 0 }],
+    ['not a list', 'opportunity', { code: 'LOOKUP_TABLES_REQUIRED', message: 'name at least one table', reads: 0 }],
+    ['no list', undefined, { code: 'LOOKUP_TABLES_REQUIRED', message: 'name at least one table', reads: 0 }],
+    ['a name that is not a logical name', ['bad-name'], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "'bad-name' is not a table logical name", reads: 0 }],
+    ['a padded name', [' opportunity'], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "' opportunity' is not a table logical name", reads: 0 }],
+    ['a number', [42], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "'42' is not a table logical name", reads: 0 }],
+    ['a bad name after a good one, which is read first', ['opportunity', 'bad-name'], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "'bad-name' is not a table logical name", reads: one.reads }],
+    ['a bad name after a missing table, which fails first', ['nosuch', 'bad-name'], { code: 'LOOKUP_TABLE_NOT_FOUND', reads: 1 }],
+  ]) {
+    const http = transport();
+    const outcome = await readLookups(ENV, tables === undefined ? {} : { tables }, http).then((answer) => ({ answer }), (error) => ({ error }));
+    if (expected.tables) {
+      assert.ok(outcome.answer, `${label}: read, not refused (${outcome.error && outcome.error.message})`);
+      assert.deepEqual(outcome.answer.tables.map((table) => table.logicalName), expected.tables, label);
+      if (expected.tables.length === 1) assert.deepEqual(outcome.answer, plain, `${label}: the answer for the lower-case name`);
+    } else {
+      assert.ok(outcome.error, `${label}: refused`);
+      assert.equal(outcome.error.constructor, Error, `${label}: a plain Error`);
+      assert.equal(outcome.error.code, expected.code, label);
+      if (expected.message) assert.equal(outcome.error.message, expected.message, label);
+    }
+    if (Array.isArray(expected.reads)) assert.deepEqual(http.reads, expected.reads, `${label}: the same requests`);
+    else assert.equal(http.reads.length, expected.reads, `${label}: requests`);
+  }
 });

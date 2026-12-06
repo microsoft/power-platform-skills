@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 
 // Teardown refuses to delete a generative page a form still embeds.
 // A form embeds a page through the MscrmControls.UxAgentControl control, whose static `RefId` parameter holds the page's id:
@@ -14,8 +14,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runTeardown } = require('../lib/sdk-teardown.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const PAGE = '11111111-1111-4111-8111-111111111111';

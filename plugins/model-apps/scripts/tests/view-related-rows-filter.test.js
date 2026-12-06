@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A view's filter can hold a `<link-entity>`: a condition on RELATED rows ("accounts with a contact that has an email address",
 // `link-type="any"`). The SDK keeps such a filter — the conditions beside the link-entity in the same `<filter>` included —
 // only in its own copy of the view's FetchXML, so the typed `filters` of a fetched view are EMPTY for it.
@@ -15,10 +15,10 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 const { readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
 const { currentReadSdk, APP, CURRENT } = require('./helpers/app-membership-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const VIEW_ID = '00000000-0000-4000-8000-0000000000bb';
 const VIEW_NAME = 'Accounts with a reachable contact';
 

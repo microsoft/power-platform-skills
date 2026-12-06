@@ -1,11 +1,12 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runDownload, preserveAuthoredLanguageCode } = require('../download-model-app.js');
+const { preserveAuthoredLanguageCode } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { APP, PUBLISHED, CURRENT, PAGE, FORM_A, FORM_B, DASHBOARD } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const FORM_C = '33333333-0000-4000-8000-000000000004';
@@ -90,7 +91,7 @@ function downloadSdk({
         return { status: 200, body: { value: draft
           ? [{ sitemapid: SITEMAP, sitemapxml: publishedXml, componentstate: 0 }, current] : [current] } };
       }
-      // The --include-capabilities reads (lib/date-behavior.js, lib/schema-feature-contract.js readTableFlags), answered per table.
+      // The --include-capabilities reads (engine/features/tables/date-behavior.js, engine/features/tables/schema-feature-contract.js readTableFlags), answered per table.
       const capability = /^\/EntityDefinitions\(LogicalName='([^']+)'\)(\/Attributes\/Microsoft\.Dynamics\.CRM\.DateTimeAttributeMetadata)?\?\$select=(IsDuplicateDetectionEnabled|LogicalName,DateTimeBehavior)/.exec(url);
       if (capability && capabilityReads) {
         calls.push({ capability: `${capability[2] ? 'dates' : 'flags'} ${capability[1]}` });
@@ -543,9 +544,9 @@ test('a downloaded secured column asks for 2.21.0 without the flag, and a higher
   assert.equal(kept.result.spec.minimumPluginVersion, '2.24.0');
 });
 
-// app.theme (Preview). lib/app-theme.js downloadAppTheme (its reads are pinned in app-theme*.test.js) is replaced by an
+// app.theme (Preview). engine/features/app/app-theme.js downloadAppTheme (its reads are pinned in app-theme*.test.js) is replaced by an
 // answer; what is pinned is where runDownload asks for it, and what it writes, refuses or exports with that answer.
-const appTheme = require('../lib/app-theme.js');
+const appTheme = require('../../engine/features/app/app-theme.js');
 const OWN_LOGO = 'contoso_/images/logo.svg';
 const themeAnswer = (t, answer) => {
   const asked = [];
@@ -698,6 +699,20 @@ test('app.theme: publisher known, an empty logo of this publisher is refused, an
   assert.deepEqual(managed.result.spec.app.theme, { logo: { webResourceName: OWN_LOGO } });
   assert.ok(!(managed.result.spec.webResources || []).some((wr) => wr.name === OWN_LOGO));
   assert.ok(managed.warnings.some((w) => /is managed, so it is referenced, not exported/.test(w)), managed.warnings.join(''));
+});
+
+// Exporting the logo re-declares it `external`, which a build creates where it is missing: only a row that SAYS it is
+// unmanaged is this publisher's to copy. A row that leaves the flag out is unknown, as it is for a table's icon.
+test('app.theme: publisher known, a logo of this publisher whose management is not stated is refused, and left out when lossy', async (t) => {
+  themeAnswer(t, captured({ logo: { webResourceName: OWN_LOGO } }, OWN_LOGO));
+  const unstated = { ...LOGO_ROW, ismanaged: undefined };
+  const strict = await download(t, { captureTheme: true, page: true, expectRefusal: true, wrapSdk: withLogoRow(OWN_LOGO, unstated) });
+  assert.equal(strict.result.code, 'APP_THEME_LOGO_UNEXPORTABLE', JSON.stringify(strict.result));
+  assert.match(strict.result.error, /not known to be unmanaged/);
+  assert.deepEqual(filesIn(strict.directory), []);
+  const lossy = await download(t, { captureTheme: true, allowLossy: true, wrapSdk: withLogoRow(OWN_LOGO, unstated) });
+  assert.equal(lossy.result.spec.app.theme, undefined);
+  assert.ok(!(lossy.result.spec.webResources || []).some((wr) => wr.name === OWN_LOGO), 'not exported, so no build creates it');
 });
 
 test('app.theme: a spec that keeps app.theme on re-download keeps a higher floor its author set', async (t) => {

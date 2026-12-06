@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // A page's connector and Custom API bindings through the REAL vendored SDK, over the stateful fake of the tables behind a page (helpers/fake-genpage-server.js).
 //
 // page-bindings.test.js holds the logic with a stand-in for the page backend. What only the real bundle can say, and what a download and a rebuild rest on:
@@ -11,8 +11,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../lib/genpage-sdk.js');
-const { statedPageBindings } = require('../lib/app-spec.js');
+const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../host/genpage-sdk.js');
+const { statedPageBindings } = require('../host/app-spec.js');
 const { parseDownloadedPages, pageBindingsReport } = require('../download-model-app.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
@@ -41,7 +41,7 @@ async function withBackend(server, fn) {
   }
 }
 
-// What a download makes of a page the backend read: the folder it writes (lib/genpage-sdk.js pageFolderFiles), read back as the spec's page entry.
+// What a download makes of a page the backend read: the folder it writes (host/genpage-sdk.js pageFolderFiles), read back as the spec's page entry.
 function downloaded(page, unkept = []) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'page-bindings-real-'));
   tempDirs.push(root);

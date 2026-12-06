@@ -1,13 +1,32 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync, spawn } = require('node:child_process');
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { shardOption, filesOfShard, partsOf, weightsOf, checkedRecord } = require('./helpers/test-shard.js');
+const { recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
+const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
+const { callSuiteRunner } = require('./helpers/nested-test-run.js');
+
+// The suite runs below are nested test runs: each is called in a process of its own, under a time limit, ended with its whole process tree and started once
+// more when it times out (helpers/nested-test-run.js says why). Its output is kept for that report rather than shown. A killed run cannot remove what it made in
+// `tempParent`, which these tests make empty for the run and check is empty after it, so that is emptied before the second start.
+function emptyFolder(dir) {
+  for (const entry of fs.readdirSync(dir)) fs.rmSync(path.join(dir, entry), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
+function suite(t, files, options) {
+  return callSuiteRunner(t, path.join(__dirname, '..', 'run-tests.js'), 'runPluginSuite', [files, { ...options, stdio: 'inherit' }], { beforeRetry: () => emptyFolder(options.tempParent) });
+}
+
+function guardedSuite(t, parent, files, options) {
+  return callSuiteRunner(t, path.join(__dirname, 'helpers', 'az-guard.js'), 'runGuardedTestSuite', [parent, files, { ...options, stdio: 'inherit' }], { beforeRetry: () => emptyFolder(parent) });
+}
 
 test('pluginTestFiles discovers every *.test.js as a scripts/tests path, sorted', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runtests-'));
@@ -47,6 +66,163 @@ test('pluginTestFiles descends into subdirectories (a nested suite must not be s
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// CI runs the suite in parts (run-tests.js --shard, helpers/test-shard.js), one job each. The parts of one total must together run
+// every file exactly once: a file dealt to no part, or to two, would be dropped or run twice without any job noticing.
+// The parts are also the same on every system and every run, so the jobs of one run split one list: the real suite is listed with
+// Windows separators on Windows, and the deal names a file with forward slashes.
+const realSuite = () => [...pluginTestFiles(path.join(__dirname)), ...pluginTestFiles(path.join(__dirname, '..', '..', 'engine', 'tests'), path.join('engine', 'tests'))];
+test('the parts of one total share no file and together hold every file of the real suite, each heaviest first, the same on every system', () => {
+  const files = realSuite();
+  for (const total of [1, 2, 3, 4, 5, 7]) {
+    const parts = Array.from({ length: total }, (_, at) => filesOfShard(files, { index: at + 1, total }));
+    assert.ok(parts.every((part) => part.length > 0), `every part of ${total} has files`);
+    assert.strictEqual(parts.flat().length, files.length, `the parts of ${total} hold as many files as the suite`);
+    assert.deepStrictEqual([...parts.flat()].sort(), [...files].sort(), `and the same files (${total})`);
+    for (const part of parts) {
+      const weights = weightsOf(part);
+      assert.ok(weights.every((weight, at) => at === 0 || weights[at - 1] >= weight), `a part of ${total} starts its heaviest files first`);
+    }
+    assert.deepStrictEqual(partsOf(files, total), parts, `dealt again, the same parts (${total})`);
+    assert.deepStrictEqual(partsOf([...files].reverse(), total), parts, `listed in another order, the same parts (${total})`);
+    const posix = partsOf(files.map((file) => file.replace(/\\/g, '/')), total);
+    assert.deepStrictEqual(posix, parts.map((part) => part.map((file) => file.replace(/\\/g, '/'))), `listed with forward slashes, the same parts (${total})`);
+  }
+  assert.strictEqual(filesOfShard(files, null), files, 'no part asked for: the whole suite');
+});
+
+// Dealt round-robin, one CI part took 17 to 23 minutes of a 30-minute job while another took 5 to 11: a few files take minutes each.
+test('files are dealt heaviest first to the lightest part, a file the record does not name weighs its median, and equal weights deal round-robin', () => {
+  const seconds = { 'scripts/tests/a.test.js': 10, 'scripts/tests/b.test.js': 4, 'scripts/tests/c.test.js': 3, 'scripts/tests/d.test.js': 2, 'scripts/tests/e.test.js': 1 };
+  const files = Object.keys(seconds);
+  assert.deepStrictEqual(partsOf(files, 2, seconds), [['scripts/tests/a.test.js'], ['scripts/tests/b.test.js', 'scripts/tests/c.test.js', 'scripts/tests/d.test.js', 'scripts/tests/e.test.js']]);
+  assert.deepStrictEqual(partsOf([...files].reverse(), 2, seconds), partsOf(files, 2, seconds), 'a part lists its files heaviest first, however the suite lists them');
+  assert.deepStrictEqual(filesOfShard(files, { index: 2, total: 3 }, seconds), ['scripts/tests/b.test.js', 'scripts/tests/e.test.js']);
+  assert.deepStrictEqual(weightsOf(['scripts\\tests\\b.test.js', 'scripts/tests/new.test.js'], seconds), [4, 3], 'recorded, and a new file at the median');
+  assert.deepStrictEqual(partsOf(['a', 'b', 'c', 'd', 'e'], 2, {}), [['a', 'c', 'e'], ['b', 'd']]);
+});
+
+// The record weighs every file of every CI part, and the launcher loads it before it deals a part, so a record that is not seconds
+// per test file stops every part before any test starts. Unchecked, a string concatenated into a part's load, and NaN or a negative
+// sent every file to the first part and left the others empty: a part that runs nothing passes.
+const BAD_RECORDS = [
+  [{}, /"seconds" is undefined/],
+  [{ seconds: {} }, /"seconds" names no test file/],
+  [{ seconds: [] }, /"seconds" is an array/],
+  [{ seconds: 'bad' }, /"seconds" is a string/],
+  [[], /the record is an array/],
+  [{ seconds: { 'scripts/tests/a.test.js': 1, 'scripts/tests/b.test.js': '10' } }, /"scripts\/tests\/b\.test\.js": "10" is not a number of seconds/],
+  [{ seconds: { 'scripts/tests/a.test.js': Number.NaN } }, /"scripts\/tests\/a\.test\.js": NaN is not a number of seconds/],
+  [{ seconds: { 'scripts/tests/a.test.js': -5 } }, /"scripts\/tests\/a\.test\.js": -5 is not a number of seconds/],
+  [{ seconds: { 'scripts/tests/a.test.js': Infinity } }, /"scripts\/tests\/a\.test\.js": Infinity is not a number of seconds/],
+  [{ seconds: { 'scripts\\tests\\a.test.js': 1 } }, /"scripts\\\\tests\\\\a\.test\.js" is not a test file named with forward slashes/],
+];
+test('a durations record that is not seconds per test file is refused, naming the file and its first bad entry; so is a bad weight given to a deal', () => {
+  for (const [record, message] of BAD_RECORDS) {
+    assert.throws(() => checkedRecord(record, 'the-record.json'), (error) => /^the-record\.json: /.test(error.message) && message.test(error.message), JSON.stringify(record));
+  }
+  assert.strictEqual(checkedRecord({ seconds: { 'scripts/tests/a.test.js': 0 } }, 'zero.json').seconds['scripts/tests/a.test.js'], 0, 'a file of no measurable time weighs 0');
+  const files = ['scripts/tests/a.test.js', 'scripts/tests/b.test.js', 'scripts/tests/c.test.js'];
+  for (const weight of [Number.NaN, -5, '10']) {
+    const seconds = { 'scripts/tests/a.test.js': weight, 'scripts/tests/b.test.js': 1 };
+    assert.throws(() => partsOf(files, 2, seconds), /is not a number of seconds/, `a deal weighed with ${weight}`);
+    assert.throws(() => filesOfShard(files, { index: 2, total: 2 }, seconds), /is not a number of seconds/, `a part weighed with ${weight}`);
+  }
+});
+
+test('with at least as many files as parts no part is ever empty, whatever the weights', () => {
+  const names = Array.from({ length: 7 }, (_, at) => `scripts/tests/f${at}.test.js`);
+  for (const weights of [[0, 0, 0, 0, 0, 0, 0], [1000, 0, 0, 0, 0, 0, 0], [5, 5, 5, 0, 0, 0, 0], [1, 2, 3, 4, 5, 6, 7]]) {
+    const seconds = Object.fromEntries(names.map((name, at) => [name, weights[at]]));
+    for (let total = 1; total <= names.length; total += 1) {
+      assert.ok(partsOf(names, total, seconds).every((part) => part.length > 0), `${total} parts of ${weights.join(',')}`);
+    }
+  }
+});
+
+// Spawned with the committed record swapped for a bad one (a preload puts it in the require cache), with a part past the total: a
+// launcher that did not check the record would stop at that usage error instead, and would never run a test either way.
+test('the launcher stops on a bad durations record, naming the file and the entry, before any test starts', () => {
+  const dir = makeTempDir('bad-durations-');
+  const preload = path.join(dir, 'bad-record.js');
+  const recordPath = path.join(__dirname, 'helpers', 'test-durations.json');
+  fs.writeFileSync(preload, [
+    "const Module = require('node:module');",
+    `const file = ${JSON.stringify(recordPath)};`,
+    'const record = new Module(file); record.filename = file; record.loaded = true;',
+    'record.exports = JSON.parse(process.env.BAD_DURATIONS_RECORD);',
+    'require.cache[file] = record;',
+  ].join('\n'));
+  for (const record of [{ seconds: { 'scripts/tests/run-tests.test.js': -5 } }, { seconds: {} }]) {
+    const run = spawnSync(process.execPath, ['-r', preload, path.join(__dirname, '..', 'run-tests.js'), '--shard=5/4'], {
+      cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 60000, env: { ...process.env, BAD_DURATIONS_RECORD: JSON.stringify(record) },
+    });
+    assert.notStrictEqual(run.status, 0, `exit code for ${JSON.stringify(record)}`);
+    assert.match(run.stderr, /scripts\/tests\/helpers\/test-durations\.json: ("scripts\/tests\/run-tests\.test\.js": -5|"seconds" names no test file)/);
+    assert.doesNotMatch(run.stdout, /=== plugin node:test/, 'no test started');
+  }
+});
+
+// The record is refreshed by hand (helpers/test-durations-refresh.js), so these checks say when it is due. A greedy deal over a
+// thousand files balances the RECORDED weights whatever they are, so the checks look at what the record cannot see or what the
+// deal cannot fix: files it does not name, names it holds of files that are gone, one file too slow for any part, and the slowest
+// part's predicted minutes on the slowest system.
+test('the durations record is fresh: it names the suite, holds few gone files, no file is too slow for a part, and the slowest part fits its job', () => {
+  const record = require('./helpers/test-durations.json');
+  const keys = Object.keys(record.seconds);
+  assert.deepStrictEqual(keys, [...keys].sort(), 'the record is sorted by file');
+  assert.deepStrictEqual(recordDrift(realSuite(), record.seconds), []);
+});
+
+test('each freshness check of the durations record can fail, and says what to do', () => {
+  const names = Array.from({ length: 200 }, (_, at) => `scripts/tests/f${String(at).padStart(3, '0')}.test.js`);
+  const seconds = Object.fromEntries(names.map((name) => [name, 2]));
+  assert.deepStrictEqual(recordDrift(names, seconds), []);
+  const renamed = names.map((name, at) => (at < 20 ? name.replace('/f', '/g') : name));
+  assert.match(recordDrift(renamed, seconds).join('\n'), /20 of 200 test files \(10%\) have no recorded duration, over 5%: refresh/);
+  assert.match(recordDrift(renamed, seconds).join('\n'), /names 20 files that are gone \(10%\).*refresh/);
+  assert.match(recordDrift(names, { ...seconds, 'scripts/tests/f007.test.js': 600 }).join('\n'), /scripts\/tests\/f007\.test\.js takes about 16\.1 minutes on the slowest system/);
+  const slow = Object.fromEntries(names.map((name) => [name, 70]));
+  assert.match(recordDrift(names, slow).join('\n'), /the slowest of 4 parts is predicted at 31\.9 minutes .* over 20/);
+});
+
+test('the refresh reads a job log\'s top-level test times into seconds per file, and leaves out a log cut short', () => {
+  const titles = { 'a one': ['scripts/tests/a.test.js'], 'a two': ['scripts/tests/a.test.js'], shared: ['scripts/tests/a.test.js', 'scripts/tests/b.test.js'], 'b one': ['scripts/tests/b.test.js'] };
+  const titlesOf = (name) => titles[name] || [];
+  const stamp = '2026-01-30T10:02:44.0000000Z ';
+  const log = ['Complete job name: test-model-apps-scripts (windows-latest, node 20, part 3 of 4)', '=== plugin node:test (2 files, part 3 of 4) ===',
+    '✔ a one (1.5s)', '▶ a suite', '  ✔ a subtest (900ms)', '✔ built at run time 7 (500ms)', '✔ shared (250ms)', '✔ a two (250ms)',
+    '﹣ b one (2000ms) # SKIP', '✔ shared (1000ms)', 'ℹ duration_ms 6000'].map((line) => stamp + line).join('\r\n');
+  assert.deepStrictEqual(readLog(log, titlesOf), {
+    cell: 'test-model-apps-scripts (windows-latest, node 20)',
+    perFile: { 'scripts/tests/a.test.js': 2.5 * 1000, 'scripts/tests/b.test.js': 3 * 1000 },
+    unknownMs: 0,
+  });
+  assert.match(readLog(log.split('\r\n').slice(0, -1).join('\n'), titlesOf).error, /has no end/);
+  assert.strictEqual(readLog('✔ a one (2ms)', titlesOf).error, 'it has no "=== plugin node:test" section');
+  assert.strictEqual(serialize({ seconds: { a: 1 } }), '{\n  "seconds": {\n    "a": 1\n  }\n}\n');
+});
+
+test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {
+  assert.deepStrictEqual(shardOption([]), { shard: null });
+  assert.deepStrictEqual(shardOption(['--with-sdk', 'sdk']), { shard: null });
+  assert.deepStrictEqual(shardOption(['--shard=1/4']), { shard: { index: 1, total: 4 } });
+  assert.deepStrictEqual(shardOption(['--with-sdk', 'sdk', '--shard=4/4']), { shard: { index: 4, total: 4 } });
+  const malformed = [['--shard'], ['--shard', '1/4'], ['--shard=0/4'], ['--shard=5/4'], ['--shard=1/0'], ['--shard=01/4'], ['--shard=1'],
+    ['--shard=a/b'], ['--shard=-1/4'], ['--shard=1/4 '], ['--shard=1/4', '--shard=2/4']];
+  for (const args of malformed) {
+    assert.deepStrictEqual(shardOption(args), { error: 'Usage: node scripts/run-tests.js [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]' }, args.join(' '));
+  }
+});
+
+// A malformed part must stop the run before the suite starts: run as a whole suite, or as no files, a job would pass or fail on the wrong files.
+// The bare `--with-sdk` is a usage error of its own, checked after this one: a runner that did not read --shard stops there (with the
+// other usage line) instead of running the whole suite inside this test.
+test('run-tests.js refuses a part past the total with the usage line and exit code 2, before anything else, and runs no test', () => {
+  const result = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'run-tests.js'), '--shard=5/4', '--with-sdk'], { encoding: 'utf8', timeout: 60000 });
+  assert.ifError(result.error);
+  assert.deepStrictEqual([result.status, result.stdout, result.stderr], [2, '', 'Usage: node scripts/run-tests.js [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]\n']);
+});
+
 test('sdkTestSpec resolves the package dir and reports presence', () => {
   const spec = sdkTestSpec('D:/nope', 'D:/also-nope');
   assert.ok(spec.pkgDir.endsWith(path.join('packages', 'cds-maker-sdk')));
@@ -77,7 +253,7 @@ test('summarize fails the run when any non-skipped suite failed', () => {
 // The suite runs in a temporary folder of its own, and the run fails when a test leaves anything in it. A full run
 // used to leave about 260 folders in the developer's temp folder; these tests hold the check to catching a leak, to
 // passing a clean run, and to never leaving its own folder behind.
-test('runPluginSuite runs the suite in a temporary folder of its own, names what a test left there, and removes it', () => {
+test('runPluginSuite runs the suite in a temporary folder of its own, names what a test left there, and removes it', async (t) => {
   const root = makeTempDir('runtests-guard-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -93,8 +269,8 @@ test('runPluginSuite runs the suite in a temporary folder of its own, names what
     '',
   ].join('\n'));
 
-  assert.deepStrictEqual(runPluginSuite(['clean.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), { status: 0, left: [], made: [], kept: [] });
-  const leaky = runPluginSuite(['leaky.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
+  assert.deepStrictEqual(await suite(t, ['clean.test.js'], { cwd: work, tempParent: parent }), { status: 0, left: [], made: [], kept: [], azCalls: [] });
+  const leaky = await suite(t, ['leaky.test.js'], { cwd: work, tempParent: parent });
   assert.strictEqual(leaky.status, 0, 'the leaking test itself passes: only the check catches it');
   assert.strictEqual(leaky.left.length, 1, leaky.left.join(', '));
   assert.match(leaky.left[0], /^leaked-/);
@@ -104,7 +280,7 @@ test('runPluginSuite runs the suite in a temporary folder of its own, names what
 // A build's workspace is `<app folder>/.maker-workspace` unless it is given another, so a test that handed a build `process.cwd()` as its app folder — the suite runs in the plugin's own folder — made
 // `plugins/model-apps/.maker-workspace` and left it behind, empty. The run names such a folder and fails, and it removes the folder when it is empty: a leftover is not a leak the next run can see, since it
 // would find the folder already there and take it for one that was always there.
-test('runPluginSuite names a .maker-workspace the suite made in its working folder and removes it when it is empty — and leaves alone one that was there before the run', () => {
+test('runPluginSuite names a .maker-workspace the suite made in its working folder and removes it when it is empty — and leaves alone one that was there before the run', async (t) => {
   const root = makeTempDir('runtests-cwd-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -118,9 +294,9 @@ test('runPluginSuite names a .maker-workspace the suite made in its working fold
     "test('makes the workspace a build opens when it is given no other', () => { fs.mkdirSync(path.join(process.cwd(), '.maker-workspace')); });",
     '',
   ].join('\n'));
-  const run = (file) => runPluginSuite([file], { cwd: work, stdio: 'pipe', tempParent: parent });
+  const run = (file) => suite(t, [file], { cwd: work, tempParent: parent });
 
-  const stray = run('stray.test.js');
+  const stray = await run('stray.test.js');
   assert.strictEqual(stray.status, 0, 'the test itself passes: only the check catches it');
   assert.deepStrictEqual(stray.made, [path.join(work, '.maker-workspace')], 'the folder is named, by its path');
   assert.deepStrictEqual(stray.left, [], 'it is not in the temporary folder');
@@ -130,14 +306,14 @@ test('runPluginSuite names a .maker-workspace the suite made in its working fold
   // One that was there before the run is nobody's to answer for, and stays as it is, with what is in it.
   fs.mkdirSync(path.join(work, '.maker-workspace'));
   fs.writeFileSync(path.join(work, '.maker-workspace', 'last-applied.json'), '{}');
-  assert.deepStrictEqual(run('clean.test.js'), { status: 0, left: [], made: [], kept: [] });
+  assert.deepStrictEqual(await run('clean.test.js'), { status: 0, left: [], made: [], kept: [], azCalls: [] });
   assert.deepStrictEqual(fs.readdirSync(path.join(work, '.maker-workspace')), ['last-applied.json']);
 });
 
 // The folder the suite runs in is shared: a build started by hand beside the suite opens its own `.maker-workspace` there, and the run cannot tell that folder from one a test made — all it knows is that the
 // folder was not there before the run. So it never takes what it cannot show to be its own: a folder with anything in it is named, and left where it is with everything in it, whoever made it. (It used to remove
 // such a folder with all that was in it, which took the baseline and the lock of a build that was still running.)
-test('runPluginSuite names a .maker-workspace that holds something and leaves it where it is, with everything in it — a build running beside the suite keeps its workspace', async () => {
+test('runPluginSuite names a .maker-workspace that holds something and leaves it where it is, with everything in it — a build running beside the suite keeps its workspace', async (t) => {
   const root = makeTempDir('runtests-beside-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -165,7 +341,7 @@ test('runPluginSuite names a .maker-workspace that holds something and leaves it
   ].join('\n')], { cwd: work, stdio: 'ignore', windowsHide: true });
   const ended = new Promise((resolve) => build.once('exit', resolve));
   try {
-    const run = runPluginSuite(['beside.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
+    const run = await suite(t, ['beside.test.js'], { cwd: work, tempParent: parent });
     const workspace = path.join(work, '.maker-workspace');
     assert.strictEqual(run.status, 0, 'the test itself passes: only the check catches it');
     assert.deepStrictEqual(run.made, [workspace], 'the folder was not there before the run, so it is named, and the run fails on it');
@@ -181,7 +357,7 @@ test('runPluginSuite names a .maker-workspace that holds something and leaves it
 
 // A removal that follows a link reaches what the link points at, and a link is no folder that a run could have found empty, so a `.maker-workspace` that is a link — or anything else that is not a plain folder — is
 // named, and neither followed nor removed. (A junction on Windows, which needs no privilege to make; a symbolic link elsewhere.)
-test('runPluginSuite names a .maker-workspace that is a link or a file and removes neither — what a link points at is never reached', () => {
+test('runPluginSuite names a .maker-workspace that is a link or a file and removes neither — what a link points at is never reached', async (t) => {
   const root = makeTempDir('runtests-link-');
   const parent = path.join(root, 'temp');
   const elsewhere = path.join(root, 'elsewhere');
@@ -202,7 +378,7 @@ test('runPluginSuite names a .maker-workspace that is a link or a file and remov
       `test('makes a ${kind} where the workspace would be', () => { ${make} });`,
       '',
     ].join('\n'));
-    const run = runPluginSuite([`${kind}.test.js`], { cwd: work, stdio: 'pipe', tempParent: parent });
+    const run = await suite(t, [`${kind}.test.js`], { cwd: work, tempParent: parent });
     const workspace = path.join(work, '.maker-workspace');
     assert.strictEqual(run.status, 0, `${kind}: the test itself passes`);
     assert.deepStrictEqual(run.made, [workspace], `${kind}: it is named`);
@@ -248,6 +424,139 @@ test('the regression gate runs the plugin suite through runPluginSuite and fails
   assert.match(source, /const plugin = runPluginSuite\(files, \{ cwd: pluginRoot \}\);/);
   assert.match(source, /results\.push\(\{ name: 'nothing left in the temporary folder', ok: plugin\.left\.length === 0 \}\);/);
   assert.match(source, /results\.push\(\{ name: 'nothing made in the plugin folder', ok: plugin\.made\.length === 0 \}\);/);
+  assert.match(source, /results\.push\(\{ name: 'no call to the stand-in az \(by name, through a shell or the process runner\)', ok: plugin\.azCalls\.length === 0 \}\);/);
+});
+
+// A test that drives production code without a fake token reaches host/dataverse-auth.js readAzToken, which runs
+// `az account get-access-token` through the plugin's process runner: a real token on a signed-in machine, a failure on a CI
+// runner, where az is signed out. Every test process finds the guard's stand-in az first on PATH, so that call is answered
+// by the stand-in and recorded whatever the machine — even when the test caught the failure and passed. What the stand-in
+// does not see (a PATH rebuilt for a child, a full path, another native executable named az) is said in helpers/az-guard.js.
+test('runPluginSuite records a call to az by name through the process runner (the real token path), answered by the stand-in, not the machine\'s Azure CLI', async (t) => {
+  const root = makeTempDir('runtests-az-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, 'temp');
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  const auth = JSON.stringify(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
+  fs.writeFileSync(path.join(work, 'token.test.js'), [
+    "const test = require('node:test');",
+    "const assert = require('node:assert');",
+    `const { getAuthToken } = require(${auth});`,
+    "test('asks for a token and swallows the failure', () => {",
+    "  let token;",
+    "  try { token = getAuthToken('https://contoso.crm.dynamics.com'); } catch { token = null; }",
+    "  assert.ok(!token, 'the stand-in az gives no token');",
+    '});',
+    '',
+  ].join('\n'));
+
+  const run = await suite(t, ['token.test.js'], { cwd: work, tempParent: parent });
+  assert.strictEqual(run.status, 0, 'the test caught the failure and passed: only the record catches it');
+  assert.strictEqual(run.azCalls.length, 1, JSON.stringify(run.azCalls));
+  assert.deepStrictEqual(run.azCalls[0].args.slice(0, 2), ['account', 'get-access-token']);
+  assert.ok(run.azCalls[0].args.includes('https://contoso.crm.dynamics.com'), JSON.stringify(run.azCalls[0].args));
+  assert.deepStrictEqual(fs.readdirSync(parent), [], "the guard's folder is removed with the suite's");
+  assert.match(reportAzCalls(run.azCalls), /1 call\(s\) to the stand-in az while the suite ran[\s\S]*az account get-access-token[\s\S]*does not see a test that rebuilds PATH/);
+  assert.strictEqual(reportAzCalls([]), '');
+});
+
+// cmd.exe looks a bare `az` up with the extensions in PATHEXT: an inherited `.EXE` alone would skip the stand-in's az.cmd and
+// reach the next az on PATH. On Linux and macOS the shell finds the stand-in whatever PATHEXT says.
+test('a shell lookup of az finds the stand-in even when the inherited PATHEXT has no .CMD', async (t) => {
+  const root = makeTempDir('runtests-az-pathext-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, 'temp');
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  fs.writeFileSync(path.join(work, 'shell.test.js'), [
+    "const test = require('node:test');",
+    "const { execSync } = require('node:child_process');",
+    "test('starts az through a shell and swallows the failure', () => {",
+    "  try { execSync('az shell-marker', { stdio: 'ignore' }); } catch {}",
+    '});',
+    '',
+  ].join('\n'));
+
+  const run = await guardedSuite(t, parent, ['shell.test.js'], { cwd: work, env: { ...process.env, PATHEXT: '.EXE' } });
+  assert.strictEqual(run.status, 0, run.output);
+  assert.deepStrictEqual(run.azCalls.map((call) => call.args), [['shell-marker']]);
+  assert.deepStrictEqual(fs.readdirSync(parent), []);
+});
+
+test('withCmdInPathext puts .CMD first in a Windows PATHEXT that lacks it, whatever its spelling, and leaves every other PATHEXT alone', () => {
+  assert.deepStrictEqual(withCmdInPathext({ PATHEXT: '.EXE', X: '1' }, 'win32'), { X: '1', PATHEXT: '.CMD;.EXE' });
+  assert.deepStrictEqual(withCmdInPathext({ Pathext: '.COM;.EXE', PATHEXT: '.EXE' }, 'win32'), { PATHEXT: '.CMD;.EXE' });
+  for (const env of [{ PATHEXT: '.COM;.EXE;.BAT;.cmd' }, {}, { PATHEXT: '' }]) assert.strictEqual(withCmdInPathext(env, 'win32'), env);
+  const posix = { PATHEXT: '.EXE' };
+  assert.strictEqual(withCmdInPathext(posix, 'linux'), posix);
+});
+
+// PATH is split at `;` on Windows and at `:` elsewhere: a stand-in's folder with that character in its path would be two PATH
+// entries, neither holding the stand-in. The run refuses before any test starts, and leaves nothing behind.
+test('a stand-in folder whose path has the PATH delimiter is refused before any test starts, and nothing is left behind', () => {
+  const root = makeTempDir('runtests-az-delim-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, `split${path.delimiter}path`);
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  const marker = path.join(root, 'ran');
+  fs.writeFileSync(path.join(work, 'mark.test.js'), `require('node:test')('runs', () => require('node:fs').writeFileSync(${JSON.stringify(marker)}, ''));\n`);
+
+  assert.throws(() => runPluginSuite(['mark.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), /az guard: the stand-in's folder .* splits PATH/);
+  assert.ok(!fs.existsSync(marker), 'no test ran');
+  assert.deepStrictEqual(fs.readdirSync(parent), []);
+});
+
+test('assertNoPathDelimiter refuses `:` on Linux and macOS and `;` on Windows, and only that', () => {
+  for (const platform of ['linux', 'darwin']) {
+    assert.throws(() => assertNoPathDelimiter('/tmp/split:path/plugin-az-guard-x', platform), /has ":", which splits PATH/);
+    assert.strictEqual(assertNoPathDelimiter('/tmp/split;path/plugin-az-guard-x', platform), '/tmp/split;path/plugin-az-guard-x');
+  }
+  assert.throws(() => assertNoPathDelimiter('C:\\t\\split;path\\plugin-az-guard-x', 'win32'), /has ";", which splits PATH/);
+  assert.strictEqual(assertNoPathDelimiter('C:\\t\\plugin-az-guard-x', 'win32'), 'C:\\t\\plugin-az-guard-x');
+});
+
+test('guardedEnv shows that the first PATH entry is the stand-in\'s folder holding the stand-in, rather than assuming it', () => {
+  const posix = { dir: '/t/g', shim: '/t/g/az' };
+  assert.deepStrictEqual(guardedEnv({ PATH: '/usr/bin' }, posix, { platform: 'linux', exists: (p) => p === '/t/g/az' }), { PATH: '/t/g:/usr/bin' });
+  assert.throws(() => guardedEnv({ PATH: '/usr/bin' }, posix, { platform: 'linux', exists: () => false }), /az guard: the first PATH entry is "\/t\/g"/);
+  assert.throws(() => assertResolves({ PATH: '/usr/bin:/t/g' }, posix, { platform: 'linux', exists: () => true }), /first PATH entry is "\/usr\/bin"/);
+  const win = { dir: 'C:\\g', shim: 'C:\\g\\az.cmd' };
+  assert.deepStrictEqual(guardedEnv({ Path: 'C:\\w', PATHEXT: '.EXE' }, win, { platform: 'win32', exists: () => true }), { PATH: 'C:\\g;C:\\w', PATHEXT: '.CMD;.EXE' });
+});
+
+// The shim cannot quote a `%` (cmd.exe expands it): setup fails before any test starts, and the folder it had made is gone.
+test('a stand-in setup that fails removes its folder before it throws', () => {
+  const root = makeTempDir('runtests-az-pct-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, 'pct%dir');
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  fs.writeFileSync(path.join(work, 'clean.test.js'), "require('node:test')('makes nothing', () => {});\n");
+  assert.throws(() => installAzGuard(parent), /az guard: cannot quote/);
+  assert.throws(() => runPluginSuite(['clean.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), /az guard: cannot quote/);
+  assert.deepStrictEqual(fs.readdirSync(parent), [], 'no plugin-az-guard-* folder, no suite folder');
+});
+
+test('the stand-in is a /bin/sh script of mode 0755 that execs node with every argument on Linux and macOS, and a .cmd on Windows', () => {
+  const quoted = '"/n" "/f" "/l"';
+  for (const platform of ['linux', 'darwin']) assert.deepStrictEqual(shimFor(platform, quoted), { name: 'az', text: '#!/bin/sh\nexec "/n" "/f" "/l" "$@"\n', mode: 0o755 });
+  assert.deepStrictEqual(shimFor('win32', quoted), { name: 'az.cmd', text: '@"/n" "/f" "/l" %*\r\n', mode: null });
+  assert.throws(() => assertQuotable('/a\\b', 'linux'), /cannot quote/);
+  assert.throws(() => assertQuotable('/a$b', 'darwin'), /cannot quote/);
+  assert.strictEqual(assertQuotable('C:\\a\\b', 'win32'), 'C:\\a\\b');
+
+  // And what installAzGuard writes on this machine is that text, with that mode where the system has one.
+  const guard = installAzGuard(makeTempDir('runtests-az-shim-'));
+  try {
+    const expected = shimFor(process.platform, [process.execPath, require.resolve('./helpers/az-guard.js'), path.join(guard.dir, 'az-calls.jsonl')].map((p) => `"${p}"`).join(' '));
+    assert.strictEqual(guard.shim, path.join(guard.dir, expected.name));
+    assert.strictEqual(fs.readFileSync(guard.shim, 'utf8'), expected.text);
+    if (process.platform !== 'win32') assert.strictEqual(fs.statSync(guard.shim).mode & 0o777, 0o755);
+  } finally {
+    guard.remove();
+  }
 });
 
 // --- CI workflow scoping ---------------------------------------------------------------------
@@ -256,6 +565,10 @@ test('the regression gate runs the plugin suite through runPluginSuite and fails
 // failure. This is a text assertion rather than a YAML parse because the repo ships no YAML
 // dependency and the properties that matter are all line-level.
 const WORKFLOW = path.resolve(__dirname, '..', '..', '..', '..', '.github', 'workflows', 'model-apps-script-tests.yml');
+// The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
+const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\d+)[ \t]*$/m;
+// The lexer-oracle job's step: the same command, for the files that read the oracle paths (tests/helpers/oracle-tests.js).
+const ORACLE_RUN = /^ {14}run: node scripts\/run-tests\.js --oracles[ \t]*$/m;
 // The one exception: the sources this plugin ships physical copies of. A change to one is NOT
 // unrelated — telemetry-lib-copy.test.js fails when a copy drifts from its source, and it should
 // fail in the PR that edited the source, not in the next model-apps PR, whose author did not cause it.
@@ -264,33 +577,18 @@ const BUNDLED_SHARED_SOURCES = new Set([
   'shared/skills/**',
   'plugins/power-pages/scripts/lib/telemetry/region/**',
 ]);
-// pcf ships copies of these model-apps files (scripts/validate-plugin-copies.js is the source of
-// truth). A PR that edits only pcf's copy must still run this plugin's copy-sync test.
-const PCF_COPY_SYNC_PATHS = new Set([
-  'scripts/validate-plugin-copies.js',
-  'plugins/pcf/scripts/lib/process-runner.js',
-  'plugins/pcf/scripts/lib/sdk-http-client.js',
-  'plugins/pcf/scripts/lib/output-redaction.js',
-  'plugins/pcf/scripts/lib/odata.js',
-  'plugins/pcf/scripts/lib/source-literals.js',
-  'plugins/pcf/scripts/lib/interaction-mode.js',
-  'plugins/pcf/scripts/lib/nearest-name.js',
-  'plugins/pcf/scripts/lib/utf8-stream.js',
-  'plugins/pcf/scripts/lib/cli-failure.js',
-  'plugins/pcf/scripts/lib/telemetry/skill-completed.js',
-  'plugins/pcf/scripts/lib/telemetry/ikey.json',
-  'plugins/pcf/scripts/lib/dataverse-auth.js',
-  'plugins/pcf/scripts/check-auth.js',
-  'plugins/pcf/scripts/resolve-interaction-mode.js',
-  'plugins/pcf/scripts/vendor/cds-maker-sdk.cjs',
-  'plugins/pcf/scripts/vendor/PROVENANCE.json',
-  'plugins/pcf/scripts/vendor/.gitattributes',
-  'plugins/pcf/skills/report-issue/report-issue-workflow.md',
-  'plugins/pcf/skills/report-issue/SKILL.md',
-]);
+// pcf ships copies of model-apps and shared files, and scripts/validate-plugin-copies.js is the one list of them. A PR that edits
+// only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
+// from the list, never written again here: a second list was how six copies came to be checked but not watched.
+function pcfCopySyncPaths() {
+  const { COPY_SETS, copySetPaths } = require(path.resolve(__dirname, '..', '..', '..', '..', 'scripts', 'validate-plugin-copies.js'));
+  return new Set(['scripts/validate-plugin-copies.js', ...COPY_SETS.flatMap((set) => copySetPaths(set).copies)]);
+}
 
 test('the model-apps CI workflow triggers ONLY on model-apps paths and the shared sources it bundles', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  const PCF_COPY_SYNC_PATHS = pcfCopySyncPaths();
+  assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith('plugins/pcf/')), 'the copy list names pcf files');
   // The `paths:` block ends at the first non-list line (the blank line before `jobs:`).
   //   paths:
   //       - "plugins/model-apps/**"
@@ -353,10 +651,10 @@ test('the model-apps CI workflow has a read-only token, cancels superseded runs,
 
 // The lexer's oracle tests (every sweep that asks TypeScript or Babel which tokens are data, and the differential
 // against the released lexer) skip themselves where the parsers are not installed, so the suite alone proves
-// nothing about them: one job must install the parsers and run the same suite with them. A text assertion again,
-// for the same reason: what matters is that the versions are exact, that nothing is installed into the plugin,
-// and that the three paths the tests read are set.
-test('the model-apps CI workflow runs the suite once with pinned TypeScript and Babel parsers and the released lexer', () => {
+// nothing about them: one job must install the parsers and run those tests with them (oracle-tests.test.js pins which files
+// those are). A text assertion again, for the same reason: what matters is that the versions are exact, that nothing is
+// installed into the plugin, and that the four paths the tests read are set.
+test('the model-apps CI workflow runs the oracle tests once with pinned TypeScript and Babel parsers and the released lexer', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   const start = wf.search(/^ {4}test-model-apps-lexer-oracles:\s*$/m);
   assert.ok(start >= 0, 'a job must run the suite with the parsers');
@@ -370,15 +668,15 @@ test('the model-apps CI workflow runs the suite once with pinned TypeScript and 
   // Installed outside the plugin, without install scripts: the plugin ships no dependencies.
   assert.match(job, /npm install --prefix "\$RUNNER_TEMP\/[^"]+"[^\n]*--ignore-scripts/, 'the parsers are installed under RUNNER_TEMP with --ignore-scripts');
   assert.doesNotMatch(job, /npm (?:install|ci)(?![^\n]*--prefix)/, 'no install may run in the plugin or the repository');
-  // The three paths the tests read.
-  for (const name of ['TYPESCRIPT_ORACLE_PATH', 'BABEL_ORACLE_PATH', 'BASE_LIB_PATH']) {
+  // The four paths the tests read.
+  for (const name of require('./helpers/oracle-tests.js').ORACLE_VARIABLES) {
     assert.match(job, new RegExp(`echo "${name}=[^"]+" >> "\\$GITHUB_ENV"`), `${name} must be exported to the later steps`);
   }
   // The released lexer comes from the commit that released it, by its hash (a branch or a tag moves), and the suite
   // is the plugin's own command.
   const commit = /git fetch --no-tags --depth=1 origin ([0-9a-f]{40})\b/.exec(job);
   assert.ok(commit, 'the released lexer is fetched by a full commit hash');
-  assert.match(job, /^ {14}run: node scripts\/run-tests\.js[ \t]*$/m, 'the plugin\'s own test command runs');
+  assert.match(job, ORACLE_RUN, 'the plugin\'s own test command runs, for the oracle tests');
   assert.match(job, /^ {14}working-directory: plugins\/model-apps[ \t]*$/m, 'from the plugin\'s directory');
   // Where the history has that commit, it must be the release: a hash that names another commit would compare
   // the lexer with the wrong one. (A shallow clone, which is what CI has, does not have it; the job fetches it.)
@@ -392,34 +690,34 @@ test('the model-apps CI workflow runs the suite once with pinned TypeScript and 
 });
 
 // The upgrade tests (workspace-upgrade-*-real-bundle.test.js) need the previous release's SDK bundle, which a shallow checkout does not
-// have, and FAIL in CI without it: each job that runs the suite fetches that release by its hash and names the bundle — the same commit
+// have, and FAIL in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) and names the bundle — the same commit
 // helpers/previous-bundle.js checks the bundle's SHA-256 against, so the two cannot drift apart on a re-vendor.
 test('the model-apps CI workflow gives every suite run the previous release\'s SDK bundle the upgrade tests read', () => {
   const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
-  for (const id of ['test-model-apps-scripts', 'test-model-apps-lexer-oracles']) {
+  for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
     const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${PREVIOUS_RELEASE}`);
     assert.ok(fetchAt >= 0, `${id} fetches the previous release (${PREVIOUS_RELEASE}) by its hash`);
     assert.ok(job.includes(`git cat-file blob FETCH_HEAD:${BUNDLE_PATH} > "$RUNNER_TEMP/previous-cds-maker-sdk.cjs"`), `${id} extracts its bundle under RUNNER_TEMP`);
     assert.match(job, /echo "MODEL_APPS_PREVIOUS_BUNDLE=\$RUNNER_TEMP\/previous-cds-maker-sdk\.cjs" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
-    assert.ok(fetchAt < job.search(/^ {14}run: node scripts\/run-tests\.js[ \t]*$/m), `${id} fetches it before the suite runs`);
+    assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
 });
 
 // The downgrade tests (configuration-protected.test.js) run the release before this one over the binding store this one writes, and FAIL
-// in CI without it: each job that runs the suite fetches that release by its hash and names its scripts — the same commit
+// in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) and names its scripts — the same commit
 // helpers/downgrade-release.js extracts from git history and checks the version of, so the two cannot drift apart on the next release.
 test('the model-apps CI workflow gives every suite run the release before this one, which the downgrade tests run', () => {
   const { DOWNGRADE_RELEASE } = require('./helpers/downgrade-release.js');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
-  for (const id of ['test-model-apps-scripts', 'test-model-apps-lexer-oracles']) {
+  for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
     const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${DOWNGRADE_RELEASE}`);
     assert.ok(fetchAt >= 0, `${id} fetches the release (${DOWNGRADE_RELEASE}) by its hash`);
     assert.ok(job.includes('git archive -o "$RUNNER_TEMP/model-apps-downgrade.tar" FETCH_HEAD plugins/model-apps/.plugin/plugin.json plugins/model-apps/scripts/lib plugins/model-apps/scripts/vendor'), `${id} extracts its manifest and code under RUNNER_TEMP`);
     assert.match(job, /echo "MODEL_APPS_DOWNGRADE_SCRIPTS=\$RUNNER_TEMP\/model-apps-downgrade\/plugins\/model-apps\/scripts" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
-    assert.ok(fetchAt < job.search(/^ {14}run: node scripts\/run-tests\.js[ \t]*$/m), `${id} fetches it before the suite runs`);
+    assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
 });
 
@@ -466,6 +764,30 @@ test('the model-apps CI workflow runs the eval job on every system and Node vers
   assert.match(evals, /^ {12}fail-fast: false[ \t]*$/m, 'and one entry that fails does not cancel the others');
   assert.deepStrictEqual(matrixList(oracles, 'node'), matrixList(suite, 'node'), 'the lexer oracles run on every Node version');
   assert.match(oracles, /^ {18}node-version: \$\{\{ matrix\.node \}\}[ \t]*$/m);
+});
+
+// One job could not run the whole suite inside its time limit on a hosted Windows runner, so each job that runs it runs one part of it
+// (run-tests.js --shard). The parts of a system / Node version cell must be 1 to N of the same N, or a file runs in no job of that cell
+// (or in two), and the POSIX re-run, which is not split, runs once a cell. The lexer-oracle job runs its few files whole, once a Node version.
+test('the model-apps CI workflow runs every test file exactly once a cell: the suite jobs run parts 1 to N of N, and the POSIX re-run once', () => {
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  const oracles = workflowJob(wf, 'test-model-apps-lexer-oracles');
+  assert.strictEqual(oracles.split('\n').filter((line) => /run-tests\.js/.test(line) && /^ {14}run:/.test(line)).length, 1, 'the oracle job runs once');
+  assert.match(oracles, ORACLE_RUN, 'the oracle job runs the oracle files');
+  assert.strictEqual(matrixList(oracles, 'shard'), null, 'the oracle job is not split');
+  for (const id of ['test-model-apps-scripts']) {
+    const job = workflowJob(wf, id);
+    const runs = job.split('\n').filter((line) => /run-tests\.js/.test(line) && /^ {14}run:/.test(line));
+    assert.strictEqual(runs.length, 1, `${id} runs the suite once`);
+    const run = SUITE_RUN.exec(job);
+    assert.ok(run, `${id} runs the part its matrix entry names`);
+    const total = Number(run[1]);
+    assert.deepStrictEqual(matrixList(job, 'shard'), Array.from({ length: total }, (_, at) => String(at + 1)), `${id}'s parts are 1 to ${total}`);
+    assert.match(job, new RegExp(`^ {8}name: ${id} \\(.*part \\$\\{\\{ matrix\\.shard \\}\\} of ${total}\\)[ \\t]*$`, 'm'), `${id}'s name says which part`);
+  }
+  const suite = workflowJob(wf, 'test-model-apps-scripts');
+  const posix = suite.slice(suite.indexOf('- name: run-model-apps-posix-cells'));
+  assert.match(posix, /^ {14}if: runner\.os != 'Windows' && matrix\.shard == 1[ \t]*$/m, 'the POSIX re-run runs in the first part of a cell only');
 });
 
 // --- committed lock files must not carry a registry URL ---------------------------------------
@@ -526,15 +848,24 @@ test('the .npmrc that prevents the leak sits next to the package.json it governs
 // a lock file added to any other plugin tomorrow would be unprotected. This sweep is the backstop
 // for that: it does not demand the strip everywhere, only that no committed lock leaks a NON-PUBLIC
 // feed URL, which is the actual security property.
-function findLockFiles(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) findLockFiles(full, out);
-    else if (entry.name === 'package-lock.json') out.push(full);
-  }
-  return out;
+function findLockFiles(dir) {
+  // Scratch directories can disappear while another test walks the checkout. The index is the set this sweep is meant to check.
+  return execFileSync('git', ['ls-files', '-z', '--', ':(glob)**/package-lock.json'], { cwd: dir, encoding: 'utf8' })
+    .split('\0').filter(Boolean).map((name) => path.join(dir, name));
 }
+
+test('the lockfile sweep includes tracked root and nested lockfiles, not scratch output', () => {
+  const dir = makeTempDir('lockfile-sweep-');
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  const lockNames = ['package-lock.json', path.join('template', 'package-lock.json')];
+  for (const name of [...lockNames, path.join('scratch', 'package-lock.json')]) {
+    const file = path.join(dir, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{}');
+  }
+  execFileSync('git', ['add', '--', ...lockNames], { cwd: dir });
+  assert.deepStrictEqual(findLockFiles(dir).sort(), lockNames.map((name) => path.join(dir, name)).sort());
+});
 
 test('NO committed lock file anywhere in the repo records a non-public registry URL', () => {
   const locks = findLockFiles(REPO_ROOT);

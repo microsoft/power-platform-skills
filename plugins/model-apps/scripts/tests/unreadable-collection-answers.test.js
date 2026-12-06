@@ -1,12 +1,12 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // An answer to a read of a COLLECTION that is not a collection is a failed read — never an empty list.
 //
 // The bundled SDK's `findTables()` takes a 2xx answer with no `value` list for "no tables": `body.value ?? []`. The HTTP client keeps a body that is not JSON as the text it is,
 // so a sign-in page, a proxy's error page, `{}` and `null` all read as an environment with no table at all — and `list-tables.js --exact` then reports every searched table as
-// `missing`, which the planner reads as "create it". The bundle is vendored and cannot change, so the script holds the answer to its shape itself (lib/collection-answers.js, at the
+// `missing`, which the planner reads as "create it". The bundle is vendored and cannot change, so the script holds the answer to its shape itself (engine/transport/collection-answers.js, at the
 // HTTP client the SDK is given): a 2xx answer to the table-list read that is no `{ value: [...] }` fails with TABLES_UNREADABLE, and `{ "value": [] }` stays an empty answer.
 //
-// The two other scripts that read a collection through the SDK were probed with the same bodies and do not have the hole — `apps.js list` (lib/app-components.js collectionRows) and
+// The two other scripts that read a collection through the SDK were probed with the same bodies and do not have the hole — `apps.js list` (engine/managed/app-components.js collectionRows) and
 // `list-languages.js` (the SDK's own strict reader) — and are pinned here so that neither can open it.
 //
 // All of it runs the REAL client, the REAL bundle and the REAL script over the fake Dataverse of helpers/fake-apps-org.js.
@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
 const { readTables } = require('../list-tables.js');
 const { listApps } = require('../apps.js');

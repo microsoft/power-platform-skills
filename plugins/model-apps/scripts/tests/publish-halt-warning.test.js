@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // What a build that stops before its publish phase says it left saved and not live.
 //
 // A table's publish ships everything saved on that table, whoever saved it, so when the one a halted build sends fails, what is not live
@@ -15,15 +15,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnWorkspace(runSdkBuildInPlace);
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { STAGES } = require('../lib/stages.js');
-const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { STAGES } = require('../../engine/support/stages.js');
+const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
@@ -89,7 +89,11 @@ function scenario(fakeOptions = {}) {
 }
 
 const halts = (promise) => promise.then(() => null, (e) => e);
-const FORM_WRITES_DOWN = (req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 500 : undefined);
+// A form write the service refuses outright (400), so nothing of it can be stored. Not a 500: the SDK reads a 500 on a
+// write as an answer lost, so the form may be saved, and the run withholds every publish of that table — the last test
+// in this section pins that case.
+const FORM_WRITES_DOWN = (req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 400 : undefined);
+const FORM_WRITES_LOST = (req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 500 : undefined);
 const FORM_CREATES_DOWN = (req) => (req.method === 'POST' && req.path === '/systemforms' ? 500 : undefined);
 const PUBLISH_XML_DOWN = (req) => (req.method === 'POST' && req.path === '/PublishXml' ? 500 : undefined);
 
@@ -178,6 +182,19 @@ test('a halted build that has nothing saved and not published says nothing more 
   await settleOwedPublishes(sdk, halted.owedPublishes, (w) => warnings.push(w), { tables: TABLES });
   assert.deepStrictEqual(notLive(s.fake), [], 'the settle published everything the build saved');
   assert.deepStrictEqual(warnings, []);
+});
+
+test('a form write whose answer was lost withholds its table: the settle of the halt does not publish the view saved beside it', async () => {
+  const s = scenario();
+  await s.build(specFor());
+  s.fake.failWritesWhen(FORM_WRITES_LOST);
+  const sdk = await s.sdkOver();
+  const halted = await halts(runSdkBuild(changedSpec(), { sdk, apply: true, publish: true, phases: PHASES }));
+  s.fake.failWritesWhen(null);
+  assert.ok(halted && halted.phase === 'forms' && /answer was lost or ambiguous/.test(halted.message), String(halted));
+  assert.ok(!halted.owedPublishes.some(([, , names]) => (names || []).includes('view Open Tickets')), 'a publish of new_ticket would put the unknown form live');
+  await settleOwedPublishes(sdk, halted.owedPublishes, () => {}, { tables: TABLES });
+  assert.ok(notLive(s.fake).includes('view Open Tickets'), `the view stays saved and not live: ${notLive(s.fake)}`);
 });
 
 test('when the saved layer cannot be read, the warning says so and names the tables to publish, never a list it could not check', async () => {

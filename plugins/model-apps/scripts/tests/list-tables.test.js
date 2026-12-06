@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/list-tables.js end to end through its main(): flags, the origin check, the SDK reads (one findTables per term), the union of the
 // terms, --exact and what it reports missing, the printed JSON, and the throwaway workspace — with the SDK and the HTTP client stubbed (the
 // real bundle is driven in list-tables-real-bundle.test.js).
@@ -7,8 +7,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const realAuth = require('../host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'list-tables.js');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -36,7 +36,7 @@ async function run(argv, find = async (term, options) => findTables(term, option
   const emitted = [];
   const emitOptions = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload });
@@ -46,8 +46,8 @@ async function run(argv, find = async (term, options) => findTables(term, option
         throw exit;
       },
     },
-    // The throwaway-workspace lifecycle is the real one (lib/throwaway-sdk.js); only the SDK and the client it makes are stubs.
-    './lib/throwaway-sdk.js': {
+    // The throwaway-workspace lifecycle is the real one (host/throwaway-sdk.js); only the SDK and the client it makes are stubs.
+    './host/throwaway-sdk.js': {
       withThrowawaySdk: (options, runWith) => withThrowawaySdk({
         ...options,
         deps: {

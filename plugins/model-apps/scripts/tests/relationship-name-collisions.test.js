@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Relationship schema names are unique in Dataverse. A 1:N and an N:N between the same pair, two
 // 1:N relationships on one pair, and a self-referential 1:N plus an N:N all derive the same default
 // name. The gate must refuse that before a build silently skips the second create.
@@ -11,8 +11,8 @@ const {
   relationshipSchemaName,
   manyToManySchemaName,
   validateAppSpec,
-} = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
-const { validateProvisionInput } = require(path.join(__dirname, '..', 'lib', 'provision-input.js'));
+} = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { validateProvisionInput } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'provision-input.js'));
 
 const oneToMany = (referenced, referencing, lookup, schemaName) => ({
   type: 'OneToMany',

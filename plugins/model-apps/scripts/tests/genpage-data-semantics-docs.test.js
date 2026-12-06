@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=pin
 // What the reference documents teach about data semantics and lookup identities, pinned where a page builder or the planner reads it.
 // Nothing executes these documents, so a reworded rule could quietly put back the advice that broke pages: that a lookup's
 // `_<field>_value` is a GUID (the current player returns `/<table>(<guid>)` for Customer and Owner lookups), that a Customer

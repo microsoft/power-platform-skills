@@ -1,25 +1,26 @@
 #!/usr/bin/env node
 'use strict';
-// One-command regression gate for model-apps. Runs the full plugin node:test suite and, with
-// `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module
-// is built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and
-// exits non-zero on any failure — the "did I break anything?" gate to run before every commit.
-// The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves
-// a file or folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the
-// folder the suite runs in (runPluginSuite, below). That one is removed again only when it is empty:
-// what is in it may be another process's, and the run deletes nothing it cannot show to be its own.
+// One-command regression gate for model-apps. Runs the full plugin node:test suite (or, with `--shard=<index>/<total>`, one part of it, as each CI job
+// does: tests/helpers/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
+// built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and exits non-zero on any failure — the "did I break
+// anything?" gate to run before every commit. The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves a file or
+// folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the folder the suite runs in (runPluginSuite, below). That one is
+// removed again only when it is empty: what is in it may be another process's, and the run deletes nothing it cannot show to be its own.
 //
 // Usage:
-//   node scripts/run-tests.js                       # plugin suite only
+//   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
+//   node scripts/run-tests.js --area teardown [--layer root] [--kind behaviour,pin] [--list]   # stamped files only (tests/helpers/test-select.js); never the merge gate
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
-const { spawnSync } = require('node:child_process');
-const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
+const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
+const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
+const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
+const { spawnResultSync, withPathFirst } = require('./host/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Node-20 bin dir for the SDK Jest suite (its canvas native module is built for the Node-20 ABI).
 // Portable: set NODE20_BIN=<dir-containing-node20> or pass nothing to skip the SDK suite.
@@ -33,7 +34,7 @@ const NODE20_BIN = process.env.NODE20_BIN || null;
 // find. Every test file today happens to be top-level, so this changes nothing now; it removes the
 // trap for the first one that is not. `helpers/` holds fixtures, not tests, so the `.test.js` suffix
 // (not the directory) remains the selector.
-function pluginTestFiles(testsDir) {
+function pluginTestFiles(testsDir, prefix = path.join('scripts', 'tests')) {
   const out = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -45,7 +46,7 @@ function pluginTestFiles(testsDir) {
   walk(testsDir);
   // Paths stay `scripts/tests/...`-prefixed and relative to the PLUGIN root (what the runner spawns
   // with), and a nested file keeps its subdirectory segment.
-  return out.map((f) => path.join('scripts', 'tests', path.relative(testsDir, f))).sort();
+  return out.map((f) => path.join(prefix, path.relative(testsDir, f))).sort();
 }
 
 // Resolve the SDK package dir + whether it (and a Node-20 bin dir) are present.
@@ -107,20 +108,14 @@ function settleStrayFolders(dir, before) {
 // that did not clean up after itself, so the run names it and fails. A full run used to leave about 260 folders in the
 // developer's own temp folder, which grew by hundreds of thousands of entries; tests/helpers/temp-dirs.js is the shared
 // way to clean up. The private folder is removed either way, so a leak never reaches the developer's temp folder.
-// The folder the suite runs in is watched too: `made` is what the run made in it that was not there before it (STRAY_NAMES, above), and `kept` the part of that which the run left in place (settleStrayFolders).
-function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir() } = {}) {
+// The folder the suite runs in is watched too: `made` is what the run made in it that was not there before it (STRAY_NAMES, above), and `kept` the part of that which the run left in place (settleStrayFolders). `env` is the environment the suite starts from (this process's unless a runner adds to it, as tests/helpers/test-results.js does).
+function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir(), env = process.env } = {}) {
   const tempDir = fs.mkdtempSync(path.join(tempParent, 'model-apps-tests-'));
   const here = cwd || process.cwd();
   const before = strayFoldersIn(here);
   try {
-    // A process a test runner starts inherits NODE_TEST_CONTEXT, and a `node --test` that has it acts as that runner's
-    // child: given these files, it ran none of them and exited 0 (measured: a test that makes a folder made none). The
-    // suite must run as a runner of its own, whoever starts this script (this script's own tests do).
-    const env = withTempDir(process.env, tempDir);
-    delete env.NODE_TEST_CONTEXT;
-    const run = spawnSync(process.execPath, ['--test', ...files], { cwd, stdio, env });
-    const left = fs.readdirSync(tempDir).sort();
-    return { status: run.status, left, ...settleStrayFolders(here, before) };
+    const run = runGuardedTestSuite(tempParent, files, { cwd, stdio, env: withTempDir(env, tempDir) });
+    return { status: run.status, left: fs.readdirSync(tempDir).sort(), ...settleStrayFolders(here, before), azCalls: run.azCalls };
   } finally {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -152,8 +147,10 @@ function withTempDir(env, dir) {
   return { ...rest, TEMP: dir, TMP: dir, TMPDIR: dir };
 }
 
-function main(argv) {
+function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   const args = argv.slice(2);
+  const { shard, error: shardError } = shardOption(args);
+  if (shardError) { process.stderr.write(`${shardError}\n`); return 2; }
   const sdkIdx = args.indexOf('--with-sdk');
   const sdkPath = sdkIdx > -1 && args[sdkIdx + 1] && !args[sdkIdx + 1].startsWith('--') ? args[sdkIdx + 1] : null;
   if (sdkIdx > -1 && !sdkPath) {
@@ -162,16 +159,20 @@ function main(argv) {
     process.stderr.write('Usage: node scripts/run-tests.js [--with-sdk <sdk-repo-path>]\n');
     return 2;
   }
-  const pluginRoot = path.join(__dirname, '..');
   const results = [];
 
-  // 1) Plugin suite (current Node).
-  const files = pluginTestFiles(path.join(__dirname, 'tests'));
-  process.stdout.write(`\n=== plugin node:test (${files.length} files) ===\n`);
+  // 1) Plugin suite (current Node), with the engine's own tests (engine/tests): a test folder the runner does not walk never runs.
+  const engineTests = path.join(pluginRoot, 'engine', 'tests');
+  const all = [...pluginTestFiles(path.join(pluginRoot, 'scripts', 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])];
+  // Only the stamped files an --area, --layer or --kind asks for (tests/helpers/test-select.js); null without one, and the full run is as it was.
+  const selected = selectedRun(args, all, (file) => fs.readFileSync(path.join(pluginRoot, file), 'utf8'), shard);
+  if (selected && 'exit' in selected) { makeWritesBlocking(process.stdout, process.stderr); process.stdout.write(selected.stdout || ''); process.stderr.write(selected.stderr); return selected.exit; }
+  const files = selected ? selected.files : filesOfShard(all, shard);
+  process.stdout.write(`\n=== plugin node:test (${files.length} files${shard ? `, part ${shard.index} of ${shard.total}` : ''}) ===\n${selected ? selected.report : ''}`);
   const plugin = runPluginSuite(files, { cwd: pluginRoot });
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the
-  // pipe whole (lib/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
+  // pipe whole (host/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
   // share these streams, and a child that dies before Node restores the pipe's flags can leave it non-blocking.
   makeWritesBlocking(process.stdout, process.stderr);
   if (plugin.left.length) {
@@ -181,8 +182,9 @@ function main(argv) {
     process.stdout.write('A test must remove every file and folder it makes (scripts/tests/helpers/temp-dirs.js).\n');
   }
   results.push({ name: 'nothing left in the temporary folder', ok: plugin.left.length === 0 });
-  process.stdout.write(reportStrayFolders(plugin));
+  process.stdout.write(reportStrayFolders(plugin) + reportAzCalls(plugin.azCalls));
   results.push({ name: 'nothing made in the plugin folder', ok: plugin.made.length === 0 });
+  results.push({ name: 'no call to the stand-in az (by name, through a shell or the process runner)', ok: plugin.azCalls.length === 0 });
 
   // 2) SDK Jest suite (opt-in, Node 20).
   if (sdkPath) {
@@ -208,18 +210,9 @@ function main(argv) {
   // Summary.
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write('\n=== regression summary ===\n');
-  const { lines, exitCode } = summarize(results);
+  const { lines, exitCode } = summarize(results, selected && selected.note);
   for (const l of lines) process.stdout.write(`${l}\n`);
   return exitCode;
-}
-
-// Render summary lines + resolve the exit code from collected suite results. A suite marked
-// `skipped` is reported as SKIP and never fails the run — the SDK Jest suite is opt-in, so a missing
-// prerequisite (no Node-20 bin / SDK package) leaves the regression gate green rather than red.
-function summarize(results) {
-  const lines = results.map((r) => `  ${r.skipped ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.skipped ? ` (${r.skipped})` : ''}`);
-  const exitCode = results.every((r) => r.ok) ? 0 : 1;
-  return { lines, exitCode };
 }
 
 if (require.main === module) {

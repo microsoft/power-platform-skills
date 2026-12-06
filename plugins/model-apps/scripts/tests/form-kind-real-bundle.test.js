@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: a form and a dashboard are each read and written only as their own kind. `systemforms` holds every
 // form kind and every dashboard, and the SDK used to project ANY row a by-id read named through the grammar the caller
 // asked for — a dashboard became a "form", a form a "dashboard" — and a push wrote the re-serialized document back. It
@@ -13,7 +13,7 @@
 // systemform row, whose `type` a test changes the way a platform would answer it.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 const { readDashboards } = require('../download-model-app.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // The plugin-wide allowlist of what `pac` is still started for. Every other command the plugin used to run through pac is done
 // through the bundled SDK now, so a NEW way to start pac — another verb, another script, another spelling of its name — fails
 // here and has to be argued for in this file. Not seen: a name held in a constant inside one of the files that already name pac
@@ -6,18 +6,20 @@
 //   pac org who                     check-auth.js: the pre-flight compares pac's identity with az's (a mismatch is what makes a
 //                                   later write fail with 403), and reads the environment when --env is omitted.
 //   pac connection list             list-connections.js: when the SDK refuses the read (an org in a cloud or behind a route it does
-//                                   not serve), pac answers instead (lib/sdk-first.js decides when).
+//                                   not serve), pac answers instead (host/sdk-first.js decides when).
 //   pac model genpage list-connector-operations | get-connector-schema
-//                                   connector.js, through lib/pac-fallback.js: the same, for a connector's operations and schemas, and
-//                                   for a tabular connector's table columns.
+//                                   connector.js, through host/pac-fallback.js: the same, for a connector's operations and schemas, and
+//                                   for a tabular connector's table columns. The argv is built by pacArgs of
+//                                   engine/features/app/connector-request.js, which starts nothing: connector.js is its one caller.
 //   pac solution create-settings | import
-//                                   solution-settings.js, through lib/pac-fallback.js: a settings template made offline from a zip — the one
+//                                   host/solution-settings-node.js (the Node ports of the solution.settings operation, whose rules —
+//                                   engine/features/solution/settings-run.js — decide when pac is asked), through host/pac-fallback.js: a settings template made offline from a zip — the one
 //                                   start no SDK refusal precedes, so it is named (NAMED_ROUTES) — and the import features the SDK does not apply.
 //   pac --version, pac auth who     lib/telemetry/lib: the shared telemetry library (a byte copy of shared/telemetry/lib) reads
 //                                   pac's version and signed-in identity for its event dimensions; changing that is the shared
 //                                   library's business, not this plugin's.
 // A "start" is a call whose first argument is a literal that names pac (any quote) — `pac`, `pac.exe`, `pac.cmd`, a path ending in one
-// of them, in any letter case — or, for exec and execSync, a command line that begins with such a name. lib/pac-fallback.js's runPac is
+// of them, in any letter case — or, for exec and execSync, a command line that begins with such a name. host/pac-fallback.js's runPac is
 // the one wrapper that takes its argv from a caller, so its calls are pinned as well. Comments are not code (helpers/production-scripts.js).
 // The files read are the plugin's scripts AND its hooks, in `.js`, `.cjs` and `.mjs` (helpers/production-scripts.js): a pac started from a hook, or from a module with another extension,
 // fails the same way.
@@ -81,25 +83,27 @@ const PRODUCTION = scan(SOURCES);
 // the sources to show that it no longer holds.
 const ALLOWED_STARTS = [
   'check-auth.js: org who',
-  'lib/pac-fallback.js: <args>',
+  'host/pac-fallback.js: <args>',
   'lib/telemetry/lib/agent-info.js: --version',
   'lib/telemetry/lib/pac-auth.js: auth who',
   'list-connections.js: connection list',
 ];
 const ALLOWED_RUN_PAC_CALLS = [
   'connector.js: <args>',
-  'solution-settings.js: solution create-settings',
-  'solution-settings.js: solution import',
+  'host/solution-settings-node.js: solution create-settings',
+  'host/solution-settings-node.js: solution import',
 ];
 const ALLOWED_LITERAL_FILES = [
   'check-auth.js',
   'connector.js',
-  'lib/pac-fallback.js',
-  'lib/sdk-first.js',
+  'engine/contract/operation-inputs.js',
+  'engine/features/solution/settings-run.js',
+  'engine/operations/connection-list.js',
+  'engine/transport/sdk-first.js',
+  'host/pac-fallback.js',
   'lib/telemetry/lib/agent-info.js',
   'lib/telemetry/lib/pac-auth.js',
   'list-connections.js',
-  'solution-settings.js',
 ];
 
 test('the scan itself: it finds a start in any quote, with a literal or a variable argv, and not one in a comment', () => {
@@ -144,15 +148,25 @@ test('pac is started in exactly these places, for exactly these commands', () =>
 
 test('runPac — the one wrapper that takes its argv from a caller — runs only the connector verbs and the two solution verbs', () => {
   assert.deepStrictEqual(PRODUCTION.runPacCalls, ALLOWED_RUN_PAC_CALLS);
-  // connector.js passes an argv it builds: every one it can build is a connector verb of `pac model genpage`.
-  const connector = withoutComments(fs.readFileSync(path.join(SCRIPTS_DIR, 'connector.js'), 'utf8'));
-  const built = [...connector.matchAll(/\[\s*(['"`])model\1\s*,\s*(['"`])genpage\2\s*,\s*(['"`])([\w-]+)\3/g)].map((m) => m[4]);
+  // connector.js passes an argv built by pacArgs, which moved with the connector question's rules to the engine (a pure module that starts
+  // nothing): every argv it can build is a connector verb of `pac model genpage`, and connector.js builds none of its own.
+  const read = (file) => withoutComments(fs.readFileSync(path.join(SCRIPTS_DIR, file), 'utf8'));
+  const connector = read('connector.js');
+  const builder = read(path.join('..', 'engine', 'features', 'app', 'connector-request.js'));
+  assert.match(connector, /require\('\.\.\/engine\/features\/app\/connector-request\.js'\)/, 'connector.js takes pacArgs from the engine module');
+  assert.match(connector, /\bconst args = pacArgs\(request\);/);
+  const built = [...builder.matchAll(/\[\s*(['"`])model\1\s*,\s*(['"`])genpage\2\s*,\s*(['"`])([\w-]+)\3/g)].map((m) => m[4]);
   assert.deepStrictEqual([...new Set(built)].sort(), ['get-connector-schema', 'list-connector-operations']);
-  assert.doesNotMatch(connector, /\[\s*(['"`])(?!model\1)[a-z-]+\1\s*,\s*(['"`])[a-z-]+\2\s*,\s*(['"`])--/, 'no other argv shape in connector.js');
+  const anyOtherArgv = /\[\s*(['"`])(?!model\1)[a-z-]+\1\s*,\s*(['"`])[a-z-]+\2\s*,\s*(['"`])--/;
+  assert.doesNotMatch(builder, anyOtherArgv, 'no other argv shape in connector-request.js');
+  assert.doesNotMatch(connector, anyOtherArgv, 'no other argv shape in connector.js');
+  assert.doesNotMatch(connector, /\[\s*(['"`])model\1\s*,\s*(['"`])genpage\2/, 'connector.js builds no `pac model genpage` argv itself');
 });
 
 test('only these scripts hold the string pac in their code, so an indirection cannot hide a new start', () => {
-  // connector.js, solution-settings.js and lib/sdk-first.js also report `source: 'pac'` in their output.
+  // connector.js, engine/features/solution/settings-run.js (solution.settings) and engine/transport/sdk-first.js (the rule of host/sdk-first.js, split from its Node binding) also report `source: 'pac'` in their output;
+  // the engine operations connector.describe and connection.list name 'pac' only as a value of that answer field (contract/operation-inputs.js SOURCES,
+  // connection-list.js's result schema) and start no process.
   assert.deepStrictEqual(PRODUCTION.literalFiles, ALLOWED_LITERAL_FILES);
 });
 
@@ -198,7 +212,7 @@ for (const [kind, name] of NEW_FILE_KINDS) {
 
 test('the files the scan reads are the plugin\u2019s scripts and every one of its hooks — and no hook starts pac itself', () => {
   const labels = SOURCES.map(([name]) => name);
-  assert.ok(labels.includes('lib/pac-fallback.js') && labels.includes('check-auth.js'), 'the scripts');
+  assert.ok(labels.includes('host/pac-fallback.js') && labels.includes('check-auth.js'), 'the scripts');
   const hooks = fs.readdirSync(HOOKS_DIR).filter((name) => /\.(?:js|cjs|mjs)$/.test(name)).map((name) => `hooks/${name}`);
   assert.ok(hooks.length >= 4, `the plugin has hooks: ${hooks.join(', ')}`);
   for (const hook of hooks) assert.ok(labels.includes(hook), `${hook} is read`);
@@ -243,15 +257,17 @@ test('a pac start planted in a script, a hook, a .cjs or a .mjs file on disk is 
 
 // --- the one pac start no refusal of the SDK precedes -----------------------------------------------------------------------------------
 
-// Every other pac start of the plugin is a pre-flight, telemetry, or the fallback behind a typed refusal of the SDK (lib/sdk-first.js decides when; pac-fallback-commands.test.js pins that each pac
+// Every other pac start of the plugin is a pre-flight, telemetry, or the fallback behind a typed refusal of the SDK (host/sdk-first.js decides when; pac-fallback-commands.test.js pins that each pac
 // code path is reached only from its fallback hook). A route that is none of those is named here, with the code that is it, when it is reached and why pac is the only way — so that a second one
-// cannot arrive unargued, and this one cannot leave the code and stay on the list. `solution-settings.js` says the same in its own header, and AGENTS.md names it as one of the two pac-only paths.
+// cannot arrive unargued, and this one cannot leave the code and stay on the list. `solution-settings.js` says the same in its own header, and AGENTS.md names it as one of the two pac-only paths. The pac start is in the
+// operation's Node ports (host/solution-settings-node.js); the route into it is in the operation's rules (engine/features/solution/settings-run.js),
+// which call it through the port as `deps.templateThroughPac`.
 const NAMED_ROUTES = {
   'the offline settings template': {
-    start: 'solution-settings.js: solution create-settings',
+    start: 'host/solution-settings-node.js: solution create-settings',
     reached: '`solution-settings.js template --package <zip>` with no `--env`',
-    call: 'templateThroughPac({ packagePath: request.packagePath }, null, deps)',
-    guard: /if\s*\(\s*!request\.env\s*\)\s*\{\s*const made = await\s+$/,
+    call: 'templateThroughPac({ packagePath: request.packagePath }, null)',
+    guard: /if\s*\(\s*!request\.env\s*\)\s*\{\s*const made = await\s+deps\.$/,
     why: 'The SDK reads a solution package only by staging it in an environment (StageSolution), so with no environment there is nothing to ask; pac reads the zip offline. The result says `source: "pac"` and carries no `fallback`.',
   },
 };
@@ -282,7 +298,7 @@ function callArguments(code, open) {
   throw new Error('a call that does not close');
 }
 
-// What is wrong with the routes into the settings-template wrapper `templateThroughPac(args, refusal, deps)`: it is called exactly twice — once with the refusal the SDK gave (the fallback hook)
+// What is wrong with the routes into the settings-template port `deps.templateThroughPac(args, refusal)`: it is called exactly twice — once with the refusal the SDK gave (the fallback hook)
 // and once with `null`, the named route, as the first statement of the `if (!request.env)` block it belongs to.
 function routeProblems(source, route) {
   const code = withoutComments(source);
@@ -302,26 +318,29 @@ function routeProblems(source, route) {
   return problems;
 }
 
+const SETTINGS_RUN = path.join(SCRIPTS_DIR, '..', 'engine', 'features', 'solution', 'settings-run.js');
+
 test('the offline settings template is named on the list — the one pac start no SDK refusal precedes — and is exactly where it says it is', () => {
-  const source = fs.readFileSync(path.join(SCRIPTS_DIR, 'solution-settings.js'), 'utf8');
+  const source = fs.readFileSync(SETTINGS_RUN, 'utf8');
+  const header = fs.readFileSync(path.join(SCRIPTS_DIR, 'solution-settings.js'), 'utf8');
   for (const [name, route] of Object.entries(NAMED_ROUTES)) {
     assert.ok(PRODUCTION.runPacCalls.includes(route.start), `${name}: ${route.start} is a start the scan finds`);
     assert.ok(ALLOWED_RUN_PAC_CALLS.includes(route.start), `${name}: and one the list allows`);
     assert.deepStrictEqual(routeProblems(source, route), [], name);
-    assert.match(source, /the zip is read by pac, offline/, `${name}: the script\u2019s own header says so`);
+    assert.match(header, /the zip is read by pac, offline/, `${name}: the script\u2019s own header says so`);
   }
   assert.deepStrictEqual(Object.keys(NAMED_ROUTES), ['the offline settings template'], 'a second route is added here, with its reason, or not at all');
 });
 
 test('a second call that passes no refusal, a removed guard, a fallback that passes none, and a call moved out of its guard each fail the named route', () => {
   const route = NAMED_ROUTES['the offline settings template'];
-  const source = fs.readFileSync(path.join(SCRIPTS_DIR, 'solution-settings.js'), 'utf8');
+  const source = fs.readFileSync(SETTINGS_RUN, 'utf8');
   const mutations = {
-    'a second call that passes no refusal': `${source}\nasync function elsewhere(request) { return templateThroughPac({ packagePath: request.packagePath }, null, {}); }\n`,
+    'a second call that passes no refusal': `${source}\nasync function elsewhere(request) { return deps.templateThroughPac({ packagePath: request.packagePath }, null); }\n`,
     'the guard removed': source.replace('if (!request.env) {', 'if (request.env === 0) {'),
-    'the fallback hook passing none': source.replace(/\n(\s*)refusal,(\r?\n\s*deps\r?\n)/, '\n$1null,$2'),
+    'the fallback hook passing none': source.replace('{ packageBase64: exported }, refusal)', '{ packageBase64: exported }, null)'),
     'the offline call run for every package': source.replace(/if \(!request\.env\) \{(\r?\n)(\s*)const made/, 'if (request.packagePath) {$1$2const made'),
-    'the offline call with other arguments': source.replace('templateThroughPac({ packagePath: request.packagePath }, null, deps)', 'templateThroughPac({ packagePath: request.packagePath, extra: true }, null, deps)'),
+    'the offline call with other arguments': source.replace('templateThroughPac({ packagePath: request.packagePath }, null)', 'templateThroughPac({ packagePath: request.packagePath, extra: true }, null)'),
   };
   for (const [what, mutated] of Object.entries(mutations)) {
     assert.notStrictEqual(mutated, source, `${what}: the mutation changed the source`);

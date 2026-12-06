@@ -1,23 +1,23 @@
-'use strict';
-// The default build's writer for new configuration rows (lib/configuration-create-writer.js): one flat POST per new row at
-// the id lib/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
-// decides alone, a durable receipt (lib/configuration-create-state.js) sealed before each send, an exact-row GET proof after
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The default build's writer for new configuration rows (host/configuration-create-writer.js): one flat POST per new row at
+// the id host/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
+// decides alone, a durable receipt (host/configuration-create-state.js) sealed before each send, an exact-row GET proof after
 // it, and one header-free publication action for a new published rule. Every request here reaches a fake org through the
-// real createAzHttpClient (lib/sdk-http-client.js), so a retry the transport would make is visible as a second request.
+// real createAzHttpClient (host/sdk-http-client.js), so a retry the transport would make is visible as a second request.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const A = require('../lib/configuration-artifacts.js');
-const P = require('../lib/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
-const R = require('../lib/configuration-create-recovery.js');
-const W = require('../lib/configuration-create-writer.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const A = require('../host/configuration-artifacts.js');
+const P = require('../host/configuration-create-plan.js');
+const S = require('../host/configuration-create-state.js');
+const R = require('../host/configuration-create-recovery.js');
+const W = require('../host/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
 const APP = 'contoso_app';
@@ -247,6 +247,153 @@ for (const kind of Object.keys(KT)) {
   });
 }
 
+// The loop above throws from the request port itself, a failure with no answer the client could read. The Node port instead
+// ANSWERS a reset as { error, code } (host/node/http.js), which the client marks as a write whose answer was lost: the writer
+// reads the row back at its compiled id, in the same invocation, and decides by what it reads.
+const LOST_ANSWER = { error: 'socket hang up', code: 'ECONNRESET' };
+const readOf = (kind, id) => (q) => q.method === 'GET' && q.path.startsWith(`/${KT[kind].entitySet}(${id})`);
+for (const kind of Object.keys(KT)) {
+  test(`a ${kind} create whose answer was lost: landed, it is adopted from the read and the unit completes, sent once`, async () => {
+    const [rootKind, key] = rootOfKind[kind];
+    const c = compile(rootKind, key);
+    const row = unitRow(c, kind);
+    const h = await harness({ fault: ({ method, body }) => method === 'POST' && body && body[KT[kind].idColumn] === row.id ? { answer: LOST_ANSWER, commit: true } : null });
+    const done = await h.writer.executeCreateUnit(c);
+    assert.equal(done.rootId, c.unit.root.id);
+    assert.equal(h.writes().filter((q) => q.method === 'POST' && q.body && q.body[KT[kind].idColumn] === row.id).length, 1, 'never sent twice');
+    assert.equal(rowsAt(h, kind, row.id).length, 1);
+    assert.equal(h.org.rows(KT[kind].entitySet).length, c.unit.rows.filter((r) => r.kind === kind).length, 'no row at a fresh id');
+    assert.deepEqual(h.saved() ? h.saved().units : [], [], 'the unit is complete');
+  });
+  test(`a ${kind} create whose answer was lost: not landed (read absent twice, a pause apart), it is sent once more at the same id`, async () => {
+    const [rootKind, key] = rootOfKind[kind];
+    const c = compile(rootKind, key);
+    const row = unitRow(c, kind);
+    let first = true;
+    const h = await harness({ fault: ({ method, body }) => {
+      if (!(method === 'POST' && body && body[KT[kind].idColumn] === row.id && first)) return null;
+      first = false;
+      return { answer: LOST_ANSWER };
+    } });
+    await h.writer.executeCreateUnit(c);
+    const sentAt = h.org.requests.filter((q) => q.method === 'POST' && q.body && q.body[KT[kind].idColumn] === row.id);
+    assert.equal(sentAt.length, 2, 'exactly one re-send');
+    assert.equal(h.org.requests.filter(readOf(kind, row.id)).length >= 2, true, 'two reads before the re-send');
+    assert.equal(h.waits() >= 1, true, 'a pause between the reads');
+    assert.equal(rowsAt(h, kind, row.id).length, 1);
+    assert.equal(h.org.rows(KT[kind].entitySet).length, c.unit.rows.filter((r) => r.kind === kind).length, 'no row at a fresh id');
+  });
+}
+
+test('a create whose answer was lost and whose first read lags: the second read finds it, and it is never sent again', async () => {
+  const c = compile('duplicateRule', 'email');
+  const row = unitRow(c, 'duplicate-rule');
+  let reads = 0;
+  const h = await harness({ fault: ({ method, path: where, body }) => {
+    if (method === 'POST' && body && body.duplicateruleid === row.id) return { answer: LOST_ANSWER, commit: true };
+    if (method === 'GET' && where.startsWith(`/duplicaterules(${row.id})`) && (reads += 1) === 1) {
+      return { answer: { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040217', message: 'Does Not Exist' } }) } };
+    }
+    return null;
+  } });
+  await h.writer.executeCreateUnit(c);
+  assert.equal(h.writes().filter((q) => q.method === 'POST' && q.body && q.body.duplicateruleid === row.id).length, 1);
+  assert.equal(h.org.rows('duplicaterules').length, 1);
+  assert.equal(h.org.rows('duplicaterules')[0].statecode, 1, 'and published');
+});
+
+// A row found at the compiled id after a lost answer may be another maker's: two workspaces building the same declaration
+// compile the same stable id and the same public fields, but each sends its own default, value or connection. Such a row is
+// adopted only when it holds every column THIS request sent (and, for a reference sent unbound, no connection): otherwise the
+// build stops as a lost answer always stopped, with the receipt owed, no child written and nothing reported created.
+// `competitor(body)` is the other maker's POST body for the row (the same body for a matching row); it lands either before the first
+// read-back, or between the two absent reads and the one re-send, which the service then refuses as a duplicate key (412).
+const OTHER = 'other-fixture-setting';
+const unboundDeploy = () => ({ EnvironmentVariables: [{ SchemaName: 'contoso_V', Value: VALUE }], ConnectionReferences: [] });
+const COLLISIONS = [
+  ['an environment variable definition with another default', 'env-definition', ['environmentVariable', 'contoso_V'], deploy, (b) => ({ ...b, defaultvalue: OTHER })],
+  ['an environment variable value with another value', 'env-value', ['environmentVariable', 'contoso_V'], deploy, (b) => ({ ...b, value: OTHER })],
+  ['a connection reference bound to another connection', 'connection-reference', ['connectionReference', 'contoso_c1'], deploy, (b) => ({ ...b, connectionid: OTHER })],
+  ['a connection reference sent unbound, found bound', 'connection-reference', ['connectionReference', 'contoso_c1'], unboundDeploy, (b) => ({ ...b, connectionid: OTHER })],
+];
+async function collide({ kind, rootKind, key, d, competitor, when }) {
+  const c = compile(rootKind, key, { d: d() });
+  const row = unitRow(c, kind);
+  const idColumn = KT[kind].idColumn;
+  const theirs = new Set();
+  let posts = 0;
+  const h = await harness({ fault: async ({ method, path: where, body, org }) => {
+    if (!(method === 'POST' && body && body[idColumn] === row.id && where === `/${KT[kind].entitySet}`)) return null;
+    posts += 1;
+    if ((when === 'first-read' && posts === 1) || (when === 'after-412' && posts === 2)) {
+      await org.request({ url: `${org.origin}/api/data/v9.2/${KT[kind].entitySet}`, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(competitor(body)) });
+      theirs.add(org.requests[org.requests.length - 1]);
+    }
+    return posts === 1 ? { answer: LOST_ANSWER } : null;
+  } });
+  const ours = () => h.writes().filter((q) => !theirs.has(q));
+  return { c, row, h, ours };
+}
+for (const when of ['first-read', 'after-412']) {
+  for (const [why, kind, [rootKind, key], d, other] of COLLISIONS) {
+    test(`a lost ${kind} create meeting ${why} (${when === 'first-read' ? 'found by the first read-back' : 'the re-send answered 412, then found'}): not adopted — the build stops pending, no child, the receipt owed, and the next preflight sends nothing`, async () => {
+      const { c, row, h, ours } = await collide({ kind, rootKind, key, d, competitor: other, when });
+      const error = await halted(h.writer.executeCreateUnit(c));
+      assert.equal(error.code, 'configuration-create-pending');
+      assert.equal(error.reason, `the ${kind} create was not answered`);
+      const mine = ours();
+      const at = mine.findIndex((q) => q.method === 'POST' && q.body && q.body[KT[kind].idColumn] === row.id);
+      assert.equal(mine.filter((q) => q.body && q.body[KT[kind].idColumn] === row.id).length, when === 'first-read' ? 1 : 2, when === 'first-read' ? 'never re-sent' : 'one re-send');
+      assert.deepEqual(mine.slice(at).filter((q) => !(q.body && q.body[KT[kind].idColumn] === row.id)), [], 'nothing written after it (no child)');
+      const [u] = h.saved().units;
+      assert.equal(u.rows.find((r) => r.id === row.id).dispatch, 'dispatched', 'the receipt still owes the row');
+      const bytes = fs.readFileSync(path.join(h.workspaceDir, S.STATE_FILE), 'utf8');
+      for (const secret of [...PRIVATE, OTHER]) {
+        assert.ok(!bytes.includes(secret), 'no private value in the receipt');
+        assert.ok(!JSON.stringify({ message: error.message, reason: error.reason }).includes(secret), 'no private value in the stop');
+      }
+      const found = rowsAt(h, kind, row.id);
+      assert.equal(found.length, 1);
+      assert.ok(Object.values(found[0]).includes(OTHER), 'the other maker\'s row is left as it was');
+      const mark = h.org.requests.length;
+      assert.throws(() => preflight(h, [declarationOf(c)]), (e) => e.code === 'configuration-create-pending');
+      assert.equal(h.org.requests.length, mark, 'the preflight sent nothing');
+    });
+  }
+  for (const [why, kind, [rootKind, key], d] of COLLISIONS) {
+    test(`a lost ${kind} create meeting a row equal to what it sent (${why.replace(/ with .*| bound to .*|, found bound/, '')}; ${when}): adopted, the unit completes`, async () => {
+      const { c, row, h, ours } = await collide({ kind, rootKind, key, d, competitor: (b) => b, when });
+      const done = await h.writer.executeCreateUnit(c);
+      assert.equal(done.rootId, c.unit.root.id);
+      assert.equal(ours().filter((q) => q.body && q.body[KT[kind].idColumn] === row.id).length, when === 'first-read' ? 1 : 2);
+      assert.deepEqual(h.saved() ? h.saved().units : [], [], 'the unit is complete');
+    });
+  }
+}
+
+test('a create whose answer was lost and whose read cannot tell (refused): the build stops pending, nothing more sent, and the next preflight sends nothing', async () => {
+  const c = compile('duplicateRule', 'email');
+  const row = unitRow(c, 'duplicate-rule');
+  const h = await harness({ fault: ({ method, path: where, body }) => {
+    if (method === 'POST' && body && body.duplicateruleid === row.id) return { answer: LOST_ANSWER, commit: true };
+    if (method === 'GET' && where.startsWith(`/duplicaterules(${row.id})`)) {
+      return { answer: { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadDuplicateRule privilege' } }) } };
+    }
+    return null;
+  } });
+  const mark = h.org.requests.length;
+  const error = await halted(h.writer.executeCreateUnit(c));
+  assert.equal(error.code, 'configuration-create-pending');
+  const after = h.org.requests.slice(mark);
+  const post = after.findIndex((q) => q.method === 'POST');
+  assert.deepEqual(after.slice(post + 1).filter(isWrite), [], 'nothing written after the lost create');
+  assert.equal(after.filter((q) => q.method === 'POST').length, 1);
+  assert.equal(h.saved().units[0].rows.find((r) => r.id === row.id).dispatch, 'dispatched');
+  const before = h.org.requests.length;
+  assert.throws(() => preflight(h, [declarationOf(c)]), (e) => e.code === 'configuration-create-pending');
+  assert.equal(h.org.requests.length, before);
+});
+
 test('a held request answered by nothing (the row is not there yet; a later read would 404) stops pending and is never sent again', async () => {
   const c = compile('customApi', 'contoso_Calc');
   const root = c.unit.root.id;
@@ -377,6 +524,7 @@ test('publication: a lost, refused or malformed answer, or a rule that never rea
   const cases = [
     ['lost after commit', { lose: true }],
     ['never reached the org', { drop: true }],
+    ['its answer lost, and the rule never reads published', { answer: LOST_ANSWER }],
     ['202', { answer: { statusCode: 202, headers: {}, body: '' } }],
     ['500', { answer: { statusCode: 500, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"x"}}' } }],
     ['a 200 that is not JSON', { answer: { statusCode: 200, headers: { 'content-type': 'text/plain' }, body: 'queued' } }],
@@ -391,8 +539,19 @@ test('publication: a lost, refused or malformed answer, or a rule that never rea
     const [u] = h.saved().units;
     assert.ok(['dispatched', 'acknowledged'].includes(u.publication.dispatch), `${why}: ${u.publication.dispatch}`);
     if (why === 'acknowledged but never published') { assert.equal(u.publication.dispatch, 'acknowledged'); assert.equal(h.waits(), 3, 'four reads, three waits'); }
+    if (why.startsWith('its answer lost')) { assert.equal(u.publication.dispatch, 'dispatched'); assert.equal(error.reason, 'the publication was not answered'); assert.equal(h.waits(), 3, 'read back four times'); }
     assert.throws(() => preflight(h, [declarationOf(c)]), (e) => e.code === 'configuration-create-publication-pending', why);
   }
+});
+
+test('publication: its answer lost after the action ran, the rule read published is the acknowledgment, and the unit completes after ONE action', async () => {
+  const c = compile('duplicateRule', 'email');
+  const h = await harness({ fault: ({ method, path: p }) => method === 'POST' && PUBLISH.test(p) ? { answer: LOST_ANSWER, commit: true } : null, publicationReads: 4 });
+  const done = await h.writer.executeCreateUnit(c);
+  assert.equal(done.rootId, c.unit.root.id);
+  assert.equal(h.writes().filter((q) => PUBLISH.test(q.path)).length, 1);
+  assert.equal(h.org.rows('duplicaterules')[0].statecode, 1);
+  assert.deepEqual(h.saved() ? h.saved().units : [], []);
 });
 
 test('publication: a rule edited between the proof and the action is caught by the last graph read, after one action', async () => {
@@ -425,7 +584,7 @@ test('the receipt: a failure to seal sends nothing, and a receipt another writer
   assert.equal(h2.writes().length, 1, 'the second row was never sent');
 });
 
-// A storage fault on the receipt itself (lib/configuration-create-state.js saves it with an atomic rename): once armed, the rename
+// A storage fault on the receipt itself (host/configuration-create-state.js saves it with an atomic rename): once armed, the rename
 // onto the receipt that comes `skip` renames later fails with EIO, which no rename retry repeats. Renames of other files pass.
 function receiptRenameFault() {
   const original = fs.renameSync;
@@ -672,7 +831,7 @@ test('deleted and recreated after a lost answer (the same row again, or a namesa
 });
 
 test('ids: every compiled id is the existing create identity, and a child added under an existing root at a random (legacy) id derives under that id', async () => {
-  const I = require('../lib/creates-identity.js');
+  const I = require('../../engine/contract/creates-identity.js');
   const scope = { kind: 'solution', solution: SOL };
   const rootId = (kind, key) => I.stableCreateIdV1({ scope, kind, keyParts: [key] });
   const childKind = { 'env-value': 'environmentVariableValue', 'api-request': 'customApiRequestParameter', 'api-response': 'customApiResponseProperty', 'rule-condition': 'duplicateRuleCondition' };

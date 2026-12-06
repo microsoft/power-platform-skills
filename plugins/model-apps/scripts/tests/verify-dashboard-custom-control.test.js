@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: what `--verify` says of a dashboard that holds a chart tile a custom control hosts.
 //
 // Verify holds every chart tile of a deployed dashboard to the table it shows: its chart and its view must belong to the tile's
@@ -10,12 +10,12 @@
 //
 // The App Spec cannot express a custom control, so a download leaves the tile out and a rebuild never touches it; verify leaves
 // it alone too, as it did before. A native chart tile is still held to its table, and the Assistant and any other custom control
-// are skipped as they always were. The classification is the download's: lib/dashboard-tiles.js.
+// are skipped as they always were. The classification is the download's: engine/features/dashboards/tiles.js.
 const test = require('node:test');
 const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {

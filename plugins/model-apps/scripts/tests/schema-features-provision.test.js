@@ -1,10 +1,10 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The data-model build with the 2.21.0 schema fields: explicit choice option values, dateTimeBehavior, isSecured and the table
 // flags, driven through provisionDataModel with an SDK double that records every call it is given.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { makeRunner, provisionDataModel, localizedLabelLcidsInSpec } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, localizedLabelLcidsInSpec } = require('../host/entity-provision.js');
 
 function mockSdk({ existing = {}, columns = [], dataverseGet } = {}) {
   const calls = [];

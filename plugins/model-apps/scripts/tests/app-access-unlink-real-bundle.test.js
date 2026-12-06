@@ -1,6 +1,6 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Removing an app from a persona's role (`appAccess: false`) over the REAL bundle and a stateful fake environment: the
-// build's ensureAppNotAvailableToRole (lib/sdk-build.js) sends the SDK's disassociateRecords, a DELETE of the
+// build's ensureAppNotAvailableToRole (host/sdk-build.js) sends the SDK's disassociateRecords, a DELETE of the
 // `appmoduleroles_association/$ref` link. Pinned: the link really goes; a link already gone (404) is the state asked for
 // and the build succeeds; a refusal (403) or an answer that says nothing (a dropped connection) is never read as removed —
 // not even a refusal worded like a missing row: only a 404, or a 400 / status-less failure that says the link is missing,

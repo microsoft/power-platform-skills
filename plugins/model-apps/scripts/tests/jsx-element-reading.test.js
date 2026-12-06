@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // A differential fuzz of the reading of an element's text (source-literals.js, elementFailsAt), with TypeScript's parser as the judge.
 //
 // `<Name>(…) =>` is a generic function type, for certain, where the ELEMENT reading of its text provably fails to parse: TypeScript has no other reading of a `<` in an
@@ -15,7 +15,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { loadTypescriptOracle } = require('./helpers/typescript-oracle.js');
 const { runFuzz, runSignatureFuzz, signaturePrograms, judgeDirect, judgeTypes, judgeSignatures, TRACKED_SPACE } = require('./helpers/jsx-element-fuzz.js');
-const { elementFailsAt, elementChildren, opensTypeParameters } = require('../lib/source-literals.js');
+const { elementFailsAt, elementChildren, opensTypeParameters } = require('../../engine/features/pages/source-literals.js');
 
 const SKIP = 'no TypeScript parser oracle: set TYPESCRIPT_ORACLE_PATH to a typescript package to run it';
 const opens = (body) => opensTypeParameters(body, 0);

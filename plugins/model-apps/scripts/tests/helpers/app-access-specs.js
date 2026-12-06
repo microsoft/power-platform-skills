@@ -64,7 +64,7 @@ function persona(name, privileges, extra = {}) {
   return { persona: name, jobs: [{ name: `${name} work`, privileges, surfaces: ['Records'] }], ...extra };
 }
 
-// What a read of the environment answers for an app that has these roles associated: the shape lib/app-roles.js returns. A role is a name, or
+// What a read of the environment answers for an app that has these roles associated: the shape engine/features/app/app-roles.js returns. A role is a name, or
 // `{ name, roleId, managed }` when a test needs two roles of one name, or a role of a chosen id.
 function appWithRoles(...roles) {
   return {

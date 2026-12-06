@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // #455 — REAL BUNDLE: the authoring language must reach the serializers.
 //
 // The plugin's data-model labels have honoured the org language since #447, but form, sitemap and
@@ -48,7 +48,7 @@ const fs = require('node:fs');
 // silent fallback. A synthetic id is right here — the mock transport never dereferences it.
 const APP_ICON_ID = '11111111-2222-3333-4444-555555555555';
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const dirs = [];
 
 // Offline client that records every write so the serialized payload can be inspected. Reads answer
@@ -58,7 +58,10 @@ async function sdkAt(languageCode) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lcid-'));
   dirs.push(dir);
   const capture = [];
-  const rec = (verb) => async (url, body) => { capture.push({ verb, url, body }); return {}; };
+  // Every write is answered as the platform answers a create it completed: HTTP 204 with no body. The SDK reads an app create's
+  // answer before it writes the sitemap and refuses one that is not a completed create (an answer with no status is not one), so a
+  // bare `{}` would stop the app push before the sitemap payload this file reads.
+  const rec = (verb) => async (url, body) => { capture.push({ verb, url, body }); return { status: 204, headers: {}, body: undefined }; };
   const sdk = createMakerSdk({
     workspaceStorage: createNodeWorkspaceStorage(dir),
     instanceUrl: 'https://contoso.crm.dynamics.com',
@@ -126,7 +129,7 @@ test('REAL BUNDLE: languageCode is a live contract — two LCIDs must not serial
 // hand-copied literal. A duplicated shape would keep passing after production changed, which is the
 // failure mode this whole file exists to prevent.
 async function pushedDashboard(languageCode) {
-  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'));
+  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'host', 'sdk-build.js'));
   const { sdk, capture } = await sdkAt(languageCode);
   const art = await sdk.createArtifact('dashboard', { name: 'LCID Dashboard' });
   // A tile must carry a NAME: the name becomes the cell's <label description="…">, and a dashboard

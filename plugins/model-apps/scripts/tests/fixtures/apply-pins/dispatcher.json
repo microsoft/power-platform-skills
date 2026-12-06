@@ -1,0 +1,79 @@
+{
+ "no-input": {
+  "args": [
+   "app.build"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ },
+ "missing-file": {
+  "args": [
+   "app.build",
+   "--spec",
+   "@missing.json",
+   "--apply"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ },
+ "bad-json": {
+  "args": [
+   "app.build",
+   "--spec",
+   "@bad.json",
+   "--apply"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ },
+ "spec-not-object": {
+  "args": [
+   "app.build",
+   "--spec",
+   "@string.json"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ },
+ "spec-missing-app": {
+  "args": [
+   "app.build",
+   "--spec",
+   "@no-app.json",
+   "--apply",
+   "--non-interactive"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ },
+ "unknown-flag": {
+  "args": [
+   "app.build",
+   "--nonsense"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ },
+ "batch": {
+  "args": [
+   "--batch",
+   "@batch.json"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n{\"ok\":false,\"op\":\"app.build\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.build' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+  "stderr": ""
+ }
+}

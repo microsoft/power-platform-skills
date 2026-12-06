@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `entities[].columns[].visualization` — the App Spec surface over the SDK's per-column grid data
 // visualization (preview).
 //
@@ -16,11 +16,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../lib/app-spec.js');
-const { provisionDataModel, isVisualizationUnsupported } = require('../lib/entity-provision.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../host/app-spec.js');
+const { provisionDataModel, isVisualizationUnsupported } = require('../host/entity-provision.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 
 function specWith(columns) {
   return {
@@ -55,7 +56,7 @@ test('the spec enum matches the shipped SDK exactly', () => {
   //   {RadialDial:"c3d4e5f6-…",LineChart:"a1b2c3d4-…",HeatMap:"e7f8a9b0-…",StarRating:"b5e4c3d2-…"}
   // `None` is not in that map by design: it is the CLEAR verb (delete the config row), not a
   // renderer, so it is added back before comparing.
-  const bundle = require('node:fs').readFileSync(BUNDLE, 'utf8');
+  const bundle = require('node:fs').readFileSync(BUNDLE_TEXT, 'utf8');
   const m = /\{RadialDial:"[^"]+",(?:[A-Za-z]+:"[^"]+",?)+\}/.exec(bundle);
   assert.ok(m, 'the renderer-id map must be present in the vendored bundle');
   const sdkRenderers = [...m[0].matchAll(/([A-Za-z]+):"/g)].map((x) => x[1]);
@@ -254,32 +255,32 @@ test('verify tolerates a reader that predates the capability', async () => {
 
 // ---------------------------------------------------------------- real bundle
 
-test('the shipped SDK exposes the visualization surface the build calls', () => {
+test('the shipped SDK exposes the visualization surface the build calls', async () => {
   // Assert on a real instance: the bundle's factory is `createMakerSdk`, and the class itself is
   // not exported, so a `prototype` check would only ever prove the export shape.
   const os = require('node:os');
   const fs = require('node:fs');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-surface-'));
+  const sent = [];
+  const answer = (verb) => async (url) => {
+    sent.push(`${verb} ${url}`);
+    return { status: 200, headers: {}, body: { value: [] } };
+  };
   try {
     const sdk = createMakerSdk({
       workspaceStorage: createNodeWorkspaceStorage(dir),
       instanceUrl: 'https://contoso.crm.dynamics.com',
-      httpClient: {
-        get: async () => ({ status: 200, headers: {}, body: { value: [] } }),
-        post: async () => ({ status: 204, headers: {}, body: {} }),
-        patch: async () => ({ status: 204, headers: {}, body: {} }),
-        put: async () => ({ status: 204, headers: {}, body: {} }),
-        delete: async () => ({ status: 204, headers: {}, body: {} }),
-      },
+      languageCode: 1033,
+      httpClient: { get: answer('get'), post: answer('post'), patch: answer('patch'), put: answer('put'), delete: answer('delete') },
     });
     assert.strictEqual(typeof sdk.setColumnVisualization, 'function');
     assert.strictEqual(typeof sdk.getColumnVisualization, 'function');
-    // Arity is part of the contract: (entityLogicalName, columnLogicalName, visualization).
-    // Passing an options object instead — the mistake that made an early probe look like an SDK
-    // bug — is exactly what this pins.
-    assert.strictEqual(sdk.setColumnVisualization.length, 3);
-    assert.strictEqual(sdk.getColumnVisualization.length, 2);
+    // The contract is positional: (entityLogicalName, columnLogicalName, visualization). Passing an options object instead
+    // is the mistake that made an early probe look like an SDK bug. The SDK's members are forwarding wrappers whose
+    // `length` is 0, so the shape is pinned by behaviour: a positional call names the table and the column on the wire.
+    await sdk.setColumnVisualization('new_t', 'new_c', 'StarRating').catch(() => {});
+    assert.match(sent[0], /^get .*controlconfigurations.*entitylogicalname%20eq%20'new_t'%20and%20Attribute%2Flogicalname%20eq%20'new_c'/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

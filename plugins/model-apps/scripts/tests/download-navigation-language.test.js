@@ -1,24 +1,24 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=pin
 // A download writes a rebuildable spec only in a language it KNOWS. The navigation titles it writes are read in the language a rebuild will resolve (the spec on disk's pinned
 // `languageCode`, else the environment's base language), and a spec written with the titles of a GUESSED language is worse than none: on a bilingual environment whose base
 // language is Spanish, a download whose read of the base language failed fell back to 1033 and wrote the ENGLISH titles as the area and group labels, and a later rebuild, which
 // does resolve 3082, wrote them over the Spanish ones — with the spec valid and the baseline matching, so nothing said so.
 //
-// The build, asked for the same language when the read fails, warns and uses 1033 (resolveLanguageCode), and `--verify`, which describes a deployment as a download does, refuses to
+// The build, asked for the same language when the read fails, refuses before writing (resolveLanguageCode), and `--verify`, which describes a deployment as a download does, refuses to
 // assume one (its `undetermined` hook). A download describes a deployment, and its output is consumed by a build that may resolve another language, so it is held to the stricter rule: when
 // neither `--language-code` nor a spec on disk gives the language and the environment will not say, it stops, writes nothing and says how to go on.
 //
-// These run `main` — the real `makeDownloadSdk`, the real SDK and the plugin's own HTTP client over a fake Dataverse (helpers/app-sitemap-org.js) — up to and through the point it
-// hands the spec to the writer, with `runDownload` replaced by the one read this is about: the app's navigation, hydrated into the App Spec.
+// These run `main` as the command line does — the engine's read session over a fake Dataverse (helpers/app-sitemap-org.js) as its transport — through the whole read of
+// the app and the write of its spec. A refusal is checked by what was sent: the language read and nothing else, so the app was not read in a language that is a guess.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { main, makeDownloadSdk } = require('../download-model-app.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
-const { createSitemapOrg, sitemapXml, json, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
+const { main } = require('../download-model-app.js');
+const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
+const { createSitemapOrg, sitemapXml, json, ENV, APP_UNIQUE } = require('./helpers/app-sitemap-org.js');
 
 const tempDirs = [];
 test.after(() => { for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -37,7 +37,7 @@ const asksForLanguage = (org) => org.requests.filter((r) => /\/organizations\?/.
 
 /**
  * `main`, as the CLI runs it, over `org`. `disk` is what the output folder holds before the run: `{ spec, baseline }`, each written as given (an object as JSON). Returns what was printed,
- * how many times the download was asked to read the app (`runs`), and the folder's files.
+ * how many requests read the app (`runs`: any request to its `appmodules` row), and the folder's files.
  */
 async function runMain(org, { argv = [], disk = {} } = {}) {
   const outDir = tmp('download-language-');
@@ -49,33 +49,13 @@ async function runMain(org, { argv = [], disk = {} } = {}) {
   const results = [];
   const stderr = [];
   const exits = [];
-  let runs = 0;
   const deps = {
     argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir, ...argv],
     stderr: { write: (text) => { stderr.push(String(text)); } },
     exit: (code) => { exits.push(code); },
     emitResult: (ok, payload) => results.push({ ok, payload }),
     preflightAuth: async () => ({ ok: true }),
-    makeGenpageSdk: () => ({}),
-    httpClient: org.httpClient,
-    runDownload: async ({ sdk }) => {
-      runs += 1;
-      const app = await sdk.fetchArtifact('app', APP_ID);
-      const hydrated = await hydrateSpec({
-        app: async () => ({ ...app, uniquename: APP_UNIQUE }),
-        pages: async () => [],
-        entities: async () => [],
-        webResources: async () => [],
-        solution: async () => ({ uniqueName: 'ContosoCases', publisherPrefix: 'contoso' }),
-        dashboards: async () => [{ id: DASH, name: 'Case overview', tiles: [] }],
-      });
-      return {
-        ok: true,
-        spec: { schemaVersion: 2, solution: { uniqueName: 'ContosoCases', publisherPrefix: 'contoso' }, app: { name: 'Case Management', uniqueName: APP_UNIQUE }, entities: [], pages: [], appShell: hydrated.appShell },
-        pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [],
-      };
-    },
-    validateAppSpec: () => ({ ok: true, warnings: [] }),
+    transport: { request: org.request, getToken: () => 'token', sleep: async () => {} },
   };
   await main(deps);
   const files = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)).map((f) => `${e.name}/${f}`) : [e.name])).sort() : []);
@@ -83,8 +63,9 @@ async function runMain(org, { argv = [], disk = {} } = {}) {
     results,
     stderr: stderr.join(''),
     exits,
-    runs,
+    runs: org.requests.filter((r) => /\/appmodules\b/.test(r.path)).length,
     files: files(outDir),
+    sent: org.requests.map((r) => r.path),
     spec: () => JSON.parse(fs.readFileSync(path.join(outDir, 'app-spec.json'), 'utf8')),
     read: (name) => fs.readFileSync(path.join(outDir, name), 'utf8'),
   };
@@ -97,6 +78,7 @@ const SPANISH_BASE = () => createSitemapOrg({ xml: sitemapXml(BOTH), baseLanguag
 test('a bilingual environment whose base language is Spanish and whose base language is refused gets no spec: the English titles are not written as the labels', async () => {
   const run = await runMain(SPANISH_BASE());
   assert.strictEqual(run.runs, 0, 'nothing was read with a language that is a guess');
+  assert.deepStrictEqual(run.sent, ['/api/data/v9.2/organizations?$select=languagecode&$top=1'], 'the language read is the only request');
   assert.deepStrictEqual(run.files, [], 'and nothing was written');
   assert.strictEqual(run.results.length, 1);
   const [{ ok, payload }] = run.results;
@@ -132,6 +114,7 @@ test('every way the base language fails to be read is a refusal that says what h
   ]) {
     const run = await runMain(createSitemapOrg({ xml: sitemapXml(BOTH), baseLanguage: 3082, organizationAnswer: answer }));
     assert.strictEqual(run.runs, 0, what);
+    assert.ok(run.sent.every((p) => /\/organizations\?/.test(p)), `${what}: only the language was asked for`);
     assert.deepStrictEqual(run.files, [], what);
     assert.strictEqual(run.results[0].payload.code, 'navigation-language-unknown', what);
     assert.match(run.results[0].payload.error, why, `${what}: ${run.results[0].payload.error}`);
@@ -217,6 +200,7 @@ test('an environment whose base language is read downloads as it did: the labels
   const spanish = createSitemapOrg({ xml: sitemapXml(BOTH), baseLanguage: 3082 });
   const run = await runMain(spanish);
   assert.strictEqual(run.results[0].ok, true);
+  assert.ok(run.runs > 0, 'the app was read');
   assert.deepStrictEqual(labelsOf(run.spec()), { area: 'Trabajo', group: 'Casos' });
   assert.strictEqual('languageCode' in run.spec(), false);
   assert.strictEqual(asksForLanguage(spanish).length, 1);

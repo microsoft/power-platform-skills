@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,21 +15,21 @@ function workspace(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-const lib = () => require('../lib/page-ownership-records.js');
+const lib = () => require('../host/page-ownership-records.js');
 
 // The reset remedy must preserve every non-reconstructible store, not only SDK cache. Page receipts
 // retain pending creates and deletion progress; resource receipts retain the id needed to rewrite an
 // unconfirmed publication; dashboard creation records retain the id of a dashboard an interrupted build
 // created before it joined the solution. Its named globs must cover the actual files these modules write.
 test('the workspace-reset advice keeps the baseline, approval and every page, resource and dashboard recovery store', (t) => {
-  const { RESET_WORKSPACE } = require('../lib/entity-provision.js');
+  const { RESET_WORKSPACE } = require('../host/entity-provision.js');
   const dir = workspace(t);
   lib().recordPageCreation(dir, APP, 'overview', ID, 'Overview', ENV_A);
   lib().recordPagePending(dir, APP, 'detail', OTHER, 'Detail', ENV_A, 'a'.repeat(64));
   lib().recordPageTeardown(dir, APP, [{ id: ID, key: 'overview', name: 'Overview' }], ENV_A);
-  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../lib/web-resource-records.js');
+  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../host/web-resource-records.js');
   assert.equal(openUnconfirmedWebResources({ workspaceDir: dir, environment: ENV_A }).note('contoso_/reset.js', ID), true);
-  const { openDashboardCreations, dashboardCreationRecordPath } = require('../lib/dashboard-creation-records.js');
+  const { openDashboardCreations, dashboardCreationRecordPath } = require('../host/dashboard-creation-records.js');
   assert.equal(openDashboardCreations({ workspaceDir: dir, environment: ENV_A, appUniqueName: APP, solutionUniqueName: 'ContosoPages' }).note('Overview', OTHER), true);
   const written = fs.readdirSync(dir);
   assert.equal(written.length, 5);
@@ -263,7 +263,7 @@ test('a linked receipt cannot provide local ownership authority', (t) => {
 // A "pending" record is written BEFORE a create is sent. It is the only local pointer to a page whose create was cut short, and it must never be taken for what
 // a creation receipt is: a receipt authorizes an update and a delete, a pending record authorizes neither. It carries the name and the source hash of the create it stands for.
 const pendingFiles = (dir) => fs.readdirSync(dir).filter((f) => f.startsWith('page-ownership.pending.'));
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const SRC = sha256('page source one');
 const SRC2 = sha256('page source two');
 
@@ -403,10 +403,28 @@ test('a pending record cannot be relabelled into a receipt, and a damaged one fa
   assert.ok(fs.existsSync(file), 'a record that cannot be read is never consumed');
 });
 
+// A create the SDK answered final (`resend: 'never'` in its push facts) is kept in its own pending record, so a later build reads that verdict and never sends it
+// again; any other failure leaves the record as it was. The verdict is a field of the same record (one file), and a value other than `true` is not a record.
+test('a final create outcome is kept in its pending record, which a later build reads as final; any other failure leaves the record as it was', (t) => {
+  const dir = workspace(t);
+  const sent = { name: 'Overview', sourceSha256: SRC };
+  lib().recordPagePending(dir, APP, 'overview', ID, sent.name, ENV_A, sent.sourceSha256);
+  const plain = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+  assert.equal(lib().recordPageVerdict(dir, APP, 'overview', ID, sent, ENV_A, plain), false);
+  assert.deepEqual(lib().readPendingCreations(dir, APP, ENV_A).get('overview'), [{ pageId: ID, sent: [sent] }]);
+  const final = new Error('whether creating it was applied is not known', { cause: Object.defineProperty(new Error('lost'), 'pushFacts', { value: { outcome: 'unknown', resend: 'never' } }) });
+  assert.equal(lib().recordPageVerdict(dir, APP, 'overview', ID, sent, ENV_A, final), true);
+  assert.deepEqual(lib().readPendingCreations(dir, APP, ENV_A).get('overview'), [{ pageId: ID, sent: [{ ...sent, final: true }] }]);
+  assert.equal(pendingFiles(dir).length, 1, 'the same record, not a second one');
+  const file = path.join(dir, pendingFiles(dir)[0]);
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), final: 'yes' }) + '\n');
+  assert.throws(() => lib().readPendingCreations(dir, APP, ENV_A), (e) => e.message.includes(file));
+});
+
 test('an unsupported receipt version cannot be treated as an empty ownership set', (t) => {
   const dir = workspace(t);
   const record = { schemaVersion: 1, kind: 'created', appUniqueName: APP, key: 'overview', pageId: ID, name: 'Overview' };
-  const hash = require('../lib/hash.js').sha256(JSON.stringify([APP, 'overview', ID]));
+  const hash = require('../../engine/support/hash.js').sha256(JSON.stringify([APP, 'overview', ID]));
   const file = path.join(dir, `page-ownership.created.${hash}.json`);
   const text = JSON.stringify(record) + '\n';
   fs.writeFileSync(file, text);

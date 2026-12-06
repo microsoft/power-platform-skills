@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL-BUNDLE contract tests for sitemap chrome removal (AB#6688906).
 //
 // The report was "sitemap reconciliation retains obsolete Icon when switching to VectorIcon". The SDK
@@ -24,9 +24,9 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { adoptLiveSitemap } = require('../lib/sitemap-merge.js');
+const { adoptLiveSitemap } = require('../../engine/features/app/sitemap-merge.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_probeapp';

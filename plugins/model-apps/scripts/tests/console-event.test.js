@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // helpers/console-event.js sends a REAL Ctrl+C or Ctrl+Break to a child process on Windows, and such an event reaches every process attached to the console it is sent on — a shell, the test runner and other jobs
 // included, if they shared it. What keeps it from reaching anyone else is that it is never sent until the console it would go to has been listed and holds the child and the sender alone. That is tested here with a
 // child whose console is SHARED with a second process: nothing may be sent, the sender must say why, and the child must hear nothing.

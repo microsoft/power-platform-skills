@@ -11,7 +11,8 @@
 //   3082 user, saved      <labels><label description="Gold Customers" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels>
 // and on both layers, whoever read them, `@odata.etag` was the same token: the published row's and the saved layer's.
 //
-// A write to the saved layer moves its token and not the published row's; a publish moves both to the same new one. The tests
+// A write to the saved layer moves its token and not the published row's; a publish moves both to the same new one — and so does an
+// app's publish, which does NOT copy the saved layer (live-verified), so the same token is not the same content. The tests
 // that need "the dashboard as the platform's own token says it was published" give both reads `ROW_VERSION`, and "a draft saved
 // after the publish" `MOVED_VERSION` for the saved read.
 const ROW_VERSION = 'W/"1001"';

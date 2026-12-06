@@ -1,12 +1,12 @@
-'use strict';
-// Tests of the strict XML reader (lib/strict-xml.js): what it accepts and what it refuses, what it answers, and what it costs. The generated corpus that holds it to the SDK's own parser is in
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
+// Tests of the strict XML reader (engine/codec/strict-xml.js): what it accepts and what it refuses, what it answers, and what it costs. The generated corpus that holds it to the SDK's own parser is in
 // strict-xml-oracle.test.js; what a page is deleted by is in sitemap-pages.test.js and teardown-navigation-proof-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { readXmlElements, XML_PREDEFINED, work } = require('../lib/strict-xml.js');
+const { readXmlElements, XML_PREDEFINED, work } = require('../../engine/codec/strict-xml.js');
 
 const all = () => true;
-// What reading a document costs, without a clock that a loaded machine can stretch: the characters of paths built (see `work` in lib/strict-xml.js) by one read.
+// What reading a document costs, without a clock that a loaded machine can stretch: the characters of paths built (see `work` in engine/codec/strict-xml.js) by one read.
 const pathCharactersOf = (xml, wanted = all, options) => {
   const before = work.pathCharacters;
   const r = readXmlElements(xml, wanted, options);

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // build-model-app.js `persistAppliedBaseline`: when a build records its spec as the environment's
 // deployed baseline (`.maker-workspace/last-applied.json`).
 //
@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { persistAppliedBaseline } = require('../build-model-app.js');
-const { PHASES } = require('../lib/stages.js');
+const { PHASES } = require('../../engine/support/stages.js');
 
 const spec = { app: { name: 'A', uniqueName: 'new_a' } };
 const ctx = (opts) => ({ spec, opts, workspaceDir: '/ws', appDirAbs: '/app', baselineIdentity: { environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'new_a' } });
@@ -76,8 +76,8 @@ test('a changed-only run that applied nothing keeps the page records it had, and
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
-  const { sha256 } = require('../lib/hash.js');
+  const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'noop-baseline-'));
   try {
     const identity = { environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'new_a' };

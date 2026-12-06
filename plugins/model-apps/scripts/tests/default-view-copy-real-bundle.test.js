@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The default views of a table read while the table is not yet in the server's metadata cache.
 //
 // Measured live, on the first build of a fresh table: the build's read of a default view
@@ -15,11 +15,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
-const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
@@ -265,20 +265,19 @@ test('default view copy: a copy naming no table that holds any other unsent chan
 });
 // Every request of the views step of a build whose views are healthy, the first build of the table and an unchanged rebuild alike: the
 // lookup of the table's default views, then per view the SDK's fetch (its etag, then the saved layer) and the save; the publish the SDK
-// makes of the saved views, with the reads around it by which it checks what it publishes. The guard reads only the workspace, so this
-// is the trail of the build before it, request for request.
+// makes of the saved views, with the reads before it by which it checks what it publishes. The guard reads only the workspace, so this
+// is the trail of the build before it, request for request. (On the present SDK the table's publish goes through the first saved view, whose
+// token and saved layer it reads once before the publish; the retired SDK read both views' saved layers before it and fetched both again after.)
 test('default view copy: a healthy build sends exactly what it did before the guard', async () => {
   const env = environment();
   const dir = makeTempDir('view-copy-');
   const fetchOf = (v) => [`GET /savedqueries(${v})`, `GET /savedqueries(${v})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`];
-  const savedLayerOf = (v) => [`GET /savedqueries(${v})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`, `GET /savedqueries(${v})`];
   const expected = [
     'GET /savedqueries',
     ...fetchOf('<active>'), 'PATCH /savedqueries(<active>)',
     ...fetchOf('<inactive>'), 'PATCH /savedqueries(<inactive>)',
-    ...savedLayerOf('<active>'), ...savedLayerOf('<inactive>'),
+    ...fetchOf('<active>'),
     'POST /PublishXml',
-    ...fetchOf('<active>'), ...fetchOf('<inactive>'),
   ];
   for (const pass of ['first build', 'unchanged rebuild']) {
     const mark = env.fake.mark();

@@ -1,17 +1,21 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // REAL BUNDLE: scripts/list-tables.js through the plugin's real az-token HttpClient and the real vendored SDK, over a fake Dataverse that answers
 // the one read the SDK's `findTables()` makes, in the shape the platform answers it:
 //   GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity
 //     -> { value: [ { LogicalName, SchemaName, EntitySetName, IsCustomEntity, DisplayName: { UserLocalizedLabel: { Label } | null } } ] }
 // A stub of findTables can only agree with the script about findTables; this is what tells the plugin that a re-vendored bundle matches another
 // field, reads another endpoint, or caches the list (so that a second term would silently read nothing).
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first throwaway workspace sweeps the temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { readTables, searchTerms } = require('../list-tables.js');
 
@@ -157,7 +161,7 @@ test('REAL BUNDLE: --type custom lists the tables the platform flags IsCustomEnt
 
 // If a re-vendored SDK changed what customOnly keeps — or dropped the option — the script would print another list than the SDK's own. This pins them equal.
 test('REAL BUNDLE: --type custom is exactly what sdk.findTables(term, { customOnly: true }) answers, for the whole list and for each term', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const org = createFakeAppsOrg({ tables: FIXTURE });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tables-type-'));
   try {
@@ -286,7 +290,7 @@ test('END TO END, a platform that refuses the read: one { ok: false } line with 
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an { ok: false } line — no table list, and no empty one in its place', () => {
-  const { resolveExecutable } = require('../lib/process-runner.js');
+  const { resolveExecutable } = require('../host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

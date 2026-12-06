@@ -1,7 +1,8 @@
+// @test area=engine-core layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { migrateAppSpec, validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { migrateAppSpec, validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 test('migrates a legacy (name-referenced, top-level codeFile) spec to schemaVersion 2', () => {
   const legacy = {

@@ -1,38 +1,40 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared business rules (businessRules[].reconcile: "declared") wired into the build: the spec gate, the business-rules phase's
-// dispatch to the managed rule helper (lib/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
-// build binds to its store (lib/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
-// left the spec. Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real
+// dispatch to the managed rule helper (host/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
+// build binds to its store (host/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
+// left the spec. Everything runs through the real engine (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real
 // client over an in-memory workflow table (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the
 // publication barrier with the send observer inside it, and the gate on the client.
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound rule
-// (lib/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
+// (host/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
 // over the same wire, and the whole CLI assembly (build-model-app.js buildModelApp) from the printed approval to the download.
-// The build path is behind lib/declared-features.js; each test sets it explicitly and restores it.
+// The build path is behind engine/contract/declared-features.js; each test sets it explicitly and restores it.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const SOLUTION = 'BR';
 const APP = 'new_brapp';
@@ -95,7 +97,7 @@ async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...op
     workflowEffectGate.bind = (store) => { binds.push(store); return bind(store); };
   }
   const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
-  if (configureSdk) await configureSdk(sdk, workflowEffectGate);
+  if (configureSdk) await configureWithViews(sdk, (s) => configureSdk(s, workflowEffectGate));
   const mark = wire.log.length;
   const warnings = [];
   let out;
@@ -211,11 +213,35 @@ test('a declared rule is created Draft under its catalog id, proved, then activa
   });
 });
 
+// The way out a lost activation's stop names, through the build: the maker activates the exact row by hand and reruns. The
+// rerun proves it by reading and sends no state change; the one write it may still make is the rule's solution membership,
+// which this wire never reports held (its solution read answers no rows), so it is exactly that add.
+test('a declared rule whose activation answer was lost: once the maker activates it by hand, the rebuild binds it, its one write the membership add', async () => {
+  await withRules(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-rule-');
+    wire.script((e) => e.method === 'PATCH' && /^workflows\(/i.test(e.path), { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+    assert.ok((await build(wire, dir, specWith([RULE]))).err);
+    const stuck = await build(wire, dir, specWith([RULE]));
+    assert.match(chainText(stuck.err), /Activate the rule yourself if it is as declared, then rerun: the run proves it by reading, and the state change is not sent again/);
+    assert.deepEqual(stuck.writes.filter((c) => /^workflows/i.test(c.path)), [], 'the activation is not sent again');
+    const id = storeOf(dir).readGroup('rule', `new_ticket/${RULE.name}`).pending.root.id;
+    Object.assign(wire.row(id), { statecode: 1, statuscode: 2, version: wire.row(id).version + 1 });
+    const out = await build(wire, dir, specWith([RULE]));
+    assert.equal(out.err, undefined, chainText(out.err));
+    assert.deepEqual(out.writes.map((c) => `${c.method} ${c.path}`), ['POST AddSolutionComponent']);
+    assert.ok(JSON.stringify(out.writes[0].body).includes(id), 'the add names the rule');
+    const { committed, pending } = storeOf(dir).readGroup('rule', `new_ticket/${RULE.name}`);
+    assert.equal(pending, null);
+    assert.equal(committed.root.id, id);
+  });
+});
+
 // #796, as for a declared process flow (sdk-build-declared-bpf.test.js): through the whole CLI assembly, its attempt told the table was created by
 // this invocation, a lag on the rule's identity read is read again in place within the build's one retry allowance, and once that is spent the
 // build stops with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)).
 test('a declared rule\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../lib/output-redaction.js');
+  const { redactOutput } = require('../host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withRules(true, async () => {
@@ -375,7 +401,7 @@ test('a removed declared rule whose create answer was lost fences its table and 
 
 // The SDK of an environment that cannot host business rules, refused before any request is sent.
 const capabilityMissing = (sdk) => {
-  sdk.executePrepared = async () => { throw Object.assign(new Error('business rule capability is unavailable before transport'), { code: 'BUSINESS_RULE_API_UNAVAILABLE' }); };
+  sdk.pushPrepared = async () => { throw Object.assign(new Error('business rule capability is unavailable before transport'), { code: 'BUSINESS_RULE_API_UNAVAILABLE' }); };
 };
 
 test('the capability-unavailable skip writes nothing, an adopted rule does not count as created, and the skip never hides a declared rule\'s outstanding write', async () => {
@@ -449,13 +475,15 @@ test('a declared rule an earlier run sent is not counted as created by the run t
 // --- the deferred gate -------------------------------------------------------------------------------------------------------
 
 test('the deferred gate passes everything until bound, refuses a write inside an effect while unbound, and binds to one store only', async () => {
-  const { runWithWorkflowEffect, MISMATCH } = require('../lib/workflow-effect-context.js');
+  const { MISMATCH } = require('../host/workflow-effect-context.js');
+  const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
   const gate = createDeferredWorkflowGate();
   const patch = { method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/workflows(11111111-1111-4111-8111-111111111111)`, body: '{}' };
   assert.equal(gate.screen(patch), null, 'unbound and outside an effect: untouched');
   const effect = { token: 't', family: 'rule', key: 'new_ticket/x', effect: 'state', request: { shape: 'state' } };
-  assert.throws(() => runWithWorkflowEffect(effect, () => gate.screen(patch)), (e) => e.code === MISMATCH && /not bound to its managed binding store/.test(e.message));
-  assert.equal(runWithWorkflowEffect(effect, () => gate.screen({ method: 'GET', url: patch.url })), null, 'a read inside an effect passes');
+  const scope = { workflowEffect: openWorkflowEffect(effect) };
+  assert.throws(() => gate.screen({ ...patch, scope }), (e) => e.code === MISMATCH && /not bound to its managed binding store/.test(e.message));
+  assert.equal(gate.screen({ method: 'GET', url: patch.url, scope }), null, 'a read inside an effect passes');
   const store = storeOf(makeTempDir('declared-rule-'));
   assert.equal(gate.boundTo(store), false);
   gate.bind(store);
@@ -635,31 +663,16 @@ test('verify reads a pending declared rule by its own id before any name lookup,
 
 // --- the explicit managed download -------------------------------------------------------------------------------------------
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the wire, and runDownload answers
-// the spec a download of this app hydrates, which holds no business rule (a plain download reconstructs none), or `plain` if given.
-async function download(wire, out, argv, { plain, ...extra } = {}) {
-  const { sdk } = await sdkOver(wire);
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
+// The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
+// a download of this app hydrates, which holds no business rule (a plain download reconstructs none), or `plain` if given.
+async function download(wire, out, argv, { plain } = {}) {
   const downloaded = specWith([]);
   delete downloaded.businessRules;
   if (plain) downloaded.businessRules = plain;
-  const emitted = [];
-  const said = [];
   const mark = wire.log.length;
-  await downloadMain({
-    argv: ['--env', ORIGIN, '--app', '00000000-0000-0000-0000-00000000a222', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: () => {},
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [] }),
-    ...extra,
-  });
+  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, out, argv, read: () => ({ spec: downloaded }) });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (dir) => path.join(dir, storeFileName(environmentFingerprint(ORIGIN), APP, SOLUTION));
 
@@ -899,7 +912,7 @@ test('a removed rule whose create never reached the transport is only noted: no 
     const wire = createWorkflowWire();
     const dir = makeTempDir('declared-rule-');
     const denied = await build(wire, dir, specWith([RULE]), {
-      configureSdk: (sdk) => { sdk.executePrepared = async () => { throw Object.assign(new Error('rule operation failed before transport'), { code: 'ECONNREFUSED' }); }; },
+      configureSdk: (sdk) => { sdk.pushPrepared = async () => { throw Object.assign(new Error('rule operation failed before transport'), { code: 'ECONNREFUSED' }); }; },
     });
     assert.ok(denied.err);
     assert.deepEqual(denied.writes, []);

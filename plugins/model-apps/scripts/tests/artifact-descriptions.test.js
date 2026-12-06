@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Descriptions on every artifact that accepts one.
 //
 // A description is the maker-facing "what is this for", and it is also the only grounding an agent
@@ -23,11 +23,11 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('../lib/sdk-build.js');
-const { provisionDataModel, provisionSolution } = require('../lib/entity-provision.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('../host/sdk-build.js');
+const { provisionDataModel, provisionSolution } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const DESC = 'Tracks a customer support ticket from intake to resolution.';
 
 // ------------------------------------------------------------------ spec fixtures
@@ -379,6 +379,8 @@ async function roleSdk() {
       get: async (url) => {
         calls.push({ verb: 'GET', url: String(url) });
         if (/businessunits/i.test(url)) return { status: 200, headers: {}, body: { value: [{ businessunitid: '00000000-0000-0000-0000-0000000000b1' }] } };
+        // The SDK reads who is calling, to tell a same-name role this caller created from somebody else's.
+        if (/\/WhoAmI\(\)/.test(url)) return { status: 200, headers: {}, body: { UserId: '00000000-0000-0000-0000-0000000000c1', BusinessUnitId: '00000000-0000-0000-0000-0000000000b1' } };
         // e.g. EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,Privileges
         const ed = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(String(url));
         if (ed) {

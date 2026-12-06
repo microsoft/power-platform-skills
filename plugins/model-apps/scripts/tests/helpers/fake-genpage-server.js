@@ -7,6 +7,7 @@
 //   - a page is a DRAFT until published, and a draft is invisible (404) without `MSCRM.IncludeUnpublished`; a PUBLISHED page
 //     is served without the header as `PublishXml` last snapshotted it;
 //   - an update needs `If-Match: *`: none answers 412 (duplicate detection), a real etag 400 — fresh or stale;
+//   - a page's DELETE with `If-Match` takes its current token (draft or published copy); a stale one answers 412 (modelled, see there);
 //   - every successful write ROTATES the row's etag, and a content upload rotates its file row's; so does a publish, for the
 //     project and every row, synchronously and with no byte changed;
 //   - deleting a project cascades to its files but NOT to its conversation messages;
@@ -43,6 +44,16 @@ const API = `${INSTANCE}/api/data/v9.0`;
 const GUID = '([0-9a-fA-F-]{36})';
 
 const json = (status, body, headers = {}) => ({ status, headers, body });
+// What a refusal the fault hooks inject says. Dataverse's 429 is its service protection limit, whose error code is what the newer SDK reads to
+// know the write was refused before it STARTED (and so may be sent again after its Retry-After); any other refused write it sends once and
+// reports unknown. A test that wants another 429 passes its own body.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/api-limits#how-service-protection-api-limits-are-enforced
+const SERVICE_PROTECTION = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
+const injectedBody = (status) => (status === 429 ? SERVICE_PROTECTION : { error: { message: 'injected' } });
+// A request header by name, whatever its case: HTTP header names are case-insensitive (RFC 9110 §5.1), and Node hands a server every
+// name lower-cased, while the SDK writes `If-Match` and a change-set part carries whatever its writer typed.
+// See: https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+const headerOf = (headers, name) => (Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name.toLowerCase()) || [])[1];
 
 // Two contents are the same when both are absent or hold the same bytes.
 const sameBytes = (a, b) => (a === undefined || b === undefined ? a === b : Buffer.from(a).equals(Buffer.from(b)));
@@ -74,8 +85,8 @@ function batchEnvelope(parts) {
     // The headers a part carries of its own — a refused part's `Retry-After` — come before the OData version, as a service writes them.
     ...Object.entries(part.headers || {}).map(([name, value]) => `${name}: ${value}`),
     'OData-Version: 4.0',
-    '',
-    '',
+    // A failed part carries the service's error body, `{ "error": { "code": "0x…", "message": "…" } }`; a success carries none.
+    ...(part.body === undefined ? ['', ''] : ['Content-Type: application/json; odata.metadata=minimal', '', JSON.stringify(part.body), '']),
   ].join('\r\n'));
   return `--${outer}\r\nContent-Type: multipart/mixed; boundary=${inner}\r\n\r\n${rendered.join('')}--${inner}--\r\n--${outer}--\r\n`;
 }
@@ -207,7 +218,7 @@ class FakeGenPageServer {
   }
 
   // The raw transport — what `createMakerSdk({ httpClient })` takes. Reads return file content as bytes, as the plugin's own
-  // client does (lib/sdk-http-client.js `get` for a `$value` URL).
+  // client does (host/sdk-http-client.js `get` for a `$value` URL).
   http(transport = {}) {
     return {
       get: (url, o) => this.receive('GET', url, undefined, o, false, transport),
@@ -281,13 +292,13 @@ class FakeGenPageServer {
     const request = { method, path, headers: { ...((options && options.headers) || {}) }, body, batched };
     this.requests.push(request);
     const injected = this.failOn ? this.failOn(method, path, batched, request.headers) : undefined;
-    const response = injected !== undefined ? json(injected, { error: { message: 'injected' } }) : this.execute(this.state, request, transport);
+    const response = injected !== undefined ? json(injected, injectedBody(injected)) : this.execute(this.state, request, transport);
     if (this.afterRequest) this.afterRequest(request);
     return Promise.resolve(response);
   }
 
   receiveBatch(url, body) {
-    // A fault hook that throws models a transport that failed: the plugin's client rejects (lib/sdk-http-client.js, `Request
+    // A fault hook that throws models a transport that failed: the plugin's client rejects (host/sdk-http-client.js, `Request
     // failed: …`), it never throws synchronously.
     try {
       return this.receiveBatchNow(url, body);
@@ -301,7 +312,7 @@ class FakeGenPageServer {
     this.requests.push({ method: 'POST', path: '/$batch', headers: {}, body, batched: false });
     if (this.beforeBatch) this.beforeBatch(body);
     const refused = this.failBatch ? this.failBatch(this.batches.length) : undefined;
-    if (refused !== undefined) return Promise.resolve(typeof refused === 'object' ? json(refused.status, { error: { message: 'injected' } }, refused.headers || {}) : json(refused, { error: { message: 'injected' } }));
+    if (refused !== undefined) return Promise.resolve(typeof refused === 'object' ? json(refused.status, refused.body || injectedBody(refused.status), refused.headers || {}) : json(refused, injectedBody(refused)));
     if (this.strandBatch && this.strandBatch(this.batches.length)) {
       this.stranded.push(body);
       return Promise.reject(new Error('Request failed: connect ETIMEDOUT'));
@@ -320,6 +331,10 @@ class FakeGenPageServer {
     if (!boundary) return Promise.resolve(json(400, { error: { message: 'no change set' } }));
     const parts = body.split(`--${boundary}`).slice(1);
     const staged = cloneState(this.state);
+    // The published copies are kept beside the state, not in it. A part's DELETE or publish replaces an entry, never changes one in
+    // place, so what a rollback restores is the entry each part replaced — not a copy of the whole map, which would also undo what a
+    // concurrent writer (`afterRequest`) published meanwhile.
+    const undo = new Map();
     const statuses = [];
     this.batchStamp = this.now();
     try {
@@ -339,18 +354,24 @@ class FakeGenPageServer {
           headers[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
         }
         const path = target.startsWith(API) ? decodeURI(target.slice(API.length)) : target;
-        const contentType = headers['Content-Type'] || '';
+        const contentType = headerOf(headers, 'Content-Type') || '';
         const opBody = rawBody === '' ? undefined : contentType.startsWith('application/json') ? JSON.parse(rawBody) : Buffer.from(rawBody, 'utf8');
         const request = { method, path, headers, body: opBody, batched: true };
         this.requests.push(request);
         const injected = this.failOn ? this.failOn(method, path, true, headers) : undefined;
         // A status, or `{ status, headers }` for a refused part that carries headers of its own (a throttle's `Retry-After`).
         const failed = injected === undefined ? undefined : typeof injected === 'object' ? injected : { status: injected };
-        const response = failed ? json(failed.status) : this.execute(staged, request, {});
+        const before = new Map(this.publishedPages);
+        const response = failed ? json(failed.status, failed.body || (failed.status === 429 ? SERVICE_PROTECTION : undefined)) : this.execute(staged, request, {});
+        for (const id of new Set([...before.keys(), ...this.publishedPages.keys()])) {
+          if (before.get(id) !== this.publishedPages.get(id) && !undo.has(id)) undo.set(id, before.get(id));
+        }
         if (this.afterRequest) this.afterRequest(request);
         if (response.status < 200 || response.status >= 300) {
-          // Rolled back: nothing is committed, and only the failing part is reported.
-          return Promise.resolve(json(200, batchEnvelope([{ contentId, status: response.status, headers: failed && failed.headers }])));
+          // Rolled back: nothing is committed — the published copies a part touched included — and only the failing part is
+          // reported, with the error it answered.
+          for (const [id, entry] of undo) if (entry === undefined) this.publishedPages.delete(id); else this.publishedPages.set(id, entry);
+          return Promise.resolve(json(200, batchEnvelope([{ contentId, status: response.status, headers: failed && failed.headers, body: response.body }])));
         }
         statuses.push({ contentId, status: response.status });
       }
@@ -365,8 +386,8 @@ class FakeGenPageServer {
 
   execute(state, request, transport) {
     const { method, path, headers, body } = request;
-    const unpublishedVisible = headers['MSCRM.IncludeUnpublished'] === 'true';
-    const ifMatch = headers['If-Match'];
+    const unpublishedVisible = headerOf(headers, 'MSCRM.IncludeUnpublished') === 'true';
+    const ifMatch = headerOf(headers, 'If-Match');
     const updateGate = () => (ifMatch === undefined
       ? json(412, { error: { code: '0x80040333', message: 'A record with matching key values already exists.' } })
       : ifMatch !== '*' ? json(400, { error: { code: '0x80040216', message: 'The retrieval of version numbers failed.' } }) : undefined);
@@ -374,8 +395,8 @@ class FakeGenPageServer {
       const entityDefinition = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(path);
       if (entityDefinition) return this.entityDefinitions(entityDefinition[1], path.slice(entityDefinition[0].length).split('?')[0]);
       if (path === '/organizations?$select=languagecode') return json(200, { value: [{ languagecode: this.languages.base }] });
-      if (path === '/RetrieveProvisionedLanguages()') return json(200, { RetrieveProvisionedLanguages: this.languages.provisioned });
-      if (path === '/RetrieveAvailableLanguages()') return json(200, { LocaleIds: this.languages.available });
+      if (/^\/RetrieveProvisionedLanguages(\(\))?$/.test(path)) return json(200, { RetrieveProvisionedLanguages: this.languages.provisioned });
+      if (/^\/RetrieveAvailableLanguages(\(\))?$/.test(path)) return json(200, { LocaleIds: this.languages.available });
       // A draft is invisible without the header; a PUBLISHED page is served as it was last published.
       const projectRead = new RegExp(`^/uxagentprojects\\(${GUID}\\)`).exec(path);
       if (projectRead) {
@@ -430,7 +451,7 @@ class FakeGenPageServer {
         return json(200, { value: [...state.messages.values()].filter((x) => wanted.has(x.id)).map((x) => ({ agentconversationmessageid: x.id, message: x.message, messagesender: x.sender, _regardingobjectid_value: x.regarding })) });
       }
       // Every form of every table, in the published layer (a plain read) or the saved one (RetrieveUnpublishedMultiple) — what a page delete reads first, to find a form that
-      // embeds the page (lib/page-reference-guard.js). `this.forms` is [{ formid, objecttypecode, name, type, formxml, layer?: 'published' | 'saved' }]; a form with no layer is in both.
+      // embeds the page (engine/features/forms/page-reference-guard.js). `this.forms` is [{ formid, objecttypecode, name, type, formxml, layer?: 'published' | 'saved' }]; a form with no layer is in both.
       if (/^\/systemforms(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?/.test(path)) {
         const layer = path.startsWith('/systemforms/') ? 'saved' : 'published';
         return json(200, { value: (this.forms || []).filter((f) => !f.layer || f.layer === layer).map(({ layer: _, ...row }) => row) });
@@ -476,7 +497,7 @@ class FakeGenPageServer {
       // The content endpoint ignores If-Match (measured: a stale token was accepted). A BRAND check, not `instanceof`.
       const bytes = ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength).slice() : Buffer.from(String(body === undefined ? '' : body), 'utf8');
       file.content = this.mangleContent ? this.mangleContent(bytes) : bytes;
-      file.contentName = headers['x-ms-file-name'];
+      file.contentName = headerOf(headers, 'x-ms-file-name');
       file.etag = this.nextEtag();
       // MEASURED: a draft-only write of a file's content moves its versionnumber — in the plain (published-layer) read as well as in the unpublished one.
       file.version = this.nextVersion();
@@ -504,6 +525,14 @@ class FakeGenPageServer {
       const project = state.projects.get(projectRow[1].toLowerCase());
       if (!project) return json(404, { error: { message: 'Does Not Exist' } });
       if (method === 'DELETE') {
+        // A guarded delete sends the token it fetched: the draft's, or the published copy's once a draft edit has split them (a fresh
+        // one answered 204 live). A token the page no longer holds is refused 412 and nothing is deleted — the platform's documented
+        // rule for a conditional DELETE, not measured on this table. No header, or `*`, deletes as before.
+        // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+        const published = (this.publishedPages.get(project.id) || {}).project;
+        if (ifMatch !== undefined && ifMatch !== '*' && ![project.etag, published && published.etag].some((etag) => etag !== undefined && ifMatch === `W/"${etag}"`)) {
+          return json(412, { error: { code: '0x80060882', message: "The version of the existing record doesn't match the RowVersion property provided." } });
+        }
         state.projects.delete(project.id);
         this.publishedPages.delete(project.id);
         for (const file of [...state.files.values()]) if (file.projectId === project.id) state.files.delete(file.id);
@@ -672,4 +701,22 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
   return { http, state };
 }
 
-module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder };
+// The page tables with `account` served, the seeded pages and, when asked, one app's navigation laid over them — the world an in-process run
+// is given (helpers/page-fault-driver.js, helpers/page-upload-pin-child.js). `world`: { pages: [{ id, ...page }], app: true | { publishFailures,
+// published: [id], savedOnly: [id], views: [id] } }; `published` pages are in both navigation layers, `savedOnly` in the saved one alone.
+function fakeWorld(world = {}) {
+  const server = new FakeGenPageServer();
+  server.serveTable(ACCOUNT_TABLE);
+  for (const { id, ...page } of world.pages || []) server.seedPage(id, page);
+  const app = world.app ? appTransport(server, world.app === true ? {} : { publishFailures: world.app.publishFailures || 0 }) : null;
+  if (app && world.app !== true) {
+    const entry = (id) => `<SubArea Id="s_${id}" GenPageId="${id}"><Titles><Title LCID="1033" Title="Page ${id.slice(0, 4)}"/></Titles></SubArea>`;
+    const into = (xml, ids) => xml.replace('</Group>', `${ids.map(entry).join('')}</Group>`);
+    app.state.publishedXml = into(app.state.publishedXml, world.app.published || []);
+    app.state.xml = into(into(app.state.xml, world.app.published || []), world.app.savedOnly || []);
+    for (const view of world.app.views || []) app.state.views.add(view);
+  }
+  return { server, app, http: app ? app.http : server.http() };
+}
+
+module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, fakeWorld, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder };

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: a field the spec makes read-only or hidden is flagged on EVERY cell the form holds of it, and `--verify` holds every
 // one of them to it — the cells in the body's sections (a maker's own section or tab included) AND the cells in the form's header and
 // footer and in a tab's own header and footer.
@@ -12,12 +12,12 @@
 // for a Main form with an explicit and with an auto layout; the QuickCreate form (which has no header or footer) is the control.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { guid, createHarness, seedForm, verifyForms } = require('./helpers/form-store-harness.js');
 
 const TEXT_CLASS = '{4273EDBD-AC1D-40D3-9FB2-095C621B552D}';

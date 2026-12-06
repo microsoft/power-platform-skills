@@ -7,16 +7,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { ORIGIN, createManagedWire } = require('./managed-wire.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { withDashboardWorkspaceScope } = require('../../lib/dashboard-recovery-workspace.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../vendor/cds-maker-sdk.cjs');
-const { openManagedContext } = require('../../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
-const { createIntentCatalog } = require('../../lib/creates-catalog.js');
-const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
-const { dashboardTileOpts, dashboardComponent } = require('../../lib/sdk-build.js');
-const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey } = require('../../lib/dashboard-reconcile.js');
-const { createAttemptSendObserver } = require('../../lib/managed-feature-contract.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { withDashboardWorkspaceScope } = require('../../host/dashboard-recovery-workspace.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/sdk-bundle.js');
+const { openManagedContext } = require('../../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
+const { environmentFingerprint } = require('../../host/page-ownership-records.js');
+const { dashboardTileOpts, dashboardComponent } = require('../../host/sdk-build.js');
+const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey } = require('../../host/dashboard-reconcile.js');
+const { createAttemptSendObserver } = require('../../host/managed-feature-contract.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -57,7 +57,7 @@ async function makerRun({ wire = createManagedWire(), dir = makeTempDir('dash-se
     }
     : observed;
   const httpClient = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(40), request: barrier.gateRequest(transport), sleep: async () => {} });
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: ORIGIN, httpClient });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: ORIGIN, httpClient, languageCode: 1033 });
   await sdk.initWorkspace();
   const { store } = openManagedContext({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL, barrier, ...(deps ? { deps } : {}) });
   return { wire, barrier, sdk, dir, store, observer, workspaceDir };

@@ -2,7 +2,7 @@
 
 // A test-local double of a stable create port (mode 'stable'): the call shape the configuration helper consumes from
 // any port that plans each create's id. The plugin ships no such port in this release (its default is the plain
-// pass-through, lib/creates-passthrough.js); this double proves the helper's consuming side on its own:
+// pass-through, host/creates-passthrough.js); this double proves the helper's consuming side on its own:
 //
 //   run({kind, key, identity, childKeys}, execute)
 //     -> {outcome: 'created', id, childIds, ids, result, evidence}
@@ -149,7 +149,7 @@ function createFakeFence({ read = null } = {}) {
       fence.calls.push({ intents, shippedKinds, featureKinds });
       const kinds = featureKinds.filter((k) => intents.some((i) => i.kind === k));
       if (!kinds.length) {
-        const { createPassthroughCreates } = require('../../lib/creates-passthrough.js');
+        const { createPassthroughCreates } = require('../../host/creates-passthrough.js');
         return { ...createPassthroughCreates(), mode: 'passthrough', protects: () => false, identityFor: () => null };
       }
       const scopes = [...new Set(intents.map((i) => String(i.scope && i.scope.solution).toLowerCase()))].sort();

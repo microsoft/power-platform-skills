@@ -1,5 +1,5 @@
 'use strict';
-// The form scan teardown runs before it deletes a page (lib/page-reference-guard.js): every form, in both layers, read to find a cell that embeds the page.
+// The form scan teardown runs before it deletes a page (engine/features/forms/page-reference-guard.js): every form, in both layers, read to find a cell that embeds the page.
 //   GET /systemforms?$select=formid,objecttypecode,name,type,formxml                                                     the PUBLISHED layer
 //   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml  the SAVED layer
 // A stand-in that does not model forms answers both with no rows: no form embeds the page, so the delete goes ahead as it did before the scan.

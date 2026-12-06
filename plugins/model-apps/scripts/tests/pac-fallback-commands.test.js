@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // Where the plugin runs the `pac` commands its bundled SDK now answers — a source scan of the scripts' CODE (comments taken out, so a sentence
 // that names a command is not a call), the way sdk-opt-ins.test.js and sdk-async-surface.test.js look for SDK calls:
 //
@@ -9,7 +9,7 @@
 //     from the one function that is its pac code — which is reached from the script's `fromPac` hook (the SDK refused) or, for the one form the
 //     SDK has no read of, from its pac-only path. THAT the hook is reached only when the SDK refuses is what each script's own tests run
 //     (list-connections-sdk, connector, solution-settings and the real-bundle tests); what is pinned here is that no other code path can start
-//     these commands behind the rule's back, and that the generic helpers (lib/pac-fallback.js, lib/sdk-first.js) name none of them.
+//     these commands behind the rule's back, and that the generic helpers (host/pac-fallback.js, host/sdk-first.js) name none of them.
 //
 // This is deliberately not a plugin-wide allowlist of `pac` commands: other scripts still run others, and that list is pinned where they are.
 const test = require('node:test');
@@ -35,12 +35,20 @@ const LIST_LANGUAGES = new RegExp(`${literal('list-languages')}|${spelled('model
 
 // The commands that moved to the SDK-first scripts: `run` is how a script starts one (the words of its argv as string literals), `named` is any
 // mention in code — that, or a label or an error message that quotes it (`pac connection list`) — and `holders` are the only functions that start it.
+// The two connector verbs' argv is built by pacArgs, which moved with the rules of the connector question to the engine (connector.describe,
+// engine/features/app/connector-request.js — a pure module, which starts no process); connector.js is its one caller (BUILDER_CALLERS below).
+const CONNECTOR_REQUEST = '../engine/features/app/connector-request.js';
+// The two solution verbs are the operation solution.settings's: its Node ports (host/solution-settings-node.js) hold the pac code, and its
+// rules (engine/features/solution/settings-run.js, pure: it starts no process) reach that code only through the ports, as
+// `deps.templateThroughPac` / `deps.importThroughPac`. The ports are the host's one caller of each; the rules' calls are the hook and the pac-only path.
+const SETTINGS_HOST = 'host/solution-settings-node.js';
+const SETTINGS_RUN = '../engine/features/solution/settings-run.js';
 const MOVED = [
   { command: '`pac connection list`', run: new RegExp(argvOf('connection', 'list')), named: new RegExp(`${argvOf('connection', 'list')}|${spelled('connection', 'list')}`), script: 'list-connections.js', holders: ['listConnectionsWithPac'] },
-  { command: '`pac model genpage list-connector-operations`', run: new RegExp(literal('list-connector-operations')), named: new RegExp(`${literal('list-connector-operations')}|${spelled('model', 'genpage', 'list-connector-operations')}`), script: 'connector.js', holders: ['pacArgs'] },
-  { command: '`pac model genpage get-connector-schema`', run: new RegExp(literal('get-connector-schema')), named: new RegExp(`${literal('get-connector-schema')}|${spelled('model', 'genpage', 'get-connector-schema')}`), script: 'connector.js', holders: ['pacArgs'] },
-  { command: '`pac solution create-settings`', run: new RegExp(argvOf('solution', 'create-settings')), named: new RegExp(`${argvOf('solution', 'create-settings')}|${spelled('solution', 'create-settings')}`), script: 'solution-settings.js', holders: ['templateThroughPac'] },
-  { command: '`pac solution import`', run: new RegExp(argvOf('solution', 'import')), named: new RegExp(`${argvOf('solution', 'import')}|${spelled('solution', 'import')}`), script: 'solution-settings.js', holders: ['importThroughPac'] },
+  { command: '`pac model genpage list-connector-operations`', run: new RegExp(literal('list-connector-operations')), named: new RegExp(`${literal('list-connector-operations')}|${spelled('model', 'genpage', 'list-connector-operations')}`), script: CONNECTOR_REQUEST, holders: ['pacArgs'] },
+  { command: '`pac model genpage get-connector-schema`', run: new RegExp(literal('get-connector-schema')), named: new RegExp(`${literal('get-connector-schema')}|${spelled('model', 'genpage', 'get-connector-schema')}`), script: CONNECTOR_REQUEST, holders: ['pacArgs'] },
+  { command: '`pac solution create-settings`', run: new RegExp(argvOf('solution', 'create-settings')), named: new RegExp(`${argvOf('solution', 'create-settings')}|${spelled('solution', 'create-settings')}`), script: SETTINGS_HOST, holders: ['templateThroughPac'] },
+  { command: '`pac solution import`', run: new RegExp(argvOf('solution', 'import')), named: new RegExp(`${argvOf('solution', 'import')}|${spelled('solution', 'import')}`), script: SETTINGS_HOST, holders: ['importThroughPac'] },
 ];
 
 // For each owner of one of those commands, the lines that call it — nothing else may — and, for each script, the only functions that start a
@@ -58,20 +66,23 @@ const CALL_SITES = [
     ],
   },
   {
-    script: 'solution-settings.js',
+    script: SETTINGS_RUN,
     fn: 'templateThroughPac',
     lines: [
       // `--package` with no `--env`: there is no environment to stage the package in, so pac reads the zip offline.
-      'const made = await templateThroughPac({ packagePath: request.packagePath }, null, deps);',
-      'fromPac: async (refusal) => templateThroughPac(',
+      'const made = await deps.templateThroughPac({ packagePath: request.packagePath }, null);',
+      'fromPac: async (refusal) => deps.templateThroughPac(request.packagePath ? { packagePath: request.packagePath } : { packageBase64: exported }, refusal),',
     ],
   },
-  { script: 'solution-settings.js', fn: 'importThroughPac', lines: ['fromPac: async (refusal) => importThroughPac(request, sanitize, refusal, deps),'] },
+  { script: SETTINGS_RUN, fn: 'importThroughPac', lines: ['fromPac: async (refusal) => deps.importThroughPac(request, sanitize, refusal),'] },
+  // In the host each is called once: by the port member of the same name, which binds the host's own deps.
+  { script: SETTINGS_HOST, fn: 'templateThroughPac', lines: ["templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, seams()),"] },
+  { script: SETTINGS_HOST, fn: 'importThroughPac', lines: ['importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, seams()),'] },
 ];
 const PAC_STARTS = [
   { script: 'list-connections.js', pattern: /\bspawnResultTree\s*\(\s*['"`]pac['"`]/, holders: ['listConnectionsWithPac'] },
   { script: 'connector.js', pattern: /\brunPac\s*\(/, holders: ['readThroughPac'] },
-  { script: 'solution-settings.js', pattern: /\brunPac\s*\(/, holders: ['importThroughPac', 'templateThroughPac'] },
+  { script: SETTINGS_HOST, pattern: /\brunPac\s*\(/, holders: ['importThroughPac', 'templateThroughPac'] },
 ];
 
 // The top-level function each line of a script is in. These scripts declare their functions at the left margin and close them there, so the
@@ -145,14 +156,23 @@ for (const { script, fn, lines } of CALL_SITES) {
   });
 }
 
+// A builder of a pac argv that lives outside the script that runs it: the only production code that calls it is that script.
+const BUILDER_CALLERS = [{ builder: CONNECTOR_REQUEST, fn: 'pacArgs', callers: ['connector.js'] }];
+for (const { builder, fn, callers } of BUILDER_CALLERS) {
+  test(`${fn}() of ${builder} is called by ${callers.join(' and ')} and by no other production script`, () => {
+    assert.match(code(builder), new RegExp(`^function ${fn}\\(`, 'm'), `${builder} declares ${fn}`);
+    assert.deepStrictEqual(scriptsMatching(new RegExp(`(?<!function )\\b${fn}\\s*\\(`)), callers);
+  });
+}
+
 for (const { script, pattern, holders } of PAC_STARTS) {
   test(`scripts/${script} starts a pac process only in ${holders.map((h) => `${h}()`).join(' and ')}`, () => {
     assert.deepStrictEqual(uniqueSorted(sites(code(script), pattern).map((s) => s.fn)), [...holders].sort());
   });
 }
 
-test('the generic helpers name none of the commands: lib/pac-fallback.js runs what it is given, lib/sdk-first.js decides only when to ask', () => {
-  for (const helper of ['lib/pac-fallback.js', 'lib/sdk-first.js']) {
+test('the generic helpers name none of the commands: host/pac-fallback.js runs what it is given, host/sdk-first.js decides only when to ask', () => {
+  for (const helper of ['host/pac-fallback.js', 'host/sdk-first.js']) {
     for (const { command, named } of MOVED) assert.doesNotMatch(code(helper), named, `${helper} names ${command}`);
     assert.doesNotMatch(code(helper), LIST_LANGUAGES, `${helper} names pac model list-languages`);
   }

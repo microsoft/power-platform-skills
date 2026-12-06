@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const scriptPath = path.join(__dirname, '..', 'dataverse-request.js');
-const authPath = path.join(__dirname, '..', 'lib', 'dataverse-auth.js');
+const authPath = path.join(__dirname, '..', 'host', 'dataverse-auth.js');
 const tempDirs = [];
 
 test.after(() => {
@@ -34,6 +34,7 @@ function runCli(args, { errorMessage = null } = {}) {
           parseArgs: realAuth.parseArgs,
           validateFlags: realAuth.validateFlags,
           readJsonArg: realAuth.readJsonArg,
+          socketForBody: realAuth.socketForBody,
           dataverseRequest: async (envUrl, method, apiPath, body, opts) => {
             if (${JSON.stringify(errorMessage)} !== null) throw new Error(${JSON.stringify(errorMessage)});
             return { status: 207, data: { envUrl, method, apiPath, body, opts } };

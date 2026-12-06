@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The canonical lookup normalizer as references/rules.md publishes it ("Lookup references"), run as published: the block is
 // transpiled with the TypeScript the plugin vendors (a transpile, not a type check) and its function called on a table of rows —
 // the measured shapes (a qualified Customer and user-owned Owner value with a matching annotation), the shapes another player may
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
 const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
 

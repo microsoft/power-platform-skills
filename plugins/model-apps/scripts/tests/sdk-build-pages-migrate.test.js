@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // Regression test: after migrateAppSpec moves the top-level `codeFile` into
 // `source.codeFile`, the sdk-build pages phase must read from `source` (via normalizePageSource),
 // not the now-missing top-level `p.codeFile`. Without the fix, path.resolve(appDir, undefined)
@@ -8,8 +8,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { migrateAppSpec } = require('../lib/app-spec.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { migrateAppSpec } = require('../host/app-spec.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 // Real GUIDs for the three-authority sitemap mock. These migrate specs have no page subareas, so
@@ -56,6 +56,8 @@ function mockSdk() {
       if (e === 'webresource') return [];
       if (e === 'systemform') return [];
       if (e === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async (kind) => { calls.push({ name: 'findArtifact', args: [kind] }); return null; },

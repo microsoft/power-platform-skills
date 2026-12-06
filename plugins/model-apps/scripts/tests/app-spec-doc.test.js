@@ -1,5 +1,5 @@
-'use strict';
-// Coverage for the App Spec -> model-app-plan.md renderer (scripts/lib/app-spec-doc.js) and its
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
+// Coverage for the App Spec -> model-app-plan.md renderer (engine/features/app/spec-doc.js) and its
 // CLI wrapper (scripts/write-app-spec-doc.js). The renderer replaces a freehand "abbreviated counts"
 // summary the /app-builder skill used to write from prose — testers reported that prose plan skipped
 // jobs-to-be-done, produced no readable design doc, and never proposed generative pages, all because
@@ -12,7 +12,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 
 const CLI = path.join(__dirname, '..', 'write-app-spec-doc.js');
 
@@ -300,7 +300,7 @@ test('CLI warnings equal designGaps(spec) — the JSON echo of the callouts in t
   // JSON `warnings` array MUST match designGaps exactly (order and text). Pinning the equality
   // prevents the two from drifting when a new gap is added to only one side.
   const { designGaps } = require('../write-app-spec-doc.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
 
   // A spec that trips all three gaps: no personas, no pages. (`personas` empty implies no jobs.)
   const s = realisticSpec();
@@ -346,6 +346,40 @@ test('CLI warnings are empty when the spec has personas with mapped jobs and pag
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('main() called in-process reports a refused write as it always did: printed, exit 1 — not a rejection', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-link-'));
+  const specFile = path.join(dir, 'app-spec.json');
+  fs.writeFileSync(specFile, JSON.stringify(realisticSpec()));
+  const target = path.join(dir, 'elsewhere');
+  fs.mkdirSync(target);
+  const link = path.join(dir, 'linked');
+  fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+  const { main } = require('../write-app-spec-doc.js');
+  const EXITED = new Error('process.exit');
+  const saved = { argv: process.argv, exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };
+  const exits = [];
+  const printed = [];
+  process.argv = [process.execPath, CLI, '--spec', specFile, '--out', path.join(link, 'plan.md')];
+  process.exit = (code) => { exits.push(code); throw EXITED; };
+  process.stdout.write = (text) => { printed.push(String(text)); return true; };
+  process.stderr.write = (text) => { printed.push(String(text)); return true; };
+  let outcome;
+  try {
+    await main();
+    outcome = 'resolved';
+  } catch (err) {
+    outcome = err === EXITED ? 'exited' : err;
+  } finally {
+    Object.assign(process, { argv: saved.argv, exit: saved.exit });
+    process.stdout.write = saved.stdout;
+    process.stderr.write = saved.stderr;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(outcome, 'exited');
+  assert.deepEqual(exits, [1]);
+  assert.notEqual(printed.join(''), '');
 });
 
 test('CLI fails cleanly (exit 1, message to stderr) when --spec is missing', () => {

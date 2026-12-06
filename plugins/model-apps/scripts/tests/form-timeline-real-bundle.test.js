@@ -1,15 +1,15 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: the Notes timeline in the shape Dynamics renders (GitHub #680) — what the vendored SDK
 // serializes for a new host, how a rebuild repairs a host an older build wrote, and what `--verify` says.
 // The mock-SDK suites prove the engine's decisions; these prove the SDK really writes and re-reads the shape.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { renderFormWireframe } = require('../lib/form-preview.js');
+const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
 const { createHarness, seedForm, verifyForms, sectionXml, collapseEmptyRows, clone, NOTES_CLASS_ID, DEFAULT_ATTRIBUTES } = require('./helpers/form-store-harness.js');
 
 const PLATFORM_CONTROL = '<control id="notescontrol" classid="{06375649-C143-495E-A496-C962E5B4488E}" disabled="false" isrequired="false" />';

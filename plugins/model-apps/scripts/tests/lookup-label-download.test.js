@@ -1,11 +1,11 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // ADO 6691205 (download half): a lookup whose live label is exactly what a rebuild would write when the
 // spec omits `lookup.displayName` is downloaded WITHOUT one, so downloaded specs stay minimal; a label
 // that differs is written as before. See lookupLabelFor (app-spec.js) for the rule the comparison uses.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { readRelationships } = require('../download-model-app.js');
-const { lookupColumnsFor, validateAppSpec } = require('../lib/app-spec.js');
+const { lookupColumnsFor, validateAppSpec } = require('../host/app-spec.js');
 
 const label = (...pairs) => ({ LocalizedLabels: pairs.map(([LanguageCode, Label]) => ({ Label, LanguageCode })) });
 const rel = (o) => ({ IsCustomRelationship: true, ...o });
@@ -187,7 +187,7 @@ test('a lookup label with its in-app parent\'s text in ANOTHER language is carri
 });
 
 test('a lookup to a stock table is compared with the label the build reads for it in the authoring language, not in the lookup\'s own', async () => {
-  // The build reads a stock parent's label in its authoring language and writes it in that language (lib/lookup-labels.js
+  // The build reads a stock parent's label in its authoring language and writes it in that language (engine/features/tables/lookup-labels.js
   // makeTableLabelReader), so a lookup labelled in another language is not what a rebuild writes, even where the parent's label in that
   // language has the same text.
   const french = await readIn(stockAgent(label([1036, 'Utilisateur'])), [ticket()], 1033);

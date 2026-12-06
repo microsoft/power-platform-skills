@@ -1,6 +1,6 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // #588 item 4: page filenames come from a plan an AI planner wrote, and parallel workers write to them
-// unattended. One rule (lib/page-file-targets.js) decides which names are safe, and /genpage runs it
+// unattended. One rule (host/page-file-targets.js) decides which names are safe, and /genpage runs it
 // through check-page-files.js before it dispatches any worker.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('../lib/page-file-targets.js');
+const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('../host/page-file-targets.js');
 const { checkPageFiles } = require('../check-page-files.js');
 
 const SCRIPT = path.join(__dirname, '..', 'check-page-files.js');
@@ -288,7 +288,7 @@ test('every table under a Pages heading counts on its own, and rows that are not
   const quoted = ['```', '## Pages', '| Page | File |', '|---|---|', '| A | approved.tsx |', '```'];
   const plan = (requirements, pages) => ['# Genpage Plan', '## User Requirements', 'Build one page.', ...requirements,
     '## Pages', ...pages, '## Entity Creation Required', 'None.'].join('\n');
-  // The review's case: the real table after a Purpose table, and a quoted example — two File tables, refused.
+  // The case: the real table after a Purpose table, and a quoted example — two File tables, refused.
   assert.deepEqual(pagesTables(plan(quoted, [...purpose, '', ...files])).tables, [['approved.tsx'], ['../outside.tsx']]);
   assert.equal(pageFilesFromPlan(plan(quoted, [...purpose, '', ...files])), null);
   // Alone, a Purpose table beside the File table still leaves rows no File column claims — rows a reader could take

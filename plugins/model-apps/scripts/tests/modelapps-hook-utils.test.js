@@ -1,3 +1,4 @@
+// @test area=support layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
@@ -8,7 +9,7 @@ const {
   getTrackedSkillFromToolInput,
   getValidatorScript,
   readUtf8Stream,
-} = require('../lib/modelapps-hook-utils');
+} = require('../host/modelapps-hook-utils');
 
 test('discovers genpage and report-issue as tracked skills', () => {
   assert.ok(TRACKED_SKILLS.genpage, 'genpage should be tracked');

@@ -1,15 +1,15 @@
-'use strict';
-// lib/retry-policy.js: the build's retry decision, from the STRUCTURE of what failed — an explicit "never", an HTTP status the service answered, a timeout or a
+'use strict'; // @test area=build layer=root kind=behaviour
+// host/retry-policy.js: the build's retry decision, from the STRUCTURE of what failed — an explicit "never", an HTTP status the service answered, a timeout or a
 // reset of the transport, the SDK's own typed errors — and, only as a fallback, the service's own words. Never what the maker called anything.
 // The halts themselves are held in halt-retry-policy.test.js; this file holds the rule.
 const test = require('node:test');
 const assert = require('node:assert');
 const {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, isTransientStatus, refusal, serviceFailure, retryFrom, retryPolicyFor, judgeFailure, throttleAskOf,
-} = require('../lib/retry-policy.js');
-const { BuildHalt } = require('../lib/entity-provision.js');
+} = require('../host/retry-policy.js');
+const { BuildHalt } = require('../host/entity-provision.js');
 const { isTransientHalt } = require('../build-model-app.js');
-const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const LABEL = 'SQL Timeout 503 try again later';
 const URL_WITH_LABEL = `https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;
@@ -61,7 +61,7 @@ test('judgeFailure: an explicit never wins over everything the failure carries, 
 // 429, a reset — as the cause, and says the write MAY have committed and is never sent again. A whole build run again would send it again, so
 // these are never run again, whatever the cause says; any other typed error beside a 503 still is (the control).
 test('judgeFailure: an SDK write whose outcome is unknown is never run again, even when the answer it lost was a 503 or a reset', () => {
-  const bundle = require('../vendor/cds-maker-sdk.cjs');
+  const bundle = require('../host/sdk-bundle.js');
   const lost = (status) => new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_key=\'A-1\')', status, status ? 'Service Unavailable' : 'Request failed: read ECONNRESET');
   for (const status of [503, 429, 0]) {
     const upsert = new bundle.UpsertOutcomeUnknownError('contoso_task', { contoso_key: 'A-1' }, status, undefined, 'The upsert of contoso_task may have been written; it was not sent again.', lost(status));
@@ -116,7 +116,7 @@ test('judgeFailure: a timeout or a reset of the transport is transient; a transp
   assert.strictEqual(isTransientHalt(connectionError(500, 'the request timed out')), false);
 });
 
-// The HTTP client puts Node's own `code` on the error it throws for a request that failed (lib/sdk-http-client.js), and the SDK keeps that error as the cause of its ConnectionError of status 0 (DataverseClient.send). A certificate that
+// The HTTP client puts Node's own `code` on the error it throws for a request that failed (host/sdk-http-client.js), and the SDK keeps that error as the cause of its ConnectionError of status 0 (DataverseClient.send). A certificate that
 // does not verify quotes the host and the certificate's names — a name can spell anything, a transport code included — so the words beside a code are not read: the code decides, and the words only when the error carries none.
 test('judgeFailure: a failure of the transport is decided by Node\'s own code when the error the transport raised carries one — and by its words, a certificate\'s own phrases first, when it carries none', () => {
   const SAN = "Hostname/IP does not match certificate's altnames: Host: contoso.crm.dynamics.com. is not in the cert's altnames: DNS:ECONNRESET.example.com";
@@ -465,7 +465,7 @@ test('judgeFailure: a SQL deadlock victim — the generic SQL error code and the
   assert.strictEqual(isTransientHalt(new Error(quoting(2627))), false, 'the words of an error with no status: a unique key that quotes the deadlock\'s number is not one');
 });
 
-// The build's engine reads some answers with requests of its own (lib/entity-provision.js: a column's length, which table answers to a name, the update of a column by its ids) and words the
+// The build's engine reads some answers with requests of its own (host/entity-provision.js: a column's length, which table answers to a name, the update of a column by its ids) and words the
 // failure itself (statusError, made by serviceFailure). The OData `error` of such an answer rides on that failure (`answered`), and the rule reads it as it reads the body the SDK's
 // ConnectionError keeps: its `code`, and — for a deadlock's signature — its own `message`; never the plugin's sentence around it, which quotes what the maker named, and never a code that is
 // merely MENTIONED. Raw, and as statusError words it:
@@ -538,6 +538,53 @@ test('judgeFailure: a failure that carries no HTTP status at all is still judged
   assert.strictEqual(isTransientHalt(serviceFailure('could not read RequiredLevel', { status: 503, words: 'x' })), true);
 });
 
+// A write whose answer was lost (the client's mark on its transport Error), whose outcome the SDK calls unknown and not to be sent again (its typed outcome, bound to
+// its ConnectionError), and that its caller read back, did not find and stopped on (that caller's mark): never run again. Without the caller's decision the rule says
+// what it said before — the step is run again, and reads first — however lost and unknown the write is.
+test('judgeFailure: a lost write is never run again only when its caller read it back and stopped; a lost write alone keeps the run again it had', () => {
+  const { markWriteAnswerLost } = require('../../engine/transport/answer-evidence.js');
+  const { bindWriteOutcome, markLostWriteStopped, lostUnknownWrite } = require('../../engine/transport/write-outcome.js');
+  const UNKNOWN = { outcome: 'unknown', operation: 'create', component: 'table', names: ['contoso_ticket'], code: 'SCHEMA_WRITE_UNKNOWN', status: 0, retryable: false };
+  const reset = () => Object.assign(new Error('Request failed: socket hang up'), { code: 'ECONNRESET' });
+  const sdkError = (cause, outcome) => {
+    const error = Object.assign(connectionError(0, 'Request failed: socket hang up'), { cause });
+    return outcome ? bindWriteOutcome(error, () => outcome) : error;
+  };
+  const lost = () => markWriteAnswerLost(reset(), { error: 'socket hang up', code: 'ECONNRESET' });
+  const halt = (cause) => new BuildHalt(`data-model failed: ${cause.message}`, { phase: 'data-model', recoverable: true, cause });
+  const stopped = () => markLostWriteStopped(sdkError(lost(), UNKNOWN));
+  assert.strictEqual(judgeFailure(halt(stopped())).never, true);
+  assert.strictEqual(isTransientHalt(halt(stopped())), false, 'the caller read back, found nothing and stopped');
+  assert.strictEqual(lostUnknownWrite(halt(sdkError(lost(), UNKNOWN))), true, 'control: lost and unknown');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), UNKNOWN))), true, 'lost and unknown, no caller stopped on it: run again, as before — a relationship or a column');
+  assert.strictEqual(isTransientHalt(halt(sdkError(reset(), UNKNOWN))), true, 'not lost: a reset the client did not mark is run again, as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost()))), true, 'no typed outcome: as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, retryable: true }))), true, 'an outcome the SDK calls retryable: as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, outcome: 'not-applied' }))), true, 'a known outcome: as before');
+  // The walk is the one the rule takes: a stop deeper than any failure the build raises is not read, and neither is anything behind an answered status.
+  let deep = stopped();
+  for (let i = 0; i < 7; i++) deep = new Error(`wrapper ${i}`, { cause: deep });
+  assert.strictEqual(judgeFailure(deep).never, true, 'control: eight links down is read');
+  deep = new Error('wrapper 7', { cause: deep });
+  assert.strictEqual(judgeFailure(deep).never, false, 'nine links down is past the walk');
+  assert.strictEqual(isTransientHalt(Object.assign(connectionError(503, 'unavailable'), { cause: stopped() })), true, 'behind a status is the answer\'s body, never read as an error');
+});
+
+// The one reading every rule and flow guard asks of a link: the SDK's typed outcome (bound by the facade) counts, as the plain `outcome` field and a code of the
+// unknown-outcome family do; a service code, or a typed outcome that is known, does not.
+test('outcomeLeftOpen / outcomeUnknown: read the SDK typed outcome, the outcome field and the unknown-outcome code family, and nothing else', () => {
+  const { bindWriteOutcome, outcomeLeftOpen, outcomeUnknown } = require('../../engine/transport/write-outcome.js');
+  const typed = (outcome) => bindWriteOutcome(connectionError(0, 'Request failed: socket hang up'), () => ({ outcome, retryable: false }));
+  assert.strictEqual(outcomeUnknown(typed('unknown')), true);
+  assert.strictEqual(outcomeLeftOpen(typed('unknown')), true);
+  assert.strictEqual(outcomeUnknown(typed('refused')), false);
+  assert.strictEqual(outcomeUnknown(Object.assign(new Error('x'), { outcome: 'unknown' })), true);
+  assert.strictEqual(outcomeUnknown(Object.assign(new Error('x'), { code: 'PUSH_OUTCOME_UNKNOWN' })), false, 'a code is not an outcome');
+  for (const code of ['PUSH_OUTCOME_UNKNOWN', 'create-outcome-unknown', 'UPSERT_OUTCOME_UNKNOWN', 'outcome unknown']) assert.strictEqual(outcomeLeftOpen(Object.assign(new Error('x'), { code })), true, code);
+  for (const code of ['0x80040216', 'CONNECTION_ERROR', 'SCHEMA_WRITE_UNKNOWN']) assert.strictEqual(outcomeLeftOpen(Object.assign(new Error('x'), { code })), false, code);
+  assert.strictEqual(outcomeLeftOpen(null), false);
+});
+
 // ── What a throttled failure asks of the next send ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The page backend sends a throttled page write again up to six times; when that is not enough it raises an error that carries what the last answer asked (`retryAfterMs`) and the moment before which nothing may be sent
 // (`retryNotBefore`, on the clock the backend works to), so the layer that runs the build again waits for it instead of its own, shorter, backoff. This reads them along the chain, as the rest of the policy does.
@@ -561,8 +608,8 @@ test('throttleAskOf: what a throttled failure asks of the next send — the long
 // when the answer is a 429, its code is one the platform gives the lock, the request was a publish, and that publish is one whose target the next run proves by id first
 // (a web resource written and not confirmed) — not a generative page saved and not published, whose next run does not compare the compiled runtime it publishes.
 test('a publish the lock refused: the client records the Retry-After the answer gave, invisibly, and the rule finds the refusal only for a 429 with a lock code to a publish the next run proves by id', async () => {
-  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../lib/sdk-http-client.js');
-  const { publishLockRefusalOf } = require('../lib/retry-policy.js');
+  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../host/sdk-http-client.js');
+  const { publishLockRefusalOf } = require('../host/retry-policy.js');
   const LOCKED = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' } };
   const answers = [];
   const at = 1800000000000;
@@ -583,7 +630,7 @@ test('a publish the lock refused: the client records the Retry-After the answer 
   assert.strictEqual((await http.get('https://contoso.crm.dynamics.com/api/data/v9.2/accounts')).body[HTTP_RETRY_AFTER], undefined, 'a success is the caller\'s data, untouched');
 
   const sdkError = (statusCode, url, body) => Object.assign(new Error(`HTTP ${statusCode} from ${url}: x`), { code: 'CONNECTION_ERROR', statusCode, url, cause: body });
-  // The publish whose target the next run proves by id first, as the build raises it (lib/sdk-build.js): a web resource written and not confirmed.
+  // The publish whose target the next run proves by id first, as the build raises it (host/sdk-build.js): a web resource written and not confirmed.
   const WR_ID = '2b857bb3-fc46-4be3-987a-0d002c6ea843';
   const unconfirmed = (cause, id = WR_ID) => Object.assign(new Error('unconfirmed'), { code: 'WEB_RESOURCE_UNVERIFIED', ...(id ? { id } : {}), cause });
   const halt = (cause) => new BuildHalt('web-resources failed', { phase: 'web-resources', code: 'WEB_RESOURCE_UNVERIFIED', recoverable: true, cause: unconfirmed(cause) });

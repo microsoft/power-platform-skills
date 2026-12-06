@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The data-model phase's 2.21.0 schema work driven through the REAL vendored SDK over a recording HTTP client: what reaches the wire
 // for a declared secured column the build could not see, and for the Date and Time preflight. The doubles in
 // schema-features-provision.test.js pin the decisions; these pin that the SDK's requests and answers carry them.
@@ -8,9 +8,9 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 
 // `route(verb, path, body)` answers a request by its decoded path below the API root (e.g. `/EntityDefinitions(...)`), or returns
@@ -87,7 +87,7 @@ test('REAL BUNDLE: a declared secured column whose columns read failed and whose
 // ------------------------------------------------------------------------------------------------ column types from the existing read
 
 test('REAL BUNDLE: the findColumns rows verification already reads carry the type the column-type check needs, with no other request', async () => {
-  const { columnTypeChecks } = require('../lib/schema-feature-contract.js');
+  const { columnTypeChecks } = require('../../engine/features/tables/schema-feature-contract.js');
   const r = realSdk((verb, p) => {
     if (verb === 'GET' && /\/Attributes\?\$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute$/.test(p)) {
       return ok({ value: [
@@ -353,14 +353,19 @@ test('REAL BUNDLE: preflight on — a table found only after its create is read 
 });
 
 test('REAL BUNDLE: a build with sample data secures a declared secured lookup the table already has before the first row is seeded', async () => {
-  const { runSdkBuild } = require('../lib/sdk-build.js');
+  const { runSdkBuild } = require('../host/sdk-build.js');
   const s = lookupServer();
   const r = realSdk(s.route);
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-real-app-'));
   let seededAfter = -1;
   try {
     await r.sdk.initWorkspace();
-    r.sdk.seedRecordGraph = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: ['11111111-1111-4111-8111-111111111111'] } }; };
+    const seed = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: ['11111111-1111-4111-8111-111111111111'] } }; };
+    r.sdk.seedRecordGraph = seed;
+    // The build seeds through a write-counting view of the SDK (entity-provision.js provisionSampleData), a new SDK object made by
+    // `withTransport`: the stand-in seeder goes on that view too, or the real one would run against a server that holds no table.
+    const viewOf = r.sdk.withTransport;
+    r.sdk.withTransport = (wrap) => Object.assign(viewOf.call(r.sdk, wrap), { seedRecordGraph: seed });
     const spec = Object.assign(specOf([{ schemaName: 'new_accountid', displayName: 'Account', type: 'Lookup', isSecured: true }]), {
       app: { name: 'Lookup Probe' }, sampleData: { new_ticket: [{ new_name: 'Row' }] },
     });

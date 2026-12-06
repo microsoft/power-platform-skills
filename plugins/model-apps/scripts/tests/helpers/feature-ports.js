@@ -205,7 +205,7 @@ function buildPublicationQueues() {
 
 /**
  * The build's publication paths a declared view, chart or Quick Find list can reach, each guarded by
- * the run-wide publication barrier (lib/publication-barrier.js) at the same point the integration
+ * the run-wide publication barrier (host/publication-barrier.js) at the same point the integration
  * guards it. Everything is published through the real bundle (`sdk`) or the raw client (`client`), so a
  * test counts the PublishXml requests on the wire. `publish` is the publish phase in the run
  * (`has('publish') && publish`). `barrier: null` is the build as it was before the barrier, for
@@ -222,10 +222,10 @@ function buildPublicationQueues() {
  *   halt(warn)             the settle of a halted build over what is still owed (settleOwedPublishes)
  */
 function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding }) {
-  const { preAppTables, publishTablesXml } = require('../../lib/table-publish.js');
-  const { settleOwedPublishes } = require('../../lib/sdk-build.js');
-  const { createFeatureSettlement } = require('../../lib/reconcile-common.js');
-  const { describeWithheldApp } = require('../../lib/publication-barrier.js');
+  const { preAppTables, publishTablesXml } = require('../../../engine/managed/table-publish.js');
+  const { settleOwedPublishes } = require('../../host/sdk-build.js');
+  const { createFeatureSettlement } = require('../../../engine/contract/declared-reconcile.js');
+  const { describeWithheldApp } = require('../../host/publication-barrier.js');
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const APP_ID = '0a0a0a0a-0000-4000-8000-000000000001';
   const allow = (table, path) => !barrier || barrier.allow(table, path);
@@ -325,4 +325,18 @@ function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding
   };
 }
 
-module.exports = { fakeCreates, passThroughCreates, fakeManaged, fakePublication, buildPublicationQueues, buildPublishPaths };
+// The SDK `sdk` with every push sent for real and then answered as an SDK with typed outcomes answers a write it cannot settle: it
+// throws an error carrying (non-enumerable, frozen, as the SDK attaches them) push facts that prove `proved` child ids committed and
+// leave the push itself unknown, never to be sent again. It lets a reconciler's unknown entry or stop be checked for the receipt.
+function unknownPushSdk(sdk, { proved = [], remote = 'CONNECTION_ERROR' } = {}) {
+  return new Proxy(sdk, { get(t, p) {
+    if (p !== 'pushArtifact') return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+    return async (type, id) => {
+      await t.pushArtifact(type, id);
+      const facts = { type, id, outcome: 'unknown', resend: 'never', knownEffects: proved.map((targetId) => ({ phase: 'children', operation: 'create', targetId, state: 'committed' })), error: { code: remote } };
+      throw Object.defineProperty(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }), 'pushFacts', { value: Object.freeze(facts) });
+    };
+  } });
+}
+
+module.exports = { fakeCreates, passThroughCreates, fakeManaged, fakePublication, buildPublicationQueues, buildPublishPaths, unknownPushSdk };

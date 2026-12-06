@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // scripts/genpage.js as a PROCESS — the contract an agent or a shell sees: the exit code, ONE line of pure ASCII JSON on stdout, the words on stderr, what the run
 // wrote and what it sent. The process is the real script, the real page backend, the real vendored bundle and the real `emitResult`; only the HTTP client is the
 // stateful fake of the page tables (helpers/fake-genpage-preload.js), so no token is read and no network is used.

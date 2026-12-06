@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown of a published app whose navigation link names a sitemap that no longer exists.
 //
 // An app is two rows, the appmodule and its sitemap, and the bundled SDK deletes the two together once it has found the sitemap through the
@@ -35,12 +35,13 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, diffContents } = require('./helpers/lifecycle-harness.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { KIND_HANDLERS } = require('../lib/sdk-teardown.js');
-const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+const { onRoute } = require('./helpers/guarded-route.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { KIND_HANDLERS } = require('../host/sdk-teardown.js');
+const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 
 // Loaded where it is used, so that a test fails on its own assertion when the module is not there.
-const dangling = () => require('../lib/app-sitemap-dangling.js');
+const dangling = () => require('../../engine/features/app/app-sitemap-dangling.js');
 
 const SOLUTION = 'ContosoNav';
 const APP = 'contoso_navc';
@@ -137,12 +138,16 @@ const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app
 
 // What an ordinary teardown of this spec reads, by resource, in order: the page manifest's table and row; the app; the SDK's resolution of its sitemap (its
 // read of the app, its current layer, the link, the sitemap by id and in the saved layer, the layer and the link again, and the apps that name that
-// sitemap); then the generated web resources, the table the teardown keeps, and the solution.
+// sitemap); then the generated web resources, each sent to the web resource table's set name the run read first (the run keeps each table's set
+// name), the solution table's set name, and the solution. On the guarded route (helpers/guarded-route.js) the page manifest is planned after the last
+// step, so its read comes after the solution's.
 const ORDINARY_READS = [
   'GET EntityDefinitions', 'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET sitemaps', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET appmodulecomponents', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
-  'GET webresourceset', 'GET webresourceset', 'GET EntityDefinitions', 'GET solutions',
+  ...(onRoute.guarded
+    ? ['GET webresourceset', 'GET EntityDefinitions', 'GET solutions', 'GET webresourceset']
+    : ['GET webresourceset', 'GET webresourceset', 'GET EntityDefinitions', 'GET solutions']),
 ];
 // What the teardown of an app with a dangling link reads: the ordinary reads up to the SDK's refusal (its saved-layer read of the sitemap answers no
 // row); the app's row version, read BEFORE the proof so that the delete is conditioned on the app as it was proven; the proof — the app's current
@@ -273,7 +278,7 @@ test('a dangling link, and the app cannot be read back after its delete: the ste
   await strand(env, app);
   const unreadable = env.add('GET', (w) => w === PUBLISHED_APP(app.id), refusedWith(503, '0x80040216', 'Service Unavailable'));
   const first = ran(await env.harness.measure(() => env.harness.teardown(spec())), 'the teardown');
-  // The client sends a read that answers 503 again before it gives up (lib/sdk-http-client.js), so the fault is met more than once.
+  // The client sends a read that answers 503 again before it gives up (host/sdk-http-client.js), so the fault is met more than once.
   assert.ok(unreadable.hits >= 1, 'the app was read back');
   assert.equal(first.value.result.ok, false);
   assert.equal(env.org.rowsOf('appmodules').has(app.id), false, 'the delete ran');
@@ -522,7 +527,7 @@ test('every error the dangling-link path throws is marked failClosed; a proof th
 });
 
 test('deleteStep: an error marked failClosed is passed on before every shortcut — not found, a dependency block, an undeletable artifact — and an unmarked one is read exactly as before', async () => {
-  const { deleteStep } = require('../lib/sdk-teardown.js');
+  const { deleteStep } = require('../host/sdk-teardown.js');
   const item = { id: 'a1', name: 'System Managed Ops' };
   let asked = 0;
   const handler = (error, extra = {}) => ({ del: async () => { throw error; }, confirmAbsent: async () => { asked += 1; return true; }, ...extra });
@@ -640,4 +645,27 @@ test('unchanged: an app with no SiteMap component whose namesake sitemap is anot
   assert.deepEqual(env.org.contents(), before);
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
+});
+
+test('the app\'s row version is read from its ETag header whatever the case of the header\'s name: a real socket hands it lower-cased, a host may not', async () => {
+  // The header alone carries the version here (the body has no `@odata.etag`), so a name read in one case only would answer "no
+  // row version" and the proof would stop before it began. Every other read is refused, so a version that WAS read ends in a
+  // proof that cannot be made, in the proof's own words.
+  const id = '11111111-2222-3333-4444-555555555555';
+  for (const name of ['ETag', 'etag', 'ETAG']) {
+    const sent = [];
+    const client = {
+      get: async (url) => {
+        sent.push(url);
+        if (url === `/appmodules(${id})?$select=appmoduleid`) return { status: 200, headers: { [name]: 'W/"7"' }, body: { appmoduleid: id } };
+        throw new Error('not read in this test');
+      },
+      delete: async () => { throw new Error('nothing is deleted in this test'); },
+    };
+    const error = await dangling().deleteAppWithoutSitemap(client, { appId: id, appName: 'Case Management', sitemapId: '66666666-7777-8888-9999-000000000000', refused: new Error('refused') }).then(() => null, (e) => e);
+    assert.ok(error, name);
+    assert.doesNotMatch(error.message, /could not read one/, `${name}: the version was read from the header`);
+    assert.match(error.message, /could not prove it/, `${name}: the proof began on that version`);
+    assert.equal(sent[0], `/appmodules(${id})?$select=appmoduleid`, name);
+  }
 });

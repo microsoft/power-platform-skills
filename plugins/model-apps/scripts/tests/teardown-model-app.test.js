@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // Thin wiring test for teardown-model-app.js: the validation gate, dry-run purity, that apply
 // threads through to the teardown engine, and the phase-grouped [n/total] log + summary. The
 // engine's per-kind behavior is covered exhaustively in sdk-teardown.test.js.
@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const { teardownModelApp: engineTeardownModelApp, cliEmit } = require(path.join(__dirname, '..', 'teardown-model-app.js'));
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
-const { validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
@@ -355,6 +355,8 @@ function loadTeardownCli({
   parseResult,
   validation = { ok: true },
   runResult = { ok: true, dryRun: false },
+  // The step events the stand-in teardown emits, or null for its one app step (ok or error, after runResult).
+  runEvents = null,
   runThrows = null,
   sdkThrows = null,
   workspaceExists = true,
@@ -375,7 +377,9 @@ function loadTeardownCli({
   leaseRefusal = null,
 }) {
   const scriptPath = path.join(__dirname, '..', 'teardown-model-app.js');
-  const source = `${fs.readFileSync(scriptPath, 'utf8')}\nmodule.exports.__mainForTest = main;\n`;
+  // The entry as the command line runs it (main), with the teardown root stood in for below: this file pins the apply's wiring
+  // around the root — its SDK workspace, lease and clear — and a preview, which ignores the host.
+  const source = fs.readFileSync(scriptPath, 'utf8');
   const events = [];
   const stderr = [];
   const mod = { exports: {} };
@@ -394,14 +398,21 @@ function loadTeardownCli({
   const customRequire = (id) => {
     if (id === 'node:fs') return fakeFs;
     if (id === 'node:path') return path;
-    // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspace is made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
-    if (id === './lib/temp-workspace.js') return { makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)) };
+    // Its removal (sdkWorkspace) is the real one, removing through the fake fs.
+    if (id === './host/temp-workspace.js') {
+      return {
+        makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+      };
+    }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
     // The real module: the script makes this sandbox's stand-in streams blocking before a last write, and a stand-in has no handle to change.
-    if (id === './lib/output-redaction.js') return require('../lib/output-redaction.js');
-    if (id === './lib/app-spec.js') {
+    if (id === './host/output-redaction.js') return require('../host/output-redaction.js');
+    if (id === './host/app-spec.js') {
       return {
+        ...require('../host/app-spec.js'),
         validateAppSpec: () => validation,
         migrateAppSpec: (spec) => {
           events.push({ type: 'migrateAppSpec', spec });
@@ -409,15 +420,15 @@ function loadTeardownCli({
         },
       };
     }
-    // The managed fence of the app's workspace (lib/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
+    // The managed fence of the app's workspace (host/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
     // store there, which is what every case here is about, and records the workspace it was asked about.
-    if (id === './lib/managed-standalone-fence.js') {
-      const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-      return { openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
+    if (id === './host/managed-standalone-fence.js') {
+      const { createPublicationBarrier } = require('../host/publication-barrier.js');
+      return { ...require('../host/managed-standalone-fence.js'), openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
     }
     // The app build lease works on the real file system, which the harness's workspace paths are not: it stands in for the lease with a
     // recorded call around the held work.
-    if (id === './lib/app-operation-lease.js') {
+    if (id === './host/app-operation-lease.js') {
       return {
         withAppBuildLease: async (o, fn) => {
           events.push({ type: 'appLease', workspaceDir: o.workspaceDir, appUniqueName: o.appUniqueName });
@@ -426,8 +437,11 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/app-unique-name.js') return require('../lib/app-unique-name.js');
-    if (id === './lib/configuration-create-guard.js') {
+    // The entry loads its heavier libraries at their first use through this helper; the requires it makes come back here, so each stub above still answers.
+    if (id === '../engine/support/lazy-functions.js') return require('../../engine/support/lazy-functions.js');
+    if (id === '../engine/contract/app-unique-name.js') return require('../../engine/contract/app-unique-name.js');
+    if (id === '../engine/teardown/delete-outcomes.js') return require('../../engine/teardown/delete-outcomes.js');
+    if (id === './host/configuration-create-guard.js') {
       return {
         assertTeardownClear: (dir) => {
           const n = events.filter((e) => e.type === 'assertTeardownClear').length + 1;
@@ -437,22 +451,27 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
-    if (id === './lib/field-security.js') return require('../lib/field-security.js');
-    if (id === './lib/sdk-teardown.js') {
+    if (id === './host/configuration-artifacts.js') return require('../host/configuration-artifacts.js');
+    if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
+    if (id === '../engine/teardown/lines.js') return require('../../engine/teardown/lines.js');
+    if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');
+    if (id === './host/engine-node-core.js') return require('../host/engine-node-core.js');
+    if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
+    if (id === './host/dashboard-create-journal.js') return require('../host/dashboard-create-journal.js');
+    if (id === './host/ordinary-view-continuation.js') return require('../host/ordinary-view-continuation.js');
+    if (id === './host/teardown-arguments.js') return require('../host/teardown-arguments.js');
+    if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');
+    if (id === './host/sdk-teardown.js') {
       return {
         runTeardown: async (spec, opts, deps) => {
           events.push({ type: 'runTeardown', spec, opts });
           if (runThrows) throw runThrows;
-          deps.emit({ phase: 'app', status: runResult.ok ? 'ok' : 'error', label: 'app module "Support Desk"', n: 1, total: 1, detail: runResult.ok ? '' : 'refused' });
+          for (const e of runEvents || [{ phase: 'app', status: runResult.ok ? 'ok' : 'error', label: 'app module "Support Desk"', n: 1, total: 1, detail: runResult.ok ? '' : 'refused' }]) deps.emit(e);
           return runResult;
         },
       };
     }
-    if (id === './lib/op-diff.js') {
-      return { classifyOps: () => ({ hasDestructive: false, destructive: [] }) };
-    }
-    if (id === './lib/workspace-paths.js') {
+    if (id === './host/workspace-paths.js') {
       return {
         WORKSPACE_DIR_NAME: '.maker-workspace',
         checkWorkspaceClearable: (dir) => {
@@ -463,19 +482,50 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/page-ownership-records.js') {
+    if (id === './host/page-ownership-records.js') {
       return { checkPageOwnershipClearable: () => ({ ok: true }) };
     }
-    if (id === './lib/sdk-http-client.js') {
+    if (id === './host/sdk-http-client.js') {
       return { createAzHttpClient: (env) => ({ env }) };
     }
-    if (id === './lib/dataverse-auth.js') {
+    // The plan mode's engine route has its own tests (app-teardown-plan, teardown-plan-command-pairs): here it only records what main handed it.
+    if (id === './host/app-teardown-plan.js') {
+      return {
+        planForTeardown: async (o) => {
+          events.push({ type: 'planForTeardown', env: o.env, workspaceDir: o.workspaceDir, spec: o.spec });
+          return [true, { ok: true, dryRun: true, plan: [] }];
+        },
+      };
+    }
+    // The process socket is a mark the stand-in root below ignores: nothing here reaches a socket. The engine route over a real
+    // socket is teardown-apply-routes.test.js's.
+    if (id === './host/node-transport.js') {
+      return { processSocket: () => ({ agents: 'the process socket (not reached)' }) };
+    }
+    // The teardown root (host/teardown-apply.js, engine/gates/teardown-root.js) with no Dataverse role behind it: it runs the owner
+    // as the root does, hands it a stand-in client, and answers an end that is clean — so what is measured is the entry's wiring.
+    if (id === './host/teardown-apply.js') {
+      return {
+        openTeardownApply: (o) => ({
+          own: async (work) => {
+            const outcome = { status: 'ok', cleanup: [] };
+            try {
+              return { failed: false, value: await work({ client: { env: o.env }, settle: async () => outcome }), outcome };
+            } catch (error) {
+              return { failed: true, error, outcome };
+            }
+          },
+        }),
+      };
+    }
+    if (id === './host/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),
         readJsonArg: (arg) => {
           events.push({ type: 'readJsonArg', arg });
-          return { app: { name: 'Support Desk' }, solution: { publisherPrefix: 'new' } };
+          // Valid at the structural profile: the engine's app.teardown validates the spec itself (engine/contract/app-spec.js).
+          return { app: { name: 'Support Desk' }, solution: { uniqueName: 'SupportDesk', publisherPrefix: 'new' }, entities: [{ schemaName: 'new_Ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'new_Name', displayName: 'Name' } }] };
         },
         emitResult: (ok, payload) => {
           events.push({ type: 'emitResult', ok, payload });
@@ -487,7 +537,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/apply-snapshot-store.js') {
+    if (id === './host/apply-snapshot-store.js') {
       return {
         tombstoneSnapshot: (workspaceDir) => { events.push({ type: 'tombstoneSnapshot', workspaceDir }); return { ok: true, generation: 'g-tomb', teardownId: 'td-1' }; },
         deleteSnapshot: (workspaceDir) => events.push({ type: 'deleteSnapshot', workspaceDir }),
@@ -508,7 +558,7 @@ function loadTeardownCli({
         TEARDOWN_BEAT_MS: 60000,
       };
     }
-    if (id === './lib/maker-sdk.js') {
+    if (id === './host/maker-sdk.js') {
         return {
           // The CLI builds its store explicitly via the /node adapter now, so the mocked bundle
           // must expose it too. The marker carries the root so the assertions below can still
@@ -546,7 +596,7 @@ function loadTeardownCli({
     setInterval,
     clearInterval,
   }, { filename: scriptPath });
-  return { main: mod.exports.__mainForTest, events, stderr, sdkTemp, settle: () => new Promise((resolve) => setImmediate(resolve)) };
+  return { main: mod.exports.main, events, stderr, sdkTemp, settle: () => new Promise((resolve) => setImmediate(resolve)) };
 }
 
 test('teardown CLI rejects usage errors before creating the destructive SDK client', async () => {
@@ -635,6 +685,42 @@ test('teardown CLI does not delete a workspace the safety guard refuses', async 
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   assert.strictEqual(emitted.ok, true,
     'the teardown succeeded; refusing an unsafe cleanup must not turn it into a failure');
+});
+
+// A run a kept row stopped (protected or unresolved) is incomplete: the workspace holds what a re-run needs to read that row again, so
+// the clear is refused in words, the tombstone is kept, and the exit is nonzero.
+test('teardown CLI refuses --clear-workspace, keeps the tombstone and exits nonzero when a row it owns stopped the teardown', async () => {
+  const workspaceDir = 'C:\\fixture\\.maker-workspace';
+  const view = 'view "Active Widgets" (new_widget)';
+  const survivor = { step: view, id: '6f3c1b2a-0000-4000-8000-00000000b001', outcome: 'protected', cause: 'changed-since-read' };
+  const harness = loadTeardownCli({
+    runResult: { ok: false, dryRun: false, survivors: [survivor], errors: [{ step: view, message: 'kept a row this teardown owns (…); the teardown stops here' }] },
+    runEvents: [
+      { phase: 'views', status: 'skip', skip: 'protected', label: `${view} (0 deleted, 1 kept — protected: it changed after this teardown read it (a concurrent edit), so its conditional delete was refused, 1 not attempted)`, n: 1, total: 3 },
+      { phase: 'tables', status: 'skip', skip: 'not-attempted', label: 'table new_Widget (not attempted — …)', n: 2, total: 3 },
+      { phase: 'solution', status: 'skip', skip: 'not-attempted', label: 'solution Widgets (not attempted — …)', n: 3, total: 3 },
+    ],
+    parseResult: {
+      positional: [],
+      flags: {
+        env: 'https://org.example',
+        spec: '@C:\\fixture\\app-spec.json',
+        apply: true,
+        'allow-destructive': true,
+        'clear-workspace': true,
+        workspace: workspaceDir,
+      },
+    },
+  });
+
+  await harness.main();
+
+  assert.ok(!harness.events.some((e) => (e.type === 'rmSync' && e.dir === workspaceDir) || e.type === 'clearWorkspace' || e.type === 'checkWorkspaceClearable'), 'the workspace is not cleared');
+  assert.ok(harness.events.some((e) => e.type === 'releaseTombstone' && e.keep === true), 'the changed-only tombstone is kept');
+  const err = harness.stderr.join('');
+  assert.match(err, /skipped --clear-workspace: the teardown stopped at view "Active Widgets" \(new_widget\), which kept a row it owns as protected or unresolved; the workspace \(its tombstone and page evidence\) is kept for a re-run, which reads that row again/);
+  assert.match(err, /✗ teardown finished with errors — 0 deleted, 0 not found, 0 failed, 2 not attempted, 1 protected \(3 steps\)/);
+  assert.strictEqual(harness.events.find((e) => e.type === 'emitResult').ok, false, 'the run is incomplete: nonzero exit');
 });
 
 // --clear-workspace removes the whole workspace — and with it the changed-only tombstone, which another
@@ -811,21 +897,20 @@ test('teardown CLI keeps the workspace when releasing the tombstone fails, and s
   assert.strictEqual(harness.events.find((e) => e.type === 'emitResult').ok, true);
 });
 
-test('teardown CLI dry-runs a positional spec with the default workspace and no destructive cleanup', async () => {
-  const specPath = 'D:\\Projects\\power-platform-skills-sdk\\plugins\\model-apps\\samples\\app-spec.support-desk.json';
+test('teardown CLI plans through the engine route: no SDK, scratch folder, fence or lease, and the default workspace', async () => {
+  const specPath = path.resolve(path.sep, 'maker', 'apps', 'support-desk', 'app-spec.json');
   const harness = loadTeardownCli({
     parseResult: { positional: [specPath], flags: { env: 'https://org.example' } },
     runResult: { ok: true, dryRun: true, plan: ['app module "Support Desk"'] },
   });
 
   await harness.main();
-  const emitted = harness.events.find((e) => e.type === 'emitResult');
-
-  assert.ok(harness.events.some((e) => e.type === 'runTeardown' && e.opts.apply === false));
-  assert.ok(!harness.events.some((e) => e.type === 'tombstoneSnapshot'), 'dry-runs do not touch changed-only snapshots');
-  assert.ok(!harness.events.some((e) => e.type === 'existsSync'), 'dry-runs never clear the caller workspace');
-  assert.strictEqual(emitted.ok, true);
-  assert.strictEqual(emitted.payload.dryRun, true);
+  const planned = harness.events.filter((e) => e.type === 'planForTeardown');
+  assert.deepStrictEqual(planned.map((e) => [e.env, e.workspaceDir, e.spec.migrated]), [['https://org.example', path.join(path.dirname(specPath), '.maker-workspace'), true]]);
+  for (const type of ['createMakerSdk', 'mkdtempSync', 'runTeardown', 'managedFence', 'appLease', 'assertTeardownClear', 'tombstoneSnapshot', 'existsSync']) {
+    assert.ok(!harness.events.some((e) => e.type === type), `a plan makes no ${type}`);
+  }
+  assert.deepStrictEqual(harness.events.filter((e) => e.type === 'emitResult').map((e) => [e.ok, e.payload.dryRun]), [[true, true]]);
 });
 
 test('teardown CLI emits an engine failure only after cleaning the SDK temp workspace', async () => {
@@ -885,6 +970,9 @@ test('teardown CLI entrypoint reports SDK startup failures after removing the th
       flags: {
         env: 'https://org.example',
         spec: '@D:\\Projects\\power-platform-skills-sdk\\plugins\\model-apps\\samples\\app-spec.support-desk.json',
+        // Only --apply makes an SDK now: the plan is the engine's read and has no SDK to fail to start.
+        apply: true,
+        'allow-destructive': true,
       },
     },
     sdkThrows: new Error('SDK init failed'),
@@ -901,8 +989,8 @@ test('teardown CLI entrypoint reports SDK startup failures after removing the th
 
 // ---- #changed-only snapshot lifecycle: tombstone-before-delete + delete-after-clean-teardown ----------
 const os = require('node:os');
-const snap = require('../lib/apply-snapshot.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
+const snap = require('../host/apply-snapshot.js');
+const snapStore = require('../host/apply-snapshot-store.js');
 
 function eligibleSnap(ws, appId) {
   const env = snap.makeEnvelope({ orgId: 'o', envUrl: 'https://e', appUniqueName: 'a', appId }, { generation: 'g' });
@@ -1014,13 +1102,26 @@ test('teardown --apply refuses to delete anything when the snapshot cannot be fe
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'td-snap-'));
   try {
     eligibleSnap(ws, 'app-1');
-    // Another live, young build holds the workspace lease, so the tombstone cannot be written.
-    const held = snapStore.acquireLease(ws, { now: () => Date.now(), pid: process.pid, processAlive: () => true, staleMs: snapStore.LEASE_STALE_MS });
-    assert.ok(held.ok);
+    // Another live, young writer holds the workspace lease when the teardown fences the snapshot, so the tombstone cannot be written. It is taken
+    // at the fence, not before the teardown starts: the teardown's build lease takes the workspace lease at its start and would wait for it there
+    // instead (host/app-operation-lease.js).
+    let held = null;
+    const realTombstone = snapStore.tombstoneSnapshot;
+    snapStore.tombstoneSnapshot = (...args) => {
+      held = snapStore.acquireLease(ws, { now: () => Date.now(), pid: process.pid, processAlive: () => true, staleMs: snapStore.LEASE_STALE_MS });
+      assert.ok(held.ok);
+      return realTombstone(...args);
+    };
     const sdk = presentSdk();
     const { log, logs } = logCapture();
-    const r = await teardownModelApp(desk, { apply: true, allowDestructive: true, workspaceDir: ws }, { sdk, log });
-    snapStore.releaseLease(held);
+    let r;
+    try {
+      r = await teardownModelApp(desk, { apply: true, allowDestructive: true, workspaceDir: ws }, { sdk, log });
+    } finally {
+      snapStore.tombstoneSnapshot = realTombstone;
+      if (held) snapStore.releaseLease(held);
+    }
+    assert.ok(held, 'the teardown reached its fence');
     assert.strictEqual(r.ok, false);
     assert.ok(r.errors.some((e) => /fence|tombstone/.test(e)), JSON.stringify(r.errors));
     assert.deepStrictEqual(sdk.calls.filter((c) => /^delete/.test(c.method)), [], 'no delete may run before the fence is in place');

@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "code": null,
+  "theme": {
+    "appHeader": {
+      "background": "#112233",
+      "foreground": "#FFFFFF"
+    },
+    "basePaletteColor": "#0F6CBD",
+    "logo": {
+      "tooltip": "Contoso",
+      "webResourceName": "contoso_/images/logo.svg"
+    }
+  },
+  "minimumPluginVersion": "2.21.0",
+  "themeWebResources": [
+    {
+      "name": "contoso_/images/logo.svg",
+      "displayName": "Logo",
+      "type": "svg",
+      "contentBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
+      "external": true
+    }
+  ],
+  "themeLines": [],
+  "specSha256": "88c9401c13912b2f5feadfe02decfc2f75fe93a898a60e1a47552c457d9df428"
+}

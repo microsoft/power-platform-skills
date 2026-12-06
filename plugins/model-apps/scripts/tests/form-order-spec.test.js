@@ -1,8 +1,8 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const WORK_ITEM = 'contoso_workitem';
 const PROJECT = 'contoso_project';

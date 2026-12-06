@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/write-app-spec-doc.js with --env, end to end through its main(): what it reads of the environment (the app, and the roles associated with it —
 // nothing else, and nothing written), what the document and the warnings say of it, and that a read that cannot be made never costs the document.
 // The SDK and the HTTP client are stubs here; the real bundle is driven in app-roles.test.js.
@@ -8,8 +8,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const realAuth = require('../host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 const { extensionSpec, grant } = require('./helpers/app-access-specs.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'write-app-spec-doc.js');
@@ -29,7 +29,7 @@ async function run({ spec = extensionSpec(), argv = ['--env', ENV], sdk, clientE
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(spec), 'utf8');
     const requires = {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         emitResult: (ok, payload) => {
           emitted.push({ ok, payload });
@@ -38,8 +38,8 @@ async function run({ spec = extensionSpec(), argv = ['--env', ENV], sdk, clientE
           throw exit;
         },
       },
-      // The throwaway-workspace lifecycle is the real one (lib/throwaway-sdk.js); only the SDK and the client it makes are stubs.
-      './lib/throwaway-sdk.js': {
+      // The throwaway-workspace lifecycle is the real one (host/throwaway-sdk.js); only the SDK and the client it makes are stubs.
+      './host/throwaway-sdk.js': {
         withThrowawaySdk: (options, runWith) => withThrowawaySdk({
           ...options,
           deps: {

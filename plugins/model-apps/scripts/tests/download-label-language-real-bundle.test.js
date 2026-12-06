@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The LANGUAGE of a label held in one language only, through download and rebuild — over the REAL vendored SDK, the plugin's own HTTP
 // client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, which stores each label under the LCID
 // it was sent with, as Dataverse does).
@@ -24,7 +24,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const es = (text) => ({ 3082: text });
 // A table labelled in Spanish only — its name, plural, primary column, a column, a choice's options and its lookup to a stock table —

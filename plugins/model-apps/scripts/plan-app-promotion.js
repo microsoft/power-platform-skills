@@ -2,15 +2,18 @@
 'use strict';
 // Plans promoting an app from one environment to another — PLAN ONLY. The target environment's SDK reads both
 // environments (GET only) and says whether the package could be promoted: ready, refused (with every refusal) or unknown.
-// There is no apply here and no fallback to a plain solution import; lib/promotion-plan.js explains why.
+// There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
-const fs = require('node:fs');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { findingOf, publicError } = require('./lib/readonly-operations.js');
-const { planAppPromotion } = require('./lib/promotion-plan.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { findingOf } = require('../engine/support/readonly-operations.js');
+const { runReadOperation } = require('./host/read-operation.js');
+const { createNodeStateFiles } = require('./host/node/state-files.js');
+const { NODE_CODEC } = require('./host/node/promotion-codec.js');
+const { inputOf, preReadFiles } = require('./host/node/promotion-input.js');
 
 const USAGE = 'Usage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n'
   + '         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n'
@@ -24,42 +27,27 @@ function usageExit(message) {
   process.exit(1);
 }
 
-function readJsonFile(file, what) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-  } catch {
-    throw publicError('PROMOTION_PLAN_INPUT_INVALID', `${what} must name a readable JSON file.`);
-  }
-}
-
-function readPackage(file) {
-  try {
-    return fs.readFileSync(file);
-  } catch {
-    throw publicError('PROMOTION_PLAN_INPUT_INVALID', '--package must name a readable file.');
-  }
-}
-
-/** Plans with both environments' az-token clients (a test seam: `clients`). */
+/** Plans (engine/operations/promotion-plan.js) with both environments' az-token clients (a test seam: `clients`). */
 async function planFromFlags(flags, clients = {}) {
   const sourceEnv = requireDataverseOrigin(flags['source-env']);
   const targetEnv = requireDataverseOrigin(flags['target-env']);
-  const input = {
-    packageBytes: readPackage(flags.package),
-    appUniqueName: flags.app,
-    mode: flags.mode,
-    settings: flags.settings ? readJsonFile(flags.settings, '--settings') : undefined,
-    requirements: flags.requirements ? readJsonFile(flags.requirements, '--requirements') : undefined,
-    acknowledgeNonAtomicImport: flags['acknowledge-non-atomic-import'] === true,
-    overwriteUnmanagedCustomizations: flags['overwrite-unmanaged-customizations'] === true,
-    publishWorkflows: flags['publish-workflows'] === true,
-    publishApp: flags['publish-app'] === true,
-  };
-  const sourceHttpClient = clients.source || createAzHttpClient(sourceEnv);
-  const targetHttpClient = clients.target || createAzHttpClient(targetEnv);
+  const input = inputOf(flags);
+  const { refusesEarly, port } = preReadFiles(createNodeStateFiles(), input);
+  const sourceHttpClient = clients.source || createAzHttpClient(sourceEnv, nodeTransport(sourceEnv));
+  const targetHttpClient = clients.target || createAzHttpClient(targetEnv, nodeTransport(targetEnv));
+  const plan = (makeSource, makeTarget) => runReadOperation('promotion.plan', input, {
+    capabilities: ['environment', 'files'],
+    files: port,
+    environment: {
+      sdkHttpClient: (side) => (side === 'source' ? sourceHttpClient : targetHttpClient),
+      makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }),
+      promotionCodec: () => NODE_CODEC,
+    },
+  });
+  // A refusal on a file comes before the operation touches an environment, so it needs no SDK and no folder.
+  if (refusesEarly) return plan();
   return withThrowawaySdk({ env: sourceEnv, httpClient: sourceHttpClient, prefix: 'promotion-source-' }, (makeSource) =>
-    withThrowawaySdk({ env: targetEnv, httpClient: targetHttpClient, prefix: 'promotion-target-' }, (makeTarget) =>
-      planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }), input })));
+    withThrowawaySdk({ env: targetEnv, httpClient: targetHttpClient, prefix: 'promotion-target-' }, (makeTarget) => plan(makeSource, makeTarget)));
 }
 
 async function main() {

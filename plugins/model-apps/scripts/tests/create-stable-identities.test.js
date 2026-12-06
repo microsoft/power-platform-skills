@@ -1,6 +1,6 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // Stable create identities (`createIdentity: "stable-v1"`) for declared views and charts, through the real engine
-// (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
+// (host/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
 // derives, the binding is kept in the managed binding store, and a rerun from the same or a fresh workspace binds that row
 // instead of creating a second one. A spec without the field builds exactly as before.
 
@@ -9,24 +9,25 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { ACTIVATION_VALUE } = require('../lib/creates-identity.js');
-const { createStableCreates, stableViewIdentityFor } = require('../lib/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { ACTIVATION_VALUE } = require('../../engine/contract/creates-identity.js');
+const { createStableCreates, stableViewIdentityFor } = require('../host/creates-stable-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { appComponentsFor, declaredAppPins } = require('../lib/app-components.js');
-const { indexArtifacts } = require('../lib/apply-snapshot-index.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { appComponentsFor, declaredAppPins } = require('../../engine/managed/app-components.js');
+const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
+const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -89,6 +90,17 @@ async function build(org, dir, spec, opts = {}) {
 const viewsAndCharts = (s, o) => runSdkBuild(s, { ...o, phases: ['views', 'charts'] });
 
 const creates = (r, collection) => r.writes.filter((c) => c.method === 'POST' && c.path.startsWith(`/${collection}`));
+
+// Run `before(type, id)` ahead of every push of `sdk` and of each view derived from it (sdk.withTransport): a witnessed view create
+// is pushed through a receipt-scoped view of the build's SDK (managed-feature-contract.js withDashboardReceiptView), not the SDK
+// itself, so a hook on the SDK alone would miss it. The hook sees the same pushes, in the same order, either way.
+function hookPush(sdk, before) {
+  const push = sdk.pushArtifact.bind(sdk);
+  sdk.pushArtifact = async (type, id, ...args) => { await before(type, id); return push(type, id, ...args); };
+  const derive = sdk.withTransport;
+  if (typeof derive === 'function') sdk.withTransport = (...args) => hookPush(derive.apply(sdk, args), before);
+  return sdk;
+}
 
 // Everything a build's stop says: its message, its causes and the findings it carries, as one text.
 function chainText(err) {
@@ -366,7 +378,7 @@ test('an attempt an earlier run left pending holds its table until this build pr
 
   // Control: the same store, opened on a barrier with no build to prove it, holds the table.
   const held = createPublicationBarrier();
-  require('../lib/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
+  require('../host/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
   assert.equal(held.allow('contoso_item', 'no proof'), false);
 
   // No answer acknowledged the create, so nothing proves this run made the row: the proof alone binds nothing.
@@ -441,6 +453,192 @@ test('the CLI hands every attempt the one store it opened, and a stable view is 
   assert.equal(seen.length, 2);
   assert.ok(seen.every((g) => g && g.store), 'each invocation hands its attempt the store it opened');
   assert.equal(storeOf(org, dir).readGroup('view', VIEW_KEY).committed.root.id, ids.view);
+});
+
+// The stable id is derived from the view's name, so a declared view whose name is blank has none: it is refused before any create,
+// as a declared chart with a blank name is (chart-spec-invalid), never created at a random id by the port it fell out of.
+test('a declared view with a blank name is refused before any create: by the build, and by the planner, never sent at a random id', async () => {
+  const org = createFakeBuildOrg({ entities: ENTITIES });
+  const dir = newDir();
+  const spec = stableSpec({ minimumPluginVersion: '2.21.0', charts: [], views: [{ ...makeSpec().views[0], name: '   ' }] });
+  const publicationBarrier = createPublicationBarrier();
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, publicationBarrier) });
+  await sdk.initWorkspace();
+  const out = await buildModelApp(spec, { apply: true, env: org.origin, workspaceDir: dir, appDir: dir, retryDelayMs: 0 }, { sdk, provisionSdk: sdk, runBuild: viewsAndCharts, publicationBarrier, warn: () => {}, log: () => {} });
+  assert.equal(out.ok, false, 'the build refuses the spec');
+  assert.match(out.errors.join('\n'), /view '\s+': views\[\]\.name: a view needs entity and name/);
+  assert.deepEqual(org.calls.filter((c) => c.method === 'POST' && c.path.startsWith('/savedqueries')), []);
+  // The planner refuses it too, for a caller that did not validate first.
+  const r = await build(org, dir, spec);
+  assert.match(chainText(r.err), /view-spec-invalid/);
+  assert.deepEqual(creates(r, 'savedqueries'), []);
+  // A release before this check built such a spec, so teardown's structural profile and read-only verification still read it.
+  const lax = [validateAppSpec(spec, { profile: 'structural' }), validateAppSpec(spec, { profile: 'deploy', viewKeys: 'warn' })];
+  for (const v of lax) {
+    assert.equal(v.ok, true, JSON.stringify(v.errors));
+    assert.ok(v.warnings.some((w) => /a view needs entity and name/.test(w)));
+  }
+});
+
+// Only the blank name is what an earlier release built, so only it is softened on those paths: any other fault of the same view
+// stays an error everywhere, as it was before the blank name was checked.
+test('a blank view name softens only itself: another fault of that view stays fatal in every profile, the name alone still warns or refuses', () => {
+  const view = (extra) => ({ ...makeSpec().views[0], name: '   ', ...extra });
+  const profiles = { structural: { profile: 'structural' }, verify: { profile: 'deploy', viewKeys: 'warn' }, deploy: {} };
+  const faults = [
+    [{ viewId: 'not-a-guid' }, /viewId must be a GUID/],
+    [{ columns: [{ name: 'bad name' }] }, /a column needs a logical name/],
+    [{ linkEntities: [{}] }, /name must be a logical name/],
+  ];
+  for (const [extra, wanted] of faults) {
+    for (const [label, o] of Object.entries(profiles)) {
+      const v = validateAppSpec(stableSpec({ minimumPluginVersion: '2.21.0', charts: [], views: [view(extra)] }), o);
+      assert.equal(v.ok, false, `${label} ${JSON.stringify(extra)}`);
+      assert.match(v.errors.join('\n'), wanted, `${label} ${JSON.stringify(extra)}`);
+    }
+  }
+  const blankOnly = stableSpec({ minimumPluginVersion: '2.21.0', charts: [], views: [view({})] });
+  for (const label of ['structural', 'verify']) {
+    const v = validateAppSpec(blankOnly, profiles[label]);
+    assert.equal(v.ok, true, `${label}: ${JSON.stringify(v.errors)}`);
+    assert.ok(v.warnings.some((w) => /views\[\]\.name: a view needs entity and name/.test(w)), label);
+  }
+  const strict = validateAppSpec(blankOnly, profiles.deploy);
+  assert.equal(strict.ok, false);
+  assert.match(strict.errors.join('\n'), /views\[\]\.name: a view needs entity and name/);
+  assert.equal(compileViewIntent(view({})).intent, null);
+  // A padded name is not blank, and U+200B is not ECMAScript whitespace: both are accepted, as before the check.
+  for (const name of [' Padded ', '\u200b']) {
+    const v = validateAppSpec(stableSpec({ minimumPluginVersion: '2.21.0', charts: [], views: [{ ...makeSpec().views[0], name }] }), profiles.deploy);
+    assert.equal(v.ok, true, `${JSON.stringify(name)}: ${JSON.stringify(v.errors)}`);
+  }
+});
+
+// A spec is parsed JSON, so a field meant to be text can arrive as an object, an array, null or a number — and `{"toString": 1}` is valid
+// JSON that makes String() throw. Each is a finding of the spec in every profile, never a TypeError out of validation, whatever the
+// view's name: a blank name now lets compilation go on to the view's other fields, so it must not turn their wrong types into a throw.
+test('a declared view field of the wrong type is a finding, never a throw, with a blank name or a normal one', () => {
+  const profiles = { structural: { profile: 'structural' }, verify: { profile: 'deploy', viewKeys: 'warn' }, deploy: {} };
+  const specOf = (v) => stableSpec({ minimumPluginVersion: '2.21.0', charts: [], views: [v] });
+  const validate = (v, label) => {
+    let r;
+    assert.doesNotThrow(() => { r = validateAppSpec(specOf(v), profiles[label]); }, `${label}: ${JSON.stringify(v)}`);
+    return r;
+  };
+  const reported = { ...makeSpec().views[0], name: '', columns: [{ name: 'contoso_name', relatedEntity: { toString: 'not callable' } }] };
+  for (const label of Object.keys(profiles)) {
+    const r = validate(reported, label);
+    assert.equal(r.ok, false, label);
+    assert.match(r.errors.join('\n'), /views\[\]\.columns\[0\]\.relatedEntity: /, label);
+  }
+  const full = () => ({
+    entity: 'contoso_item', name: 'Declared Items', reconcile: 'declared', key: 'k1', viewId: '00000000-0000-0000-0000-000000000001', description: 'd',
+    columns: ['contoso_name', { name: 'contoso_code', relatedEntity: 'p', sourceAttribute: 'contoso_code' }],
+    linkEntities: [{ name: 'contoso_item', from: 'contoso_itemid', to: 'contoso_itemid', alias: 'p', linkType: 'outer', filters: [{ attr: 'contoso_code', op: 'eq', value: 'x' }] }],
+    filters: [{ attr: 'contoso_code', op: 'eq', value: 'x', relatedEntity: 'p' }, { attr: 'contoso_code', op: 'in', values: ['a', 2] }],
+    sort: [{ attr: 'contoso_name', dir: 'desc', relatedEntity: 'p' }],
+  });
+  assert.equal(validate(full(), 'deploy').ok, true, 'the sweep starts from a valid declared view');
+  // What an earlier release made of each wrong type, which a spec that built then must still get: the text String() read it as, or the
+  // default a falsy value fell back to (DROP = as if the field were absent). REFUSED marks what threw, or what built a view the maker did
+  // not write ("[object Object]" as a column or filter value, "a,b" as one value, an operator the service never matches); those are findings.
+  const DROP = Symbol('absent');
+  const REFUSED = Symbol('refused');
+  const textOf = (x) => { try { return String(x); } catch { return REFUSED; } };
+  const oneValue = (x) => x === null || typeof x !== 'object' || (Array.isArray(x) && x.length === 1 && x[0] !== null && typeof x[0] !== 'object');
+  const kept = {
+    key: () => DROP, // a key that is not text was never read: the view keeps its default key
+    viewId: textOf,
+    'columns.1.relatedEntity': textOf,
+    'filters.0.relatedEntity': textOf,
+    'sort.0.relatedEntity': textOf,
+    'columns.1.sourceAttribute': (x) => (!x ? DROP : oneValue(x) ? textOf(x) : REFUSED),
+    'filters.0.op': (x) => (!x ? 'eq' : REFUSED),
+    'linkEntities.0.filters.0.op': (x) => (!x ? 'eq' : REFUSED),
+    'filters.0.value': (x) => (oneValue(x) ? textOf(x) : REFUSED),
+    'linkEntities.0.filters.0.value': (x) => (oneValue(x) ? textOf(x) : REFUSED),
+    'filters.1.values.0': (x) => (oneValue(x) ? textOf(x) : REFUSED),
+    'sort.0.dir': () => 'asc', // only the text "desc" ever sorted descending
+  };
+  const paths = ['entity', 'name', 'description', 'columns.0', 'columns.1.name', 'linkEntities.0.name', 'linkEntities.0.from', 'linkEntities.0.to',
+    'linkEntities.0.alias', 'linkEntities.0.linkType', 'linkEntities.0.filters.0.attr', 'filters.0.attr', 'sort.0.attr', ...Object.keys(kept)];
+  const scalarValue = (p) => /\.values?(\.0)?$/.test(p);
+  const wrong = ['{}', '[]', '{"toString":1}', 'null', '7', '0', '1.5', 'true', 'false', '["p"]', '["a","b"]'];
+  const cases = paths.flatMap((p) => wrong.map((w) => [p, w]))
+    // A filter value may be any scalar (a number or true/false is a real value); `description: null` is how an artifact leaves it out.
+    .filter(([p, w]) => !(scalarValue(p) && oneValue(JSON.parse(w)) && !w.startsWith('[')) && !(p === 'description' && w === 'null'));
+  const set = (v, p, x) => {
+    const keys = p.split('.');
+    const owner = keys.slice(0, -1).reduce((o, k) => o[k], v);
+    if (x === DROP) delete owner[keys[keys.length - 1]];
+    else owner[keys[keys.length - 1]] = x;
+    return v;
+  };
+  for (const name of ['', 'Declared Items']) {
+    for (const [p, w] of cases) {
+      const named = () => { const v = full(); if (p !== 'name') v.name = name; return v; };
+      const v = set(named(), p, JSON.parse(w));
+      const as = kept[p] ? kept[p](JSON.parse(w)) : REFUSED;
+      const at = `name ${JSON.stringify(name)}: ${p} = ${w}`;
+      if (as !== REFUSED) {
+        const same = set(named(), p, as);
+        assert.deepEqual(compileViewIntent(v), compileViewIntent(same), `${at} compiles as ${String(as)} did`);
+        for (const label of Object.keys(profiles)) assert.deepEqual(validate(v, label), validate(same, label), `${label}, ${at}: answered as before`);
+        continue;
+      }
+      for (const label of Object.keys(profiles)) {
+        const r = validate(v, label);
+        const own = [...r.errors, ...r.warnings].filter((f) => !/views\[\]\.name: a view needs entity and name/.test(f));
+        assert.ok(own.length > 0, `${label}, ${at} is a finding`);
+        assert.equal(r.ok, false, `${label}, ${at} is refused`);
+      }
+    }
+  }
+});
+
+// An earlier release ignored a key that is not text and built the view under its default key, so `"key": 1` must still build exactly that
+// view: the same compiled key, the same (no) findings in every profile, the same derived id, and a rerun that sends nothing.
+test('a numeric view key builds as before: ignored, so the view keeps its default key and derived id', async () => {
+  const view = { ...makeSpec().views[0], key: 1 };
+  assert.equal(compileViewIntent(view).intent.key, VIEW_KEY);
+  for (const profile of [{ profile: 'structural' }, { profile: 'deploy', viewKeys: 'warn' }, {}]) {
+    assert.deepEqual(validateAppSpec(stableSpec({ minimumPluginVersion: '2.21.0', views: [view] }), profile),
+      validateAppSpec(stableSpec({ minimumPluginVersion: '2.21.0' }), profile), JSON.stringify(profile));
+  }
+  const org = createFakeBuildOrg({ entities: ENTITIES });
+  const dir = newDir();
+  const spec = stableSpec({ views: [view] });
+  const first = await build(org, dir, spec);
+  assert.equal(first.err, undefined, first.err && first.err.message);
+  assert.equal(first.out.created.views['contoso_item|Declared Items'], derived(stableSpec()).view);
+  const again = await build(org, dir, spec);
+  assert.equal(again.err, undefined, again.err && again.err.message);
+  assert.deepEqual(again.writes, []);
+});
+
+// A blank name is the only fault an earlier release built, so on the lax paths the view still compiles to the key it was built under:
+// an explicit key it shares with another declared view is the same one-approval-for-two problem as between two named views, and is
+// reported under the same policy (structural and read-only verification warn; a build or plan refuses).
+test('a blank view name does not hide the key it shares with another declared view', () => {
+  const v = (name, key) => ({ ...makeSpec().views[0], name, key });
+  const specOf = (views) => stableSpec({ minimumPluginVersion: '2.21.0', charts: [], views });
+  const profiles = { structural: { profile: 'structural' }, verify: { profile: 'deploy', viewKeys: 'warn', declaredKeyCollisions: 'warn' }, deploy: {} };
+  const SAME = /are declared views with the same key \(view:same\)/;
+  const BLANK = /views\[\]\.name: a view needs entity and name/;
+  for (const [label, o] of Object.entries(profiles)) {
+    const r = validateAppSpec(specOf([v(' ', 'same'), v('Normal', 'same')]), o);
+    const lax = label !== 'deploy';
+    assert.equal(r.ok, lax, `${label}: ${JSON.stringify(r.errors)}`);
+    const found = (lax ? r.warnings : r.errors).join('\n');
+    assert.match(found, SAME, `${label}: the shared key is reported`);
+    assert.match(found, BLANK, `${label}: the blank name is reported`);
+    // A blank elsewhere does not hide a collision between two views that compile.
+    const other = validateAppSpec(specOf([v(' ', 'other'), v('A', 'same'), v('B', 'same')]), o);
+    assert.match((lax ? other.warnings : other.errors).join('\n'), SAME, `${label}: two named views still collide`);
+  }
+  // A blank name with another fault reserves no key: what it would be built under is not known.
+  const faulty = validateAppSpec(specOf([v(' ', 'same'), { ...v('Normal', 'same') }, { ...v('  ', 'same'), viewId: 'not-a-guid' }]), profiles.structural);
+  assert.equal(faulty.warnings.filter((w) => SAME.test(w)).length, 1);
 });
 
 // --- recovery, coverage and the managed settlement ------------------------------------------------------------------------------
@@ -702,7 +900,7 @@ test('a pending edit whose record claims an acknowledged create is proved as an 
 // or chart group has no place for one (its consumer state is the baseline alone), so a plan never hands it to prepareAttempt and
 // the store commits no originalDeclaration for either. Nothing in the build reads a group's declaration back.
 test('a stable view and chart commit with their baseline alone: no declaration is handed to the store, none is committed', async () => {
-  const { checkDeclaration, CODES } = require('../lib/managed-bindings.js');
+  const { checkDeclaration, CODES } = require('../host/managed-bindings.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const dir = newDir();
   const r = await build(org, dir, stableSpec());
@@ -714,7 +912,7 @@ test('a stable view and chart commit with their baseline alone: no declaration i
     assert.deepEqual(Object.keys(g.consumerState), ['baseline'], `${g.family}: its consumer state is the baseline alone`);
   }
   // The store's rule the build relies on: a view or chart declaration would be refused, so none is ever offered.
-  for (const i of require('../lib/creates-stable-build.js').stableIntents(stableSpec())) {
+  for (const i of require('../host/creates-stable-build.js').stableIntents(stableSpec())) {
     assert.throws(() => checkDeclaration(i.catalogKind, i.key, i.declaration), (e) => e.code === CODES.declarationRefused);
   }
 });
@@ -882,11 +1080,11 @@ test('the documented recovery keeps the store: no advice to move, delete or rese
 });
 
 // --- the build's own unacknowledged local create ---------------------------------------------------------------------------------
-const { readLocalCreateState } = require('../lib/creates-local.js');
+const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { execFileSync } = require('node:child_process');
 const normalize = (g) => String(g || '').replace(/[{}]/g, '').toLowerCase();
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-const { appUniqueName } = require('../lib/app-unique-name.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 // Every file under `dir`, by relative path, to compare a workspace byte for byte.
 function filesOf(dir) {
@@ -1099,15 +1297,13 @@ for (const kind of ['view', 'chart']) {
       const observer = createAttemptSendObserver();
       const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, observer) });
       await sdk.initWorkspace();
-      const push = sdk.pushArtifact.bind(sdk);
       let edited = false;
-      sdk.pushArtifact = async (type, artifactId, ...args) => {
+      hookPush(sdk, async (type, artifactId) => {
         if (type === kind && normalize(artifactId) === normalize(id) && !edited) {
           edited = true;
           await editElsewhere(dir, org, id, field, edit);
         }
-        return push(type, artifactId, ...args);
-      };
+      });
       const first = await build(org, dir, only(), { sdk, publicationBarrier: barrier, sendObserver: observer });
       assert.equal(edited, true);
       assert.equal(creates(first, collection).length, 0, 'the edited draft never reaches the service');
@@ -1138,9 +1334,8 @@ for (const kind of ['view', 'chart']) {
     const transmitted = [];
     const patch = org.httpClient.patch.bind(org.httpClient);
     org.httpClient.patch = async (...args) => { transmitted.push(args); return patch(...args); };
-    const push = sdk.pushArtifact.bind(sdk);
     let saved = false;
-    sdk.pushArtifact = async (type, artifactId, ...args) => {
+    hookPush(sdk, async (type, artifactId) => {
       if (type === kind && normalize(artifactId) === normalize(id) && !saved) {
         await assert.rejects(withAppBuildLease({ workspaceDir: dir, appUniqueName: appUniqueName(only()) }, () => assert.fail('another build must not enter')), { code: 'build-locked' });
         const editor = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: org.httpClient });
@@ -1149,8 +1344,7 @@ for (const kind of ['view', 'chart']) {
         await editor.updateElement(kind, id, '/name', 'Maker edit after an independent save');
         saved = true;
       }
-      return push(type, artifactId, ...args);
-    };
+    });
     const r = await build(org, dir, only(), { sdk, publicationBarrier: barrier, sendObserver: observer });
     org.httpClient.patch = patch;
     assert.equal(saved, true);
@@ -1174,17 +1368,15 @@ for (const kind of ['view', 'chart']) {
     const observer = createAttemptSendObserver();
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, observer) });
     await sdk.initWorkspace();
-    const push = sdk.pushArtifact.bind(sdk);
     let edited = false;
-    sdk.pushArtifact = async (type, artifactId, ...args) => {
+    hookPush(sdk, async (type, artifactId) => {
       if (type === kind && normalize(artifactId) === normalize(id) && !edited) {
         edited = true;
         const editor = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: org.httpClient });
         await editor.initWorkspace();
         await editor.updateElement(kind, id, '/description', edit);
       }
-      return push(type, artifactId, ...args);
-    };
+    });
     const first = await build(org, dir, spec, { sdk, publicationBarrier: barrier, sendObserver: observer });
     assert.match(String(first.err && first.err.message), /create-local-draft-changed/);
     const said = chainText(first.err);
@@ -1436,7 +1628,7 @@ test('a long view key reserves the room its commit takes; a key too long to reco
 
 // --- standalone discovery of a build whose spec leaves the app's unique name to be derived --------------------------------------
 test('standalone discovery finds the store of a build whose spec omits app.uniqueName, by the name the build derived', async () => {
-  const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const appDir = newDir();
   const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -1456,9 +1648,9 @@ test('standalone discovery finds the store of a build whose spec omits app.uniqu
 
 // A workspace path that names a file, or lies under one, cannot be a folder, so it holds no store. Windows answers ENOENT for a
 // path under a file and POSIX answers ENOTDIR; a path that IS a file answers ENOTDIR on both. Each means "no workspace there", as a
-// missing folder does, so discovery finds no debt and the caller's own folder check (lib/safe-fs.js) is what refuses the write.
+// missing folder does, so discovery finds no debt and the caller's own folder check (host/safe-fs.js) is what refuses the write.
 test('standalone discovery reads a workspace path that is a file, or lies under one, as holding no store on every platform', () => {
-  const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const file = path.join(newDir(), 'app-folder.txt');
   fs.writeFileSync(file, 'a file, not a folder\n');
@@ -1807,3 +1999,172 @@ test('#845: a sibling whose stable id cannot be computed leaves the unread twin 
     }
   }
 });
+
+// --- a stable chart's publication obligation, on the real entry ---------------------------------------------------------------------
+// The command from its real entry (build-model-app.js main), on the default engine route and on the named ambient host, over the
+// lifecycle organisation (helpers/route-oracle-org.js), whose charts have a saved and a published layer. A chart is published only by a
+// publish of its table, so what its group owes is read from its own two layers, which its proof reads by the bound id: equal layers owe
+// nothing (`not-needed`), anything else owes its table's publish of the saved hash (`owed`), and neither adds a request.
+const entry = require('./helpers/engine-entry-route.js');
+const routeOrg = require('./helpers/route-oracle-org.js');
+const { appFolder } = require('./helpers/build-command-harness.js');
+
+const ENTRY_CHART = 'contoso_project/By Status';
+// A second app over the same table (`app`) is a fresh app, so its build has no page set to list: the table's chart is all it shares.
+const entrySpec = ({ description, app } = {}) => {
+  const spec = routeOrg.spec({ minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1', entities: [entry.PROJECT],
+    charts: [{ entity: 'contoso_project', name: 'By Status', chartType: 'Pie', groupBy: 'contoso_status', reconcile: 'declared', ...(description ? { description } : {}) }] });
+  return app ? { ...spec, app: { ...spec.app, ...app } } : spec;
+};
+// The organisation's provisioned languages, which it does not model:
+//   GET /api/data/v9.2/RetrieveProvisionedLanguages  ->  { "RetrieveProvisionedLanguages": [1033] }
+const ENTRY_LANGUAGES = (req) => (req.method === 'GET' && /\/RetrieveProvisionedLanguages$/.test(req.url)
+  ? { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ RetrieveProvisionedLanguages: [1033] }) } : null);
+// The chart's published layer read (the layer reader's plain read by id), answered as Dataverse answers a row never published:
+//   GET /savedqueryvisualizations(<id>)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription
+//   -> 404 { "error": { "code": "0x80040217", ... } }
+const CHART_PUBLISHED_READ = /\/savedqueryvisualizations\([0-9a-f-]{36}\)\?\$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription$/;
+const CHART_SAVED_READ = /\/savedqueryvisualizations\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription$/;
+const NEVER_PUBLISHED = Object.freeze({ statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040217', message: 'Does Not Exist' } }) });
+const ADOPT_ENTRY_CHART = ['--non-interactive', '--allow-destructive', '--authorize', `adopt:chart:${ENTRY_CHART}`];
+
+// `extra` answers a request, given its body text, before the organisation does (null to let it).
+async function entryRun(t, route, spec, { folder, orgOf, argv, unpublished = false, extra = () => null }) {
+  const answer = (req, text) => ENTRY_LANGUAGES(req) || extra(req, text) ||  (unpublished && req.method === 'GET' && CHART_PUBLISHED_READ.test(decodeURIComponent(req.url)) ? NEVER_PUBLISHED : null);
+  if (route === 'ambient') {
+    const r = await entry.todayRun(spec, { folder, orgOf, argv, answer, t });
+    return { exit: r.exit, stderr: r.stderr, wire: r.wire };
+  }
+  const r = await entry.mainRun(t, spec, { folder, orgOf, argv, answer });
+  return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire };
+}
+// Each request as `<method> <decoded url>`, with every row id as <id> (an app's and a site map's are minted per run).
+const entryWire = (wire) => wire.map((w) => `${w.method} ${decodeURIComponent(w.url).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')}`);
+const chartGroup = (folder) => entry.bindingStore(folder).groups.find((g) => g.family === 'chart' && g.key === ENTRY_CHART);
+
+for (const route of ['engine', 'ambient']) {
+  test(`on the real entry, on the ${route} route, a fresh workspace adopting a live stable chart commits it not-needed, and a never-published one owed, from the same requests`, async (t) => {
+    const wires = [];
+    for (const live of [true, false]) {
+      const what = `${route} ${live ? 'live' : 'never published'}`;
+      const orgOf = routeOrg.makeOrg();
+      const first = appFolder(entrySpec());
+      const made = await entryRun(t, route, entrySpec(), { folder: first, orgOf, argv: entry.PUBLISH });
+      assert.equal(made.exit, 0, `${what}: the first build: ${made.stderr.slice(-600)}`);
+      const spec = entrySpec({ app: { name: 'Oracle Adopt', uniqueName: 'contoso_oracleadopt' } });
+      const folder = appFolder(spec);
+      const adopted = await entryRun(t, route, spec, { folder, orgOf, argv: ADOPT_ENTRY_CHART, unpublished: !live });
+      assert.equal(adopted.exit, 0, `${what}: the adopting build: ${adopted.stderr.slice(-600)}`);
+      const chart = chartGroup(folder);
+      assert.equal(chart.records[0].origin, 'adopted', what);
+      assert.deepEqual(chart.publication, { ...chartGroup(first).publication, state: live ? 'not-needed' : 'owed', dispatchToken: null }, `${what}: its own saved hash, no dispatch`);
+      const urls = adopted.wire.map((w) => `${w.method} ${decodeURIComponent(w.url)}`);
+      assert.deepEqual([urls.filter((u) => CHART_SAVED_READ.test(u)).length, urls.filter((u) => CHART_PUBLISHED_READ.test(u)).length], [1, 1], `${what}: one read of each layer`);
+      wires.push(entryWire(adopted.wire));
+    }
+    assert.deepEqual(wires[0], wires[1], `${route}: the same requests, filters and order whatever the layers show`);
+  });
+}
+
+// A chart this build edits owes its table's publish whatever it was before: a run with --publish sends that publish (PublishXml naming the
+// table), reads the chart's two layers after it, and confirms the group with the dispatch that paid it. In its own workspace, and in a
+// second app's (which adopts it first), on each route; the ambient route's own workspace is left out, because a rerun of an app that
+// exists lists the environment's pages through a client this harness does not answer.
+// PublishXml's body:  { "ParameterXml": "<importexportxml><entities><entity>contoso_project</entity></entities></importexportxml>" }
+const PUBLISHES_TABLE = (w) => w.method === 'POST' && /\/PublishXml$/.test(w.url) && String(w.body).includes('<entity>contoso_project</entity>');
+for (const [route, how] of [['engine', 'its own workspace'], ['engine', 'a second app\'s workspace'], ['ambient', 'a second app\'s workspace']]) {
+  test(`on the real entry, on the ${route} route, a stable chart edited in ${how} is published with its table and confirmed by its layers read after`, async (t) => {
+    const orgOf = routeOrg.makeOrg();
+    const first = appFolder(entrySpec());
+    const made = await entryRun(t, route, entrySpec(), { folder: first, orgOf, argv: entry.PUBLISH });
+    assert.equal(made.exit, 0, `the first build: ${made.stderr.slice(-600)}`);
+    const before = chartGroup(first).publication;
+    const second = how !== 'its own workspace';
+    const spec = entrySpec({ description: 'Projects by status', ...(second ? { app: { name: 'Oracle Adopt', uniqueName: 'contoso_oracleadopt' } } : {}) });
+    const folder = second ? appFolder(spec) : first;
+    if (!second) fs.writeFileSync(folder.specPath, JSON.stringify(spec));
+    const edited = await entryRun(t, route, spec, { folder, orgOf, argv: [...entry.RESUME_ARGV, ...(second ? ['--authorize', `adopt:chart:${ENTRY_CHART}`] : [])] });
+    assert.equal(edited.exit, 0, `the editing build: ${edited.stderr.slice(-600)}`);
+    const sent = edited.wire.map((w) => ({ ...w, url: decodeURIComponent(w.url) }));
+    assert.equal(sent.filter((w) => w.method === 'PATCH' && /\/savedqueryvisualizations\(/.test(w.url)).length, 1, 'the chart is edited once');
+    const published = sent.findIndex(PUBLISHES_TABLE);
+    assert.ok(published >= 0, 'its table is published');
+    assert.ok(sent.slice(published + 1).some((w) => w.method === 'GET' && CHART_PUBLISHED_READ.test(w.url)), 'the chart\'s published layer is read after the publish');
+    const { publication } = chartGroup(folder);
+    assert.equal(publication.state, 'confirmed');
+    assert.deepEqual(publication.scope, { type: 'table', table: 'contoso_project' });
+    assert.notEqual(publication.desiredSha256, before.desiredSha256, 'the edited saved layer is what is owed and paid');
+    assert.equal(typeof publication.dispatchToken, 'string', 'the dispatch that paid it');
+  });
+}
+
+// An old store: a chart group an earlier run committed `owed` with no dispatch, as every stable chart was committed before its layers
+// were compared (the run stopped at the app, before any publish). Opening it again sweeps nothing: no rule rewrites that entry from a
+// sibling, the spec or the phase, so a reopen stopped at its first chart read leaves every byte of the store as it was.
+// The app create refused unapplied, and the chart's published layer refused (not a never-published 404, which is an answer):
+//   POST /appmodules                                  -> 400 { "error": { "code": "0x80040203", ... } }
+//   GET  /savedqueryvisualizations(<id>)?$select=...  -> 404 { "error": { "code": "0x80040216", ... } }
+const refusedWith = (code) => ({ statusCode: code === '0x80040203' ? 400 : 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message: 'refused' } }) });
+const APP_REFUSED = (req) => (req.method === 'POST' && /\/appmodules$/.test(req.url) ? refusedWith('0x80040203') : null);
+const CHART_READ_REFUSED = (req) => (req.method === 'GET' && CHART_PUBLISHED_READ.test(decodeURIComponent(req.url)) ? refusedWith('0x80040216') : null);
+const storeText = (folder) => fs.readFileSync(path.join(folder.workspaceDir, fs.readdirSync(folder.workspaceDir).find((n) => /^managed-bindings\..+\.json$/.test(n))), 'utf8');
+for (const route of ['engine', 'ambient']) {
+  test(`on the real entry, on the ${route} route, reopening a store whose stable chart is owed with no dispatch leaves its bytes as they were`, async (t) => {
+    const orgOf = routeOrg.makeOrg();
+    const spec = entrySpec();
+    const folder = appFolder(spec);
+    const stopped = await entryRun(t, route, spec, { folder, orgOf, argv: ['--non-interactive'], unpublished: true, extra: APP_REFUSED });
+    assert.notEqual(stopped.exit, 0, 'the earlier run stopped at the app');
+    const { publication } = chartGroup(folder);
+    assert.deepEqual([publication.state, publication.dispatchToken], ['owed', null]);
+    const before = storeText(folder);
+    const reopened = await entryRun(t, route, spec, { folder, orgOf, argv: ['--non-interactive', '--allow-destructive'], extra: CHART_READ_REFUSED });
+    assert.notEqual(reopened.exit, 0);
+    assert.match(reopened.stderr, /managed-publication-unverified — the saved and published layers of managed chart "contoso_project\/By Status" could not be read/);
+    assert.equal(storeText(folder), before, 'every byte of the store as it was');
+    assert.deepEqual(reopened.wire.filter((w) => w.method !== 'GET' && /savedqueryvisualizations|PublishXml/.test(w.url)), [], 'nothing written to the chart, nothing published');
+  });
+
+  // The same old store reopened by a run with --publish. Its views' rewrite publishes their table, which covers the chart, so the
+  // publisher's assessment of that table reads the chart's layers before the send. Matching layers (this organisation answers a chart's
+  // plain read by id with its saved row) settle the old entry `not-needed` with no dispatch before the send: the publish only carries the
+  // chart, so its layers are not read after it. A never-published chart (its read answers 404 until a PublishXml names its table) is
+  // unequal: the same publish is its debt's dispatch, and the read after it confirms the group. A raced generation and an uncertain old
+  // dispatch cannot be staged from the entry; publishManagedScope pins them (managed-publication.test.js).
+  for (const live of [true, false]) {
+    test(`on the real entry, on the ${route} route, reopening a store whose stable chart is owed with no dispatch settles it from its layers when ${live ? 'live as saved, before its table is published' : 'never published, by its table\'s publish'}`, async (t) => {
+      const orgOf = routeOrg.makeOrg();
+      const spec = entrySpec();
+      const folder = appFolder(spec);
+      const stopped = await entryRun(t, route, spec, { folder, orgOf, argv: ['--non-interactive'], unpublished: true, extra: APP_REFUSED });
+      assert.notEqual(stopped.exit, 0, 'the earlier run stopped at the app');
+      const owed = chartGroup(folder).publication;
+      assert.deepEqual([owed.state, owed.dispatchToken], ['owed', null]);
+      // What the store held for the chart when its table's publish was sent.
+      let atSend = null;
+      const extra = (req, text) => {
+        if (!atSend && PUBLISHES_TABLE({ method: req.method, url: req.url, body: text })) atSend = chartGroup(folder).publication;
+        return !live && !atSend && req.method === 'GET' && CHART_PUBLISHED_READ.test(decodeURIComponent(req.url)) ? NEVER_PUBLISHED : null;
+      };
+      const reopened = await entryRun(t, route, spec, { folder, orgOf, argv: entry.RESUME_ARGV, extra });
+      assert.equal(reopened.exit, 0, reopened.stderr.slice(-600));
+      const sent = reopened.wire.map((w) => ({ ...w, url: decodeURIComponent(w.url) }));
+      assert.equal(sent.filter((w) => w.method !== 'GET' && /savedqueryvisualizations/.test(w.url)).length, 0, 'nothing written to the chart');
+      assert.equal(sent.filter(PUBLISHES_TABLE).length, 1, 'its table published once');
+      const readsAfter = sent.slice(sent.findIndex(PUBLISHES_TABLE) + 1).filter((w) => w.method === 'GET' && CHART_PUBLISHED_READ.test(w.url)).length;
+      const { publication } = chartGroup(folder);
+      assert.equal(atSend.state, 'dispatching');
+      assert.equal(atSend.desiredSha256, owed.desiredSha256, 'the saved hash it owed');
+      if (live) {
+        // The send journals a carried group with the publication it held before it (`carriedFrom`): the settled entry.
+        assert.deepEqual(atSend.carriedFrom && [atSend.carriedFrom.state, atSend.carriedFrom.dispatchToken], ['not-needed', null], 'settled before the send, with no dispatch');
+        assert.equal(readsAfter, 0, 'its published layer is not read after the publish');
+      } else {
+        assert.equal(atSend.carriedFrom, undefined, 'the publish is its debt\'s dispatch, not a carry');
+        assert.ok(readsAfter >= 1, 'its published layer is read after the publish');
+      }
+      // Either way the publish's dispatch confirms it: the one it paid, or the one that carried it live as saved.
+      assert.deepEqual([publication.state, publication.desiredSha256, publication.dispatchToken], ['confirmed', owed.desiredSha256, atSend.dispatchToken]);
+    });
+  }
+}

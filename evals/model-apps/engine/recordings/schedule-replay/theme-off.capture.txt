@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "code": null,
+  "theme": "(absent)",
+  "minimumPluginVersion": "2.13.0",
+  "themeWebResources": [],
+  "themeLines": [],
+  "specSha256": "9d83ed65744c01ef79828ecc39dce37b4d331351db91fbbb52b69e500a22b52e"
+}

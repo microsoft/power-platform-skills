@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Contract tests for the transactional intent -> tsx promotion (scripts/promote-intent-pages.js).
 //
 // The property under test is ATOMICITY: /app-builder Phase 1.5 dispatches N page workers and any
@@ -15,7 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const CLI = path.join(__dirname, '..', 'promote-intent-pages.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): the script these tests run reads the page with the lexer
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): the script these tests run reads the page with the lexer
 // alone (MODEL_APPS_LEXER_ALONE). parser-check.test.js holds what the parser settles, and the tests below what promotion does with it.
 const lexerAlone = (t) => { process.env.MODEL_APPS_LEXER_ALONE = '1'; t.after(() => { delete process.env.MODEL_APPS_LEXER_ALONE; }); };
 
@@ -319,7 +319,7 @@ test('refuses a token in the regex after an element whose text looks like a para
   }
 });
 
-// The same pages, read as the TypeScript parser reads them where the lexer guessed (lib/typescript-views.js): every call is seen, and the pages promote.
+// The same pages, read as the TypeScript parser reads them where the lexer guessed (host/typescript-views.js): every call is seen, and the pages promote.
 test('promotes the pages the lexer misreads, read as TypeScript parses them', () => {
   const spec = twoPageSpec();
   spec.pages[0].navigatesTo = [{ targetKey: 'detail' }];

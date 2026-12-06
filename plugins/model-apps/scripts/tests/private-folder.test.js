@@ -1,5 +1,5 @@
-'use strict';
-// A folder, and a file in it, that only the current user can use (lib/private-folder.js): the settings copy the pac import fallback is given holds values the maker has not shared, and a temporary folder is
+'use strict'; // @test area=hosts layer=entry kind=behaviour
+// A folder, and a file in it, that only the current user can use (host/private-folder.js): the settings copy the pac import fallback is given holds values the maker has not shared, and a temporary folder is
 // the least private place there is — what it grants is inherited by everything made inside it. The Windows route runs `whoami` and `icacls` through the process runner, so it is tested here with a stand-in for
 // the runner that answers as those two programs do (their real output, as measured: the SDDL `icacls /save` writes, the CSV line `whoami /user` prints), on every platform; the POSIX route with a stand-in for
 // the file system, for the cases a real one will not give on demand; and the real thing, where the platform has it, in solution-settings-snapshot.test.js (Windows access lists) and below (permission bits).
@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createPrivateFile, lockDownFolder, parseUserSid, ownerOnlyProblem, spellingOf } = require('../lib/private-folder.js');
+const { createPrivateFile, lockDownFolder, parseUserSid, ownerOnlyProblem, spellingOf } = require('../host/private-folder.js');
 const { spawnSync } = require('node:child_process');
 
 const SID = 'S-1-12-1-1111111111-2222222222-3333333333-4444444444';

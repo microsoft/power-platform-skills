@@ -1,8 +1,8 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // SKILL <-> SDK SURFACE CONTRACT — the regression guard for a vendored-SDK swap.
 //
 // The build/teardown engines drive Dataverse entirely through the vendored bundle
-// (scripts/vendor/cds-maker-sdk.cjs). Almost all unit coverage exercises a HAND-WRITTEN
+// (scripts/vendor/cds-maker-sdk.v2.core.cjs, through host/sdk-bundle.js). Almost all unit coverage exercises a HAND-WRITTEN
 // mock (mockSdk in sdk-build.test.js / sdk-teardown.test.js), so if a re-vendored SDK
 // RENAMES or REMOVES a method the skill calls, every mock-based test stays green while the
 // real bundle breaks at runtime. That is exactly how a big SDK refactor slips through.
@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const LIB_DIR = path.resolve(__dirname, '..', 'lib');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
 
@@ -36,7 +36,7 @@ const SKILL_SDK_SURFACE = [
   'addEntityPrivilegesToRole',
   'addSolutionComponent',
   // `scripts/data-fix.js` plans a row repair by reads only and applies it through the SDK's conditional row writer
-  // (lib/data-fix-runner.js).
+  // (engine/data/fix-runner.js).
   'applyDataFix',
   'associateRecords',
   'configureRowSummary',
@@ -44,7 +44,7 @@ const SKILL_SDK_SURFACE = [
   'createArtifact',
   'createColumn',
   // A new table's ordinary columns follow the table in ONE atomic change set (entity-provision.js), which needs the
-  // transport's `postRaw` (lib/sdk-http-client.js); a refusal falls back to `createColumn` per column.
+  // transport's `postRaw` (host/sdk-http-client.js); a refusal falls back to `createColumn` per column.
   'createColumns',
   'createCustomerColumn',
   'createGlobalOptionSet',
@@ -70,27 +70,26 @@ const SKILL_SDK_SURFACE = [
   // (unsynced-edits.js). The check fails open: without this method the engine writes as it always did.
   'diffArtifact',
   'disassociateRecords',
+  // An SDK instance is ended before its workspace folder is removed (engine/transport/sdk-lifetime.js), so no handle outlives the folder.
+  'dispose',
   'enrichDefaultViews',
-  // Declared business rules and business process flows (lib/rule-settlement.js, lib/bpf-settlement.js) stage the workflow row's
-  // write first, save its id and body before anything is sent, then send exactly that staged write under the artifact lock.
-  'executePrepared',
   // `scripts/solution-settings.js template --solution` exports the solution it makes the deployment settings of (unmanaged), then reads the
   // package by staging it (`getDeploymentSettingsTemplate`); `import` applies the settings file in the import (`importSolution`).
   'exportSolution',
   'fetchArtifact',
-  // Quick Find resolves the table's one default Quick Find view from the SDK's own list (lib/quick-find.js).
+  // Quick Find resolves the table's one default Quick Find view from the SDK's own list (engine/features/views/quick-find.js).
   'fetchArtifactList',
   'fetchEntityMetadata',
-  // `scripts/solutions.js inspect --include-artifacts` lists what the SDK can read of a solution (lib/solution-inventory.js).
+  // `scripts/solutions.js inspect --include-artifacts` lists what the SDK can read of a solution (engine/read/solution-inventory.js).
   'fetchSolution',
   'findArtifact',
   'findColumns',
   'findTables',
-  // `scripts/genpage.js types` writes the RuntimeTypes a page is authored against (lib/genpage-sdk.js `runtimeTypes`): the SDK's own generator, one read of the
+  // `scripts/genpage.js types` writes the RuntimeTypes a page is authored against (host/genpage-sdk.js `runtimeTypes`): the SDK's own generator, one read of the
   // tables' metadata that loads no compiler — in place of `pac model genpage generate-types`.
   'generateGenPageRuntimeTypes',
   'getAiReadiness',
-  // app.theme (lib/app-theme.js) reads the app's stored and resolved theme, and writes it with publish:false.
+  // app.theme (engine/features/app/app-theme.js) reads the app's stored and resolved theme, and writes it with publish:false.
   'getAppTheme',
   'getArtifact',
   'getColumnVisualization',
@@ -98,14 +97,14 @@ const SKILL_SDK_SURFACE = [
   // connectivity reads, which need the factory's `connectivity` option); `scripts/list-connections.js` lists the connections.
   'getConnectorOperationSchema',
   'getDeploymentSettingsTemplate',
-  // The push preview (lib/push-preview.js) previews exactly the set it prepared in its throwaway workspace, and these
+  // The push preview (host/push-preview.js) previews exactly the set it prepared in its throwaway workspace, and these
   // name that set; `previewPush` answers per artifact.
   'getDirtyArtifacts',
   'getEntityPrivileges',
   // `scripts/list-languages.js` reads the environment's languages (the planner's language detection, in place of
   // `pac model list-languages`): LCIDs only — three GETs, no workspace — and maps them to culture codes itself.
   'getEnvironmentLanguages',
-  // The dry run's read-only question to the app folder's workspace (workspaceBindingNote in lib/workspace-binding.js): which
+  // The dry run's read-only question to the app folder's workspace (workspaceBindingNote in host/workspace-binding.js): which
   // environment it belongs to. It reads manifest.json and nothing else — unlike `listArtifacts`, which also parses every
   // saved copy it lists.
   'getManifest',
@@ -115,7 +114,7 @@ const SKILL_SDK_SURFACE = [
   'importSolution',
   'initWorkspace',
   'insertStatusValue',
-  // Verify's command-control inspection and dashboard witness (lib/feature-verify.js), by reads only.
+  // Verify's command-control inspection and dashboard witness (engine/verify/feature-verify.js), by reads only.
   'inspectArtifact',
   // The deferred routing-description push reads the app copy's dirty flag, so it never replays an earlier
   // run's unpushed edits (sdk-build.js).
@@ -123,8 +122,10 @@ const SKILL_SDK_SURFACE = [
   'listConnections',
   'listConnectorOperations',
   'moveElement',
-  // The staging half of the declared-workflow write above: it builds the request without sending it.
-  'prepareArtifactUnlocked',
+  // Declared business rules and business process flows (host/rule-settlement.js, host/bpf-settlement.js) stage the workflow row's
+  // write first (preparePush sends nothing and returns exactly what will be sent), save its id and body before anything is
+  // sent, then send exactly that preparation (pushPrepared, under the artifact lock; refused if the local copy changed since).
+  'preparePush',
   'previewPush',
   'previewPushAll',
   'publishArtifact',
@@ -134,6 +135,7 @@ const SKILL_SDK_SURFACE = [
   // is refused or a target in it fails.
   'publishArtifacts',
   'pushArtifact',
+  'pushPrepared',
   'queryRecords',
   'removeElement',
   'removeRowSummary',
@@ -141,7 +143,7 @@ const SKILL_SDK_SURFACE = [
   'retrieveSetting',
   'seedRecordGraph',
   'setAppAiFeatures',
-  // app.theme (lib/app-theme.js) reads the app's stored and resolved theme, and writes it with publish:false.
+  // app.theme (engine/features/app/app-theme.js) reads the app's stored and resolved theme, and writes it with publish:false.
   'setAppTheme',
   'setColumnVisualization',
   // Offers a form to specific security roles (AB#6648526). The roles are NOT a relationship —
@@ -155,13 +157,12 @@ const SKILL_SDK_SURFACE = [
   // Written by the app-shell phase for `app.newLook` — the modern shell is a per-app SETTING
   // (`NewLookAlwaysOn`), not an appmodule column.
   'saveSettingValue',
-  // The SDK's own write wrapper: it runs a schema write, then forgets the metadata the SDK cached for the table. The name column's length of
-  // a table an earlier attempt created is written through the raw client, addressed by MetadataId, instead of through `updateColumn`, which
-  // resolves the column by name (entity-provision.js, updateTextColumnLengthById) — and so asks for the same cache invalidation. The call is
-  // optional (an SDK without it has no cache to forget), which is why a bundle that drops it must be noticed HERE: nothing else would fail.
-  'schemaWrite',
+  // `schemaWrite` is not on this list: the name column's length of a table an earlier attempt created is written by `updateColumn` given
+  // the column's identity (both MetadataIds and both logical names; entity-provision.js, updateTextColumnLengthById), which goes through
+  // the SDK's connection and so forgets the metadata the SDK cached for the table itself. That the cache is forgotten is pinned on the
+  // real bundle by table-columns-in-create.test.js ("a debt's update ... the metadata the SDK cached for the table is forgotten").
   'setEntityIcon',
-  // App Spec `solution.version` (lib/configuration-artifacts.js): the SDK writes the solution row's version, so a bundle
+  // App Spec `solution.version` (host/configuration-artifacts.js): the SDK writes the solution row's version, so a bundle
   // that drops it would turn a declared version into a silent no-op.
   'setSolutionVersion',
   // Wave 2 header/navigation refresh (`app.headerNavigationRefresh`). Used instead of a raw setting
@@ -173,8 +174,9 @@ const SKILL_SDK_SURFACE = [
   'updateRecord',
   'updateTable',
   'updateWebResource',
-  // Holds the workspace lock around the declared-workflow staging and send, so no other write to the same artifact interleaves.
-  'withArtifactLock',
+  // The sample-data step seeds through a view of the SDK that counts the writes it sends (entity-provision.js provisionSampleData),
+  // so a seed that wrote nothing is reported as a reuse. The view is the same SDK over a wrapped transport.
+  'withTransport',
   // ⚠ `validateBusinessRule` was REMOVED from this list deliberately. The SDK no longer exposes it:
   // the designer's completeness validator now runs INTERNALLY on every business-rule save, so an
   // incomplete rule is refused by `pushArtifact` rather than by an opt-in call. Re-adding it here
@@ -238,6 +240,9 @@ function calledSdkMethods() {
     }
   };
   walk(SCRIPTS_DIR);
+  // The build writer's parts moved from scripts/lib/build-writer into engine/build/writer; their calls are still the engine's calls,
+  // so the walk covers that folder too (a moved part must not take its SDK calls out of the guarded list).
+  walk(path.resolve(SCRIPTS_DIR, '..', 'engine', 'build', 'writer'));
   // Receivers: any identifier that plausibly holds an SDK instance, not a two-name allow-list.
   //
   // A review found `provisionSdk.initWorkspace()` in build-model-app.js was invisible to the old

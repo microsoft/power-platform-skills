@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // Layer 3 eval: lock the runtime phase/step SEQUENCE of a build (as tee'd into the build journal).
 // Unlike the dry-run plan golden, this captures what actually executes — idempotency skips, the
 // default-view enrichment step, publish, etc. A drift here means the build's behavior changed.
@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { assertGolden } = require('./helpers/golden.js');

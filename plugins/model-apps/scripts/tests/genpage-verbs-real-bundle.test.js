@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The page backend's operations behind scripts/genpage.js — describe, delete, removeFromApp, runtimeTypes, defaultViews, baseLanguage, and the placement that finishes
 // itself when the app does not show the page — through the REAL vendored SDK bundle, over the stateful fake of the page tables with one app laid over it
 // (helpers/fake-genpage-server.js `appTransport`: the app's saved and published navigation, its component rows, `PublishXml`). What these prove that genpage-sdk-verbs.test.js
@@ -7,7 +7,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 
 const OTHER = '77777777-7777-4777-8777-777777777777';

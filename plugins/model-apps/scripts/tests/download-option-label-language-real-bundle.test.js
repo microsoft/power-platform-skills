@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The LANGUAGE of Choice option labels two options share, through download and rebuild — over the REAL vendored SDK, the plugin's own
 // HTTP client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, which stores each label under the
 // LCID it was sent with, as Dataverse does).
@@ -22,7 +22,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const LANGUAGES = { baseLanguage: 1033, provisionedLanguages: [1033, 1036, 3082] };
 // A Choice column whose options are labelled in French and Spanish only, built in an environment whose base language is English.

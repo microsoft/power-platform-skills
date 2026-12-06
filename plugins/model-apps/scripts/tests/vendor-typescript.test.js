@@ -1,6 +1,6 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Guards the vendored TypeScript compiler (scripts/vendor/typescript/, built by _vendor-build/build-typescript.js) that the
-// bundled SDK compiles generative pages with (lib/typescript-compiler.js). The SDK accepts only the maker portal's minor
+// bundled SDK compiles generative pages with (host/typescript-compiler.js). The SDK accepts only the maker portal's minor
 // version (5.8) and compiles a page as the portal does, so what matters is that the vendored file IS the official
 // typescript@5.8.3 compiler, only minified:
 //   - every committed byte matches PROVENANCE.json, which pins the npm tarball and the source file it came from;
@@ -16,7 +16,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const { loadVendoredTypeScript, VENDOR_DIR } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript, VENDOR_DIR } = require('../host/typescript-compiler.js');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'vendored-typescript');
 const provenance = JSON.parse(fs.readFileSync(path.join(VENDOR_DIR, 'PROVENANCE.json'), 'utf8'));

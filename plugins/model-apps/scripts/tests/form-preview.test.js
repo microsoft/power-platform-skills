@@ -1,7 +1,7 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
-const { renderFormWireframe, renderForms } = require('../lib/form-preview.js');
+const { renderFormWireframe, renderForms } = require('../../engine/features/forms/preview.js');
 
 function spec() {
   return {

@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { booleanFlagError } = require('../lib/pcf-cli-flags.js');
-const { parseArgs } = require('../lib/dataverse-auth.js');
+const { parseArgs } = require('../host/dataverse-auth.js');
 
 const scriptsDir = path.join(__dirname, '..');
 

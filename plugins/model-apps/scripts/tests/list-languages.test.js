@@ -1,14 +1,18 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/list-languages.js, end to end through its main(): flags, the origin check, the one SDK read, the planner's
 // output, and the throwaway workspace — with the SDK and the HTTP client stubbed (the real bundle is driven in
 // list-languages-real-bundle.test.js).
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first workspace sweeps the plugin's temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const realAuth = require('../host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'list-languages.js');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -20,7 +24,7 @@ async function run(argv, answer = { baseLanguage: 1033, provisioned: [1033], ava
   const emitted = [];
   const emitOptions = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload });
@@ -30,8 +34,8 @@ async function run(argv, answer = { baseLanguage: 1033, provisioned: [1033], ava
         throw exit;
       },
     },
-    // The throwaway-workspace lifecycle is the real one (lib/throwaway-sdk.js); only the SDK and the client it makes are stubs.
-    './lib/throwaway-sdk.js': {
+    // The throwaway-workspace lifecycle is the real one (host/throwaway-sdk.js); only the SDK and the client it makes are stubs.
+    './host/throwaway-sdk.js': {
       withThrowawaySdk: (options, runWith) => withThrowawaySdk({
         ...options,
         deps: {
@@ -223,7 +227,7 @@ const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8');
 const squash = (text) => text.replace(/^[ \t]*>[ \t]?/gm, '').replace(/\s+/g, ' ');
 
 test('the planner\u2019s example output is the shape — and the exact ASCII text — the script prints, field for field', () => {
-  const { describeEnvironmentLanguages } = require('../lib/lcid-cultures.js');
+  const { describeEnvironmentLanguages } = require('../host/lcid-cultures.js');
   const block = /```json\r?\n(\{"ok":true[^\r\n]*\})\r?\n```/.exec(read('agents', 'genpage-planner.md'));
   assert.ok(block, 'the planner shows the script\u2019s JSON line');
   assert.match(block[1], /^[\x00-\x7e]*$/, 'the script prints pure ASCII, so the example does');
@@ -336,7 +340,7 @@ test('END TO END: a refused read prints one `ok: false` ASCII line on stdout, th
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an `ok: false` line — no languages, and no English default in their place', () => {
-  const { resolveExecutable } = require('../lib/process-runner.js');
+  const { resolveExecutable } = require('../host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

@@ -1,5 +1,5 @@
-'use strict';
-// The build command (build-model-app.js main) under the build lease (lib/app-operation-lease.js): what it does BEFORE the lease, what it does under
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The build command (build-model-app.js main) under the build lease (host/app-operation-lease.js): what it does BEFORE the lease, what it does under
 // it, and what it prints after it is let go.
 //
 // An apply takes the app's build lease after its arguments, its spec and its paths are checked and BEFORE the auth check, the language read, the
@@ -16,8 +16,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
-const realEntityProvision = require('../lib/entity-provision.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const realEntityProvision = require('../host/entity-provision.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 const SPEC = {
   schemaVersion: 2,

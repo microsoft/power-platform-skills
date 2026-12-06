@@ -25,7 +25,7 @@ const fs = require('node:fs');
 const zlib = require('node:zlib');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const { makeWritesBlocking } = require('../lib/output-redaction.js');
+const { makeWritesBlocking } = require('../host/output-redaction.js');
 
 // typescript@5.8.3, as the npm registry publishes it (`npm view typescript@5.8.3 dist`): the tarball's sha1 and sha512,
 // and the SHA-256 of the one file vendored from it. Bump all three together, deliberately.
@@ -97,7 +97,7 @@ const minified = Buffer.from(code, 'utf8');
 if (!/Copyright \(c\) Microsoft Corporation/.test(code.slice(0, 4000))) throw new Error('the minified compiler lost its license header');
 
 // Both ways a host can evaluate it must expose the compiler: as a function body in this realm (the plugin's loader,
-// lib/typescript-compiler.js) and as a plain script in a bare context (a host that evaluates `typescript.js` as a script).
+// host/typescript-compiler.js) and as a plain script in a bare context (a host that evaluates `typescript.js` as a script).
 const asFunction = vm.runInThisContext(`(function () {\n${code}\n;return ts;\n})`, { filename: 'typescript.min.js' })();
 const bare = vm.createContext({});
 vm.runInContext(code, bare, { filename: 'typescript.min.js' });

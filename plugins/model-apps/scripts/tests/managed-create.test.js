@@ -1,10 +1,10 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The managed kinds' create bridge: only a matched envelope that carries the SDK's exact-match evidence for a create
 // that execute saved is a match; a port failure after execute saved, a malformed match and a created answer without a
 // readable id are never success.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runManagedCreate } = require('../lib/managed-create.js');
+const { runManagedCreate } = require('../../engine/managed/create.js');
 const { stableCreates, stableId } = require('./helpers/stable-creates.js');
 
 const request = { kind: 'dashboard', key: 'sales', identity: { name: 'Sales' }, childKeys: ['tile:a'] };

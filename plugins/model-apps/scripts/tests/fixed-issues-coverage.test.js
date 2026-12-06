@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Every bug this plugin has fixed must have a test that NAMES it.
 //
 // This is a coverage GUARD, not a coverage metric. The failure it prevents is specific and has

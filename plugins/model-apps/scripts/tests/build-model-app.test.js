@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Thin wiring test for build-model-app.js: validation gate, dry-run, and that apply
 // threads through to the SDK engine (runSdkBuild). The engine's per-phase behavior is
 // covered exhaustively in sdk-build.test.js.
@@ -9,12 +9,12 @@ const fs = require('node:fs');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require(path.join(__dirname, '..', 'build-model-app.js'));
+const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
-const { verifySpec } = require(path.join(__dirname, '..', 'lib', 'verify-spec.js'));
-const { resolveLanguageCode } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
-const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
-const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+const { verifySpec } = require(path.join(__dirname, '..', 'host', 'verify-spec.js'));
+const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
+const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
 
 const desk = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8')
@@ -33,7 +33,7 @@ function mockSdk() {
   let idc = 0;
   const store = {};
   const sdk = {
-    queryRecords: async (e) => (e === 'solution' ? [] : [{ publisherid: 'pub-1' }]),
+    queryRecords: async (e) => (e === 'organization' ? [{ languagecode: 1033 }] : e === 'solution' ? [] : [{ publisherid: 'pub-1' }]),
     createPublisher: async () => ({ id: 'pub-new' }),
     createSolution: async (o) => { calls.push(['createSolution', o]); return { id: 'sol-1' }; },
     createTable: async (o) => { calls.push(['createTable', o]); return { logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s` }; },
@@ -203,9 +203,11 @@ test('languageCode option overrides the org base language', async () => {
   assert.ok(calls.some((c) => c[0] === 'createColumn' && c[2] && c[2].languageCode === 3082), 'column create uses the override');
 });
 
-test('language resolution falls back cleanly when the provision stub has no queryRecords', async () => {
-  const lc = await resolveLanguageCode({ provision: {}, spec: {} });
-  assert.strictEqual(lc, 1033);
+// The base language is resolved or the build stops before writing (#447): 1033 is exactly the value that stamps a non-English organization's labels in a
+// language nobody chose, so it is no longer a fallback. The refusal is typed and deterministic, and names the way on.
+const unresolvedLanguage = (pattern) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false && /nothing was written/.test(err.message) && /--language-code/.test(err.message) && (!pattern || pattern.test(err.message));
+test('language resolution refuses, typed, when the provision stub has no queryRecords', async () => {
+  await assert.rejects(async () => { await resolveLanguageCode({ provision: {}, spec: {} }); }, unresolvedLanguage(/no Dataverse reader/));
 });
 
 test('language resolution ignores an invalid override and still honors a valid spec languageCode', async () => {
@@ -213,16 +215,89 @@ test('language resolution ignores an invalid override and still honors a valid s
   assert.strictEqual(lc, 1031);
 });
 
-test('language resolution warns when org-language discovery fails but still falls back', async () => {
-  const warnings = [];
-  const lc = await resolveLanguageCode({
-    provision: { queryRecords: async () => { throw new Error('boom'); } },
-    spec: {},
-    warn: (msg) => warnings.push(msg),
-  });
-  assert.strictEqual(lc, 1033);
-  // The warning must carry the underlying cause, not just announce that a fallback happened.
-  assert.ok(warnings.some((w) => /base language/i.test(w) && /boom/.test(w)));
+// A read that FAILED is no language the organization lacks: the environment was not reached, or did not answer with its organization row. The
+// stop says that, names the environment and the cause, and sends the maker to --env, the sign-in and the network — not to --language-code,
+// which would only carry the build to its next request to the same environment.
+const refusedLanguage = (env) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
+  && err.message === `could not read the organization's base language from ${env}: read of organization refused (HTTP 403), so nothing was written. Grant the sign-in read on organization, or pass --language-code (or --languageCode) <lcid>.`;
+const unreadableLanguage = (env, cause) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
+  && err.message === `could not read the organization's base language from ${env} (${cause}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`;
+
+test('language resolution refuses when org-language discovery fails, naming the cause', async () => {
+  await assert.rejects(async () => {
+    await resolveLanguageCode({ provision: { queryRecords: async () => { throw new Error('boom'); } }, spec: {}, warn: () => {} });
+  }, unreadableLanguage('the environment', 'boom'));
+});
+
+test('an apply that cannot read the base language says the environment was not reached or did not answer, names it and the cause, and does not ask for a language code', async () => {
+  const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
+  const { readOrgLanguageCode } = require('../host/dataverse-auth.js');
+  const env = 'https://fabrikam.crm.dynamics.com';
+  const over = (request) => resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, readOrg: (url, failed) => readOrgLanguageCode(url, request, failed), provisionedLanguages: async () => null });
+  const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
+  for (const [answer, cause] of [
+    [async () => { throw new Error(notFound); }, notFound],
+    [async () => { throw new Error('Request failed: connect ECONNREFUSED'); }, 'Request failed: connect ECONNREFUSED'],
+    [async () => ({ status: 401, data: null }), 'HTTP 401'],
+    [async () => ({ status: 503, data: 'Service Unavailable' }), 'HTTP 503'],
+    [async () => ({ status: 200, data: '<html>sign in</html>' }), 'HTTP 200 without the organization rows'],
+  ]) await assert.rejects(over(answer), unreadableLanguage(env, cause), cause);
+  // A 403 is an answer, not an environment that was not reached: the sign-in may not read the organization table, and a --language-code
+  // gets past that one read. The stop says so, whether the refusal comes back as a status or as the SDK's error.
+  await assert.rejects(over(async () => ({ status: 403, data: { value: [{ languagecode: 1031 }] } })), refusedLanguage(env));
+  await assert.rejects(resolveLanguageCode({ provision: { queryRecords: async () => { throw Object.assign(new Error('Principal user is missing prvReadOrganization privilege'), { statusCode: 403 }); } }, spec: {}, environment: env }), refusedLanguage(env));
+  // The organization's row WAS read and names no usable language: that is still a missing language, and still says how to name one.
+  for (const value of [[], [{ languagecode: null }], [{ languagecode: 0 }], [{ languagecode: 'de-DE' }]]) {
+    await assert.rejects(over(async () => ({ status: 200, data: { value } })), unresolvedLanguage(/base language \(organization\.languagecode was missing or not a valid LCID\)/), JSON.stringify(value));
+  }
+  assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1031 }] } })), 1031);
+});
+
+// The same reads through the `languages` port (engine/ports/languages.js) as a host composes it (host/node/ports.js languageReads): the
+// same refusals, word for word, and the same language; the provisioned list is read through the port too. A port that lacks a read is
+// refused by name before anything is read.
+test('the authoring language read through the languages port stops and resolves as the injected readers do', async () => {
+  const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
+  const { nodePorts } = require('../host/node/ports.js');
+  const env = 'https://fabrikam.crm.dynamics.com';
+  const over = (answer, provisioned = null, languageCode) => {
+    const request = async (url, method, apiPath) => (apiPath === 'RetrieveProvisionedLanguages'
+      ? { status: 200, data: { RetrieveProvisionedLanguages: provisioned } }
+      : answer());
+    const { languages } = nodePorts({ languageReads: { load: () => require('../host/dataverse-auth.js'), request } });
+    return resolveAuthoringLanguage({ envUrl: env, languageCode, spec: {}, warn: () => {}, languages });
+  };
+  const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
+  await assert.rejects(over(async () => { throw new Error(notFound); }), unreadableLanguage(env, notFound));
+  await assert.rejects(over(async () => ({ status: 503, data: 'Service Unavailable' })), unreadableLanguage(env, 'HTTP 503'));
+  await assert.rejects(over(async () => ({ status: 403, data: null })), refusedLanguage(env));
+  await assert.rejects(over(async () => ({ status: 200, data: { value: [] } })), unresolvedLanguage(/base language \(organization\.languagecode was missing or not a valid LCID\)/));
+  assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1031 }] } }), [1031, 1033]), 1031);
+  // The provisioned list is read through the port: a language named that the organization does not have provisioned is refused.
+  await assert.rejects(over(async () => ({ status: 200, data: { value: [{ languagecode: 1033 }] } }), [1033], 3082), /3082/);
+  assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1033 }] } }), [1033, 3082], 3082), 3082);
+
+  let read = 0;
+  const halfPort = { orgLanguageCode: async () => { read += 1; return 1033; } };
+  await assert.rejects(resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, languages: halfPort }), { code: 'PORT_MISSING', ports: ['languages.provisionedLanguages'] });
+  assert.strictEqual(read, 0);
+  assert.strictEqual('languages' in nodePorts(), false, 'no languages port unless the host hands in the socket its reads are sent on');
+});
+
+// The build's halt for a workspace folder of another environment comes when its SDK opens the folder, which is made with the language, so
+// after this read. A build that cannot read the language asks for that later stop first, and reports it in place of its own.
+test('a language refusal is preceded by the stop the build would meet later, when there is one; a read that succeeds, or verify\'s hook, never asks', async () => {
+  const halt = Object.assign(new Error('the build stopped: the workspace folder belongs to another environment'), { code: 'WORKSPACE_ORG_MISMATCH' });
+  let asked = 0;
+  const first = async () => { asked += 1; return halt; };
+  const failing = { queryRecords: async () => { throw new Error('HTTP 503'); } };
+  await assert.rejects(resolveLanguageCode({ provision: failing, spec: {}, refusedFirst: first }), (err) => err === halt);
+  await assert.rejects(resolveLanguageCode({ provision: { queryRecords: async () => [] }, spec: {}, refusedFirst: first }), (err) => err === halt);
+  assert.strictEqual(asked, 2);
+  await assert.rejects(resolveLanguageCode({ provision: failing, spec: {}, refusedFirst: async () => null }), unreadableLanguage('the environment', 'HTTP 503'));
+  assert.strictEqual(await resolveLanguageCode({ provision: { queryRecords: async () => [{ languagecode: 1036 }] }, spec: {}, refusedFirst: first }), 1036);
+  assert.strictEqual(await resolveLanguageCode({ provision: failing, spec: {}, refusedFirst: first, undetermined: () => null }), null);
+  assert.strictEqual(asked, 2);
 });
 
 // A caller that has to KNOW the language rather than choose one — `--verify`, holding an existing deployment to the language its labels were
@@ -250,9 +325,9 @@ test('language resolution lets a caller that must not guess take the failure, wi
   assert.strictEqual(await resolveLanguageCode({ provision: {}, spec: { languageCode: 1031 }, languageCode: 3082, undetermined: unknown }), 3082);
   assert.strictEqual(await resolveLanguageCode({ provision: { queryRecords: async () => [{ languagecode: 1036 }] }, spec: {}, undetermined: unknown }), 1036);
   assert.deepStrictEqual(asked, []);
-  // And a build that passes no hook keeps its fallback and its warning, exactly as before.
-  assert.strictEqual(await resolveLanguageCode({ provision: { queryRecords: async () => { throw new Error('boom'); } }, spec: {}, warn: (m) => warnings.push(m) }), 1033);
-  assert.strictEqual(warnings.length, 1);
+  // And a build that passes no hook refuses, typed, without a warning standing in for the refusal.
+  await assert.rejects(async () => { await resolveLanguageCode({ provision: { queryRecords: async () => { throw new Error('boom'); } }, spec: {}, warn: (m) => warnings.push(m) }); }, unreadableLanguage('the environment', 'boom'));
+  assert.deepStrictEqual(warnings, []);
 });
 
 test('auto-verify (opts.verify) runs the injected reconcile and attaches r.verify on pass', async () => {
@@ -374,7 +449,7 @@ test('isTransientHalt classifies lock/timeout/429/503 as transient, others not',
   assert.ok(isTransientHalt({ cause: { message: 'SQL timeout expired' } }));
   assert.ok(isTransientHalt({ message: 'More than one concurrent Delete requests detected' }));
   // A SQL deadlock victim was rolled back, so running the idempotent build again is safe — captured live. Said in words alone (an error with no status), it is still read; as the service answers it, a 500, it takes the
-  // generic SQL error code every SQL failure shares AND the platform's signature in the service's own answer (lib/retry-policy.js, isDeadlockVictimAnswer): neither alone is a deadlock victim.
+  // generic SQL error code every SQL failure shares AND the platform's signature in the service's own answer (host/retry-policy.js, isDeadlockVictimAnswer): neither alone is a deadlock victim.
   const DEADLOCK = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
   const answered = (words, code) => Object.assign(new Error(`HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1): ${words}`), { code: 'CONNECTION_ERROR', statusCode: 500, url: 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1)', cause: { error: { ...(code ? { code } : {}), message: words } } });
   assert.ok(isTransientHalt({ message: `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1): ${DEADLOCK}` }));
@@ -413,12 +488,12 @@ test('isTransientHalt: a halt that names the words it is judged by is judged by 
 
 // ── What a halt is judged by ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A halt's message is the plugin's own, and it quotes what the maker named; the failure the halt wraps is the service's. The decision to run the whole build again reads the second, by
-// structure first (the HTTP status, the transport, the SDK's typed errors) and by the service's words after — never the first. lib/retry-policy.js holds the rule; halt-retry-policy.test.js holds each halt.
+// structure first (the HTTP status, the transport, the SDK's typed errors) and by the service's words after — never the first. host/retry-policy.js holds the rule; halt-retry-policy.test.js holds each halt.
 const SERVICE_URL = "https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout Reader'";
 const serviceError = (statusCode, words, url = SERVICE_URL) => Object.assign(new Error(`${statusCode > 0 ? `HTTP ${statusCode} from ${url}` : `Transport failure reaching ${url}`}: ${words}`), { code: 'CONNECTION_ERROR', statusCode, url });
 
 test('isTransientHalt: a halt is judged by the failure it wraps — its own message, which quotes the maker, is never read', () => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const quoting = 'security role "SQL Timeout Reader" could not be authored: same-name role is managed';
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed' })), false, 'a halt with no failure behind it');
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed', cause: new Error('same-name role is managed') })), false, 'a failure with nothing transient in it');
@@ -462,13 +537,13 @@ test('transient auto-retry: a refusal whose message quotes a name that reads as 
   assert.strictEqual(await run(serviceError(503, 'The service is unavailable.')), 4, 'a 503: the first run and three more');
 });
 
-// The lag is the SERVICE's answer — an HTTP 400 — and a 400 is final unless the service names the condition by the code it returns (lib/retry-policy.js): `QueryBuilderNoAttribute`, "The specified attribute does not
+// The lag is the SERVICE's answer — an HTTP 400 — and a 400 is final unless the service names the condition by the code it returns (host/retry-policy.js): `QueryBuilderNoAttribute`, "The specified attribute does not
 // exist on this entity" (https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes). The words alone — which any answer that echoes a table can hold — decide nothing; the code
 // says what kind of answer it is, and the spec says whether the missing column is one this build creates. The SDK's own ConnectionError carries the answer's body as its cause.
 // Live-captured words, renamed onto the support-desk sample: a view pushed moments after the build created the relationship whose lookup the view names. `new_CustomerId` is declared with mixed case; Dataverse
 // reports the logical (lower-case) name.
 const LAG_WORDS = "The column, fetchxml, has invalid fetch.  Error : 'new_ticket' entity doesn't contain attribute with Name = 'new_customerid' and NameMapping = 'Logical' (look up";
-const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('../lib/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
+const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('../host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
 
 test('isTransientHalt: the lag is run again when the service names it by its code and the spec creates the column — and by nothing the answer\'s words say', () => {
   const spec = desk;
@@ -526,6 +601,29 @@ test('transient auto-retry: a view rejected for a lookup the build just created 
   assert.ok(calls.some((c) => c[0] === 'createSolution'), 'the build ran');
 });
 
+test('transient auto-retry: an attempt that noted a final push outcome is never run again, even when the error it reports is transient', async () => {
+  // A sibling's write whose outcome is final (engine/managed/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
+  // running the attempt again would send that write again, whichever error the limiter reported.
+  const { noteFinalOutcome } = require('../../engine/support/push-facts.js');
+  const publicationBarrier = require('../host/publication-barrier.js').createPublicationBarrier();
+  const { sdk } = mockSdk();
+  const sent = [];
+  const push = sdk.pushArtifact;
+  sdk.pushArtifact = async (type, ...rest) => {
+    if (type !== 'view') return push(type, ...rest);
+    sent.push(rest[0]);
+    noteFinalOutcome(publicationBarrier, { type: 'form', id: '00000000-0000-4000-8000-000000000001', code: 'PUSH_OUTCOME_UNKNOWN', scope: null });
+    throw lagAnswer(LAG_WORDS);
+  };
+  const events = [];
+  const journal = { path: 'x', record: (e) => events.push(e), close: () => {} };
+  await assert.rejects(buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0 }, { sdk, journal, publicationBarrier }));
+  // The views of one attempt are pushed side by side; no view is pushed twice, as a second attempt would.
+  assert.ok(sent.length > 0);
+  assert.strictEqual(new Set(sent).size, sent.length, 'each view sent once: one attempt');
+  assert.ok(!events.some((e) => e.status === 'retry'), 'no retry');
+});
+
 test('transient auto-retry: a view rejected for a column the spec never declared halts at once', async () => {
   const { sdk } = mockSdk();
   const push = sdk.pushArtifact;
@@ -570,7 +668,7 @@ test('transient auto-retry: a declared column that never appears exhausts the re
   assert.strictEqual(events.filter((e) => e.status === 'retry').length, 3, 'three retries, then the halt');
 });
 
-// The lag of a TABLE the build has only just created (lib/retry-policy.js, markFreshTable). Live-captured: the update of a default view, which names its table, is refused 400 `0x80040203` while the server that
+// The lag of a TABLE the build has only just created (host/retry-policy.js, markFreshTable). Live-captured: the update of a default view, which names its table, is refused 400 `0x80040203` while the server that
 // validates it does not have the new table, and a read of the table's forms is refused 400 `0x80041102` in the same window. Neither is a refusal of the request; a run again succeeds. The same answers are final for
 // a table no attempt of this invocation created, and for any other answer.
 const NO_TABLE_WORDS = 'Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml';
@@ -696,7 +794,7 @@ test('transient auto-retry: the same answers for a table the build did not creat
 });
 
 test('isTransientHalt: the lag of a created table is read only where the build marked the table, and the answer names no other', () => {
-  const { markFreshTable } = require('../lib/retry-policy.js');
+  const { markFreshTable } = require('../host/retry-policy.js');
   const answers = [noTable(), lagAnswer(notInCache('new_ticket'), '0x80041102')];
   for (const answer of answers) {
     assert.strictEqual(isTransientHalt(answer, { spec: desk }), false, 'no mark: the answer alone decides nothing');
@@ -907,9 +1005,9 @@ test('transient auto-retry: a non-transient halt is NOT retried', async () => {
 // ── A throttle's wait crosses the layers, and the waits the build's own layers add are one budget with the HTTP client's ─────────────────────────────────
 // The page backend sends a throttled page write again up to six times, waiting what the service asked; when that is not enough it raises an error that carries the last ask (`retryAfterMs`) and the moment before which
 // nothing may be sent (`retryNotBefore`). The loop that runs the build again then waits for THAT — never its own, shorter, backoff — and every wait it spends on a throttle comes out of the budget the backend spends from:
-// five minutes for the whole run (lib/throttle-budget.js). A wait that does not fit ends the run with a halt that says what the service asked, and that a later run continues.
+// five minutes for the whole run (engine/transport/throttle-budget.js). A wait that does not fit ends the run with a halt that says what the service asked, and that a later run continues.
 const throttleDriver = async ({ failures, budget, retryDelayMs, spec = desk, onRun }) => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   let attempts = 0;
@@ -958,7 +1056,7 @@ test('retry loop: the wait the service asked for crosses to the build — it is 
 
 test('retry loop: the ask is a moment on the clock — what has passed since the answer is not waited again, and a fraction of a second is waited as the whole second the service counts in', async () => {
   // The failure was raised 2.5 s before the loop looked at it (the layers between did work): 4.5 s of the 7 s are left, and that is waited as 5 s.
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   const sleeps = [];
@@ -1005,7 +1103,7 @@ test('retry loop: every wait the build adds for a throttle comes out of one budg
 });
 
 test('retry loop: the budget is the run\'s — the backend\'s waits count, so what is left for the build is what the backend did not spend — and a caller may give a smaller one', async () => {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   // The backend spent 250 s: a 60 s ask does not fit in the 50 that are left.
   const spentByBackend = makeThrottleBudget();
   spentByBackend.spend(250000);
@@ -1027,7 +1125,7 @@ test('retry loop: the budget is the run\'s — the backend\'s waits count, so wh
   assert.ok(own.budgets[0].spentMs() >= 3000, 'and a throttle that asked for nothing still waited the build\'s backoff, which is a throttle wait too');
 });
 
-// The HTTP client draws its waits for a throttled answer from this same budget (lib/sdk-http-client.js). A wait that does not fit is not taken: the answer comes back as the 429 it is — the SDK's error carries none of what the service asked, nor
+// The HTTP client draws its waits for a throttled answer from this same budget (host/sdk-http-client.js). A wait that does not fit is not taken: the answer comes back as the 429 it is — the SDK's error carries none of what the service asked, nor
 // that nothing more was sent — and the client tells the budget (`decline`). The loop reads that, so a request the budget stopped ends the run as the budget's halt does, with what the service asked, and is not run again to be refused again.
 const declinedBy = (askedMs, waitMs = askedMs, spent = 250000) => (n, clock, advance, throttle) => { if (n === 1) { throttle.spend(spent); throttle.decline({ askedMs, waitMs }); } };
 const sdkThrottle = () => throttledFailure(0, 0);
@@ -1106,7 +1204,7 @@ test('retry loop: the waits the loop takes are on stderr — the retry line says
 // same three: only the wait before each is longer, and it is drawn from the same five-minute budget as any other throttle. The SDK raises the refusal as:
 //   { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: 429, url: 'https://x/api/data/v9.2/PublishXml',
 //     cause: { error: { code: '0x8004F064', message: 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment.' } } }
-// and the HTTP client records the answer's Retry-After on that body (HTTP_RETRY_AFTER, lib/sdk-http-client.js).
+// and the HTTP client records the answer's Retry-After on that body (HTTP_RETRY_AFTER, host/sdk-http-client.js).
 const HTTP_RETRY_AFTER_KEY = Symbol.for('power-platform-skills.http-retry-after');
 const LOCK_WORDS = 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment.';
 const publishAnswerError = ({ status = 429, code = '0x8004F064', url = 'https://x/api/data/v9.2/PublishXml', message = LOCK_WORDS, ask } = {}) => {
@@ -1115,18 +1213,18 @@ const publishAnswerError = ({ status = 429, code = '0x8004F064', url = 'https://
   return Object.assign(new Error(`HTTP ${status} from ${url}: ${message}`), { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: status, url, cause: body });
 };
 const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
-// The publish the lock's wait is for, as the build raises it (lib/sdk-build.js): a web resource written and not confirmed (`WEB_RESOURCE_UNVERIFIED` with its id,
+// The publish the lock's wait is for, as the build raises it (host/sdk-build.js): a web resource written and not confirmed (`WEB_RESOURCE_UNVERIFIED` with its id,
 // whose next run writes it again by id, or reads the page manifest's copy and writes it again where it differs, before it publishes). And one it is not for: a
 // generative page saved and not published (the halt `pages-publish-failed`), whose next run does not compare the compiled runtime the service publishes, so it keeps
 // the ordinary wait. Each carries the publish's answer as its cause.
 const pageRefused = (opts) => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryFrom } = require('../lib/retry-policy.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
+  const { retryFrom } = require('../host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return new BuildHalt(`page "Overview" was updated as p1 and saved, but publishing it failed (${cause.message})`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(cause) });
 };
 const resourceRefused = (opts) => {
-  const { serviceFailure } = require('../lib/retry-policy.js');
+  const { serviceFailure } = require('../host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return Object.assign(serviceFailure(`Web resource 'contoso_/app.js' (wr-1): ${cause.message}`, { cause }), { code: 'WEB_RESOURCE_UNVERIFIED', id: 'wr-1' });
 };
@@ -1170,7 +1268,7 @@ test('retry loop: the Retry-After of a lock-refused publish is honoured — a lo
 });
 
 test('retry loop: the lock\'s own wait takes no more than the budget has left — and when not even the ordinary backoff fits, the build stops as it did', async () => {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const spent = (ms) => { const b = makeThrottleBudget(); b.spend(ms); return b; };
   const tight = await throttleDriver({ budget: spent(280000), failures: (n) => (n === 1 ? resourceRefused() : null) });
   assert.strictEqual(tight.halt, null);
@@ -1206,8 +1304,8 @@ test('retry loop: only a 429 that names the lock by its code, answered to a web-
 // a view's, a site map's, an app's (the SDK's, or the plugin's own publishAppComponents), the bulk publish — keeps the ordinary wait, as before: its next run is not
 // shown to write or read the target first, so a longer wait would only make a blind re-publish likelier to land.
 test('retry loop: a lock-refused publish whose next run is not proven to write or read its target first — a table, an app, the plugin\'s own app publish — keeps the ordinary 3, 6, 12 s', async () => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryFrom } = require('../lib/retry-policy.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
+  const { retryFrom } = require('../host/retry-policy.js');
   const bare = await throttleDriver({ failures: () => publishAnswerError() });
   assert.strictEqual(bare.attempts, 4);
   assert.deepStrictEqual(secondsOf(bare.sleeps), [3, 6, 12], `the SDK's table or app publish, refused by the lock: ${bare.sleeps}`);
@@ -1215,7 +1313,7 @@ test('retry loop: a lock-refused publish whose next run is not proven to write o
   const tableHalt = () => new BuildHalt('publishing table contoso_item failed', { phase: 'publish', code: 'publish-failed', recoverable: true, ...retryFrom(publishAnswerError({ code: '0x80071151', ask: { askedMs: 60000, notBefore: 1800000000000 + 60000 } })) });
   assert.deepStrictEqual(secondsOf((await throttleDriver({ failures: (n) => (n === 1 ? tableHalt() : null) })).sleeps), [3], 'under another halt, with a Retry-After of its own: the ordinary wait');
 
-  const { publishAppComponents } = require('../lib/app-components.js');
+  const { publishAppComponents } = require('../../engine/managed/app-components.js');
   const APP = '11111111-2222-3333-4444-555555555555';
   const refused = await publishAppComponents({ post: async () => ({ status: 429, headers: { 'Retry-After': '50' }, body: { error: { code: '0x80071151', message: LOCK_WORDS } } }) }, APP, { sleep: async () => {} }).then(() => null, (e) => e);
   assert.strictEqual(refused.code, 'APP_TABLES_NOT_PUBLISHED', 'the refusal is what it always was');
@@ -1224,7 +1322,7 @@ test('retry loop: a lock-refused publish whose next run is not proven to write o
 });
 
 // A generative page saved and not published (the halt `pages-publish-failed`) is not one of the publishes the lock's wait is for: its next run reads the page by id and
-// compares the source, but not the compiled runtime the service publishes (lib/genpage-sdk.js, planEdits), so a page whose compiled row an import replaced during a
+// compares the source, but not the compiled runtime the service publishes (host/genpage-sdk.js, planEdits), so a page whose compiled row an import replaced during a
 // longer wait would be published as it is. It keeps the 2.27.0 waits exactly — even with a lock code and a Retry-After on the answer.
 test('retry loop: a generative page whose publish the customization lock refused keeps the ordinary 3, 6, 12 s and the same four runs, as in 2.27.0', async () => {
   const all = await throttleDriver({ failures: () => pageRefused({ code: '0x80071151' }) });
@@ -1399,8 +1497,9 @@ async function attemptsOf(errors, { spec = desk, configure } = {}) {
 }
 // The support desk with a name column length asked of its Ticket table, and an SDK that can read and set it. `reads` are the reads of the
 // column's length, `identity` the reads of which table answers to the name, `definitions` the reads of the column's whole definition, and
-// `tableId` is the id of the table that answers. A debt is paid by requests addressed with the MetadataIds it records (the table's and its
-// name column's), not through the SDK's updateColumn, which resolves them by name again — so the update is a PUT of the column's definition.
+// `tableId` is the id of the table that answers. A debt is paid by the SDK's updateColumn given the column's identity — the MetadataIds it
+// records (the table's and its name column's) and both logical names — not by updateColumn given names, which resolves them by name again;
+// `writes` are those identity updates. What the identity update sends is the SDK's, pinned on the real bundle by table-columns-in-create.test.js.
 const deskAskingALength = () => { const spec = jclone(desk); spec.entities.find((e) => e.schemaName === 'new_ticket').primaryAttribute.maxLength = 120; return spec; };
 const NAME_URL = `/EntityDefinitions(${TICKET_ID})/Attributes(${NAME_ID})`;
 function lengthSdk(sdk, { current = 850, update, tableId = TICKET_ID } = {}) {
@@ -1408,6 +1507,13 @@ function lengthSdk(sdk, { current = 850, update, tableId = TICKET_ID } = {}) {
   const reads = [];
   const identity = [];
   const definitions = [];
+  const byNames = sdk.updateColumn;
+  sdk.updateColumn = async (column, ...rest) => {
+    if (!column || typeof column !== 'object') return byNames.call(sdk, column, ...rest);
+    writes.push([column, rest[0]]);
+    if (update) await update();
+    return undefined;
+  };
   sdk.dataverse = {
     get: async (url) => {
       if (/\?\$select=MetadataId,PrimaryNameAttribute$/.test(url)) {
@@ -1451,11 +1557,10 @@ test('a halt no retry follows sets the length of a table whose debt no attempt t
   const out = await attemptsOf([owingLengths(TRANSIENT, [lengthDebt()]), new Error('bad request')], { spec: deskAskingALength(), configure: (sdk) => { spy = lengthSdk(sdk); } });
   assert.match(out.error.message, /bad request/, 'the halt is what is reported');
   assert.strictEqual(out.attempts, 2);
-  assert.deepStrictEqual(spy.writes, [[NAME_URL, { MetadataId: NAME_ID, LogicalName: 'new_name', MaxLength: 120, '@odata.type': 'Microsoft.Dynamics.CRM.StringAttributeMetadata' }, { 'MSCRM.MergeLabels': 'true' }]],
-    'the length asked, written once, to the column the debt records: addressed by the ids, with the labels kept');
+  assert.deepStrictEqual(spy.writes, [[{ tableId: TICKET_ID, columnId: NAME_ID, entityLogicalName: 'new_ticket', columnLogicalName: 'new_name' }, { maxLength: 120 }]],
+    'the length asked, set once, on the column the debt records: addressed by the ids, with both names for the SDK to prove them by');
   assert.strictEqual(spy.identity.length, 1, 'after one read of which table answers to the name');
   assert.deepStrictEqual(spy.reads, [`${NAME_URL}/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength`], 'and one read of the column, by the ids');
-  assert.deepStrictEqual(spy.definitions, [`${NAME_URL}/Microsoft.Dynamics.CRM.StringAttributeMetadata`], 'and one of its definition');
   assert.deepStrictEqual(out.warnings, []);
 });
 
@@ -1497,8 +1602,8 @@ test('a build that succeeds after a retry settles nothing: what the retry owed i
 // confirm, sdk-build.js haltOnUnconfirmedRetirements) settles nothing an earlier attempt of the same run left: no table publish and no
 // name column length, because nothing may be sent after it. It says what is left instead, and the halt says which attempt stopped.
 // Every other halt settles as before (the control).
-const { BuildHalt: StopHalt } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
-const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'lib', 'retry-policy.js'));
+const { BuildHalt: StopHalt } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'host', 'retry-policy.js'));
 const STOP_FINDINGS = [{ key: 'contoso_item/main/declared item', code: 'managed-not-settled', message: 'managed form "contoso_item/main/declared item" (its retirement could not be confirmed: busy); the build stopped before writing anything, and the next build reads it again' }];
 function retirementStop({ signal = true } = {}) {
   const halt = new StopHalt('retirement of form "contoso_item/main/declared item": managed-not-settled — the build stopped before writing anything, and the next build reads it again', { phase: 'preflight', code: 'managed-not-settled', recoverable: false, retry: STOP_RETRY.NEVER });
@@ -1578,11 +1683,10 @@ test('transient auto-retry: no retries in dry-run', async () => {
 const cell = (fn) => ({ control: { fieldName: fn } });
 const formOf = (fields) => ({ tabs: [{ columns: [{ sections: [{ rows: fields.map((f) => ({ cells: [cell(f)] })) }] }] }] });
 
+// In the temp folder, not beside this file: the suite walks its own tests folder (url-service-parity reads every .json there) while the
+// tests run in parallel, and a walk that listed a workspace this file was removing failed (ENOENT/EPERM) on a loaded machine.
 function makeTestWorkspace(name) {
-  const dir = path.join(__dirname, '.tmp-prune-approvals', `${name}-${process.pid}-${Date.now()}`);
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
+  return fs.mkdtempSync(path.join(require('node:os').tmpdir(), `prune-approvals-${name}-`));
 }
 
 function cleanupTestWorkspace(dir) {
@@ -1622,7 +1726,7 @@ test('envTruthy: only 1/true (case-insensitive) count as set', () => {
 
 test('collision gate: a non-interactive run refuses an existing app without --allow-destructive', async () => {
   const { sdk, calls } = mockSdk();
-  sdk.queryRecords = async (set) => (set === 'appmodule' ? [{ appmoduleid: 'app-x' }] : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
+  sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : set === 'appmodule' ? [{ appmoduleid: 'app-x' }] : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
   const r = await buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0, nonInteractive: true }, { sdk, provisionSdk: sdk });
   assert.strictEqual(r.ok, false);
   assert.ok(r.errors.some((e) => /allow-destructive/.test(e)), 'halt names --allow-destructive');
@@ -1631,12 +1735,40 @@ test('collision gate: a non-interactive run refuses an existing app without --al
 
 test('collision gate: --allow-destructive lets a non-interactive run proceed to update the app', async () => {
   const { sdk, calls } = mockSdk();
-  sdk.queryRecords = async (set) => (set === 'appmodule' ? [{ appmoduleid: 'app-x' }] : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
+  sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : set === 'appmodule' ? [{ appmoduleid: 'app-x' }] : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
   const r = await buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0, nonInteractive: true, allowDestructive: true }, { sdk, provisionSdk: sdk });
   assert.notStrictEqual(r.ok, false, 'not halted by the gate');
   assert.ok(calls.some((c) => c[0] === 'createSolution'), 'proceeded past the gate into the build');
 });
 
+// The apply above refuses an existing app when the run is unattended. A dry run of that same run said "Re-run with --apply to execute",
+// and an unattended caller must not add --allow-destructive on its own, so an additive edit could never apply and nothing said so before
+// the apply. The dry run now predicts that refusal and names the remedy; an interactive dry run, one given the flag, and one for a new
+// app keep the summary they always had. It writes nothing either way.
+test('collision gate: a non-interactive dry run of an existing app says the apply will refuse, and names the remedy', async () => {
+  const dryRun = async (app, opts, given = {}) => {
+    const { sdk, calls } = mockSdk();
+    sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : set === 'appmodule' ? (app ? [{ appmoduleid: 'app-x' }] : []) : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
+    sdk.findArtifact = async (kind) => (kind === 'app' && app ? { id: 'app-x' } : null);
+    const logs = [];
+    const r = await buildModelApp(desk, { apply: false, env: 'https://x', livePlan: true, ...opts }, { sdk, provisionSdk: sdk, log: (m) => logs.push(m), ...given });
+    assert.strictEqual(r.dryRun, true);
+    assert.deepStrictEqual(calls, [], 'a dry run writes nothing');
+    const summary = logs.filter((l) => /▢ dry run —/.test(l));
+    assert.strictEqual(summary.length, 1, logs.join('\n'));
+    return summary[0];
+  };
+  const unattended = await dryRun(true, { nonInteractive: true });
+  assert.match(unattended, / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists, and updating it needs --allow-destructive\. Pass that flag only when the maker has approved updating this app, or run the apply interactively\.$/, unattended);
+  assert.doesNotMatch(unattended, /Re-run with --apply to execute/);
+  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('../../engine/support/stages.js').STAGES.data }]]) {
+    assert.match(await dryRun(app, opts), /\. Re-run with --apply to execute\.$/, JSON.stringify({ app, opts }));
+  }
+  // A --stage data run plans no app step, but its apply runs the same gate: the unattended dry run reads whether the app exists.
+  assert.match(await dryRun(true, { nonInteractive: true, phases: require('../../engine/support/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
+  // A --changed-only apply that re-uploads page content only skips the gate, and only that apply can tell: the dry run says so, and does not over-predict.
+  assert.match(await dryRun(true, { nonInteractive: true }, { changedOnlyPlan: true }), / An unattended apply \(--non-interactive\) will refuse unless --changed-only finds that only page content changed \(that fast apply does not run this check\): app 'new_supportdesk' already exists, and updating it needs --allow-destructive\./);
+});
 test('destructive gate: build halts on a form-field removal without --allow-destructive', async () => {
   const { sdk, calls } = mockSdk();
   const def = Object.assign(formOf(['new_name']), { __explicitLayout: true, __primaryField: 'new_name' });
@@ -1851,7 +1983,7 @@ test('--authorize: an untyped key that could name a view and a chart, or two nam
 test('a printed --authorize approval reaches the CLI parser as ONE argument and names exactly the key it was printed for', () => {
   const { shellTokens } = require('./helpers/shell-tokens.js');
   const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'lib', 'cli-failure.js'));
+  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
   const spec = {
     entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_Kind', type: 'Choice', options: ['A', 'B'] }] }],
     views: [{ entity: 'new_ticket', name: 'Declared Items', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Plain', reconcile: 'declared', columns: ['new_name'] }],
@@ -1880,7 +2012,7 @@ test('a printed --authorize approval reaches the CLI parser as ONE argument and 
 // every shell reads literally for `$`, a backtick, `\` and `!`. A key no spelling is proven for (a `"`, an apostrophe together with one of those, a control character)
 // gets none: the exact key as a JSON string, to pass as ONE argument, and never a claim that no spelling exists.
 test('authorizeFlag prints a spelling only when every shell passes it on unchanged, and otherwise gives the exact key', () => {
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'lib', 'cli-failure.js'));
+  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
   const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
   assert.strictEqual(authorizeFlag('adopt:view:t/Items'), '--authorize adopt:view:t/Items');
   for (const name of ['Declared Items', 'Item (open) & more', 'a|b #c', 'caf\u00E9 page', 'It\'s; mine', 'a\tb', 'it\u2019s']) {
@@ -1924,7 +2056,7 @@ test('authorizeFlag prints a spelling only when every shell passes it on unchang
 // The printed text itself goes through each real shell this machine has, and the arguments it delivers go through the CLI's own parser: the approval a maker
 // pastes is exactly the one the build named, for a plain key, white space, an apostrophe with a semicolon, an ampersand, `$`, a backtick, `\` and `!`.
 test('the printed --authorize hint, pasted into each real shell, reaches the CLI parser as exactly the key it names', (t) => {
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'lib', 'cli-failure.js'));
+  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
   const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
   const { runPrintedFlags, skipWithoutShells } = require('./helpers/printed-flag-shells.js');
   const names = ['Plain', 'Declared Items', 'It\'s; mine', 'a & b', 'cost $5', 'a`b', 'C:\\x y', 'C:\\x y\\z', 'Wow!', 'it\u2019s', 'q\u201Cr\u201D'];
@@ -2093,7 +2225,7 @@ test('--deployment-settings: an unreadable file, bad JSON or a bad entry stops t
       const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
         argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--deployment-settings', path.join(dir, file)],
         env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-        requires: { './lib/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
+        requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
       });
       await assert.rejects(cli.main(), (e) => e.exitCode === 1, file);
       assert.match(cli.stderrText(), why, file);
@@ -2113,7 +2245,7 @@ test('--deployment-settings without a value is refused by the flag contract befo
     const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
       argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--deployment-settings'],
       env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-      requires: { './lib/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
+      requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
     });
     await assert.rejects(cli.main(), (e) => e.exitCode === 1);
     assert.match(cli.stderrText(), /deployment-settings/);
@@ -2131,7 +2263,7 @@ test('--authorize: a key the spec does not declare is refused before anything ru
     const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
       argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--authorize', 'isSecured:new_ticket.new_priority'],
       env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-      requires: { './lib/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
+      requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
     });
     await assert.rejects(cli.main(), (e) => e.exitCode === 1);
     assert.match(cli.stderrText(), /--authorize: 'isSecured:new_ticket\.new_priority' consents to a change the spec does not declare/);
@@ -2563,33 +2695,41 @@ test('destructive gate: an approved build halts before any write when the record
 
 test('destructive gate: a record the build cannot lock is left in place, and an approved build halts', async () => {
   // The record's check and change happen under the workspace lease. A lease another writer holds
-  // (the test holds it here) means the record may be changing under this build.
-  const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
+  // (the test holds it here) means the record may be changing under this build. The builds borrow a build lease taken
+  // before the workspace lease is held: a build that takes its own takes the workspace lease first, at its start.
+  const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
+  const { withAppBuildLease } = require('../host/app-operation-lease.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const { sdk } = mockSdk();
   const workspaceDir = makeTestWorkspace('lease-held');
-  const lease = acquireLease(workspaceDir);
-  assert.strictEqual(lease.ok, true);
   try {
-    writeApprovalRecord(workspaceDir, { schemaVersion: 1, generatedAt: '2026-01-01T00:00:00.000Z', formRemovals: { 'form-1': { label: 'form "Ticket" (new_ticket)', fields: ['new_priority'] } }, sitemapRemovals: [] });
-    const before = rawRecord(workspaceDir);
-    const logs = [];
-    const plain = await buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0, workspaceDir }, {
-      sdk, provisionSdk: sdk, sleep: async () => {}, log: (m) => logs.push(m), discoverOpDiffState: async () => ticketState(['new_name'], ticketDef()), runBuild: successfulRunBuild(),
-    });
-    assert.strictEqual(plain.ok, true, 'the build itself still succeeds');
-    assert.strictEqual(rawRecord(workspaceDir), before, 'the record is not consumed without the lease');
-    assert.ok(logs.some((l) => /could not lock/.test(l)), 'the log says the record was left');
+    await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(desk) }, async (buildLease) => {
+      const lease = acquireLease(workspaceDir);
+      assert.strictEqual(lease.ok, true);
+      try {
+        writeApprovalRecord(workspaceDir, { schemaVersion: 1, generatedAt: '2026-01-01T00:00:00.000Z', formRemovals: { 'form-1': { label: 'form "Ticket" (new_ticket)', fields: ['new_priority'] } }, sitemapRemovals: [] });
+        const before = rawRecord(workspaceDir);
+        const logs = [];
+        const plain = await buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0, workspaceDir, buildLease }, {
+          sdk, provisionSdk: sdk, sleep: async () => {}, log: (m) => logs.push(m), discoverOpDiffState: async () => ticketState(['new_name'], ticketDef()), runBuild: successfulRunBuild(),
+        });
+        assert.strictEqual(plain.ok, true, 'the build itself still succeeds');
+        assert.strictEqual(rawRecord(workspaceDir), before, 'the record is not consumed without the lease');
+        assert.ok(logs.some((l) => /could not lock/.test(l)), 'the log says the record was left');
 
-    let ran = false;
-    const approved = await buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0, allowDestructive: true, workspaceDir }, {
-      sdk, provisionSdk: sdk, sleep: async () => {}, discoverOpDiffState: async () => ticketState(['new_name', 'new_priority'], ticketDef()), runBuild: async () => { ran = true; return { ok: true }; },
+        let ran = false;
+        const approved = await buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0, allowDestructive: true, workspaceDir, buildLease }, {
+          sdk, provisionSdk: sdk, sleep: async () => {}, discoverOpDiffState: async () => ticketState(['new_name', 'new_priority'], ticketDef()), runBuild: async () => { ran = true; return { ok: true }; },
+        });
+        assert.strictEqual(approved.ok, false);
+        assert.strictEqual(ran, false, 'an approved build does not mutate without recording what it may remove');
+        assert.ok(approved.errors.some((e) => /could not lock the workspace/.test(e)), JSON.stringify(approved.errors));
+        assert.strictEqual(rawRecord(workspaceDir), before);
+      } finally {
+        releaseLease(lease);
+      }
     });
-    assert.strictEqual(approved.ok, false);
-    assert.strictEqual(ran, false, 'an approved build does not mutate without recording what it may remove');
-    assert.ok(approved.errors.some((e) => /could not lock the workspace/.test(e)), JSON.stringify(approved.errors));
-    assert.strictEqual(rawRecord(workspaceDir), before);
   } finally {
-    releaseLease(lease);
     cleanupTestWorkspace(workspaceDir);
   }
 });
@@ -2770,7 +2910,7 @@ test('safety gate: an existing approval record plus discovery failure halts even
 
 test('collision preflight: warns and journals when the app already exists', async () => {
   const { sdk } = mockSdk();
-  sdk.queryRecords = async (set) => (set === 'appmodule' ? [{ appmoduleid: 'app-x' }] : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
+  sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : set === 'appmodule' ? [{ appmoduleid: 'app-x' }] : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
   const logs = [];
   const events = [];
   const journal = { path: 'x', record: (e) => events.push(e), close: () => {} };
@@ -2863,7 +3003,7 @@ test('partial-apply exception: a changed-only pages-only fast apply is NOT refus
 // Mandatory fail-closed page verify gate
 // ---------------------------------------------------------------------------
 
-const { PHASES, STAGES } = require('../lib/stages.js');
+const { PHASES, STAGES } = require('../../engine/support/stages.js');
 
 // A minimal page-bearing spec (implemented tsx pages). Used in the mandatory gate tests.
 function pageBearingSpec() {
@@ -2962,7 +3102,8 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   // the page backend around that call, so the line is found by what it calls. The reader itself is made by
   // inlineVerifyReader from the whole makeSdk result (`made`), so a reader makeSdk hands back cannot be left
   // out at this line.
-  const call = src.split(/\r?\n/).find((l) => /verifySpec\(\s*s\s*,\s*inlineVerifyReader\(made,/.test(l));
+  // The apply's wiring is the engine's (engine/build/apply-run.js), over the entry's verifySpec and inlineVerifyReader.
+  const call = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8').split(/\r?\n/).find((l) => /verifySpec\(\s*s\s*,\s*(?:environment\.)?inlineVerifyReader\(made,/.test(l));
   assert.ok(call, 'expected the deps.verify wiring line');
   // The second argument must actually be forwarded, or the environment-skip list is silently
   // dropped and verify keeps failing on rules the build already reported it could not create.
@@ -2983,43 +3124,37 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   }
 });
 
-test('makeSdk\u2019s return shape and main\u2019s destructure stay in agreement', () => {
-  // A mismatch here is silent: destructuring a key the factory stopped returning yields `undefined`,
-  // and the first symptom is a TypeError deep in an apply run. Compared as SETS rather than pinned to
-  // a specific key list, so this keeps guarding the invariant as the shape legitimately changes — it
-  // previously asserted the literal `{ sdk, provisionSdk, httpClient, cleanup }`, and `httpClient` was
-  // removed when the raw-client escape hatch was retired in favour of `sdk.getEntityPrivileges`.
+test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement', () => {
+  // A mismatch here is silent: destructuring a key the host stopped handing back yields `undefined`, and the first symptom is a
+  // TypeError deep in a run. Compared as SETS, so this keeps guarding the invariant as the shape legitimately changes. The plan host
+  // (host/build-plan-host.js) is the one host that hands back a `made`; on the engine route the Built carries none (its SDKs live in
+  // the root's leases) and main defaults it to an inert one, ENGINE_MADE.
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const returned = /return \{ ([^}]*) \};/.exec(src.slice(src.indexOf('function makeSdk')));
-  assert.ok(returned, 'expected makeSdk to return an object literal');
-  // `await` is optional in the pattern: `makeSdk` became async when the SDK's workspace calls did,
-  // and this guard is about the KEY SETS agreeing, not about how the promise is unwrapped. main keeps
-  // the whole result as `made` (the inline verify reader takes all of it) and destructures the rest, so
-  // the keys it uses are the destructured ones plus those inlineVerifyReader reads off `made`.
-  assert.match(src, /const made = await makeSdk\(/, 'expected main to keep makeSdk()\u2019s result');
-  const destructured = /const \{ ([^}]*) \} = made;/.exec(src);
-  assert.ok(destructured, 'expected main to destructure makeSdk()\u2019s result');
-  const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
+  const host = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-plan-host.js'), 'utf8');
+  const returned = /const made = Object\.freeze\(\{ ([^}]*) \}\);/.exec(host);
+  assert.ok(returned, 'expected the plan host to freeze an object literal as `made`');
+  // The apply that destructures it is the engine's (engine/build/apply-run.js).
+  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  assert.match(run, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'expected main to keep the host\u2019s `made`');
+  const destructured = /const \{ ([^}]*) \} = made;/.exec(run);
+  assert.ok(destructured, 'expected main to destructure the host\u2019s `made`');
   const names = (s) => s.split(',').map((x) => x.trim()).filter(Boolean).sort();
-  const used = [...new Set([...names(destructured[1]), ...[...helper.matchAll(/made\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1])])].sort();
-  assert.deepStrictEqual(used, names(returned[1]),
-    'main destructures keys makeSdk does not return (or ignores ones it does)');
+  assert.deepStrictEqual(names(destructured[1]), names(returned[1]), 'main destructures keys the plan host does not hand back (or ignores ones it does)');
 });
 
-// The build's verify read each dashboard through an isolated reader made with no client, so it created one of its
-// own — and a second Azure CLI token acquisition — beside the build's. makeSdk builds the reader around its own
-// client, and the verify wiring uses that reader.
-test('the build verifies dashboards through makeSdk\u2019s isolated reader, sharing the build\u2019s client', () => {
+// The build's verify read each dashboard through an isolated reader made with no client, so it created one of its own — and a second
+// Azure CLI token acquisition — beside the build's. On the engine route the verify runs in a post lease and takes the lease's isolated
+// reader (host/engine-build-parts.js), made around the lease's own client; the command makes none.
+test('the build verifies dashboards through its lease\u2019s isolated reader, made over the lease\u2019s own client', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const body = src.slice(src.indexOf('async function makeSdk'), src.indexOf('return { sdk, provisionSdk'));
-  assert.match(body, /const writeGate = managedCreateGate \? require\('\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/, 'the workflow effect gate alone unless protected configuration\u2019s managed create gate was made, and then both, composed into the one slot');
-  assert.match(body, /const httpClient = createAzHttpClient\(env, \{ throttle, sendOnce: \(method, url\) => isTranslationExport\(method, url\) \|\| configurationSendOnce\(method, url\), \.\.\.\(publicationBarrier \? \{ request: publicationBarrier\.gateRequest\(sendObserver \? sendObserver\.wrap\(\) : undefined\) \} : \{\}\), \.\.\.\(writeGate \? \{ workflowEffectGate: writeGate \} : \{\}\) \}\);/, 'one client, made with the run\u2019s throttle budget, that sends a translation export, and a configuration write, once and checks every publish at the publication barrier\u2019s send gate, with the managed attempts\u2019 send observer inside the gate, and screens a declared workflow write (and a protected configuration create) with the build\u2019s write gate only when it has one');
-  assert.match(body, /isolatedReaderFor\(env, \{ httpClient \}\)/, 'the reader is made around the build\u2019s own client');
-  const wiring = src.slice(src.indexOf('verify: async (s, verifyOpts) =>'));
-  assert.match(wiring.split(/\r?\n/).find((l) => /verifySpec\(/.test(l)), /inlineVerifyReader\(made, /, 'verify takes the readers makeSdk returned');
+  const hostDir = path.join(__dirname, '..', 'host');
+  const parts = fs.readFileSync(path.join(hostDir, 'engine-build-parts.js'), 'utf8');
+  assert.match(parts, /isolatedReader: \(dataverseGet, env\) => isolatedReaderFor\(env, \{ httpClient: clientOf\(dataverseGet, 'isolated reader'\) \}\)/, 'the reader is made around the lease\u2019s own client');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8'), /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => environment\.verifySpec\(s, isolateOnly\(environment\.inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
   const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
   assert.match(helper, /isolatedReader: made\.isolatedReader/, 'including the isolated reader');
-  assert.strictEqual((src.match(/isolatedReaderFor\(/g) || []).length, 1, 'no second reader, and so no second client, is made');
+  const made = fs.readdirSync(hostDir).filter((f) => f.endsWith('.js')).reduce((n, f) => n + (fs.readFileSync(path.join(hostDir, f), 'utf8').match(/isolatedReaderFor\(/g) || []).length, 0);
+  assert.strictEqual((src.match(/isolatedReaderFor\(/g) || []).length + made, 1, 'no second reader, and so no second client, is made');
 });
 
 // #447 follow-up: an LCID reaches Dataverse as a label LanguageCode, so a value that merely SURVIVES
@@ -3047,8 +3182,7 @@ test('resolveLanguageCode does not accept a coerced non-numeric override', async
   // `true` must NOT win over a valid spec value; it is not a language.
   const lc = await resolveLanguageCode({ provision: {}, spec: { languageCode: 1031 }, languageCode: true });
   assert.strictEqual(lc, 1031, 'a boolean override must be ignored, not coerced to LCID 1');
-  const lc2 = await resolveLanguageCode({ provision: {}, spec: { languageCode: true } });
-  assert.strictEqual(lc2, 1033, 'a boolean spec value must fall through to the default, not become LCID 1');
+  await assert.rejects(async () => { await resolveLanguageCode({ provision: {}, spec: { languageCode: true } }); }, unresolvedLanguage(), 'a boolean spec value must fall through, not become LCID 1');
 });
 
 test('parseLanguageCode (CLI) rejects the same coercible values', () => {
@@ -3063,7 +3197,7 @@ test('parseLanguageCode (CLI) rejects the same coercible values', () => {
 // refusal of a pair that disagrees, the same notion of a valid LCID and the same message. Asserted against the build's own parser so the two
 // cannot drift.
 test('readLanguageCodeFlag reads --language-code / --languageCode exactly as the build does', () => {
-  const { readLanguageCodeFlag } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readLanguageCodeFlag } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   assert.strictEqual(readLanguageCodeFlag({}), undefined, 'no flag, no language');
   assert.strictEqual(readLanguageCodeFlag({ 'language-code': '1036' }), 1036);
   assert.strictEqual(readLanguageCodeFlag({ languageCode: '1036' }), 1036);
@@ -3080,26 +3214,21 @@ test('readLanguageCodeFlag reads --language-code / --languageCode exactly as the
   for (const v of ['1', '1031', '65535', ' 1033 ']) assert.strictEqual(readLanguageCodeFlag({ languageCode: v }), parseLanguageCode(v), `${JSON.stringify(v)} is the same LCID to both`);
 });
 
-// #447 follow-up: 1033 is the exact value that breaks a non-English org, so EVERY path that falls
-// back to it must say so. Previously only the read-threw path warned; an empty result set or a null
-// languagecode returned 1033 silently and the build then died on a DateTime/Memo column with an
-// opaque Dataverse 400 that pointed nowhere near language resolution.
-test('every fallback to the default LCID warns, not just the read-threw path', async () => {
+// #447 follow-up: 1033 is the exact value that breaks a non-English org, so EVERY path that cannot
+// name the base language must stop. An empty result set or a null languagecode once returned 1033
+// silently and the build then died on a DateTime/Memo column with an opaque Dataverse 400.
+test('every unresolved base language refuses, typed, not just the read-threw path', async () => {
   const cases = [
     ['no reader supplied', {}],
     ['empty result set', { queryRecords: async () => [] }],
     ['null languagecode', { queryRecords: async () => [{ languagecode: null }] }],
     ['non-LCID languagecode', { queryRecords: async () => [{ languagecode: 'de-DE' }] }],
-    ['read threw', { queryRecords: async () => { throw new Error('boom'); } }],
   ];
   for (const [name, provision] of cases) {
-    const warnings = [];
-    const lc = await resolveLanguageCode({ provision, spec: {}, warn: (m) => warnings.push(m) });
-    assert.strictEqual(lc, 1033, name + ': falls back to the default');
-    assert.strictEqual(warnings.length, 1, name + ': must emit exactly one warning');
-    assert.match(warnings[0], /base language/i, name + ': warning explains what could not be determined');
-    assert.match(warnings[0], /--language-code/, name + ': warning names the escape hatch');
+    await assert.rejects(async () => { await resolveLanguageCode({ provision, spec: {}, warn: () => {} }); }, unresolvedLanguage(/base language/), name);
   }
+  const threw = { queryRecords: async () => { throw new Error('boom'); } };
+  await assert.rejects(async () => { await resolveLanguageCode({ provision: threw, spec: {}, warn: () => {} }); }, unreadableLanguage('the environment', 'boom'), 'read threw');
 });
 
 test('a successful org read does NOT warn', async () => {
@@ -3114,9 +3243,8 @@ test('a successful org read does NOT warn', async () => {
 });
 
 test('the org language read asks for the right column and a single row', async () => {
-  // Pins the query itself, not just its result. The read is wrapped in try/catch and degrades to
-  // 1033, so a wrong $select would surface live as an HTTP 400 swallowed into a warning -- a
-  // regression a result-only assertion cannot see.
+  // Pins the query itself, not just its result: a wrong $select would surface live as an HTTP 400
+  // reported only as an unresolved language -- a regression a result-only assertion cannot see.
   let seen = null;
   await resolveLanguageCode({
     provision: { queryRecords: async (set, opts) => { seen = { set, opts }; return [{ languagecode: 1031 }]; } },
@@ -3132,20 +3260,19 @@ test('the org language read asks for the right column and a single row', async (
 // build-model-app `deps.warn` -> runBuild `opts.warn` -> provisionDataModel -> resolveLanguageCode,
 // and a break anywhere in it silently costs the user the only diagnostic they get before an opaque
 // Dataverse 400. This asserts the whole chain end to end through the public buildModelApp entry.
-test('deps.warn reaches language resolution — the CLI warning wiring, not just the function', async () => {
-  const { sdk } = mockSdk();
+test('an unreadable base language stops the build through the CLI path, before any table is written', async () => {
+  const { sdk, calls } = mockSdk();
   sdk.queryRecords = async (set) => {
     if (set === 'organization') throw new Error('org read blocked');
     if (set === 'solution') return [];
     return [{ publisherid: 'pub-1' }];
   };
-  const warnings = [];
-  const r = await buildModelApp(desk, { apply: true, env: 'https://x' }, { sdk, warn: (m) => warnings.push(m) });
-  assert.strictEqual(r.ok, true, 'a failed language read must not fail the build');
-  assert.ok(
-    warnings.some((w) => /base language/i.test(w) && /--language-code/.test(w)),
-    'the fallback warning must actually reach deps.warn; got: ' + JSON.stringify(warnings)
-  );
+  let outcome;
+  try { outcome = await buildModelApp(desk, { apply: true, env: 'https://x' }, { sdk, warn: () => {} }); } catch (err) { outcome = err; }
+  const words = outcome instanceof Error ? `${outcome.code} ${outcome.message}` : JSON.stringify(outcome);
+  assert.ok(!(outcome && outcome.ok === true), 'a build whose label language is unknown must not report success');
+  assert.ok(unreadableLanguage('the environment', 'org read blocked')(outcome), words);
+  assert.ok(!calls.some((c) => ['createTable', 'createColumn', 'createRelationship'].includes(c[0])), 'no schema is written');
 });
 
 test('a healthy org language read produces no warning through the CLI path', async () => {
@@ -3177,12 +3304,12 @@ test('normalizeLanguageCode bounds the LCID to 16 bits', () => {
 // second means the caller believes they pinned a language and is wrong, so it must not be silent.
 test('a supplied-but-invalid language override is reported, not silently discarded', async () => {
   const warnings = [];
-  const lc = await resolveLanguageCode({ provision: {}, spec: {}, languageCode: 'de-DE', warn: (m) => warnings.push(m) });
-  assert.strictEqual(lc, 1033, 'still falls through rather than failing the build');
+  const lc = await resolveLanguageCode({ provision: { queryRecords: async () => [{ languagecode: 1031 }] }, spec: {}, languageCode: 'de-DE', warn: (m) => warnings.push(m) });
+  assert.strictEqual(lc, 1031, 'still falls through to the next source rather than failing the build');
   assert.ok(warnings.some((w) => /ignoring --language-code 'de-DE'/.test(w)), 'the discarded value is named: ' + JSON.stringify(warnings));
 
   const w2 = [];
-  await resolveLanguageCode({ provision: {}, spec: { languageCode: '1O33' }, warn: (m) => w2.push(m) });
+  await resolveLanguageCode({ provision: { queryRecords: async () => [{ languagecode: 1031 }] }, spec: { languageCode: '1O33' }, warn: (m) => w2.push(m) });
   assert.ok(w2.some((w) => /ignoring languageCode '1O33'/.test(w)), 'a bad spec value is named too: ' + JSON.stringify(w2));
 
   // Absent must stay silent — only the org-discovery fallback warning applies there.
@@ -3195,7 +3322,7 @@ test('a supplied-but-invalid language override is reported, not silently discard
 // believes one is in effect and is wrong about which. `a ?? b` silently prefers the kebab form and
 // discards the other, producing a build nobody asked for with no indication why.
 test('a conflicting --language-code / --languageCode pair is rejected, not silently resolved', () => {
-  const { readAliasedFlag } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readAliasedFlag } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   assert.throws(
     () => readAliasedFlag({ 'language-code': '1031', languageCode: '1036' }, 'language-code', 'languageCode'),
     /disagree/,
@@ -3395,7 +3522,7 @@ test('readProvisionedLanguages never returns a non-empty list of non-LCIDs (it w
 // a build must not halt because the diagnostic returned nonsense. Asserting only on
 // readProvisionedLanguages would leave the coupling to checkProvisioned untested.
 test('a garbage provisioned-languages payload cannot halt a build', async () => {
-  const { resolveLanguageCode } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
+  const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
   const garbage = async () => readProvisionedLanguages(
     'https://contoso.crm.dynamics.com',
     async () => ({ status: 200, data: { RetrieveProvisionedLanguages: [null, ''] } })
@@ -3493,7 +3620,7 @@ test('an unprovisioned languageCode halts the real provisionEntities path too', 
 // envelope parses as "no rows" and silently becomes the 1033 fallback — the exact wrong answer in
 // the non-English org this whole line of work exists for.
 test('readOrgLanguageCode returns null (not a fallback) for a non-2xx response', async () => {
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   // Live-verified 200 shape:
   //   { status: 200, data: { '@odata.context': '...', value: [ { languagecode: 1033, organizationid: '…' } ] } }
   const responses = {
@@ -3524,7 +3651,7 @@ test('readOrgLanguageCode rejects values that are not real LCIDs', async () => {
   // An LCID is a 16-bit value. A malformed or out-of-range number reaching the SDK constructor would
   // stamp every FormXML label with a language Dataverse cannot serve, so garbage must read as
   // "unknown" and fall back, not be passed through.
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   const at = (languagecode) => readOrgLanguageCode('https://x', async () => ({ status: 200, data: { value: [{ languagecode }] } }));
   for (const bad of [0, -1, 65536, 1e9, null, undefined, 'de-DE', '', NaN, 1033.5, {}, []]) {
     assert.strictEqual(await at(bad), null, `languagecode=${JSON.stringify(bad)} must be rejected`);
@@ -3538,7 +3665,7 @@ test('readOrgLanguageCode queries the PLURAL entity set', async () => {
   // The singular `organization` 404s on the Web API — a live-verified trap that already cost this
   // project once. A stub that ignores its arguments would never catch the regression, so assert the
   // request itself.
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   const calls = [];
   await readOrgLanguageCode('https://contoso.crm.dynamics.com', async (...args) => {
     calls.push(args);
@@ -3559,10 +3686,10 @@ test('readOrgLanguageCode queries the PLURAL entity set', async () => {
 // the only other test touching it calls `provisionDataModel` directly, bypassing this seam entirely.
 //
 // Why the drop matters rather than merely wasting a round trip: without the pre-resolved value the
-// data-model phase re-resolves, and `resolveLanguageCode` falls back to 1033 when the org read
-// fails. On a transient failure (429, socket timeout, token refresh mid-flight) the SDK is already
-// baked at the resolved LCID while the columns land at 1033 — a split-language app, which is the
-// precise failure this threading exists to prevent.
+// data-model phase re-resolves with a second org read. On a transient failure of that read (429, socket
+// timeout, token refresh mid-flight) it once fell back to 1033 while the SDK was already baked at the
+// resolved LCID — a split-language app, which is the precise failure this threading exists to prevent —
+// and it now stops a build the first read had already cleared.
 test('buildModelApp forwards preResolvedLanguageCode to the build (the literal drops what it does not name)', async () => {
   const seen = [];
   const r = await buildModelApp(
@@ -3620,7 +3747,7 @@ test('the verify options carry the ACTUAL phase list, not a constant', () => {
   //
   // Asserted on the SOURCE because the value has to be the caller's own `opts.phases`: a test that
   // merely passes a phase list through would still accept `phases: PHASES`.
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-body.js'), 'utf8');
   assert.match(src, /deps\.verify\(spec, \{ environmentSkipped: r\.skipped, phases: opts\.phases(, baselineSpec: opts\.baselineSpec)?(, languageCode: opts\.languageCode, preResolvedLanguageCode: opts\.preResolvedLanguageCode)?(, appDir: opts\.appDir)?(, configurationBindings: opts\.configurationBindings)?(, managedManifest)? \}\)/,
     'verify must receive the invocation\'s OWN phases — a constant re-breaks the --changed-only fast path');
 });
@@ -3630,7 +3757,7 @@ test('a phase-limited build forwards its phase subset to verify', async () => {
   // `--stage data` is used because `--apply` refuses arbitrary partial ranges — only a full build,
   // exactly `STAGES.data`, or the `--changed-only` pages fast apply are sanctioned (design §14), and
   // a refused build never reaches verify at all.
-  const { STAGES } = require('../lib/stages.js');
+  const { STAGES } = require('../../engine/support/stages.js');
   const { sdk } = mockSdk();
   let receivedOpts = null;
   const verify = async (s, o) => { receivedOpts = o; return { ok: true, checks: [], missing: [] }; };
@@ -3678,7 +3805,7 @@ test('a phase-skipped check is narrated DIFFERENTLY from an environment-gated on
 // A build run with `--language-code` writes its form labels in that language, which need not be the organization's. The build already knows
 // which — the flag, and what its SDK was made for — so it tells verify, which would otherwise hold a correctly published caption to the
 // organization's language and call it missing: a false `verify FAIL` for the build that had just written it.
-test('the build hands verify the language it wrote its labels in', async () => {
+test('the build hands verify the language it wrote its labels in', async (t) => {
   const { sdk } = mockSdk();
   let received = null;
   const verify = async (s, o) => { received = o; return { ok: true, checks: [], missing: [] }; };
@@ -3692,8 +3819,12 @@ test('the build hands verify the language it wrote its labels in', async () => {
   // The rest of the options are exactly what they were, and the app folder, from which verify reads a web resource's contentPath to
   // compare its deployed content, and the workspace's managed manifest (read afresh after the build, as the standalone verify reads it).
   assert.deepStrictEqual(Object.keys(received).sort(), ['appDir', 'baselineSpec', 'configurationBindings', 'environmentSkipped', 'languageCode', 'managedManifest', 'phases', 'preResolvedLanguageCode']);
-  await buildModelApp(desk, { apply: true, env: 'https://x', verify: true, appDir: path.join(__dirname, '..', '..', 'samples') }, { sdk, verify });
-  assert.strictEqual(received.appDir, path.join(__dirname, '..', '..', 'samples'), 'the folder the build read the spec\'s sources from');
+  // A folder of the test's own: a build with an app folder and no workspace takes its build lease in <appDir>/.maker-workspace, and the
+  // samples folder (what this once passed) is walked by other tests running at the same time.
+  const appDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'verify-appdir-'));
+  t.after(() => fs.rmSync(appDir, { recursive: true, force: true }));
+  await buildModelApp(desk, { apply: true, env: 'https://x', verify: true, appDir }, { sdk, verify });
+  assert.strictEqual(received.appDir, appDir, 'the folder the build read the spec\'s sources from');
 });
 
 test('verify NARRATES what it could not verify beside its PASS — it is neither a pass nor a failure — and the result carries it', async () => {
@@ -3799,328 +3930,23 @@ test('#587 the snapshot guard refuses every outcome that is not a definite succe
 });
 
 // …and the WIRING, which a behavioural test of the function alone cannot cover: main() must
-// actually call it, and only when applying.
+// actually call it, and only when applying (a dry run has already returned, to the engine's plan, above it).
 test('#587 a plain --apply calls the snapshot guard before building', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const i = src.indexOf('r = await buildModelApp(spec, opts, deps);');
+  // The apply runs in the engine (engine/build/apply-run.js); its `invalidateSnapshot` port (host/build-apply-ports.js) is assertSnapshotInvalidated.
+  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  const i = run.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
-  const before = src.slice(Math.max(0, i - 1500), i);
-  assert.match(before, /if \(opts\.apply\) assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/,
-    'the guard must run, gated on apply, immediately before the mutation engine');
+  const before = run.slice(Math.max(0, i - 1500), i);
+  assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,
+    'the guard must run immediately before the mutation engine');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
+  const ports = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-apply-ports.js'), 'utf8');
+  assert.match(ports, /invalidateSnapshot: \(workspaceDir\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/, 'the port is the fail-closed guard');
+  const command = src.slice(src.indexOf('async function runBuildCommand('));
+  assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });
 
-test('main changed-only full-fast-noop cycle uses the real flow', async () => {
-  const os = require('node:os');
-  const { loadCli } = require('./helpers/cli-harness.js');
-  const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-  const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
-  const snapshotStore = require('../lib/apply-snapshot-store.js');
-  const { sha256 } = require('../lib/hash.js');
-  const genpageSdk = require('../lib/genpage-sdk.js');
-  const scriptsDir = path.join(__dirname, '..');
-  const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'main-changed-only-'));
-  const workspaceDir = path.join(appDir, '.maker-workspace');
-  const specPath = path.join(appDir, 'app-spec.json');
-  const env = 'https://contoso.crm.dynamics.com';
-  const orgId = '11111111-0000-4000-8000-000000000001';
-  const appIds = ['22222222-0000-4000-8000-000000000001', '22222222-0000-4000-8000-000000000002', '22222222-0000-4000-8000-000000000003'];
-  const appUniqueValue = '33333333-0000-4000-8000-000000000001';
-  const sitemapId = '44444444-0000-4000-8000-000000000001';
-  const pageIds = {
-    Overview: '55555555-0000-4000-8000-000000000001',
-    Detail: '55555555-0000-4000-8000-000000000002',
-  };
-  const spec = {
-    ...pageBearingSpec(),
-    solution: { uniqueName: 'ChangedOnlySln', publisherPrefix: 'contoso' },
-    app: { name: 'Renamed App', uniqueName: 'contoso_liveidentity' },
-    entities: [{ schemaName: 'contoso_item', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
-    pages: [
-      { key: 'overview', name: 'Overview', navigatesTo: [{ targetKey: 'detail' }], source: { kind: 'tsx', codeFile: 'overview.tsx' } },
-      { key: 'detail', name: 'Detail', source: { kind: 'tsx', codeFile: 'detail.tsx' } },
-    ],
-    // A new app is created with its navigation minus the pages, and Dataverse refuses a navigation with nothing left
-    // (lib/app-navigation.js), so the first run builds an app that has an entry that is not a page beside its pages.
-    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview' }, { page: 'detail' }, { url: 'https://contoso.example/help', title: 'Help' }] }] }] },
-  };
-  const state = { orgId, app: null, creates: 0, table: null, resources: new Map(), pages: new Map(), failDownload: false, left: [] };
-  const { sdk } = makeSimpleMockSdk();
-  const writes = [];
-  const uploads = [];
-  const whoAmI = [];
-  const sdkTempDirs = [];
-  // What the last run printed on stderr (see runMain).
-  let lastStderr = '';
-  const createArtifact = sdk.createArtifact;
-  sdk.createArtifact = (type, def) => {
-    if (type !== 'app') return createArtifact(type, def);
-    state.app = { ...jclone(def), id: appIds[state.creates++] };
-    return jclone(state.app);
-  };
-  sdk.initWorkspace = async () => {};
-  sdk.listArtifacts = async () => state.app ? [{ id: state.app.id, isDirty: false }] : [];
-  sdk.findArtifact = async (type, identity) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(identity.uniqueName, spec.app.uniqueName, 'rebuild resolves the immutable app name');
-    return state.app && state.app.id;
-  };
-  sdk.fetchArtifact = async (type, id) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(id, state.app.id);
-    return jclone(state.app);
-  };
-  sdk.getArtifact = async (type, id) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(id, state.app.id);
-    return jclone(state.app);
-  };
-  sdk.updateElement = async (type, id, pointer, value) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(id, state.app.id);
-    jpSet(state.app, pointer, jclone(value));
-    return jclone(state.app);
-  };
-  sdk.createTable = async (o) => {
-    state.table = { logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s`, isCustom: true };
-    return state.table;
-  };
-  sdk.findTables = async () => state.table ? [state.table] : [];
-  sdk.findColumns = async () => [{ logicalName: 'contoso_name' }];
-  sdk.createWebResource = async (o) => {
-    const row = { webresourceid: `wr-${state.resources.size + 1}`, name: o.name, content: Buffer.from(o.content || '', 'utf8').toString('base64') };
-    state.resources.set(o.name, row);
-    return { id: row.webresourceid, name: row.name };
-  };
-  sdk.updateWebResource = async (id, o) => {
-    const row = [...state.resources.values()].find((r) => r.webresourceid === id);
-    assert.ok(row, `web resource ${id} exists`);
-    row.content = Buffer.from(o.content, 'utf8').toString('base64');
-  };
-  // The page table's component type is answered first: the build's pages join the spec's solution (lib/page-solution.js).
-  sdk.dataverse = { get: withPageType(async (url) => {
-    // The shared-page scan lists the apps that were never published: the one app here is published, so it is the only row.
-    if (url.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')) {
-      return { status: 200, body: { value: state.app ? [{ appmoduleid: state.app.id, appmoduleidunique: appUniqueValue, uniquename: spec.app.uniqueName, componentstate: 0 }] : [] } };
-    }
-    assert.match(url, /^\/EntityDefinitions\(LogicalName='/);
-    return state.table && !url.includes("LogicalName='entity'")
-      ? { status: 200, body: { LogicalName: state.table.logicalName, EntitySetName: state.table.entitySetName } }
-      : { status: 404, body: {} };
-  }) };
-  sdk.queryRecords = async (set, o = {}) => {
-    const filter = o.filter || '';
-    if (set === 'appmodule') {
-      if (filter) assert.strictEqual(filter, `uniquename eq '${spec.app.uniqueName}'`);
-      return state.app ? [{ appmoduleid: state.app.id, appmoduleidunique: appUniqueValue, uniquename: spec.app.uniqueName }] : [];
-    }
-    if (set === 'appmodulecomponent') {
-      assert.match(filter, new RegExp(`_appmoduleidunique_value eq ${appUniqueValue}`));
-      return /componenttype eq 62/.test(filter) ? [{ objectid: sitemapId, componenttype: 62 }] : [];
-    }
-    if (set === 'sitemap') {
-      if (/sitemapnameunique eq/.test(filter)) return [{ sitemapid: sitemapId }];
-      assert.strictEqual(filter, `sitemapid eq ${sitemapId}`);
-      // Render the page membership from the real engine's app definition, not from the desired spec.
-      const subareas = state.app.siteMap.areas.flatMap((a) => a.groups.flatMap((g) => g.subAreas || []));
-      return [{ sitemapxml: `<SiteMap><Area><Group>${subareas.filter((s) => s.genPageId).map((s) => `<SubArea GenPageId="${s.genPageId}"/>`).join('')}</Group></Area></SiteMap>` }];
-    }
-    if (set === 'webresource') {
-      const name = (filter.match(/name eq '([^']+)'/) || [])[1];
-      const row = state.resources.get(name);
-      return row ? [row] : [];
-    }
-    if (set === 'uxagentproject') {
-      return [...state.pages.values()].filter((p) => filter.includes(`uxagentprojectid eq ${p.pageId.toLowerCase()}`))
-        .map((p) => ({ uxagentprojectid: p.pageId, name: p.name }));
-    }
-    if (set === 'publisher') return [{ publisherid: 'publisher-1' }];
-    return [];
-  };
-  for (const method of Object.keys(sdk).filter((name) => /^(create|update|push|publish|add|remove|set|enrich|seed)/.test(name))) {
-    const original = sdk[method];
-    sdk[method] = (...args) => { writes.push({ method, args }); return original(...args); };
-  }
-  // The page backend the build and verify make (lib/genpage-sdk.js `makeGenpageSdk`), over the pages this fake environment holds: a write records what it was sent, and a read answers the page
-  // as the last write left it — or fails, as a verification read that cannot reach the service does. Every backend made through the seam is kept, to see that each was disposed.
-  const backends = [];
-  const answer = (o, pageId) => ({ pageId, name: o.name, publish: { kind: 'verified', detail: '' }, warnings: [] });
-  const makeBackend = () => {
-    const backend = {
-      disposed: false,
-      enumerateEnv: async () => {
-        const pages = [...state.pages.values()].map((p) => ({ pageId: p.pageId, name: p.name }));
-        return { ok: true, ids: pages.map((p) => p.pageId.toLowerCase()), pages };
-      },
-      create: async (o) => {
-        const pageId = pageIds[o.name];
-        uploads.push({ name: o.name, pageId, requestedId: null, code: o.source });
-        state.pages.set(pageId, { pageId, name: o.name, code: o.source });
-        return answer(o, pageId);
-      },
-      update: async (id, o) => {
-        uploads.push({ name: o.name, pageId: id, requestedId: id, code: o.source });
-        state.pages.set(id, { pageId: id, name: o.name, code: o.source });
-        return answer(o, id);
-      },
-      read: async (id) => {
-        if (state.failDownload) throw new Error('offline verification download failed');
-        const page = state.pages.get(id);
-        return { id, name: page.name, source: page.code, dataSources: [], conversation: [] };
-      },
-      dispose: () => { backend.disposed = true; return { left: state.left }; },
-    };
-    backends.push(backend);
-    return backend;
-  };
-  const genpageModule = { ...genpageSdk, makeGenpageSdk: (url) => {
-    assert.strictEqual(url, env);
-    return makeBackend();
-  } };
-  // Only transport/SDK construction is fake: main, buildModelApp, engine, verifier, flow and snapshot
-  // store remain real. Loading the engine with the page-backend seam avoids replacing the build with a stub.
-  const engine = loadCli(path.join(scriptsDir, 'lib', 'sdk-build.js'), { requires: { './genpage-sdk.js': genpageModule } }).exports;
-  const previousPath = process.env.PATH;
-  process.env.PATH = path.dirname(process.execPath);
-  const assertCleaned = () => {
-    for (const dir of sdkTempDirs) assert.strictEqual(fs.existsSync(dir), false, `temporary workspace removed: ${dir}`);
-    assert.deepStrictEqual(backends.filter((b) => !b.disposed).length, 0, 'every page backend the run made was disposed — each holds a workspace of page sources');
-    assert.strictEqual(fs.existsSync(snapshotStore.leasePath(workspaceDir)), false, 'snapshot lease released');
-    assert.strictEqual(fs.existsSync(path.join(workspaceDir, '.pageref-deploy')), false, 'no page staging folder is made');
-  };
-  const runMain = async (exitCode = 0) => {
-    writes.length = uploads.length = 0;
-    const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
-    const auth = {
-      ...authCli.exports,
-      preflightAuth: async (url, opts) => {
-        assert.strictEqual(url, env);
-        // The build only uses the verdict, so it must not pay the success-path `az account show`.
-        assert.strictEqual(opts && opts.identityOnSuccess, false);
-        return { ok: true };
-      },
-      readOrgLanguageCode: async (url) => { assert.strictEqual(url, env); return 1033; },
-      dataverseRequest: async (...args) => {
-        assert.deepStrictEqual(args, [env, 'GET', 'WhoAmI']);
-        whoAmI.push(state.orgId);
-        return { status: 200, data: { OrganizationId: state.orgId } };
-      },
-      emitResult: (ok, result) => { assertCleaned(); authCli.exports.emitResult(ok, result); },
-    };
-    const entityProvision = loadCli(path.join(scriptsDir, 'lib', 'entity-provision.js'), { requires: { './dataverse-auth.js': auth } }).exports;
-    const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
-      argv: ['--env', env, '--spec', '@' + specPath, '--apply', '--changed-only'],
-      env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-      requires: {
-        './lib/dataverse-auth.js': auth,
-        './lib/entity-provision.js': entityProvision,
-        './lib/sdk-build.js': engine,
-        './lib/genpage-sdk.js': genpageModule,
-        './lib/sdk-http-client.js': { createAzHttpClient: () => ({}), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-        './lib/maker-sdk.js': {
-          createNodeWorkspaceStorage: (dir) => { if (dir !== workspaceDir) sdkTempDirs.push(dir); return { dir }; },
-          createMakerSdk: (o) => { assert.strictEqual(o.instanceUrl, env); assert.strictEqual(o.languageCode, 1033); return sdk; },
-        },
-      },
-    });
-    await assert.rejects(cli.main(), (e) => e.exitCode === exitCode, cli.stderrText());
-    assert.strictEqual(authCli.exitCode, exitCode, 'the real emitter uses effective build/verify success');
-    assertCleaned();
-    lastStderr = cli.stderrText();
-    return JSON.parse(authCli.stdoutText());
-  };
-  try {
-    const overviewCode = 'export default function Overview(){ Xrm.Navigation.navigateTo({ pageType: "generative", pageId: "PAGEREF_detail" }); return null; }';
-    fs.writeFileSync(specPath, JSON.stringify(spec), 'utf8');
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), overviewCode, 'utf8');
-    fs.writeFileSync(path.join(appDir, 'detail.tsx'), 'export default function Detail(){ return null; }', 'utf8');
-    const full = await runMain();
-    assert.strictEqual(full.ok, true);
-    assert.strictEqual(full.verify.ok, true);
-    assert.strictEqual(full.changedOnly.decision, 'full');
-    assert.deepStrictEqual(uploads.map((u) => u.name).sort(), ['Detail', 'Overview']);
-    assert.ok(writes.some((w) => w.method === 'createTable'), 'first apply runs the data model');
-    const baseline = snapshotStore.readSnapshot(workspaceDir);
-    assert.strictEqual(baseline.eligible, true, 'a verified fresh full apply establishes eligibility');
-    assert.strictEqual(baseline.orgId, orgId);
-    assert.strictEqual(baseline.envUrl, env);
-    assert.strictEqual(baseline.appUniqueName, spec.app.uniqueName);
-    assert.strictEqual(baseline.appId, appIds[0]);
-    assert.deepStrictEqual(baseline.debt, []);
-    assert.deepStrictEqual(Object.keys(baseline.artifacts.pages).sort(), ['detail', 'overview']);
-    assert.strictEqual(baseline.artifacts.pages.detail.pageId, pageIds.Detail);
-    assert.strictEqual(whoAmI.length, 2, 'main resolves fresh identity before and after the full build');
-
-    const changedCode = overviewCode.replace('return null;', 'const revised = true; return null;');
-    const deployedCode = changedCode.replace('"PAGEREF_detail"', JSON.stringify(pageIds.Detail));
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), changedCode, 'utf8');
-    const fast = await runMain();
-    assert.strictEqual(fast.ok, true);
-    assert.strictEqual(fast.changedOnly.decision, 'fast');
-    assert.strictEqual(fast.verify.ok, true);
-    assert.deepStrictEqual(fast.changedOnly.pageKeys, ['overview']);
-    assert.deepStrictEqual(uploads, [{ name: 'Overview', pageId: pageIds.Overview, requestedId: pageIds.Overview, code: deployedCode }]);
-    // Each page is re-asserted in the spec's solution, as the manifest is: the one the fast apply writes, and the one it leaves as it is (sdk-build.js, the page manifest
-    // step), which gets the add and no write. This double keeps no solution, so none of them is found there and each is added.
-    assert.ok(writes.every((w) => w.method === 'updateWebResource' || (w.method === 'addSolutionComponent' && (w.args[0].componentType === 61
-      || (w.args[0].componentType === PAGE_TYPE && [pageIds.Overview, pageIds.Detail].includes(w.args[0].componentId))))),
-      `fast apply writes only the page manifest and the solution membership of the app's pages, never the data model or sitemap: ${JSON.stringify(writes)}`);
-    assert.deepStrictEqual(writes.filter((w) => w.method === 'addSolutionComponent' && w.args[0].componentType === PAGE_TYPE).map((w) => [w.args[0].componentId, w.args[0].addRequiredComponents]),
-      [[pageIds.Overview, true], [pageIds.Detail, true]], 'both pages are in the spec\'s solution, with their files: the changed one as it is written, the other once the pages are');
-    const eligible = snapshotStore.readSnapshot(workspaceDir);
-    assert.strictEqual(eligible.eligible, true);
-    assert.notStrictEqual(eligible.generation, baseline.generation);
-    assert.strictEqual(eligible.artifacts.pages.overview.sourceSha, sha256(changedCode));
-    assert.strictEqual(eligible.artifacts.pages.overview.deployedSha, sha256(deployedCode), 'snapshot records the actual nav-resolved upload, not the canonical source hash');
-    assert.deepStrictEqual(eligible.artifacts.pages.detail, baseline.artifacts.pages.detail, 'unchanged page identity and hashes survive');
-
-    const snapshotBytes = fs.readFileSync(snapshotStore.snapshotPath(workspaceDir));
-    const noop = await runMain();
-    assert.strictEqual(noop.ok, true);
-    assert.strictEqual(noop.noop, true);
-    assert.strictEqual(noop.changedOnly.decision, 'noop');
-    assert.deepStrictEqual(writes, [], 'NOOP makes no SDK writes');
-    assert.deepStrictEqual(uploads, [], 'NOOP makes no page writes');
-    assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), snapshotBytes, 'NOOP leaves the snapshot byte-identical');
-
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), changedCode + '\n', 'utf8');
-    state.failDownload = true;
-    const failedVerify = await runMain(1);
-    assert.strictEqual(failedVerify.ok, true, 'the upload succeeded, but verification did not');
-    assert.strictEqual(failedVerify.changedOnly.decision, 'fast');
-    assert.strictEqual(failedVerify.verify.ok, false);
-    assert.ok(failedVerify.verify.missing.some((m) => /offline verification download failed/.test(m)));
-    assert.strictEqual(snapshotStore.readSnapshot(workspaceDir).eligible, false, 'failed verification cannot re-bless the baseline');
-    state.failDownload = false;
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), changedCode, 'utf8');
-
-    for (const identity of ['foreign-org', 'foreign-app', 'deleted']) {
-      snapshotStore.writeSnapshotAtomic(workspaceDir, eligible);
-      state.orgId = identity === 'foreign-org' ? '11111111-0000-4000-8000-000000000002' : orgId;
-      if (identity === 'foreign-app') state.app.id = appIds[2];
-      if (identity === 'deleted') state.app = null;
-      // A page workspace each backend could not remove: the pages phase's own backend and the inline verify's each say so (dispose() answers `{ left }`), and the run still succeeds.
-      state.left = ['C:\\temp\\genpage-x1y2z3'];
-      const fallback = await runMain();
-      state.left = [];
-      assert.strictEqual(lastStderr.split('page source may be left on disk: C:\\temp\\genpage-x1y2z3').length - 1, 2, `${identity}: said by the pages phase's backend and by the inline verify's`);
-      assert.strictEqual(fallback.ok, true);
-      assert.strictEqual(fallback.changedOnly.decision, 'full', `${identity} identity cannot NOOP`);
-      assert.strictEqual(fallback.verify.ok, true);
-      assert.match(fallback.changedOnly.reason, identity === 'foreign-org' ? /orgId/ : identity === 'foreign-app' ? /appId/ : /app not found live/);
-      assert.deepStrictEqual(uploads.map((u) => u.name).sort(), ['Detail', 'Overview'], 'identity fallback runs all pages');
-      assert.ok(writes.some((w) => w.method === 'updateElement' && w.args[2] === '/siteMap'), 'identity fallback performs a full sitemap build');
-      assert.strictEqual(fallback.created.app, identity === 'foreign-org' ? appIds[0] : identity === 'foreign-app' ? appIds[2] : appIds[1]);
-      assert.strictEqual(snapshotStore.readSnapshot(workspaceDir).eligible, identity === 'deleted', 'only the proven fresh replacement is eligible');
-    }
-  } finally {
-    process.env.PATH = previousPath;
-    for (const dir of sdkTempDirs) fs.rmSync(dir, { recursive: true, force: true });
-    fs.rmSync(appDir, { recursive: true, force: true });
-  }
-  assert.strictEqual(fs.existsSync(appDir), false, 'the test removes its durable temporary state too');
-});
-
-// --- --preview-push: what the dry run prints of the push preview (lib/push-preview.js), and what the engine is handed ---
+// --- --preview-push: what the dry run prints of the push preview (host/push-preview.js), and what the engine is handed ---
 const previewDryRun = async (pushPreview, { opts = {}, deps = {} } = {}) => {
   const logs = [];
   const handed = [];
@@ -4166,7 +3992,7 @@ test('--preview-push: refusals, warnings, an item not prepared and a write that 
 });
 
 test('--preview-push: a preview that failed with a 403 prints its code and HTTP status, and none of the service\'s words', async () => {
-  const { findingOf } = require('../lib/readonly-operations.js');
+  const { findingOf } = require('../../engine/support/readonly-operations.js');
   const SENTINEL = 'SENTINEL-record-value-41c9';
   const error = findingOf(Object.assign(new Error(`HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.2/systemforms: ${SENTINEL}`), { statusCode: 403 }), 'PREVIEW_FAILED');
   const { out } = await previewDryRun({ ok: false, allEvaluated: false, error });

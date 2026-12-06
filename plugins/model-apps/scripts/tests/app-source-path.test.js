@@ -1,15 +1,15 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { webResourceOpts, runSdkBuild } = require('../lib/sdk-build.js');
-const { pageSourceFileErrors, webResourceSourceFileErrors, appSourceFileErrors } = require('../lib/content-hash.js');
-const { confinedReader } = require('../lib/deployed-baseline.js');
-const { resolveAppSource } = require('../lib/app-source-path.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { webResourceOpts, runSdkBuild } = require('../host/sdk-build.js');
+const { pageSourceFileErrors, webResourceSourceFileErrors, appSourceFileErrors } = require('../host/content-hash.js');
+const { confinedReader } = require('../host/deployed-baseline.js');
+const { resolveAppSource } = require('../host/app-source-path.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 function specWithSource(file) {

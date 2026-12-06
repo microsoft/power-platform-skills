@@ -13,7 +13,7 @@
 //   GET RetrieveAvailableLanguages()         -> { LocaleIds: [<LCID>, ...] }
 const path = require('node:path');
 
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const org = JSON.parse(process.env.FAKE_ORG_LANGUAGES || '{}');
 
 const answer = (status, body) => ({ status, headers: { 'content-type': 'application/json' }, body });
@@ -28,8 +28,8 @@ client.createAzHttpClient = () => ({
       if (org.refuse) return answer(org.refuse.status, { error: { message: org.refuse.message } });
       return answer(200, { value: [{ languagecode: org.base }] });
     }
-    if (/\/RetrieveProvisionedLanguages\(\)$/.test(where)) return answer(200, { RetrieveProvisionedLanguages: org.provisioned });
-    if (/\/RetrieveAvailableLanguages\(\)$/.test(where)) return answer(200, { LocaleIds: org.available });
+    if (/\/RetrieveProvisionedLanguages(\(\))?$/.test(where)) return answer(200, { RetrieveProvisionedLanguages: org.provisioned });
+    if (/\/RetrieveAvailableLanguages(\(\))?$/.test(where)) return answer(200, { LocaleIds: org.available });
     throw new Error(`unexpected request: GET ${where}`);
   },
   post: refused,

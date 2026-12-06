@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // REAL BUNDLE: a dashboard tile that hosts a custom control (the Power Apps grid, say) is named and left out of the
 // downloaded spec, never emitted as a plain tile.
 //
@@ -15,10 +15,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { readDashboards } = require('../download-model-app.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createHarness } = require('./helpers/form-store-harness.js');
 

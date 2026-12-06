@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A name a maker writes freely can be exactly a member of Object.prototype: a dashboard, a persona (its security role), a business process
 // flow and a status reason called `__proto__`, `constructor`, `toString` or `hasOwnProperty`, a page whose key is `constructor`, a Custom API
 // parameter called `constructor` or `toString` (Dataverse refuses a parameter called `__proto__`: its name must begin with a letter). Each is a
@@ -16,14 +16,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { indexArtifacts } = require('../lib/apply-snapshot-index.js');
-const flow = require('../lib/changed-only-flow.js');
-const snap = require('../lib/apply-snapshot.js');
-const { buildSeedGroup, statusReasonTargets } = require('../lib/entity-provision.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
+const flow = require('../host/changed-only-flow.js');
+const snap = require('../host/apply-snapshot.js');
+const { buildSeedGroup, statusReasonTargets } = require('../host/entity-provision.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { parameterKindsFromRows, toCustomApiEntry } = require('../list-custom-apis.js');
 
 const NAMES = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'];
@@ -39,7 +39,7 @@ const json = (value) => JSON.stringify(value);
 
 test('ownValue answers only an entry a map holds: an inherited member is absent, and an own __proto__ key is an entry like any other', () => {
   // Loaded here, so that the other tests of this file fail on their own assertions when the module is not there.
-  const { ownValue } = require('../lib/own-keys.js');
+  const { ownValue } = require('../../engine/support/own-keys.js');
   const held = ownMap([...NAMES, 'Ops Overview'], (name) => `id of ${name}`);
   for (const name of [...NAMES, 'Ops Overview']) assert.equal(ownValue(held, name), `id of ${name}`, `${name}: the entry held`);
   for (const name of NAMES) {

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -11,7 +11,8 @@ const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 
 test('reads connection references (ready-to-bind first)', () => {
   assert.match(scriptSrc, /connectionreferences\?\$select=connectionreferencelogicalname,connectorid,connectionid/);
-  assert.match(scriptSrc, /readyToBind/);
+  // The ordering moved with the rows into the engine read operation connection.list (engine/features/app/connection-list.js).
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'connection-list.js'), 'utf8'), /readyToBind/);
 });
 
 test('invokes pac connection list', () => {
@@ -681,7 +682,7 @@ test('table cells that are not ids are not a connection', () => {
 // result. Parser unit tests never see a zero exit with a warning turned into `{ ok: true, connections: [] }`,
 // which is the answer that sends connection setup on to create a duplicate.
 //
-// The script reads through the SDK first and falls back to PAC where the SDK refuses (lib/sdk-first.js). The tests of PAC's output below
+// The script reads through the SDK first and falls back to PAC where the SDK refuses (host/sdk-first.js). The tests of PAC's output below
 // are about the FALLBACK, so the SDK is stood in for by one that refuses — its refusal is what makes `main` run the PAC path — and the two
 // fields that say so (`connectionsSource`, `connectionsFallback`) are checked here, once, for every successful run of every test, then taken off
 // the payload so each test keeps comparing the payload it always compared. tests/list-connections-sdk.test.js drives the SDK's own listing.
@@ -695,17 +696,17 @@ function driveDiscovery({ pac, refs, refsError }) {
   const queries = [];
   const emitted = [];
   const sdkAsked = [];
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv: [ENV_URL],
     requires: {
-      './lib/process-runner.js': {
+      './host/process-runner.js': {
         spawnResultTree: (cmd, args, opts) => {
           spawned.push({ cmd, args, opts });
           return Promise.resolve(pac);
         },
       },
-      './lib/sdk-first.js': {
+      './host/sdk-first.js': {
         connectivity: {},
         sdkFirst: async (env, plan) => {
           sdkAsked.push(env);
@@ -715,7 +716,7 @@ function driveDiscovery({ pac, refs, refsError }) {
       // Required without the `.js` suffix. emitResult sits inside main's try, so a throwing stand-in
       // would be caught and re-reported as a discovery failure — hiding the payload under test.
       // The real printer exits instead of throwing, which is what this recording stands in for.
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,
         ensureOk: real.ensureOk,

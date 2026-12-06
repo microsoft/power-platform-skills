@@ -1,5 +1,5 @@
-'use strict';
-// The stable create identity (lib/creates-identity.js) is FROZEN: the same spec must give the same ids in every process, release
+'use strict'; // @test area=build layer=entry kind=behaviour
+// The stable create identity (engine/contract/creates-identity.js) is FROZEN: the same spec must give the same ids in every process, release
 // and machine, forever — a changed id is a second row on the next run. These goldens pin every root kind, every scope and every
 // child kind to its exact UUID, so any change to the namespace, the encoding, a canonical rule or a registry fails here first.
 // The values were checked against an independent UUIDv5 implementation (Python's uuid.uuid5 over the same JSON input).
@@ -7,8 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const I = require('../lib/creates-identity.js');
-const { intentFor } = require('../lib/creates-capabilities.js');
+const I = require('../../engine/contract/creates-identity.js');
+const { intentFor } = require('../../engine/contract/creates-capabilities.js');
 
 const SOL = { kind: 'solution', solution: 'ContosoCore' };
 const TABLE = { kind: 'table', solution: 'ContosoCore', table: 'contoso_Order' };
@@ -78,7 +78,7 @@ test('golden: every child kind gives its frozen id under its actual parent', () 
 });
 
 test('a fresh process derives the same ids (nothing is stored, nothing is random)', () => {
-  const lib = path.join(__dirname, '..', 'lib', 'creates-identity.js');
+  const lib = path.join(__dirname, '..', '..', 'engine', 'contract', 'creates-identity.js');
   const code = `const I=require(${JSON.stringify(lib)});process.stdout.write(JSON.stringify([I.stableCreateIdV1(${JSON.stringify({ scope: TABLE, kind: 'view', keyParts: [0, 'active orders'] })}),I.stableChildIdV1(${JSON.stringify(PARENT)},'fieldPermission',['contoso_order','contoso_ssn'])]))`;
   const r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.stderr);

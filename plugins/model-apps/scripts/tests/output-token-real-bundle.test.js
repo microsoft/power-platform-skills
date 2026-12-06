@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // A change set the service refuses as a whole, over the REAL vendored SDK and the production az-token HTTP client: what the SDK raises, and that the ANSWER stays exactly what the service sent.
 //
 // A change set the service refuses as a whole is answered HTTP 200 with the one part that failed. The SDK raises an error that QUOTES that part's body when it writes a flow's definition (`sendChangeSet`), and a token the
@@ -9,10 +9,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
-const { createMakerSdk, withVendoredCompiler } = require('../lib/maker-sdk.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { completeBatchStatus } = require('../lib/sdk-http-client.js');
+const bundle = require('../host/sdk-bundle.js');
+const { createMakerSdk, withVendoredCompiler } = require('../host/maker-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { completeBatchStatus } = require('../host/sdk-http-client.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const { productionClient, flowEdit, refusedEdit } = require('./helpers/bpf-batch-service.js');
 const { TOKEN, SECRETS, NL, CODE, REFUSALS } = require('./helpers/synthetic-token.js');
@@ -94,12 +94,16 @@ async function withBackend(client, fn) {
 // `proofs` is what the strict reader proves from each such answer, as the backend reads it.
 async function refusedPageWrite({ status, detail, contentType }) {
   const server = makeServer();
-  const refusedPart = `HTTP/1.1 ${status} Failed${NL}OData-Version: 4.0${NL}${NL}`;
+  // The fake writes a refused part as its status line, its headers and, for a 429, the service protection limit's error body, up to the
+  // change set's closing delimiter:
+  //   HTTP/1.1 429 Failed\r\nOData-Version: 4.0\r\nContent-Type: application/json; odata.metadata=minimal\r\n\r\n{"error":{…}}\r\n--changesetresponse_…--
+  // so the whole part, from its status line to the delimiter, is what is replaced.
+  const refusedPart = new RegExp(`HTTP/1\\.1 ${status} Failed${NL}[\\s\\S]*?(?=${NL}--changesetresponse_)`);
   const proofs = [];
   let refusing = false;
   const rewrite = (text) => {
-    if (!refusing || !text.includes(refusedPart)) return text;
-    const answer = text.replace(refusedPart, `HTTP/1.1 ${status} Refused${NL}Content-Type: ${contentType}${NL}Content-Length: ${Buffer.byteLength(detail)}${NL}${NL}${detail}${NL}`);
+    if (!refusing || !refusedPart.test(text)) return text;
+    const answer = text.replace(refusedPart, () => `HTTP/1.1 ${status} Refused${NL}Content-Type: ${contentType}${NL}Content-Length: ${Buffer.byteLength(detail)}${NL}${NL}${detail}`);
     proofs.push(completeBatchStatus({ body: answer }));
     return answer;
   };
@@ -125,24 +129,28 @@ test('REAL BUNDLE: a page write refused as a whole by a part that counts its byt
 });
 
 // What the strict reader cannot prove, the backend does not take for a refusal: a part whose body is a line that looks like a delimiter is read as an answer that proves nothing, so the write may have
-// committed and is looked for before it is sent again — once more, for a 403 and for a 429 alike: a 429 is not sent six times over on a proof the answer does not give.
-for (const status of [403, 429]) {
-  test(`REAL BUNDLE: a page write refused with HTTP ${status} by a part whose body looks like a delimiter proves nothing — it is sent twice and its outcome is unknown, whether the body holds the token or not`, async () => {
+// committed. After a 403 it is looked for before it is sent again, once more. A 429 is never sent six times over on a proof the answer does not give — and the SDK that answers typed push
+// outcomes reads a 429 that asks no wait as an outcome it cannot know, final: that write is sent once and never looked for to be sent again (engine/features/pages/typed-push.js).
+for (const [status, sends] of [[403, 2], [429, 1]]) {
+  test(`REAL BUNDLE: a page write refused with HTTP ${status} by a part whose body looks like a delimiter proves nothing — it is sent ${sends === 1 ? 'once' : 'twice'} and its outcome is unknown, whether the body holds the token or not`, async () => {
     const withToken = await refusedPageWrite({ status, detail: `--${TOKEN}`, contentType: 'text/plain' });
     const withoutToken = await refusedPageWrite({ status, detail: '--the-gateway-says-no', contentType: 'text/plain' });
     for (const run of [withToken, withoutToken]) {
-      assert.strictEqual(run.sends, 2, 'the backend looks for the write and sends it once more');
-      assert.ok(run.proofs.length === 2 && run.proofs.every((proof) => proof === 0), 'the strict reader proves nothing from either answer');
+      assert.strictEqual(run.sends, sends, sends === 1 ? 'a write in doubt is not sent again' : 'the backend looks for the write and sends it once more');
+      assert.ok(run.proofs.length === sends && run.proofs.every((proof) => proof === 0), 'the strict reader proves nothing from any answer');
       assert.strictEqual(run.error.outcome, 'unknown');
     }
   });
 }
 
-test('REAL BUNDLE: a page write refused with HTTP 429 by a part that proves the refusal is sent again on the schedule of a throttle — six sends in all', async () => {
+// Only the service protection limits' 429 that asks for a wait (a `Retry-After`) is the service declining to START the write; this 429 carries another code and asks no wait, so the SDK that answers
+// typed push outcomes reads it as a write in doubt and the backend sends it once (engine/features/pages/typed-push.js refusedToStart). The answer still reaches the strict reader as the service sent it.
+test('REAL BUNDLE: a page write refused with HTTP 429 by a part that proves the refusal but asks no wait is sent once, its outcome unknown', async () => {
   const { error, sends, proofs } = await refusedPageWrite({ status: 429, detail: COUNTED_REFUSAL, contentType: 'application/json' });
-  assert.ok(error, 'the update is refused in the end');
-  assert.ok(proofs.length === 6 && proofs.every((proof) => proof === 429), 'every answer proves the throttle');
-  assert.strictEqual(sends, 6, 'the first send and five more, as for any throttled page write');
+  assert.ok(error, 'the update is refused');
+  assert.deepStrictEqual(proofs, [429], 'the answer proves the 429, read as it came');
+  assert.strictEqual(sends, 1, 'a 429 that asks no wait is not sent again');
+  assert.strictEqual(error.outcome, 'unknown');
 });
 
 test('REAL BUNDLE: a change set that succeeds is read from the very bytes the service answered — through the production client, with a token long enough to be taken out of an answer', async () => {

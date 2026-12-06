@@ -16,7 +16,7 @@
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 
-const BUNDLE = path.resolve(__dirname, '..', '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', '..', 'host', 'sdk-bundle.js');
 const ENTITY_METADATA_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 // The bundle resolves a row table's entity set by reading EntityDefinitions(LogicalName=...).EntitySetName.

@@ -1,7 +1,7 @@
 'use strict';
-// pcf's result printers end the process right after their writes — `emitResult` (lib/dataverse-auth.js), and the printers of pcf-inventory.js, verify-pcf.js and lint-pcf.js — and an agent reads the result through a
+// pcf's result printers end the process right after their writes — `emitResult` (host/dataverse-auth.js), and the printers of pcf-inventory.js, verify-pcf.js and lint-pcf.js — and an agent reads the result through a
 // pipe. Node writes to a pipe asynchronously on Linux and macOS, and `process.exit` does not wait for what is still queued (https://nodejs.org/api/process.html#a-note-on-process-io), so a large result reached its reader
-// cut short there; Windows makes a pipe on stdout and stderr synchronous, so nothing shows it there. Each printer now makes its writes blocking first (makeWritesBlocking, lib/output-redaction.js).
+// cut short there; Windows makes a pipe on stdout and stderr synchronous, so nothing shows it there. Each printer now makes its writes blocking first (makeWritesBlocking, host/output-redaction.js).
 //
 // The tests check it on every platform. THE ORDER: each real process records when it makes stdout or stderr blocking and when it writes to them
 // (helpers/write-order-preload.js), and each stream it wrote to must have been made blocking before its first write — which does not depend on the
@@ -24,7 +24,7 @@ const QUEUED = path.join(__dirname, 'helpers', 'queued-stdio-preload.js');
 const ORDER = path.join(__dirname, 'helpers', 'write-order-preload.js');
 const FAKE_ORG = path.join(__dirname, 'helpers', 'fake-big-org-preload.js');
 const BUILDERS = path.join(__dirname, 'helpers', 'big-results.js');
-const AUTH = path.join(SCRIPTS, 'lib', 'dataverse-auth.js');
+const AUTH = path.join(SCRIPTS, 'host', 'dataverse-auth.js');
 const BIG = 30000;
 const SMALL = 2;
 // `queued`: the kind of pipe Linux and macOS give a script, on every platform. `own`: the process's own stdout and stderr (queued pipes on Linux and macOS, synchronous ones on Windows).
@@ -175,7 +175,7 @@ function endedWith(fn) {
 }
 
 test('pcf emitResult has every text it wrote taken whole by the pipe when it calls process.exit — a pipe that takes 64 KiB at once and queues the rest — and never returns to its caller', () => {
-  const { emitResult } = require('../lib/dataverse-auth.js');
+  const { emitResult } = require('../host/dataverse-auth.js');
   const calls = {
     ok: () => emitResult(true, rows(BIG)),
     error: () => emitResult(false, new Error(longText(BIG))),

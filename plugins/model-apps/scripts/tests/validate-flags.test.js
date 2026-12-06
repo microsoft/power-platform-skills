@@ -1,3 +1,4 @@
+// @test area=cli layer=entry kind=behaviour
 // plugins/model-apps/scripts/tests/validate-flags.test.js
 // Contract for the shared CLI flag validator and the "did you mean" matcher behind it.
 'use strict';
@@ -8,8 +9,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { validateFlags, parseArgs } = require('../lib/dataverse-auth.js');
-const { nearestName } = require('../lib/nearest-name.js');
+const { validateFlags, parseArgs } = require('../host/dataverse-auth.js');
+const { nearestName } = require('../../engine/contract/nearest-name.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');
 const script = (n) => path.join(PLUGIN, 'scripts', n);

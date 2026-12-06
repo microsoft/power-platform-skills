@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // Failure-ordering + restart-convergence for the §9 pages protocol: the sitemap is committed ONLY
 // after every resolved upload; a halt directly after the FIRST create converges on re-run without
 // duplicate creates; and the descoped advisory lease refuses a fresh concurrent build.
@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild, appUniqueName, acquireAppPagesLease } = require('../lib/sdk-build.js');
+const { runSdkBuild, appUniqueName, acquireAppPagesLease } = require('../host/sdk-build.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { startTarget } = require('./helpers/kill-target-client.js');
@@ -45,6 +45,8 @@ function harness() {
       if (e === 'uxagentproject') return [...genpage.pages.values()].filter((p) => filter.includes(p.id)).map((p) => ({ uxagentprojectid: p.id, name: p.name }));
       if (e === 'systemform') return [];
       if (e === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async () => null,
@@ -98,7 +100,7 @@ function twoPageApp() {
       { key: 'detail', name: 'Detail', source: { kind: 'tsx', codeFile: 'detail.tsx' } },
     ],
     // A new app is created with its navigation minus the pages, and Dataverse refuses a navigation with nothing left
-    // (lib/app-navigation.js), so the app has an entry that is not a page beside its pages.
+    // (engine/contract/app-navigation.js), so the app has an entry that is not a page beside its pages.
     appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview', title: 'Overview' }, { page: 'detail', title: 'Detail' }, { entity: 'contoso_item', title: 'Items' }] }] }] },
   };
   return { appDir, spec };

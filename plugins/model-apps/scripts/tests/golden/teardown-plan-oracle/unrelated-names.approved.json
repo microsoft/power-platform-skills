@@ -1,0 +1,8 @@
+{
+  "case": "unrelated-names",
+  "differences": [
+    "scratch",
+    "manifest-last"
+  ],
+  "recordSha256": "003bb458228d63605d88e4d725ab56b8679cb6b66f0f9f4c3df970bbded6a22c"
+}

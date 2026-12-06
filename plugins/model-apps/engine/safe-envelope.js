@@ -1,0 +1,320 @@
+'use strict';
+// The safe answer: under `diagnostics: 'safe'` (the default, and the only choice under the `hosting` profile) every envelope a run hands
+// back is built here, new, from engine-owned parts — never a filtered copy of what an operation, a port or the policy made.
+//
+//   error   a registered code (anything else is OPERATION_FAILED, outcome 'unknown'); a fixed message for that code, in which only
+//           identifiers the engine owns appear (an operation, variant, feature, rule, kind or capability id from the closed lists, the
+//           profile's name and its reasons, a pinned SDK message); `retry` as a strict Boolean; a validated `outcome`; and only the
+//           details the code's schema below declares, each typed and bounded. No caller value goes anywhere: a refusal or a notice
+//           names what it is about by position only (a section from the closed list, an index, a count).
+//   findings  an invalid input, an invalid spec and a refused plan carry at most MAX_FINDINGS structured findings { code, path }:
+//           a finding code from a closed list, and a path of engine-owned tokens (a section, an input or option name, an index); any
+//           other token — a caller's own key — is '*'. Never the validator's text, never a nested Error.
+//   result  assembled from the operation's declared result schema (result-schema.js): only the fields it declares, each by its text
+//           class — authored text kept whole, engine values held to their registries, diagnostics replaced by a code, a count, a
+//           presence flag or findings — read from data descriptors only. An answer that reports a failure in its domain (an invalid
+//           spec judged by spec.validate, a lint report, a verify report with missing checks) still succeeds, and its diagnostics are
+//           findings as a thrown failure's are: { code, path } with an engine-owned code, never the text.
+//   warnings  free text an operation gave, so not handed out under 'safe' until warnings have codes: a failed answer carries the one
+//           fixed note DROPPED_WARNINGS instead, a successful one the one fixed note WITHHELD_WARNINGS (and that note is all the
+//           host's onWarning is told).
+// Every read of a value the engine did not build goes through ownData (an own data property, read without running a getter or a
+// trap), so a projection never throws on a hostile value; create-with-profile.js still runs it inside its guarded boundary.
+
+const { CODES, SAFE, SESSION_FAULT_CODES } = require('./errors.js');
+const PINNED = require('./sdk-safe-codes.json');
+const {
+  REQUEST_OPERATIONS, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
+  refusalMessage, notEnabledMessage, featureDisabledMessage,
+} = require('./contract/request-policy.js');
+const { SPEC_FEATURES, TOP_LEVEL_KEYS } = require('./contract/spec-features.js');
+const { IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
+const { assemble } = require('./contract/result-schema.js');
+
+const MAX_FINDINGS = 20;
+const MAX_TEXT = 128;
+const MAX_PATH = 8;
+const OUTCOMES = Object.freeze(['nothing', 'partial', 'unknown']);
+const DROPPED_WARNINGS = 'warnings given before this failure were dropped: a safe answer that failed carries no operation text';
+const WITHHELD_WARNINGS = 'the operation gave warnings, which a safe answer does not carry: they are free text, and have no codes yet';
+const FINDING_CODES = new Set([
+  'not-an-object', 'required', 'unknown-property', 'wrong-type', 'not-in-enum', 'not-applicable',
+  'section-malformed', 'entry-malformed', 'unencodable', 'not-plain-data', 'cycle', 'too-deep', 'too-large',
+  'SPEC_ERROR', 'SPEC_WARNING', 'LINT_ERROR', 'LINT_WARNING', 'VERIFY_ERROR',
+]);
+const ASPECTS = Object.freeze(Object.keys(REFUSAL_MESSAGES.HOSTED_EXISTING_TABLE_MUTATION));
+const REFUSAL_CODES = new Set([...Object.values(RULE_CODES), KIND_CODE]);
+const FEATURES = new Map(SPEC_FEATURES.map((f) => [f.key, f]));
+
+// An own data property of a value the engine did not build; undefined for an accessor, an absent key, or a read that throws.
+function ownData(value, key) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : undefined);
+const POSITIONED = Object.freeze(['entities', 'webResources', 'sampleData']);
+const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined);
+const oneOf = (v, list) => (typeof v === 'string' && list.includes(v) ? v : undefined);
+// The first `max` entries of an array (default: at most 10000), each read as own data; [] for anything that is not an array.
+function list(v, max = 10000) {
+  try {
+    return Array.isArray(v) ? Array.from({ length: Math.min(ownData(v, 'length') || 0, max) }, (_, i) => ownData(v, i)) : [];
+  } catch {
+    return [];
+  }
+}
+// A new object of the entries whose value is defined.
+const defined = (entries) => Object.fromEntries(entries.filter(([, v]) => v !== undefined));
+// How many entries an array has, read once from its own length — not by walking it.
+const size = (v) => (Array.isArray(v) ? count(ownData(v, 'length')) || 0 : 0);
+
+/**
+ * @param {{ profile: object, capabilities: readonly string[], services: readonly string[], operations: ReadonlyArray<{ id: string, input: object }>,
+ *   planOptions?: readonly string[] }} context
+ */
+function createSafeProjector({ profile, capabilities, services, operations }) {
+  const opIds = operations.map((o) => o.id);
+  // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec.
+  const TOKENS = new Set([
+    'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
+    ...operations.flatMap((o) => Object.keys(o.input.properties)),
+    ...operations.flatMap((o) => (o.admitTokens || [])),
+    'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
+  ]);
+  const path = (raw) => list(raw, MAX_PATH).map((t) => (Number.isSafeInteger(t) && t >= 0 ? t : typeof t === 'string' && TOKENS.has(t) ? t : '*'));
+  const finding = (raw) => ({ code: FINDING_CODES.has(ownData(raw, 'code')) ? ownData(raw, 'code') : 'invalid', path: path(ownData(raw, 'path')) });
+  // At most MAX_FINDINGS findings of an array of raw ones, each made by `make`, and the real number of raw ones: read once from the
+  // array's own length, never by walking it, so a count is never capped below the truth however long the list is.
+  const bounded = (raw, make) => {
+    const total = size(raw);
+    return { findings: list(raw, MAX_FINDINGS).map(make), count: total, truncated: total > MAX_FINDINGS };
+  };
+  const describeFindings = (shown) => shown.map((f) => `${f.code} at ${f.path.length ? f.path.join('/') : 'the top'}`).join('; ');
+
+  // A validator's error is free text; its finding is SPEC_ERROR at the top-level section (and entry) it starts with, when it names one.
+  //   "entities[1].columns: ..." -> ['entities', 1]     "forms: ..." -> ['forms']     anything else (an Error, a sentence) -> []
+  const SECTION_AT = /^([A-Za-z][A-Za-z0-9]*)(?:\[(\d{1,6})\])?/;
+  function specPath(raw) {
+    const match = typeof raw === 'string' ? SECTION_AT.exec(raw) : null;
+    if (!match || !TOP_LEVEL_KEYS.includes(match[1])) return [];
+    return match[2] === undefined ? [match[1]] : [match[1], Number(match[2])];
+  }
+  const specFinding = (raw) => ({ code: 'SPEC_ERROR', path: specPath(raw) });
+  // A lint report's lines say which gate found them: "schema: entities[0] ..." (the validator) or "lint: ..." (the guardrails).
+  const SOURCE = /^(schema|lint): /;
+  function textFinding(raw, severity) {
+    const match = typeof raw === 'string' ? SOURCE.exec(raw) : null;
+    const source = match && match[1] === 'lint' ? 'LINT' : 'SPEC';
+    return { code: `${source}_${severity}`, path: specPath(match ? raw.slice(match[0].length) : raw) };
+  }
+  // A schema's findings field (result-schema.js): the validator's or the lint report's lines by the gate that found them, or a
+  // verification's errors, each { code, path } — bounded, and counted from the array's own length.
+  const findingsOf = (raw, source, severity) => (source === 'VERIFY'
+    ? bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }))
+    : bounded(raw, (r) => textFinding(r, severity)));
+  const resultOf = new Map(operations.map((o) => [o.id, o.result]));
+
+  const reasonFor = (id) => text(ownData(profile.reasons, id)) && profile.reasons[id];
+  const cellFor = (section, id) => oneOf(ownData(profile[section], id), ['off', 'later']);
+
+  // Each code's rebuild from the error the engine returned: { message, details? }, or null when the error does not fit the code's
+  // schema (then the generic failure answers). `opId` is a registered operation's id, or null.
+  const REBUILD = {
+    [CODES.UNKNOWN_OPERATION]: () => ({ message: `unknown operation (known: ${opIds.join(', ')})` }),
+    [CODES.OPERATION_NOT_CALLABLE]: (error, opId) => {
+      if (!policyOnlyIn(profile.name).includes(opId)) return null;
+      return { message: notCallableMessage(opId, opIds), details: { operation: opId, profile: profile.name, cell: ownData(profile.operations, opId) } };
+    },
+    [CODES.INVALID_INPUT]: (error, opId) => {
+      const safe = ownData(error, SAFE);
+      const details = bounded(ownData(safe, 'findings'), finding);
+      const where = opId ? ` for '${opId}'` : '';
+      return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; …' : ''}` : ''}`, details };
+    },
+    [CODES.SPEC_INVALID]: (error, opId) => {
+      const details = bounded(ownData(ownData(error, 'details'), 'errors'), specFinding);
+      return { message: `the App Spec is not valid for '${opId}' (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
+    },
+    [CODES.PLAN_REFUSED]: (error) => {
+      const details = bounded(ownData(ownData(error, 'details'), 'errors'), specFinding);
+      return { message: `the build refused to plan this App Spec (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
+    },
+    [CODES.POLICY_REFUSED]: (error, opId) => {
+      const refusals = list(ownData(ownData(error, 'details'), 'refusals')).map((r) => rebuildRefusal(r, opId)).filter(Boolean);
+      if (!refusals.length) return null;
+      return { message: refusals.map((r) => r.message).join(' '), details: { operation: opId, profile: profile.name, refusals } };
+    },
+    [CODES.NOT_ENABLED_IN_PROFILE]: (error, opId) => {
+      const d = ownData(error, 'details');
+      const feature = ownData(d, 'feature');
+      const variant = ownData(d, 'variant');
+      let details;
+      if (feature !== undefined) {
+        if (!FEATURES.has(feature) || !cellFor('features', feature)) return null;
+        details = { operation: opId, feature, profile: profile.name, cell: cellFor('features', feature), reason: reasonFor(feature) };
+      } else if (variant !== undefined) {
+        if (!OPERATION_VARIANTS.includes(variant) || !cellFor('operations', variant)) return null;
+        details = { operation: opId, variant, profile: profile.name, cell: cellFor('operations', variant), reason: reasonFor(variant) };
+      } else {
+        if (!cellFor('operations', opId)) return null;
+        details = { operation: opId, profile: profile.name, cell: cellFor('operations', opId), reason: reasonFor(opId) };
+      }
+      return { message: notEnabledMessage(details), details };
+    },
+    [CODES.FEATURE_DISABLED]: (error, opId) => {
+      const feature = FEATURES.get(ownData(ownData(error, 'details'), 'feature'));
+      if (!feature || !feature.rollout) return null;
+      const details = { operation: opId, feature: feature.key, flag: feature.rollout };
+      return { message: featureDisabledMessage(details), details };
+    },
+    [CODES.CAPABILITY_UNAVAILABLE]: (error, opId) => {
+      const capability = oneOf(ownData(ownData(error, 'details'), 'capability'), capabilities);
+      if (!capability) return null;
+      return { message: `operation '${opId}' needs the '${capability}' capability, which this host did not supply`, details: { operation: opId, capability } };
+    },
+    [CODES.SERVICE_UNAVAILABLE]: (error, opId) => {
+      const service = oneOf(ownData(ownData(error, 'details'), 'service'), services);
+      if (!service) return null;
+      return { message: `operation '${opId}' needs the '${service}' engine service, which this host did not supply`, details: { operation: opId, service } };
+    },
+    [CODES.IDENTITY_CHANGED]: () => ({ message: IDENTITY_CHANGED_MESSAGE }),
+    [CODES.NOT_PLAIN_DATA]: (error, opId) => ({ message: `operation '${opId}' answered a value that is not plain data, so it was not handed back` }),
+    [CODES.OPERATION_FAILED]: (error, opId, outcome) => {
+      const d = ownData(error, 'details');
+      const sdkCode = ownData(d, 'sdkCode');
+      if (typeof sdkCode === 'string' && Object.prototype.hasOwnProperty.call(PINNED, sdkCode)) {
+        const status = ownData(d, 'statusCode');
+        const details = defined([
+          ['sdkCode', sdkCode],
+          ['statusCode', Number.isSafeInteger(status) && status >= 100 && status <= 599 ? status : undefined],
+          ['unknown', PINNED[sdkCode].unknown === true || ownData(d, 'unknown') === true ? true : undefined],
+          ['transient', typeof ownData(d, 'transient') === 'boolean' ? ownData(d, 'transient') : undefined],
+          ['recoverable', typeof ownData(d, 'recoverable') === 'boolean' ? ownData(d, 'recoverable') : undefined],
+        ]);
+        return { message: `operation '${opId}' failed: ${PINNED[sdkCode].message}`, details };
+      }
+      // A run whose read session faulted (native-views.js faultFailure): the fault's code, from the closed list, and nothing else.
+      const faultCode = oneOf(ownData(d, 'faultCode'), SESSION_FAULT_CODES);
+      if (faultCode) {
+        const changed = outcome === 'nothing' ? 'it changed nothing' : 'whether it changed anything is not known';
+        return { message: `operation '${opId}' failed: its read session refused a read (${faultCode}); ${changed}`, details: { faultCode } };
+      }
+      return { message: genericMessage(opId, outcome) };
+    },
+  };
+
+  function rebuildRefusal(raw, opId) {
+    const code = ownData(raw, 'code');
+    // A feature the profile does not have on, or whose flag is off, refused beside a rule: rebuilt as its own code would be.
+    if (code === CODES.NOT_ENABLED_IN_PROFILE || code === CODES.FEATURE_DISABLED) {
+      const rebuilt = REBUILD[code](raw, opId);
+      return rebuilt && ownData(ownData(raw, 'details'), 'feature') !== undefined ? { rule: null, code, message: rebuilt.message, details: rebuilt.details } : null;
+    }
+    if (!REFUSAL_CODES.has(code)) return null;
+    const d = ownData(raw, 'details');
+    const details = defined([
+      ['section', oneOf(ownData(d, 'section'), POSITIONED)],
+      ['index', count(ownData(d, 'index'))],
+      ['columnIndex', count(ownData(d, 'columnIndex'))],
+      ['kind', oneOf(ownData(d, 'kind'), KINDS)],
+      ['aspect', oneOf(ownData(d, 'aspect'), ASPECTS)],
+      ['rows', count(ownData(d, 'rows'))],
+      ['filterLength', count(ownData(d, 'filterLength'))],
+      ['maxRows', count(ownData(d, 'maxRows'))],
+    ]);
+    if (code === KIND_CODE && !details.kind) return null;
+    if (code === RULE_CODES.existingTableUnchanged && !details.aspect) return null;
+    const rule = code === KIND_CODE ? 'enabledKinds' : RULES.find((r) => RULE_CODES[r] === code);
+    return { rule, code, message: refusalMessage(code, details), details };
+  }
+
+  function genericMessage(opId, outcome) {
+    if (!opId) return 'the request failed; whether it changed anything is not known';
+    return `operation '${opId}' failed; ${outcome === 'nothing' ? 'it changed nothing' : 'whether it changed anything is not known'}`;
+  }
+
+  /** A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null). Never throws. */
+  function error(raw, opId) {
+    let code = ownData(raw, 'code');
+    let outcome = oneOf(ownData(raw, 'outcome'), OUTCOMES) || 'unknown';
+    let rebuilt = null;
+    if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(REBUILD, code)) {
+      try {
+        rebuilt = REBUILD[code](raw, opId, outcome);
+      } catch {
+        rebuilt = null;
+      }
+    }
+    if (!rebuilt) {
+      code = CODES.OPERATION_FAILED;
+      outcome = 'unknown';
+      rebuilt = { message: genericMessage(opId, outcome) };
+    }
+    const out = { code, message: rebuilt.message, retry: ownData(raw, 'retry') === true, outcome };
+    if (rebuilt.details !== undefined) out.details = rebuilt.details;
+    return out;
+  }
+
+  /** The policy's notices, rebuilt: a fixed message per code, the table's position and the row count as typed details. */
+  function notices(raw) {
+    return list(raw).map((n) => {
+      const code = ownData(n, 'code');
+      if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(NOTICE_MESSAGES, code)) return null;
+      const d = ownData(n, 'details');
+      return { code, message: NOTICE_MESSAGES[code], details: defined([['section', oneOf(ownData(d, 'section'), POSITIONED)], ['index', count(ownData(d, 'index'))], ['rows', count(ownData(d, 'rows'))]]) };
+    }).filter(Boolean);
+  }
+
+  /**
+   * A new answer for `value`, the operation's own, assembled from its declared result schema (result-schema.js). Throws
+   * NOT_PLAIN_DATA for a declared position that is not plain data, and a contract violation for an engine value outside its registry.
+   */
+  function result(opId, value) {
+    const schema = resultOf.get(opId);
+    if (!schema) throw new Error(`operation '${opId}' declares no result schema`);
+    const assembled = assemble(schema, value, { findings: findingsOf });
+    return assembled === undefined ? null : assembled;
+  }
+
+  return Object.freeze({ error, notices, result, genericMessage, DROPPED_WARNINGS, codes: Object.freeze(Object.keys(REBUILD)) });
+}
+
+// The one answer that needs nothing: built from literals each time, calling nothing a host or an operation supplied. What a safe run
+// answers when anything between admission and settlement threw.
+function fallbackEnvelope(opId) {
+  return {
+    ok: false,
+    op: typeof opId === 'string' && REQUEST_OPERATIONS.includes(opId) ? opId : null,
+    result: null,
+    warnings: [],
+    error: {
+      code: 'OPERATION_FAILED',
+      message: typeof opId === 'string' && REQUEST_OPERATIONS.includes(opId)
+        ? `operation '${opId}' failed; whether it changed anything is not known`
+        : 'the request failed; whether it changed anything is not known',
+      retry: false,
+      outcome: 'unknown',
+    },
+  };
+}
+
+// The fixed envelope with what the run's staging publication is known to have done (published, the engine's own reader —
+// native-views.js), when it knows anything: a reader that throws adds nothing.
+function fallbackWithPublication(opId, published) {
+  const envelope = fallbackEnvelope(opId);
+  let facts = null;
+  try {
+    facts = published();
+  } catch {
+    facts = null;
+  }
+  if (facts) envelope.error.publication = facts;
+  return envelope;
+}
+
+module.exports = { createSafeProjector, fallbackEnvelope, fallbackWithPublication, ownData, MAX_FINDINGS, MAX_TEXT, DROPPED_WARNINGS, WITHHELD_WARNINGS };

@@ -1,0 +1,69 @@
+# theme-failed-page: 33 sends, 33 releases, 0 record operations
+s1 GET /organizations?$select=languagecode&$top=1 #-
+  <- s1 200 #af2f5e90257f
+s2 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
+  <- s2 200 #aad9d5f4d563
+s3 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+  <- s3 200 #a70e810d46b0
+s4 GET /appmodules?$select=uniquename&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339&$top=1 #-
+  <- s4 200 #24b3cdd707e4
+s5 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)?$select=appmoduleid #-
+  <- s5 200 #b1734f14a459
+s6 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339&$top=1 #-
+  <- s6 200 #27c0d37004c2
+s7 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
+  <- s7 200 #42a371659e2d
+s8 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62 #-
+  <- s8 200 #0fd1a9d4edf8
+s9 GET /sitemaps(53c12630-36ca-45ae-9d79-0a7fb001daa7)?$select=sitemapid #-
+  <- s9 200 #99179f4f87d3
+s10 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7&$top=1 #-
+  <- s10 200 #973e4a708ddf
+s11 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
+  <- s11 200 #42a371659e2d
+s12 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62 #-
+  <- s12 200 #0fd1a9d4edf8
+s13 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
+  <- s13 200 #42a371659e2d
+s14 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
+  <- s14 200 #1bcfec54d2f8
+s15 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 1 #-
+  <- s15 200 #0e475bb7e37c
+s16 GET /EntityDefinitions(4553468d-c3f9-44ba-a721-829ad0f51f63)?$select=LogicalName,IsCustomEntity #-
+  <- s16 200 #7b639c40e7bf
+s17 GET /EntityDefinitions(094a9ba2-71f1-48e7-9cf1-7e62ab8131e0)?$select=LogicalName,IsCustomEntity #-
+  <- s17 200 #97204a75d17e
+s18 GET /EntityDefinitions(72dd6da7-4d84-4d24-9bd9-e1a79ffae123)?$select=LogicalName,IsCustomEntity #-
+  <- s18 200 #d2633bd9f846
+s19 GET /EntityDefinitions(5c990ffc-069c-4b45-983f-2f545852048f)?$select=LogicalName,IsCustomEntity #-
+  <- s19 200 #a407cd88ae8d
+s20 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 26 #-
+  <- s20 200 #560ac6823ba1
+s21 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
+  <- s21 200 #68d57a6db779
+s22 GET /savedqueries?$select=savedqueryid,returnedtypecode&$filter=savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6 or savedqueryid eq ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca or savedqueryid eq 4022a791-dd56-442c-b108-bbbb40496416 or savedqueryid eq 94718b8d-6e39-4c0b-ae37-67142ddfd6b3 or savedqueryid eq 10273f97-96f8-45f4-8179-9b4d31bba5df or savedqueryid eq 30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2 or savedqueryid eq c1ca35bc-6629-40e2-abbb-7b317fe9c8ea or savedqueryid eq 083d3500-7d14-451e-8a4b-e6bfd3a5f327 or savedqueryid eq 155b648c-308c-44cb-9b32-372b3e3ef1b7 #-
+  <- s22 200 #4c19fb4521b0
+s23 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 59 #-
+  <- s23 200 #17a5dfbfa569
+s24 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #-
+  <- s24 200 #54403b51a90c
+s25 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c #-
+  <- s25 200 #67f88d8ebba4
+s26 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 60 #-
+  <- s26 200 #3ad354e48730
+s27 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #-
+  <- s27 200 #6fc250d4e5fd
+s28 GET /systemforms?$select=formid,objecttypecode&$filter=formid eq 07d4efaa-7742-4731-afff-e8b2025ffc51 or formid eq 62e907f1-0a0a-4f43-b543-780a39d0d955 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
+  <- s28 200 #9b7a611dc673
+s29 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62&$top=1 #-
+  <- s29 200 #4af889e9f59f
+s30 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 #-
+  <- s30 200 #3c92dce28108
+s31 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,name&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
+  <- s31 200 #193b34324929
+s32 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'CustomThemeDefinition' or uniquename eq 'OverrideAppHeaderColor' #-
+  <- s32 200 #d1e1f8667b4f
+s33 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'CustomThemeDefinition' or uniquename eq 'OverrideAppHeaderColor'&$skiptoken=page2-2 #-
+  <- s33 400 #a06c43581b96
+settled: returned
+end value #20f4541ef948

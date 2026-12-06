@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A generative page's publish the customization lock refused (#848), through the whole build — the REAL vendored SDK, the plugin's own HTTP
 // client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js).
 //
@@ -7,8 +7,8 @@
 //   HTTP 429  Retry-After: 40
 //   { "error": { "code": "0x80071151", "message": "Cannot start the requested operation [Publish] because there is another [Import] running at this moment." } }
 //
-// A page's publish is NOT one the build waits longer for (lib/retry-policy.js, reconciledPublish): its next run reads the page by id and compares the
-// source, but not the compiled runtime the service publishes (lib/genpage-sdk.js, planEdits), so a longer wait would give an import more time to
+// A page's publish is NOT one the build waits longer for (host/retry-policy.js, reconciledPublish): its next run reads the page by id and compares the
+// source, but not the compiled runtime the service publishes (host/genpage-sdk.js, planEdits), so a longer wait would give an import more time to
 // replace a compiled row the next run would publish unseen. It keeps the ordinary wait of 2.27.0 — about 3 s, whatever the Retry-After — and the
 // cases pin that, and what the next run does, over the wire, by a timestamped ledger of every request and the build's waits:
 //   * nothing changed while the build waited: the page is read by id after the wait, NOT written, and published exactly once more — and the

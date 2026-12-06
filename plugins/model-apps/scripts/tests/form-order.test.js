@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -13,7 +13,7 @@ const {
   plannedMainFormSequence,
   displayConditionsOrder,
   compareServedOrder,
-} = require('../lib/form-order.js');
+} = require('../../engine/contract/form-order.js');
 
 const WORK_ITEM = 'contoso_workitem';
 const OTHER_TABLE = 'contoso_project';

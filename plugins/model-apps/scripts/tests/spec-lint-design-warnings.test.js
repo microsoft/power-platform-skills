@@ -1,6 +1,6 @@
-'use strict';
-// Coverage for the design-completeness lint warnings in scripts/lib/spec-lint.js AND the App Spec
-// `personas[].jobs[].surfaces[]` shape validation in scripts/lib/app-spec.js. Both landed together
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
+// Coverage for the design-completeness lint warnings in engine/contract/spec-lint.js AND the App Spec
+// `personas[].jobs[].surfaces[]` shape validation in scripts/host/app-spec.js. Both landed together
 // to close three testing-only gaps in the /app-builder authoring flow:
 //   1. jobs-to-be-done were never enumerated (personas[] left empty, or jobs[] left empty),
 //   2. jobs were never mapped to the surfaces that satisfy them (surfaces[] never populated),
@@ -10,8 +10,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 // The four warning message signatures we assert on. Kept as regexes so a copy-edit that keeps the
 // meaning does not break the tests, but a semantic change (e.g. downgraded from warning to nothing)

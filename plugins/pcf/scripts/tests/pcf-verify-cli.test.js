@@ -224,6 +224,8 @@ test('verify-pcf reports a registered control separately from draft-only binding
     value: { column: 'new_rating' },
     max: { static: '5', type: 'Whole.None' },
   });
+  // --workspace is where the SDK keeps its metadata cache: a flag still accepted but no longer passed on would go unnoticed otherwise.
+  assert.equal(calls.find((call) => call[0] === 'makePcfSdk')[2], 'D:\\tmp\\pcf-workspace');
 });
 
 test('verify-pcf usage errors print usage and do not create an SDK', async () => {

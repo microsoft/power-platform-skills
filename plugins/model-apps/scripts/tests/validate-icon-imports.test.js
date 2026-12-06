@@ -1,3 +1,4 @@
+// @test area=support layer=entry kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -334,7 +335,7 @@ test('a comment inside an unsupported icon import does not get it past the hook 
 // Defence in depth: should the lexer ever throw, the hook falls back to comment-stripped matching and
 // still blocks — it must not fail open. A `-r` preload swaps in a lexer that throws.
 test('if the lexer throws, the hook falls back and still blocks an unsupported import (exit 2)', () => {
-  const lexer = require.resolve('../lib/source-literals.js');
+  const lexer = require.resolve('../../engine/features/pages/source-literals.js');
   const stub = path.join(tmp, 'throwing-lexer.js');
   fs.writeFileSync(stub, [
     `const lexer = ${JSON.stringify(lexer)};`,

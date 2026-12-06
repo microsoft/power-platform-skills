@@ -14,9 +14,50 @@
 //              A view, form, chart, dashboard, app module and site map is a SOLUTION-AWARE row with two layers: the SAVED one, which
 //              every write changes and which `RetrieveUnpublished` / `RetrieveUnpublishedMultiple` read (`componentstate` 1 while it
 //              holds a change no publish has copied, 0 once one has), and the PUBLISHED one, which a plain read of the COLLECTION
-//              answers and which a `PublishXml` that names the row — or its table, or its app — copies the saved one to. A row that was
-//              never published is not in a plain collection read at all (the rule helpers/fake-app-build-org.js and
-//              helpers/fake-apps-org.js keep, measured).
+//              normally answers and which a `PublishXml` that names the row — or its table, or its app — copies the saved one to.
+//              Views and charts that were never published are absent from a plain collection read (measured;
+//              helpers/fake-app-build-org.js). A form of a table (systemforms of any type but 0; live-verified for a Main form,
+//              type 2, on 9.2.26115.1, and modelled alike for the other types, which this fake stores the same way) is not:
+//                - a create publishes its identity, its token and `publishedon` with each tab's and section's caption BLANK
+//                  (platform-labels.js withBlankContainerCaptions): the plain reads, by id and listed, find it at once, at its token, with
+//                  `componentstate` 0, and its captions stay blank until a PublishXml that names its table (`<entities>`) or a
+//                  PublishAllXml. A saved edit inside that window leaves the blank layer as it is (modelled, not measured);
+//                - a saved-only PATCH leaves the published layer and its token as they were: both plain reads answer them;
+//                - a PATCH's `If-Match` is checked against its PLAIN read's token, the published one (live-verified): that token is
+//                  accepted (with `return=representation` the answer's etag is that token too) and the write lands in the saved
+//                  layer; the saved token once the layers have split, or a stale one, answers 412 and nothing changes. Before the
+//                  first saved edit the tokens are one. The older model checks the saved token, which its plain read answers;
+//                - the plain read's token moves only when a publish takes a pending saved edit live (a table publish, or an app's
+//                  publish of an app that holds the form): both reads then answer one NEW token and the earlier one is stale. The
+//                  first table publish after the create, a publish with nothing pending, and saved edits leave it (live-verified);
+//                - an app's PublishXml (`<appmodules>`) publishes NO content of a form the app holds: with a saved edit pending it
+//                  moves the token to one NEW value on both layers (`componentstate` 0) and `publishedon` on both, the plain read
+//                  still answering the OLD content; with none pending it changes nothing (modelled as for a dashboard). So equal
+//                  tokens do not prove a form's content is published. `formCreateUnpublished: true` keeps the older model, in
+//                  which a create published nothing and an app's publish left a form alone.
+//              Standard dashboards (systemforms type 0) follow their own rules, each live-verified
+//              on the reads by id and on the collection reads (9.2.26115.1: a plain read by id or by name answers the
+//              published token P and content, RetrieveUnpublishedMultiple the saved token S and content):
+//                - a create publishes the identity and the token: right after the POST both reads answer one version. Its
+//                  captions may read blank on the plain read for a period (9.2.26115.1; never seen on 9.2.26102.148), token
+//                  unchanged. By default this fake models that window at its worst (platform-labels.js
+//                  CREATE_PUBLISHES_DASHBOARD_CAPTIONS): blank until the dashboard's own publish or its next saved-only PATCH,
+//                  which makes the plain read the created content in full, its token unmoved (modelled); no later saved edit
+//                  changes it until a publish. `createPublishesDashboardCaptions: true` is the case without a window, and
+//                  `dashboardCaptionWindowReads: n` closes the window by itself after n plain reads of the row by id;
+//                - a PATCH's `If-Match` is checked against the PUBLISHED token: the saved one or a stale one answers 412,
+//                  `If-None-Match: *` 400, and nothing changes (9.2.26115.1); no GET answers 304;
+//                - a saved-only PATCH leaves the published layer as it was: a plain read answers the OLD content and its unmoved
+//                  token; RetrieveUnpublished the new content, a new token, `componentstate` 1;
+//                - a PublishXml that names the dashboard (`<dashboards>`) copies the saved layer: both reads new, one token;
+//                - an app's PublishXml (`<appmodules>`) changes nothing of a dashboard the app holds with no saved edit
+//                  pending; with one pending it publishes the saved FormXML's non-label changes but not its caption text
+//                  (platform-labels.js withLabelTextOf) and moves its version, so that both reads answer one NEW token (and
+//                  `componentstate` 0) while their captions still differ.
+//              Of the PublishXml forms compared live, only `<dashboards>` copies a dashboard (one that names no row, or a form of a
+//              table, answers 204 and changes nothing); PublishAllXml (not measured) is modelled as publishing every row.
+//              A type-0 row seeded never-published (`seedRow`) stands for another creation path: its identity is still found
+//              by the plain reads, in its saved layer.
 //   metadata   tables, columns, keys, relationships and global option sets (helpers/fake-lifecycle-metadata.js). Creating a table makes
 //              what the platform makes with it: the system columns, the default views ("Active <plural>", "Inactive <plural>",
 //              Quick Find, Advanced Find, Lookup and Associated) and the Main form "Information". Deleting it removes them, its rows and
@@ -33,7 +74,8 @@
 //
 // The platform rules it keeps, and where each comes from. MEASURED or DOCUMENTED (the plugin's code or another fake records it):
 //   - a read BY ID answers the saved row with its current token (the SDK reads a form it just created that way), except an app module,
-//     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js);
+//     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) — and a type-0 dashboard with
+//     a published layer, and a form of a table with one, whose read by id is that layer (live-verified; see `records` above);
 //   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
 //   - one default form per table and form type: making one the default takes the flag off the other;
 //   - an N:N link that exists is refused as a duplicate; an app's settings, and a role's grants, go with it when it is deleted;
@@ -43,9 +85,14 @@
 //   - a Money column's `<name>_base` twin has no AttributeOf, is not logical, is custom, and is told apart only by `IsBaseCurrency`
 //     (live-measured, pinned in download-model-app.test.js);
 //   - integer columns the SDK sends as text (`type: "0"`) are stored as numbers.
+//   - a write under `Prefer: return=representation` answers the row it wrote. By default the answer also carries `OData-EntityId`
+//     and an `ETag` header (what the recordings made before it was measured hold); the option `serviceRepresentation: true` answers
+//     as the service does instead — 201 (create) or 200 (update) with `Preference-Applied: return=representation`, the row under
+//     its `@odata.context` and `@odata.etag`, NO `OData-EntityId`, and an `ETag` header on the update only — and a `$batch` change
+//     set's parts carry those headers and that row, with the HTTP reason phrases (the live-captured shapes of
+//     helpers/managed-batch.js; https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api#create-with-data-returned
+//     and …/update-delete-entities-using-web-api#update-with-data-returned). A 204 answer, without the preference, is unchanged.
 // ASSUMED, because nothing measured says otherwise (a LIVE CHECK can settle each one):
-//   - the app's publish also publishes the dashboards it holds — a dashboard has no table to publish it through, the build names
-//     none, and a built dashboard reads back published (helpers/dashboard-two-language-reads.js);
 //   - the Main form the platform makes for a new table has no form order (no `<DisplayConditions>`);
 //   - a duplicate status reason value or key name is refused with words that say "already exists" (the plugin matches on them);
 //   - the environment does not expose the business-rule designer's preview members (CreateProcessWithWfomJson), so the build skips
@@ -69,6 +116,7 @@
 const { randomUUID } = require('node:crypto');
 const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filter.js');
 const { createMetadataStore } = require('./fake-lifecycle-metadata.js');
+const { withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 const { FakeGenPageServer, API: PAGE_API, sqlGuidOrder } = require('./fake-genpage-server.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
@@ -161,15 +209,15 @@ const RECORD_SCHEMA = {
   publisher: { fields: ['publisherid', 'uniquename', 'friendlyname', 'customizationprefix', 'customizationoptionvalueprefix', ...AUDIT], nullable: ['description'] },
   solutioncomponent: { fields: ['solutioncomponentid', '_solutionid_value', 'objectid', 'componenttype', ...AUDIT], nullable: ['rootcomponentbehavior'], lookups: { solutionid: 'solutions' } },
   savedquery: { fields: ['savedqueryid', 'name', 'returnedtypecode', 'querytype', 'isdefault', 'isquickfindquery', 'isprivate', 'fetchxml', 'layoutxml', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description'] },
-  systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'formpresentation', 'istabletenabled', 'uniquename'] },
+  systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'formpresentation', 'istabletenabled', 'uniquename', 'publishedon'] },
   savedqueryvisualization: { fields: ['savedqueryvisualizationid', 'name', 'primaryentitytypecode', 'datadescription', 'presentationdescription', 'isdefault', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'charttype', 'type'] },
   appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype'], navigations: { appmoduleroles_association: 'roles' } },
   appmodulecomponent: { fields: ['appmodulecomponentid', '_appmoduleidunique_value', 'objectid', 'componenttype', 'rootcomponentbehavior', ...AUDIT], nullable: [] },
   sitemap: { fields: ['sitemapid', 'sitemapidunique', 'sitemapname', 'sitemapnameunique', 'sitemapxml', 'ismanaged', 'componentstate', ...AUDIT], nullable: [] },
   webresource: { fields: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged', 'iscustomizable', 'canbedeleted', ...AUDIT], nullable: ['description'] },
   workflow: { fields: ['workflowid', 'name', 'category', 'type', 'primaryentity', 'statecode', 'statuscode', 'ismanaged', ...AUDIT], nullable: ['description', 'uniquename', 'xaml', 'clientdata', 'businessprocesstype', 'processorder', 'mode', 'scope'] },
-  appaction: { fields: ['appactionid', 'name', 'uniquename', 'context', 'contextvalue', 'location', 'type', 'ismanaged', 'statecode', 'statuscode', ...AUDIT], nullable: ['buttonlabeltext', 'sequence', 'onclickeventtype', 'onclickeventjavascriptfunctionname', 'onclickeventjavascriptparameters', 'grouptitle', 'isgrouptitlehidden', '_contextentity_value', '_parentappactionid_value', '_onclickeventjavascriptwebresourceid_value', '_appmoduleid_value'], lookups: { parentappactionid: 'appactions' } },
-  role: { fields: ['roleid', 'name', '_businessunitid_value', '_parentrootroleid_value', 'ismanaged', 'iscustomizable', ...AUDIT], nullable: ['description', '_parentroleid_value', '_roletemplateid_value'], lookups: { businessunitid: 'businessunits', parentrootroleid: 'roles', parentroleid: 'roles' }, navigations: { appmoduleroles_association: 'appmodules' } },
+  appaction: { fields: ['appactionid', 'name', 'uniquename', 'context', 'contextvalue', 'location', 'type', 'ismanaged', 'statecode', 'statuscode', ...AUDIT], nullable: ['buttonlabeltext', 'sequence', 'onclickeventtype', 'onclickeventjavascriptfunctionname', 'onclickeventjavascriptparameters', 'grouptitle', 'isgrouptitlehidden', '_contextentity_value', '_parentappactionid_value', '_onclickeventjavascriptwebresourceid_value', '_iconwebresourceid_value', '_appmoduleid_value'], lookups: { parentappactionid: 'appactions' }, expands: { OnClickEventJavaScriptWebResourceId: 'webresourceset', IconWebResourceId: 'webresourceset' } },
+  role: { fields: ['roleid', 'name', '_businessunitid_value', '_parentrootroleid_value', 'ismanaged', 'iscustomizable', '_createdby_value', '_modifiedby_value', ...AUDIT], nullable: ['description', '_parentroleid_value', '_roletemplateid_value'], lookups: { businessunitid: 'businessunits', parentrootroleid: 'roles', parentroleid: 'roles' }, navigations: { appmoduleroles_association: 'appmodules' } },
   roleprivileges: { fields: ['roleprivilegeid', 'roleid', 'privilegeid', 'privilegedepthmask', ...AUDIT], nullable: [] },
   privilege: { fields: ['privilegeid', 'name', 'accessright', 'canbebasic', 'canbelocal', 'canbedeep', 'canbeglobal', ...AUDIT], nullable: [] },
   businessunit: { fields: ['businessunitid', 'name', ...AUDIT], nullable: ['_parentbusinessunitid_value'], lookups: { parentbusinessunitid: 'businessunits' } },
@@ -231,6 +279,8 @@ const IDS = {
   defaultSolution: '11111111-0000-4000-8000-000000000005',
   systemAdministrator: '11111111-0000-4000-8000-000000000006',
   basicUser: '11111111-0000-4000-8000-000000000007',
+  // The SYSTEM user the platform installs the stock roles as: not the caller, so a stock role is never the caller's own.
+  system: '11111111-0000-4000-8000-000000000008',
 };
 
 class Unmodelled extends Error {}
@@ -248,6 +298,15 @@ function createLifecycleOrg(options = {}) {
   const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', ...headers }, body: body === undefined ? '' : JSON.stringify(body) });
   const noContent = (headers = {}) => ({ statusCode: 204, headers: { 'odata-version': '4.0', ...headers }, body: '' });
   const failure = (statusCode, code, message) => json(statusCode, { error: { code, message } });
+  // The service's representation answer (see the header, `serviceRepresentation`): the row under its `@odata.context`, which names
+  // the set and what the write selected and expanded, e.g. `<api>/$metadata#customapis(customapiid)/$entity`.
+  const serviceRepresentation = !!options.serviceRepresentation;
+  const contextOf = (set, query, expands) => {
+    const names = [...(query.$select ? listOf(query.$select) : []), ...expands.map((e) => `${e.name}(${e.opts.$select !== undefined ? listOf(e.opts.$select).join(',') : ''})`)];
+    return `${API}/$metadata#${set}${names.length ? `(${names.join(',')})` : ''}/$entity`;
+  };
+  const represented = (statusCode, set, query, expands, body, etag) => json(statusCode, { '@odata.context': contextOf(set, query, expands), ...body },
+    { ...(etag ? { etag } : {}), 'preference-applied': 'return=representation', 'cache-control': 'no-store' });
 
   // ---------------------------------------------------------------------------------------------------------------------------
   // Rows. `data` is the saved layer; `published` the published layer of a layered kind (null until a publish copies it).
@@ -294,15 +353,33 @@ function createLifecycleOrg(options = {}) {
   // A publish copies the saved layer to the published one and MOVES the row's token (measured: the SDK re-baselines the copies it
   // holds after a publish of its own because the platform rotates them; helpers/fake-dataverse.js `publishBumpsVersion`,
   // helpers/fake-genpage-server.js publishProject) — so a copy held across a publish the SDK did not make is stale.
+  // A dashboard's `publishedon`, a clock value: set by its create and moved by a publish that has a saved edit to publish (its own, or
+  // an app's for the non-label content), on both layers. Live, it stayed put across an app publish with no save pending and across
+  // the window after a create closing by itself; whether a publish inside that window moves it is not known (modelled: it does not).
+  // A form of a table keeps the same clock: live, its create set it and an app publish over a pending save moved it on both reads;
+  // that its table's publish moves it too, when a save is pending, is modelled to match.
+  let publishedClock = 0;
+  const publishedStamp = () => new Date(Date.UTC(2026, 9, 1, 1) + (publishedClock += 1) * 1000).toISOString().replace('.000Z', 'Z');
+  const legacyForms = !!options.formCreateUnpublished;
+  const isTableForm = (row) => row.set === 'systemforms' && Number(row.data.type) !== 0;
   function publishRow(row) {
     const info = infoOfSet(row.set);
     if (!info || !info.layered) return;
+    if (row.set === 'systemforms' && (Number(row.data.type) === 0 || !legacyForms) && row.publishedVersion !== row.version) row.data.publishedon = publishedStamp();
     // Every row the publish names rotates, changed or not ("it rotates the project's token and EVERY row's", measured for pages; the
-    // views, forms and charts of a published table likewise).
-    row.version = nextVersion();
-    row.data.versionnumber = row.version;
+    // views and charts of a published table likewise). A form of a table does not: its token moves only when the publish takes a
+    // pending saved edit live, to one new value on both reads; the first publish after its create (the creation alone pending) and a
+    // publish with nothing pending leave it, though they copy the saved layer (live-verified for a Main form). The older model rotates.
+    const keepsToken = isTableForm(row) && !legacyForms && row.published && row.publishedVersion === row.version;
+    // The counter still advances, so every other row's token reads as it did before forms kept theirs (the recorded replays hold them).
+    const rotated = nextVersion();
+    if (!keepsToken) {
+      row.version = rotated;
+      row.data.versionnumber = row.version;
+    }
     row.published = clone(row.data);
     row.publishedVersion = row.version;
+    delete row.createdContent;
   }
   const isLayered = (set) => !!(infoOfSet(set) || {}).layered;
 
@@ -363,7 +440,7 @@ function createLifecycleOrg(options = {}) {
     view(`${plural} Associated View`, 2, { data: { isdefault: true } });
     const cell = (column, text, classid) => `<row><cell id="${braced()}"><labels><label description="${text}" languagecode="${baseLanguage}" /></labels><control id="${column}" classid="${classid}" datafieldname="${column}" /></cell></row>`;
     // The Main form the platform makes has no form order (no `<DisplayConditions>`), so a form the build orders is served before it
-    // (lib/form-order.js). Were it to carry `Order="0"`, every build that declares a Main form for a new table would warn that the
+    // (engine/contract/form-order.js). Were it to carry `Order="0"`, every build that declares a Main form for a new table would warn that the
     // stock form may open first.
     const formxml = `<form><tabs><tab verticallayout="true" id="${braced()}" IsUserDefined="1"><labels><label description="General" languagecode="${baseLanguage}" /></labels><columns><column width="100%"><sections><section showlabel="false" showbar="false" IsUserDefined="0" id="${braced()}"><labels><label description="General" languagecode="${baseLanguage}" /></labels><rows>${cell(primary, labelText((table.Attributes.get(primary) || {}).DisplayName) || 'Name', classIds.text)}${cell('ownerid', 'Owner', classIds.lookup)}</rows></section></sections></column></columns></tab></tabs></form>`;
     insertRow('systemforms', { name: 'Information', description: 'A form for this entity.', objecttypecode: logical, type: 2, isdefault: true, formactivationstate: 1, formpresentation: 1, ismanaged: false, formidunique: randomUUID(), iscustomizable: { Value: true, CanBeChanged: true }, canbedeleted: { Value: true, CanBeChanged: true }, formxml }, { published: true });
@@ -398,7 +475,9 @@ function createLifecycleOrg(options = {}) {
       const column = infoOfSet(set).tableColumn;
       for (const row of rowsOf(set).values()) if (entities.includes(lc(row.data[column]))) publishRow(row);
     }
-    for (const id of dashboards) { const row = rowsOf('systemforms').get(id); if (row) publishRow(row); }
+    // A <dashboard> envelope publishes a type-0 dashboard only; one naming a form of a table leaves it alone (not measured). That is
+    // the conservative direction for a test: no production path can pass by relying on a dashboard envelope publishing a form.
+    for (const id of dashboards) { const row = rowsOf('systemforms').get(id); if (row && Number(row.data.type) === 0) publishRow(row); }
     for (const id of sitemaps) { const row = rowsOf('sitemaps').get(id); if (row) publishRow(row); }
     for (const id of apps) {
       const app = rowsOf('appmodules').get(id);
@@ -406,11 +485,32 @@ function createLifecycleOrg(options = {}) {
       publishRow(app);
       for (const c of appComponentsOf(app)) {
         if (c.data.componenttype === 62) { const sm = rowsOf('sitemaps').get(bare(c.data.objectid)); if (sm) publishRow(sm); }
-        // A dashboard is a form of no table (`objecttypecode` none), so no table's publish can name it, and the build names none
-        // itself: the app's publish publishes the dashboards the app holds. (Measured around it: a PublishXml that names only the
-        // app changes what the app's forms publish — publish-scope-real-bundle.test.js — and a dashboard the build made reads back
-        // published afterwards — helpers/dashboard-two-language-reads.js.)
-        if (c.data.componenttype === 60) { const form = rowsOf('systemforms').get(bare(c.data.objectid)); if (form && Number(form.data.type) === 0) publishRow(form); }
+        // A dashboard the app holds is NOT published by the app's publish (live-verified): with no saved edit pending nothing of it
+        // changes; with one pending its non-label FormXML changes are published but not its caption text, and its token moves so that
+        // the plain read and RetrieveUnpublished answer the same one, and `componentstate` reads 0, while their captions still differ.
+        // Of the PublishXml forms compared live, only a `<dashboards>` publish that names it copies its saved layer (PublishAllXml,
+        // not measured, publishes every row: publishAll below).
+        if (c.data.componenttype === 60) {
+          const form = rowsOf('systemforms').get(bare(c.data.objectid));
+          if (form && Number(form.data.type) === 0 && form.published && form.publishedVersion !== form.version) {
+            form.version = nextVersion();
+            form.data.versionnumber = form.version;
+            form.publishedVersion = form.version;
+            form.data.publishedon = publishedStamp();
+            form.published = { ...form.published, formxml: withLabelTextOf(form.data.formxml, form.published.formxml), publishedon: form.data.publishedon };
+          }
+          // A form of a table the app holds is not published by it either (live-verified for a Main form): over a saved edit the
+          // token moves to one new value on both layers and `publishedon` with it, and the published content stays OLD — the
+          // edit measured was a caption, so whether a non-label change would go live, as a dashboard's does, is not known
+          // (modelled: nothing does, the stricter reading for a reader that trusts equal tokens).
+          if (form && isTableForm(form) && !legacyForms && form.published && form.publishedVersion !== form.version) {
+            form.version = nextVersion();
+            form.data.versionnumber = form.version;
+            form.publishedVersion = form.version;
+            form.data.publishedon = publishedStamp();
+            form.published = { ...form.published, publishedon: form.data.publishedon };
+          }
+        }
       }
       for (const s of rowsOf('appsettings').values()) if (bare(s.data._parentappmoduleid_value) === id) publishRow(s);
     }
@@ -570,7 +670,11 @@ function createLifecycleOrg(options = {}) {
       return out.filter(Boolean);
     };
     const items = candidates
-      .map((row) => ({ row, data: layered && !saved ? row.published : row.data }))
+      // The plain systemforms lookup finds a new standard dashboard even without a published layer.
+      // `newRowsVisible` remains the opt-in for scenarios that exercise visibility of other new layered rows.
+      .map((row) => ({ row, data: layered && !saved
+        ? (row.published || (options.newRowsVisible || (set === 'systemforms' && row.data.type === 0) ? row.data : null))
+        : row.data }))
       .filter((x) => x.data)
       .map((x) => ({ ...x, read: layered ? { ...x.data, componentstate: saved && x.row.publishedVersion !== x.row.version ? 1 : 0 } : x.data }));
     return applyQuery(items, (x) => x.read, query, checked, where, navigate)
@@ -606,7 +710,8 @@ function createLifecycleOrg(options = {}) {
         out[e.name] = [...rowsOf(e.target).values()].filter((row) => bare(row.data[e.collection.fk]) === parent).map((row) => shape(row, row.data, e.opts, infoOfSet(e.target), { saved: true }));
         continue;
       }
-      const id = data[`_${e.name}_value`];
+      // A navigation is named in the schema's case (IconWebResourceId) while its lookup value is lower case (_iconwebresourceid_value).
+      const id = data[`_${e.name.toLowerCase()}_value`];
       const row = id && rowsOf(e.target).get(bare(id));
       out[e.name] = row ? shape(row, row.data, e.opts, infoOfSet(e.target), { saved: true }) : null;
     }
@@ -657,6 +762,10 @@ function createLifecycleOrg(options = {}) {
     savedqueryvisualizations: () => ({ ismanaged: false, iscustomizable: { Value: true, CanBeChanged: true }, canbedeleted: { Value: true, CanBeChanged: true } }),
     webresourceset: () => ({ ismanaged: false, iscustomizable: { Value: true, CanBeChanged: true }, canbedeleted: { Value: true, CanBeChanged: true } }),
     workflows: () => ({ ismanaged: false, statecode: 0, statuscode: 1 }),
+    // `createdby` and `modifiedby` are the platform's to set — the calling user (WhoAmI's UserId) — whatever the request sends; an
+    // update of a role sets `modifiedby` again.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/role#BKMK_CreatedBy
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/role#BKMK_ModifiedBy
     roles: () => ({ ismanaged: false, iscustomizable: { Value: true, CanBeChanged: true } }),
     solutions: () => ({ ismanaged: false, isvisible: true }),
     appactions: () => ({ ismanaged: false, statecode: 0, statuscode: 1 }),
@@ -692,12 +801,30 @@ function createLifecycleOrg(options = {}) {
     // starts Active (statecode 0) with that state's default status (1) unless the request names another.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/role#BKMK_ParentRootRoleId
     if (set === 'roles' && data._parentrootroleid_value === undefined) data._parentrootroleid_value = id;
+    if (set === 'roles') data._createdby_value = data._modifiedby_value = IDS.user;
     const definition = (!SYSTEM_TABLES[info.logical] || SYSTEM_TABLES[info.logical].stock) && metadata.tables.get(info.logical);
     if (definition && definition.Attributes.has('statecode')) {
       if (data.statecode === undefined) data.statecode = 0;
       if (data.statuscode === undefined) data.statuscode = 1;
     }
     const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    // A type-0 dashboard's create publishes its identity and token (live-verified on 9.2.26102.148 and 9.2.26115.1: right after the POST
+    // both reads answered one token), its captions blank in the modelled window unless a test asks for none (see the header). The
+    // create's version is the published one; no second version is taken, so every token after it reads as before.
+    if (set === 'systemforms' && Number(row.data.type) === 0) {
+      row.data.publishedon = publishedStamp();
+      row.published = clone(row.data);
+      if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
+      row.publishedVersion = row.version;
+    }
+    // A form of a table's create publishes its identity, token and `publishedon` with its captions blank until its table is
+    // published (live-verified for a Main form, 9.2.26115.1: the plain read, the collection read and RetrieveUnpublished
+    // answered one token, the first two with every tab and section caption `description=""`, a cell's kept). See the header.
+    if (set === 'systemforms' && isTableForm(row) && !legacyForms) {
+      row.data.publishedon = publishedStamp();
+      row.published = { ...clone(row.data), formxml: withBlankContainerCaptions(row.data.formxml) };
+      row.publishedVersion = row.version;
+    }
     for (const [collection, items] of children) {
       for (const item of items) {
         const childInfo = infoOfSet(collection.set);
@@ -713,6 +840,7 @@ function createLifecycleOrg(options = {}) {
     // `Prefer: return=representation` answers the row as created — narrowed by the request's `$select`, and with what its `$expand`
     // names, as a read would be.
     const expands = query.$expand !== undefined ? expandsOf(schemaOf(set), query.$expand, `POST /${set}`) : [];
+    if (/return=representation/i.test(preferOf(headers)) && serviceRepresentation) return represented(201, set, query, expands, withExpands(shape(row, row.data, query, info, { saved: true }), row.data, expands), null);
     if (/return=representation/i.test(preferOf(headers))) return json(201, withExpands(shape(row, row.data, query, info, { saved: true }), row.data, expands), { 'odata-entityid': location, etag: etagOf(row.version) });
     return noContent({ 'odata-entityid': location, etag: etagOf(row.version) });
   }
@@ -729,13 +857,24 @@ function createLifecycleOrg(options = {}) {
       // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#prevent-create-in-upsert
       return createRow(set, { ...body, [info.id]: bare(id) }, headers, query);
     }
-    if (ifNoneMatch && ifNoneMatch[1] === '*') return failure(412, '0x80040237', 'A record with matching key values already exists.');
-    if (ifMatch && ifMatch[1] !== '*' && ifMatch[1] !== etagOf(row.version)) return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
+    // A published type-0 dashboard's precondition is its PUBLISHED token, and `If-None-Match: *` is refused as a bad request (see the header).
+    const dashboard = set === 'systemforms' && Number(row.data.type) === 0 && !!row.published;
+    if (ifNoneMatch && ifNoneMatch[1] === '*') return dashboard ? failure(400, '0x80040216', 'An unexpected error occurred.') : failure(412, '0x80040237', 'A record with matching key values already exists.');
+    // A form of a table's precondition is its PLAIN read's token, the published one (live-verified): `If-Match` with it is accepted and
+    // the write lands in the saved layer; the saved token once the layers have split, or any stale token, is refused 412 and changes
+    // neither layer. Before the first saved edit the two tokens are one, so either spelling is accepted there. The older model
+    // (formCreateUnpublished) answers the saved token on the plain read, so its precondition stays the saved token.
+    const formToken = set === 'systemforms' && isTableForm(row) && !legacyForms && row.published ? row.publishedVersion : null;
+    const current = (tag) => tag === etagOf(formToken || (dashboard ? row.publishedVersion : row.version));
+    if (ifMatch && ifMatch[1] !== '*' && !current(ifMatch[1])) return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
+    // The window after a create closes with the next save (modelled; see the header).
+    if (dashboard && row.createdContent) { row.published = row.createdContent; delete row.createdContent; }
     Object.assign(row.data, coerce(bindLookups(set, body)), { modifiedon: '2026-10-01T00:00:01Z' });
+    if (set === 'roles') row.data._modifiedby_value = IDS.user;
     row.version = nextVersion();
     row.data.versionnumber = row.version;
     // A table has ONE default form of each type: making a form the default takes the flag off the one that had it (the teardown's
-    // restore of the stock Main form relies on that to demote the build's form — sdk-teardown.js restoreStockMainForm).
+    // restore of the stock Main form relies on that to demote the build's form — engine/teardown/stock-main-form.js restoreStockMainForm).
     if (set === 'systemforms' && body && body.isdefault === true) {
       for (const other of rowsOf('systemforms').values()) {
         if (other.id === row.id || other.data.objecttypecode !== row.data.objecttypecode || Number(other.data.type) !== Number(row.data.type) || other.data.isdefault !== true) continue;
@@ -744,15 +883,29 @@ function createLifecycleOrg(options = {}) {
         other.data.versionnumber = other.version;
       }
     }
-    if (/return=representation/i.test(preferOf(headers))) return json(200, shape(row, row.data, query, info, { saved: true }), { etag: etagOf(row.version) });
+    // The representation of a form of a table answers its plain read's token, which a saved edit does not move (live-verified). The
+    // ETag header of the 204 was not measured, so it keeps the saved token.
+    const representedTag = etagOf(formToken || row.version);
+    const representation = () => ({ ...shape(row, row.data, query, info, { saved: true }), '@odata.etag': representedTag });
+    if (/return=representation/i.test(preferOf(headers)) && serviceRepresentation) return represented(200, set, query, [], representation(), representedTag);
+    if (/return=representation/i.test(preferOf(headers))) return json(200, representation(), { etag: representedTag });
     return noContent({ 'odata-entityid': `${API}/${set}(${row.id})`, etag: etagOf(row.version) });
   }
 
-  function deleteRow(set, id) {
+  function deleteRow(set, id, headers) {
     const info = infoOfSet(set);
     if (!info) throw new Unmodelled(`no table has the entity set ${set}`);
     const row = rowsOf(set).get(bare(id));
     if (!row) return failure(404, '0x80040217', `${info.logical} With Id = ${id} Does Not Exist`);
+    // A DELETE with `If-Match` is conditional, as a PATCH is (a guarded delete sends the token it fetched, alone or as a part of a
+    // change set): a token the row no longer holds is refused 412 and nothing is deleted. A layered row holds a saved and a published
+    // token once its layers split; which one a DELETE is checked against was not measured, so either is current here — a stale token
+    // is one neither layer holds. A DELETE without the header deletes as before.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+    const ifMatch = ifMatchOf(headers);
+    if (ifMatch && ifMatch[1] !== '*' && ![row.version, row.publishedVersion].some((v) => v !== undefined && ifMatch[1] === etagOf(v))) {
+      return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
+    }
     rowsOf(set).delete(row.id);
     removeComponents([row.id]);
     for (const c of [...rowsOf('appmodulecomponents').values()]) if (bare(c.data.objectid) === row.id) rowsOf('appmodulecomponents').delete(c.id);
@@ -802,7 +955,7 @@ function createLifecycleOrg(options = {}) {
   // role template id, which is how the SDK finds it to associate it with a new app.
   // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/role#BKMK_RoleTemplateId
   for (const [id, name, template] of [[IDS.systemAdministrator, 'System Administrator', '627090ff-40a3-4053-8790-584edc5be201'], [IDS.basicUser, 'Basic User', null]]) {
-    insertRow('roles', { roleid: id, name, description: null, _businessunitid_value: IDS.businessUnit, _parentrootroleid_value: id, _parentroleid_value: null, _roletemplateid_value: template, ismanaged: true, iscustomizable: { Value: false } });
+    insertRow('roles', { roleid: id, name, description: null, _businessunitid_value: IDS.businessUnit, _parentrootroleid_value: id, _parentroleid_value: null, _roletemplateid_value: template, ismanaged: true, iscustomizable: { Value: false }, _createdby_value: IDS.system, _modifiedby_value: IDS.system });
   }
   for (const name of options.settingDefinitions || ['NewLookAlwaysOn', 'HeaderAndNavigationRefresh']) {
     insertRow('settingdefinitions', { settingdefinitionid: randomUUID(), uniquename: name, displayname: name, datatype: name === 'HeaderAndNavigationRefresh' ? 0 : 2, defaultvalue: name === 'HeaderAndNavigationRefresh' ? '0' : 'false', isoverridable: true, overridablelevel: 0 });
@@ -921,12 +1074,15 @@ function createLifecycleOrg(options = {}) {
   // Actions and functions (unbound and bound). Each answers as the platform does; null when the path is not one.
   // An action or function takes the parameters in its body or its path, never a query option — but for the ones that read rows
   // (RetrieveUnpublished*: the options of a read) and RetrieveFilteredForms (its `@e`, `@t`, `@u` parameter aliases).
-  const ACTIONS = /^\/(WhoAmI|RetrieveProvisionedLanguages\(\)|RetrieveAvailableLanguages\(\)|PublishXml|PublishAllXml|AddSolutionComponent|AddAppComponents|RemoveAppComponents|InsertStatusValue|InsertOptionValue|SaveSettingValue|RetrieveSetting\(.*\)|\$batch|[A-Za-z_]\w*\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(AddPrivilegesRole|ReplacePrivilegesRole)|[A-Za-z_]\w*\/Microsoft\.Dynamics\.CRM\.CreateMultiple)$/;
+  const ACTIONS = /^\/(WhoAmI(?:\(\))?|RetrieveProvisionedLanguages(?:\(\))?|RetrieveAvailableLanguages(?:\(\))?|PublishXml|PublishAllXml|AddSolutionComponent|AddAppComponents|RemoveAppComponents|InsertStatusValue|InsertOptionValue|SaveSettingValue|RetrieveSetting\(.*\)|\$batch|[A-Za-z_]\w*\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(AddPrivilegesRole|ReplacePrivilegesRole)|[A-Za-z_]\w*\/Microsoft\.Dynamics\.CRM\.CreateMultiple)$/;
   async function actions(method, p, query, body, headers, where) {
     if (ACTIONS.test(p)) noQuery(query, p);
-    if (method === 'GET' && p === '/WhoAmI') return json(200, { UserId: IDS.user, BusinessUnitId: IDS.businessUnit, OrganizationId: IDS.organization });
-    if (method === 'GET' && p === '/RetrieveProvisionedLanguages()') return json(200, { RetrieveProvisionedLanguages: pageServer.languages.provisioned });
-    if (method === 'GET' && p === '/RetrieveAvailableLanguages()') return json(200, { LocaleIds: pageServer.languages.available });
+    // WhoAmI is a function, so `/WhoAmI()` is its call; Dataverse answers `/WhoAmI` alike, and so every parameterless function here
+    // (the plugin's own reads send the bare name, the SDK the call).
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/whoami
+    if (method === 'GET' && (p === '/WhoAmI' || p === '/WhoAmI()')) return json(200, { UserId: IDS.user, BusinessUnitId: IDS.businessUnit, OrganizationId: IDS.organization });
+    if (method === 'GET' && /^\/RetrieveProvisionedLanguages(\(\))?$/.test(p)) return json(200, { RetrieveProvisionedLanguages: pageServer.languages.provisioned });
+    if (method === 'GET' && /^\/RetrieveAvailableLanguages(\(\))?$/.test(p)) return json(200, { LocaleIds: pageServer.languages.available });
     if (method === 'POST' && p === '/PublishXml') {
       publishXml(body.ParameterXml);
       await pageServer.receive('POST', `${PAGE_API}/PublishXml`, body, { headers }, false, {});
@@ -995,7 +1151,7 @@ function createLifecycleOrg(options = {}) {
     if (wfom) return failure(404, '0x8006088a', `Resource not found for the segment 'Microsoft.Dynamics.CRM.${wfom[1]}'.`);
     // RetrieveFilteredForms: the forms of one type a user may open, first to last — answered with ids only:
     //   { "value": [ { "@odata.type": "#Microsoft.Dynamics.CRM.systemform", "formid": "<guid>" }, … ] }
-    // The user here holds System Administrator, which may open every form, so only the order is modelled, as lib/form-order.js
+    // The user here holds System Administrator, which may open every form, so only the order is modelled, as engine/contract/form-order.js
     // records it measured: by the published `<DisplayConditions Order>`, a form with conditions but no Order after those with one, a
     // form with no conditions after every form that has them; forms that tie come in the order they were created.
     // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrievefilteredforms
@@ -1148,22 +1304,39 @@ function createLifecycleOrg(options = {}) {
     if (key && !rest) {
       if (method === 'GET') {
         const { expands } = checkRead(set, query, 'single', p);
-        // A read by id answers the row as saved, with its current version — the SDK reads a form right after it creates it
+        // A read by id answers most rows as saved, with their current version — the SDK reads a form right after it creates it
         // (`systemforms(<id>)?$select=formid`, for the token of its next write) and the platform answers it (fake-dataverse.js models the
-        // same). Only a plain read of the COLLECTION is the published layer.
+        // same). A plain collection read normally reads the published layer; type-0 dashboard identity is visible in both.
+        // Views and charts included, so this organisation answers a never-published view's or chart's plain read by id with its saved
+        // row, where helpers/fake-app-build-org.js and the layer reader (engine/managed/savedquery-published.js) model a 404.
+        // That read has not been measured here. The two models are kept apart on purpose: the recordings over this organisation rest on
+        // this one, where a stable chart created in a run reads live as saved and commits `not-needed` (route-oracle
+        // managed-create-resumed), and a test that needs the never-published answer gives that read a 404 itself
+        // (create-stable-identities.test.js, `unpublished`).
         const row = rowsOf(set).get(bare(key));
         if (!row) return failure(404, '0x80040217', `${info.logical} With Id = ${key} Does Not Exist`);
         // An app module is the exception: its read by id is the PUBLISHED projection, so a draft that was never published answers 404
         // (measured; helpers/fake-apps-org.js) — which is why the download tells the maker to publish a new app first.
         if (set === 'appmodules' && !row.published) return failure(404, '0x80040217', `appmodule With Id = ${key} Does Not Exist`);
-        const data = set === 'appmodules' ? row.published : row.data;
-        const shaped = shape(row, data, query, info, { saved: true });
+        // So is a type-0 dashboard with a published layer (live-verified): after a saved-only edit its read by id answered the OLD content
+        // and the unmoved token. And so is a form of a table (live-verified for a Main form on 9.2.26115.1): right after its create the
+        // read by id answered the tab and section captions blank, and after a saved-only edit the old content and token — the same
+        // published layer the plain collection read answers. The older model (`formCreateUnpublished`) keeps the saved row it answered.
+        const dashboardPublished = set === 'systemforms' && Number(row.data.type) === 0 && !!row.published;
+        const formPublished = set === 'systemforms' && isTableForm(row) && !legacyForms && !!row.published;
+        const data = set === 'appmodules' || dashboardPublished || formPublished ? row.published : row.data;
+        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished });
         if (info.layered && !listOf(query.$select || '').includes('componentstate')) delete shaped.componentstate;
+        // `dashboardCaptionWindowReads`: the window after a create closes by itself once that many plain reads have answered it.
+        if (dashboardPublished && row.createdContent && options.dashboardCaptionWindowReads) {
+          row.windowReads = (row.windowReads || 0) + 1;
+          if (row.windowReads >= options.dashboardCaptionWindowReads) { row.published = row.createdContent; delete row.createdContent; }
+        }
         // The checked `$expand` is applied as on a collection read: the lookup's row embedded, narrowed by its own `$select`.
         return json(200, withExpands(shaped, data, expands), { etag: shaped['@odata.etag'] });
       }
       if (method === 'PATCH') { checkRead(set, query, 'write', p); return updateRow(set, key, body, headers, query); }
-      if (method === 'DELETE') { noQuery(query, p); return deleteRow(set, key); }
+      if (method === 'DELETE') { noQuery(query, p); return deleteRow(set, key, headers); }
     }
     if (key && rest) {
       const schema = schemaOf(set);
@@ -1223,11 +1396,22 @@ function createLifecycleOrg(options = {}) {
         restoreState(saved);
         return batchAnswer([{ contentId: op.contentId, status: res.statusCode, body: res.body }]);
       }
-      statuses.push({ contentId: op.contentId, status: res.statusCode, headers: res.headers });
+      statuses.push({ contentId: op.contentId, status: res.statusCode, headers: res.headers, ...(serviceRepresentation && res.body ? { body: boundEcho(op, res.body) } : {}) });
     }
     return batchAnswer(statuses);
   }
 
+  // A create part's representation also names each lookup the part bound (`"CustomAPIId@odata.bind": "/customapis(<id>)"` ->
+  // `"_customapiid_value": "<id>"`) although only the primary key was selected: the live-captured change set answer of a new
+  // Custom API child carries it (helpers/managed-batch.js reqPart). Measured for a change set part only, so modelled there only.
+  function boundEcho(op, text) {
+    if (op.method !== 'POST' || !op.body || typeof op.body !== 'object') return text;
+    const binds = Object.entries(op.body).filter(([k, v]) => k.endsWith('@odata.bind') && typeof v === 'string');
+    if (!binds.length) return text;
+    const out = JSON.parse(text);
+    for (const [k, v] of binds) { const id = /\(([^)]+)\)$/.exec(v); if (id) out[`_${k.slice(0, -'@odata.bind'.length).toLowerCase()}_value`] = bare(id[1]); }
+    return JSON.stringify(out);
+  }
   // The operations of a `$batch` request, as the SDK renders it (boundaries differ per request):
   //   --batch_<id>
   //   Content-Type: multipart/mixed;boundary=changeset_<id>
@@ -1280,7 +1464,7 @@ function createLifecycleOrg(options = {}) {
       `--${outer}`,
       `Content-Type: multipart/mixed; boundary=${inner}`,
       '',
-      ...parts.map((part) => [
+      ...parts.map((part) => (serviceRepresentation ? servicePart(inner, part) : [
         `--${inner}`,
         'Content-Type: application/http',
         'Content-Transfer-Encoding: binary',
@@ -1291,12 +1475,40 @@ function createLifecycleOrg(options = {}) {
         'OData-Version: 4.0',
         ...(part.status >= 300 && part.body ? ['Content-Type: application/json; odata.metadata=minimal', '', String(part.body)] : ['']),
         '',
-      ].join('\r\n')),
+      ].join('\r\n'))),
       `--${inner}--`,
       `--${outer}--`,
       '',
     ].join('\r\n');
     return { statusCode: 200, headers: { 'content-type': `multipart/mixed; boundary=${outer}`, 'odata-version': '4.0' }, body: text };
+  }
+  // One part of a change set's answer as the service writes it (helpers/managed-batch.js holds the live capture):
+  //   HTTP/1.1 201 Created
+  //   Preference-Applied: return=representation
+  //   Cache-Control: no-store
+  //   Content-Type: application/json; odata.metadata=minimal
+  //   OData-Version: 4.0
+  //   <blank>
+  //   {"@odata.context":"<api>/$metadata#customapirequestparameters(customapirequestparameterid)/$entity","@odata.etag":"W/\"…\"",…}
+  // an update's part (200 OK) leads with its `ETag`; a 204 part has no body.
+  const REASONS = { 200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 404: 'Not Found', 412: 'Precondition Failed' };
+  const PART_HEADER_NAMES = { etag: 'ETag', 'odata-entityid': 'OData-EntityId', 'preference-applied': 'Preference-Applied', 'cache-control': 'Cache-Control', 'content-type': 'Content-Type', 'odata-version': 'OData-Version' };
+  function servicePart(inner, part) {
+    const headers = Object.entries(part.headers || {}).filter(([k]) => PART_HEADER_NAMES[k.toLowerCase()]);
+    const order = ['etag', 'odata-entityid', 'preference-applied', 'cache-control', 'content-type', 'odata-version'];
+    headers.sort((a, b) => order.indexOf(a[0].toLowerCase()) - order.indexOf(b[0].toLowerCase()));
+    const failed = part.status >= 300;
+    return [
+      `--${inner}`,
+      'Content-Type: application/http',
+      'Content-Transfer-Encoding: binary',
+      `Content-ID: ${part.contentId}`,
+      '',
+      `HTTP/1.1 ${part.status} ${REASONS[part.status] || 'Error'}`,
+      ...(failed ? ['Content-Type: application/json; odata.metadata=minimal', 'OData-Version: 4.0'] : headers.map(([k, v]) => `${PART_HEADER_NAMES[k.toLowerCase()]}: ${v}`)),
+      '',
+      part.body ? String(part.body) : '',
+    ].join('\r\n');
   }
   // The whole environment, for a change set to roll back to.
   const snapshotState = () => structuredClone({ sets, associations, tables: metadata.tables, relationships: metadata.relationships, optionSets: metadata.optionSets });
@@ -1309,7 +1521,46 @@ function createLifecycleOrg(options = {}) {
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------
-  // The transport: `request({ url, method, headers, body })` -> `{ statusCode, headers, body }`, as lib/dataverse-auth.js makeRequest.
+  // Paging, opt-in (`org.pageReads`): the fake answers every collection whole, as the platform does for a small one, unless a test
+  // asks for a read to come in pages. A matched GET answering more than `size` rows is answered with the first `size` and a link to
+  // the rest, on the same path with the same query and a `$skiptoken` added, as the platform links its pages, e.g.
+  //   GET /settingdefinitions?$select=…&$filter=…   -> { "value": [ <row 1> ], "@odata.nextLink": "<origin>/api/data/v9.2/settingdefinitions?$select=…&$filter=…&$skiptoken=page2-1" }
+  //   GET <that link>                              -> { "value": [ <row 2> ] }
+  // `fail` answers the page of that number (2 and on) with that HTTP status instead, every time it is asked. A token the fake did not
+  // hand out is not a page: it goes to the dispatch, which refuses the unknown query option as unmodelled.
+  // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
+  const paging = { match: null, size: 0, fail: null, pages: new Map(), next: 1 };
+  function pageReads({ match, size = 1, fail = null } = {}) {
+    Object.assign(paging, { match: match || null, size, fail });
+  }
+  const SKIPTOKEN = /[?&]\$skiptoken=(page\d+-\d+)$/;
+  function pageOf(where) {
+    const token = SKIPTOKEN.exec(where);
+    return token && paging.pages.has(token[1]) ? paging.pages.get(token[1]) : null;
+  }
+  function paged(method, where, rawUrl, answer) {
+    if (method !== 'GET' || !paging.match || !paging.match(where) || !answer || answer.statusCode !== 200) return answer;
+    const body = JSON.parse(answer.body);
+    if (!Array.isArray(body.value) || body.value.length <= paging.size) return answer;
+    const run = paging.next++;
+    const chunks = [];
+    for (let i = 0; i < body.value.length; i += paging.size) chunks.push(body.value.slice(i, i + paging.size));
+    const linkOf = (n) => `${rawUrl}&$skiptoken=page${run}-${n}`;
+    chunks.forEach((rows, index) => {
+      if (index === 0) return;
+      const number = index + 1;
+      const page = { ...body, value: rows };
+      if (index < chunks.length - 1) page['@odata.nextLink'] = linkOf(number + 1);
+      else delete page['@odata.nextLink'];
+      paging.pages.set(`page${run}-${number}`, paging.fail && paging.fail.page === number
+        ? failure(paging.fail.status, '0x80040216', 'scripted failure of a later page')
+        : json(200, page));
+    });
+    return json(200, { ...body, value: chunks[0], '@odata.nextLink': linkOf(2) });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------------------
+  // The transport: `request({ url, method, headers, body })` -> `{ statusCode, headers, body }`, as host/dataverse-auth.js makeRequest.
   async function request({ url, method, headers, body }) {
     const parsed = new URL(url);
     if (parsed.origin !== origin) throw new Error(`fake-lifecycle-org: a request to another origin: ${url}`);
@@ -1326,8 +1577,13 @@ function createLifecycleOrg(options = {}) {
       try { recorded.operations = parseBatch(String(body)); } catch { /* recorded as sent; the dispatch below names the failure */ }
     }
     requests.push(recorded);
+    const page = method === 'GET' ? pageOf(where) : null;
+    if (page) {
+      recorded.status = page.statusCode;
+      return clone(page);
+    }
     try {
-      const answer = await dispatch(method, where, parsedBody, headers);
+      const answer = paged(method, where, url, await dispatch(method, where, parsedBody, headers));
       recorded.status = answer && answer.statusCode;
       return answer;
     } catch (error) {
@@ -1451,14 +1707,21 @@ function createLifecycleOrg(options = {}) {
     readCounts: (since = 0) => countBy(readNames(since)),
     inventory,
     contents,
-    // Rows whose saved layer holds a change no publish has copied.
-    unpublished: () => [...sets].flatMap(([set, rows]) => (isLayered(set) ? [...rows.values()].filter((row) => row.publishedVersion !== row.version).map((row) => `${set} ${row.data.name || row.id}`) : [])),
+    // Rows whose saved layer holds a change no publish has copied: by version, and for a type-0 dashboard also by content, since an
+    // app publish makes its two tokens one without copying it (see publish above).
+    // A systemform is unpublished while its published content differs from its saved one, whatever the tokens say: an app's publish
+    // equalises a held form's or dashboard's tokens without publishing its content (see the header). Every column counts but the
+    // ones a write or a publish stamps on its own.
+    unpublished: () => [...sets].flatMap(([set, rows]) => (isLayered(set) ? [...rows.values()].filter((row) => row.publishedVersion !== row.version
+      || (set === 'systemforms' && row.published && [...new Set([...Object.keys(row.data), ...Object.keys(row.published)])]
+        .some((k) => !['versionnumber', 'publishedon', 'modifiedon'].includes(k) && JSON.stringify(row.published[k] ?? null) !== JSON.stringify(row.data[k] ?? null)))).map((row) => `${set} ${row.data.name || row.id}`) : [])),
     // A row by name, saved layer: what the platform holds whatever is published.
     find: (set, predicate) => [...rowsOf(set).values()].map((row) => row.data).filter(predicate),
     // What a test sets up that no lifecycle request makes (a column security profile, its permissions, a second user): a row put in
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
-    seedRow: (set, data) => clone(insertRow(set, data).data),
+    seedRow: (set, data, { published = false } = {}) => clone(insertRow(set, data, { published }).data),
     seedComponent: (solutionName, component) => addComponentByName(solutionName, component),
+    pageReads,
   };
 }
 

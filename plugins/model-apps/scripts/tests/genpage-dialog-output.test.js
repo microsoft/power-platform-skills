@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // A page opened as a dialog returns a value with `dataApi.setPageOutput(value)` and `Xrm.Navigation.navigateBack()` (AB#6757591). The runtime has the method, but
 // the RuntimeTypes.ts the SDK generates for a page does not declare it, so `dataApi.setPageOutput(…)` fails type checking. references/rules.md ("Dialog output") gives the
 // narrow typed intersection that type-checks; these tests hold that text to the types the vendored SDK really generates, and hold the plugin's own page checks to accepting it:
@@ -12,10 +12,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { griffelStyleProblems } = require('../lib/griffel-styles.js');
-const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../lib/pageref-resolver.js');
-const { pageStructureProblems } = require('../lib/page-structure.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
+const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../host/pageref-resolver.js');
+const { pageStructureProblems } = require('../host/page-structure.js');
 
 // rules.md is read with its line ends normalized: a Windows checkout gives it CRLF (git's core.autocrlf), and the snippets are found by LF patterns — the section's
 // end, the code fences — and joined into a page line by line.

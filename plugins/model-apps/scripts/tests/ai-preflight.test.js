@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -86,23 +86,29 @@ function loadPreflightCli({ parseResult, readiness, sdkThrows = null }) {
     rmSync: (dir, opts) => events.push({ type: 'rmSync', dir, opts }),
   };
   const customRequire = (id) => {
-    if (id === './lib/dataverse-auth.js') {
+    if (id === './host/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),
         emitResult: (ok, payload) => events.push({ type: 'emitResult', ok, payload }),
       };
     }
-    if (id === './lib/sdk-http-client.js') {
+    if (id === './host/sdk-http-client.js') {
       return { createAzHttpClient: (env) => ({ env }) };
     }
     if (id === 'node:fs') return fakeFs;
-    // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspace is made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
-    if (id === './lib/temp-workspace.js') return { makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)) };
+    // Its removal (sdkWorkspace) is the real one, removing through the fake fs.
+    if (id === './host/temp-workspace.js') {
+      return {
+        makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+      };
+    }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
     if (id === 'node:path') return path;
-    if (id === './lib/maker-sdk.js') {
+    if (id === './host/maker-sdk.js') {
         return {
           // The CLI builds its store explicitly via the /node adapter now, so the mocked bundle
           // must expose it too. The marker carries the root so the assertions below can still
@@ -122,8 +128,8 @@ function loadPreflightCli({ parseResult, readiness, sdkThrows = null }) {
       };
     }
     // Script-relative requires must resolve against the SCRIPT, not this test file — the CLI lives
-    // in scripts/ and its siblings are one directory up from tests/.
-    if (id.startsWith('./')) {
+    // in scripts/ and its siblings are one directory up from tests/ (the engine, `../engine/…`, one more).
+    if (id.startsWith('./') || id.startsWith('../')) {
       return require(path.join(path.dirname(scriptPath), id));
     }
     return require(id);
@@ -202,7 +208,7 @@ test('ai-preflight CLI reports all-enabled status without admin actions', async 
 // the feature's actual setting `NLGridSearchSetting` is "2" at ENVIRONMENT scope, so NL grid search
 // runs in every app on that org. Reporting it as disabled — and telling an admin to switch it on —
 // is wrong, and it is what this suite previously locked in.
-const { effectiveSettingValue, settingIsOn } = require('../lib/ai-app-settings.js');
+const { effectiveSettingValue, settingIsOn } = require('../host/ai-app-settings.js');
 
 test('a gate-off feature that is ON at environment scope reports as in effect, with no admin action', () => {
   const readiness = {
@@ -324,7 +330,7 @@ test('a platform-default value is reported as UNKNOWN, not as off', () => {
 
 test('a codec DISABLED value is off, not on', () => {
   // The bug this replaces: any non-zero value counted as on, so `1` (DISABLED) reported as enabled.
-  const { settingIsOn } = require('../lib/ai-app-settings.js');
+  const { settingIsOn } = require('../host/ai-app-settings.js');
   assert.strictEqual(settingIsOn('1', 'formFill'), false, "'1' is DISABLED for the form-fill family");
   assert.strictEqual(settingIsOn('2', 'formFill'), true, "'2' is ENABLED");
   assert.strictEqual(settingIsOn('0', 'formFill'), undefined, "'0' is the platform default, not off");
@@ -377,7 +383,7 @@ test('a readiness gate that IS the feature\u2019s own setting is read with the f
 });
 
 test('encodeAiFlags hands the SDK each setting\u2019s own value (AB#6714731)', () => {
-  const { encodeAiFlags, resolveAiFlags } = require('../lib/ai-app-settings.js');
+  const { encodeAiFlags, resolveAiFlags } = require('../host/ai-app-settings.js');
   // A default AI build: form fill, grid search and charts On; M365 left at its platform default.
   assert.deepStrictEqual(encodeAiFlags(resolveAiFlags({ ai: {} })), { formFill: '2', nlSearch: '2', nlChart: '2', m365: '0' });
   // Off differs by setting; an explicit integer is the caller's own value and passes through.
@@ -388,7 +394,7 @@ test('encodeAiFlags hands the SDK each setting\u2019s own value (AB#6714731)', (
 });
 
 test('sameSettingValue reads a Boolean spelling as the feature\u2019s own On/Off', () => {
-  const { sameSettingValue } = require('../lib/ai-app-settings.js');
+  const { sameSettingValue } = require('../host/ai-app-settings.js');
   assert.strictEqual(sameSettingValue('true', '2', 'nlSearch'), true);
   assert.strictEqual(sameSettingValue('true', '1', 'nlSearch'), false, "'1' is Off for grid search, so 'true' must not match it");
   assert.strictEqual(sameSettingValue('false', '1', 'm365'), true);
@@ -399,7 +405,7 @@ test('sameSettingValue reads a Boolean spelling as the feature\u2019s own On/Off
 });
 
 test('an invalid ai.appFeatures value names that setting\u2019s own platform default', () => {
-  const { validateAppSpec } = require('../lib/app-spec.js');
+  const { validateAppSpec } = require('../host/app-spec.js');
   const base = { solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A' }, entities: [] };
   const errs = (features) => validateAppSpec({ ...base, ai: { appFeatures: features } }).errors || [];
   assert.ok(errs({ nlSearch: 'on' }).some((e) => /ai\.appFeatures\.nlSearch: .*or 0 to leave it to the platform default/.test(e)));

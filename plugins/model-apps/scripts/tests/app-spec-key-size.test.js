@@ -1,17 +1,17 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 
 // How much room an alternate key has beside its table's name column. The platform takes a key of at most 1,700 bytes, 2 for each character of
 // text, and a name column is 850 characters at most — 1,700 bytes by themselves — so a key over the column and any other column cannot fit while
 // the column is that long, and a key over it alone always does. The build decides where to make a key labelled in several languages from a floor
-// of the key's size (lib/app-spec.js, keyBytesAtLeast): what the floor shows is certain, and what it leaves open the platform decides.
+// of the key's size (host/app-spec.js, keyBytesAtLeast): what the floor shows is certain, and what it leaves open the platform decides.
 // Measured: a key over a name column of 850 characters alone was accepted, and the same key with a column of one character or of a hundred was
 // refused (HTTP 400, code 0x80060895, "Index size exceeded the size limit of 1700 bytes").
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/define-alternate-keys-entity#create-alternate-keys
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { KEY_BYTES_LIMIT, PRIMARY_NAME_MAX_LENGTH, keyBytesAtLeast, keyCannotFitAt, keyHasRoomOnlyAfterLength, maxLengthSent } = require('../lib/app-spec.js');
-const { SDK_COLUMN_TYPE } = require('../lib/entity-provision.js');
+const { KEY_BYTES_LIMIT, PRIMARY_NAME_MAX_LENGTH, keyBytesAtLeast, keyCannotFitAt, keyHasRoomOnlyAfterLength, maxLengthSent } = require('../host/app-spec.js');
+const { SDK_COLUMN_TYPE } = require('../host/entity-provision.js');
 
 const entity = (primaryAttribute = { schemaName: 'new_Name', maxLength: 120 }, columns = [{ schemaName: 'new_code', type: 'Text' }]) => ({ schemaName: 'new_t', primaryAttribute, columns });
 const key = (columns, extra = {}) => ({ schemaName: 'new_k', columns, ...extra });
@@ -96,7 +96,7 @@ test('the floor never throws: a key, an entity or a column that is not what it s
 
 // A column is judged by the length the build creates it with, which is not always the length the spec writes. The build sends a column's
 // `maxLength` only when the column names its type Text (or Memo, which a key cannot hold) — maxLengthSent, the one rule what the build sends
-// (columnOptions, lib/entity-provision.js) and the floor both follow — so an auto-number column and a column that gives no type, which the build
+// (columnOptions, host/entity-provision.js) and the floor both follow — so an auto-number column and a column that gives no type, which the build
 // creates as text all the same, are the 100 characters the SDK gives a text column, whatever maxLength they carry. What the real bundle makes of
 // each column is pinned where it runs (table-columns-in-create.test.js).
 

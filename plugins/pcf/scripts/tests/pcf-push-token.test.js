@@ -1,7 +1,7 @@
 'use strict';
 // pcf-push.js writes a receipt, `pcf-receipt.json`, after a push — and what it says about the registration is the service's own words: when the read that confirms the push is refused, the reason is the refusal's text, which a
 // service may fill with the access token it was sent (whole, or by a part, folded onto several lines the way a gateway wraps a long header, or spelled with a JSON escape). The token is kept out of everything the process
-// writes by lib/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
+// writes by host/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
 // and the production client — together with the list of every other write of file content in this plugin and why none of them can carry a token.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -116,15 +116,15 @@ test('the receipt is the one file this plugin writes that carries a service\'s w
   // The receipt is cleaned by the one function that cleans what a process writes.
   const push = withoutComments(fs.readFileSync(path.join(SCRIPTS, 'pcf-push.js'), 'utf8'));
   assert.match(push, /redactOutput\(/, 'pcf-push.js cleans the text of its receipt');
-  assert.match(push, /require\('\.\/lib\/output-redaction\.js'\)/);
+  assert.match(push, /require\('\.\/host\/output-redaction\.js'\)/);
   // The others run in processes that obtain no token: none of them calls anything that does.
   const OBTAINS = /\b(?:getAuthToken|getAuthTokenAsync|getPowerAppsToken|dataverseRequest|preflightAuth|createMakerSdk|createAzHttpClient|makePcfSdk|noteToken)\b/;
   for (const label of Object.keys(OTHER)) assert.doesNotMatch(withoutComments(fs.readFileSync(path.join(SCRIPTS, label), 'utf8')), OBTAINS, `${label} obtains no token`);
 });
 
-test('the SDK\'s workspace the push makes is guarded like the receipt — what the SDK writes into it holds no token — and the reads of this plugin write nothing into it but the manifest', async () => {
+test('the SDK reads of this plugin open no workspace, so nothing a read returns — the token included — is written to a file', async () => {
   const { makePcfSdk, findCustomControl, listCustomControls } = require('../lib/pcf-dataverse.js');
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-workspace-token-'));
   try {
     noteToken(TOKEN);
@@ -139,15 +139,12 @@ test('the SDK\'s workspace the push makes is guarded like the receipt — what t
       },
       post: async () => answer({}), patch: async () => answer({}), put: async () => answer({}), delete: async () => answer({}),
     };
-    // The manifest the SDK writes names the instance it works on: here an address that holds the token, which is the one place a text the process knows can reach the workspace of a read.
+    // The folder the callers still name (pcf-push.js: <project>/.maker-workspace/pcf-push) is never created: the reads keep no state.
     const workspace = path.join(dir, 'workspace');
-    const sdk = await makePcfSdk(`https://contoso.crm.dynamics.com/${TOKEN}`, workspace, http);
+    const sdk = await makePcfSdk('https://contoso.crm.dynamics.com', workspace, http);
     assert.equal((await findCustomControl(sdk, 'new_Contoso.Controls.StarRating')).name, `Contoso ${TOKEN}`, 'the data a read returns is the caller\'s, as it came');
     assert.equal((await listCustomControls(sdk)).length, 1);
-    const written = filesUnder(workspace);
-    assert.deepEqual([...written.keys()], ['manifest.json'], 'a read writes nothing into the workspace but the manifest');
-    for (const [name, text] of written) assert.deepEqual(leaksIn(text), [], `${name} holds the token`);
-    assert.equal(JSON.parse(written.get('manifest.json')).instanceUrl, `https://contoso.crm.dynamics.com/${MARK}`, 'the marker stands where the token was');
+    assert.deepEqual([...filesUnder(dir).keys()], [], 'a read writes no file');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }

@@ -1,10 +1,10 @@
-'use strict';
-// lib/app-access.js: what an App Spec says about two different questions the plugin used to answer as one — who can open the APP (the roles
+'use strict'; // @test area=engine-core layer=root kind=behaviour
+// engine/contract/app-access.js: what an App Spec says about two different questions the plugin used to answer as one — who can open the APP (the roles
 // associated with it) and who can use the TABLES the spec introduces (the privileges personas[] and roleGrants[] give). Pure: the lint and the design
 // document both read the spec through it, so they cannot disagree about which tables nothing grants or which marks say an app already exists.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const access = require('../lib/app-access.js');
+const access = require('../../engine/contract/app-access.js');
 const { extensionSpec, newAppSpec, grant, persona } = require('./helpers/app-access-specs.js');
 
 const { existingAppMarkers, introducedTables, tablePrivileges, uncoveredTables } = access;
@@ -72,7 +72,7 @@ test('an uncovered table is an introduced one that no source names, in the order
 });
 
 test('the sentences the lint and the document share say the same thing in both', () => {
-  const lint = require('../lib/spec-lint.js').lintAppSpec(extensionSpec());
+  const lint = require('../../engine/contract/spec-lint.js').lintAppSpec(extensionSpec());
   const gap = require('../write-app-spec-doc.js').designGaps(extensionSpec()).find((g) => /no access declared/.test(g));
   const flagged = lint.warnings.find((w) => /no access declared/.test(w));
   assert.ok(flagged && gap, 'both flag the table');

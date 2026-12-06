@@ -1,10 +1,10 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 
 // An `AutoNumber` column needs a usable `autoNumberFormat`, and the spec gate says so before anything is built.
 //
 // The SDK refuses to create an `autonumber` column without a format, before any request, where the SDK it replaced created a plain text column. A spec
 // with an AutoNumber column and no format therefore used to build (as text) and now halts the data-model phase at that column, after the solution and
-// the tables exist. The rule lives in lib/app-spec.js (autoNumberFormatProblem) and is applied by BOTH gates a build can come through: validateAppSpec
+// the tables exist. The rule lives in host/app-spec.js (autoNumberFormatProblem) and is applied by BOTH gates a build can come through: validateAppSpec
 // (/app-builder) and the provision-entities input validator (/genpage and /app-builder). Teardown validates under the structural profile and must keep
 // accepting a spec an earlier release built from such a column, so that profile does not apply it.
 //
@@ -13,8 +13,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { provisionEntities } = require('../provision-entities.js');
 const { entityFromMetadata } = require('../download-model-app.js');
 const { BUILDING_PROFILES, column, nameColumn, appSpec, provisionInput, tail, watchedDeps } = require('./helpers/column-gate-specs.js');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // #673 — a page kept in source control and a page edited in the maker portal must not silently
 // overwrite each other. The marker is the base the upload compares against. pac download writes a
 // BOM and a final CRLF (measured); those must not look like a divergence, and a planted link at
@@ -19,7 +19,7 @@ const {
   compareWithMarker,
   lineDelta,
   deployedCopyPath,
-} = require('../lib/genpage-base.js');
+} = require('../host/genpage-base.js');
 
 const dirs = [];
 test.after(() => {
@@ -386,7 +386,7 @@ test('check still requires the app — it reads the deployed page the way an upd
   assert.deepStrictEqual(backend.reads, [], 'nothing was read');
 });
 
-// A stand-in for the page backend (lib/genpage-sdk.js): what `check` needs of it is `read(pageId)` and `dispose()`. `left` is what dispose() answers it could not remove.
+// A stand-in for the page backend (host/genpage-sdk.js): what `check` needs of it is `read(pageId)` and `dispose()`. `left` is what dispose() answers it could not remove.
 function fakeBackend(answer, left = []) {
   const backend = {
     reads: [],

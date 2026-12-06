@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/list-connections.js, the SDK's side: connections come from the bundled SDK first, as the same rows PAC's listing gives, beside the
 // Dataverse connection references — and PAC is not asked unless the SDK refuses (tests/list-connections.test.js drives PAC's side, with an SDK
 // that refuses; tests/connectivity-real-bundle.test.js drives the real bundle and the real script in a process).
@@ -6,8 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const { connectivity, connectivityRefusal } = require('../lib/sdk-first.js');
+const realAuth = require('../host/dataverse-auth.js');
+const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const scriptPath = path.join(__dirname, '..', 'list-connections.js');
 const { connectionRowFromSdk, parsePacConnectionList, pacFailureMessage } = require(scriptPath);
@@ -37,18 +37,18 @@ async function drive({ argv = [ENV], sdkFirst, refs = { status: 200, data: { val
   const cli = loadCli(scriptPath, {
     argv,
     requires: {
-      './lib/process-runner.js': {
+      './host/process-runner.js': {
         spawnResultTree: (...args) => {
           spawned.push(args);
           if (!spawn) return Promise.reject(new Error('pac must not be started'));
           return Promise.resolve(spawn(...args));
         },
       },
-      './lib/sdk-first.js': {
+      './host/sdk-first.js': {
         connectivity,
         sdkFirst: async (env, plan) => { asked.push({ env, plan }); return sdkFirst(env, plan); },
       },
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: realAuth.parseArgs,
         validateFlags: realAuth.validateFlags,
         ensureOk: realAuth.ensureOk,
@@ -144,7 +144,7 @@ test('a failure of the SDK that is not a refusal fails the script — nothing el
 });
 
 test('every failure is one ok:false line — the SDK\'s own read with its code, any other without one — and the line is pure ASCII', async () => {
-  const { ConnectionError, InvalidArgumentError } = require('../lib/maker-sdk.js');
+  const { ConnectionError, InvalidArgumentError } = require('../host/maker-sdk.js');
   const forbidden = new ConnectionError('https://api.bap.microsoft.com/x', 403, 'forbidden');
   const run = await drive({ sdkFirst: async () => { throw forbidden; } });
   assert.deepEqual(run.emitted, [{ ok: false, payload: { ok: false, error: forbidden.message, code: 'CONNECTION_ERROR' } }]);
@@ -159,7 +159,7 @@ test('every failure is one ok:false line — the SDK\'s own read with its code, 
 
 test('failureLine: one ok:false line for whatever was thrown — its message, and its code only when that is a non-empty string', () => {
   const { failureLine } = require(scriptPath);
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   assert.deepEqual(failureLine(new Error('boom')), { ok: false, error: 'boom' });
   assert.deepEqual(failureLine(Object.assign(new Error('boom'), { code: 'X_CODE' })), { ok: false, error: 'boom', code: 'X_CODE' });
   for (const code of [undefined, null, '', 42, {}, true]) assert.deepEqual(failureLine(Object.assign(new Error('boom'), { code })), { ok: false, error: 'boom' }, String(code));
@@ -209,7 +209,7 @@ test('a PAC listing carries its source and the SDK\'s reason, beside the same ro
   assert.deepEqual(Object.keys(run.emitted[0].payload), ['ok', 'connections', 'connectionReferences', 'connectionsSource', 'connectionsFallback']);
 });
 
-// PAC is asked only because the SDK refused (lib/sdk-first.js hands `fromPac` the refusal). A listing PAC gave says so; so must a listing PAC failed to give — a failure of pac read alone sends a maker to repair a
+// PAC is asked only because the SDK refused (host/sdk-first.js hands `fromPac` the refusal). A listing PAC gave says so; so must a listing PAC failed to give — a failure of pac read alone sends a maker to repair a
 // pac they never chose to depend on, for a route (a Test-cloud org, a token the service refused) that is the real reason.
 test('a failure of the pac listing carries the SDK\'s reason for asking pac — however pac failed — and the references are not read; a failure that is not pac\'s carries none', async () => {
   const refusal = { code: 'CONNECTIVITY_CLOUD_UNSUPPORTED', message: 'this environment is not in a cloud the SDK serves' };
@@ -245,7 +245,7 @@ test('listConnectionsWithPac(env, refusal) hands the refusal to the error pac ra
   const failing = { status: 1, stdout: '', stderr: 'Error: nope\n' };
   const make = (answer) => loadCli(scriptPath, {
     argv: [ENV],
-    requires: { './lib/process-runner.js': { spawnResultTree: () => Promise.resolve(answer) } },
+    requires: { './host/process-runner.js': { spawnResultTree: () => Promise.resolve(answer) } },
   }).exports.listConnectionsWithPac;
   await assert.rejects(make(failing)(ENV, refusal), (error) => {
     assert.equal(error.message, 'pac connection list failed (exit 1): Error: nope');

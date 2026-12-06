@@ -1,0 +1,80 @@
+{
+ "decode": {
+  "empty": {
+   "input": "",
+   "hex": ""
+  },
+  "plain": {
+   "input": "SGVsbG8=",
+   "hex": "48656c6c6f"
+  },
+  "no-padding": {
+   "input": "SGVsbG8",
+   "hex": "48656c6c6f"
+  },
+  "url-alphabet": {
+   "input": "-_-_",
+   "hex": "fbffbf"
+  },
+  "mixed-alphabets": {
+   "input": "+/-_",
+   "hex": "fbffbf"
+  },
+  "whitespace": {
+   "input": "SG Vs\nbG8=",
+   "hex": "48656c6c6f"
+  },
+  "stops-at-first-pad": {
+   "input": "SGk=SGk=",
+   "hex": "4869"
+  },
+  "junk-characters": {
+   "input": "S*G!V@s#b$G%8",
+   "hex": "48656c6c6f"
+  },
+  "wide-code-unit": {
+   "input": "SŇVs",
+   "hex": "48656c"
+  },
+  "lone-surrogate": {
+   "input": "SG\ud800Vs",
+   "hex": "48656c"
+  },
+  "one-char": {
+   "input": "S",
+   "hex": ""
+  }
+ },
+ "encode": {
+  "buffer": {
+   "base64": "AAEC+v8="
+  },
+  "uint8array": {
+   "base64": "aGk="
+  },
+  "arraybuffer": {
+   "base64": "AQID"
+  },
+  "string-utf8": {
+   "base64": "aMOpbGxv"
+  },
+  "string-lone-surrogate": {
+   "base64": "Ye+/vWI="
+  },
+  "array-mod-256": {
+   "base64": "AQAB/w=="
+  },
+  "number": {
+   "throws": "TypeError"
+  },
+  "null": {
+   "throws": "TypeError"
+  },
+  "undefined": {
+   "throws": "TypeError"
+  },
+  "object": {
+   "throws": "TypeError"
+  }
+ }
+}

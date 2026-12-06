@@ -1,11 +1,11 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // Golden snapshot regression tests: lock today's correct deterministic output so future changes
 // can't silently drift it. Regenerate intentionally with `UPDATE_GOLDENS=1 node --test …golden.test.js`
 // (review the diff before committing the updated golden).
 const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { planFor, PHASES, appDef } = require('../lib/sdk-build.js');
+const { planFor, PHASES, appDef } = require('../host/sdk-build.js');
 const { assertGolden } = require('./helpers/golden.js');
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
 // `spec.app.icon` or generates an SVG web resource, and `appDef` passes its id as
@@ -33,7 +33,7 @@ for (const name of ['project-tracker', 'support-desk']) {
 }
 
 test('sitemap-XML golden: area + subarea icons', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const os = require('node:os');
   const spec = {
     solution: { uniqueName: 'GoldA', publisherPrefix: 'new' },
@@ -78,7 +78,15 @@ test('sitemap-XML golden: area + subarea icons', async () => {
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) xml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} }; },
+    // A create's OData-EntityId names the row it made, which is the id the SDK sent (`appmoduleid` for an appmodules POST):
+    //   POST /appmodules { "appmoduleid": "<id>", … }  ->  204, OData-EntityId: https://<org>/api/data/v9.0/appmodules(<id>)
+    // The SDK holds a create whose answer names another id as not completed, and reports the push's outcome unknown.
+    post: async (url, body) => {
+      if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) xml = String(body.sitemapxml);
+      const set = /\/(\w+)s(?:\?|$)/.exec(url);
+      const id = (set && body && body[`${set[1]}id`]) || '11111111-1111-1111-1111-111111111111';
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${id})` }, body: {} };
+    },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),

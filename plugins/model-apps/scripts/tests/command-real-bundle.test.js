@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // REAL BUNDLE: the commanding (custom ribbon button) authoring contract.
 //
 // The plugin already authors commands, but its unit coverage runs against a hand-written mock. This
@@ -25,7 +25,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const dirs = [];
 
 async function sdkWithCapture() {
@@ -145,7 +145,8 @@ test('the plugin builds an UNTITLED group, because titled top-level groups are a
   // A PLATFORM limit ("Group button must have parentappactionid" -> HTTP 400), not an SDK gap. The
   // types expose `CommandGroup.title`, which reads like support until a push fails — so pin that the
   // plugin deliberately emits an empty title rather than inviting the failure.
-  const src = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8');
+  // The writer is the facade and the parts it was cut into (lib/build-writer/): read all of it.
+  const src = require('./helpers/fresh-writer.js').writerSource().text;
   const m = /groups:\s*\[\{\s*id:\s*''\s*,\s*title:\s*''/.exec(src);
   assert.ok(m,
     "commandDef must build groups with an empty title — a titled top-level group is rejected by "

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // Integration tests for the §9 PAGEREF_ deployment protocol: STRUCTURAL scan/parity → create-absent-first
 // → resolve in memory (never mutate canonical) → upload-once (no duplicates) → sitemap finalize.
 // Uses a REAL temp appDir so the fs read of the canonical .tsx runs; the page backend double records the text
@@ -12,22 +12,23 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild: runBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { runSdkBuild: runBuild, appUniqueName } = require('../host/sdk-build.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-sdk.js');
 // The page backend double these tests hand the build is named `genpageCli` throughout — what it stood in for until pages went through the SDK
-// (lib/genpage-sdk.js) — and the build takes it as `genpage`.
+// (host/genpage-sdk.js) — and the build takes it as `genpage`.
 const runSdkBuild = (spec, opts) => runBuild(spec, { ...opts, ...(opts.genpageCli ? { genpage: opts.genpageCli } : {}) });
-const { writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
-const { sha256 } = require('../lib/hash.js');
-const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../lib/page-ownership-records.js');
+const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
+const { sha256 } = require('../../engine/support/hash.js');
+const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../host/page-ownership-records.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
+const { loadWriterFresh } = require('./helpers/fresh-writer.js');
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 // Real GUIDs for the three-authority sitemap mock. SELF_* resolve THIS app's appmodule + sitemap so
@@ -37,7 +38,7 @@ const SELF_UNIQUE_VALUE = 'c0ffee00-0000-4000-8000-00000000dddd';
 const SELF_SITEMAP_ID = '5111e0f2-0000-4000-8000-0000000000aa';
 const EMPTY_SITEMAP_XML = '<SiteMap><Area><Group></Group></Area></SiteMap>';
 // A new app is created with its navigation minus the pages, and Dataverse refuses a navigation with nothing left
-// (lib/app-navigation.js), so an app these tests build from nothing has an entry that is not a page beside its pages.
+// (engine/contract/app-navigation.js), so an app these tests build from nothing has an entry that is not a page beside its pages.
 const TABLE_ENTRY = { entity: 'contoso_item', title: 'Items' };
 const OVERVIEW_ID = '11111111-0000-4000-8000-000000000001';
 const DETAIL_ID = '22222222-0000-4000-8000-000000000002';
@@ -51,6 +52,8 @@ function mockSdk(opts = {}) {
     queryRecords: async (e, o) => {
       calls.push({ name: 'queryRecords', args: [e, o] });
       const filter = (o && o.filter) || '';
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       if (e === 'appmodule') {
         const m = filter.match(/uniquename eq '([^']+)'/);
         if (m) {
@@ -358,7 +361,7 @@ test('deploy: each misread page HALTs before any upload, naming the token and th
   }
 });
 
-// The same pages, read as the TypeScript parser reads them where the lexer guessed (lib/typescript-views.js): the `/` after the object literal is the division it is,
+// The same pages, read as the TypeScript parser reads them where the lexer guessed (host/typescript-views.js): the `/` after the object literal is the division it is,
 // and so is `of/2`, so every call is seen, resolved and deployed — where the lexer alone halts the build.
 test('deploy: a page the lexer misreads is read as TypeScript parses it, and every call in it deploys resolved', async () => {
   for (const [what, code, calls] of [['the object-division page', OBJECT_DIVISION_PAGE, 2], ['the page whose call the lexer hid', HIDDEN_CALL_PAGE.code, 1]]) {
@@ -531,23 +534,23 @@ test('deploy: a call in a template line that starts with // deploys resolved, as
 // a tripwire for a defect in the checks before it. The resolver is made to leave one here — the token is put back into the resolved copy —
 // and the build must halt, naming the page and the place, before any page is created or updated.
 test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any update, naming the page and the place', async () => {
-  const resolverPath = require.resolve('../lib/pageref-resolver.js');
-  const buildPath = require.resolve('../lib/sdk-build.js');
+  const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
+  const buildPath = require.resolve('../host/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }] }), 'utf8').toString('base64');
   const proven = () => mockSdk({ pageManifest: manifest, manifestId: 'wr-manifest', liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) });
-  resolver.resolvePageRefs = (sources, keyToId) => {
-    const resolved = real(sources, keyToId);
+  resolver.resolvePageRefs = (sources, keyToId, options) => {
+    const resolved = real(sources, keyToId, options);
     const deployment = new Map(resolved.deployment);
     deployment.set('overview', deployment.get('overview').replace(`"${DETAIL_ID}"`, '"PAGEREF_detail"'));
-    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map());
+    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map(), options);
     return { ...resolved, deployment, residual };
   };
-  delete require.cache[buildPath];
   try {
-    const { runSdkBuild: build } = require(buildPath);
+    // The resolver is bound where the pages phase reads it, at load: the whole writer is loaded again with the stand-in in place.
+    const { runSdkBuild: build } = loadWriterFresh(buildPath);
     const { appDir, spec } = makeTwoPageApp();
     try {
       const { sdk } = proven();
@@ -564,7 +567,6 @@ test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any
     } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
   } finally {
     resolver.resolvePageRefs = real;
-    delete require.cache[buildPath];
   }
   // The control: with the resolver as it is, the copy holds nothing and the same page deploys over the same proven ids.
   const control = makeTwoPageApp();
@@ -1194,7 +1196,7 @@ test('deploy: a NEW page whose makeStyles drops a Griffel shorthand HALTS before
 // "SQL Timeout Report" must not make this refusal read as one: it is raised before anything in the pages phase is written, so a run again can only repeat it — three more times, after every
 // earlier phase, with a log that blames the service. The words alone DO read as transient (the control), so it is the marker that is tested; the receipt halt carries the same one.
 test('deploy: the Griffel halt of a page whose name reads as a transient error is not retried by the build', async () => {
-  const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp('SQL Timeout Report');
   try {
     fs.writeFileSync(path.join(appDir, 'p.tsx'), GRIFFEL_BAD, 'utf8');
@@ -1516,11 +1518,10 @@ test('deploy: an UPDATE that answers with a different page id halts the build �
 
 // The backend the pages phase makes for itself holds a throwaway workspace with every page's source in it, so it is removed when the phase ends — by finishing or by halting. A backend the
 // caller lends is the caller's to dispose, and the build makes no other.
-test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async () => {
-  const { loadCli } = require('./helpers/cli-harness.js');
+test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async (t) => {
   const made = [];
   const genpageModule = {
-    ...require('../lib/genpage-sdk.js'),
+    ...require('../host/genpage-sdk.js'),
     makeGenpageSdk: (url) => {
       assert.strictEqual(url, 'https://x');
       const backend = { ...mockGenpageCli(), disposed: 0, dispose() { this.disposed += 1; } };
@@ -1528,7 +1529,10 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
       return backend;
     },
   };
-  const engine = loadCli(path.join(__dirname, '..', 'lib', 'sdk-build.js'), { requires: { './genpage-sdk.js': genpageModule } }).exports;
+  // The build makes its backend with the composition's maker, which looks host/genpage-sdk.js makeGenpageSdk up each time it makes one
+  // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
+  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
     try {
@@ -1548,16 +1552,18 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
 });
 
 // dispose() answers `{ left }`: the folders it could not remove, each still holding the page sources. The build dropped the answer and ended as a success with them in the temp directory.
-test('deploy: a workspace the build\'s own page backend could not remove is a warning of the build — finishing or halting — and nothing is said when none is left', async () => {
-  const { loadCli } = require('./helpers/cli-harness.js');
+test('deploy: a workspace the build\'s own page backend could not remove is a warning of the build — finishing or halting — and nothing is said when none is left', async (t) => {
   const left = ['C:\\temp\\genpage-x1y2z3'];
   const words = `the page workspace could not be removed, so page source may be left on disk: ${left[0]} — delete the folder by hand`;
   let leftOver = left;
   const genpageModule = {
-    ...require('../lib/genpage-sdk.js'),
+    ...require('../host/genpage-sdk.js'),
     makeGenpageSdk: () => ({ ...mockGenpageCli(), dispose: async () => ({ left: leftOver }) }),
   };
-  const engine = loadCli(path.join(__dirname, '..', 'lib', 'sdk-build.js'), { requires: { './genpage-sdk.js': genpageModule } }).exports;
+  // The build makes its backend with the composition's maker, which looks host/genpage-sdk.js makeGenpageSdk up each time it makes one
+  // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
+  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
     const warnings = [];
@@ -1648,7 +1654,7 @@ test('deploy: the pages phase records the hash of the source it read for each pa
     const genpageCli = mockGenpageCli();
     const r = await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: PHASES });
     const source = (file) => sha256(fs.readFileSync(path.join(appDir, file)));
-    // The result's page maps are null-prototype objects (lib/own-keys.js: a page's key can be `constructor`), so their entries are compared.
+    // The result's page maps are null-prototype objects (engine/support/own-keys.js: a page's key can be `constructor`), so their entries are compared.
     assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: source('overview.tsx'), detail: source('detail.tsx') });
     assert.notStrictEqual(r.created.pageDeployedShas.overview, r.created.pageSourceShas.overview, 'the copy that is uploaded has the target\'s id where the source has PAGEREF_: it is another hash');
     // Only a page that is sent is recorded: a changed-only run that selects one page records that page.
@@ -1776,7 +1782,7 @@ test('deploy: pages that omit prompt/agentMessage entirely still deploy', async 
 });
 
 test('lexical navigation variants survive deploy-download-rebuild', async () => {
-  const { runDownload } = require('../download-model-app.js');
+  const { runDownload } = require('./helpers/handed-sdk-download.js');
   const { appDir, spec } = makeTwoPageApp();
   const overviewId = 'aaaaaaaa-0000-4000-8000-000000000001';
   const detailId = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -1921,7 +1927,7 @@ const UNCERTAIN_CREATES = [
   { what: 'a create that arrives only after its answer was given up on, for a page named "SQL Timeouts"', name: 'SQL Timeouts', script: (f) => f.script('push', { lose: connectionError(0, 'Request failed: read ECONNRESET') }).script('fetch', new Error(TRY_AGAIN_LATER)), sends: 1, says: /the outcome of creating it is unknown/ },
 ];
 async function runUncertainBuild(scenario) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp(scenario.name);
   try {
     const backend = uncertainBackend(scenario.script);
@@ -1955,7 +1961,7 @@ for (const scenario of UNCERTAIN_CREATES) {
 // The marker is not a blanket: what the build rides out is still ridden out. A listing that fails BEFORE any create was sent — the snapshot the create is checked against — leaves nothing
 // to duplicate, so a transient failure there is retried, and the create is sent once, when it can be.
 test('deploy: a transient failure BEFORE the create was sent is still retried by the build, and the create is sent once', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp('Overview');
   try {
     // The environment's page list — read before anything is created — fails once with "try again later": nothing has been sent, so there is nothing to duplicate.
@@ -1976,8 +1982,8 @@ test('deploy: a transient failure BEFORE the create was sent is still retried by
 
 // The one other place a create is left unrecorded: the page was made, and the receipt that lets a later build find it could not be written. The halt quotes the page's name too.
 test('deploy: a page that was created but whose local receipt cannot be saved halts, and the build does not retry it into a second page — whatever the page is called', async () => {
-  const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
-  const { recordPageCreation } = require('../lib/page-ownership-records.js');
+  const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
+  const { recordPageCreation } = require('../host/page-ownership-records.js');
   const { appDir, spec } = onePageApp('SQL Timeouts');
   try {
     const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -2104,7 +2110,7 @@ test('deploy: pages keyed like Windows device names are written as text, with no
 // ── A create the build could not account for is not forgotten: its identity is written down BEFORE it is sent ───────────────────────────────────
 // The build used to learn the identity of a page it created only when the create RETURNED. A create that committed, whose answer was lost and whose page could not be read back either, threw an
 // error that carried the minted id — and nothing local kept it: the next build found the page in the environment's list with no link to its spec entry, and created ANOTHER page for it. The id is
-// now recorded as a PENDING creation (lib/page-ownership-records.js) before the first request, and the next build settles the record: the page is there under the name the create sent — it is
+// now recorded as a PENDING creation (host/page-ownership-records.js) before the first request, and the next build settles the record: the page is there under the name the create sent — it is
 // adopted, a creation receipt is written and the record consumed; it is not there — the create is sent again under the SAME id. These tests run the real pages phase twice over one workspace,
 // through the real backend over the stateful fake of the page tables, and count the pages the service holds.
 const { FakeGenPageServer, INSTANCE: PAGE_SERVICE } = require('./helpers/fake-genpage-server.js');
@@ -2119,21 +2125,49 @@ async function buildPages(spec, appDir, genpage, extra = {}) {
     return await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: BUILD_ENV, appDir, workspaceDir: path.join(appDir, '.maker-workspace'), genpage, phases: PHASES, ...extra });
   } finally { await genpage.dispose(); }
 }
+// The newer SDK answers a page write whose answer was lost, or that never arrived, as `unknown` and a write in doubt is sent once: the
+// pages phase stops with the page's id and the instruction to reconcile it, and the pending record keeps that verdict (`final: true`), so no
+// later build sends the create again — a later build that finds the page holding what was sent adopts it; one that does not stops
+// GENPAGE_CREATE_FINAL. Older bundles read the minted id and adopted or re-sent the page within the first build.
+const finalStop = (e) => {
+  assert.strictEqual(e.phase, 'pages');
+  assert.match(e.message, /NOT sent again and NOT published\. Read page \S+ back from the environment and reconcile it/);
+  assert.strictEqual(e.cause && e.cause.outcome, 'unknown');
+  return true;
+};
 const pendingOf = (spec, appDir) => readPendingCreations(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV);
 const receiptsOf = (spec, appDir) => readPageOwnership(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV).created;
+// A build killed while its create was in flight: the pending record was written before the send and no verdict after it, because the process
+// ended before the answer came. Its send can still land, and the record carries no final verdict, so the next build resumes the create under
+// the same id. On the newer bundle a send that ENDS without a usable answer is recorded final (finalStop above), so this is how a resumable
+// create comes about: build 1's stranded send stands for the request in flight, and the verdict that build wrote is taken off its record.
+const { PREFIX: OWNERSHIP_PREFIX } = require('../host/page-ownership-records.js');
+async function killedInFlight(server, spec, appDir) {
+  server.strandBatch = () => true;
+  await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
+  server.strandBatch = undefined;
+  const workspaceDir = path.join(appDir, '.maker-workspace');
+  const [[key, [pending]]] = [...pendingOf(spec, appDir)];
+  for (const f of fs.readdirSync(workspaceDir)) if (f.startsWith(`${OWNERSHIP_PREFIX}pending.`)) fs.rmSync(path.join(workspaceDir, f));
+  for (const s of pending.sent) recordPagePending(workspaceDir, appUniqueName(spec), key, pending.pageId, s.name, BUILD_ENV, s.sourceSha256);
+  assert.ok(pendingOf(spec, appDir).get(key)[0].sent.every((s) => s.final === undefined), 'no verdict: the build ended before its answer');
+  return pendingOf(spec, appDir).get(key)[0];
+}
 
 test('deploy: a create whose answer is lost and whose page cannot be read is not forgotten — the next build adopts the page it left, where it used to create another', async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    // Build 1: the create commits, its answer is lost, and the read that would settle it fails too.
+    // Build 1: the create commits, its answer is lost, and the read that would settle it fails too. The SDK answers the lost answer
+    // `unknown` and a write in doubt is sent once: the backend stops with the id and does not read the page (finalStop).
     server.afterCommit = lostAnswer;
     server.failOn = rowReadsFail;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && /the outcome of creating it is unknown/.test(e.message));
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
     const [id, ...others] = [...server.state.projects.keys()];
     assert.ok(id && !others.length, 'the page IS on the service — one page');
-    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: id, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) }] }]]], 'and the build wrote down the id it minted for the spec entry before it sent anything — with the name and the source it sent');
+    assert.strictEqual(server.batches.length, 1, 'sent once');
+    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: id, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }] }]]], 'and the build wrote down the id it minted for the spec entry before it sent anything — with the name and the source it sent, and the final verdict');
     assert.deepStrictEqual(receiptsOf(spec, appDir), [], 'a pending creation is intent, not ownership: nothing was acknowledged, so there is no creation receipt');
 
     // Build 2: a new process on the same workspace, the service healthy.
@@ -2146,6 +2180,31 @@ test('deploy: a create whose answer is lost and whose page cannot be read is not
     assert.deepStrictEqual(receiptsOf(spec, appDir).map((r) => [r.key, r.pageId, r.name]), [['p', id, 'Overview']], 'it is adopted: a creation receipt now says it was created for this key');
     assert.strictEqual(pendingOf(spec, appDir).size, 0, 'and the record that stood for it is consumed');
     assert.strictEqual(server.batches.length, batches, 'the page held what the build sends, so nothing was written to it — it was only published');
+  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+
+test('deploy: a page create the SDK answered final is never sent again — its pending record keeps the verdict, and the next build sends nothing and stops', async () => {
+  const { appDir, spec } = onePageApp('Overview');
+  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
+  const server = new FakeGenPageServer();
+  try {
+    // Build 1: the create is sent and the SDK answers it final (`resend: 'never'` in its push facts), as the newer SDK does for a change set whose answer was lost.
+    const g = realPageBackend(server);
+    const create = g.create;
+    g.create = async (args) => {
+      await args.beforeSend('9d3a77c1-0000-4000-8000-0000000000f1', { name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) });
+      const lost = Object.defineProperty(Object.assign(new Error('read ECONNRESET'), { code: 'PUSH_OUTCOME_UNKNOWN' }), 'pushFacts', { value: { outcome: 'unknown', resend: 'never' } });
+      throw Object.assign(new Error('whether creating it was applied is not known', { cause: lost }), { code: 'PUSH_OUTCOME_UNKNOWN', outcome: 'unknown', transient: false });
+    };
+    await assert.rejects(buildPages(spec, appDir, g), (e) => e.phase === 'pages');
+    g.create = create;
+    assert.deepStrictEqual(pendingOf(spec, appDir).get('p')[0].sent, [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }], 'the verdict is in the record of that create');
+
+    // Build 2: the page is not there, and the create is not sent again under its id.
+    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && retryPolicyFor(e) === RETRY.NEVER);
+    assert.deepStrictEqual([server.batches.length, server.state.projects.size], [0, 0], 'nothing was sent');
+    assert.strictEqual(pendingOf(spec, appDir).size, 1, 'and the record stays until the page is reviewed');
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
@@ -2172,29 +2231,35 @@ test('deploy: the page a lost create left is adopted and then written like any p
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-test('deploy: a create that never arrived is sent again by the next build under the SAME id — one page — and a late send of the first collides on the id instead of making another', async () => {
+test('deploy: a create that never arrived is not sent again by the next build — it stops GENPAGE_CREATE_FINAL with the record kept, and once the stranded send lands a later build adopts that one page', async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    // Build 1: both sends of the create time out in flight; the service has seen neither yet.
-    server.strandBatch = (n) => n <= 2;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && /was sent twice and neither answer could be used/.test(e.message));
+    // Build 1: the create's one send times out in flight; the service has not seen it yet.
+    server.strandBatch = (n) => n <= 1;
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
+    assert.strictEqual(server.batches.length, 1, 'sent once');
     assert.strictEqual(server.state.projects.size, 0, 'nothing has landed');
     const [[key, [pending]]] = [...pendingOf(spec, appDir)];
     assert.strictEqual(key, 'p');
 
-    // Build 2 finds no such page, so it sends the create again — under the id build 1 minted, not a new one.
+    // Build 2 finds no such page, and the record says the create's outcome was final: it is not sent again, under any id, because the send
+    // build 1 gave up on can still land.
     server.strandBatch = undefined;
+    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && e.cause.pageId === pending.pageId && retryPolicyFor(e) === RETRY.NEVER);
+    assert.deepStrictEqual([server.batches.length, server.state.projects.size], [1, 0], 'nothing was sent');
+    assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['p'], 'and the record is kept');
+
+    // The request build 1 gave up on reaches the service now, under the recorded id; the next build finds it holding what was sent and adopts it.
+    await server.landStranded();
     const result = await buildPages(spec, appDir, realPageBackend(server));
     assert.deepStrictEqual([...server.state.projects.keys()], [pending.pageId], 'one page, under the recorded id');
     assert.strictEqual(result.created.pages.p, pending.pageId);
+    assert.strictEqual(server.batches.length, 1, 'adopted, not written');
     assert.strictEqual(pendingOf(spec, appDir).size, 0, 'acknowledged: the record is consumed');
     assert.deepStrictEqual(receiptsOf(spec, appDir).map((r) => r.pageId), [pending.pageId]);
-
-    // The two requests build 1 gave up on reach the service now: each collides on the project id and is rolled back whole.
-    await server.landStranded();
-    assert.deepStrictEqual([...server.state.projects.keys()], [pending.pageId], 'no second page');
     assert.strictEqual(server.messagesOf(pending.pageId).length, 2, 'and the conversation holds the turn once');
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
@@ -2238,7 +2303,7 @@ test('deploy: a pre-created navigation target is resumed like any create — the
     let lost = true;
     server.afterCommit = () => { if (lost) lostAnswer(); };
     server.failOn = (method, requestPath, batched) => (lost ? rowReadsFail(method, requestPath, batched) : undefined);
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && /the outcome of creating it is unknown/.test(e.message));
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
     const [detailId, ...others] = [...server.state.projects.keys()];
     assert.ok(detailId && !others.length, 'the target is on the service, and nothing else');
     assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['detail'], 'recorded under its own key, before its create was sent');
@@ -2379,9 +2444,9 @@ test('deploy: a key bound to another page does not consume the record of a creat
   const server = new FakeGenPageServer();
   const BOUND = '9d3a77c1-0000-4000-8000-0000000000b1';
   try {
-    // Build 1: both sends are in flight when the build gives up on them.
+    // Build 1: its one send is in flight when the build gives up on it.
     server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
     const [[, [pending]]] = [...pendingOf(spec, appDir)];
 
     // The spec now binds the key to a page that is in this app's navigation.
@@ -2393,10 +2458,12 @@ test('deploy: a key bound to another page does not consume the record of a creat
     const second = await buildPages(spec, appDir, realPageBackend(server), { ...withNavigation(), warn: (m) => warnings.push(m) });
     assert.strictEqual(second.created.pages.p, BOUND, 'the key stays bound to its page');
     assert.deepStrictEqual([...server.state.projects.keys()], [BOUND], 'nothing was created for it');
-    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: pending.pageId, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) }] }]]], 'the record of the create that can still land is KEPT');
+    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: pending.pageId, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }] }]]], 'the record of the create that can still land is KEPT, with its final verdict');
     const kept = warnings.filter((m) => m.includes(pending.pageId));
     assert.strictEqual(kept.length, 1);
     assert.match(kept[0], /is not resumed\. No such page is in the environment now, but a request still in flight can create it later, so its record is kept/);
+    // The records are named where the workspace folder resolves, with the platform's separators — the words every release printed.
+    assert.ok(kept[0].includes(`Delete the "pending" record(s) in ${path.join(path.resolve(path.join(appDir, '.maker-workspace')), 'page-ownership.pending.*.json')} for ${pending.pageId} only once you have confirmed`), kept[0]);
     assert.doesNotMatch(kept[0], /record was removed/);
     assert.match(kept[0], /--clear-workspace waits for it/);
 
@@ -2422,15 +2489,14 @@ test('deploy: a resumed create whose send is refused while the earlier build\'s 
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
     assert.strictEqual(server.state.projects.size, 0, 'nothing has landed yet');
 
-    // Build 2 finds no page and resumes under the same id. Its send is refused — a throttle — and while it is, the request build 1 gave up on lands.
+    // Build 2 finds no page and resumes under the same id. Its send is refused — the service protection limit's throttle, which asks for a wait (a bare
+    // 429 is a write in doubt on the typed bundle, sent once: D2) — and while it is, the request build 1 gave up on lands.
     server.strandBatch = undefined;
-    server.failBatch = () => { server.landStranded(); return 429; };
-    const result = await buildPages(spec, appDir, realPageBackend(server));
+    server.failBatch = () => { server.landStranded(); return ASKS_ONE_SECOND; };
+    const result = await buildPages(spec, appDir, throttleBackend(server, []));
     server.failBatch = undefined;
     assert.strictEqual(result.created.pages.p, pending.pageId);
     assert.deepStrictEqual([...server.state.projects.keys()], [pending.pageId], 'one page: the one the refusal was read for');
@@ -2445,14 +2511,12 @@ test('deploy: a resumed create whose send is refused while nothing has landed is
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
 
-    // Build 2: refused, and nothing lands. The refusal proves nothing about the request build 1 gave up on.
+    // Build 2: refused by the service protection limit's throttle (ASKS_ONE_SECOND), and nothing lands. The refusal proves nothing about the request build 1 gave up on.
     server.strandBatch = undefined;
-    server.failBatch = () => 429;
-    const failure = await buildPages(spec, appDir, realPageBackend(server)).then(() => null, (e) => e);
+    server.failBatch = () => ASKS_ONE_SECOND;
+    const failure = await buildPages(spec, appDir, throttleBackend(server, [])).then(() => null, (e) => e);
     server.failBatch = undefined;
     assert.ok(failure, 'the build stops');
     assert.strictEqual(failure.phase, 'pages');
@@ -2484,9 +2548,7 @@ test('deploy: an earlier build\'s request that lands just before the resumed sen
   spec.pages[0].model = 'model-before';
   spec.pages[0].prompt = 'First request';
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
 
     // The spec changes — another model, another prompt, the same source — and the request build 1 gave up on lands right before the resumed send, which then collides on the id.
     server.strandBatch = undefined;
@@ -2512,9 +2574,7 @@ test('deploy: the spec renamed the page since the build that left it pending —
   fs.writeFileSync(path.join(a.appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(a.spec, a.appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(a.spec, a.appDir)];
+    const pending = await killedInFlight(server, a.spec, a.appDir);
     server.strandBatch = undefined;
     a.spec.pages[0].name = 'Overview, renamed';
     server.beforeBatch = () => { server.beforeBatch = undefined; server.landStranded(); };
@@ -2572,9 +2632,7 @@ test('deploy: a page that comes to hold a pending id after the listing — named
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
 
     // After the listing this build read, a page with the same source but another name appears under the id: the resumed send then collides on it.
     server.strandBatch = undefined;
@@ -2666,21 +2724,22 @@ test('deploy: a resumed create with another name or source adds a record — the
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    // Build 2 changes both, and is stranded as well.
+    await killedInFlight(server, spec, appDir);
+    // Build 2 changes both, resumes the create under the one id, and is stranded as well: its own send ends final.
     const edited = PAGE_SOURCE.replace('Page</div>', 'Edited</div>');
     fs.writeFileSync(path.join(appDir, 'p.tsx'), edited, 'utf8');
     spec.pages[0].name = 'Overview 2';
+    server.strandBatch = () => true;
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
+    server.strandBatch = undefined;
     const [[, [pending]]] = [...pendingOf(spec, appDir)];
     assert.deepStrictEqual(pending.sent, [
       { name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) },
-      { name: 'Overview 2', sourceSha256: sha256(edited) },
+      { name: 'Overview 2', sourceSha256: sha256(edited), final: true },
     ].sort((a, b) => (`${a.name}\n${a.sourceSha256}` < `${b.name}\n${b.sourceSha256}` ? -1 : 1)), 'what each build sent under the one id');
-    // Build 3 is healthy: the page lands (only the first-sent request lands; the rest collide), and it is the OLD one — adopted, and brought to what build 3 asks for.
-    server.strandBatch = undefined;
-    server.beforeBatch = () => { server.beforeBatch = undefined; server.landStranded(); };
+    // The requests land before build 3 (only the first-sent one lands; the other collides), and the page is the OLD one. A create under the id is
+    // final now, so build 3 sends no create: it finds the page in its listing holding what build 1 sent, adopts it and brings it to what build 3 asks for.
+    await server.landStranded();
     const result = await buildPages(spec, appDir, realPageBackend(server));
     assert.strictEqual(result.created.pages.p, pending.pageId);
     assert.strictEqual(server.state.projects.get(pending.pageId).name, 'Overview 2');
@@ -2692,10 +2751,10 @@ test('deploy: a resumed create with another name or source adds a record — the
 // ── An unchanged rebuild publishes nothing ────────────────────────────────────────────────────────────────────────────────────────────────────
 // A page that already holds what the spec asks for is not written, but the backend published it all the same — the server cannot say whether an earlier run's publish of it finished, and a page whose
 // publish did not finish has to be published by the next run. So an unchanged rebuild of an app with ten pages made ten PublishXml calls of several seconds each (the release before pages went through the SDK
-// re-uploaded and re-published every page of a full rebuild, so it paid them too). The build now keeps what it published in its workspace (lib/page-publish-records.js): the hash of each page's CONTENT and the
+// re-uploaded and re-published every page of a full rebuild, so it paid them too). The build now keeps what it published in its workspace (host/page-publish-records.js): the hash of each page's CONTENT and the
 // version of each of its file rows, written once a publish was SEEN to take effect, and handed back to the next update — for a page whose file rows still have those versions — which publishes a page it finds
 // already holding that content only if the hash is not that content's. These tests count what a rebuild asks of the page service, through the real backend over the stateful fake of the page tables.
-const { readPublishedPages, publishedRecordPath } = require('../lib/page-publish-records.js');
+const { readPublishedPages, publishedRecordPath } = require('../host/page-publish-records.js');
 const publishedOf = (spec, appDir) => readPublishedPages(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV);
 // The requests the page service received from `from` on, by kind: change sets (one `$batch` is one atomic write), PublishXml, any other write, and reads.
 function requestsOf(server, from = 0) {
@@ -2750,7 +2809,7 @@ test('deploy: an UNCHANGED rebuild of an app with two pages sends no change set 
     // Nothing changed.
     let from = server.requests.length;
     const again = await rebuildPages(spec, appDir, server, ids);
-    // `created.pages` is a null-prototype map (lib/own-keys.js), so its entries are compared with the plain copy `ids`.
+    // `created.pages` is a null-prototype map (engine/support/own-keys.js), so its entries are compared with the plain copy `ids`.
     assert.deepStrictEqual({ ...again.created.pages }, ids, 'the same two pages');
     const unchanged = requestsOf(server, from);
     assert.deepStrictEqual([unchanged.changeSets, unchanged.publishes, unchanged.otherWrites], [0, 0, 0], 'an unchanged page costs no change set, no publish and no other write');
@@ -2934,7 +2993,7 @@ test('deploy: a record that cannot be saved is ONE warning — the pages are sti
 // hash of that content, and the record an earlier build made of a page it published was made when the build stated no lists: it is the hash of the content WITHOUT them. The page has not changed, and the first
 // rebuild after a download used to meet a hash it did not know and publish every such page again — one PublishXml of several seconds each. It must not: the page is neither written nor published, and its record is
 // renewed, so the build after it asks nothing more of the published copy. What stays as it was: a page the spec CHANGES is written and published, and so is one whose published copy does not hold the lists.
-const { contentFingerprint } = require('../lib/genpage-sdk.js');
+const { contentFingerprint } = require('../host/genpage-sdk.js');
 const HELD_WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const HELD_APPROVE = { name: 'contoso_ApproveOrder', isFunction: false, boundEntityLogicalName: 'contoso_item', displayName: 'Approve order', parameterKinds: { Comment: 'String' } };
 const STATED_LISTS = { connectorBindings: [HELD_WEATHER], actionBindings: [HELD_APPROVE] };
@@ -3129,7 +3188,7 @@ function abcApp({ present = ABC_KEYS, recorded = present, alpha = {} } = {}) {
       if (typeof references === 'function') return references(entity, reads.length);
       return entity === 'connectionreference' ? references : [];
     };
-    // The generative pages in the SAVED layer, by id (lib/app-components.js savedPageRows), as the environment holds them:
+    // The generative pages in the SAVED layer, by id (engine/managed/app-components.js savedPageRows), as the environment holds them:
     //   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <id> or uxagentprojectid eq <id>
     const get = sdk.dataverse.get;
     sdk.dataverse.get = async (url) => {
@@ -3361,7 +3420,7 @@ test('deploy: the record keeps only the pages the spec still binds — a page it
     // An entry for a page that no key is bound to — a page that was deleted, or replaced — is in the record.
     const workspaceDir = path.join(appDir, '.maker-workspace');
     const stale = 'ffffffff-0000-4000-8000-00000000ffff';
-    const { writePublishedPages } = require('../lib/page-publish-records.js');
+    const { writePublishedPages } = require('../host/page-publish-records.js');
     writePublishedPages(workspaceDir, appUniqueName(spec), BUILD_ENV, new Map([...publishedOf(spec, appDir), [stale, { fingerprint: sha256('gone') }]]));
     assert.ok(publishedOf(spec, appDir).has(stale));
     // Beta changes, so its publish writes the record again.
@@ -3875,7 +3934,7 @@ test('deploy: the pin carries the request to send before the app is written — 
     assert.strictEqual(genpageCli.hooks.length, 1);
     assert.strictEqual(typeof genpageCli.hooks[0], 'function');
     const before = calls.length;
-    // The backend tells the hook what the push it is about to make sends (lib/genpage-sdk.js placeInApp); without --publish none of it is looked at, and a backend that tells nothing is no reason to fail.
+    // The backend tells the hook what the push it is about to make sends (host/genpage-sdk.js placeInApp); without --publish none of it is looked at, and a backend that tells nothing is no reason to fail.
     await genpageCli.hooks[0]({ pushes: true, entityTables: ['contoso_item', 'contoso_other'], mainFormsByTable: undefined });
     await genpageCli.hooks[0]();
     assert.deepStrictEqual(calls.slice(before), [], 'without --publish the placement is not preceded by a read or a publish of anything');
@@ -4079,6 +4138,22 @@ async function nameHaltOf(scenario, name) {
     fs.rmSync(a.appDir, { recursive: true, force: true });
   }
 }
+// The halt for a pending create that cannot be settled tells the maker which records to delete: the folder is named where the workspace
+// resolves, with the platform's separators, as every release worded it.
+test('deploy: the halt for a pending create that cannot be settled names the pending records where the workspace resolves', async () => {
+  const scenario = NAME_HALTS.find((s) => s.what === 'a page under an id an earlier build minted that no create sent');
+  const a = scenario.setup('Overview');
+  try {
+    let halt = null;
+    try { await runSdkBuild(a.spec, { sdk: mockSdk().sdk, apply: true, env: BUILD_ENV, appDir: a.appDir, genpageCli: a.genpage, phases: PHASES, ...a.opts }); } catch (e) { halt = e; }
+    assert.strictEqual(halt && halt.code, 'pages-identity-conflict');
+    assert.ok(halt.message.includes(`delete the "pending" record(s) named in ${path.join(path.resolve(a.opts.workspaceDir), 'page-ownership.pending.*.json')} for a page you have confirmed is not this app's, and re-run.`), halt.message);
+  } finally {
+    await a.genpage.dispose();
+    fs.rmSync(a.appDir, { recursive: true, force: true });
+  }
+});
+
 for (const scenario of NAME_HALTS) {
   test(`deploy: the ${scenario.code} halt for ${scenario.what} is final for the build's retry, even for a page called "${HALT_NAME}"`, async () => {
     const { isTransientHalt } = require('../build-model-app.js');
@@ -4100,22 +4175,22 @@ for (const scenario of NAME_HALTS) {
 // as the test of that check does, and the halt it ends the build with is final for the retry too.
 test('deploy: the halt for a token left in the resolved copy of a page called "SQL Timeout Report" is final for the build\'s retry', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
-  const resolverPath = require.resolve('../lib/pageref-resolver.js');
-  const buildPath = require.resolve('../lib/sdk-build.js');
+  const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
+  const buildPath = require.resolve('../host/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: HALT_NAME }, { pageId: DETAIL_ID, name: 'Detail' }];
-  resolver.resolvePageRefs = (sources, keyToId) => {
-    const resolved = real(sources, keyToId);
+  resolver.resolvePageRefs = (sources, keyToId, options) => {
+    const resolved = real(sources, keyToId, options);
     const deployment = new Map(resolved.deployment);
     deployment.set('overview', deployment.get('overview').replace(`"${DETAIL_ID}"`, '"PAGEREF_detail"'));
-    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map());
+    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map(), options);
     return { ...resolved, deployment, residual };
   };
-  delete require.cache[buildPath];
   const { appDir, spec } = makeTwoPageApp();
   try {
-    const { runSdkBuild: build } = require(buildPath);
+    // The resolver is bound where the pages phase reads it, at load: the whole writer is loaded again with the stand-in in place.
+    const { runSdkBuild: build } = loadWriterFresh(buildPath);
     spec.pages[0].name = HALT_NAME;
     const manifest = manifestOf([{ key: 'overview', name: HALT_NAME, pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }]);
     const { sdk } = mockSdk({ pageManifest: manifest, manifestId: 'wr-manifest', liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) });
@@ -4128,7 +4203,6 @@ test('deploy: the halt for a token left in the resolved copy of a page called "S
     assert.strictEqual(isTransientHalt(new Error(halt.message), { spec }), true, 'its words alone would have read as a transient error');
   } finally {
     resolver.resolvePageRefs = real;
-    delete require.cache[buildPath];
     fs.rmSync(appDir, { recursive: true, force: true });
   }
 });
@@ -4136,7 +4210,7 @@ test('deploy: the halt for a token left in the resolved copy of a page called "S
 // Through the real retry loop: one run of the pages phase, never four, and a log that does not blame the service — for each way a page can be called that reads as a transient error (the control
 // is that the words alone do) and for a name that merely contains a status.
 test('deploy: the build runs once — not four times — for a halt that quotes a page called like a transient error', async () => {
-  const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
   for (const name of [HALT_NAME, 'Please try again later', 'Concurrent Delete log', '503 Orders']) {
     const a = makeTwoPageApp({ malformed: true });
     a.spec.pages[0].name = name;
@@ -4165,7 +4239,7 @@ test('deploy: the build runs once — not four times — for a halt that quotes 
 
 // The marker is on the halts, not on the names: a failure that IS transient is run again for a page called "SQL Timeout Report" as for any other.
 test('deploy: a transient failure is still run again for a page called like one — and the create is sent once', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp(HALT_NAME);
   try {
     const fake = new FakeSdk().script('list', new Error(TRY_AGAIN_LATER));
@@ -4185,7 +4259,7 @@ test('deploy: a transient failure is still run again for a page called like one 
 // A refused publish is the one halt that quotes the page's name AND the service's own words, and the words are what say whether a run again can help ("… try again later"). So it is judged by the
 // service's words alone: the same words that always made it a transient error still do, and the page's name no longer can.
 test('deploy: a refused publish is run again when the service says to try later — and not when only the page\'s name says so', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const run = async (name, detail) => {
     const { appDir, spec } = makeTwoPageApp();
     spec.pages[0].name = name;
@@ -4226,7 +4300,7 @@ test('deploy: a refused publish is run again when the service says to try later 
 
 // ── What a rebuild records in a page's history ───────────────────────────────────────────────────────────────────────────────────────────────
 // A page's conversation holds the prompt of each change made to it. The release before pages went through the SDK sent every page again on every run, so the history grew by one prompt per page per build — and
-// by one more for each automatic re-run after a transient failure later in the same run. A page is written now only when what the spec asks for differs from what the page holds (`update`, lib/genpage-sdk.js:
+// by one more for each automatic re-run after a transient failure later in the same run. A page is written now only when what the spec asks for differs from what the page holds (`update`, host/genpage-sdk.js:
 // the source, and the name, data sources, model and bindings the spec gives), so the history grows by one turn per CHANGE, and a page nothing changed is neither written nor given a turn. These tests count the
 // messages the page service holds and the writes it receives across rebuilds, through the real backend over the stateful fake of the page tables; the publish is covered by the tests above them.
 test('deploy: an unchanged rebuild records no prompt however often it runs — and a change records one turn, on the page that changed, whatever kind of change it is', async () => {
@@ -4264,11 +4338,11 @@ test('deploy: an unchanged rebuild records no prompt however often it runs — a
 });
 
 // The build runs itself again, from its first phase, when a failure it takes for transient comes after the pages were written: a 503 on a later write, say. That run reads every page again and finds it
-// holding what the spec asks for, so it writes none of them and gives none a second turn; the record of what was published (lib/page-publish-records.js) spares them a second publish too.
+// holding what the spec asks for, so it writes none of them and gives none a second turn; the record of what was published (host/page-publish-records.js) spares them a second publish too.
 // The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — refused once with a 503. It answers what the
 // build returned, what it logged, and how many change sets the page service had received when the app's publish was refused.
 async function buildThroughTransientFailure(spec, appDir, server, genpage) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { sdk } = mockSdk();
   const publishArtifact = sdk.publishArtifact;
   let refusedAt = null;
@@ -4341,12 +4415,12 @@ test('deploy: the automatic re-run publishes the page another writer published o
 
 // ── The build's retry reads the failure, not the words a maker chose ─────────────────────────────────────────────────────────────────────────────
 // A halt's message quotes what the maker named — a page, a workspace folder, a source file — and the build used to read it as if the service had said it: a page, folder or file whose name holds "SQL Timeout"
-// made a refusal no run could change run again, three more times, from the first phase. Each halt now declares what a run again may do (lib/retry-policy.js), and a failure it wraps is judged by its structure: the
+// made a refusal no run could change run again, three more times, from the first phase. Each halt now declares what a run again may do (host/retry-policy.js), and a failure it wraps is judged by its structure: the
 // status, the transport, the SDK's own types. These tests drive the REAL retry loop over the real pages phase, with the name in a path, in a file error's cause, and in a page's name, and count the runs.
 // halt-retry-policy.test.js holds every halt the build can raise against a table; the halts of the pages phase are held here, beside the page doubles.
 const LABEL_503 = 'SQL Timeout 503 try again later';
 async function driveBuild(spec, appDir, { genpage, engine = runBuild, runOpts = {}, sdk: given, opts = {}, deps = {} } = {}) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const sdk = given || mockSdk().sdk;
   let attempts = 0;
   const lines = [];
@@ -4365,7 +4439,7 @@ async function driveBuild(spec, appDir, { genpage, engine = runBuild, runOpts = 
 }
 
 test('deploy: the pages lease held by another build stops the build once — in a workspace folder called "SQL Timeout Workspace" as in any other', async () => {
-  const { acquireAppPagesLease } = require('../lib/sdk-build.js');
+  const { acquireAppPagesLease } = require('../host/sdk-build.js');
   const { appDir, spec } = onePageApp('Overview');
   const workspaceDir = path.join(appDir, 'SQL Timeout Workspace');
   const lease = acquireAppPagesLease(workspaceDir, appUniqueName(spec));
@@ -4492,7 +4566,7 @@ test('deploy: a listing of the environment\'s pages that is refused stops the bu
   }
 });
 
-// The reads the pages phase makes of the app's navigation fail BY VALUE (lib/sitemap-pages.js), and used to be read for the words of the failure. The error itself now rides along, and the halt follows its structure: a 503
+// The reads the pages phase makes of the app's navigation fail BY VALUE (engine/features/app/sitemap-pages.js), and used to be read for the words of the failure. The error itself now rides along, and the halt follows its structure: a 503
 // or a 429 is run again — as the service's answer to a request, whatever anything is called — and a refusal, a typed error and an error that says it must not be run again are not.
 const retriedFailures = () => [
   { what: 'a 503', failure: () => connectionError(503, 'The service is unavailable.'), runs: 2 },
@@ -4547,7 +4621,7 @@ test('deploy: the scan for pages shared across apps that fails is run again for 
 });
 
 test('deploy: a listing of the environment\'s pages that fails is judged by the error the backend caught, not by the words it printed — a 503 behind innocent words is run again, a typed refusal behind "try again later" is not', async () => {
-  const { withCause } = require('../lib/retry-policy.js');
+  const { withCause } = require('../host/retry-policy.js');
   for (const { what, failure, runs } of retriedFailures()) {
     const { appDir, spec } = onePageApp('SQL Timeout Report');
     const genpage = mockGenpageCli();
@@ -4738,7 +4812,7 @@ test('deploy: a record the earlier proof wrote (schema 2) does not skip a publis
     for (const id of Object.values(ids)) {
       pages[id] = { fingerprint: publishedOf(spec, appDir).get(id).fingerprint, files: Object.fromEntries(server.filesOf(id).map((f) => [f.id, String(f.version)])) };
     }
-    const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+    const { environmentFingerprint } = require('../host/page-ownership-records.js');
     const workspace = path.join(appDir, '.maker-workspace');
     fs.writeFileSync(publishedRecordPath(workspace, appUniqueName(spec), BUILD_ENV), `${JSON.stringify({ schemaVersion: 2, environmentFingerprint: environmentFingerprint(BUILD_ENV), appUniqueName: appUniqueName(spec).toLowerCase(), pages })}\n`);
     assert.ok([...publishedOf(spec, appDir).values()].every((entry) => entry.files === null), 'a schema 2 record is read as one with no versions');
@@ -4789,12 +4863,16 @@ test('deploy: a page write the service throttles once (429) is waited out inside
   }
 });
 
+// The service protection limits' refusal carries a Retry-After, and on the typed bundle a 429 without one is not taken for it: it is a write in doubt, sent once.
+// A throttle the backend waits out is therefore one that asks for a wait; asking for one second leaves the backend's own schedule (1, 2, 4, 8, 8 s) as the longer.
+const ASKS_ONE_SECOND = { status: 429, headers: { 'retry-after': '1' } };
+
 test('deploy: a throttle that outlasts the backend\'s waits writes nothing and is run again by the build — the page, a "SQL Timeouts" one, is there once, from the run that got through', async () => {
   const { appDir, spec } = onePageApp('SQL Timeouts');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   // The six sends of the first run are refused, and the first of the second run is taken.
-  server.failBatch = (n) => (n <= 6 ? 429 : undefined);
+  server.failBatch = (n) => (n <= 6 ? ASKS_ONE_SECOND : undefined);
   const slept = [];
   const genpage = throttleBackend(server, slept);
   try {
@@ -4818,7 +4896,7 @@ test('deploy: a throttle that never lifts ends the build with nothing written an
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
-  server.failBatch = () => 429;
+  server.failBatch = () => ASKS_ONE_SECOND;
   const genpage = throttleBackend(server, []);
   try {
     const out = await driveBuild(spec, appDir, { genpage, runOpts: pagesWorkspace(appDir) });
@@ -4880,7 +4958,7 @@ test('deploy: an edited page whose update the service throttles is waited out an
   // Another edit that the service throttles every time: the page is as it was, no turn is recorded, and the next healthy build writes it once.
   const again = edited.replace('Edited</div>', 'Edited again</div>');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), again, 'utf8');
-  server.failBatch = () => 429;
+  server.failBatch = () => ASKS_ONE_SECOND;
   const stuck = throttleBackend(server, []);
   const writesBefore = server.batches.length;
   try {
@@ -4909,7 +4987,7 @@ test('deploy: an edited page whose update the service throttles is waited out an
 // ── What the service asked crosses to the build, and the waits of the run's layers are one budget ─────────────────────────────────────────────────────
 // The backend waits out a throttled page write between its sends; when its six sends are not enough it hands the build what the last answer asked, as a moment before which nothing may be sent, and the build waits for THAT before
 // it runs the pages phase again — not for its own shorter backoff. The waiting those two layers do, and the HTTP client's own waits for a throttled read or publish (pinned at the end of this file), are one budget of five minutes
-// (lib/throttle-budget.js). A wait that does not fit stops the run with a halt that says what the service asked and that a later run continues. These tests drive the real build, its retry loop,
+// (engine/transport/throttle-budget.js). A wait that does not fit stops the run with a halt that says what the service asked and that a later run continues. These tests drive the real build, its retry loop,
 // the real backend and the real SDK, with each layer's waits recorded in one list.
 const waitsOf = (events) => events.filter((e) => e.ms !== undefined);
 const totalWait = (events) => waitsOf(events).reduce((sum, e) => sum + e.ms, 0);
@@ -4920,12 +4998,16 @@ function throttledSetup(name, refuse) {
   const events = [];
   const warnings = [];
   server.failBatch = (n) => { events.push({ send: n }); return refuse(n); };
-  const genpage = makeGenpageSdk(PAGE_SERVICE, { httpClient: server.http(), sleep: async (ms) => { events.push({ who: 'backend', ms }); }, random: () => 0 });
+  // One clock that does not move, for the backend (which stamps the moment before which nothing may be sent) and the build (which waits until then):
+  // the waits are recorded, not taken, so on an idle machine almost no time passes between the stamp and the wait. On a loaded one a second
+  // could, and the build — rounding what is left up to a second — then waited 6 s where the service asked 7: the real clock measured the machine.
+  const now = () => 1_700_000_000_000;
+  const genpage = makeGenpageSdk(PAGE_SERVICE, { httpClient: server.http(), sleep: async (ms) => { events.push({ who: 'backend', ms }); }, random: () => 0, now });
   const drive = () => driveBuild(spec, appDir, {
     genpage, runOpts: pagesWorkspace(appDir), opts: { retryDelayMs: undefined },
-    deps: { sleep: async (ms) => { events.push({ who: 'build', ms }); }, warn: (m) => warnings.push(m) },
+    deps: { sleep: async (ms) => { events.push({ who: 'build', ms }); }, warn: (m) => warnings.push(m), now },
   });
-  return { appDir, spec, server, events, warnings, genpage, drive };
+  return { appDir, spec, server, events, warnings, genpage, drive, now };
 }
 
 test('deploy: the wait a throttled page write was asked to take crosses to the build — six refusals asking for 7 s, and the build waits 7 s, not its own 3 s, before the seventh send', async () => {
@@ -4997,7 +5079,7 @@ test('deploy: an ask longer than the whole budget stops the run at once — one 
 });
 
 test('deploy: the budget is the run\'s for an update as it is for a create — an edited page whose update is throttled for a minute, in a run that has spent 250 s of its 300, is stopped at once and left as it was', async () => {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const run = throttledSetup('Overview', () => undefined);
   try {
     const created = await run.drive();
@@ -5012,7 +5094,7 @@ test('deploy: the budget is the run\'s for an update as it is for a create — a
     const waits = [];
     const out = await driveBuild(run.spec, run.appDir, {
       genpage: run.genpage, runOpts: pagesWorkspace(run.appDir), opts: { retryDelayMs: undefined },
-      deps: { throttle: budget, sleep: async (ms) => { waits.push(ms); }, warn: () => {} },
+      deps: { throttle: budget, sleep: async (ms) => { waits.push(ms); }, warn: () => {}, now: run.now },
     });
     assert.ok(out.halt, 'the build stops');
     assert.strictEqual(out.halt.code, 'throttle-budget-exhausted');
@@ -5028,8 +5110,8 @@ test('deploy: the budget is the run\'s for an update as it is for a create — a
   }
 });
 
-test('deploy: a throttle that never says how long keeps the waits it always had — 1, 2, 4, 8 and 8 s a run, the build\'s 3 s, 6 s and 12 s between — inside the budget, with nothing for the build to stop on', async () => {
-  const run = throttledSetup('Overview', () => 429);
+test('deploy: a throttle that asks for a second keeps the waits it always had — 1, 2, 4, 8 and 8 s a run, the build\'s 3 s, 6 s and 12 s between — inside the budget, with nothing for the build to stop on', async () => {
+  const run = throttledSetup('Overview', () => ASKS_ONE_SECOND);
   try {
     const out = await run.drive();
     assert.ok(out.halt);
@@ -5047,11 +5129,11 @@ test('deploy: a throttle that never says how long keeps the waits it always had 
   }
 });
 
-// The HTTP client draws its waits for a throttled answer from the run's budget when it is given one (lib/sdk-http-client.js); a client that is given none — the pcf plugin's, which has no budget — waits as it always did: at most five re-sends of
+// The HTTP client draws its waits for a throttled answer from the run's budget when it is given one (host/sdk-http-client.js); a client that is given none — the pcf plugin's, which has no budget — waits as it always did: at most five re-sends of
 // a throttled read or publish, each honouring a `Retry-After` of up to a minute. This pins that, with the same ten minutes of throttling the budgeted tests below cannot wait out.
 test('deploy: a client that is given no budget waits as it always did — five reads throttled for a minute are waited out by the client, five page writes by the backend, and the build succeeds', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5128,8 +5210,8 @@ const receiptsOfDriven = (spec, appDir) => readPageOwnership(path.join(appDir, '
 // The production stack under the pages phase: the HTTP client, drawing its waits from the run's budget, over the fake page service on a clock its waits move, and the page backend on it. The requests `refuse` names are answered
 // 429 with a `Retry-After` of `askSeconds`, as a transport answers them. `budget: false` is a run with none: a client and a backend that wait as they always did.
 function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget = true } = {}) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const clock = movingClock();
   const waits = [];
   const warnings = [];
@@ -5146,8 +5228,8 @@ function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget 
 
 // With a budget the production client draws its waits for a throttled read or publish from it — with the backend's waits between the sends of a page write, and the build's own: one five minutes for the run.
 test('deploy: the HTTP client\'s waits for a throttled read are drawn from the run\'s budget with the backend\'s — two reads and two page writes throttled for a minute are waited out inside it, and the build succeeds', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5181,8 +5263,8 @@ test('deploy: the HTTP client\'s waits for a throttled read are drawn from the r
 });
 
 test('deploy: ten minutes of throttling in all are no longer waited out — five reads throttled for a minute take the whole budget, and the page write that is throttled after them stops the build with the budget\'s halt', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
@@ -5222,8 +5304,8 @@ test('deploy: ten minutes of throttling in all are no longer waited out — five
 // The pages phase makes its page backend itself, and the backend its own HTTP client: this is the production path, with the budget the build was given reaching the client through the engine and the backend, and nothing injected
 // but the transport under the client (the module's `createAzHttpClient` is the one thing replaced, so that the client it makes talks to the fake page service on a clock the test holds).
 test('deploy: the budget reaches the HTTP client the pages phase makes for itself — a read the service throttles for ten minutes is not waited for, nothing is written, and the build stops with the budget\'s halt, naming what the service asked', async (t) => {
-  const clientModule = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const clientModule = require('../host/sdk-http-client.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
@@ -5262,7 +5344,7 @@ test('deploy: the budget reaches the HTTP client the pages phase makes for itsel
 
 // ── A read before a write that the run's budget refused ──────────────────────────────────────────────────────────────────────────────────────────
 // The reads that come before a page write — an update's read of the page it is about to change, the read that proves a page a pending create left behind — are requests like any other: when the run's budget has no room for the wait a throttled
-// read asks for, the HTTP client hands the 429 back as it came and tells the budget (lib/throttle-budget.js, `decline`). The SDK reports that 429 as a page that cannot be read, which the backend used to make final (`transient: false`), so the build
+// read asks for, the HTTP client hands the 429 back as it came and tells the budget (engine/transport/throttle-budget.js, `decline`). The SDK reports that 429 as a page that cannot be read, which the backend used to make final (`transient: false`), so the build
 // stopped with `GENPAGE_UNREADABLE` — and, for a pending create, with a conflict that tells the maker to delete a record — instead of the budget's halt that says what the service asked. Nothing was written either way: the refusal is the throttle's.
 const contentRead = ({ method, url }) => method === 'GET' && /\/filecontent\/\$value$/.test(new URL(url).pathname);
 

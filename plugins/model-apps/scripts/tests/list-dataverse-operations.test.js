@@ -1,9 +1,9 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/list-dataverse-operations.js as a process: the exit status, the bytes on stdout and stderr, and what it reached — nothing.
 //
-// The command offers the reviewed catalogue (lib/dataverse-operations.js) and checks nothing in an environment, so it takes no environment and
+// The command offers the reviewed catalogue (engine/contract/dataverse-operations.js) and checks nothing in an environment, so it takes no environment and
 // must not read a token, start a process or open a connection (helpers/no-service-preload.js records any attempt, and a load of
-// lib/dataverse-auth.js). The gate is checked first (exit 3 wins over a bad argument), then the arguments (exit 1, usage), then the catalogue
+// host/dataverse-auth.js). The gate is checked first (exit 3 wins over a bad argument), then the arguments (exit 1, usage), then the catalogue
 // (exit 1, one fixed line, when it cannot be read or is not exactly the reviewed pair — a widened catalogue is the producer's failure, not an offer).
 // A failure writes nothing on stdout. Each exit makes its streams blocking before it writes: on Linux and macOS a pipe's writes are queued, and the
 // process ends right after them (helpers/queued-stdio-preload.js, helpers/write-order-preload.js).

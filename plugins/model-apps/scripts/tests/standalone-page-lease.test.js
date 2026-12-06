@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // withStandalonePagesLease: a page edit made outside a build takes the app's pages lease — the very lock the build's pages phase takes — so a build
 // (or another edit) of the same app in the same workspace refuses it instead of interleaving writes. Through the real SDK bundle: the app's unique
 // name the lease is keyed by is read from the service's saved layer.
@@ -9,10 +9,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { withStandalonePagesLease, GENPAGE_APP_LEASE_UNRESOLVED } = require('../lib/standalone-page-lease.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { withStandalonePagesLease, GENPAGE_APP_LEASE_UNRESOLVED } = require('../host/standalone-page-lease.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 const { withAppComponents } = require('./helpers/fake-app-components.js');
 

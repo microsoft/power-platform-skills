@@ -1,3 +1,4 @@
+// @test area=support layer=unit kind=behaviour
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,7 +9,7 @@ const {
   buildMcpArgs,
   launch,
 } = require('../launch-playwright-mcp');
-const { invocation } = require('../lib/process-runner');
+const { invocation } = require('../host/process-runner');
 
 test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
   const expectedConfigPath = path.join(__dirname, '..', 'playwright-mcp-fullscreen.config.json');

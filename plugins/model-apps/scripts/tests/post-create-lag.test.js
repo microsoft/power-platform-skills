@@ -1,5 +1,5 @@
-'use strict';
-// The lag of a table the build has just created (lib/entity-provision.js, "The lag of a table this attempt just created").
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The lag of a table the build has just created (host/entity-provision.js, "The lag of a table this attempt just created").
 //
 // Right after a table is created, a create of one of its columns — in the change set, or on its own — or the insert of one of its status reasons is
 // intermittently refused with HTTP 400 and a generic code (`0x80040216` "An unexpected error occurred.", `0x80090457` "Component of type Entity …
@@ -16,11 +16,11 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../lib/entity-provision.js');
-const { serviceCodeOf, retryPolicyFor } = require('../lib/retry-policy.js');
-const { isTransientHalt, buildModelApp } = require('../build-model-app.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../host/entity-provision.js');
+const { serviceCodeOf, retryPolicyFor } = require('../host/retry-policy.js');
+const { isTransientHalt, buildModelApp } = require('./helpers/build-host-for-test.js');
 const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
 
 const SOLUTION = 'ContosoLag';
@@ -693,13 +693,15 @@ test('one table\'s change set, its columns on their own and its status reasons s
     haltOf(run);
     assert.strictEqual(run.wire.filter((r) => r.method === 'GET' && STATUS_READ.test(r.path)).length, 3, 'three reads of the status reasons: what the shared budget had left room for');
   }
-  // A throttle (429) the HTTP client waits out inside one resend: one resend of the check's, two requests on the wire.
+  // A throttle (429) the HTTP client waits out inside one resend: one resend of the check's, two requests on the wire. It is the service
+  // protection limits' refusal with its `Retry-After`: the SDK that answers typed push outcomes sends each write once, and that answer
+  // is the one the client may still wait out and send again (engine/transport/answer-evidence.js writesOnce).
   {
     const env = await lagEnv();
     let calls = 0;
     const createColumn = env.sdk.createColumn.bind(env.sdk);
     env.sdk.createColumn = (logical, options, ...rest) => { if (options && options.schemaName === 'contoso_title') calls += 1; return createColumn(logical, options, ...rest); };
-    env.fault('POST', columnPost('contoso_ticket', 'contoso_title'), (req, n) => (n === 1 ? refused('0x80040216') : (n === 2 ? odata(429, { code: '0x80072322', message: 'Number of requests exceeded the limit.' }) : undefined)));
+    env.fault('POST', columnPost('contoso_ticket', 'contoso_title'), (req, n) => (n === 1 ? refused('0x80040216') : (n === 2 ? { ...odata(429, { code: '0x80072322', message: 'Number of requests exceeded the limit.' }), headers: { 'content-type': 'application/json; odata.metadata=minimal', 'retry-after': '1' } } : undefined)));
     const run = await phase(env, lagSpec(), { inlineColumns: false });
     assert.ifError(run.error);
     assert.strictEqual(calls, 2, 'the refused create and one resend by the check');

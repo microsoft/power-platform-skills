@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // REAL BUNDLE: the languages script's read, through the plugin's real az-token HttpClient over a fake Dataverse that
 // answers the three reads the SDK's `getEnvironmentLanguages()` makes, in the shapes the SDK measured on live
 // environments:
@@ -12,11 +12,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const auth = require('../lib/dataverse-auth.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const auth = require('../host/dataverse-auth.js');
 const { readLanguages } = require('../list-languages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

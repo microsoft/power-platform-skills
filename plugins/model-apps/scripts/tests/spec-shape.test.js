@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // Both authoring gates run on WORK-IN-PROGRESS specs, so every shape below is a realistic mid-edit
 // state, not a pathological one: a collection still being reshaped (`{}`), or a hole left behind by
 // deleting an entry (`[null]`). Each of these threw a raw TypeError before the shared normalizer —
@@ -6,9 +6,9 @@
 // killed the authoring flow instead of reporting the problem.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, migrateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { normalizeSpecShape } = require('../lib/spec-shape.js');
+const { validateAppSpec, migrateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { normalizeSpecShape } = require('../../engine/contract/spec-shape.js');
 
 const base = { solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A' } };
 const ent0 = [{ schemaName: 'new_t', displayName: 'T', primaryAttribute: { schemaName: 'new_name', displayName: 'N' }, columns: [] }];

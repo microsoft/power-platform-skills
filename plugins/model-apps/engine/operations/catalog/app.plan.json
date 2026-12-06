@@ -1,0 +1,23 @@
+{
+  "id": "app.plan",
+  "order": 40,
+  "module": "app-plan.js",
+  "policyOnly": false,
+  "variants": [
+    "app.plan.changedOnly"
+  ],
+  "local": {
+    "app.plan": "on",
+    "app.plan.changedOnly": "on"
+  },
+  "hosting": {
+    "app.plan": "on",
+    "app.plan.changedOnly": "later"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "app.plan.changedOnly": "the changed-only fast path compares against a snapshot in the app workspace, which a sandboxed engine does not have"
+    }
+  }
+}

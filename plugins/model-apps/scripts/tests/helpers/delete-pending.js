@@ -10,7 +10,7 @@ const path = require('node:path');
 function deletedWhileOpen(name, content = '{}') {
   fs.writeFileSync(name, content);
   const fd = fs.openSync(name, 'r');
-  fs.rmSync(name);
+  try { fs.rmSync(name); } catch (error) { fs.closeSync(fd); throw error; }
   let open = true;
   return {
     close() {
