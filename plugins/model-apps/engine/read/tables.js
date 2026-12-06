@@ -348,9 +348,10 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
         if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
         if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
         // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
-        // page that cannot be read keeps the rows already read, and the read is reported as failed as well (its WARNING).
+        // page that cannot be read keeps the rows already read, merged as any row is, and the list is recorded as read in PART
+        // (`partial`, partialReadWarnings): only a column whose row was on a page not read lacks what this read carries.
         const later = await laterPages(client, path, res.body, 'the column rows');
-        return { kind: 'attributeLabels', rows: res.body.value.concat(later.rows), ...(later.incomplete ? { failed: later.incomplete } : {}) };
+        return { kind: 'attributeLabels', rows: res.body.value.concat(later.rows), ...(later.incomplete ? { partial: later.incomplete } : {}) };
       } catch (err) {
         return { kind: 'attributeLabels', failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
       }
@@ -372,8 +373,8 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const { byLogical, failed } = await readOptionSets(sdk, logical);
-        return { kind: 'optionSets', byLogical, failed: failed || null };
+        const { byLogical, failed, partial } = await readOptionSets(sdk, logical);
+        return { kind: 'optionSets', byLogical, failed: failed || null, ...(partial ? { partial } : {}) };
       } catch (err) {
         return {
           kind: 'optionSets',
@@ -452,8 +453,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   if (attributeLabels.failed) {
     // Recorded, not swallowed — and it does NOT overwrite a table-level failure already recorded
     // above, because the first reason is the more useful one to show and both describe the same
-    // outcome for the operator: this table came back single-language. A list read in part (a later
-    // page that could not be read) is merged above AND recorded here.
+    // outcome for the operator: this table came back single-language.
     if (!meta.labelReadFailed) meta.labelReadFailed = attributeLabels.failed;
     meta.attributeReadFailed = attributeLabels.failed;
   }
@@ -516,6 +516,10 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // checks each of its columns against, so an answer that lacks one is said too (missingMediaDetail).
   if (Object.keys(media.answered).length) meta.mediaReadsAnswered = media.answered;
   if (Object.keys(media.failed).length) meta.mediaReadFailures = media.failed;
+  // The lists read in PART — a later page that could not be read, every row read kept — by listing (table-columns.js
+  // partialReadWarnings): kept apart from the failures above, whose warnings say what EVERY column of the table lost.
+  const partialReads = { ...(attributeLabels.partial ? { columns: attributeLabels.partial } : {}), ...(optionSets.partial ? { choices: optionSets.partial } : {}), ...media.partial };
+  if (Object.keys(partialReads).length) meta.partialReads = partialReads;
   const columnOptions = await readColumnOptions(sdk, logical, meta.attributes, concurrency);
   meta.attributes = (meta.attributes || []).map((a) => {
     const row = columnOptions.rows.get(attributeLogicalName(a));

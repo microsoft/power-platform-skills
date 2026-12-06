@@ -125,7 +125,7 @@ test('a later page that cannot be read keeps every typed-column option the first
   }
 });
 
-test('a later page that cannot be read keeps every choice, file and image row the first page had, and says the read fell short', async () => {
+test('a later page that cannot be read keeps every choice, file and image row the first page had, and says the list was read in part', async () => {
   const { readOptionSets, readMediaColumns } = require('../../engine/read/table-columns.js');
   const rowsOf = (url) => (/Picklist/.test(url) ? [`${/MultiSelect/.test(url) ? 'm' : 'c'}1`] : /FileAttribute/.test(url) ? ['f1'] : ['i1'])
     .map((n) => ({ LogicalName: `contoso_${n}`, MaxSizeInKB: 10, IsPrimaryImage: false, OptionSet: { Name: `contoso_${n}`, IsGlobal: false, Options: [] } }));
@@ -134,13 +134,17 @@ test('a later page that cannot be read keeps every choice, file and image row th
     const choices = await readOptionSets(pageOneThenFailure(rowsOf, options).sdk, 'contoso_item');
     assert.deepEqual([...choices.byLogical.keys()].sort(), ['contoso_c1', 'contoso_m1'], name);
     assert.equal(choices.byLogical.get('contoso_m1').type, 'MultiChoice', name);
-    assert.match(choices.failed, pattern, name);
+    // Read in part, not failed: the failure's warning says every choice column of the table lost its type, which is not so here.
+    assert.equal(choices.failed, null, name);
+    assert.match(choices.partial, pattern, name);
     const media = await readMediaColumns(pageOneThenFailure(rowsOf, options).sdk, 'contoso_item', [typed('f1', 'FileType'), typed('i1', 'ImageType')], 1);
     assert.equal(media.rows.File.get('contoso_f1').MaxSizeInKB, 10, name);
     assert.equal(media.rows.Image.get('contoso_i1').IsPrimaryImage, false, name);
-    assert.deepEqual(media.answered, {}, `${name}: a list read short is not an answer its columns are checked against`);
-    assert.deepEqual(Object.keys(media.failed).sort(), ['File', 'Image'], name);
-    assert.match(media.failed.File, pattern, name);
+    // An answer its columns are checked against, so a column whose row was on a page not read is named (missingMediaDetail).
+    assert.deepEqual(media.answered, { File: true, Image: true }, name);
+    assert.deepEqual(media.failed, {}, name);
+    assert.deepEqual(Object.keys(media.partial).sort(), ['File', 'Image'], name);
+    assert.match(media.partial.File, pattern, name);
   }
 });
 
