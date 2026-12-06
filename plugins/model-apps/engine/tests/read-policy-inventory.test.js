@@ -73,6 +73,7 @@ const isClientRead = ({ receiver, method, text }) => method === 'getAbsolute' ||
 // The read arguments the source cannot resolve to a listed path, by where and what is unresolved (a RegExp on each reason), with why.
 const UNRESOLVED_READS = Object.freeze([
   { where: /app-components\.js$/, reason: /: body\['@odata\.nextLink'\]$/, why: 'collectionRows follows the service\'s own next link; the session\'s continuation chain admits only a link that continues the read it answered' },
+  { where: /later-pages\.js$/, reason: /: (?:body|pageBody)\['@odata\.nextLink'\]$/, why: 'laterPages follows the service\'s own next link, each checked first to name the collection its first page was read from, under the same Web API root, and not to repeat; the session\'s continuation chain admits only one that continues the read it answered' },
   { where: /session-root\.js$/, reason: /: `\$\{transport\.origin\}\$\{WEB_API_ROOT\}\$\{query\}`$/, why: 'a prepared read: the run names the query, and the session holds it to the policy when it is sent' },
 ]);
 // The holes read as a query (glued after a path): each a call of a query builder — the SDK's (`R`, then `S`; T.sdkQueryBuilder), its

@@ -53,6 +53,9 @@ const { requestHttp, requestReading } = require('./request-http.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
+const { removeStalePageStages } = require('./node/page-tree-swap.js');
+const { probeProcess } = require('./process-owner.js');
+const { createNodeClock } = require('./node/clock.js');
 const { commandSignIn } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
@@ -483,6 +486,8 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
   const includeManaged = options.includeManaged === true;
   const input = { app: appArg, options: { ...(options.languageCode === undefined ? {} : { languageCode: options.languageCode }), allowLossy: options.allowLossy, resetPageKeys: options.resetPageKeys, includeCapabilities: options.includeCapabilities, ...(includeManaged ? { includeManaged: true } : {}) } };
   const managed = includeManaged ? () => managedRestore({ env, file: managedManifestFile, outDir, connections, write: (text) => stderr.write(text) }) : null;
+  // Before this download stages anything: the staging folders a stopped download left in <out> (page-tree-swap.js removeStalePageStages).
+  removeStalePageStages(outDir, { probe: probeProcess, clock: createNodeClock() });
   let ran = await runOnce({ env, outDir, prior, selection: { uniqueName: appArg }, input, http: httpOfRun(), reading, onWarning, stderr, managed });
   const other = !ran.envelope.ok && ran.envelope.error.details && ran.envelope.error.details.selection === 'other-app' ? ran.envelope.error.details : null;
   if (other && typeof other.uniqueName === 'string') {

@@ -137,7 +137,9 @@ async function todays() {
 // joined the loaded set; reads, wire and the order of the writes are unchanged.
 // Modules be645bbf9b000653 since the writer's modules moved into engine/: the same code loads from its paths there and from the
 // parts the larger modules were cut into; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: 'be645bbf9b000653' });
+// Modules 3a0d0aadeff4d78b since the app's role associations are read to their last page: engine/managed/later-pages.js, the pager the
+// role read shares with the download's column reads, joined the loaded set; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '3a0d0aadeff4d78b' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

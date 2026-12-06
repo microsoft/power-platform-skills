@@ -462,7 +462,7 @@ const answersLink = (copy) => {
  *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it
  * @returns {{ facade: object, revoke(): void, busy(): number, settled(): Promise<void> }}
  */
-function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, calls = null, refused = null, boundApp = null } = {}) {
+function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, calls = null, refused = null, boundApp = null, linkRefusal = null } = {}) {
   if (typeof makeError !== 'function') throw new TypeError('readOnlyFacade: makeError is required');
   if (!APPROVED_SURFACES.includes(surface)) throw makeError(SURFACE_UNAPPROVED, 'Only an approved read surface can be handed to a read-only operation.');
   if (calls !== null && (typeof calls !== 'object' || typeof calls.open !== 'function')) throw new TypeError('readOnlyFacade: calls opens the logical calls of a run');
@@ -576,11 +576,12 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
           }, answerMarks);
         };
       };
-      const chain = Object.create(null);
-      chain.apiUrl = apiUrl;
-      chain.get = follow('get');
-      chain.getAbsolute = follow('getAbsolute');
-      return Object.freeze(chain);
+      // `release()`: the pager stopped before the end and says so (managed/later-pages.js); its open call ends as one that did.
+      // `refusalOf(url)`: the session policy's pure answer for a link (read-policy.js linkRefusal), asked before a follow; sends nothing.
+      return Object.freeze(Object.assign(Object.create(null), {
+        apiUrl, get: follow('get'), getAbsolute: follow('getAbsolute'), ...(typeof linkRefusal === 'function' ? { refusalOf: linkRefusal } : {}),
+        release() { if (opened) opened.end('release'); opened = null; },
+      }));
     };
   }
   facade.dataverse = Object.freeze(reader);
@@ -593,8 +594,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
 }
 module.exports = {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, OPERATION_SURFACES,
-  MANAGED_READ_SURFACE,
-  READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
+  MANAGED_READ_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
   SESSION_SURFACE_UNAPPROVED: SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED: RESULT_UNAPPROVED, SESSION_READ_FAILED: READ_FAILED,
   SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES,
 };

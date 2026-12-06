@@ -68,8 +68,12 @@ function registerSecurity(ctx) {
         add('app-role', roleName, false, `could not read appmoduleroles_association rows: ${(res && res.reason) || 'unknown'}`);
       } else {
         const ids = new Set((res.roleIds || []).map((id) => String(id).toLowerCase()));
-        add('app-role', roleName, ids.has(String(row.roleid).toLowerCase()),
-          ids.has(String(row.roleid).toLowerCase()) ? '' : 'persona role is not associated to the app module, so the app may not appear for users with this role');
+        // A role on a page that was read is associated; one that is not, while the list stopped short (`incomplete`), may be on a page
+        // that could not be read — still a failure, but not reported as "not associated".
+        const why = res.incomplete
+          ? `the app's role list could not be read in full (${res.incomplete}), so this role could not be confirmed as associated to the app module`
+          : 'persona role is not associated to the app module, so the app may not appear for users with this role';
+        add('app-role', roleName, ids.has(String(row.roleid).toLowerCase()), ids.has(String(row.roleid).toLowerCase()) ? '' : why);
       }
     }
 

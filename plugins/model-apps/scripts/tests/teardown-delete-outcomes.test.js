@@ -180,6 +180,31 @@ test('the handler\'s own reading counts only as "referenced", for a 4xx no class
   assert.deepStrictEqual([referenced.skipped, referenced.deletedIds], [[{ id: 'v', reason: 'referenced' }], ['w']], 'a page another component references is the handler\'s, and not a survivor: the step goes on');
 });
 
+test('a 400 the handler proves another app still uses is kept-shared — foreign, not a survivor — and anything less stays unresolved', async () => {
+  const inUse = () => serverError(400, 'The SystemForm(d-1) component cannot be deleted because it is referenced by 1 other components.');
+  const asked = [];
+  const sharedUse = (answer) => (err, item) => { asked.push([err.statusCode, item.id]); return typeof answer === 'function' ? answer() : answer; };
+  const rest = { receipt, del: async (item) => { if (item.id === 'd') throw inUse(); return { ok: true }; } };
+  for (const answer of [true, () => Promise.resolve(true)]) {
+    const kept = await guardedDeleteStep([{ id: 'd' }, { id: 'w' }], hooks({ ...rest, sharedUse: sharedUse(answer) }));
+    assert.deepStrictEqual([kept.skipped, kept.deletedIds, kept.notAttemptedIds], [[{ id: 'd', reason: 'foreign', cause: 'shared' }], ['w'], []], 'kept, and the step goes on');
+  }
+  // No proof — false, a promise of anything but exactly true, a rejection, a throw — is the answer it was: unresolved, and the step stops.
+  for (const answer of [false, null, 'true', () => Promise.resolve(1), () => Promise.reject(new Error('read failed')), () => { throw new Error('x'); }]) {
+    const out = await guardedDeleteStep([{ id: 'd' }, { id: 'w' }], hooks({ ...rest, sharedUse: sharedUse(answer) }));
+    assert.deepStrictEqual([out.skipped.map((s) => [s.id, s.reason, s.cause]), out.notAttemptedIds], [[['d', 'unresolved', 'ambiguous']], ['w']], String(answer));
+  }
+  // Asked only of a 400 no class and no own reading reads: never of a 409, a 412 (protected), a 5xx, or a page's "referenced".
+  asked.length = 0;
+  for (const err of [serverError(409, 'x'), conflict(), serverError(500, 'x')]) await guardedDeleteStep([{ id: 'd' }], hooks({ receipt, del: async () => { throw err; }, sharedUse: sharedUse(true) }));
+  const page = await guardedDeleteStep([{ id: 'd' }], hooks({ ...rest, ownReading: () => 'referenced', sharedUse: sharedUse(true) }));
+  assert.deepStrictEqual([asked, page.skipped], [[], [{ id: 'd', reason: 'referenced' }]]);
+  // Said as this tooling's own row, kept: not "not this tooling's".
+  assert.deepStrictEqual(refusalParts([{ id: 'd', reason: 'foreign', cause: 'shared' }]), ['1 kept — another app still uses it']);
+  assert.deepStrictEqual(refusalParts([{ id: 'd', reason: 'foreign', cause: 'shared' }, { id: 'e', reason: 'foreign', cause: 'shared' }]), ['2 kept — another app still uses them']);
+  assert.strictEqual(keptRowsError({ label: 'dashboard "Overview"' }, 0, [{ id: 'd', reason: 'foreign', cause: 'shared' }]), null, 'no survivor');
+});
+
 test('an id is sent at most one delete per run: a duplicate after success is "already handled", across steps too', async () => {
   const handled = new Map();
   const log = sendLog([]);
@@ -1113,4 +1138,67 @@ test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the r
   assert.strictEqual(fake.rows('systemforms').filter((r) => r.data.formid === FORM).length, 1, 'the form is still there, for its table\'s delete');
   assert.strictEqual(deletes.length, 1, 'one delete');
   assert.ok(deletes[0].readsBefore > 0 && deletes[0].ifMatch === 'W/"1"', 'fetched, then deleted on the version it fetched');
+});
+
+// A dashboard another app still uses: the platform refuses its delete with HTTP 400 and CannotDeleteInUseComponent (0x8004F01F), and its
+// RetrieveDependenciesForDelete names one row per app (dependent component type 80) — both answers as live-captured. The guarded dashboard
+// is then kept as shared, not a survivor; the dependency read is sent only after that refusal, and anything it cannot prove stays unresolved.
+test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use refusal, confirmed by a dependency read naming apps only — never a survivor', async (t) => {
+  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+  const DASH = '6f3c1b2a-0000-4000-8000-00000000f01f';
+  const inUse = (code) => ({ status: 400, headers: {}, body: { error: { code, message: `The SystemForm(${DASH}) component cannot be deleted because it is referenced by 1 other components. For a list of referenced components, use the RetrieveDependenciesForDeleteRequest.` } } });
+  const appRow = (n) => ({ dependencyid: `00000000-0000-4000-8000-00000000000${n}`, dependencytype: 4, requiredcomponenttype: 60, requiredcomponentobjectid: DASH, dependentcomponenttype: 80, dependentcomponentobjectid: `aaaaaaaa-0000-4000-8000-00000000000${n}` });
+  async function run({ kind = 'dashboard', refusal = inUse('0x8004f01f'), dependencies = { status: 200, headers: {}, body: { value: [appRow(1)] } } } = {}) {
+    const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
+    const sent = [];
+    const httpClient = {
+      ...fake.httpClient,
+      get: async (url, options) => {
+        if (!url.includes('RetrieveDependenciesForDelete')) return fake.httpClient.get(url, options);
+        sent.push(['GET', url.replace(/^.*\/api\/data\/v[\d.]+/, '')]);
+        return typeof dependencies === 'function' ? dependencies() : dependencies;
+      },
+      delete: async (url, options) => {
+        if (!url.includes(DASH)) return fake.httpClient.delete(url, options);
+        sent.push(['DELETE', url.replace(/^.*\/api\/data\/v[\d.]+/, '')]);
+        return refusal;
+      },
+    };
+    const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(workspace(t)), instanceUrl: ENV, httpClient });
+    await sdk.initWorkspace();
+    if (kind === 'dashboard') await fake.httpClient.post(`${ENV}/api/data/v9.2/systemforms`, { formid: DASH, name: 'Overview', objecttypecode: 'none', type: 0, formxml: '<form><tabs/></form>' });
+    else await fake.httpClient.post(`${ENV}/api/data/v9.2/savedqueries`, { savedqueryid: DASH, name: 'Open', returnedtypecode: 'new_ticket', querytype: 0, fetchxml: '<fetch><entity name="new_ticket"/></fetch>', layoutxml: '<grid/>' });
+    const guard = createRunGuard({ handlers: teardownHandlers(sdk) });
+    const out = await deleteStep(sdk, teardownHandlers(sdk)[kind], [{ id: DASH }], {}, { guard, kind, label: `${kind} "Overview"` });
+    return { out, sent, stopped: guard.stopped };
+  }
+  const DEPENDENCIES = ['GET', `/RetrieveDependenciesForDelete(ObjectId=${DASH},ComponentType=60)`];
+  const DELETE = (set) => ['DELETE', `/${set}(${DASH})`];
+  for (const code of ['0x8004f01f', '0x8004F01F']) {
+    const kept = await run({ refusal: inUse(code) });
+    assert.deepStrictEqual([kept.out.skipped, kept.out.deletedIds, kept.stopped], [[{ id: DASH, reason: 'foreign', cause: 'shared' }], [], false], code);
+    assert.deepStrictEqual(kept.sent, [DELETE('systemforms'), DEPENDENCIES], 'one delete, then one dependency read');
+  }
+  const twoApps = await run({ dependencies: { status: 200, headers: {}, body: { value: [appRow(1), appRow(2)] } } });
+  assert.deepStrictEqual(twoApps.out.skipped.map((s) => s.cause), ['shared']);
+  // Unproven: a dependent that is not an app (a chart), an app type that is not the number 80 (an array or a string: a malformed row is
+  // not coerced into an app), no dependents, a malformed or failed read — the refusal stays unresolved and stops the run.
+  for (const dependencies of [
+    { status: 200, headers: {}, body: { value: [appRow(1), { ...appRow(2), dependentcomponenttype: 59 }] } },
+    { status: 200, headers: {}, body: { value: [{ ...appRow(1), dependentcomponenttype: [80] }] } },
+    { status: 200, headers: {}, body: { value: [{ ...appRow(1), dependentcomponenttype: '80' }] } },
+    { status: 200, headers: {}, body: { value: [] } },
+    { status: 200, headers: {}, body: {} },
+    { status: 500, headers: {}, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } },
+    () => { throw new Error('socket hang up'); },
+  ]) {
+    const unproven = await run({ dependencies });
+    assert.deepStrictEqual([unproven.out.skipped.map((s) => [s.reason, s.cause]), unproven.stopped], [[['unresolved', 'ambiguous']], true], JSON.stringify(dependencies));
+    assert.deepStrictEqual(unproven.sent, [DELETE('systemforms'), DEPENDENCIES]);
+  }
+  // Another code on the same status, and this code on another kind: today's answer, and no dependency read is sent.
+  const other = await run({ refusal: inUse('0x80040237') });
+  assert.deepStrictEqual([other.out.skipped.map((s) => [s.reason, s.cause]), other.stopped, other.sent], [[['unresolved', 'ambiguous']], true, [DELETE('systemforms')]]);
+  const view = await run({ kind: 'view' });
+  assert.deepStrictEqual([view.out.skipped.map((s) => [s.reason, s.cause]), view.stopped, view.sent], [[['unresolved', 'ambiguous']], true, [DELETE('savedqueries')]]);
 });

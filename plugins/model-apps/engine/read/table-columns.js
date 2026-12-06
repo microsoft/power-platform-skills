@@ -9,6 +9,8 @@ const { mapLimit } = require('../support/map-limit.js');
 const { downloadedChoiceOptions, downloadedColumnFeatures, downloadedTableFlags, readTableFlags } = require('../features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../features/tables/date-behavior.js');
 const { labelFromDataverse, metadataEntityPath } = require('./download-basics.js');
+const { laterPages, pagedReader } = require('../managed/later-pages.js');
+const { compareText } = require('../contract/compare-text.js');
 
 // Minimal entity spec (schemaName + primary name column). The build reuses existing tables/columns
 // idempotently, so column fidelity isn't required to re-apply an edit.
@@ -232,15 +234,22 @@ function localizedSpecLabel(label, languageCode) {
 async function readOptionSets(sdk, logical) {
   const byLogical = new Map();
   let failed = null;
+  let partial = null;
   for (const { cast, type } of OPTION_SET_CASTS) {
     const url = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options)`;
     try {
-      const res = await requestClientOf(sdk).get(url);
+      const client = pagedReader(requestClientOf(sdk));
+      const res = await client.get(url);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
       // explicitly — the same trap documented on the description reads above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      for (const row of res.body.value) {
+      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
+      // page that cannot be read keeps the rows already read, and the list is recorded as read in PART (`partial`,
+      // partialReadWarnings), not as failed: only a choice column whose row was on a page not read is left untyped, and named.
+      const later = await laterPages(client, url, res.body, 'the choice column rows');
+      if (later.incomplete && !partial) partial = later.incomplete;
+      for (const row of res.body.value.concat(later.rows)) {
         const key = String((row && row.LogicalName) || '').toLowerCase();
         if (!key) continue;
         // The CAST that returned the row is authoritative for the TYPE, and it is recorded even when
@@ -257,7 +266,7 @@ async function readOptionSets(sdk, logical) {
       if (!failed) failed = (err && err.message) ? String(err.message).slice(0, 200) : 'read failed';
     }
   }
-  return { byLogical, failed };
+  return { byLogical, failed, partial };
 }
 
 // Gather the SHARED option sets a downloaded table binds to, into `into` (name-keyed, so one set
@@ -353,6 +362,24 @@ function untypedColumnWarnings(untyped, clashes = new Map()) {
   return lines;
 }
 
+// The lists a table's read took in PART: a later page could not be read (managed/later-pages.js), and every row that was read is kept
+// with all it carries. That is a different fact from a read that failed outright — whose warnings say what EVERY column of the table
+// lost — so it is said apart: which list, for which tables and why, and that only a column whose row was on a page not read may lack
+// what the list carries. A column that does is named where that is established per column (the untyped and File/Image warnings).
+// `partialReads` maps a listing (tables.js meta.partialReads) to Map<table logical name, reason>. Returns the lines to write.
+const PARTIAL_LISTINGS = [
+  ['columns', 'column list', "its labels and description fall back to ONE language, and the flags and type name that tell a lookup's synthetic '<lookup>name' column or a column of a type the App Spec cannot express from the rest were not read for it"],
+  ['choices', 'Choice/MultiChoice option-set list', 'it is captured WITHOUT its type or options, and is named in the warning for columns captured without a type'],
+  ['File', 'File column list', 'it is captured without its maximum size, and is named in the warning for File/Image columns that came back incomplete'],
+  ['Image', 'Image column list', "it is captured without its maximum size or primary-image flag, and is named in the warning for File/Image columns that came back incomplete"],
+];
+function partialReadWarnings(partialReads) {
+  return PARTIAL_LISTINGS.filter(([key]) => partialReads.has(key)).map(([key, what, lacks]) => {
+    const tables = [...partialReads.get(key).entries()].sort(([a], [b]) => compareText(a, b)).map(([l, r]) => `${l} (${r})`);
+    return `WARNING: the ${what} could not be read in full for ${tables.length} table(s) (${tables.join(', ')}). Every row that was read is kept with what it carries; only a column whose row was on a page not read may lack it — ${lacks}. Re-run the download to read the whole list before a cross-environment rebuild.\n`;
+  });
+}
+
 // `unexpressible`, when given, is an array this fills with the attributes left out because the App Spec has no type for them although
 // nothing shows they were not authored (`{ table, column, typeName }`), so the caller can name them (see the end of the filter).
 // `incomplete`, when given, is filled with the File and Image columns written without detail an answered read should have carried
@@ -408,7 +435,8 @@ const MEDIA_CASTS = [
 
 // Reads the casts of the types `attributes` holds a column of (by type name; the table's own `entityimage` does not count, as it is
 // never written to a spec), and returns, by type: `rows` (Map<lower-cased name, row>, empty for a type not read or not answered),
-// `answered` (true for a read that answered with a value[]) and `failed` (the reason for one that did not). A failed read is recorded,
+// `answered` (true for a read that answered with a value[]), `failed` (the reason for one that did not) and `partial` (the reason a
+// later page of an answered read could not be read; its rows read are kept). A failed read is recorded,
 // not thrown: the columns are kept either way, and the caller says what was lost (their sizes, an image's primary flag).
 async function readMediaColumns(sdk, logical, attributes, concurrency) {
   const present = new Set((attributes || [])
@@ -418,18 +446,25 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
   const reads = MEDIA_CASTS.filter((m) => present.has(m.type));
   const results = await mapLimit(reads, concurrency, async ({ type, cast, select }) => {
     try {
-      const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`);
+      const client = pagedReader(requestClientOf(sdk));
+      const path = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`;
+      const res = await client.get(path);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status is checked here, as for every read above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      return { type, rows: res.body.value };
+      // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
+      // page that cannot be read keeps the rows already read; the type is then an answered read (each of its columns is checked
+      // against it, so one whose row was not read is named, missingMediaDetail) that was read in PART (partialReadWarnings).
+      const later = await laterPages(client, path, res.body, 'the file and image column rows');
+      return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
     } catch (err) {
       return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
     }
   }, { firstInOrder: true });
-  const out = { rows: { File: new Map(), Image: new Map() }, answered: {}, failed: {} };
+  const out = { rows: { File: new Map(), Image: new Map() }, answered: {}, failed: {}, partial: {} };
   for (const r of results) {
     if (r.failed) { out.failed[r.type] = r.failed; continue; }
+    if (r.incomplete) out.partial[r.type] = r.incomplete;
     out.answered[r.type] = true;
     for (const row of r.rows) {
       const key = String((row && row.LogicalName) || '').toLowerCase();
@@ -439,4 +474,4 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
   return out;
 }
 
-module.exports = { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TYPES_NEEDING_COMPANION_DATA, choiceTypeFromTypeName, mediaTypeFromTypeName, TABLE_IMAGE_COLUMNS, attributeLogicalName, mediaCompanionNames, mediaColumnFields, missingMediaDetail, localizedSpecLabel, readOptionSets, readMediaColumns, collectGlobalChoices, finalizeGlobalChoices, untypedColumnNames, untypedColumnWarnings, downloadCapabilities };
+module.exports = { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TYPES_NEEDING_COMPANION_DATA, choiceTypeFromTypeName, mediaTypeFromTypeName, TABLE_IMAGE_COLUMNS, attributeLogicalName, mediaCompanionNames, mediaColumnFields, missingMediaDetail, localizedSpecLabel, readOptionSets, readMediaColumns, collectGlobalChoices, finalizeGlobalChoices, untypedColumnNames, untypedColumnWarnings, partialReadWarnings, downloadCapabilities };
