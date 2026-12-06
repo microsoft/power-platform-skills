@@ -26,16 +26,18 @@
 // decide (what serves a documented section, whether a heading is a journey). It never removes anything: an item that disappeared
 // stays in the ledger and fails the check until its row says `retired` with the reason.
 //
-// Usage:  node scripts/tests/helpers/capability-ledger.js --write     (from the plugin folder)
+// Usage:  node scripts/tests/helpers/capability-ledger.js --write     (from the folder that holds scripts/tests: TESTS_ROOT)
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const config = require('./capability-ledger.config.js');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..');
+// The product (PLUGIN) and the suite (TESTS_ROOT) can be different folders (helpers/plugin-root.js); a plugin-relative name such as
+// 'scripts/tests/x.test.js' is found with resolveNamed.
+const { PLUGIN_ROOT: PLUGIN, TESTS_ROOT, resolveNamed } = require('./plugin-root.js');
 const SCRIPTS = path.join(PLUGIN, 'scripts');
-const GOLDEN = path.join(SCRIPTS, 'tests', 'golden');
+const GOLDEN = path.join(TESTS_ROOT, 'scripts', 'tests', 'golden');
 const PRELOAD = path.join(__dirname, 'flag-probe-preload.js');
 const LEDGER_REL = config.ledgerFile;
 const LEDGER_FILE = path.join(PLUGIN, ...LEDGER_REL.split('/'));
@@ -224,7 +226,7 @@ function hookEntries(text = fs.existsSync(path.join(PLUGIN, 'hooks', 'hooks.json
 function testTexts() {
   const out = new Map();
   const walk = (rel) => {
-    const abs = path.join(PLUGIN, ...rel.split('/'));
+    const abs = resolveNamed(rel);
     if (!fs.existsSync(abs)) return;
     for (const e of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (e.isDirectory() && e.name !== 'node_modules') walk(`${rel}/${e.name}`);
@@ -273,7 +275,7 @@ async function discover(workDir, { readContract, scriptFiles = {}, localProfile,
     localProfile: HAS_PROFILES ? localProfile || config.localProfile() : null,
     tests,
     testIndex: indexTests(tests, scripts),
-    exists: (relPath) => fs.existsSync(path.join(PLUGIN, ...relPath.split('/'))),
+    exists: (relPath) => fs.existsSync(resolveNamed(relPath)),
   };
 }
 
@@ -515,7 +517,7 @@ function checkScript(name, row, facts, at, say) {
     say(`${where} lists flags read by the probe, but scripts/${name} no longer calls validateFlags: move its flags to "sourceFlags" (checked against the source)`);
   }
   // Flags a script parses itself: named in its source (or in the files its "flagSource" names), as `--<flag>`.
-  const sourceText = [fact.source, ...(row.flagSource || []).map((f) => (facts.exists(f) ? fs.readFileSync(path.join(PLUGIN, ...f.split('/')), 'utf8') : ''))].join('\n');
+  const sourceText = [fact.source, ...(row.flagSource || []).map((f) => (facts.exists(f) ? fs.readFileSync(resolveNamed(f), 'utf8') : ''))].join('\n');
   for (const flag of row.sourceFlags || []) {
     if (retiredFlags[`--${flag}`]) continue;
     if (!sourceText.includes(`--${flag}`)) say(`scripts/${name} no longer names --${flag}, which ${where}.sourceFlags says it accepts today: restore it, or add "--${flag}": "<why>" to the row's "retiredFlags"`);

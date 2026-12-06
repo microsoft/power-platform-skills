@@ -11,7 +11,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const SCRIPTS = path.join(__dirname, '..');
-const LOADED = ['run-tests.js', 'tests/helpers/az-guard.js', 'tests/helpers/node-test-suite.js', 'host/process-runner.js'];
+const LOADED = ['run-tests.js', 'tests/helpers/az-guard.js', 'tests/helpers/node-test-suite.js', 'tests/helpers/plugin-root.js', 'host/process-runner.js'];
 
 function runRunner(t, fixture) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-run-tests-'));
