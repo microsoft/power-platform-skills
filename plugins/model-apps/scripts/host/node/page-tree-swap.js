@@ -400,6 +400,49 @@ function removePageStage(stage, warn) {
   return left;
 }
 
+// `.download-pages.<pid>.<8 hex>.tmp`, the exact name makeHiddenDir gives a staging folder (the maker's `process.pid`, then four random
+// bytes as lower-case hex), so no folder of another shape — the maker's own, or one an earlier release named otherwise — is ever touched.
+const PAGE_STAGE_NAME = /^\.download-pages\.([1-9]\d*)\.[0-9a-f]{8}\.tmp$/;
+
+// Removes, at the start of a download, the staging folders an earlier download into the same <out> left behind because it was stopped
+// before it could remove its own (Ctrl+C, a closed terminal, an agent's timeout: such a process runs no clean-up at all, exit-cleanup.js),
+// so they no longer pile up in the maker's app folder. Best-effort and silent: a folder that cannot be listed, checked or removed stays,
+// for the next download, and nothing about it changes this download's outcome or output.
+//
+// WHOSE FOLDER IS GONE. Only one whose maker is provably not running: the pid in its name is not this process, and no process has that
+// pid (`probe`, the caller's process-owner.js probeProcess — a parameter, so this module reaches no process I/O — answers 'gone': ESRCH).
+// A pid that runs — a second download into the same folder at the same time, or a process the pid was handed to since — or that
+// cannot be checked keeps the folder: every doubt answers keep, so a download that is still
+// staging is never touched. The pid is the only owner record such a folder has: a download holds no lock while it stages (the
+// folder's publication lock, staging.js PUBLISH_LOCK, is taken only after its stage is read back and removed), and a stamp file in
+// each stage would add a write to every download. A pid names a process only on the machine that made it, so a folder that another
+// machine is downloading into (a network share) could answer 'gone' here; the folder must therefore ALSO be untouched for a day
+// (STALE_STAGE_MS, by its last-modified time against `clock.now()`, the host's clock port), which no download's staging lasts.
+//
+// HOW. Each is adopted by a guard of its own first (a plain folder at its own path, not a link or junction), its age read and it
+// removed through that guard (generatedFolders, removeTreeWithRetry), so nothing outside it is read or removed. Answers the names
+// removed, for tests.
+const STALE_STAGE_MS = 24 * 60 * 60 * 1000;
+function removeStalePageStages(outDir, { probe, clock, fs: fsImpl = fs, pid = process.pid }) {
+  const removed = [];
+  let root;
+  let names;
+  // The folder as makePageStage resolves it (refused when it is a link or not there: then there is nothing of a download's in it to remove).
+  try { root = assertSafeOutputDir(outDir, { fs: fsImpl }); names = fsImpl.readdirSync(root); } catch { return removed; }
+  for (const name of names) {
+    const owner = PAGE_STAGE_NAME.exec(name);
+    if (!owner || Number(owner[1]) === pid || probe(Number(owner[1])) !== 'gone') continue;
+    try {
+      const guard = generatedFolders(fsImpl, (p) => p);
+      const dir = guard.adopt(path.join(root, name));
+      // `>=` on numbers only: an mtime or a clock reading that is not a number (NaN) compares false, so the folder is kept.
+      if (!(clock.now() - guard.fs.lstatSync(dir).mtimeMs >= STALE_STAGE_MS)) continue;
+      if (removeTreeWithRetry(dir, { fs: guard.fs }) === null) removed.push(name);
+    } catch { /* not a plain folder of its own, its age unreadable, or not removable now: kept, for the next download */ }
+  }
+  return removed;
+}
+
 // The refusal of what a staged download read back from its staging folder, once that folder was found replaced at any check, its
 // removal included (after the last read): what was read from it cannot be told from what the link supplied, so none of it is
 // published nor reported as the app's pages.
@@ -408,5 +451,6 @@ function stagedReadbackRefused(dir) {
 }
 
 module.exports = {
-  writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused, generatedFolders, GUARDED_FS_METHODS,
+  writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, removeStalePageStages, stagedReadbackRefused, generatedFolders,
+  GUARDED_FS_METHODS,
 };

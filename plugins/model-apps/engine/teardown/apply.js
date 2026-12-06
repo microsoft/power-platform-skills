@@ -193,6 +193,16 @@ function isLastMainFormRefusal(err) {
   return httpStatus(err) === 400 && serviceCodeOf(err) === LAST_MAIN_FORM_CODE;
 }
 
+// The refusal of a delete while other components still depend on the row: HTTP 400, whose body is
+//   {"error":{"code":"0x8004f01f","message":"The SystemForm(<id>) component cannot be deleted because it is referenced by 1 other components. For a list of referenced components, use the RetrieveDependenciesForDeleteRequest."}}
+// The code is the platform's CannotDeleteInUseComponent (same list as above). Recognised by status and CODE only, as the refusal above: the
+// words are localized, and the code alone says nothing of WHICH components still depend on the row — the guarded dashboard handler asks that
+// (engine/teardown/guarded.js), and only after this refusal.
+const IN_USE_CODE = '0x8004f01f';
+function isInUseRefusal(err) {
+  return httpStatus(err) === 400 && serviceCodeOf(err) === IN_USE_CODE;
+}
+
 // Marks an error FAIL-CLOSED: what the step could not prove is itself the failure, so deleteStep passes it on before any of its shortcuts. Those read
 // an error's WORDS and status — "not found", "referenced by", "system-managed", a 404 — and the words of such an error can be a maker's (an app named
 // "System Managed Ops") or a proxy's ("Resource not found for the segment …"): read as a shortcut, it turned the refusal of a live app into an
@@ -260,7 +270,7 @@ async function describeBlockingDependencies(sdk, schemaName) {
 // `guarded: true` and a delete that holds the row first; every other kind, and every kind on an SDK that is not guarded, is the handler
 // above. Which kinds are guarded is engine/teardown/run-guard.js GUARDED_KINDS (the engine's preview plans by the same list). A literal
 // table, so the effect scan (tests/helpers/teardown-effects.js) reads it as a guarded region, as KIND_HANDLERS.
-const GUARDED_HANDLERS = { ...guardedHandlers({ isNotFound, isLastMainFormRefusal }) };
+const GUARDED_HANDLERS = { ...guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) };
 
 // Delete the resolved artifacts for one plan step via SDK methods. Returns `{ deletedIds,
 // skippedIds, skipped }` — artifacts that exist but were not removed, surfaced so a destructive run
@@ -297,6 +307,12 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
     return guardedDeleteStep(items, {
       handled: guard.handled, keyOf: (id) => guard.keyOf(run.kind, id), del: send, receipt: handler.receipt, confirmAbsent, statusOf: httpStatus, notFoundOf: isNotFound, trustWords: handler.trustWords,
       ownReading: (err) => (handler.tolerateDependencyBlock && httpStatus(err) === 400 && /cannot be deleted because it is referenced by \d+ other component/i.test(errMsg(err)) ? 'referenced' : null),
+      // Only a handler that can prove the refusal means "another app still uses it" (the guarded dashboard's keptShared) answers here; its
+      // read is an effect like any other, and it answers false at once for every other error, so no other answer waits for anything more.
+      sharedUse: typeof handler.keptShared === 'function' ? (err, item) => {
+        const shared = guard.effect('read', () => handler.keptShared(sdk, item, err));
+        return runGuard.isStopped(shared) ? false : shared;
+      } : undefined,
       stop: (entries) => guard.stop(entries.map((s) => ({ step: run.label, id: s.id === undefined ? null : s.id, outcome: s.reason, cause: s.cause }))),
       afterDelete: run.afterDelete, passOn: (err) => !!(err && err.lastMainFormRefusal), // the run settles that refusal (settleDeferredForms)
     });
@@ -1541,6 +1557,13 @@ function createTeardownApply(ports) {
         // kept step — non-fatal, as before, but said as what it is.
         if (!deletedIds.length && notRemoved.length) {
           emit({ phase: step.phase, status: 'skip', skip: 'kept', label: `${step.label} (kept — ${parts.join(', ')})`, n: myN, total });
+          continue;
+        }
+        // Every row of the step kept because another app still uses it (delete-outcomes.js, cause 'shared': the guarded dashboard's
+        // in-use refusal) deleted nothing either: a kept step, as a role another app uses is — counted kept in the closing line, not
+        // deleted — and the run goes on. Its parts already say why ("1 kept — another app still uses it").
+        if (!deletedIds.length && skipped.length && skipped.every((s) => s.reason === 'foreign' && s.cause === 'shared')) {
+          emit({ phase: step.phase, status: 'skip', skip: 'kept', label: `${step.label} (${parts.join(', ')})`, n: myN, total });
           continue;
         }
         // Not counted as deleted, nor as skipped: a guarded delete that answered no receipt, after which a read proved the row gone — proof

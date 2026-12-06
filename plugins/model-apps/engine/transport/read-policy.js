@@ -362,7 +362,8 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false 
  *   `managed` adds the managed restore's targets (MANAGED_READ_ADDITIONS), only to app.read on the local profile (the explicit
  *   managed download's): anything else asking for it is refused when the policy is made, so a hosting run is never widened
  * @returns {Readonly<{ origin: string, operation: string, entitySets: ReadonlyArray<string>, resendSafeReads: boolean,
- *   throttleBudget: boolean, admitCall(scope: unknown, request: object): void, admitSend(scope: unknown, request: object): void }>}
+ *   throttleBudget: boolean, admitCall(scope: unknown, request: object): void, admitSend(scope: unknown, request: object): void,
+ *   linkRefusal(url: string): (string | null) }>}
  */
 function createReadPolicy({ origin, operation, makeError, profile = 'hosting', managed = false } = {}) {
   if (typeof origin !== 'string' || !/^https:\/\/[^/]+$/.test(origin)) throw new TypeError('createReadPolicy: origin is a pinned https origin');
@@ -380,8 +381,13 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
     }
   };
   const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
+  // `linkRefusal(url)`: why a GET of `url` would be refused here, or null — the URL rules admitCall applies, as a pure answer that
+  // throws and records nothing. A pager asks it before it follows a response-controlled `@odata.nextLink` (managed/later-pages.js),
+  // so a link this session would refuse ends that read as incomplete instead of faulting the session; the sends are judged as before.
+  const linkRefusal = (url) => readShapeRefusal({ method: 'GET', url }, { origin, signed: false, operation, managed });
   return Object.freeze({
     origin, operation, entitySets: (managed ? MANAGED_READS : OPERATION_READS[operation]).targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(false), admitSend: admit(true),
+    linkRefusal,
   });
 }
 

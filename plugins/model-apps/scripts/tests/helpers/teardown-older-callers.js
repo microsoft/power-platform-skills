@@ -78,7 +78,7 @@ const IMPORTED = {
     'ambient-reach.test.js', 'app-access-unlink-real-bundle.test.js', 'dashboard-route-lock.test.js', 'download-command-inventory-real-bundle.test.js',
     'download-engine-route.test.js', 'download-file-image-columns-real-bundle.test.js', 'download-label-language-real-bundle.test.js',
     'download-lookup-label-language-real-bundle.test.js', 'download-managed-lifecycle.test.js', 'download-model-app.test.js', 'download-option-label-language-real-bundle.test.js',
-    'download-outcome-words.test.js', 'download-page-keys.test.js', 'download-plural-name-real-bundle.test.js', 'download-portable-detail-real-bundle.test.js',
+    'download-outcome-words.test.js', 'download-page-keys.test.js', 'download-partial-list-real-bundle.test.js', 'download-plural-name-real-bundle.test.js', 'download-portable-detail-real-bundle.test.js',
     'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
     'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
     'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-read-replay.js',

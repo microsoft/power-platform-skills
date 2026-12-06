@@ -14,7 +14,7 @@ const { DEFAULT_MAX_SIZE_KB } = require('../contract/column-types.js');
 const { setSchemaFeaturesFloor } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
 const { classifyThemeLogo, downloadPublisherPrefix, droppedSubareaCount, iconWebResources, recoverAppSolution } = require('./app-assets.js');
-const { collectGlobalChoices, downloadCapabilities, finalizeGlobalChoices, untypedColumnNames, untypedColumnWarnings } = require('./table-columns.js');
+const { collectGlobalChoices, downloadCapabilities, finalizeGlobalChoices, partialReadWarnings, untypedColumnNames, untypedColumnWarnings } = require('./table-columns.js');
 const { collectSitemap, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, readDescriptionInventory } = require('./app-inventory.js');
 const { compareNotes, validatedDownloadConcurrency } = require('./download-basics.js');
 const { entityFromMetadata, readEntityWithDescriptions } = require('./tables.js');
@@ -194,8 +194,8 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // usable, but every Choice/MultiChoice column on it comes back untyped, so a cross-environment
   // rebuild would create them as Text. Naming the reason is what makes that actionable.
   const optionSetReadFailures = new Map(); // logical -> reason
-  // Tables whose File or Image read failed, by type: those columns are kept and typed, but without what that read carries.
-  const mediaReadFailures = { File: new Map(), Image: new Map() }; // type -> logical -> reason
+  // Tables whose File or Image read failed, by type (type -> logical -> reason): kept and typed, but without what that read carries.
+  const mediaReadFailures = { File: new Map(), Image: new Map() }, partialReads = new Map(); // and lists read in PART: listing -> logical -> reason
   // File and Image columns an answered read came back without detail for (entityFromMetadata's `incomplete`), of the tables kept.
   const incompleteMediaColumns = [];
   // Columns left out because the App Spec has no type for them (entityFromMetadata's `unexpressible`), of the tables the spec keeps.
@@ -230,6 +230,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
       if (meta && meta.attributeReadFailed) attributeReadFailures.set(logical, meta.attributeReadFailed);
       if (meta && meta.optionSetReadFailed) optionSetReadFailures.set(logical, meta.optionSetReadFailed);
       for (const [type, reason] of Object.entries((meta && meta.mediaReadFailures) || {})) if (mediaReadFailures[type]) mediaReadFailures[type].set(logical, reason);
+      for (const [listing, reason] of Object.entries((meta && meta.partialReads) || {})) partialReads.set(listing, (partialReads.get(listing) || new Map()).set(logical, reason));
       collectGlobalChoices(meta, globalChoiceDecls);
       e = entityFromMetadata(meta, logical, { unexpressible: leftOut, incomplete: shortOf, schemaOmissions, languageCode, languageLost: lostLabels, labelClashes: clashedColumns });
       if (meta && typeof meta.IconVectorName === 'string' && meta.IconVectorName.trim()) tableVectorIcons.set(logical, meta.IconVectorName);
@@ -308,17 +309,16 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // with the reason, and separately from the untyped list below, because "we could not look" is a
   // different fact from "this column has no substantiated type", and only the first is re-runnable.
   if (optionSetReadFailures.size) {
-    const detail = [...optionSetReadFailures.entries()].sort(([a], [b]) => compareText(a, b)).map(([l, r]) => `${l} (${r})`).join(', ');
-    say(`WARNING: the Choice/MultiChoice option-set read failed for ${optionSetReadFailures.size} table(s) (${detail}). Any choice column on those tables is captured WITHOUT its type or options, so rebuilding into a FRESH environment would create it as single-line Text. Re-run the download to recover them before a cross-environment rebuild.\n`);
+    say(`WARNING: the Choice/MultiChoice option-set read failed for ${optionSetReadFailures.size} table(s) (${failureDetail(optionSetReadFailures)}). Any choice column on those tables is captured WITHOUT its type or options, so rebuilding into a FRESH environment would create it as single-line Text. Re-run the download to recover them before a cross-environment rebuild.\n`);
   }
   // A column whose App Spec type could not be substantiated: a Choice/MultiChoice whose option set
   // the read did not return (see the failure warning above), or an attribute type the spec cannot
   // declare. Rebuilding into an org that ALREADY has the table reuses the column and this is inert;
   // rebuilding into a FRESH org creates it as Text, because the data-model phase falls back to
   // `c.type || 'Text'`. That silent downgrade is why this is announced by name — and with its cause
-  // where the download knows it: one text naming two of its options (untypedColumnWarnings).
+  // where the download knows it: one text naming two of its options (untypedColumnWarnings). A list read in part says so first.
   const untyped = untypedColumnNames(entities);
-  for (const line of untypedColumnWarnings(untyped, labelClashColumns)) say(line);
+  for (const line of [...partialReadWarnings(partialReads), ...untypedColumnWarnings(untyped, labelClashColumns)]) say(line);
   // A File or Image column whose read failed is still in the spec, typed, but without what that read carries — so a rebuild into a
   // FRESH environment makes it at the build's default size (and an image not asked to be the table's primary one) instead of as it is
   // here. Said per READ, with the reason, as the option-set failure is: the read is what is re-runnable, and the File read failing

@@ -267,6 +267,22 @@ test('a TABLE-level failure is not overwritten by a later column failure', async
   assert.strictEqual(meta.labelReadFailed, 'HTTP 401');
 });
 
+test('a column list whose later page cannot be read keeps the labels of the pages read, and is recorded as read in part, not failed', async () => {
+  const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  const sdk = twoReadSdk(OK_TABLE, async (url) => {
+    const page = await OK_ATTRS();
+    return { ...page, body: { ...page.body, '@odata.nextLink': `${ROOT}${url}&$skiptoken=2` } };
+  });
+  sdk.dataverse.apiUrl = (p) => `${ROOT}${p}`;
+  sdk.dataverse.getAbsolute = async () => ({ status: 403, headers: {}, body: {} });
+  const meta = await readEntityWithDescriptions(sdk, 'new_t');
+  assert.ok(meta.attributes[0].DisplayName, 'the label read on page one is merged');
+  // A failed read's warning says EVERY column of the table fell back to one language; only a column on the page not read may have.
+  assert.strictEqual(meta.attributeReadFailed, undefined);
+  assert.strictEqual(meta.labelReadFailed, undefined);
+  assert.deepStrictEqual(meta.partialReads, { columns: 'the column rows: HTTP 403' });
+});
+
 // --- the command-bar customisations of the app's tables -------------------------------------------------------------------------
 // readDescriptionInventory reads them (readCommandInventory) when it is given the app's tables: the unmanaged `appaction` rows bound to
 // those tables, 20 tables to a request, kept when table-scoped or scoped to this app, and not a Group container or an inactive row.
