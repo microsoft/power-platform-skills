@@ -599,9 +599,13 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   // And what is listed as obtaining none is not a finding.
   assert.deepStrictEqual(tokenReach(plant('safe.js', `const { parseArgs, emitResult } = require(${real('host/dataverse-auth.js')});\nconst made = [parseArgs, emitResult];`)), []);
   // A file of the suite (its runner) names the plugin by a relative path that climbs out of its own folder: that require is followed
-  // into the product like any other. Spelled here from the temporary folder to the product file, as the runner spells it from its
-  // own. A temporary folder on another drive than the checkout (Windows) has no relative spelling; the runner's own require, pinned
-  // above, is the case then.
+  // like any other. A file one folder down climbs to the wrapper above with '../', which is relative wherever the temporary folder is
+  // (the runner's own require, pinned above, obtains no token, so it cannot show that a climbing edge is followed).
+  fs.mkdirSync(path.join(dir, 'sub'));
+  assert.deepStrictEqual(tokenReach(plant(path.join('sub', 'climbing.js'), "const made = require('../wrapper.js')();")),
+    ['wrapper.js: takes createAzTokenSource from host/node/engine-node-tokens.js, which obtains a token']);
+  // And straight into the product file, as the runner spells it from its own folder. A temporary folder on another drive than the
+  // checkout (Windows) has no relative spelling to it: path.relative gives the absolute path, the case `direct.js` covers above.
   const outward = path.relative(dir, productionScripts().find((candidate) => scriptLabel(candidate) === 'host/dataverse-auth.js')).split(path.sep).join('/');
   assert.deepStrictEqual(tokenReach(plant('outward.js', `const { getAuthToken } = require(${JSON.stringify(outward)});\nconst made = getAuthToken;`)),
     ['outward.js: takes getAuthToken from host/dataverse-auth.js, which obtains a token']);
