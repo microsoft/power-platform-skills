@@ -14,6 +14,7 @@ const {
 } = require('../download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
 const { writeBaseline } = require('../host/deployed-baseline.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
@@ -72,13 +73,17 @@ function engineDeps({ outDir, emitResults, stderr, answer, app = SITEMAP_APP, ar
 
 // Every throwaway workspace this process holds: one loose in the temp folder under the download's prefix, or one in the plugin's own
 // temp folder (host/temp-workspace.js). Each name carries the pid of the process that made it, so a test file running beside this one
-// in another process cannot move the count.
+// in another process cannot move the count. Only the plugin's folder THIS process would use (workspaceParent) is opened: listing every
+// `power-platform-skills-model-apps*` folder in the temp folder read ones that other runs make and remove (an empty one is removed as a
+// run ends), so a folder listed a moment before could be gone at its stat or its read (ENOENT) and fail this file while another ran.
 function workspacesNow() {
   const root = os.tmpdir();
   const mine = (name) => name.includes(`-${process.pid}-`);
   const loose = fs.readdirSync(root).filter((name) => name.startsWith('model-app-download-') && mine(name));
-  const own = fs.readdirSync(root).filter((name) => name.startsWith('power-platform-skills-model-apps'))
-    .flatMap((parent) => (fs.statSync(path.join(root, parent)).isDirectory() ? fs.readdirSync(path.join(root, parent)) : []).filter(mine).map((name) => `${parent}/${name}`));
+  const parent = workspaceParent();
+  let own = [];
+  // Missing: no workspace of this process is in it (another run removes it only when it is empty).
+  try { own = fs.readdirSync(parent).filter(mine).map((name) => `${path.basename(parent)}/${name}`); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   return [...loose, ...own].sort();
 }
 
