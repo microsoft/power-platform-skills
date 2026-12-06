@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawn, spawnSync } = require('node:child_process');
-const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
+const { pluginTestFiles, pluginStatus, statusAdded, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { shardOption, filesOfShard, partsOf, weightsOf, checkedRecord } = require('./helpers/test-shard.js');
 const { recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
@@ -311,6 +311,40 @@ test('runPluginSuite names a .maker-workspace the suite made in its working fold
   assert.deepStrictEqual(fs.readdirSync(path.join(work, '.maker-workspace')), ['last-applied.json']);
 });
 
+// The suite runs in its own root (evals/model-apps/suite), not in the plugin's folder, so a test that hands a build a path into the product makes the
+// workspace there instead: the plugin's folder is watched as well (main passes it as `watch`).
+test('runPluginSuite names a .maker-workspace the suite made in a watched folder that is not its working folder', async (t) => {
+  const root = makeTempDir('runtests-watch-');
+  const work = path.join(root, 'work');
+  const product = path.join(root, 'product');
+  const parent = path.join(root, 'temp');
+  for (const dir of [work, product, parent]) fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(work, 'stray.test.js'), [
+    "const test = require('node:test');",
+    "const fs = require('node:fs');",
+    `test('makes a workspace in the product folder', () => { fs.mkdirSync(${JSON.stringify(path.join(product, '.maker-workspace'))}); });`,
+    '',
+  ].join('\n'));
+  const stray = await suite(t, ['stray.test.js'], { cwd: work, tempParent: parent, watch: [product] });
+  assert.strictEqual(stray.status, 0);
+  assert.deepStrictEqual(stray.made, [path.join(product, '.maker-workspace')], 'the folder made in the watched folder is named');
+  assert.ok(!fs.existsSync(path.join(product, '.maker-workspace')), 'and removed, being empty');
+});
+
+test('the git status check counts only what a run added under the plugin folder, and says nothing where git cannot', () => {
+  assert.deepStrictEqual(statusAdded([' M scripts/a.js'], [' M scripts/a.js', '?? engine/new.json']), ['?? engine/new.json'], 'a developer\'s own edit is not the run\'s');
+  assert.deepStrictEqual(statusAdded([], []), []);
+  assert.strictEqual(statusAdded(null, []), null, 'git could not say before the run');
+  assert.strictEqual(pluginStatus('/p', () => ({ status: 128, stdout: '', stderr: 'fatal: not a git repository' })), null, 'not a checkout');
+  assert.strictEqual(pluginStatus('/p', () => ({ error: Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' }) })), null, 'no git');
+  let asked;
+  const lines = pluginStatus('/p', (name, args, options) => { asked = { name, args, cwd: options.cwd }; return { status: 0, stdout: ' M scripts/a.js\n?? b.js\n' }; });
+  assert.deepStrictEqual(lines, [' M scripts/a.js', '?? b.js']);
+  assert.deepStrictEqual(asked, { name: 'git', args: ['status', '--porcelain', '--untracked-files=all', '--', '.'], cwd: '/p' });
+  // On this checkout the plugin folder is a git folder, so the check runs rather than being skipped.
+  assert.ok(Array.isArray(pluginStatus(PLUGIN_ROOT)), 'git reports on the plugin folder');
+});
+
 // The folder the suite runs in is shared: a build started by hand beside the suite opens its own `.maker-workspace` there, and the run cannot tell that folder from one a test made — all it knows is that the
 // folder was not there before the run. So it never takes what it cannot show to be its own: a folder with anything in it is named, and left where it is with everything in it, whoever made it. (It used to remove
 // such a folder with all that was in it, which took the baseline and the lock of a build that was still running.)
@@ -393,7 +427,7 @@ test('runPluginSuite names a .maker-workspace that is a link or a file and remov
 test('the report of what the run made in the plugin folder says which folder it removed and which it left in place, and what to do about the latter', () => {
   assert.strictEqual(reportStrayFolders({ made: [], kept: [] }), '', 'nothing made, nothing said');
   const removed = reportStrayFolders({ made: ['/p/.maker-workspace'], kept: [] });
-  assert.match(removed, /^\n1 folder\(s\) made in the plugin's own folder while the suite ran:\n {2}\/p\/\.maker-workspace {2}\(empty: removed again\)\n/);
+  assert.match(removed, /^\n1 folder\(s\) made in the suite's or the plugin's folder while the suite ran:\n {2}\/p\/\.maker-workspace {2}\(empty: removed again\)\n/);
   assert.doesNotMatch(removed, /by hand/, 'there is nothing to delete when the run took the folder away');
   assert.match(removed, /never process\.cwd\(\)/, 'and the way to avoid it is said either way');
   const left = reportStrayFolders({ made: ['/a/.maker-workspace', '/b/.maker-workspace'], kept: ['/b/.maker-workspace'] });
@@ -422,7 +456,9 @@ test('summarize fails the run when the suite left something in its temporary fol
 // the suite goes through runPluginSuite and what it left decides a result of its own.
 test('the regression gate runs the plugin suite through runPluginSuite and fails on what it left behind, in its temporary folder and in the plugin\'s own', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'run-tests.js'), 'utf8');
-  assert.match(source, /const plugin = runPluginSuite\(files, \{ cwd: pluginRoot \}\);/);
+  assert.match(source, /const plugin = runPluginSuite\(files, \{ cwd: testsRoot, watch: \[pluginRoot\] \}\);/);
+  assert.match(source, /const statusBefore = pluginStatus\(pluginRoot\);\r?\n.*\r?\n {2}const changed = statusAdded\(statusBefore, pluginStatus\(pluginRoot\)\);/);
+  assert.match(source, /results\.push\(changed \? \{ name: statusCheck, ok: changed\.length === 0 \} :/);
   assert.match(source, /results\.push\(\{ name: 'nothing left in the temporary folder', ok: plugin\.left\.length === 0 \}\);/);
   assert.match(source, /results\.push\(\{ name: 'nothing made in the plugin folder', ok: plugin\.made\.length === 0 \}\);/);
   assert.match(source, /results\.push\(\{ name: 'no call to the stand-in az \(by name, through a shell or the process runner\)', ok: plugin\.azCalls\.length === 0 \}\);/);

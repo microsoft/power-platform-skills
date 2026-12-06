@@ -24,7 +24,7 @@
 // SCOPE (below, written into every fixture's header) says exactly what the stream establishes, what it does not, and which
 // fields the parent normalizes — by field name, never by a pattern over arbitrary text: no target, header value or body of a
 // send is ever changed before it is compared or hashed.
-const { PLUGIN_ROOT } = require('./plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT, isTestPath } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -1615,6 +1615,15 @@ function buildRoutePreloads(entry, buildRoute) {
   return [];
 }
 
+// The file a recording's `source.entry` names in the plugin copy `pluginDir`. The name is the one the suite gave it when it lived inside the
+// plugin, plugin-relative: a product entry (`scripts/teardown-model-app.js`) or a test driver (`scripts/tests/helpers/teardown-engine-entry.js`).
+// The suite now lives outside the plugin (evals/model-apps/suite), so a test driver is found in the suite beside `pluginDir`; a copy keeps the
+// repository's layout (helpers/route-oracle-kit.js copyPlugin). Recorded names are evidence and are never rewritten.
+function entryFile(pluginDir, entry) {
+  const base = isTestPath(entry) ? path.join(pluginDir, path.relative(PLUGIN_DIR, TESTS_ROOT)) : pluginDir;
+  return path.join(base, ...entry.split('/'));
+}
+
 // The child's environment: nothing of the caller's but what Windows needs to start a process, a PATH that holds only the fake
 // `az`, the run's own temporary folder and home, and every telemetry opt-out (a recording is not usage).
 function childEnv(dirs, fakeAz, extra) {
@@ -1760,7 +1769,7 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   const env = childEnv(dirs, fakeAz, { [CHILD_ENV]: dirs.config });
   const cwd = path.join(dirs.run, ...header.inputs.cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
   // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
-  const args = ['--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), path.join(pluginDir, ...header.source.entry.split('/')), ...header.inputs.argv];
+  const args = ['--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
   const exit = await spawnChild(args, { cwd, env, dirs });
   // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
   // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.

@@ -4,8 +4,9 @@
 // does: tests/helpers/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
 // built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and exits non-zero on any failure — the "did I break
 // anything?" gate to run before every commit. The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves a file or
-// folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the folder the suite runs in (runPluginSuite, below). That one is
-// removed again only when it is empty: what is in it may be another process's, and the run deletes nothing it cannot show to be its own.
+// folder in it, makes a `.maker-workspace` in the folder the suite runs in (the suite's root, beside scripts/tests and engine/tests) or in the plugin's
+// own (runPluginSuite, below), or changes what git reports under the plugin folder (pluginStatus, below). A `.maker-workspace` is removed again only
+// when it is empty: what is in it may be another process's, and the run deletes nothing it cannot show to be its own.
 //
 // Usage:
 //   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
@@ -16,6 +17,7 @@
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
 const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
+const { PLUGIN_ROOT } = require('./tests/helpers/plugin-root.js');
 const { spawnResultSync, withPathFirst } = require('./host/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -44,9 +46,39 @@ function pluginTestFiles(testsDir, prefix = path.join('scripts', 'tests')) {
     }
   };
   walk(testsDir);
-  // Paths stay `scripts/tests/...`-prefixed and relative to the PLUGIN root (what the runner spawns
+  // Paths stay `scripts/tests/...`-prefixed and relative to the suite's root (what the runner spawns
   // with), and a nested file keeps its subdirectory segment.
   return out.map((f) => path.join(prefix, path.relative(testsDir, f))).sort();
+}
+
+// The suite's test files: scripts/tests, then engine/tests, each sorted. A folder that is missing or holds no test file is an error, not an
+// empty part of the run: the suite once lived inside the plugin and now lives in evals/model-apps/suite, and a runner that read a folder it
+// could not find as "no tests there" would report a green run of nothing.
+function suiteTestFiles(testsRoot) {
+  const files = [];
+  for (const rel of [path.join('scripts', 'tests'), path.join('engine', 'tests')]) {
+    const dir = path.join(testsRoot, rel);
+    const found = fs.existsSync(dir) ? pluginTestFiles(dir, rel) : [];
+    if (found.length === 0) throw new Error(`no test files under ${dir}: the runner runs from the suite's root (evals/model-apps/suite), which holds scripts/tests and engine/tests`);
+    files.push(...found);
+  }
+  return files;
+}
+
+// What git reports under the plugin folder, tracked and untracked, one line each (`git status --porcelain`, e.g. ` M scripts/lib/x.js`,
+// `?? engine/new.js`), or null where git cannot say (no git on PATH, or not a checkout: an archive). The tests live outside the plugin, so a run
+// that changes what git reports there was a test writing into the product tree; lines already there before the run are the developer's own edits.
+function pluginStatus(pluginRoot, run = spawnResultSync) {
+  const result = run('git', ['status', '--porcelain', '--untracked-files=all', '--', '.'], { cwd: pluginRoot, encoding: 'utf8' });
+  if (result.error || result.status !== 0) return null;
+  return result.stdout.split('\n').filter(Boolean);
+}
+
+// The status lines a run added: what is in `after` and not in `before`. A file a developer had already changed, and a test changed again,
+// keeps its line and is not seen: the check catches a test writing into a clean product tree, which is what CI runs on.
+function statusAdded(before, after) {
+  if (!before || !after) return null;
+  return after.filter((line) => !before.includes(line));
 }
 
 // Resolve the SDK package dir + whether it (and a Node-20 bin dir) are present.
@@ -60,7 +92,7 @@ function sdkTestSpec(sdkPath, node20Bin) {
   };
 }
 
-// Folders a test must not make in the folder the suite runs in, which is the plugin's own. A build opens its workspace, `<app folder>/.maker-workspace`, unless it is given another, so a test that hands a
+// Folders a test must not make in the folder the suite runs in, or in the plugin's own. A build opens its workspace, `<app folder>/.maker-workspace`, unless it is given another, so a test that hands a
 // build `process.cwd()` as its app folder (or none, which a build reads as `.`) made `plugins/model-apps/.maker-workspace` and left it there: empty, and in no .gitignore. Nothing about such a folder says
 // which test made it, and the next run finds it already there and takes it for one that always was, so a leak of this kind can only be caught by the run that makes it.
 const STRAY_NAMES = ['.maker-workspace'];
@@ -108,14 +140,15 @@ function settleStrayFolders(dir, before) {
 // that did not clean up after itself, so the run names it and fails. A full run used to leave about 260 folders in the
 // developer's own temp folder, which grew by hundreds of thousands of entries; tests/helpers/temp-dirs.js is the shared
 // way to clean up. The private folder is removed either way, so a leak never reaches the developer's temp folder.
-// The folder the suite runs in is watched too: `made` is what the run made in it that was not there before it (STRAY_NAMES, above), and `kept` the part of that which the run left in place (settleStrayFolders). `env` is the environment the suite starts from (this process's unless a runner adds to it, as tests/helpers/test-results.js does).
-function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir(), env = process.env } = {}) {
+// The folder the suite runs in is watched too, and each folder in `watch` (the plugin's own, from main): `made` is what the run made in them that was not there before it (STRAY_NAMES, above), and `kept` the part of that which the run left in place (settleStrayFolders). `env` is the environment the suite starts from (this process's unless a runner adds to it, as tests/helpers/test-results.js does).
+function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir(), env = process.env, watch = [] } = {}) {
   const tempDir = fs.mkdtempSync(path.join(tempParent, 'model-apps-tests-'));
-  const here = cwd || process.cwd();
-  const before = strayFoldersIn(here);
+  const watched = [...new Set([path.resolve(cwd || process.cwd()), ...watch.map((dir) => path.resolve(dir))])];
+  const before = watched.map((dir) => strayFoldersIn(dir));
   try {
     const run = runGuardedTestSuite(tempParent, files, { cwd, stdio, env: withTempDir(env, tempDir) });
-    return { status: run.status, left: fs.readdirSync(tempDir).sort(), ...settleStrayFolders(here, before), azCalls: run.azCalls };
+    const settled = watched.map((dir, i) => settleStrayFolders(dir, before[i]));
+    return { status: run.status, left: fs.readdirSync(tempDir).sort(), made: settled.flatMap((s) => s.made), kept: settled.flatMap((s) => s.kept), azCalls: run.azCalls };
   } finally {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -126,10 +159,10 @@ function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir(
   }
 }
 
-// What the run says of the folders it made in the plugin's own folder: each by path, whether it took the folder away again (it was empty) or left it in place, and what to do about it. Nothing is said when it made none.
+// What the run says of the folders it made in the suite's or the plugin's folder: each by path, whether it took the folder away again (it was empty) or left it in place, and what to do about it. Nothing is said when it made none.
 function reportStrayFolders({ made, kept }) {
   if (made.length === 0) return '';
-  const lines = [`\n${made.length} folder(s) made in the plugin's own folder while the suite ran:`];
+  const lines = [`\n${made.length} folder(s) made in the suite's or the plugin's folder while the suite ran:`];
   for (const folder of made) lines.push(`  ${folder}  ${kept.includes(folder) ? '(left in place)' : '(empty: removed again)'}`);
   if (kept.length) {
     lines.push('A folder left in place has something in it, or is not a plain folder, and the run does not remove what it cannot show to be its own: another process may have made it while the suite ran (a build started beside the suite opens .maker-workspace in the folder it is given). Delete it by hand once you know it is not in use; until then the next run takes it for one that was always there, and a leak is not caught again.');
@@ -147,7 +180,9 @@ function withTempDir(env, dir) {
   return { ...rest, TEMP: dir, TMP: dir, TMPDIR: dir };
 }
 
-function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
+// `testsRoot` is the suite's root, which holds scripts/tests and engine/tests (evals/model-apps/suite); the suite runs there, so a test names
+// itself and its neighbours `scripts/tests/...`. `pluginRoot` is the product the tests exercise (plugins/model-apps).
+function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGIN_ROOT } = {}) {
   const args = argv.slice(2);
   const { shard, error: shardError } = shardOption(args);
   if (shardError) { process.stderr.write(`${shardError}\n`); return 2; }
@@ -162,14 +197,21 @@ function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   const results = [];
 
   // 1) Plugin suite (current Node), with the engine's own tests (engine/tests): a test folder the runner does not walk never runs.
-  const engineTests = path.join(pluginRoot, 'engine', 'tests');
-  const all = [...pluginTestFiles(path.join(pluginRoot, 'scripts', 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])];
+  let all;
+  try {
+    all = suiteTestFiles(testsRoot);
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    return 2;
+  }
   // Only the stamped files an --area, --layer or --kind asks for (tests/helpers/test-select.js); null without one, and the full run is as it was.
-  const selected = selectedRun(args, all, (file) => fs.readFileSync(path.join(pluginRoot, file), 'utf8'), shard);
+  const selected = selectedRun(args, all, (file) => fs.readFileSync(path.join(testsRoot, file), 'utf8'), shard);
   if (selected && 'exit' in selected) { makeWritesBlocking(process.stdout, process.stderr); process.stdout.write(selected.stdout || ''); process.stderr.write(selected.stderr); return selected.exit; }
   const files = selected ? selected.files : filesOfShard(all, shard);
   process.stdout.write(`\n=== plugin node:test (${files.length} files${shard ? `, part ${shard.index} of ${shard.total}` : ''}) ===\n${selected ? selected.report : ''}`);
-  const plugin = runPluginSuite(files, { cwd: pluginRoot });
+  const statusBefore = pluginStatus(pluginRoot);
+  const plugin = runPluginSuite(files, { cwd: testsRoot, watch: [pluginRoot] });
+  const changed = statusAdded(statusBefore, pluginStatus(pluginRoot));
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the
   // pipe whole (host/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
@@ -184,6 +226,11 @@ function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   results.push({ name: 'nothing left in the temporary folder', ok: plugin.left.length === 0 });
   process.stdout.write(reportStrayFolders(plugin) + reportAzCalls(plugin.azCalls));
   results.push({ name: 'nothing made in the plugin folder', ok: plugin.made.length === 0 });
+  if (changed && changed.length) {
+    process.stdout.write(`\n${changed.length} change(s) in the plugin folder (git status) that were not there before the suite ran:\n${changed.slice(0, 50).map((line) => `  ${line}\n`).join('')}A test must write into a temporary folder (scripts/tests/helpers/temp-dirs.js), never into plugins/model-apps.\n`);
+  }
+  const statusCheck = 'nothing changed in the plugin folder (git status)';
+  results.push(changed ? { name: statusCheck, ok: changed.length === 0 } : { name: statusCheck, ok: true, skipped: 'git cannot say: no git, or not a checkout' });
   results.push({ name: 'no call to the stand-in az (by name, through a shell or the process runner)', ok: plugin.azCalls.length === 0 });
 
   // 2) SDK Jest suite (opt-in, Node 20).
@@ -219,4 +266,4 @@ if (require.main === module) {
   process.exit(main(process.argv));
 }
 
-module.exports = { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir, main };
+module.exports = { pluginTestFiles, suiteTestFiles, pluginStatus, statusAdded, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir, main };
