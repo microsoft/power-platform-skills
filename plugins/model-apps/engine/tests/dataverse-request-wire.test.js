@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=recorded kind=transition
+'use strict'; // @test area=engine-core layer=recorded kind=golden
 // THE WIRE OF THE ENGINE'S DATAVERSE REQUESTS, PINNED: every kind of call the engine makes on the build SDK's raw Dataverse client
 // (`sdk.dataverse`: get, getAbsolute, post, patch, put, delete, withoutSolution, apiUrl), driven through the compat facade over the
 // real SDK bundle and a recording transport. Each transport call is recorded as the request leaves the SDK — verb, URL, every header in

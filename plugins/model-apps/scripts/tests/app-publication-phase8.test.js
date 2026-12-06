@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 // The publish phase (phase 8) publishes the app through its own target list, not through the build's app-publication
 // port (engine/features/app/app-publication-policy.js), so it reports every app publish it makes to the port: an accepted answer is a

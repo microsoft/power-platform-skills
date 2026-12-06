@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // ADO 6691114 — view-filter option LABELS must resolve against the option metadata the ENVIRONMENT holds
 // whenever the spec alone cannot prove the value, and a label that matches nothing must stop the build BEFORE
 // it writes anything.

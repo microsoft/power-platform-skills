@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Quick Find columns, end to end through the REAL vendored SDK over an in-memory savedqueries
 // table: the one default Quick Find view is found, the declared list is written only when it
 // differs, the view's template conditions survive, and every refusal sends nothing.

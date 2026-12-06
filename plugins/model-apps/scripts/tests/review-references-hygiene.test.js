@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // Keeps internal review references out of this plugin and its evals.
 //
 // WHY: this repository is public (see "This Repo Is PUBLIC" in the root AGENTS.md). A comment such as

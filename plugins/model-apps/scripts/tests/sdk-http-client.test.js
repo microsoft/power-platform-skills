@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
 const { createAzHttpClient, retryAfterMs, isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus, isColumnCreateBatch, batchRetryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('../host/sdk-http-client.js');

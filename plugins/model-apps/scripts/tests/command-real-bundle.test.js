@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // REAL BUNDLE: the commanding (custom ribbon button) authoring contract.
 //
 // The plugin already authors commands, but its unit coverage runs against a hand-written mock. This

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The navigation check in the build, the dry run and the writes (engine/contract/app-navigation.js, sdk-build.js).
 //
 // A new app is created with its navigation MINUS the pages, and Dataverse refuses to CREATE a sitemap with no non-empty

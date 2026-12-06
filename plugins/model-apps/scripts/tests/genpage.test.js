@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // scripts/genpage.js: the command line, what each verb asks of the page backend and prints, and what it does on disk (download and types). The backend is the stand-in
 // of helpers/fake-genpage.js, so a test says what the SCRIPT does with each answer; the backend's own behaviour is tested in genpage-sdk-verbs.test.js and
 // genpage-verbs-real-bundle.test.js, and genpage-process.test.js runs the script as a process (the exit code, the single ASCII line on stdout) over the real bundle.

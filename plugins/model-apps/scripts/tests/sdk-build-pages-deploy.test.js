@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // Integration tests for the §9 PAGEREF_ deployment protocol: STRUCTURAL scan/parity → create-absent-first
 // → resolve in memory (never mutate canonical) → upload-once (no duplicates) → sitemap finalize.
 // Uses a REAL temp appDir so the fs read of the canonical .tsx runs; the page backend double records the text

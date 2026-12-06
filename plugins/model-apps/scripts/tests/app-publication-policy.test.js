@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 // The publication port: what features owe is published once, through the build's own SDK app writer, and an app that
 // asked for exact Main-form membership cannot be published around the SDK's guard.

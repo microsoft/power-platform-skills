@@ -1,3 +1,4 @@
+// @test area=engine-core layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // Thin wiring test for teardown-model-app.js: the validation gate, dry-run purity, that apply
 // threads through to the teardown engine, and the phase-grouped [n/total] log + summary. The
 // engine's per-kind behavior is covered exhaustively in sdk-teardown.test.js.

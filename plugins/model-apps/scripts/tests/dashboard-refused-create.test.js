@@ -30,13 +30,24 @@ function refusing(orgOf, refusals = REFUSALS) {
 const creates = (wire) => wire.filter((w) => w.method === 'POST' && /\/systemforms(\?|$)/.test(w.url));
 const DEFINITE = 'dashboard-write-unknown — Dataverse rate-limited this create (HTTP 429). No attempt created the row. Wait before running the build again. — ';
 const attempt = (folder) => L.bindingStore(folder).attempts[0];
+// Each build runs on a virtual clock (helpers/virtual-clock.js): the waits it takes are taken in order and for their whole length on
+// its own clock, but no real time is slept. A refused build waits before each re-send the transport's backoff for that attempt — 1
+// and then 2 s, each plus up to a quarter of jitter (engine/transport/http-client.js throttleBackoffMs), never less than the 1 s the
+// refusal's Retry-After asks — and declines the third refusal's hour, so it takes exactly two waits of half a second or more.
+const build = (route, options) => L.build(route, { ...options, clock: 'virtual' });
+const BACKOFF = [1000, 2000];
+function assertBackoff(waits, at) {
+  assert.strictEqual(waits.length, BACKOFF.length, `${at}: one wait before each re-send, and no other: ${JSON.stringify(waits)}`);
+  waits.forEach((ms, i) => assert.ok(ms >= BACKOFF[i] && ms < BACKOFF[i] * 1.25, `${at}: wait ${i + 1} of ${ms} ms is not the backoff of ${BACKOFF[i]} ms`));
+}
 
 async function refused(route) {
   const app = L.spec();
   const folder = appFolder(app);
   const orgOf = makeOrg();
-  const run = await L.build(route, { app, folder, orgOf, answer: refusing(orgOf) });
+  const run = await build(route, { app, folder, orgOf, answer: refusing(orgOf) });
   const sent = creates(run.wire);
+  assertBackoff(run.waits, route);
   return { app, folder, orgOf, run, sent, id: sent.length ? JSON.parse(sent[0].body).formid : null };
 }
 
@@ -71,7 +82,7 @@ test('an unchanged build after a refused dashboard create continues it with no a
     const before = attempt(folder);
     const copy = L.localState(folder, id);
     const seen = [];
-    const rerun = await L.build(second, { app, folder, orgOf, answer: atCreate(orgOf, folder, seen) });
+    const rerun = await build(second, { app, folder, orgOf, answer: atCreate(orgOf, folder, seen) });
     assert.strictEqual(rerun.exit, 0, `${at}: ${rerun.stderr.slice(-1500)}`);
     assert.deepStrictEqual(creates(rerun.wire).map((w) => w.body), [sent[0].body], `${at}: one create, the same body at the same id`);
     assert.deepStrictEqual(seen.map((a) => [a.token, a.sendWindow.epoch, a.dashboardCreate.bodySha256]), [[before.token, before.sendWindow.epoch + 1, before.dashboardCreate.bodySha256]], `${at}: the same attempt, in a new epoch`);
@@ -79,7 +90,7 @@ test('an unchanged build after a refused dashboard create continues it with no a
     assert.deepStrictEqual(L.owed(folder), [], `${at}: nothing is owed`);
     assert.deepStrictEqual((await L.dashboardsOn(orgOf)).map((d) => d.formid), [id], `${at}: one dashboard, at the reserved id`);
     assert.deepStrictEqual(L.localState(folder, id), copy, `${at}: the maker's copy is kept as it was`);
-    const after = await L.build(first, { app, folder, orgOf });
+    const after = await build(first, { app, folder, orgOf });
     assert.strictEqual(after.exit, 0, `${at}: the build after: ${after.stderr.slice(-1500)}`);
     assert.deepStrictEqual(L.systemformWrites(after.wire), [], `${at}: the build after sends no dashboard write`);
     assert.deepStrictEqual(L.localState(folder, id), copy, `${at}: the copy is still kept`);
@@ -101,7 +112,7 @@ for (const [name, prepare, declared, reason] of NOT_CONTINUED) {
       if (prepare) await prepare(left);
       const { app, folder, orgOf, id } = left;
       const before = [L.localState(folder, id), L.storeBytes(folder)];
-      const rerun = await L.build(second, { app: declared ? declared() : app, folder, orgOf });
+      const rerun = await build(second, { app: declared ? declared() : app, folder, orgOf });
       assert.strictEqual(rerun.exit, 1, `${at}: the build stops`);
       assert.ok(rerun.stderr.includes(reason), `${at}: ${rerun.stderr.slice(-1500)}`);
       assert.deepStrictEqual(L.systemformWrites(rerun.wire), [], `${at}: no dashboard write`);
@@ -122,7 +133,7 @@ test('a refused dashboard create whose copy is edited after the rerun read it is
       if (!edited && req.method === 'GET' && req.url.toLowerCase().includes(`/systemforms(${id})`)) { edited = true; L.editCopy(folder, id); }
       return own(req, text, route);
     };
-    const rerun = await L.build(second, { app, folder, orgOf, answer });
+    const rerun = await build(second, { app, folder, orgOf, answer });
     assert.ok(edited, `${at}: the rerun read the reserved row before its send`);
     assert.strictEqual(rerun.exit, 1, `${at}: the build stops`);
     assert.ok(rerun.stderr.includes(`the local copy of dashboard ${id} changed while the build recovered its create; the copy was kept as it is and nothing was bound`), `${at}: ${rerun.stderr.slice(-1500)}`);
@@ -151,7 +162,7 @@ for (const [name, window, reason] of NOT_PROVED) {
       L.editStore(folder, (s) => { Object.assign(s.attempts[0].sendWindow, window); });
       assert.strictEqual(decided(folder, id), false, `${at}: not proved`);
       const before = [L.localState(folder, id), L.storeBytes(folder)];
-      const rerun = await L.build(second, { app, folder, orgOf });
+      const rerun = await build(second, { app, folder, orgOf });
       assert.strictEqual(rerun.exit, 1, `${at}: the build stops`);
       assert.ok(rerun.stderr.includes(reason(id)), `${at}: ${rerun.stderr.slice(-1500)}`);
       assert.deepStrictEqual(L.systemformWrites(rerun.wire), [], `${at}: no dashboard write`);

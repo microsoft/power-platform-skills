@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=pin
 // host/app-component-scope.js: the limit a page edit puts on the AddAppComponents the SDK posts after it writes an app's sitemap. The real bundle's requests are pinned in
 // genpage-app-edit-real-bundle.test.js; these hold the limit itself, against a transport that only records — what it reads exactly, and that what it cannot read is refused,
 // never forwarded whole and never answered as if it had been done.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 
 // agents/genpage-entity-builder.md Step 4 tells the /genpage entity-builder how to write the input of provision-entities.js. That
 // input is validated by validateProvisionInput (engine/features/tables/provision-input.js) and built by the same code as an App Spec, so what Step 4 shows

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 // A push is skipped only on the SDK's own proof that the workspace copy equals what was last synced, and
 // every doubt reads as "changed". The behaviour against the real bundle is pinned in rebuild-writes-real-bundle.test.js.
 const test = require('node:test');

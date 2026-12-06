@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The /app-builder authoring flow OFFERS its optional capabilities (branding, configuration items, declared rules and flows,
 // declared form and dashboard layouts) and never turns one on by default. No offline harness records a conversation, so the
 // behaviour is pinned here as the instruction the flow gives the model: what is offered, when, and what happens on a yes, a

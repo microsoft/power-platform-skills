@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // Two performance options of the vendored SDK, and the facts each decision rests on: one is passed only where a read it overlaps
 // is made, the other is deliberately left off. Neither is an oversight, and each would be easy to switch on (or off) later without
 // noticing what it breaks — so what decides them is pinned here, against the real bundle where the SDK is the subject.

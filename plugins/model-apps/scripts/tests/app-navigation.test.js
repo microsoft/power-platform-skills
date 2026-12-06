@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
 // The navigation check (engine/contract/app-navigation.js): which navigations the build refuses before it writes anything.
 //
 // A new app is created with its navigation MINUS the pages (they do not exist yet), and Dataverse refuses to CREATE a

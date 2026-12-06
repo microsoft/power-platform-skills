@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // genpage-upload.js — the one entry point both skills use to deploy a generative page — against a stand-in for the page backend
 // (helpers/fake-genpage.js). What the backend does with a page is held in genpage-sdk*.test.js; what these hold is the script's own
 // contract: what it refuses before it writes, what it proves about an update's target, what it hands the backend, what it records for the

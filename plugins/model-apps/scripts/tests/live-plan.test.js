@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // #559 — the live dry-run plan. `runSdkBuild` used to print planFor's static, spec-derived listing
 // and exit before any discovery, so the SAME plan appeared for a spec whose artifacts all exist and
 // for one that would create everything from nothing.

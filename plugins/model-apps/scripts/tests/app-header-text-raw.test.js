@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/app-header-writes.js — the ways an app's header can be written that are not the SDK's own `patch`, and how the guard stands between the SDK and its client.
 //
 // The SDK writes through more than one door. Its `dataverse.postBatch(body, boundary)` sends a change set the CALLER rendered, through the client's `postRaw`; its `dataverse.post`

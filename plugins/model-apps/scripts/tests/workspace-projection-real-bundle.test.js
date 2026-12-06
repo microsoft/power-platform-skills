@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLE: a workspace saved by an earlier version of this plugin, read by the SDK it vendors now.
 //
 // The SDK stamps every workspace copy with the version of the parsers that projected it

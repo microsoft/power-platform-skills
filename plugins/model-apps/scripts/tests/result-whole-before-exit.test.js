@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // A script prints its result and ends at once — `emitResult` exits right after its writes, and so do the output guard's printer of an error that ends the process and dataverse-request.js — and an agent reads that
 // result through a pipe. Node writes to a pipe asynchronously on Linux and macOS, and `process.exit` does not wait for what is still queued (https://nodejs.org/api/process.html#a-note-on-process-io), so a large result
 // reached its reader cut short there: the Linux and macOS CI jobs read the 3.5 MB result of output-token-boundary.test.js as a JSON text that ended mid-string. Windows makes a pipe on stdout and stderr synchronous,

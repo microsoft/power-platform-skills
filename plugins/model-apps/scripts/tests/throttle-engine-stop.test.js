@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The engine's step guard (host/entity-provision.js, makeRunner). Once a run's throttle budget has refused to wait for a throttled request (engine/transport/throttle-budget.js, `decline`), the run is over: the build's retry loop stops with
 // `throttle-budget-exhausted` instead of running the phases again to meet the same answer. A refusal can be swallowed on its way up the engine — a best-effort step reports a failure and goes on, a fallback answers a refused request
 // with others — and the run would then go on sending requests to a service that asked it to hold back, and could even end as a success. So no step STARTS after a refusal; a step that is already running finishes. These tests hold

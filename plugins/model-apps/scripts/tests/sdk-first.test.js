@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // host/sdk-first.js — the rule connections, connector metadata and deployment settings share: read through the SDK; ask pac only where the SDK
 // REFUSES (a typed code that says its route does not serve this); throw everything else with the SDK's own code. Driven here with a stand-in SDK
 // module so each branch can be forced; tests/connectivity-real-bundle.test.js drives the real bundle through the same function.

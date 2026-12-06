@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The skills, agents, references, README and docs tell an agent which commands to run. scripts/apps.js, list-tables.js, list-languages.js, list-connections.js,
 // connector.js, solution-settings.js, genpage-upload.js and genpage.js replaced the `pac` commands those documents used to name (pac-replaced-commands.test.js and
 // pac-fallback-commands.test.js pin that no SCRIPT runs one). Nothing executes a document, so without this a regression to the old command — or a flag the script does

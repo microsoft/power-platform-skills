@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A view's filter can hold a `<link-entity>`: a condition on RELATED rows ("accounts with a contact that has an email address",
 // `link-type="any"`). The SDK keeps such a filter — the conditions beside the link-entity in the same `<filter>` included —
 // only in its own copy of the view's FetchXML, so the typed `filters` of a fetched view are EMPTY for it.

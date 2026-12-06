@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 
 // How much room an alternate key has beside its table's name column. The platform takes a key of at most 1,700 bytes, 2 for each character of
 // text, and a name column is 850 characters at most — 1,700 bytes by themselves — so a key over the column and any other column cannot fit while

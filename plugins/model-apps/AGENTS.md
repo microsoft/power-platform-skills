@@ -5397,7 +5397,9 @@ rejected a complete page saved with CRLF endings.
   the generator, and fix the rule. **The oracle tests skip themselves where the variable is not set** (`TYPESCRIPT_ORACLE_PATH`, `BABEL_ORACLE_PATH`, `BASE_LIB_PATH`) **and fail where it is set and the package or the lexer cannot be loaded**
   (`tests/helpers/typescript-oracle.js` throws), so a wrong path or a renamed file cannot turn the job green without running them. The CI job `test-model-apps-lexer-oracles` (`.github/workflows/model-apps-script-tests.yml`) installs
   TypeScript 5.8.3 and `@babel/parser` 7.29.7 under `$RUNNER_TEMP` — outside the plugin, which ships no dependency, with `--ignore-scripts`, at exact versions — fetches the lexer of the 2.13.0 release by its commit hash, sets
-  the three variables, and runs `node scripts/run-tests.js`, on Ubuntu with Node 20 and with Node 22: the lexer reads identifier characters by
+  the three variables, and runs `node scripts/run-tests.js --oracles` — only the test files that read one of them or `MODEL_APPS_RELEASED_SCRIPTS`,
+  directly or through a test helper (`scripts/tests/helpers/oracle-tests.js` holds the list; the run refuses, and `oracle-tests.test.js` fails, when a
+  file that reads one is not on it) — on Ubuntu with Node 20 and with Node 22: the lexer reads identifier characters by
   Unicode property escapes, whose tables come with each Node version's engine. A new TypeScript release can change what a sweep judges: raise the pin in the same change, and run the sweeps.
 - **The residual net does not depend on the lexer, and has no exemption.** After forward resolution the
   RESOLVED source is read again — the copy can read differently from the source, because each token became a
@@ -5973,6 +5975,13 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
+- **A test that waits out a real retry back-off runs it on a virtual clock** (`scripts/tests/helpers/virtual-clock.js`):
+  the product's own timers stay real, and when nothing but a timer is pending (no reply, file or process outstanding)
+  the clock moves `Date` forward to the earliest one and fires it, so the same requests go out in the same order. It
+  records every wait of 500 ms or more, and the test asserts them: `stable-view-refused-create` and
+  `dashboard-refused-create` (in the forked child, `clock: 'virtual'` in `helpers/ordinary-view-process.js`) assert each
+  re-send's back-off, and `configuration-build-real-bundle` asserts every test's waits after it (its `WAITS` table).
+  Waits made with `node:timers/promises` or `Atomics.wait` are not moved.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
   host and a plan or a preview on the plan host: `engine/build/host-select.js` `buildHostOf` chooses from the
   invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
@@ -7543,10 +7552,9 @@ lives, and how a Node port key is added ("Adding a Node port key"), are in the s
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
-`scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
-the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
-new unstamped one fails even though the count stays the same. The stamps are mapped in
+(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too). There is no
+exception list: every test file is stamped, so every file belongs to exactly one area and the area runs together cover
+the whole suite. The stamps are mapped in
 [docs/architecture/test-map.md](docs/architecture/test-map.md), regenerated with
 `node scripts/tests/helpers/test-stamps.js --write`.
 
@@ -7560,7 +7568,8 @@ new unstamped one fails even though the count stays the same. The stamps are map
 - **kind** — what a failure means: `behaviour` (what a caller sees changed), `golden` (output differs from a
   committed record; re-record only on purpose), `guard` (a static or structural rule over the code), `pin` (today's
   internal order, turns or reads moved; loosen it when it blocks a refactor), `transition` (compares the engine
-  route with the old build route, or drives the old route through its test seam; retire it when that seam is ported).
+  route with the old build route, or drives the old route through its test seam; retire it when that seam is ported —
+  no file carries it today, and a new one should not need it).
 
 **Running one area, layer or kind.** While you work on one area, run its stamped tests rather than the whole suite (about
 20,000 tests, 20–30 minutes on a developer machine):
@@ -7570,10 +7579,11 @@ node scripts/run-tests.js --area teardown                        # the stamped t
 node scripts/run-tests.js --area build,gates --layer root         # a comma list is any of its labels; options combine (all must match)
 node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deals out the selection, not the whole suite
 node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
+node scripts/run-tests.js --oracles                               # the files that read the parser-oracle paths (the lexer-oracle CI job)
 ```
 
-The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
-consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
+The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected, and how many files carry no valid stamp
+(0 on a clean tree): such a file is never selected (the stamp test above fails on it). It refuses
 an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
 gates` — the labels of one option are a comma list), each with exit code 2, and
 otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change

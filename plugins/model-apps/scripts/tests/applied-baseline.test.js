@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // build-model-app.js `persistAppliedBaseline`: when a build records its spec as the environment's
 // deployed baseline (`.maker-workspace/last-applied.json`).
 //

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // Logic tests of host/genpage-sdk.js — the reads (the environment's pages, an app's navigation, one page) and the placement of pages into an
 // app — against the in-memory stand-in for the SDK (helpers/fake-genpage-sdk.js). The write paths are in genpage-sdk.test.js.
 const { test } = require('node:test');

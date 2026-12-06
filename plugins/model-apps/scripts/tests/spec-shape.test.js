@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // Both authoring gates run on WORK-IN-PROGRESS specs, so every shape below is a realistic mid-edit
 // state, not a pathological one: a collection still being reshaped (`{}`), or a hole left behind by
 // deleting an entry (`[null]`). Each of these threw a raw TypeError before the shared normalizer —

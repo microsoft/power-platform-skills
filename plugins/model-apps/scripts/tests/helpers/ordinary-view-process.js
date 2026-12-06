@@ -5,6 +5,9 @@
 //   job (the first IPC message): { kind: 'build' | 'teardown', route: 'engine' | 'today', origin, spec, folder, argv? }
 // Every request the command sends goes back over IPC — first to the parent's `answer` (a fault it plants: a cut, a late commit),
 // then, when that answers nothing, to the organisation — and the run's { exit, stderr, wire } is the last message.
+// A job with `clock: 'virtual'` runs on helpers/virtual-clock.js: the waits the command takes while it waits for nothing else are
+// skipped, not slept, and the result's `waits` lists each (its delay as armed). The clock holds while a request of this process is
+// unanswered, so nothing the organisation still answers can be overtaken by a timer.
 const fs = require('node:fs');
 
 let next = 0;
@@ -72,6 +75,8 @@ async function teardown(job, orgOf) {
 }
 
 process.once('message', async (job) => {
+  // Installed before any of the command's modules loads, so each reads the virtual Date and timers.
+  const clock = job.clock === 'virtual' ? require('./virtual-clock.js').installVirtualClock({ busy: () => waiting.size > 0 }) : null;
   const t = context();
   const orgOf = { origin: job.origin, unexpected: [], request: async (req) => decoded((await ask('request', { req: plain(req, req.body) })).res) };
   let out;
@@ -85,5 +90,6 @@ process.once('message', async (job) => {
   out.pid = process.pid;
   out.loaded = Object.keys(require.cache).map((k) => k.split(/[\\/]/).pop());
   out.unexpected = orgOf.unexpected;
+  if (clock) out.waits = clock.waits().map((w) => w.ms);
   process.send({ t: 'done', out }, () => process.exit(0));
 });

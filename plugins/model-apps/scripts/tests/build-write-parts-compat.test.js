@@ -1,4 +1,4 @@
-'use strict'; // @test area=hosts layer=unit kind=transition
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The compat connection's GETs — the SDK's connection reads on the Power Apps service — on both routes of a build.
 // Today's route sends them through the Power Apps service client's own request path (host/power-apps-service-client.js over
 // host/dataverse-auth.js makeRequest). The route oracle records them, and record-route-oracle.js --check replays today's command

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // A page's key is its identity in a rebuild. A spec that was deployed to another environment holds no page ids (they belong to the
 // environment it was downloaded from), so the environment it was deployed to binds each key to the page it created there, through
 // the page manifest it keeps. If a later download of the same app gave a page another key, that environment would update a different

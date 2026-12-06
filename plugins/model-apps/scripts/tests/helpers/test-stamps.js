@@ -9,10 +9,10 @@
 //   node scripts/tests/helpers/test-stamps.js --write   rewrite docs/architecture/test-map.md
 //   node scripts/tests/helpers/test-stamps.js --check   exit 1 when the committed map is stale
 //
-// test-stamps.test.js fails when a test file has no valid stamp, when the list of older unstamped files grows or names a file
-// that was not unstamped when the stamps came in, and when the committed map drifts from the stamps.
+// test-stamps.test.js fails when a test file has no valid stamp, and when the committed map drifts from the stamps. Every test
+// file carries one, so every file belongs to exactly one area and the areas together select the whole suite: an unstamped
+// file runs in the full run but in no --area run, which is how the older files once went unselected.
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pluginTestFiles } = require('../../run-tests.js');
@@ -21,16 +21,6 @@ const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const DOC = path.join(PLUGIN_ROOT, 'docs', 'architecture', 'test-map.md');
-const UNSTAMPED = path.join(PLUGIN_ROOT, 'scripts', 'tests', 'architecture-baselines', 'unstamped-tests.json');
-const UNSTAMPED_ORIGIN = path.join(PLUGIN_ROOT, 'scripts', 'tests', 'architecture-baselines', 'unstamped-tests-origin.json');
-
-// The list of older unstamped files only shrinks. The ceiling sits here, apart from the list, so adding a name to the list
-// alone fails; a file leaves the list when it is stamped, and the ceiling is lowered with it.
-const UNSTAMPED_CEILING = 488;
-// A count alone lets an older file that was stamped be swapped for a new unstamped one. So the list may only name files on
-// the frozen origin, the names it held when the stamps came in, and that file is pinned by its digest here: a name added to
-// it fails until this line is changed too, in the guard's own code where a review sees it.
-const UNSTAMPED_ORIGIN_DIGEST = '627b7fec6d7bca439afeaeb21844cbace4e9712223a95cf7eb50a6a2ab3af552';
 
 // Every test file the suite runs (scripts/run-tests.js's own discovery), as plugin-relative paths with forward slashes.
 function testFiles(root = PLUGIN_ROOT) {
@@ -42,47 +32,13 @@ function testFiles(root = PLUGIN_ROOT) {
   return files.map((f) => f.split(path.sep).join('/')).sort();
 }
 
-function readUnstamped(file = UNSTAMPED) {
-  return JSON.parse(fs.readFileSync(file, 'utf8')).files;
-}
-
-// sha256 of the names joined by '\n', in the order the file holds them.
-function listDigest(names) {
-  return crypto.createHash('sha256').update(names.join('\n')).digest('hex');
-}
-
 // Every finding, as one line naming the file and what to do. Empty when the tree is in order.
-function stampFindings({
-  root = PLUGIN_ROOT,
-  unstamped = readUnstamped(),
-  ceiling = UNSTAMPED_CEILING,
-  origin = readUnstamped(UNSTAMPED_ORIGIN),
-  originDigest = UNSTAMPED_ORIGIN_DIGEST,
-} = {}) {
+function stampFindings({ root = PLUGIN_ROOT } = {}) {
   const findings = [];
-  const files = testFiles(root);
-  const present = new Set(files);
-  const older = new Set(unstamped);
-  if (unstamped.length > ceiling) {
-    findings.push(`architecture-baselines/unstamped-tests.json lists ${unstamped.length} files, above its ceiling of ${ceiling}: nothing may be added to it; stamp the new file instead (${TEMPLATE})`);
-  } else if (unstamped.length < ceiling) {
-    findings.push(`architecture-baselines/unstamped-tests.json shrank to ${unstamped.length}: lower UNSTAMPED_CEILING in scripts/tests/helpers/test-stamps.js to ${unstamped.length}`);
-  }
-  if (listDigest(origin) !== originDigest) {
-    findings.push('architecture-baselines/unstamped-tests-origin.json is not the list the stamps came in with: it is frozen; stamp the new file instead of adding it there');
-  }
-  const allowed = new Set(origin);
-  for (const f of unstamped) {
-    if (!allowed.has(f)) findings.push(`architecture-baselines/unstamped-tests.json names ${f}, which was not on it when the stamps came in: stamp the new file instead`);
-  }
-  if (older.size !== unstamped.length) findings.push('architecture-baselines/unstamped-tests.json names a file twice');
-  if (unstamped.join('\n') !== [...unstamped].sort().join('\n')) findings.push('architecture-baselines/unstamped-tests.json is not sorted');
-  for (const f of unstamped) if (!present.has(f)) findings.push(`${f} is gone: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING`);
-  for (const f of files) {
+  for (const f of testFiles(root)) {
     const { stamp, problem } = readStamp(fs.readFileSync(path.join(root, f), 'utf8'));
     if (problem) findings.push(`${f}: ${problem}`);
-    else if (stamp && older.has(f)) findings.push(`${f} is stamped: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING`);
-    else if (!stamp && !older.has(f)) findings.push(`${f} has no stamp: make line 1 ${TEMPLATE}`);
+    else if (!stamp) findings.push(`${f} has no stamp: make line 1 ${TEMPLATE}`);
   }
   return findings;
 }
@@ -113,7 +69,7 @@ function renderMap(root = PLUGIN_ROOT) {
   p('`node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop');
   p('while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).');
   p();
-  p(`${stamped.length} stamped files; ${testFiles(root).length - stamped.length} older files carry no stamp yet.`);
+  p(`${stamped.length} stamped files.`);
   p();
   p('| Area | ' + LABELS.kind.join(' | ') + ' | Files |');
   p('|---|' + LABELS.kind.map(() => '---:|').join('') + '---:|');
@@ -139,16 +95,20 @@ function renderMap(root = PLUGIN_ROOT) {
   p('## By area');
   p();
   list(sorted.filter((s) => s.kind !== TRANSITION), '###', true);
-  p('## Retire when the test seam is ported');
-  p();
-  p('These compare the engine route with the old build route, or cover the old route itself. Each goes when the old route\'s');
-  p('test seam is ported; a behaviour they still hold moves into a root or unit test first.');
-  p();
-  list(sorted.filter((s) => s.kind === TRANSITION), '###', false);
+  // Listed only while there is one: none is left since the old route's test seam was ported.
+  const retiring = sorted.filter((s) => s.kind === TRANSITION);
+  if (retiring.length) {
+    p('## Retire when the test seam is ported');
+    p();
+    p('These compare the engine route with the old build route, or cover the old route itself. Each goes when the old route\'s');
+    p('test seam is ported; a behaviour they still hold moves into a root or unit test first.');
+    p();
+    list(retiring, '###', false);
+  }
   return `${out.join('\n').replace(/\n+$/, '')}\n`;
 }
 
-module.exports = { DOC, UNSTAMPED, UNSTAMPED_ORIGIN, UNSTAMPED_CEILING, LABELS, TEMPLATE, testFiles, readStamp, readUnstamped, listDigest, stampFindings, renderMap };
+module.exports = { DOC, LABELS, TEMPLATE, testFiles, readStamp, stampFindings, renderMap };
 
 if (require.main === module) {
   const text = renderMap();

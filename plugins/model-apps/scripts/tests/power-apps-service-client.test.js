@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=pin
 // host/power-apps-service-client.js — the HttpClient the SDK's connection and connector reads carry a Power Apps token in. It is the part of the
 // system that holds that credential, so what is pinned here is where it may go, what it may do, and what it never says: other hosts, http,
 // relative URLs, credentials and ports in a URL, every method but GET, a redirect, a missing token, a failing transport, a token in a message.

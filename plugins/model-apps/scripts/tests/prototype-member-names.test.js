@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A name a maker writes freely can be exactly a member of Object.prototype: a dashboard, a persona (its security role), a business process
 // flow and a status reason called `__proto__`, `constructor`, `toString` or `hasOwnProperty`, a page whose key is `constructor`, a Custom API
 // parameter called `constructor` or `toString` (Dataverse refuses a parameter called `__proto__`: its name must begin with a letter). Each is a

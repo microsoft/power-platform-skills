@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // host/prepare-genpage.js (over engine/features/pages/prepare-genpage.js) — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
 // the structure gate (host/page-structure.js, through host/typescript-views.js, which keeps its views apart per compiler), the preparation's own parse check, and
 // the SDK the page backend makes (host/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one

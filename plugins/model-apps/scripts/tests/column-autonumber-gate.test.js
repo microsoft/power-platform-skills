@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 
 // An `AutoNumber` column needs a usable `autoNumberFormat`, and the spec gate says so before anything is built.
 //

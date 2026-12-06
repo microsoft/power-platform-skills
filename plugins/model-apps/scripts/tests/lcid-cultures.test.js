@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The LCID -> culture mapping the languages script reports with (host/lcid-cultures.js).
 //
 // The SDK answers LCIDs only; the planner needs a culture code and a text direction for each, and a page keys its

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The page error contract's canonical code, as references/rules.md publishes it ("Missing Error Handling"): the one
 // reporter every failed data operation goes through, the English error copy, the error bar, the render boundary and the
 // default-export wrapper. A generated page copies that block, so these tests run the block's ACTUAL source rather than

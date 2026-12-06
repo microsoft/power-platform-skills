@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/write-app-spec-doc.js with --env, end to end through its main(): what it reads of the environment (the app, and the roles associated with it —
 // nothing else, and nothing written), what the document and the warnings say of it, and that a read that cannot be made never costs the document.
 // The SDK and the HTTP client are stubs here; the real bundle is driven in app-roles.test.js.

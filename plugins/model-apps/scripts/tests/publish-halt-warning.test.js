@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // What a build that stops before its publish phase says it left saved and not live.
 //
 // A table's publish ships everything saved on that table, whoever saved it, so when the one a halted build sends fails, what is not live

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // host/translation-labels.js: the captions of a solution's forms, read from ONE translation export.
 //
 // The platform's form reads carry the labels of some languages only (a form built with Spanish captions in an English-language organization reads back

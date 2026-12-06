@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=unit kind=transition
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // engine/support/hash.js (Node's crypto) and engine/support/sha256.js (plain JavaScript, for a host with no crypto) must be one function:
 // a module that moves into engine/ takes its SHA-256 from the engine, the Node callers that stay keep hash.js, and a hash one of them
 // persisted (a binding's intentSha256, a page's content fingerprint, a turn record's digests) is compared with a hash the other answers.

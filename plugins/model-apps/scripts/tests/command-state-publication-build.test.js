@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // The table publication of a build with commandStates, end to end through the build's own entry (build-model-app.js) and its journal: the
 // before-app envelope's plain PublishXml, the managed publisher's PublishXml of a table a managed group routes
 // (host/managed-scope-publisher.js), and the SDK's publication of a reconciled table after the envelope is refused. Three things are pinned here:

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The three test files that send a REAL console event — console-event.test.js, exit-cleanup.test.js and solution-settings-snapshot.test.js — answer the same two questions the same way (helpers/console-event.js):
 //   - a machine that cannot send an event, or whose control does not end as a cancelled process, says nothing about the code under test, so the test SKIPS and says why;
 //   - an event that was delivered to a console that another process shared, and every defect of the sender or of the child, say something about the code, so the test FAILS.

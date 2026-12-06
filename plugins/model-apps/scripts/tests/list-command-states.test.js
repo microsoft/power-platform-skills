@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/list-command-states.js end to end: the command line, then the listing through the real SDK bundle (its API root) and the plugin's
 // real raw client over a fake Dataverse (helpers/command-state-org.js) — so the requests counted are the ones that would reach the wire.
 const test = require('node:test');

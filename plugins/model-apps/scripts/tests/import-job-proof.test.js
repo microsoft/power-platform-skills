@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // engine/features/solution/import-job-proof.js — what the job of an import the platform REFUSED to start proves about whether that import applied anything.
 //
 // The platform answers an import that meets another import or a publish with HTTP 429 and 0x80071151, "Cannot start another [Import] because there is a previous [Import] running …". Measured on a

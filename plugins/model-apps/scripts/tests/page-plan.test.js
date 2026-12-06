@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Coverage for the App Spec -> genpage-plan.md adapter (/app-builder Phase 1.5 had no
 // executable page-worker contract). The worker's contract is references/plan-schema.md, so these
 // tests assert the projection is schema-faithful — every required section, in order, and every

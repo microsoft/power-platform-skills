@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // REAL-BUNDLE tests of the teardown of an app that was created and never published — the app-level twin of a page that was created and never published.
 //
 // A plain read answers the PUBLISHED layer, and an app that was created and not published (a build killed before its publish, an app saved in the maker and left) has no row in it, so the

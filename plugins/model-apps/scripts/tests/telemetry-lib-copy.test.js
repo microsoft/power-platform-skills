@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 
 // Guards the plugin's BUNDLED copies of shared code and shared skill text.
 //

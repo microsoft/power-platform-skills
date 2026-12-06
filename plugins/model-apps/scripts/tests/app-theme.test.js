@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // engine/features/app/app-theme.js with SDK doubles: validation, the comparison form, the refusals made before any read, the create
 // port's answer shapes, how a failure is classified (refused only on no-write evidence, else unknown), download's capture
 // and the build-level failure. The wire behaviour against the real bundle is pinned in app-theme-real-bundle.test.js.

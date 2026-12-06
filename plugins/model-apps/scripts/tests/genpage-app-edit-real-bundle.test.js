@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=pin
 // A page edit of an app — a page placed in its navigation (`add-to-app`, an upload's `--add-to-sitemap`), taken out of it (`remove-from-app`), or the default view of
 // its tables pinned (the build's pin and an upload that names an app) — changes the app's navigation and the views it pins, and NOTHING else of the app's components.
 //

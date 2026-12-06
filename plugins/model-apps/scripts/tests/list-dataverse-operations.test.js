@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/list-dataverse-operations.js as a process: the exit status, the bytes on stdout and stderr, and what it reached — nothing.
 //
 // The command offers the reviewed catalogue (engine/contract/dataverse-operations.js) and checks nothing in an environment, so it takes no environment and

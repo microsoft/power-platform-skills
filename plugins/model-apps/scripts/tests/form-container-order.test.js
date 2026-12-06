@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // planOrderMoves — the plan the build follows to put a form's tabs, and the sections of each
 // form-column, into the layout's order (verify then requires that order).
 //

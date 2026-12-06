@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Managed (keyed) command reconciliation against the REAL vendored SDK and an in-memory
 // `appactions` table (tests/helpers/command-bar-server.js). Assertions are on the requests the SDK
 // actually sends: a push can answer `saved: true` while writing nothing, and "no-op sends no push"

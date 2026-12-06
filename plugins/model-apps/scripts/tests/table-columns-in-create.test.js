@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // A new table is created exactly as the previous release created it — one request that carries only its primary name attribute —
 // and its ordinary columns then follow in ONE atomic change set (an OData `$batch`) instead of one request per column. These tests

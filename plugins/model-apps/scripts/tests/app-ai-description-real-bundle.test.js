@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLE: the app routing description (`app.aiDescription` -> `appmodule.aiappdescription`, #583).
 //
 // The plugin's `applyAppAiDescription` and `haltOnUnpublishedAppHeader` lean on six SDK behaviours that

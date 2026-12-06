@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // Golden snapshot regression tests: lock today's correct deterministic output so future changes
 // can't silently drift it. Regenerate intentionally with `UPDATE_GOLDENS=1 node --test …golden.test.js`
 // (review the diff before committing the updated golden).

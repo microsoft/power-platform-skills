@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // Layer 3 eval: lock the runtime phase/step SEQUENCE of a build (as tee'd into the build journal).
 // Unlike the dry-run plan golden, this captures what actually executes — idempotency skips, the
 // default-view enrichment step, publish, etc. A drift here means the build's behavior changed.

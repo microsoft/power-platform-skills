@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: `--verify` holds a form's tab and section captions to the language the BUILD wrote them in.
 //
 // A build's authoring language is its `--language-code`, else the spec's `languageCode`, else the organization's base language, and the

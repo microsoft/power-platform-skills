@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=pin
 // app.theme (Preview) as the build, changed-only, verify and teardown reach it. The theme's own behaviour (plan, set,
 // remove, reads, download capture) is pinned in app-theme*.test.js; here engine/features/app/app-theme.js's entry points are replaced by
 // recorders, so what is pinned is WHERE the engine calls them, what it hands them, and what it does with the answer.

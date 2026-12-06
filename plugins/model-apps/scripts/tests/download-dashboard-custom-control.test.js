@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // REAL BUNDLE: a dashboard tile that hosts a custom control (the Power Apps grid, say) is named and left out of the
 // downloaded spec, never emitted as a plain tile.
 //

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared view reconciliation through the REAL vendored SDK over an in-memory savedqueries table:
 // joins with aliases, joined-table columns, filters and sort scoped to a join, the declared column
 // order, opaque layout attributes and undeclared joins preserved, and every refusal sending nothing.

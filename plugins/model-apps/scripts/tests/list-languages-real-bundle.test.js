@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // REAL BUNDLE: the languages script's read, through the plugin's real az-token HttpClient over a fake Dataverse that
 // answers the three reads the SDK's `getEnvironmentLanguages()` makes, in the shapes the SDK measured on live
 // environments:

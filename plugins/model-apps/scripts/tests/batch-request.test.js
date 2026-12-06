@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // engine/codec/batch.js: a multipart `$batch` REQUEST read the way the service reads it — the delimiters its Content-Type declares, a change set one level down, one
 // HTTP request in each part — or refused with the reason it cannot be read. The reader exists so that the guard of engine/transport/app-header-writes.js can see which rows a raw change
 // set writes before it leaves the process; these tests pin what it accepts (the SDK's own rendering, the platform's documented layout and the spellings of it that are

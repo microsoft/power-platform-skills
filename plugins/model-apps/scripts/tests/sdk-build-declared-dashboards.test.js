@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared dashboards (dashboards[].reconcile: "declared") wired into the build: the spec gate, the dashboards phase's dispatch to
 // the managed dashboard helper (host/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
 // given, the publish by the dashboard's own id, and the typed approvals the halts name. Everything runs through the real engine

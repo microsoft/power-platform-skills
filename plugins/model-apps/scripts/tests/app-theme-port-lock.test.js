@@ -1,4 +1,4 @@
-'use strict'; // @test area=features layer=root kind=transition
+'use strict'; // @test area=features layer=root kind=behaviour
 
 // The build body's theme path, run twice over the real vendored SDK and the theme fake (helpers/app-theme-server.js): once as
 // every command runs it today (runSdkBuild, whose theme run is the SDK's own, host/app-theme-reads.js ambientThemeRunFor), and

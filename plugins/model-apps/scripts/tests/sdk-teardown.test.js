@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // Teardown engine coverage: the pure plan (order + omissions), dry-run purity, and the
 // resolve→delete execution against a stateful mock SDK — happy path, not-found skips, the
 // table not-found tolerance, appaction cascade 404s, and best-effort continue-on-error.

@@ -39,7 +39,7 @@ function refusing(refusals = [], before = null) {
     return isCreate(req) && n < refusals.length ? refusals[n++] : null;
   };
 }
-const build = (route, { app, folder, orgOf, answer }) => inProcess({ kind: 'build', route, spec: app, folder, argv: RESUME_ARGV }, { orgOf, answer: answer || refusing() });
+const build = (route, { app, folder, orgOf, answer }) => inProcess({ kind: 'build', route, spec: app, folder, argv: RESUME_ARGV, clock: 'virtual' }, { orgOf, answer: answer || refusing() });
 const viewsOn = async (orgOf) => JSON.parse((await orgOf.request({ method: 'GET', url: `${orgOf.origin}/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name`, headers: {} })).body).value.filter((r) => r.name === 'Open Projects');
 const attempt = (folder) => (bindingStore(folder).attempts || [])[0];
 const DEFINITE = (id) => `view-create-rate-limited — Dataverse rate-limited the create of view '${KEY}' (HTTP 429); no attempt created the row at ${id}. Wait before running the build again.`;
@@ -56,6 +56,15 @@ function localState(folder, id) {
   return { copy: read(path.join(dir, 'views', `${id}.json`)), entry: manifest.artifacts.filter((a) => a.id === id), meta };
 }
 
+// The waits a build took, on its virtual clock (helpers/virtual-clock.js): before each re-send of a refused create, the transport's
+// backoff for that attempt — 1, 2, 4, 8 and 8 s, each plus up to a quarter of jitter (engine/transport/http-client.js
+// throttleBackoffMs), and never less than the 1 s the refusal's Retry-After asks — and no other wait of half a second or more.
+const BACKOFF = [1000, 2000, 4000, 8000, 8000];
+function assertBackoff(waits, resends, at) {
+  assert.strictEqual(waits.length, resends, `${at}: one wait before each re-send, and no other: ${JSON.stringify(waits)}`);
+  waits.forEach((ms, i) => assert.ok(ms >= Math.max(BACKOFF[i], 1000) && ms < BACKOFF[i] * 1.25, `${at}: wait ${i + 1} of ${ms} ms is not the backoff of ${BACKOFF[i]} ms`));
+}
+
 // `notes` gets the attempt's not-started count as each create is sent: the refused sends noted before it, on its own window.
 async function refused(route, refusals = SIX, notes = []) {
   const app = spec();
@@ -63,12 +72,14 @@ async function refused(route, refusals = SIX, notes = []) {
   const orgOf = org.makeOrg();
   const run = await build(route, { app, folder, orgOf, answer: refusing(refusals, (req) => { if (isCreate(req)) notes.push(attempt(folder).sendWindow.notStarted); }) });
   const sent = creates(run.wire);
+  assertBackoff(run.waits, Math.max(0, sent.length - 1), route);
   return { app, folder, orgOf, run, sent, id: sent.length ? JSON.parse(sent[0].body).savedqueryid : null };
 }
 
-// Every build here waits out the transport's real backoff (1, 2, 4, 8 and 16 s, or what a refusal's Retry-After asks), so a test is
-// mostly idle time: one refused build takes about half a minute. The tests share nothing but this process (each has its own app folder
-// and organisation, and each build is an OS process of its own), so they run three at a time rather than one after another.
+// Every build here waits out the transport's backoff (assertBackoff) on a virtual clock: each wait is taken, in order and for its
+// whole length on the build's clock, but the idle real time is skipped — a refused build once took about half a minute of sleeping.
+// The tests share nothing but this process (each has its own app folder and organisation, and each build is an OS process of its own),
+// so they still run three at a time rather than one after another.
 describe('a refused declared view create', { concurrency: 3 }, () => {
   for (const [name, refusals] of [['six refused sends', SIX], ['one refused send whose wait the run declines', LONG]]) {
     test(`a declared view create refused by the service protection limits (${name}) stops on either route with one definite line: every send noted as not started, the draft and attempt kept, no manual steps`, async () => {
@@ -221,7 +232,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
         const kept = localState(folder, id);
         for (const argv of [RESUME_ARGV, [...RESUME_ARGV, '--authorize', `adopt:view:${KEY}`]]) {
           const at = `${route}${argv.length > RESUME_ARGV.length ? ', adoption approved' : ''}`;
-          const rerun = await inProcess({ kind: 'build', route, spec: app, folder, argv }, { orgOf, answer: byName });
+          const rerun = await inProcess({ kind: 'build', route, spec: app, folder, argv, clock: 'virtual' }, { orgOf, answer: byName });
           assert.strictEqual(rerun.exit, 1, `${at}: ${rerun.stderr.slice(-2500)}`);
           assert.ok(rerun.stderr.includes(`create-completion-required — view ${KEY}: ${says(others, id)}`), `${at}: ${rerun.stderr.slice(-2500)}`);
           assert.match(rerun.stderr, /Follow the steps above/, `${at}`);
@@ -230,7 +241,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
           assert.deepStrictEqual(localState(folder, id), kept, `${at}: the draft kept`);
         }
         for (const other of others) await orgOf.request({ method: 'DELETE', url: `${orgOf.origin}/api/data/v9.0/savedqueries(${other})`, headers: {} });
-        const next = await inProcess({ kind: 'build', route, spec: app, folder, argv: RESUME_ARGV }, { orgOf, answer: byName });
+        const next = await inProcess({ kind: 'build', route, spec: app, folder, argv: RESUME_ARGV, clock: 'virtual' }, { orgOf, answer: byName });
         assert.strictEqual(next.exit, 0, `${route}: the build goes on: ${next.stderr.slice(-2500)}`);
         assert.deepStrictEqual(creates(next.wire).map((w) => JSON.parse(w.body).savedqueryid), [id], `${route}: one create, at the reserved id`);
         assert.deepStrictEqual([(await viewsOn(orgOf)).map((v) => v.savedqueryid), bindingStore(folder).attempts], [[id], []], `${route}: one view, nothing owed`);
@@ -279,6 +290,8 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
         const sends = (name) => sent.filter((b) => b.name === name);
         const store = bindingStore(folder);
         assert.strictEqual(run.exit, 1, `${at}: ${run.stderr.slice(-2500)}`);
+        // Each view's re-sends waited its own backoff; the two ladders interleave, so only their number is pinned.
+        assert.strictEqual(run.waits.length, ['Open Projects', 'All Projects'].reduce((s, name) => s + Math.max(0, sends(name).length - 1), 0), `${at}: ${JSON.stringify(run.waits)}`);
         assert.deepStrictEqual(store.attempts.map((a) => [a.key, a.sendWindow.notStarted]).sort(), store.attempts.map((a) => [a.key, sends(a.key.split('/')[1]).length]).sort(), `${at}: each attempt holds its own refusals' notes only`);
         if (both) continue;
         const id = sends('Open Projects')[0].savedqueryid;

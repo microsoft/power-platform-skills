@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The build's transient retry re-runs a phase as soon as the phase reports a failure. A bounded fan-out
 // that reports the first failure while sibling writes are still in flight lets those writes land after
 // the retry's discovery has already looked — the retry then creates the same view again under a new id.

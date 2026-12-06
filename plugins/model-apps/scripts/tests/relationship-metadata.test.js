@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Narrow relationship reads. The SchemaName alternate key is case-sensitive; a 404 there is not
 // proof the name is free, only that this spelling was not found. Shapes below are the live
 // RelationshipDefinitions responses with contoso names.

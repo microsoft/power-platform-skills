@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The three plan-section primitives moved from the eval harness into the plugin, unchanged: the eval module re-exports the very
 // same functions (so every evaluator and every plugin reader agree), and their behaviour is pinned on the plan shapes the
 // schema documents — level-two headings only, any letter case, the first table with the named columns, rows to the first

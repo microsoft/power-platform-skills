@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 
 // app-pin-recovery.js against the REAL vendored SDK: the SDK pushes a fetched app, its component pin goes out as one
 // change set, and the transport loses that change set's answer (before or after the server applied it). The SDK then

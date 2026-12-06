@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // scripts/genpage-shared-check.js: the check the /genpage edit flow runs before it uploads an edit — the other apps whose navigation shows the page. The backend's own scan is tested in
 // genpage-sdk-verbs.test.js (`sharedWith`); this file says what the SCRIPT does with each answer: what it asks, what it prints, and — the point of it — the exit status, which is how the skill
 // tells "ask the user" (2) from "could not tell" (1) from "nothing to say" (0).

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=pin
 // THE PUBLICATION RULES OF THE BUNDLED SDK THAT THE SKILLS ARE BUILT ON, pinned at its boundary.
 //
 // What a maker sees in a model-driven app is what was PUBLISHED, and each skill decides its own publishes from what the SDK publishes

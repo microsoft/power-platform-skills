@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Thin wiring test for build-model-app.js: validation gate, dry-run, and that apply
 // threads through to the SDK engine (runSdkBuild). The engine's per-phase behavior is
 // covered exhaustively in sdk-build.test.js.

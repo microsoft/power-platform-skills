@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // The one `$batch` a protected create set may send (host/managed-create-batch.js, admitted by the gate in
 // host/managed-create-transport.js when the set opts in with `batch`): the Custom API change set the SDK writes to edit an
 // API the set already binds and add new children. Driven through the plugin's real HTTP client with a fake transport,

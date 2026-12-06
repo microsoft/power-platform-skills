@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The LANGUAGE of a label held in one language only, through download and rebuild — over the REAL vendored SDK, the plugin's own HTTP
 // client and the stateful fake Dataverse the lifecycle tests share (helpers/fake-lifecycle-org.js, which stores each label under the LCID
 // it was sent with, as Dataverse does).

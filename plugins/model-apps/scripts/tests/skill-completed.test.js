@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 // skill_completed telemetry (lib/telemetry/skill-completed.js): the event the environment-changing scripts send when they finish — the app
 // build, the generative-page upload, and (through pcf's verbatim copy) the control push. What these hold:
 //   - the privacy contract: eventInfo carries only the approved keys, enum values, booleans and bounded counts; anything else is dropped;

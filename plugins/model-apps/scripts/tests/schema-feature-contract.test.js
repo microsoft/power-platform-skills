@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The schema-feature contract (engine/features/tables/schema-feature-contract.js): the option-value normalizer every choice consumer shares, the
 // validation of the new data-model fields, the column-type comparison a verify uses, and the table-flag plan/apply/verify.
 const test = require('node:test');

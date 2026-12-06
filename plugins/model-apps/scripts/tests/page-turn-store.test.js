@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The file store of page turn records (host/page-turn-store.js): the first record for an id wins, and a record it cannot read is refused and left as it is.
 const { test } = require('node:test');
 const assert = require('node:assert');

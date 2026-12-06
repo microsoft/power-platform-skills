@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate-detection rules) and
 // solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (host/configuration-build.js)
@@ -12,6 +12,12 @@
 // the production command (main) with the real bundle: the command makes the managed create gate itself, and one app
 // directory carries the binding store from one run to the next, as the maker's workspace does between processes.
 
+// The waits these builds take are real product waits on a virtual clock (helpers/virtual-clock.js): the maker SDK polls a
+// duplicate rule's publication every 2 s up to 60 s, the build waits 3-4 s before it runs again after a transient failure, and
+// the transport backs off 1, 2, 4, 8, 8 s (+ up to 25 %) before re-sending a failed read. The clock jumps over each wait when
+// nothing else is pending, so the same requests are sent in the same order, and every test's waits are asserted after it
+// (WAITS, below): the tests a wait is not listed for take none of 500 ms or more.
+const clock = require('./helpers/virtual-clock.js').installVirtualClock();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -97,6 +103,48 @@ async function harness({ lose, ...orgOptions } = {}) {
   attachConfigurationCreateBridge(sdk, { httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), sleep: async () => {} });
   return { org, sdk, httpClient, workspaceDir: makeTempDir('config-build-ws-') };
 }
+
+// Each test's recorded waits (ms, 500 ms or more) and what they must be. A test not named here waits for none of them, so a
+// renamed test that waits fails here until its row is renamed too.
+const PUBLICATION_POLL = (waits, n) => assert.deepEqual(waits, Array(n).fill(2000), `one 2-s publication poll per rule publication: ${waits}`);
+const PUBLICATION_DEADLINE = (waits) => {
+  // The poll never sees the rule published: it waits 2 s at a time until its 60-s deadline, the last wait cut to what is left.
+  assert.ok(waits.length >= 28, `polled to the deadline: ${waits}`);
+  assert.deepEqual(waits.slice(0, -1), Array(waits.length - 1).fill(2000), String(waits));
+  const total = waits.reduce((a, b) => a + b, 0);
+  assert.ok(total > 55000 && total <= 60000, `the 60-s deadline: ${total}`);
+};
+const WAITS = [
+  ['the publication hint leaves the halt item', PUBLICATION_DEADLINE],
+  ['protected configuration through the build command: every root and child create carries its derived id', (w) => PUBLICATION_POLL(w, 2)],
+  ['protected configuration through the build command: a later phase\u2019s transient failure runs the whole build again', (w) => {
+    // One rule publication, then the whole-build retry after the customization lock: 3 s + up to 1 s (build-halts.js backoffMs).
+    assert.equal(w.length, 2, String(w));
+    PUBLICATION_POLL(w.slice(0, 1), 1);
+    assert.ok(w[1] >= 3000 && w[1] < 4000, `the whole-build retry waits 3-4 s: ${w}`);
+  }],
+  ['protected configuration through the build command: a first create whose namesake query cannot be completed', (w) => {
+    // The namesake read answered 500 is sent six times: five back-offs of 1, 2, 4, 8, 8 s, each + up to 25 % (http-client.js).
+    const bases = [1000, 2000, 4000, 8000, 8000];
+    assert.equal(w.length, bases.length, String(w));
+    bases.forEach((b, i) => assert.ok(w[i] >= b && w[i] < b * 1.25, `back-off ${i + 1} of ${b} ms: ${w}`));
+  }],
+  ...[
+    'a create whose answer was lost is never sent again', 'a Custom API create the service refused holds nothing',
+    'a dropped item whose create answer was lost is let go only', 'an edit needs its exact field approval',
+    'removing the opt-in, a missing bound row or an unreadable store', 'a changed-only apply whose snapshot says nothing changed still stops on',
+    'a changed-only apply runs the whole build', 'no phase selection, changed-only or dry run', 'a duplicate rule answered without a row version',
+  ].map((name) => [`protected configuration through the build command: ${name}`, (w) => PUBLICATION_POLL(w, 1)]),
+];
+let seen = 0;
+test.afterEach((t) => {
+  const all = clock.waits();
+  const waits = all.slice(seen).map((x) => x.ms);
+  seen = all.length;
+  const rule = WAITS.find(([name]) => t.name.startsWith(name));
+  if (rule) rule[1](waits);
+  else assert.deepEqual(waits, [], 'this test takes no wait');
+});
 
 const proven = async () => [{ connectionId: 'conn-1', connectorId: SP }];
 

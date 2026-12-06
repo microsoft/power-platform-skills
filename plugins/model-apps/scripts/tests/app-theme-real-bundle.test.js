@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 
 // app.theme against the REAL vendored SDK (setAppTheme / getAppTheme) and a stateful fake of what it reads and writes
 // (helpers/app-theme-server.js), layered on the app-membership fake so the SAME SDK instance also holds the app's exact

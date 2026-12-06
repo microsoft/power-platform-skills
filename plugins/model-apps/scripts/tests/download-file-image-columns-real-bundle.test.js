@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // A download keeps the File and Image columns it reads. Both report `AttributeType: "Virtual"` — the type a download leaves out — with
 // `AttributeTypeName` FileType / ImageType, so before this every download dropped them without a word and a rebuild elsewhere lost them.
 // Pinned at two levels:

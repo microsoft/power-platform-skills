@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // Two layers could re-send a request that failed for a reason the platform says is transient: the plugin's HTTP client
 // (host/sdk-http-client.js) and the vendored SDK itself. They sit one above the other, so with both on, what a request cost was the
 // product of their attempts. The plugin makes its SDK connection with `deadlockResend: false` (engine/transport/sdk-facade.js), so

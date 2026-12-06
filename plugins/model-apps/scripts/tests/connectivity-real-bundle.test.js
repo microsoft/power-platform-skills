@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // REAL BUNDLE and REAL PROCESSES: connections and connector metadata, through the vendored SDK, the plugin's real az-token HttpClient and its
 // real Power Apps service client, over a fake Power Platform (helpers/fake-power-platform.js) that answers in the shapes the SDK measured on live
 // environments and checks that every request carries the token of its audience. A stub cannot tell the plugin that a re-vendored bundle changed a

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

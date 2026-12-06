@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=pin
 // The source scans that pin "no production script does X" (helpers/production-scripts.js scriptsMatching) read a script's CODE, not its comments.
 // Their comment stripper is the plugin's literal-aware lexer (engine/features/pages/source-literals.js commentRanges): the regex it replaced took a `//` or `/*` inside a
 // string, a template or a regular expression for a comment and dropped the code after it — `const s = 'a // b'; cleanWorkspace();` hid the call, and a

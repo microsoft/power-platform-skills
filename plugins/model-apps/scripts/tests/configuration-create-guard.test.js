@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The configuration create receipt guard module (host/configuration-create-guard.js, #807) over a REAL receipt written by
 // host/configuration-create-state.js: what it builds from an App Spec, its acknowledgment of quarantines, teardown's stricter check and
 // the engine's one-attempt use of an acknowledgment. What each entry point does with it is in configuration-create-entry-guards.test.js.

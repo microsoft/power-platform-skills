@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // Regression test: after migrateAppSpec moves the top-level `codeFile` into
 // `source.codeFile`, the sdk-build pages phase must read from `source` (via normalizePageSource),
 // not the now-missing top-level `p.codeFile`. Without the fix, path.resolve(appDir, undefined)

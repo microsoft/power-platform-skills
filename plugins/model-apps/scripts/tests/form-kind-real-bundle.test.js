@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: a form and a dashboard are each read and written only as their own kind. `systemforms` holds every
 // form kind and every dashboard, and the SDK used to project ANY row a by-id read named through the grammar the caller
 // asked for — a dashboard became a "form", a form a "dashboard" — and a push wrote the re-serialized document back. It

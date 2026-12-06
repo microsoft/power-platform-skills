@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // engine/contract/dataverse-operations.js: the reviewed catalogue of built-in Dataverse operations a generative page may bind — exactly WhoAmI and
 // RetrieveVersion — and the one projection of a descriptor onto the four-key `actionBindings` wire entry.
 //

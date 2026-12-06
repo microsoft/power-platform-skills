@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Publication of managed forms and dashboards: the holds, quarantines and publication debt of the managed settlement
 // (host/managed-feature-contract.js, host/managed-bindings.js) on the run's publication barrier (host/publication-barrier.js),
 // through the plugin's real HTTP client and the barrier's real transport gate, counting the PublishXml requests that

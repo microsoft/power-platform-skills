@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The navigation verbs through the REAL vendored SDK, end to end from the command line:
 //   --draft   saves the app's navigation and publishes nothing; the answer says what was saved and what runs as the service was read to say, never
 //             that the change is live.

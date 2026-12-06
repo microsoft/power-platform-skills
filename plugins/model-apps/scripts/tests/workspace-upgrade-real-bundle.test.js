@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLES: a `.maker-workspace` the PREVIOUS release wrote, rebuilt by this one — unchanged, and edited.
 //
 // The SDK stamps every workspace copy with the version of the parsers that projected it and refuses to push a copy stamped with

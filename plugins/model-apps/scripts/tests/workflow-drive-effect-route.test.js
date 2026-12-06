@@ -1,4 +1,4 @@
-'use strict'; // @test area=gates layer=root kind=transition
+'use strict'; // @test area=gates layer=root kind=behaviour
 // How a declared business rule's or process flow's workflow writes are sent on today's route (host/workflow-drive.js
 // sendOnce), through the REAL vendored SDK, the plugin's REAL HTTP client and the ambient workflow-effect gate, over an
 // in-memory workflow table: a write first proposed in this run is recorded and opened by the shared contract

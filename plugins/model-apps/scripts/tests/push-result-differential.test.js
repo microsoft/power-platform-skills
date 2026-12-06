@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // THE PUSH RESULT ADAPTER, OVER THE REAL BUNDLE (engine/transport/push-result.js).
 //
 // Scripted service answers and local faults are given to the vendored SDK bundle behind the compat entry. The SDK answers a push

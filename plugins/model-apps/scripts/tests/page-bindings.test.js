@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // A generative page's connector and Custom API bindings, in an App Spec and through a download and a rebuild.
 //
 // A page holds two lists beside its data sources and its model, in its config.json: `connectorBindings` (each entry names a connection reference by its

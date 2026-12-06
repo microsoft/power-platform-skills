@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // The environment's table list is read by four callers besides list-tables.js, and each turns what it reads into a decision:
 //
 //   sdk-teardown.js   the table step: is it a system table to leave alone, or a custom one to delete

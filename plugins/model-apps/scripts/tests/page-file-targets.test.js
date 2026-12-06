@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // #588 item 4: page filenames come from a plan an AI planner wrote, and parallel workers write to them
 // unattended. One rule (host/page-file-targets.js) decides which names are safe, and /genpage runs it
 // through check-page-files.js before it dispatches any worker.

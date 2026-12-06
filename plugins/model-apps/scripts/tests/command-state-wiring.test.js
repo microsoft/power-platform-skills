@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // How commandStates[] reaches the parts of a build around its writer: the changed-only snapshot diff and classifier (a states-only change is a
 // full build, never debt and never a no-op), verification (each entry is checked, and a reader that cannot read command rows fails it), the
 // spec document, the --authorize parser and the CLI's refusal of an apply that cannot apply them. A spec without commandStates is unchanged.

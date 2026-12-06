@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // #673 — the skill text is the only thing that stops an unattended run from passing
 // --overwrite-deployed. A prompt the user cannot see must never become permission to replace
 // a deployed page. These assertions are anchored to that rule, the record step, and the

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The documents that teach the agents the two built-in Dataverse operations (WhoAmI, RetrieveVersion) say what the code does — and keep saying it.
 //
 // The agents act on these words, not on the code: the builder must probe the one gate left, `dataverse-operations` (Custom API support has no

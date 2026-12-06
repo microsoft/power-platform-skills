@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 
 // Type-parameter heads that start like an element's head, and the places a member, a function type or an element may stand (source-literals.js: opensTypeParameters, signatureHeadFollows, memberMayBeginAt).
 //

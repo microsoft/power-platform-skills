@@ -1,4 +1,4 @@
-'use strict'; // @test area=teardown layer=root kind=transition
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // THE REGISTERED app.teardown.plan ON BOTH HOSTS over the environment shapes its preview reads differently: the operation run through
 // `createEngine(...).run` in Node (with full diagnostics, held to the command line's dry run line for line) and from the engine's
 // bundle in the strict realm with the SDK core in a realm of its own (held to the same operation in Node, field for field), each

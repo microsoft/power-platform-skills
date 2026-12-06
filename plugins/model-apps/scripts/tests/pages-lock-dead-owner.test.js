@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // The pages lock (host/sdk-build.js acquireAppPagesLease): a build killed while it writes pages leaves its lock in the workspace, and the next build
 // used to stop on it and say to delete it if it was stale. It is released by itself when — and only when — the process that took it is provably gone;
 // everything else is refused with the words it always had. The tests kill REAL processes: what a kill leaves is a fact about the operating system,

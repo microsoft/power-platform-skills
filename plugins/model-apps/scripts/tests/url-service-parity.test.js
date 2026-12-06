@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=unit kind=transition
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The App Spec contract's URL rules (an iframe tile's or a sitemap subarea's http(s) URL, a page binding's dataset) were decided by
 // Node's `new URL`, bound in scripts/host/contract-host.js. The engine instead takes the host's parser once, as its url service
 // (engine/ports/url.js; scripts/host/node/url.js on Node), and hands the contract `contractParse` over it. The two must answer

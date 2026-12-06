@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Two things that came out of the same live-verification session, kept together because the second
 // is what made the first testable:
 //

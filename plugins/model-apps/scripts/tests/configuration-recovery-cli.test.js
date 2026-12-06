@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The read-only recovery command (configuration-recovery.js, #807) over a real receipt and the strict fake Dataverse: inspect, prepare
 // and resolve each reach the service with GETs only (the fake org records every write), a receipt of another environment is refused
 // before any read, a deferral reads nothing, and a completed resolution answers configuration-create-reconciled rather than success.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // EVERY CODE THE BUNDLED SDK CAN REPORT, and what the skills do with it — so a new SDK code fails a named test at the uptake instead of
 // reaching a maker unclassified.
 //

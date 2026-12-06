@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `ai.summaries.default: "off"` silently discarded an explicit per-table `enabled: true`.
 //
 // `selectSummaryTables` (engine/contract/ai-candidates.js) already implements the documented semantics — its own

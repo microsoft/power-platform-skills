@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // REAL-BUNDLE tests of what the teardown takes as PROOF that a page is an app's page: the pages in the navigation of the app's sitemap, read as navigation.
 //
 // A page that the app's navigation holds is deleted with no record of this workspace to say it is the app's, so what counts as "the navigation holds it" decides which pages are deleted. A sitemap is XML. A

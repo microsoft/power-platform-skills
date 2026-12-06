@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // Failure-ordering + restart-convergence for the §9 pages protocol: the sitemap is committed ONLY
 // after every resolved upload; a halt directly after the FIRST create converges on re-run without
 // duplicate creates; and the descoped advisory lease refuses a fresh concurrent build.

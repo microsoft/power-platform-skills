@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared form layout (`forms[].reconcile: "declared"`) through the REAL vendored SDK over a stored systemform, settled
 // through the managed binding store (managed-bindings.js) and the shared managed settlement (managed-feature-contract.js).
 // Existing forms: declared fields are packed in order around a maker's controls, which keep their exact slots; existing

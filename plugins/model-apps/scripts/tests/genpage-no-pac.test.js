@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // Every generative-page operation goes through the bundled SDK, by way of host/genpage-sdk.js: the plugin has no `pac model genpage` page
 // wrapper any more. These scans fail when one comes back — a script that composes a page command (as an argument list, or as text in code),
 // the retired wrapper module or a require of it, or a second place that builds the sub-area a page is in an app's navigation. They read CODE,
