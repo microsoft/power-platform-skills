@@ -11,9 +11,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { watchViews } = require('./helpers/sdk-views.js');
-const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
-const artifacts = require('#model-apps/scripts/host/configuration-artifacts.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { createConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const artifacts = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 

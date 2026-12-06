@@ -40,10 +40,10 @@ const { PLUGIN_ROOT } = require('./plugin-root.js');
 const nodeFs = require('node:fs');
 const nodePath = require('node:path');
 const vm = require('node:vm');
-const { createRecordLease } = require('#model-apps/engine/state/record-lease.js');
+const { createRecordLease } = require('../../../../../../plugins/model-apps/engine/state/record-lease.js');
 const crypto = require('node:crypto');
-const { redactFileData, redactOutput } = require('#model-apps/scripts/host/output-redaction.js');
-const { createManagedBindings } = require('#model-apps/engine/managed/managed-bindings.js');
+const { redactFileData, redactOutput } = require('../../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+const { createManagedBindings } = require('../../../../../../plugins/model-apps/engine/managed/managed-bindings.js');
 
 const LIB = nodePath.join(PLUGIN_ROOT, 'scripts', 'lib');
 // A library module since moved from scripts/lib to scripts/host is found there.

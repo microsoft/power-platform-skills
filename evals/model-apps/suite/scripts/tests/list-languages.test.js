@@ -12,8 +12,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'list-languages.js');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -211,7 +211,7 @@ test('an LCID the table cannot name is reported on stderr and in `unmapped`, wit
 });
 
 test('the script is a CLI only when run directly, and exports the read for the real-bundle test', () => {
-  const mod = require('#model-apps/scripts/list-languages.js');
+  const mod = require('../../../../../plugins/model-apps/scripts/list-languages.js');
   assert.deepStrictEqual(Object.keys(mod), ['readLanguages']);
   assert.strictEqual(typeof mod.readLanguages, 'function');
 });
@@ -228,7 +228,7 @@ const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8');
 const squash = (text) => text.replace(/^[ \t]*>[ \t]?/gm, '').replace(/\s+/g, ' ');
 
 test('the planner\u2019s example output is the shape — and the exact ASCII text — the script prints, field for field', () => {
-  const { describeEnvironmentLanguages } = require('#model-apps/scripts/host/lcid-cultures.js');
+  const { describeEnvironmentLanguages } = require('../../../../../plugins/model-apps/scripts/host/lcid-cultures.js');
   const block = /```json\r?\n(\{"ok":true[^\r\n]*\})\r?\n```/.exec(read('agents', 'genpage-planner.md'));
   assert.ok(block, 'the planner shows the script\u2019s JSON line');
   assert.match(block[1], /^[\x00-\x7e]*$/, 'the script prints pure ASCII, so the example does');
@@ -341,7 +341,7 @@ test('END TO END: a refused read prints one `ok: false` ASCII line on stdout, th
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an `ok: false` line — no languages, and no English default in their place', () => {
-  const { resolveExecutable } = require('#model-apps/scripts/host/process-runner.js');
+  const { resolveExecutable } = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

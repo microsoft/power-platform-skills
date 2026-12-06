@@ -10,9 +10,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { disposeSdk } = require('#model-apps/engine/transport/sdk-lifetime.js');
-const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
-const { sdkFirst } = require('#model-apps/scripts/host/sdk-first.js');
+const { disposeSdk } = require('../../../../../plugins/model-apps/engine/transport/sdk-lifetime.js');
+const { withThrowawaySdk } = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
+const { sdkFirst } = require('../../../../../plugins/model-apps/scripts/host/sdk-first.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
@@ -44,7 +44,7 @@ test('disposeSdk ends an instance once, leaves a double without dispose alone, a
 // The entries' own folders (host/temp-workspace.js sdkWorkspace): what an entry holds is ended before the folder goes, and the removal either
 // fails as the remove call it replaced did, or — a quiet cleanup, for one that must not hide the run's own failure — never throws.
 test('sdkWorkspace ends every held instance once, before its folders go, and removes the folders strictly or quietly', () => {
-  const { sdkWorkspace } = require('#model-apps/scripts/host/temp-workspace.js');
+  const { sdkWorkspace } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lifetime-ws-'));
   try {
     const dirs = ['a', 'b'].map((name) => fs.mkdirSync(path.join(root, name), { recursive: true }) || path.join(root, name));
@@ -115,8 +115,8 @@ test('sdkFirst ends its instance before its folder goes — after an answer and 
 // never meets that refusal — what disposal releases there is the claim and the write subscription an instance would otherwise hold for the
 // life of the process, and a disposed instance then refuses every call.
 test('the bundled SDK holds its storage until disposed, and a disposed instance refuses work', async () => {
-  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+  const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lifetime-real-'));
   const httpClient = { get: async () => { throw new Error('no request expected'); } };
   try {

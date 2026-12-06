@@ -318,15 +318,11 @@ function resolveRelative(fromFile, spec) {
   return resolveFile(path.resolve(path.dirname(fromFile), spec));
 }
 
-// The suite reaches the product through the '#model-apps/*' alias of the repository's package.json
-// (`require('#model-apps/scripts/host/node/clock.js')`), so a scan that follows a test's requires resolves the alias against the
-// plugin root it was handed — the real plugin, or a temporary tree — exactly as a relative require is resolved.
-const MODEL_APPS_ALIAS = '#model-apps/';
-const isFollowedSpecifier = (spec) => spec.startsWith('.') || spec.startsWith(MODEL_APPS_ALIAS);
-const specifierBase = (fromFile, spec, pluginRoot) => (spec.startsWith(MODEL_APPS_ALIAS)
-  ? path.join(pluginRoot, ...spec.slice(MODEL_APPS_ALIAS.length).split('/'))
-  : path.resolve(path.dirname(fromFile), spec));
-const resolveSpecifier = (fromFile, spec, pluginRoot) => resolveFile(specifierBase(fromFile, spec, pluginRoot));
+// The suite reaches the product with plain relative requires that leave the suite's folder
+// (`require('../../../../../plugins/model-apps/scripts/host/node/clock.js')` from evals/model-apps/suite/engine/tests/), so a scan
+// that follows a test's requires resolves each one against the file's folder, as Node does, and names the target by where it lands.
+const isFollowedSpecifier = (spec) => spec.startsWith('.');
+const specifierBase = (fromFile, spec) => path.resolve(path.dirname(fromFile), spec);
 
 // The suite's own files that stand where the plugin's tests stood before they moved out of the plugin folder: its two test trees
 // and the runner, each named as it was inside the plugin ('scripts/tests/x.test.js', 'scripts/run-tests.js'). Empty when the
@@ -595,7 +591,7 @@ function moduleSpecifiers(src) {
   return found;
 }
 
-function factoryLoadsIn(dir, factory, skipEngine, label, caseless, extra = [], pluginRoot = null) {
+function factoryLoadsIn(dir, factory, skipEngine, label, caseless, extra = []) {
   const same = caseless ? (a, b) => !!a && a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
   const found = [];
   const files = [];
@@ -610,8 +606,7 @@ function factoryLoadsIn(dir, factory, skipEngine, label, caseless, extra = [], p
     // Only a file that names the factory can load it with a literal path, so the rest are not tokenized.
     if (!(caseless ? src.toLowerCase() : src).includes('create-with-profile')) continue;
     for (const { spec, line } of moduleSpecifiers(src)) {
-      const target = spec.startsWith('.') || path.isAbsolute(spec) ? resolveRelative(abs, spec)
-        : pluginRoot && spec.startsWith(MODEL_APPS_ALIAS) ? resolveSpecifier(abs, spec, pluginRoot) : null;
+      const target = spec.startsWith('.') || path.isAbsolute(spec) ? resolveRelative(abs, spec) : null;
       if (same(target, factory)) {
         found.push({ file: label(abs), line, rule: 'internal-factory',
           message: `loads '${spec}', the engine's internal factory; require engine/index.js and pass the name of a registered profile` });
@@ -630,14 +625,13 @@ function internalFactoryRequires(pluginRoot, testsRoot = pluginRoot === PLUGIN_R
   if (!fs.existsSync(pluginRoot)) return [];
   const caseless = fs.existsSync(factory) && fs.existsSync(factory.replace('create-with-profile', 'CREATE-WITH-PROFILE'));
   const suite = suiteSources(pluginRoot, testsRoot, ['scripts/tests', 'scripts/run-tests.js'], OUTSIDE_ENGINE_SKIP_DIRS);
-  const found = factoryLoadsIn(pluginRoot, factory, true, (abs) => logicalName(abs, pluginRoot, testsRoot), caseless, suite, pluginRoot);
+  const found = factoryLoadsIn(pluginRoot, factory, true, (abs) => logicalName(abs, pluginRoot, testsRoot), caseless, suite);
   const pluginsDir = path.dirname(pluginRoot);
   if (path.basename(pluginsDir) === 'plugins') {
     for (const entry of fs.readdirSync(pluginsDir, { withFileTypes: true })) {
       const sibling = path.join(pluginsDir, entry.name);
       if (!entry.isDirectory() || sibling === pluginRoot) continue;
-      // The repository's '#model-apps/*' alias reaches this plugin from a sibling's files as well, so it resolves here too.
-      found.push(...factoryLoadsIn(sibling, factory, false, (abs) => toPosix(path.relative(pluginRoot, abs)), caseless, [], pluginRoot));
+      found.push(...factoryLoadsIn(sibling, factory, false, (abs) => toPosix(path.relative(pluginRoot, abs)), caseless));
     }
   }
   return found;
@@ -1177,7 +1171,7 @@ function measureLeafAliases(pluginRoot, baseline = {}) {
 // libraries run takes its ports from its caller instead, so a hosted runtime without Node can hand it others. engine/ cannot
 // reach outside engine/ anyway (see checkEngineLayers), but engine/tests is not checked there, and the engine's tests must hold
 // to the ports, not to one host's implementation of them.
-// The rule follows relative and '#model-apps/*' requires (literal `require('…')` or `module.require('…')`, the only kinds the plugin
+// The rule follows relative requires, the suite's into the product included (literal `require('…')` or `module.require('…')`, the only kinds the plugin
 // and its suite write) transitively, and walks the suite's test trees under the names they had in the plugin: a file outside the
 // allowed ring that requires an adapter directly, or requires a module of the ring (a composition module under scripts/host/,
 // an entry script, a test) from which an adapter is reachable, is reported at that require — the edge where the route leaves
@@ -1228,7 +1222,7 @@ function nodePortsFactoryShape(pluginRoot) {
 /**
  * Every route to scripts/host/node/ from a file that may not take one: anything outside scripts/host/, scripts/tests/ and
  * the entry scripts directly under scripts/ — a direct require of an adapter, or a require of a module of the allowed ring
- * from which an adapter is reachable through relative or '#model-apps/*' requires. Sorted by file, then line.
+ * from which an adapter is reachable through relative requires. Sorted by file, then line.
  * The plugin's tests live in the suite (`testsRoot`, evals/model-apps/suite): its engine/tests and scripts/tests are walked too
  * and named as they were inside the plugin ('engine/tests/x.test.js'), so an engine test stays held to the ports. A temporary
  * tree passed as `pluginRoot` alone holds its tests itself.
@@ -1245,8 +1239,8 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, testsRoot = pluginRoot =
       parsed.set(abs, scanSource(fs.readFileSync(abs, 'utf8')).requires
         .filter(({ spec }) => isFollowedSpecifier(spec))
         .map(({ spec, line }) => {
-          const resolved = resolveSpecifier(abs, spec, pluginRoot);
-          return { spec, line, resolved, file: logicalName(resolved || specifierBase(abs, spec, pluginRoot), pluginRoot, testsRoot) };
+          const resolved = resolveRelative(abs, spec);
+          return { spec, line, resolved, file: logicalName(resolved || specifierBase(abs, spec), pluginRoot, testsRoot) };
         }));
     }
     return parsed.get(abs);

@@ -29,7 +29,7 @@ const LIB = path.join(PLUGIN_ROOT, 'scripts', 'host', 'temp-workspace.js');
 // The last commit whose temp-workspace.js had no strict allocation.
 const BASE = '3f81a92aff12072e25bb670f2ffc2cfc3f142e25';
 const GOLDEN = 'temp-workspace-default-path.json';
-const { PARENT_NAME } = require('#model-apps/scripts/host/temp-workspace.js');
+const { PARENT_NAME } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const PID = 4242;
 const DEAD = 999;
 const OWNER = { pid: PID, hostname: () => 'host-a', platform: 'win32', now: () => 1700000000000, probe: (pid) => (pid === PID ? 'alive' : 'gone') };

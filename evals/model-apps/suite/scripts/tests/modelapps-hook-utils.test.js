@@ -9,7 +9,7 @@ const {
   getTrackedSkillFromToolInput,
   getValidatorScript,
   readUtf8Stream,
-} = require('#model-apps/scripts/host/modelapps-hook-utils.js');
+} = require('../../../../../plugins/model-apps/scripts/host/modelapps-hook-utils.js');
 
 test('discovers genpage and report-issue as tracked skills', () => {
   assert.ok(TRACKED_SKILLS.genpage, 'genpage should be tracked');

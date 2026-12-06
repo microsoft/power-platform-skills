@@ -18,8 +18,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { withoutEmptyElements } = require('#model-apps/engine/gates/publication-answers.js');
-const P = require('#model-apps/engine/gates/publish-request.js');
+const { withoutEmptyElements } = require('../../../../../plugins/model-apps/engine/gates/publication-answers.js');
+const P = require('../../../../../plugins/model-apps/engine/gates/publish-request.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const BASE_FILE = path.join(__dirname, 'fixtures', 'empty-elements.base.js');
@@ -126,8 +126,8 @@ test('the scan answers as the fixpoint for every recorded ParameterXml, as sent 
 });
 
 test('the barrier and the gate\'s trim read a cut publish\'s emptiness with the scan, at the deepest the budget allows', () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-  const { applyTrim } = require('#model-apps/engine/gates/publish-trim.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+  const { applyTrim } = require('../../../../../plugins/model-apps/engine/gates/publish-trim.js');
   const S = require('./helpers/request-scope-scenarios.js');
   const levels = Math.floor((P.PUBLISH_TEXT_BUDGET - JSON.stringify({ ParameterXml: doc('<entities><entity>account</entity></entities><y>z</y>') }).length) / 7);
   const deep = '<a>'.repeat(levels) + '</a>'.repeat(levels);

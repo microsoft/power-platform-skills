@@ -99,8 +99,8 @@
 //   `api.problems()` is a copy of what assertDone would report. Neither can be edited from outside: the state they are
 //   copied from is this closure's.
 
-const { takeSendCall, allowedTarget, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES, HTTP_PHASES } = require('#model-apps/engine/ports/http.js');
-const { CREDENTIAL_SHAPES } = require('#model-apps/engine/ports/credentials.js');
+const { takeSendCall, allowedTarget, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES, HTTP_PHASES } = require('../../../../../../plugins/model-apps/engine/ports/http.js');
+const { CREDENTIAL_SHAPES } = require('../../../../../../plugins/model-apps/engine/ports/credentials.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
 
 const ORIGIN_DEFAULT = 'https://contoso.crm.dynamics.com';

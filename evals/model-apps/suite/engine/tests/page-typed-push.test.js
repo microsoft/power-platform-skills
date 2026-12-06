@@ -4,7 +4,7 @@
 // for a typed bundle); every other answer stays final and is sent once.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { refusedToStart, typedPushMark } = require('#model-apps/engine/features/pages/typed-push.js');
+const { refusedToStart, typedPushMark } = require('../../../../../plugins/model-apps/engine/features/pages/typed-push.js');
 
 const BATCH = 'https://contoso.crm.dynamics.com/api/data/v9.0/$batch';
 const connectionError = (statusCode, body, url = BATCH) => Object.assign(new Error(`HTTP ${statusCode}`), { code: 'CONNECTION_ERROR', statusCode, url, cause: body });

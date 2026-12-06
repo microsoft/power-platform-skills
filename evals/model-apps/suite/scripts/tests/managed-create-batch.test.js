@@ -7,10 +7,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('#model-apps/scripts/host/managed-create-transport.js');
-const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('#model-apps/scripts/host/managed-create-batch.js');
-const { createManagedCreateContext } = require('#model-apps/scripts/host/managed-create-context.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('../../../../../plugins/model-apps/scripts/host/managed-create-batch.js');
+const { createManagedCreateContext } = require('../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
 const { ENV, SOL, H, API, REQ, API_KEY, open } = require('./helpers/managed-rows.js');
 const {
   API9, BATCH_URL, NEW_REQ, NEW_RESP, OTHER, BATCH_ID, CS_ID, RB_ID, RC_ID, HELD, SAVED, NOT_FOUND, rootBody, reqBody, respBody, rootOp, reqOp, respOp,
@@ -456,12 +456,12 @@ const inFreshProcess = (source) => {
 };
 test('the change-set reader uses the URL classifier the transport took; the batch option loads and answers without one', () => {
   const read = inFreshProcess(`
-    const wec = require('#model-apps/scripts/host/workflow-effect-context.js');
+    const wec = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
     const real = wec.apiPath;
     wec.apiPath = () => null;
-    const MCB = require('#model-apps/scripts/host/managed-create-batch.js');
+    const MCB = require('../../../../../plugins/model-apps/scripts/host/managed-create-batch.js');
     wec.apiPath = real;
-    require('#model-apps/scripts/host/managed-create-transport.js');
+    require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
     const B = require('./helpers/managed-batch.js');
     const { API } = require('./helpers/managed-rows.js');
     const admitted = { apiBase: B.API9, boundId: API, constituents: [{ contentId: 1, role: 'root', id: API }] };
@@ -469,9 +469,9 @@ test('the change-set reader uses the URL classifier the transport took; the batc
   `);
   assert.deepEqual(read, ['acknowledged']);
   const config = inFreshProcess(`
-    const wec = require('#model-apps/scripts/host/workflow-effect-context.js');
+    const wec = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
     Object.defineProperty(wec, 'apiPath', { get() { throw new Error('the classifier was read'); }, configurable: true });
-    const MCB = require('#model-apps/scripts/host/managed-create-batch.js');
+    const MCB = require('../../../../../plugins/model-apps/scripts/host/managed-create-batch.js');
     process.stdout.write(JSON.stringify(MCB.batchConfig({ apiBase: 'https://contoso.crm.dynamics.com/api/data/v9.0', solution: null })));
   `);
   assert.deepEqual(config, { apiBase: 'https://contoso.crm.dynamics.com/api/data/v9.0', solution: null });

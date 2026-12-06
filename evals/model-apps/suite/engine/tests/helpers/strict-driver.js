@@ -69,8 +69,8 @@ const DRIVER = `(function (engineApi, services) {
   };
 })`;
 function steps() {
-  const { PROFILES } = require('#model-apps/engine/index.js');
-  const { VALIDATION_PROFILES } = require('#model-apps/engine/operations/spec-validate.js');
+  const { PROFILES } = require('../../../../../../plugins/model-apps/engine/index.js');
+  const { VALIDATION_PROFILES } = require('../../../../../../plugins/model-apps/engine/operations/spec-validate.js');
   const corpus = readCorpus();
   // Every 50th corpus spec: valid and invalid ones, legacy and current, a few seconds' work.
   const specs = corpus.specs.filter((_, i) => i % 50 === 0).map((text) => JSON.parse(text));
@@ -121,7 +121,7 @@ async function compareWithNode(realm, { engineApi }) {
   const services = realm.evaluate(REALM_SERVICES, { filename: 'realm-services.js', owner: 'driver' })(hostUrl, PLUGIN_VERSION);
   const inRealm = realm.evaluate(DRIVER, { filename: 'driver.js', owner: 'driver' })(engineApi, services);
   const nodeServices = { url: { parse: nodeUrlFacts }, facts: { pluginVersion: PLUGIN_VERSION } };
-  const inNode = vm.runInThisContext(DRIVER, { filename: 'driver.js' })(require('#model-apps/engine/index.js'), nodeServices);
+  const inNode = vm.runInThisContext(DRIVER, { filename: 'driver.js' })(require('../../../../../../plugins/model-apps/engine/index.js'), nodeServices);
   const all = steps();
   const differ = [];
   const kinds = new Set();

@@ -37,7 +37,7 @@ const seen = { requests: [], direct: [], routes: [] };
 
 // Before anything reads the token: host/dataverse-auth.js reads it through its own binding of getAuthToken, so the one place to
 // answer it is the Azure CLI call itself. Nothing else this child runs starts `az`.
-const processRunner = require('#model-apps/scripts/host/process-runner.js');
+const processRunner = require('../../../../../../plugins/model-apps/scripts/host/process-runner.js');
 const realRunSync = processRunner.runSync;
 processRunner.runSync = (command, args, options) => (command === 'az' && args[0] === 'account' && args[1] === 'get-access-token' ? `${TOKEN}\n` : realRunSync(command, args, options));
 
@@ -63,11 +63,11 @@ tls.connect = function redirected(...args) {
   return realConnect.apply(this, args);
 };
 
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { nodeTransport, processSocket } = require('#model-apps/scripts/host/node-transport.js');
-const { openTeardownApply } = require('#model-apps/scripts/host/teardown-apply.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { teardownPageReaders } = require('#model-apps/scripts/host/teardown-records.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { nodeTransport, processSocket } = require('../../../../../../plugins/model-apps/scripts/host/node-transport.js');
+const { openTeardownApply } = require('../../../../../../plugins/model-apps/scripts/host/teardown-apply.js');
+const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { teardownPageReaders } = require('../../../../../../plugins/model-apps/scripts/host/teardown-records.js');
 
 // Every socket a client opens in this process, whichever module opens it (net.connect / tls.connect build a net.Socket and
 // connect it): counted while the page readers read, so a reader that reached the network by any path, not only by an http

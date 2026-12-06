@@ -17,9 +17,9 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { azTimeoutMs } = require('#model-apps/scripts/host/cli-failure.js');
-const { azTokenArgs, tokenFailureText, createAzTokenSource } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { azTimeoutMs } = require('../../../../../plugins/model-apps/scripts/host/cli-failure.js');
+const { azTokenArgs, tokenFailureText, createAzTokenSource } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 
 // A JWT-shaped synthetic token (not a credential) whose `exp` claim is `expSeconds`.
 const jwt = (label, expSeconds) => [

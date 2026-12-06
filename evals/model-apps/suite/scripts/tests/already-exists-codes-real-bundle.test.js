@@ -27,7 +27,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('#model-apps/scripts/host/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
@@ -170,8 +170,8 @@ test('an alternate key refused in another language with a code that does not say
 // read that finds the table) and skips the key only where the key over those columns is the declared one; a key of another name stops the
 // build naming it, the columns and what to do; and a read that fails, or shows no key over exactly those columns, stops it with the
 // platform's own error. The Spanish text is written for these tests; the English one is the reference's.
-const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
-const { retryPolicyFor, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 
 const KEYS_PROBE = `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes)`;
 const TABLE_LIST = '/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';

@@ -16,14 +16,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnWorkspace(runSdkBuildInPlace);
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { STAGES } = require('#model-apps/engine/support/stages.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
 const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');

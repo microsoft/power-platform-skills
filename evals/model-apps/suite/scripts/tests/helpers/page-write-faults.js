@@ -42,7 +42,7 @@ const CASES = [
     id: 'upload/update', script: 'genpage-upload.js', argv: [...UPLOAD, '--app-id', APP_ID, '--page-id', P2], world: { pages: PAGES, app: { published: [P2] } },
     setup: (dir) => {
       uploadFiles(dir);
-      const { writeMarker, pageHash } = require('#model-apps/scripts/host/genpage-base.js');
+      const { writeMarker, pageHash } = require('../../../../../../plugins/model-apps/scripts/host/genpage-base.js');
       const code = path.join(dir, 'page.tsx');
       writeMarker(code, { pageId: P2, appId: APP_ID, deployedSha256: pageHash(SEEDED_SOURCE), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
     },

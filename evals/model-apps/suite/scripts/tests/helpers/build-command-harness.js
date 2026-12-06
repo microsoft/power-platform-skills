@@ -11,10 +11,10 @@ const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
-const realEntityProvision = require('#model-apps/scripts/host/entity-provision.js');
-const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
-const realBaseline = require('#model-apps/scripts/host/deployed-baseline.js');
+const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
+const realEntityProvision = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const realSdkBuild = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const realBaseline = require('../../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -102,15 +102,15 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
       createMakerSdk: () => { note('sdk'); if (makeSdk) makeSdk(held); return sdk; },
     },
     './host/sdk-build.js': { ...realSdkBuild, runSdkBuild: async (s, o) => { note('engine'); return engine ? engine(held, o) : { ok: true, dryRun: false, created: {} }; } },
-    './host/genpage-sdk.js': { ...require('#model-apps/scripts/host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
-    './host/verify-spec.js': { ...require('#model-apps/scripts/host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
+    './host/genpage-sdk.js': { ...require('../../../../../../plugins/model-apps/scripts/host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    './host/verify-spec.js': { ...require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
     './host/deployed-baseline.js': { ...realBaseline, writeBaseline: (...a) => { note('baseline'); if (writeBaseline) writeBaseline(held); return realBaseline.writeBaseline(...a); } },
   };
   if (live) {
-    requires['./host/changed-only-flow.js'] = { ...require('#model-apps/scripts/host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
+    requires['./host/changed-only-flow.js'] = { ...require('../../../../../../plugins/model-apps/scripts/host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
   }
   if (openJournal) {
-    const realJournal = require('#model-apps/scripts/host/build-journal.js');
+    const realJournal = require('../../../../../../plugins/model-apps/scripts/host/build-journal.js');
     requires['./host/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
   if (answered) Object.assign(requires, answered.host().modules, engineBody(requires));

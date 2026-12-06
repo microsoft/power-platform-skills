@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const R = require('#model-apps/engine/contract/result-registries.js');
+const R = require('../../../../../plugins/model-apps/engine/contract/result-registries.js');
 
 const LIB = path.join(PLUGIN_ROOT, 'scripts', 'lib');
 const read = (file) => fs.readFileSync(path.join(LIB, file), 'utf8');
@@ -55,7 +55,7 @@ test('every check kind the verify producers emit is registered, and every regist
 });
 
 test('the managed families are the managed bindings\' own, and the environment-named kinds are registered', () => {
-  assert.deepEqual([...R.MANAGED_FAMILIES], [...require('#model-apps/scripts/host/managed-bindings.js').FAMILIES]);
+  assert.deepEqual([...R.MANAGED_FAMILIES], [...require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js').FAMILIES]);
   for (const kind of R.ENVIRONMENT_NAMED_CHECK_KINDS) assert.ok(R.VERIFY_CHECK_KINDS.includes(kind), kind);
 });
 
@@ -72,7 +72,7 @@ test('the calls that add a check by a variable kind are the known ones', () => {
 });
 
 test('the plan registries are the build\'s own phases, item states, listed operations and command-state statuses', () => {
-  assert.deepEqual([...R.PLAN_PHASES], [...require('#model-apps/engine/support/stages.js').PHASES]);
+  assert.deepEqual([...R.PLAN_PHASES], [...require('../../../../../plugins/model-apps/engine/support/stages.js').PHASES]);
   // The writer is host/sdk-build.js and the parts it was cut into (lib/build-writer/): read all of it.
   const build = require('./helpers/fresh-writer.js').writerSource().text;
   // item.state = 'unknown';   item.state = t.found === null ? 'unknown' : (t.found ? 'reuse' : 'create');   — an assignment, never `===`

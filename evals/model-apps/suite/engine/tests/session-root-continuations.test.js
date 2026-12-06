@@ -8,12 +8,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { composeHost } = require('#model-apps/engine/ports/capabilities.js');
-const { createSessionRoot } = require('#model-apps/engine/gates/session-root.js');
-const { createRunTransport } = require('#model-apps/engine/transport/run-transport.js');
-const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED } = require('#model-apps/engine/transport/continuation-chain.js');
-const { collectionRows } = require('#model-apps/engine/managed/app-components.js');
-const { readSystemFormLayer } = require('#model-apps/engine/managed/systemform-inventory.js');
+const { composeHost } = require('../../../../../plugins/model-apps/engine/ports/capabilities.js');
+const { createSessionRoot } = require('../../../../../plugins/model-apps/engine/gates/session-root.js');
+const { createRunTransport } = require('../../../../../plugins/model-apps/engine/transport/run-transport.js');
+const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED } = require('../../../../../plugins/model-apps/engine/transport/continuation-chain.js');
+const { collectionRows } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
+const { readSystemFormLayer } = require('../../../../../plugins/model-apps/engine/managed/systemform-inventory.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = '/api/data/v9.2';
@@ -224,7 +224,7 @@ test('a declared chain the operation leaves holding a page fails the run, even w
 // laterPages (managed/later-pages.js) stops at its page limit with a link it was handed unread, and says so: through a chain it calls
 // `release()`, so the run keeps the rows it read. The same stop without the release is the unfinished chain above.
 test('a pager that stops at its page limit and releases its chain keeps its rows; the same stop unreleased fails the run', async () => {
-  const { laterPages, MAX_PAGES } = require('#model-apps/engine/managed/later-pages.js');
+  const { laterPages, MAX_PAGES } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   for (const released of [true, false]) {
     const host = createMemoryHost({ credentials: 'engine' });
     for (let n = 1; n <= MAX_PAGES; n += 1) expectPage(host, n, MAX_PAGES + 5);
@@ -252,7 +252,7 @@ test('a pager that stops at its page limit and releases its chain keeps its rows
 // The first page's own URL counts as read: a page that links back to it is a repeat, caught before it is sent — a chain would
 // refuse the link as one no page issued and fault the session.
 test('a page that links back to the first page is not followed: nothing more is sent, and the session is not faulted', async () => {
-  const { laterPages } = require('#model-apps/engine/managed/later-pages.js');
+  const { laterPages } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   const host = createMemoryHost({ credentials: 'engine' });
   expectPage(host, 1, 3, { link: pageUrl(1) });
   const { root } = rootOver(host);
@@ -273,7 +273,7 @@ test('a page that links back to the first page is not followed: nothing more is 
 // pager's own checks let through and the policy refuses: an option no read sends, an encoded option name, a repeated option, a
 // character no read's URL carries.
 test('a link the session\'s read policy would refuse is not followed: page one\'s rows are kept, the session is not faulted', async () => {
-  const { laterPages } = require('#model-apps/engine/managed/later-pages.js');
+  const { laterPages } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   const links = {
     '$count': `${pageUrl(1)}&$count=true&$skiptoken=2`,
     '$skip': `${pageUrl(1)}&$skip=1`,

@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { preparePlanProvenance, verifyPlanProvenance, planTargets } = require('#model-apps/scripts/genpage-plan-provenance.js');
+const { preparePlanProvenance, verifyPlanProvenance, planTargets } = require('../../../../../plugins/model-apps/scripts/genpage-plan-provenance.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 // What the planner hands back for approval (agents/genpage-planner.md Step 5) — a PREVIEW, with full

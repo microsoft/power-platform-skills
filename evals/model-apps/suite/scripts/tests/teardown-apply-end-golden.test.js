@@ -11,8 +11,8 @@ const path = require('node:path');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { applyEndVectors } = require('../../engine/tests/helpers/teardown-apply-end-vectors.js');
 const { applyOnEngineVectors } = require('./helpers/teardown-apply-on-engine-vectors.js');
-const subject = require('#model-apps/engine/teardown/apply-end.js');
-const { applyOnEngine } = require('#model-apps/scripts/host/teardown-apply-end.js');
+const subject = require('../../../../../plugins/model-apps/engine/teardown/apply-end.js');
+const { applyOnEngine } = require('../../../../../plugins/model-apps/scripts/host/teardown-apply-end.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'teardown-apply-end-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

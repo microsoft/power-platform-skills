@@ -17,9 +17,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('#model-apps/scripts/host/app-spec.js');
-const { provisionDataModel, isVisualizationUnsupported } = require('#model-apps/scripts/host/entity-provision.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { provisionDataModel, isVisualizationUnsupported } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');

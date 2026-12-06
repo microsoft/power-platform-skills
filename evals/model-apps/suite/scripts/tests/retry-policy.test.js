@@ -6,10 +6,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, isTransientStatus, refusal, serviceFailure, retryFrom, retryPolicyFor, judgeFailure, throttleAskOf,
-} = require('#model-apps/scripts/host/retry-policy.js');
-const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
-const { SdkError, ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+} = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+const { SdkError, ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const LABEL = 'SQL Timeout 503 try again later';
 const URL_WITH_LABEL = `https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;
@@ -61,7 +61,7 @@ test('judgeFailure: an explicit never wins over everything the failure carries, 
 // 429, a reset — as the cause, and says the write MAY have committed and is never sent again. A whole build run again would send it again, so
 // these are never run again, whatever the cause says; any other typed error beside a 503 still is (the control).
 test('judgeFailure: an SDK write whose outcome is unknown is never run again, even when the answer it lost was a 503 or a reset', () => {
-  const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
+  const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const lost = (status) => new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_key=\'A-1\')', status, status ? 'Service Unavailable' : 'Request failed: read ECONNRESET');
   for (const status of [503, 429, 0]) {
     const upsert = new bundle.UpsertOutcomeUnknownError('contoso_task', { contoso_key: 'A-1' }, status, undefined, 'The upsert of contoso_task may have been written; it was not sent again.', lost(status));
@@ -542,8 +542,8 @@ test('judgeFailure: a failure that carries no HTTP status at all is still judged
 // its ConnectionError), and that its caller read back, did not find and stopped on (that caller's mark): never run again. Without the caller's decision the rule says
 // what it said before — the step is run again, and reads first — however lost and unknown the write is.
 test('judgeFailure: a lost write is never run again only when its caller read it back and stopped; a lost write alone keeps the run again it had', () => {
-  const { markWriteAnswerLost } = require('#model-apps/engine/transport/answer-evidence.js');
-  const { bindWriteOutcome, markLostWriteStopped, lostUnknownWrite } = require('#model-apps/engine/transport/write-outcome.js');
+  const { markWriteAnswerLost } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
+  const { bindWriteOutcome, markLostWriteStopped, lostUnknownWrite } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
   const UNKNOWN = { outcome: 'unknown', operation: 'create', component: 'table', names: ['contoso_ticket'], code: 'SCHEMA_WRITE_UNKNOWN', status: 0, retryable: false };
   const reset = () => Object.assign(new Error('Request failed: socket hang up'), { code: 'ECONNRESET' });
   const sdkError = (cause, outcome) => {
@@ -573,7 +573,7 @@ test('judgeFailure: a lost write is never run again only when its caller read it
 // The one reading every rule and flow guard asks of a link: the SDK's typed outcome (bound by the facade) counts, as the plain `outcome` field and a code of the
 // unknown-outcome family do; a service code, or a typed outcome that is known, does not.
 test('outcomeLeftOpen / outcomeUnknown: read the SDK typed outcome, the outcome field and the unknown-outcome code family, and nothing else', () => {
-  const { bindWriteOutcome, outcomeLeftOpen, outcomeUnknown } = require('#model-apps/engine/transport/write-outcome.js');
+  const { bindWriteOutcome, outcomeLeftOpen, outcomeUnknown } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
   const typed = (outcome) => bindWriteOutcome(connectionError(0, 'Request failed: socket hang up'), () => ({ outcome, retryable: false }));
   assert.strictEqual(outcomeUnknown(typed('unknown')), true);
   assert.strictEqual(outcomeLeftOpen(typed('unknown')), true);
@@ -608,8 +608,8 @@ test('throttleAskOf: what a throttled failure asks of the next send — the long
 // when the answer is a 429, its code is one the platform gives the lock, the request was a publish, and that publish is one whose target the next run proves by id first
 // (a web resource written and not confirmed) — not a generative page saved and not published, whose next run does not compare the compiled runtime it publishes.
 test('a publish the lock refused: the client records the Retry-After the answer gave, invisibly, and the rule finds the refusal only for a 429 with a lock code to a publish the next run proves by id', async () => {
-  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('#model-apps/scripts/host/sdk-http-client.js');
-  const { publishLockRefusalOf } = require('#model-apps/scripts/host/retry-policy.js');
+  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { publishLockRefusalOf } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   const LOCKED = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' } };
   const answers = [];
   const at = 1800000000000;

@@ -18,7 +18,7 @@ const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { dashboardXml, iframeTile } = require('./dashboard-formxml.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');

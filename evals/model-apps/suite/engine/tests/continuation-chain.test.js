@@ -7,12 +7,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createCheckedTransport } = require('#model-apps/engine/transport/read-only-session.js');
-const { createReadPolicy } = require('#model-apps/engine/transport/read-policy.js');
-const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED, createContinuationChains } = require('#model-apps/engine/transport/continuation-chain.js');
-const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
-const { collectionRows } = require('#model-apps/engine/managed/app-components.js');
-const { pageAfter, apiParts, formParam } = require('#model-apps/engine/gates/theme-read.js');
+const { createCheckedTransport } = require('../../../../../plugins/model-apps/engine/transport/read-only-session.js');
+const { createReadPolicy } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
+const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED, createContinuationChains } = require('../../../../../plugins/model-apps/engine/transport/continuation-chain.js');
+const { withRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
+const { collectionRows } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
+const { pageAfter, apiParts, formParam } = require('../../../../../plugins/model-apps/engine/gates/theme-read.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = `${ORIGIN}/api/data/v9.2`;

@@ -5,10 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
-const { applyAppMainForms, resolveMainForms } = require('#model-apps/engine/managed/app-components.js');
+const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { applyAppMainForms, resolveMainForms } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
 const { membershipSpec, APP, PUBLISHED, FORM_A, FORM_B, META, ICON } = require('./helpers/app-membership-sdk.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const SITEMAP = '55555555-0000-4000-8000-000000000001';
 
 async function bundleSdk(t, { duplicateNames = false } = {}) {

@@ -17,8 +17,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
+const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
 
 function random(seed) {
   let s = seed >>> 0;

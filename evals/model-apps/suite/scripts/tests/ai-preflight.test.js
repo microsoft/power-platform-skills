@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { runPreflight } = require('#model-apps/scripts/ai-preflight.js');
+const { runPreflight } = require('../../../../../plugins/model-apps/scripts/ai-preflight.js');
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
 
 test('runPreflight lists features and produces admin actions for disabled ones', () => {
@@ -104,7 +104,7 @@ function loadPreflightCli({ parseResult, readiness, sdkThrows = null }) {
     if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
-        sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
@@ -209,7 +209,7 @@ test('ai-preflight CLI reports all-enabled status without admin actions', async 
 // the feature's actual setting `NLGridSearchSetting` is "2" at ENVIRONMENT scope, so NL grid search
 // runs in every app on that org. Reporting it as disabled — and telling an admin to switch it on —
 // is wrong, and it is what this suite previously locked in.
-const { effectiveSettingValue, settingIsOn } = require('#model-apps/scripts/host/ai-app-settings.js');
+const { effectiveSettingValue, settingIsOn } = require('../../../../../plugins/model-apps/scripts/host/ai-app-settings.js');
 
 test('a gate-off feature that is ON at environment scope reports as in effect, with no admin action', () => {
   const readiness = {
@@ -331,7 +331,7 @@ test('a platform-default value is reported as UNKNOWN, not as off', () => {
 
 test('a codec DISABLED value is off, not on', () => {
   // The bug this replaces: any non-zero value counted as on, so `1` (DISABLED) reported as enabled.
-  const { settingIsOn } = require('#model-apps/scripts/host/ai-app-settings.js');
+  const { settingIsOn } = require('../../../../../plugins/model-apps/scripts/host/ai-app-settings.js');
   assert.strictEqual(settingIsOn('1', 'formFill'), false, "'1' is DISABLED for the form-fill family");
   assert.strictEqual(settingIsOn('2', 'formFill'), true, "'2' is ENABLED");
   assert.strictEqual(settingIsOn('0', 'formFill'), undefined, "'0' is the platform default, not off");
@@ -384,7 +384,7 @@ test('a readiness gate that IS the feature\u2019s own setting is read with the f
 });
 
 test('encodeAiFlags hands the SDK each setting\u2019s own value (AB#6714731)', () => {
-  const { encodeAiFlags, resolveAiFlags } = require('#model-apps/scripts/host/ai-app-settings.js');
+  const { encodeAiFlags, resolveAiFlags } = require('../../../../../plugins/model-apps/scripts/host/ai-app-settings.js');
   // A default AI build: form fill, grid search and charts On; M365 left at its platform default.
   assert.deepStrictEqual(encodeAiFlags(resolveAiFlags({ ai: {} })), { formFill: '2', nlSearch: '2', nlChart: '2', m365: '0' });
   // Off differs by setting; an explicit integer is the caller's own value and passes through.
@@ -395,7 +395,7 @@ test('encodeAiFlags hands the SDK each setting\u2019s own value (AB#6714731)', (
 });
 
 test('sameSettingValue reads a Boolean spelling as the feature\u2019s own On/Off', () => {
-  const { sameSettingValue } = require('#model-apps/scripts/host/ai-app-settings.js');
+  const { sameSettingValue } = require('../../../../../plugins/model-apps/scripts/host/ai-app-settings.js');
   assert.strictEqual(sameSettingValue('true', '2', 'nlSearch'), true);
   assert.strictEqual(sameSettingValue('true', '1', 'nlSearch'), false, "'1' is Off for grid search, so 'true' must not match it");
   assert.strictEqual(sameSettingValue('false', '1', 'm365'), true);
@@ -406,7 +406,7 @@ test('sameSettingValue reads a Boolean spelling as the feature\u2019s own On/Off
 });
 
 test('an invalid ai.appFeatures value names that setting\u2019s own platform default', () => {
-  const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+  const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   const base = { solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A' }, entities: [] };
   const errs = (features) => validateAppSpec({ ...base, ai: { appFeatures: features } }).errors || [];
   assert.ok(errs({ nlSearch: 'on' }).some((e) => /ai\.appFeatures\.nlSearch: .*or 0 to leave it to the platform default/.test(e)));
@@ -419,7 +419,7 @@ test('an invalid ai.appFeatures value names that setting\u2019s own platform def
 // hold a value this plugin does not recognise — and printing ✗ for any of them would assert something
 // the preflight cannot see.
 test('featureLine prints one of four verdicts, in that precedence, and falls back to the feature key', () => {
-  const { featureLine } = require('#model-apps/scripts/ai-preflight.js');
+  const { featureLine } = require('../../../../../plugins/model-apps/scripts/ai-preflight.js');
   assert.strictEqual(featureLine({ feature: 'nlSearch', setting: 'NLGridSearchSetting', enabled: false, inEffect: true, effectiveScope: 'app', effectiveValue: '2' }),
     '  ✓ Natural language search (NLGridSearchSetting) — in effect via the app setting (value "2"), though the readiness gate reads off\n');
   assert.strictEqual(featureLine({ feature: 'nlChart', setting: 'NLChartDataVisualizationSetting', enabled: false, effectiveDefault: true, effectiveValue: '1' }),

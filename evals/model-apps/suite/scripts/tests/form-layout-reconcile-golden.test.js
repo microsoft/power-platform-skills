@@ -13,7 +13,7 @@ const GOLDEN = require('./fixtures/form-layout-reconcile-golden.json');
 const { goldenAnswers } = require('./helpers/form-layout-golden.js');
 
 test('a declared form creates, edits, adopts, refuses, halts, recovers and publishes exactly as recorded', async () => {
-  const answers = JSON.parse(JSON.stringify(await goldenAnswers(require('#model-apps/scripts/host/form-layout-reconcile.js'))));
+  const answers = JSON.parse(JSON.stringify(await goldenAnswers(require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js'))));
   for (const [name, recorded] of Object.entries(GOLDEN)) assert.deepEqual(answers[name], recorded, name);
   assert.deepEqual(Object.keys(answers), Object.keys(GOLDEN));
 });
@@ -21,7 +21,7 @@ test('a declared form creates, edits, adopts, refuses, halts, recovers and publi
 // The settlement is made from a managed feature contract the host hands in, and refuses to be made without one: the factory names
 // the member it was not handed before anything can run.
 test('the declared form settlement is made only from a handed-in contract that has both members', () => {
-  const { createFormLayoutSettlement } = require('#model-apps/engine/features/forms/form-layout-reconcile.js');
+  const { createFormLayoutSettlement } = require('../../../../../plugins/model-apps/engine/features/forms/form-layout-reconcile.js');
   const runManagedFeature = async () => ({});
   const publishManagedScope = async () => ({});
   for (const contract of [undefined, {}, { runManagedFeature }, { publishManagedScope }, { runManagedFeature, publishManagedScope: 'publish' }]) {
@@ -35,7 +35,7 @@ test('the declared form settlement is made only from a handed-in contract that h
 // typed PORT_MISSING naming that member, before the other member is ever called; and a contract whose getters answer once and then
 // null settles and publishes exactly as a stable one, so nothing read later can split a form's write from its table's publish.
 test('the declared form settlement reads its contract once: null, a throwing getter and a getter that answers once', async () => {
-  const { createFormLayoutSettlement } = require('#model-apps/engine/features/forms/form-layout-reconcile.js');
+  const { createFormLayoutSettlement } = require('../../../../../plugins/model-apps/engine/features/forms/form-layout-reconcile.js');
   const made = () => {
     const calls = [];
     const runManagedFeature = async (args, reclaim) => { calls.push(['runManagedFeature', Object.keys(args).sort(), reclaim]); return { group: null, result: { noop: true } }; };
@@ -95,7 +95,7 @@ test('every export of the old path keeps the shape it had before the move', () =
     try { Reflect.construct(String, [], v); } catch { constructible = false; }
     return { typeof: 'function', length: v.length, name: v.name, constructible };
   };
-  const lib = require('#model-apps/scripts/host/form-layout-reconcile.js');
+  const lib = require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
   assert.deepEqual(Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, shapeOf(v)])), RECORDED);
   assert.deepEqual(Object.keys(lib), Object.keys(RECORDED));
 });
@@ -110,7 +110,7 @@ test('a declared form over memory ports settles the same on the Node binding and
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-  const node = JSON.parse(JSON.stringify(await formLayoutAnswers(require('#model-apps/scripts/host/form-layout-reconcile.js'))));
+  const node = JSON.parse(JSON.stringify(await formLayoutAnswers(require('../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js'))));
   // The scenarios reach what they claim: a create, an unchanged rerun, an update, an adoption, a recovery, two confirmed publishes
   // and the refusals with their own codes.
   const decisions = Object.fromEntries(Object.entries(node).map(([name, s]) => [name, s.steps.map((st) => st.decision.action || st.decision.code || (st.decision.sent ? 'published' : 'withheld'))]));

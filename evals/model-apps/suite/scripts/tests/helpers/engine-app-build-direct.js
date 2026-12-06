@@ -16,10 +16,10 @@ const path = require('node:path');
 
 const args = JSON.parse(process.argv[2] || '{}');
 
-const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
+const { createNodeEngine } = require('../../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
 
 function suppliedSource(token) {
-  const { createAzTokenSource } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
+  const { createAzTokenSource } = require('../../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
   return createAzTokenSource({
     env: { AZURE_CONFIG_DIR: path.join('caller', 'azure') },
     readFile: () => JSON.stringify({ subscriptions: [{ isDefault: true, tenantId: 'tenant-caller', user: { name: 'caller@contoso.com', type: 'user' } }] }),

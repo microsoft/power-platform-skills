@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { compatRead } = require('#model-apps/engine/gates/roles.js');
+const { compatRead } = require('../../../../../plugins/model-apps/engine/gates/roles.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 // The registries the recorders themselves `--check` against: the route oracle's scenario modules (record-route-oracle.js

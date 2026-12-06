@@ -12,9 +12,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const prepareModule = require('#model-apps/scripts/host/prepare-genpage.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const prepareModule = require('../../../../../plugins/model-apps/scripts/host/prepare-genpage.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
 
 const GOLDEN = path.join(__dirname, 'fixtures', 'prepare-genpage-pin.json');
 const RECORD = process.env.PREPARE_GENPAGE_PIN_RECORD === '1';

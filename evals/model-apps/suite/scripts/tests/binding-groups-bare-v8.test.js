@@ -12,10 +12,10 @@ const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { storeFileName } = require('#model-apps/scripts/host/managed-bindings.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const node = require('#model-apps/scripts/host/build-writer/binding-groups.js');
-const { MANAGED_BINDINGS_STORE_METHODS } = require('#model-apps/engine/ports/managed-bindings-store.js');
+const { storeFileName } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const node = require('../../../../../plugins/model-apps/scripts/host/build-writer/binding-groups.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('../../../../../plugins/model-apps/engine/ports/managed-bindings-store.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const TOKEN = '11111111-2222-4333-8444-555555555555';

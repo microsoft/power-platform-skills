@@ -18,7 +18,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const { blankLiterals, commentRanges } = require('#model-apps/engine/features/pages/source-literals.js');
+const { blankLiterals, commentRanges } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 // The writer's source itself, not the binding that hands it Node's URL parser: the scans below read its text and recompile it.
 const LIB = path.join(PLUGIN_ROOT, 'engine', 'features', 'commands', 'command-state-run.js');
 const { NODE_PORTS } = require('./helpers/command-state-node-transport.js');
@@ -203,7 +203,7 @@ const ROW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 // One row through a writer's own steps against the fake org (a real raw client and the feature's transport): preflight, recheck, apply,
 // then — when `drift` — the build's publication answered ok, the row changed, and the final proof.
 async function throughWriter(writer, { hidden = false, patch, drift = false } = {}) {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
   const spec = { app: { name: 'Support', uniqueName: 'contoso_Support' }, commandStates: [{ entity: T, location: 'MainTab', scope: 'table', rowId: ROW, hidden: true }] };

@@ -14,10 +14,10 @@ const { writerViewsVectors } = require('../../engine/tests/helpers/writer-views-
 
 const text = (vectors) => JSON.stringify(vectors, null, 1);
 const nodeVectors = () => writerViewsVectors({
-  views: require('#model-apps/engine/build/writer/views.js'),
-  makeRunner: require('#model-apps/engine/features/tables/entity-provision.js').makeRunner,
-  createDefaultViewHolds: require('#model-apps/engine/features/views/default-view-holds.js').createDefaultViewHolds,
-  markGuardedDeletes: require('#model-apps/engine/transport/push-result.js').markGuardedDeletes,
+  views: require('../../../../../plugins/model-apps/engine/build/writer/views.js'),
+  makeRunner: require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js').makeRunner,
+  createDefaultViewHolds: require('../../../../../plugins/model-apps/engine/features/views/default-view-holds.js').createDefaultViewHolds,
+  markGuardedDeletes: require('../../../../../plugins/model-apps/engine/transport/push-result.js').markGuardedDeletes,
 });
 
 const GUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -82,7 +82,7 @@ test('the writer\'s call inputs load in bare V8 and in a hosted realm', () => {
   const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const entries = { callInputs: 'build/writer/call-inputs.js' };
-  const exported = Object.keys(require('#model-apps/engine/build/writer/call-inputs.js'));
+  const exported = Object.keys(require('../../../../../plugins/model-apps/engine/build/writer/call-inputs.js'));
   assert.deepEqual(Object.keys(loadBare(entries).exports.callInputs), exported);
   const hosted = createHostedRealm({ entries });
   assert.deepEqual([...Object.keys(hosted.engine.callInputs)], exported);

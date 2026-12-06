@@ -13,7 +13,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
+const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
 
 const CLI = path.join(PLUGIN_ROOT, 'scripts', 'write-app-spec-doc.js');
 
@@ -300,8 +300,8 @@ test('CLI warnings equal designGaps(spec) — the JSON echo of the callouts in t
   // The orchestrator surfaces warnings in chat rather than making the user open the file, so the
   // JSON `warnings` array MUST match designGaps exactly (order and text). Pinning the equality
   // prevents the two from drifting when a new gap is added to only one side.
-  const { designGaps } = require('#model-apps/scripts/write-app-spec-doc.js');
-  const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+  const { designGaps } = require('../../../../../plugins/model-apps/scripts/write-app-spec-doc.js');
+  const { migrateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
   // A spec that trips all three gaps: no personas, no pages. (`personas` empty implies no jobs.)
   const s = realisticSpec();
@@ -357,7 +357,7 @@ test('main() called in-process reports a refused write as it always did: printed
   fs.mkdirSync(target);
   const link = path.join(dir, 'linked');
   fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
-  const { main } = require('#model-apps/scripts/write-app-spec-doc.js');
+  const { main } = require('../../../../../plugins/model-apps/scripts/write-app-spec-doc.js');
   const EXITED = new Error('process.exit');
   const saved = { argv: process.argv, exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };
   const exits = [];
@@ -532,7 +532,7 @@ test('command-bar buttons are rendered, including flyout children', () => {
 test('the CLI reports design gaps instead of crashing on a malformed personas block', () => {
   // designGaps() was unguarded while the renderer was guarded, so the CLI wrote the document and
   // THEN exited 1 with a raw stack — the caller saw a crash next to a file that looked fine.
-  const { designGaps } = require('#model-apps/scripts/write-app-spec-doc.js');
+  const { designGaps } = require('../../../../../plugins/model-apps/scripts/write-app-spec-doc.js');
   for (const spec of [
     {}, null, undefined,
     { personas: {} }, { personas: [null] },

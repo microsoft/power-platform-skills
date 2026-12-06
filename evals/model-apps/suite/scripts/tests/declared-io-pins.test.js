@@ -94,7 +94,7 @@ function pin(section, value) {
   assert.deepEqual(answers[section], recorded[section], section);
 }
 
-const formIo = require('#model-apps/scripts/host/declared-form-io.js');
+const formIo = require('../../../../../plugins/model-apps/scripts/host/declared-form-io.js');
 const shapes = { 'declared-form-io': shapeOf(formIo) };
 
 // The store reader the families capture when they load: a stand-in answering crafted groups, recording how it was called
@@ -104,13 +104,13 @@ const realReader = formIo.readManagedFormFile;
 formIo.readManagedFormFile = function fakeReader(...args) {
   return store.reader.apply(this, args);
 };
-const viewIo = require('#model-apps/scripts/host/declared-view-io.js');
-const chartIo = require('#model-apps/scripts/host/declared-chart-io.js');
-const dashboardIo = require('#model-apps/scripts/host/declared-dashboard-io.js');
-const ruleIo = require('#model-apps/scripts/host/declared-rule-io.js');
-const bpfIo = require('#model-apps/scripts/host/declared-bpf-io.js');
-const fragments = require('#model-apps/scripts/host/managed-fragments.js');
-const personaRestore = require('#model-apps/engine/features/app/persona-restore.js');
+const viewIo = require('../../../../../plugins/model-apps/scripts/host/declared-view-io.js');
+const chartIo = require('../../../../../plugins/model-apps/scripts/host/declared-chart-io.js');
+const dashboardIo = require('../../../../../plugins/model-apps/scripts/host/declared-dashboard-io.js');
+const ruleIo = require('../../../../../plugins/model-apps/scripts/host/declared-rule-io.js');
+const bpfIo = require('../../../../../plugins/model-apps/scripts/host/declared-bpf-io.js');
+const fragments = require('../../../../../plugins/model-apps/scripts/host/managed-fragments.js');
+const personaRestore = require('../../../../../plugins/model-apps/engine/features/app/persona-restore.js');
 formIo.readManagedFormFile = realReader;
 // The shapes are recorded under each module's old name; a module since moved from scripts/lib to scripts/host is read there, and
 // one whose old path was a pure re-export, since removed, is read from the engine module it re-exported (the same names, in order).
@@ -160,8 +160,8 @@ test('the persona prover makes the same reads, in the same order, and answers th
 });
 
 test('the form restore reads its own store file, never the export, and the store file refusals answer the same', async () => {
-  const managedBindings = require('#model-apps/scripts/host/managed-bindings.js');
-  const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
+  const managedBindings = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+  const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
   const env = 'https://contoso.crm.dynamics.com';
   const name = managedBindings.storeFileName(environmentFingerprint(env), 'contoso_app', 'contoso_sol');
   const dir = path.join(tmpRoot, 'ws', '.maker-workspace');

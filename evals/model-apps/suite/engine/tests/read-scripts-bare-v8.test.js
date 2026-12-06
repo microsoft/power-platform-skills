@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm } = require('./helpers/strict-sdk-realms.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { SUPPORTED_KINDS, LIMITS } = require('#model-apps/engine/read/solution-inventory.js');
+const { SUPPORTED_KINDS, LIMITS } = require('../../../../../plugins/model-apps/engine/read/solution-inventory.js');
 
 const { engineDir } = registeredEngine();
 

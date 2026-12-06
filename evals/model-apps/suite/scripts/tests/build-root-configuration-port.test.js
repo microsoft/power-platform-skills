@@ -7,29 +7,29 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
 const G = require('./helpers/gate-pairs.js');
-const { makers: { configuration } } = require('#model-apps/engine/build/lease-makers.js');
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { makers: { configuration } } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
+const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { selectedViewOf, createConfigurationInput } = require('#model-apps/scripts/host/build-create-drivers.js');
+const { selectedViewOf, createConfigurationInput } = require('../../../../../plugins/model-apps/scripts/host/build-create-drivers.js');
 const { witness, TERMINAL, FAMILIES, reachable, failure } = require('./helpers/build-root-witness.js');
-const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
-const E = require('#model-apps/scripts/host/configuration-value-entrance.js');
-const { createTerminalAuthority } = require('#model-apps/engine/gates/build-ports.js');
-const { createTerminalOpener } = require('#model-apps/engine/build/apply-lease-ports.js');
-const { protectedLeasePort } = require('#model-apps/scripts/host/configuration-protected-sets.js');
-const { createEngineEntry, runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
-const { carriedConfiguration } = require('#model-apps/scripts/host/configuration-build.js');
-const { STAGES } = require('#model-apps/engine/support/stages.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const B = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
+const E = require('../../../../../plugins/model-apps/scripts/host/configuration-value-entrance.js');
+const { createTerminalAuthority } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createTerminalOpener } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
+const { protectedLeasePort } = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
+const { createEngineEntry, runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { carriedConfiguration } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const { STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { SOL, API, RULE, configSpec, configHarness, savedUnpublishedRule, shapeOf } = require('./helpers/protected-config-harness.js');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
-const { configurationCreateBridgeOf } = require('#model-apps/scripts/host/configuration-create-bridge.js');
-const { STATE_FILE } = require('#model-apps/scripts/host/configuration-create-state.js');
+const { configurationCreateBridgeOf } = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bridge.js');
+const { STATE_FILE } = require('../../../../../plugins/model-apps/scripts/host/configuration-create-state.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -438,7 +438,7 @@ const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 const never = async () => { throw new Error('the work ran'); };
 const unsentRefused = (e) => e && e.code === 'continuation-refused' && e[GATE_REFUSAL] && e[GATE_REFUSAL].sentBefore === 0;
 test('the body\'s creation adapter calls its entrance once with the create\'s own descriptor and hands the work the terminal\'s exact pair; a missing grant or writer is refused unsent before the work runs, no writer getter run', async () => {
-  const { bindBodyCreates, bodyCreatesOf } = require('#model-apps/scripts/host/configuration-body-creates.js');
+  const { bindBodyCreates, bodyCreatesOf } = require('../../../../../plugins/model-apps/scripts/host/configuration-body-creates.js');
   const result = Object.freeze({ outcome: 'created', id: 'id-1', childIds: {}, result: {} });
   const grant = Object.freeze({}), writer = Object.freeze({ push: () => {} });
   let getter = 0;
@@ -474,7 +474,7 @@ test('an opted-in body on a selected view handed no creation entrance refuses it
   const spec = configSpec({ customApis: [], environmentVariables: [PLAIN_VAR] });
   const h = await configHarness();
   const lease = leaseCarrier(h, spec);
-  const { createEngineConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
+  const { createEngineConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
   const mark = h.org.requests.length;
   const runtime = createEngineConfigurationRuntime({ spec, sdk: lease.sdk, opts: {}, appUniqueName: 'contoso_configured' }, lease.carrier(), { write: lease.input.runC, edits: lease.input.edits });
   await runtime.preflight();
@@ -491,7 +491,7 @@ test('an opted-in body on a selected view handed no creation entrance refuses it
 // work its grant and no writer, as a terminal that lost its writer would.
 test('a create the lease\'s gate refuses unsent is reported refused with its cause; an unmarked or after-a-send refusal names none; one after the work ran stays unknown', async () => {
   const spec = configSpec({ customApis: [], environmentVariables: [PLAIN_VAR] });
-  const { createEngineConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
+  const { createEngineConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
   const refusal = (mark) => Object.defineProperties(Object.assign(new Error('refused'), { code: 'continuation-refused' }), mark ? { [GATE_REFUSAL]: { value: Object.freeze(mark) } } : {});
   const ids = { id: '00000000-0000-0000-0000-0000000000a1' };
   const cases = [
@@ -516,13 +516,13 @@ test('a create the lease\'s gate refuses unsent is reported refused with its cau
     assert.equal(h.store.readGroup('environmentVariable', 'contoso_plain').pending, null, `${what}: no attempt begun`);
   }
   // Only a refused create's checked cause is printed: an unknown line's cause, or one not shaped as a code, is not.
-  const { configurationHaltMessage } = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const { configurationHaltMessage } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   for (const item of [{ code: 'create-outcome-unknown', cause: 'continuation-refused' }, { code: 'CREATE_REFUSED', cause: 'the service said: no' }]) {
     assert.equal(configurationHaltMessage([{ kind: 'environmentVariable', key: 'contoso_Plain', ...item }]), `1 configuration item not completed: environmentVariable contoso_Plain (${item.code})`);
   }
 });
 test('a halt line reads an item\'s cause only on a CREATE_REFUSED line, and any other line reads its item exactly as before a cause existed', () => {
-  const { configurationHaltMessage } = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const { configurationHaltMessage } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const reads = (item) => {
     const got = [];
     configurationHaltMessage([new Proxy({ kind: 'environmentVariable', key: 'contoso_Plain', ...item }, { get: (o, k) => { got.push(String(k)); return o[k]; } })]);
@@ -553,7 +553,7 @@ function optionsCreates(over) {
   };
 }
 async function leaseRuntime(spec, sdk, opts, view, scope) {
-  const { createConfigurationRuntime, createEngineConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
+  const { createConfigurationRuntime, createEngineConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
   // A plain lease's carrier answers literal null, which the body hands the runtime as it is (carriedConfiguration).
   const parts = { spec, sdk, opts, appUniqueName: 'contoso_configured' };
   const runtime = view === null ? createConfigurationRuntime(parts, null, scope) : createEngineConfigurationRuntime(parts, view, scope);
@@ -803,7 +803,7 @@ test('over a root lease a caller\'s creation port that hands its work no writer 
 // (handed for the ambient route) never stands in for the lease's writer. The receipt records the language itself: a build that lost it
 // would save and resume under none alike, so a resume alone could not tell.
 test('the command\'s options reach a lease\'s default create: its receipt in the command\'s workspace under its authoring language, resumed under that language and refused under another; a dry run creates nothing and saves no receipt', async () => {
-  const { withoutRootOwned } = require('#model-apps/scripts/host/engine-build-deps.js');
+  const { withoutRootOwned } = require('../../../../../plugins/model-apps/scripts/host/engine-build-deps.js');
   const spec = notOptedIn({ environmentVariables: [PLAIN_VAR] });
   const workspaceDir = makeTempDir('root-configuration-command-');
   const receiptFile = path.join(workspaceDir, STATE_FILE);

@@ -97,8 +97,8 @@ function assertRecordingsWellFormed(operation, { offerless = {} } = {}) {
 }
 
 // An archive-like tree with no git above it, laid out as the repository is: the plugin, the suite's test folder where it sits in
-// the repository (helpers/plugin-root.js TESTS_ROOT), the repository's package.json (the '#model-apps/*' alias the tests require
-// the product through) and the eval recordings beside (not inside) the plugin.
+// the repository (helpers/plugin-root.js TESTS_ROOT, so the tests' relative requires out of the suite land on the copied product)
+// and the eval recordings beside (not inside) the plugin.
 // The recorder, runner and the one driver referenced by a recording come along, but not the tests or scenario modules.
 function copyPlugin(t, root = tempDir(t, 'copy')) {
   const copy = path.join(root, 'plugins', 'model-apps');
@@ -116,7 +116,6 @@ function copyPlugin(t, root = tempDir(t, 'copy')) {
   };
   fs.cpSync(PLUGIN, copy, { recursive: true, filter });
   if (!fs.existsSync(testsCopy)) fs.cpSync(tests, testsCopy, { recursive: true, filter });
-  fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(root, 'package.json'));
   fs.cpSync(ORACLE, recordingsDir('route-oracle', copy), { recursive: true });
   return { root, copy, tests: testsCopy, runnerPath: path.join(testsCopy, 'record-route-oracle.js') };
 }

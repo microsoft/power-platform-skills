@@ -30,9 +30,11 @@ function recordedEntries() {
   const fromGoldens = fs.readdirSync(path.join(SUITE_TESTS, 'golden'))
     .filter((f) => /^cli-.+\.json$/.test(f))
     .map((f) => f.slice('cli-'.length, -'.json'.length));
-  // The harness requires the entries it drives in-process: require('#model-apps/scripts/verify-model-app.js'). The build it takes through one test
-  // helper beside it (require('./build-host-for-test.js'), which hands buildModelApp a default runner and requires
-  // '#model-apps/scripts/build-model-app.js' itself), so a helper the harness requires is read one hop deep for the entries it requires in turn.
+  // The harness requires the entries it drives in-process: require('../../../../../../plugins/model-apps/scripts/verify-model-app.js').
+  // The build it takes through one test helper beside it (require('./build-host-for-test.js'), which hands buildModelApp a default
+  // runner and requires '../../../../../../plugins/model-apps/scripts/build-model-app.js' itself), so a helper the harness requires is
+  // read one hop deep for the entries it requires in turn. Both sit in helpers/, so each relative require is resolved from there and
+  // counts when it lands on a file directly under the plugin's scripts/.
   const HELPERS = path.join(SUITE_TESTS, 'helpers');
   const harnessRequires = arch.scanSource(fs.readFileSync(path.join(HELPERS, 'lifecycle-harness.js'), 'utf8')).requires.map((r) => r.spec);
   const viaHelpers = harnessRequires
@@ -40,7 +42,8 @@ function recordedEntries() {
     .filter(Boolean)
     .flatMap((m) => arch.scanSource(fs.readFileSync(path.join(HELPERS, m[1]), 'utf8')).requires.map((r) => r.spec));
   const fromTrails = [...new Set([...harnessRequires, ...viaHelpers]
-    .map((spec) => /^#model-apps\/scripts\/([^/]+)\.js$/.exec(spec))
+    .filter((spec) => spec.startsWith('.'))
+    .map((spec) => /^([^/\\]+)\.js$/.exec(path.relative(SCRIPTS, path.resolve(HELPERS, spec))))
     .filter(Boolean)
     .map((m) => m[1]))];
   return { fromGoldens, fromTrails, all: [...new Set([...fromGoldens, ...fromTrails])].filter((n) => fs.existsSync(path.join(SCRIPTS, `${n}.js`))).sort() };
@@ -239,8 +242,8 @@ test('dataverse-request.js sends a method the port does not take (M-SEARCH, an i
 });
 
 test('socketForBody keeps the built-in socket for exactly the methods the port refuses', () => {
-  const { socketForBody } = require('#model-apps/scripts/host/dataverse-auth.js');
-  const { checkSendCall } = require('#model-apps/engine/ports/http.js');
+  const { socketForBody } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const { checkSendCall } = require('../../../../../plugins/model-apps/engine/ports/http.js');
   const chosen = { request: () => {} };
   const call = (method) => ({ method, url: `${CONTOSO}/api/data/v9.2/x`, headers: {}, audience: 'dataverse', deadlineMs: 1, maxResponseBytes: 1,
     cancel: { isCancelled: () => false, onCancel: () => () => {} } });
@@ -269,7 +272,7 @@ const HEADER_NAMED_KEYS = Object.freeze({
 });
 
 test('no source writes a request header the port refuses but the pinned sites, and each Authorization it writes is one bearer value', () => {
-  const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS } = require('#model-apps/engine/ports/http.js');
+  const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS } = require('../../../../../plugins/model-apps/engine/ports/http.js');
   const refused = new Set([...FORBIDDEN_REQUEST_HEADERS, ...FRAMING_REQUEST_HEADERS.filter((n) => n !== 'content-length'), 'authorization', 'content-length']);
   const found = {};
   const walk = (dir) => {

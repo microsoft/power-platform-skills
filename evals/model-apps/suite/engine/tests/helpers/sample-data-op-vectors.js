@@ -10,10 +10,10 @@
 // invocation after a later step stopped, which must not send a keyless group's proved insert again. Then a host missing a port method:
 // refused CAPABILITY_UNAVAILABLE, naming it, before any row is read or any request is sent.
 
-const { createEngine } = require('#model-apps/engine/index.js');
-const { makeRunner } = require('#model-apps/engine/features/tables/entity-provision.js');
-const { sampleDataPhase } = require('#model-apps/engine/build/writer/sample-data.js');
-const { sampleSteps } = require('#model-apps/engine/build/sample-rows.js');
+const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
+const { makeRunner } = require('../../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
+const { sampleDataPhase } = require('../../../../../../plugins/model-apps/engine/build/writer/sample-data.js');
+const { sampleSteps } = require('../../../../../../plugins/model-apps/engine/build/sample-rows.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const INSERT_URL = (set) => `${ORG}/api/data/v9.0/${set}/Microsoft.Dynamics.CRM.CreateMultiple`;

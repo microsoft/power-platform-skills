@@ -11,7 +11,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const { evidencedRoot, serve } = require('./helpers/write-root-probe.js');
 const { tick, signal, arrives } = require('./helpers/arrival.js');
 

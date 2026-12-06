@@ -11,12 +11,12 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
-const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { validateProvisionInput } = require('../../../../../plugins/model-apps/engine/features/tables/provision-input.js');
+const { lintSpec } = require('../../../../../plugins/model-apps/scripts/lint-app-spec.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const { provisionEntities } = require('#model-apps/scripts/provision-entities.js');
-const { primaryColumnOptionFields } = require('#model-apps/engine/features/tables/download-column-options.js');
+const { provisionEntities } = require('../../../../../plugins/model-apps/scripts/provision-entities.js');
+const { primaryColumnOptionFields } = require('../../../../../plugins/model-apps/engine/features/tables/download-column-options.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { BUILDING_PROFILES, nameColumn, appSpec, provisionInput, watchedDeps } = require('./helpers/column-gate-specs.js');
 

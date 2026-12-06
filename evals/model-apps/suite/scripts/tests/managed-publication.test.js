@@ -12,15 +12,15 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
-const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, publicationRiskApproval, publicationRemedy } = require('#model-apps/scripts/host/managed-bindings.js');
-const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('#model-apps/engine/managed/systemform-published.js');
-const { publishTablesXml } = require('#model-apps/engine/managed/table-publish.js');
-const { createWorkflowEffectGate, requestBodySha256 } = require('#model-apps/scripts/host/workflow-effect-context.js');
-const { postPublishXml } = require('#model-apps/engine/codec/publish-xml.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
+const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, publicationRiskApproval, publicationRemedy } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../../../../../plugins/model-apps/engine/managed/systemform-published.js');
+const { publishTablesXml } = require('../../../../../plugins/model-apps/engine/managed/table-publish.js');
+const { createWorkflowEffectGate, requestBodySha256 } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+const { postPublishXml } = require('../../../../../plugins/model-apps/engine/codec/publish-xml.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -126,7 +126,7 @@ test('holds and quarantine: a hold ends only with its own token; a quarantine en
 });
 
 test('a publish the barrier trims is sent in the scope of the request it trims (engine/context/request-scope.js)', async () => {
-  const { scopeOf, withRequestScope } = require('#model-apps/engine/context/request-scope.js');
+  const { scopeOf, withRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
   const b = createPublicationBarrier();
   const sent = [];
   const gate = b.gateRequest(async (req) => { sent.push([req.body, scopeOf(req)]); return { statusCode: 204, headers: {}, body: '' }; });
@@ -143,7 +143,7 @@ test('a publish the barrier trims is sent in the scope of the request it trims (
 // A publish under a send permit: while `fn` runs, `stamp(req)` is the request carrying the barrier's permit (sendPermitFacets), as a
 // request of the permit's view carries it; the permit ends when `fn` settles.
 async function underPermit(b, args, fn) {
-  const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
+  const { withRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
   const { facets, end } = b.sendPermitFacets(args);
   try { return await fn((req) => withRequestScope(req, facets)); } finally { end(); }
 }
@@ -486,10 +486,10 @@ test('a table publish the customization lock refused names the lock in its stop;
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     s.wire.script((e) => /PublishXml/.test(e.path), answer);
     // The build's own table publisher (host/managed-scope-publisher.js), which is what sent the live publish.
-    const publisher = require('#model-apps/scripts/host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+    const publisher = require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
     s.barrier.route('account', 'test');
     const halted = await publisher.flush(['account']).then(() => null, (e) => e);
-    const stop = require('#model-apps/scripts/host/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
+    const stop = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
     assert.ok(stop, String(halted && halted.message));
     assert.match(stop.message, says);
     assert.equal(s.wire.publishes('account').length, 1, 'sent once');
@@ -515,7 +515,7 @@ test('a managed publish over a solution-bound SDK keeps its permit through each 
     if (kind === 'client') out = await publishForms(s.sdk, s.store, s.barrier, [MAIN_G]);
     if (kind === 'dashboard') out = await publishDashboard(s.sdk, s.store, s.barrier, 'dashboard', 'service', DASH2);
     if (kind === 'table publisher') {
-      const publisher = require('#model-apps/scripts/host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+      const publisher = require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
       s.barrier.route('account', 'test');
       await publisher.flush(['account']);
       out = s.store.readGroup('form', 'account/main').committed.publication.state;
@@ -789,7 +789,7 @@ test('an owed stable chart is paid only by a publish of its table: live as owed 
   const CHART = '32323232-3232-4323-8323-323232323232';
   const CHART_G = { family: 'chart', key: 'account/by owner' };
   const VIEW_G = { family: 'view', key: 'account/active' };
-  const { savedQueryLayerSha256 } = require('#model-apps/engine/managed/savedquery-published.js');
+  const { savedQueryLayerSha256 } = require('../../../../../plugins/model-apps/engine/managed/savedquery-published.js');
   const chart = { savedqueryvisualizationid: CHART, name: 'By owner', description: null, primaryentitytypecode: 'account', datadescription: '<datadefinition/>', presentationdescription: '<Chart/>' };
   const view = { savedqueryid: VIEW, name: 'Active', description: null, returnedtypecode: 'account', fetchxml: '<fetch v="1"/>', layoutxml: '<grid/>' };
   const owe = (store, family, key, id, row, baseGeneration = null) => {
@@ -838,7 +838,7 @@ test('an owed stable chart is paid only by a publish of its table: live as owed 
   // Committed again while its published layer was read: the read judged the earlier generation, so it pays nothing.
   const raced = await arrange();
   const was = raced.store.readGroup('chart', CHART_G.key).committed.generation;
-  const readers = { ...require('#model-apps/engine/managed/layer-readers.js').LAYER_READERS };
+  const readers = { ...require('../../../../../plugins/model-apps/engine/managed/layer-readers.js').LAYER_READERS };
   const readChart = readers.chart;
   readers.chart = async (client, group) => {
     const read = await readChart(client, group);
@@ -1343,7 +1343,7 @@ test('an uncertain publication that a fresh read does not prove stays blocked: n
   assert.deepEqual(answer, { confirmed: [], unconfirmed: both.map((g) => ({ ...g, code: PUBLICATION_UNCONFIRMED })) });
   assert.deepEqual(states(n.store), ['unconfirmed', 'unconfirmed'], 'the live one is not confirmed without its sibling');
   assert.equal(await codeOf(publishForms(n.sdk, n.store, n.barrier, both)), PUBLICATION_UNCONFIRMED);
-  const failing = { ...require('#model-apps/engine/managed/layer-readers.js').LAYER_READERS, form: async () => { throw new Error('reset'); } };
+  const failing = { ...require('../../../../../plugins/model-apps/engine/managed/layer-readers.js').LAYER_READERS, form: async () => { throw new Error('reset'); } };
   assert.deepEqual((await confirmUncertainPublication({ store: n.store, barrier: n.barrier, scope: ACCOUNT, client: n.sdk.dataverse, readers: failing })).unconfirmed.map((u) => u.code), [PUBLICATION_UNVERIFIED, PUBLICATION_UNVERIFIED]);
   assert.deepEqual((await confirmUncertainPublication({ store: n.store, barrier: n.barrier, scope: ACCOUNT, client: n.sdk.dataverse, readers: {} })).unconfirmed.map((u) => u.code), [LAYER_READER_MISSING, LAYER_READER_MISSING]);
   assert.equal(s.wire.publishes().length, 1, 'nothing was sent again');
@@ -2668,7 +2668,7 @@ test('publication refusals: a send answered but not read back names its own disp
   const b = await setup();
   committedForm(b, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
   let reads = 0;
-  const { LAYER_READERS } = require('#model-apps/engine/managed/layer-readers.js');
+  const { LAYER_READERS } = require('../../../../../plugins/model-apps/engine/managed/layer-readers.js');
   const unread = await send(b, { ...LAYER_READERS, form: async (...args) => { reads += 1; if (reads > 1) throw new Error('reset'); return LAYER_READERS.form(...args); } });
   assert.match(unread.message, /could not be read back/);
   assert.deepEqual(shapeOf(unread), blockedBy(pubOf(b.store).dispatchToken));
@@ -2799,7 +2799,7 @@ test('caption diagnostics are fail-safe: a helper that throws, answers anything 
 });
 
 test('caption diagnostics compare one cell by its id, its tab, section and control, one language at a time — anything ambiguous or unread names nothing', () => {
-  const { cellCaptionDifferences, formatCaptionDifferences } = require('#model-apps/engine/managed/caption-diagnostics.js');
+  const { cellCaptionDifferences, formatCaptionDifferences } = require('../../../../../plugins/model-apps/engine/managed/caption-diagnostics.js');
   const pair = (s, p) => cellCaptionDifferences(captionForm(s), captionForm(p));
   assert.deepEqual(pair(cellXml(CAP_CELL, 'A'), cellXml(CAP_CELL, 'B')), { entries: [{ cellId: CAP_CELL, languageCode: 1033 }], omittedCount: 0 });
   assert.equal(pair(cellXml(CAP_CELL, 'A'), cellXml(CAP_CELL, 'A')), null, 'the same caption');
@@ -2835,7 +2835,7 @@ test('caption diagnostics never reach a dashboard or a created form, and never c
   assert.equal(adopted.e.message.split('. managed form "account/main": Caption difference')[0], run.e.message, 'the same generic stop before the diagnostic');
   assert.deepEqual(adopted.requests, run.requests, 'the same requests');
   // The dashboard reader is not the form reader: an adopted dashboard root gets no diagnostic.
-  const { readSystemFormRootLayers } = require('#model-apps/engine/managed/systemform-published.js');
+  const { readSystemFormRootLayers } = require('../../../../../plugins/model-apps/engine/managed/systemform-published.js');
   const d = await setup();
   d.wire.putForm({ formid: DASH, name: 'Ops', objecttypecode: 'none', type: 0, formxml: PUBLISHED_SPLIT }, { publishedToo: true });
   d.wire.saved.get(DASH).formxml = SAVED_SPLIT;
@@ -3005,7 +3005,7 @@ test('publication read-back: a published read that lags behind a publish is read
   assert.match(once.out.message, /does not show what it shipped/);
   assert.equal(pubOf(once.s.store).state, 'unconfirmed');
   // A re-read that fails is not waited out: the scope is unconfirmed at once and blocked for the run.
-  const { LAYER_READERS } = require('#model-apps/engine/managed/layer-readers.js');
+  const { LAYER_READERS } = require('../../../../../plugins/model-apps/engine/managed/layer-readers.js');
   let reads = 0;
   waits.length = 0;
   const failing = await run(5, { sleep }, { ...LAYER_READERS, form: async (...args) => { reads += 1; if (reads > 2) throw new Error('reset'); return LAYER_READERS.form(...args); } });
@@ -3279,7 +3279,7 @@ for (const family of ['rule', 'bpf']) {
 }
 
 test('the engine route\'s table publisher names a table failed only after the dispatch mark is recorded: a mark that fails sends nothing and names none', async () => {
-  const { createManagedTablePublisher } = require('#model-apps/scripts/host/managed-scope-publisher.js');
+  const { createManagedTablePublisher } = require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js');
   const s = await setup();
   await runManagedFeature({ ...ports(s.wire, s.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' }), store: s.store, barrier: s.barrier });
   const provision = Object.freeze({});
@@ -3299,13 +3299,13 @@ test('the engine route\'s table publisher names a table failed only after the di
 // The next run's one read-only pass over a view's table publish an earlier run lost (host/view-publication-recovery.js), over the
 // real store, barrier, layer readers and table publisher. Proof needs every group of the dispatch to show what it shipped and one
 // layer the publish changed; whatever stays uncertain is said unproved with that dispatch's own approval and nothing else.
-const { visit: visitLostViewPublish } = require('#model-apps/scripts/host/view-publication-recovery.js');
-const { createManagedTablePublisher } = require('#model-apps/scripts/host/managed-scope-publisher.js');
+const { visit: visitLostViewPublish } = require('../../../../../plugins/model-apps/scripts/host/view-publication-recovery.js');
+const { createManagedTablePublisher } = require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js');
 const LOST_VIEWS = [['account/active', '41414141-4141-4414-8414-414141414141'], ['account/open', '42424242-4242-4424-8424-424242424242'], ['contact/active', '43434343-4343-4434-8434-434343434343']];
 const lostViewRow = (id, v, table = 'account') => ({ savedqueryid: id, name: id.slice(0, 2), description: null, returnedtypecode: table, fetchxml: `<fetch v="${v}"/>`, layoutxml: '<grid/>' });
 // A view saved changed and committed owing its table's publish, as the views phase leaves it before that publish.
 function owedView(s, [key, id], table = 'account') {
-  const { savedQueryLayerSha256 } = require('#model-apps/engine/managed/savedquery-published.js');
+  const { savedQueryLayerSha256 } = require('../../../../../plugins/model-apps/engine/managed/savedquery-published.js');
   const scope = { type: 'table', table };
   s.wire.putQuery('savedqueries', 'savedqueryid', lostViewRow(id, 0, table), { publishedToo: true });
   s.wire.putQuery('savedqueries', 'savedqueryid', lostViewRow(id, 1, table));

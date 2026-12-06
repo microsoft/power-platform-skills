@@ -21,11 +21,11 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
-const { acquireAppPagesLease, withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
-const ownership = require('#model-apps/scripts/host/page-ownership-records.js');
-const { writePublishedPages, publishedRecordPath } = require('#model-apps/scripts/host/page-publish-records.js');
-const { writeBaseline } = require('#model-apps/scripts/host/deployed-baseline.js');
+const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
+const { acquireAppPagesLease, withAppBuildLease } = require('../../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const ownership = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { writePublishedPages, publishedRecordPath } = require('../../../../../../plugins/model-apps/scripts/host/page-publish-records.js');
+const { writeBaseline } = require('../../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
 const { because } = require('./records-reasons.js');
 
 const APP = 'Contoso_App';
@@ -160,7 +160,7 @@ const adapter = {
   'page-own-noted': async ({ port }, { token, records }) => leasedWord(await port.withLease(APP, { family: 'pages' }, async (lease) => {
     const words = [];
     if (token) {
-      require('#model-apps/scripts/host/output-redaction.js').noteToken(token);
+      require('../../../../../../plugins/model-apps/scripts/host/output-redaction.js').noteToken(token);
       const file = ownershipFile({ ...records[0], name: `Page ${token}` });
       try { words.push((await port.publish(file.name, utf8(file.text), { action: 'create-if-absent', under: lease })).kind); } catch (error) { words.push(error instanceof TypeError ? 'misuse' : `failed: ${error.message}`); }
     }

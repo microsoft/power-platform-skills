@@ -71,7 +71,7 @@ const oracle = { skip: !process.env.TYPESCRIPT_ORACLE_PATH && 'TYPESCRIPT_ORACLE
 // ones TypeScript's own parser finds: so the scans cannot be blinded (code read as a comment) or polluted (a comment read as code) by a script's text.
 test('the comments the lexer finds in every production script are the ones TypeScript finds', oracle, () => {
   const ts = loadTypescriptOracle();
-  const { commentRanges } = require('#model-apps/engine/features/pages/source-literals.js');
+  const { commentRanges } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
   for (const file of productionScripts()) {
     const code = fs.readFileSync(file, 'utf8');
     // A `#!` line is the parser's shebang, not a comment it reports; the lexer hears it as one.
@@ -84,7 +84,7 @@ test('the comments the lexer finds in every production script are the ones TypeS
 // the JSDoc's end, and failed the comparison above for a script whose comments the lexer had read correctly.
 test('the TypeScript oracle reads a JSDoc as one comment, with no comment inside it', oracle, () => {
   const ts = loadTypescriptOracle();
-  const { commentRanges } = require('#model-apps/engine/features/pages/source-literals.js');
+  const { commentRanges } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
   const cases = [
     ['/** @param {number} x // a count */\nfunction f(x) {}\n', [[0, 35]]],
     ['/** {@link f} // x */\nfunction f() {}\n', [[0, 21]]],

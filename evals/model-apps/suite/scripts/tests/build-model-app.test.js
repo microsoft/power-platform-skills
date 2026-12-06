@@ -231,8 +231,8 @@ test('language resolution refuses when org-language discovery fails, naming the 
 });
 
 test('an apply that cannot read the base language says the environment was not reached or did not answer, names it and the cause, and does not ask for a language code', async () => {
-  const { resolveAuthoringLanguage } = require('#model-apps/scripts/host/entity-provision.js');
-  const { readOrgLanguageCode } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { resolveAuthoringLanguage } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+  const { readOrgLanguageCode } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (request) => resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, readOrg: (url, failed) => readOrgLanguageCode(url, request, failed), provisionedLanguages: async () => null });
   const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
@@ -258,14 +258,14 @@ test('an apply that cannot read the base language says the environment was not r
 // same refusals, word for word, and the same language; the provisioned list is read through the port too. A port that lacks a read is
 // refused by name before anything is read.
 test('the authoring language read through the languages port stops and resolves as the injected readers do', async () => {
-  const { resolveAuthoringLanguage } = require('#model-apps/scripts/host/entity-provision.js');
-  const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
+  const { resolveAuthoringLanguage } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+  const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (answer, provisioned = null, languageCode) => {
     const request = async (url, method, apiPath) => (apiPath === 'RetrieveProvisionedLanguages'
       ? { status: 200, data: { RetrieveProvisionedLanguages: provisioned } }
       : answer());
-    const { languages } = nodePorts({ languageReads: { load: () => require('#model-apps/scripts/host/dataverse-auth.js'), request } });
+    const { languages } = nodePorts({ languageReads: { load: () => require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js'), request } });
     return resolveAuthoringLanguage({ envUrl: env, languageCode, spec: {}, warn: () => {}, languages });
   };
   const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
@@ -494,7 +494,7 @@ const SERVICE_URL = "https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filte
 const serviceError = (statusCode, words, url = SERVICE_URL) => Object.assign(new Error(`${statusCode > 0 ? `HTTP ${statusCode} from ${url}` : `Transport failure reaching ${url}`}: ${words}`), { code: 'CONNECTION_ERROR', statusCode, url });
 
 test('isTransientHalt: a halt is judged by the failure it wraps — its own message, which quotes the maker, is never read', () => {
-  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+  const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const quoting = 'security role "SQL Timeout Reader" could not be authored: same-name role is managed';
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed' })), false, 'a halt with no failure behind it');
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed', cause: new Error('same-name role is managed') })), false, 'a failure with nothing transient in it');
@@ -544,7 +544,7 @@ test('transient auto-retry: a refusal whose message quotes a name that reads as 
 // Live-captured words, renamed onto the support-desk sample: a view pushed moments after the build created the relationship whose lookup the view names. `new_CustomerId` is declared with mixed case; Dataverse
 // reports the logical (lower-case) name.
 const LAG_WORDS = "The column, fetchxml, has invalid fetch.  Error : 'new_ticket' entity doesn't contain attribute with Name = 'new_customerid' and NameMapping = 'Logical' (look up";
-const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('#model-apps/scripts/host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
+const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
 
 test('isTransientHalt: the lag is run again when the service names it by its code and the spec creates the column — and by nothing the answer\'s words say', () => {
   const spec = desk;
@@ -605,8 +605,8 @@ test('transient auto-retry: a view rejected for a lookup the build just created 
 test('transient auto-retry: an attempt that noted a final push outcome is never run again, even when the error it reports is transient', async () => {
   // A sibling's write whose outcome is final (engine/managed/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
   // running the attempt again would send that write again, whichever error the limiter reported.
-  const { noteFinalOutcome } = require('#model-apps/engine/support/push-facts.js');
-  const publicationBarrier = require('#model-apps/scripts/host/publication-barrier.js').createPublicationBarrier();
+  const { noteFinalOutcome } = require('../../../../../plugins/model-apps/engine/support/push-facts.js');
+  const publicationBarrier = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js').createPublicationBarrier();
   const { sdk } = mockSdk();
   const sent = [];
   const push = sdk.pushArtifact;
@@ -795,7 +795,7 @@ test('transient auto-retry: the same answers for a table the build did not creat
 });
 
 test('isTransientHalt: the lag of a created table is read only where the build marked the table, and the answer names no other', () => {
-  const { markFreshTable } = require('#model-apps/scripts/host/retry-policy.js');
+  const { markFreshTable } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   const answers = [noTable(), lagAnswer(notInCache('new_ticket'), '0x80041102')];
   for (const answer of answers) {
     assert.strictEqual(isTransientHalt(answer, { spec: desk }), false, 'no mark: the answer alone decides nothing');
@@ -1008,7 +1008,7 @@ test('transient auto-retry: a non-transient halt is NOT retried', async () => {
 // nothing may be sent (`retryNotBefore`). The loop that runs the build again then waits for THAT — never its own, shorter, backoff — and every wait it spends on a throttle comes out of the budget the backend spends from:
 // five minutes for the whole run (engine/transport/throttle-budget.js). A wait that does not fit ends the run with a halt that says what the service asked, and that a later run continues.
 const throttleDriver = async ({ failures, budget, retryDelayMs, spec = desk, onRun }) => {
-  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+  const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   let attempts = 0;
@@ -1057,7 +1057,7 @@ test('retry loop: the wait the service asked for crosses to the build — it is 
 
 test('retry loop: the ask is a moment on the clock — what has passed since the answer is not waited again, and a fraction of a second is waited as the whole second the service counts in', async () => {
   // The failure was raised 2.5 s before the loop looked at it (the layers between did work): 4.5 s of the 7 s are left, and that is waited as 5 s.
-  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+  const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   const sleeps = [];
@@ -1104,7 +1104,7 @@ test('retry loop: every wait the build adds for a throttle comes out of one budg
 });
 
 test('retry loop: the budget is the run\'s — the backend\'s waits count, so what is left for the build is what the backend did not spend — and a caller may give a smaller one', async () => {
-  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
   // The backend spent 250 s: a 60 s ask does not fit in the 50 that are left.
   const spentByBackend = makeThrottleBudget();
   spentByBackend.spend(250000);
@@ -1219,13 +1219,13 @@ const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
 // generative page saved and not published (the halt `pages-publish-failed`), whose next run does not compare the compiled runtime the service publishes, so it keeps
 // the ordinary wait. Each carries the publish's answer as its cause.
 const pageRefused = (opts) => {
-  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-  const { retryFrom } = require('#model-apps/scripts/host/retry-policy.js');
+  const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+  const { retryFrom } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return new BuildHalt(`page "Overview" was updated as p1 and saved, but publishing it failed (${cause.message})`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(cause) });
 };
 const resourceRefused = (opts) => {
-  const { serviceFailure } = require('#model-apps/scripts/host/retry-policy.js');
+  const { serviceFailure } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return Object.assign(serviceFailure(`Web resource 'contoso_/app.js' (wr-1): ${cause.message}`, { cause }), { code: 'WEB_RESOURCE_UNVERIFIED', id: 'wr-1' });
 };
@@ -1269,7 +1269,7 @@ test('retry loop: the Retry-After of a lock-refused publish is honoured — a lo
 });
 
 test('retry loop: the lock\'s own wait takes no more than the budget has left — and when not even the ordinary backoff fits, the build stops as it did', async () => {
-  const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
   const spent = (ms) => { const b = makeThrottleBudget(); b.spend(ms); return b; };
   const tight = await throttleDriver({ budget: spent(280000), failures: (n) => (n === 1 ? resourceRefused() : null) });
   assert.strictEqual(tight.halt, null);
@@ -1305,8 +1305,8 @@ test('retry loop: only a 429 that names the lock by its code, answered to a web-
 // a view's, a site map's, an app's (the SDK's, or the plugin's own publishAppComponents), the bulk publish — keeps the ordinary wait, as before: its next run is not
 // shown to write or read the target first, so a longer wait would only make a blind re-publish likelier to land.
 test('retry loop: a lock-refused publish whose next run is not proven to write or read its target first — a table, an app, the plugin\'s own app publish — keeps the ordinary 3, 6, 12 s', async () => {
-  const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-  const { retryFrom } = require('#model-apps/scripts/host/retry-policy.js');
+  const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+  const { retryFrom } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
   const bare = await throttleDriver({ failures: () => publishAnswerError() });
   assert.strictEqual(bare.attempts, 4);
   assert.deepStrictEqual(secondsOf(bare.sleeps), [3, 6, 12], `the SDK's table or app publish, refused by the lock: ${bare.sleeps}`);
@@ -1314,7 +1314,7 @@ test('retry loop: a lock-refused publish whose next run is not proven to write o
   const tableHalt = () => new BuildHalt('publishing table contoso_item failed', { phase: 'publish', code: 'publish-failed', recoverable: true, ...retryFrom(publishAnswerError({ code: '0x80071151', ask: { askedMs: 60000, notBefore: 1800000000000 + 60000 } })) });
   assert.deepStrictEqual(secondsOf((await throttleDriver({ failures: (n) => (n === 1 ? tableHalt() : null) })).sleeps), [3], 'under another halt, with a Retry-After of its own: the ordinary wait');
 
-  const { publishAppComponents } = require('#model-apps/engine/managed/app-components.js');
+  const { publishAppComponents } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
   const APP = '11111111-2222-3333-4444-555555555555';
   const refused = await publishAppComponents({ post: async () => ({ status: 429, headers: { 'Retry-After': '50' }, body: { error: { code: '0x80071151', message: LOCK_WORDS } } }) }, APP, { sleep: async () => {} }).then(() => null, (e) => e);
   assert.strictEqual(refused.code, 'APP_TABLES_NOT_PUBLISHED', 'the refusal is what it always was');
@@ -1762,11 +1762,11 @@ test('collision gate: a non-interactive dry run of an existing app says the appl
   const unattended = await dryRun(true, { nonInteractive: true });
   assert.match(unattended, / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists, and updating it needs --allow-destructive\. Pass that flag only when the maker has approved updating this app, or run the apply interactively\.$/, unattended);
   assert.doesNotMatch(unattended, /Re-run with --apply to execute/);
-  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('#model-apps/engine/support/stages.js').STAGES.data }]]) {
+  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('../../../../../plugins/model-apps/engine/support/stages.js').STAGES.data }]]) {
     assert.match(await dryRun(app, opts), /\. Re-run with --apply to execute\.$/, JSON.stringify({ app, opts }));
   }
   // A --stage data run plans no app step, but its apply runs the same gate: the unattended dry run reads whether the app exists.
-  assert.match(await dryRun(true, { nonInteractive: true, phases: require('#model-apps/engine/support/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
+  assert.match(await dryRun(true, { nonInteractive: true, phases: require('../../../../../plugins/model-apps/engine/support/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
   // A --changed-only apply that re-uploads page content only skips the gate, and only that apply can tell: the dry run says so, and does not over-predict.
   assert.match(await dryRun(true, { nonInteractive: true }, { changedOnlyPlan: true }), / An unattended apply \(--non-interactive\) will refuse unless --changed-only finds that only page content changed \(that fast apply does not run this check\): app 'new_supportdesk' already exists, and updating it needs --allow-destructive\./);
 });
@@ -2698,9 +2698,9 @@ test('destructive gate: a record the build cannot lock is left in place, and an 
   // The record's check and change happen under the workspace lease. A lease another writer holds
   // (the test holds it here) means the record may be changing under this build. The builds borrow a build lease taken
   // before the workspace lease is held: a build that takes its own takes the workspace lease first, at its start.
-  const { acquireLease, releaseLease } = require('#model-apps/scripts/host/apply-snapshot-store.js');
-  const { withAppBuildLease } = require('#model-apps/scripts/host/app-operation-lease.js');
-  const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
+  const { acquireLease, releaseLease } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+  const { withAppBuildLease } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+  const { appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const { sdk } = mockSdk();
   const workspaceDir = makeTestWorkspace('lease-held');
   try {
@@ -3004,7 +3004,7 @@ test('partial-apply exception: a changed-only pages-only fast apply is NOT refus
 // Mandatory fail-closed page verify gate
 // ---------------------------------------------------------------------------
 
-const { PHASES, STAGES } = require('#model-apps/engine/support/stages.js');
+const { PHASES, STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
 
 // A minimal page-bearing spec (implemented tsx pages). Used in the mandatory gate tests.
 function pageBearingSpec() {
@@ -3117,7 +3117,7 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   // source match alone would keep passing if `entityPrivileges` were made conditional again on something
   // the build does not supply. A bare object is enough: every base reader is a lazy closure, so this asserts
   // PRESENCE, which is exactly what verify-spec's method-presence gate tests.
-  const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
+  const { inlineVerifyReader } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
   const reader = inlineVerifyReader({ provisionSdk: {}, isolatedReader: {} }, { app: { uniqueName: 'contoso_app' } }, { genpage: {}, workspaceDir: __dirname });
   for (const name of ['rolePrivileges', 'entityPrivileges']) {
     assert.strictEqual(typeof reader[name], 'function',
@@ -3758,7 +3758,7 @@ test('a phase-limited build forwards its phase subset to verify', async () => {
   // `--stage data` is used because `--apply` refuses arbitrary partial ranges — only a full build,
   // exactly `STAGES.data`, or the `--changed-only` pages fast apply are sanctioned (design §14), and
   // a refused build never reaches verify at all.
-  const { STAGES } = require('#model-apps/engine/support/stages.js');
+  const { STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
   const { sdk } = mockSdk();
   let receivedOpts = null;
   const verify = async (s, o) => { receivedOpts = o; return { ok: true, checks: [], missing: [] }; };
@@ -3993,7 +3993,7 @@ test('--preview-push: refusals, warnings, an item not prepared and a write that 
 });
 
 test('--preview-push: a preview that failed with a 403 prints its code and HTTP status, and none of the service\'s words', async () => {
-  const { findingOf } = require('#model-apps/engine/support/readonly-operations.js');
+  const { findingOf } = require('../../../../../plugins/model-apps/engine/support/readonly-operations.js');
   const SENTINEL = 'SENTINEL-record-value-41c9';
   const error = findingOf(Object.assign(new Error(`HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.2/systemforms: ${SENTINEL}`), { statusCode: 403 }), 'PREVIEW_FAILED');
   const { out } = await previewDryRun({ ok: false, allEvaluated: false, error });

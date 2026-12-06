@@ -19,13 +19,13 @@ const ENV = 'https://contoso.crm.dynamics.com';
 const READ = `${ENV}/api/data/v9.2/WhoAmI`;
 
 // Patched before the host is loaded: it takes these by destructuring at load.
-const nodeTransport = require('#model-apps/scripts/host/node-transport.js');
-const bases = require('#model-apps/scripts/host/build-root-bases.js');
-const binding = require('#model-apps/scripts/host/workspace-binding.js');
-const runTransport = require('#model-apps/engine/transport/run-transport.js');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { createEngineEntry } = require('#model-apps/scripts/host/sdk-build.js');
-const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const nodeTransport = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
+const bases = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
+const binding = require('../../../../../plugins/model-apps/scripts/host/workspace-binding.js');
+const runTransport = require('../../../../../plugins/model-apps/engine/transport/run-transport.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { createEngineEntry } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
 
 const wire = [];
 const bearers = [];
@@ -76,7 +76,7 @@ after(() => {
 
 beforeEach(() => { wire.length = 0; bearers.length = 0; sessions.length = 0; stage.bases = null; stage.probe = null; });
 
-const { planBuildHost, PLAN_READ_ONLY } = require('#model-apps/scripts/host/build-plan-host.js');
+const { planBuildHost, PLAN_READ_ONLY } = require('../../../../../plugins/model-apps/scripts/host/build-plan-host.js');
 
 // As build-model-app.js runBuildCommand makes the plan host: its own engine entry pair, its own throttle budget.
 async function makePlan(overrides = {}) {
@@ -142,7 +142,7 @@ test('the lease\'s create port refuses: a body that creates rejects plan-read-on
   // The lease's record is private to the entry pair, so the port is read the only way a body can: `run` hands the body the lease's
   // create port as `opts.creates`. A pair over a body that only asks it to create (engine/build/entry-pair.js entriesOver, the same factory
   // the build's own pair comes from) keeps the seal and the run the host is handed.
-  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
   const seen = [];
   const pair = entriesOver(async (_spec, opts) => { seen.push(Object.isFrozen(opts.creates)); return opts.creates.run({ kind: 'table' }); }).createEngineEntry();
   const built = await makePlan({ seal: pair.seal, run: pair.run });
@@ -153,7 +153,7 @@ test('the lease\'s create port refuses: a body that creates rejects plan-read-on
   } finally { built.made.cleanup(); }
 });
 test('after cleanup() the lease is ended and a send is not carried (c)', async () => {
-  const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+  const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
   const ran = [];
   const pair = entriesOver(async () => { ran.push('body'); return {}; }).createEngineEntry();
   const built = await makePlan({ seal: pair.seal, run: pair.run });

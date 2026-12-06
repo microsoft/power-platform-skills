@@ -106,8 +106,8 @@ describe(`sample data through the engine, ${ROWS} rows, needs no more heap than 
 // one the teardown and preview commands use. A spec's members reach the operation as they are, in the same order; an own "__proto__"
 // member (JSON.parse makes one) stays a member, so the run plans as for the spec without it instead of refusing the request.
 test('the sample-data host strips the rows with the shared helper, and plans alike', async () => {
-  const host = require('#model-apps/scripts/host/sample-data-run.js');
-  const { withoutSampleRows } = require('#model-apps/engine/support/spec-without-sample-rows.js');
+  const host = require('../../../../../plugins/model-apps/scripts/host/sample-data-run.js');
+  const { withoutSampleRows } = require('../../../../../plugins/model-apps/engine/support/spec-without-sample-rows.js');
   assert.equal(host.withoutSampleRows, withoutSampleRows);
   const text = JSON.stringify({
     solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },

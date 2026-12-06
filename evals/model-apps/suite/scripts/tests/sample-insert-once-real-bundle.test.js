@@ -22,7 +22,7 @@ const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
-const { stampAnswerEvidence } = require('#model-apps/engine/transport/answer-evidence.js');
+const { stampAnswerEvidence } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
 
 // One table whose sample rows have no key: the second row has no primary name, so the build cannot match the rows by name
 // (entity-provision.js chooseMatchOn) and the SDK inserts every row it is given.

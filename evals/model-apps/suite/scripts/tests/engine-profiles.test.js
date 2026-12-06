@@ -17,14 +17,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
-const { createEngine, CAPABILITIES, CODES, PROFILES } = require('#model-apps/engine/index.js');
-const { assertProfileComplete } = require('#model-apps/engine/policy.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, RULES } = require('#model-apps/engine/contract/request-policy.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('#model-apps/engine/contract/spec-features.js');
-const { renderCatalog } = require('#model-apps/engine/render-catalog.js');
-const { rolloutFlags } = require('#model-apps/scripts/host/engine-node-host.js');
-const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { createEngine, CAPABILITIES, CODES, PROFILES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { assertProfileComplete } = require('../../../../../plugins/model-apps/engine/policy.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, RULES } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('../../../../../plugins/model-apps/engine/contract/spec-features.js');
+const { renderCatalog } = require('../../../../../plugins/model-apps/engine/render-catalog.js');
+const { rolloutFlags } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
+const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/host/node/url.js');
 const { committedSpecs, mutations } = require('./helpers/cli-characterization.js');
 const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
@@ -86,9 +86,9 @@ test('every section the validators accept has a cell in both profiles, and these
 });
 
 test('a declared view, chart or web resource is a feature use, decided by the predicate the build itself uses', () => {
-  const { isDeclaredView } = require('#model-apps/engine/contract/view-reconcile.js');
-  const { isDeclaredChart } = require('#model-apps/engine/contract/chart-reconcile.js');
-  const { isDeclaredWebResource } = require('#model-apps/engine/features/web-resources/web-resource-reconcile.js');
+  const { isDeclaredView } = require('../../../../../plugins/model-apps/engine/contract/view-reconcile.js');
+  const { isDeclaredChart } = require('../../../../../plugins/model-apps/engine/contract/chart-reconcile.js');
+  const { isDeclaredWebResource } = require('../../../../../plugins/model-apps/engine/features/web-resources/web-resource-reconcile.js');
   const facets = [['views', isDeclaredView], ['charts', isDeclaredChart], ['webResources', isDeclaredWebResource]];
   const used = (spec) => featuresUsedBy(spec).map((f) => f.key);
   const entries = [{ reconcile: 'declared', name: 'a' }, { reconcile: 'created', name: 'b' }, { name: 'c' }, null, 'declared', 0, [], { reconcile: 'Declared' }];
@@ -431,7 +431,7 @@ test('describe() lists only what the capabilities supplied allow', () => {
 // own property it never names is never evaluated, and a port it does not supply is never looked at. Profile names are the closed
 // list: the inherited name is read, and only 'local' is accepted (the Node host is the command line).
 test('the Node host reads its options object as given: inherited policy is honoured, unread getters are never evaluated', () => {
-  const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
+  const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
   const restricted = (own = {}, profile = 'local') => Object.assign(Object.create({ profile, capabilities: [] }), own);
   for (const options of [restricted(), restricted({ defaults: true, tokens: {} })]) {
     const description = createNodeEngine(options).describe();
@@ -478,7 +478,7 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
 });
 
 test('the Node host is the command line: it refuses the hosting profile, and nothing outside the closed list', () => {
-  const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
+  const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
   for (const profile of ['hosting', 'cowork', '']) {
     assert.throws(() => createNodeEngine({ env: {}, profile }), (err) => err instanceof TypeError && /'local' profile only/.test(err.message), profile);
   }
@@ -486,7 +486,7 @@ test('the Node host is the command line: it refuses the hosting profile, and not
 });
 
 test('the Node host declares exactly the capabilities it binds: its six by default, the ones asked for otherwise', () => {
-  const { createNodeEngine, NODE_CAPABILITIES } = require('#model-apps/scripts/host/engine-node-host.js');
+  const { createNodeEngine, NODE_CAPABILITIES } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
   assert.deepEqual(Object.keys(NODE_CAPABILITIES), ['files', 'environment', 'external', 'browser', 'compiler', 'journal']);
   assert.deepEqual(createNodeEngine({ env: {} }).describe().capabilities, Object.keys(NODE_CAPABILITIES));
   assert.deepEqual(createNodeEngine({ env: {}, capabilities: ['environment', 'files', 'disk'] }).describe().capabilities, ['files', 'environment']);
@@ -494,7 +494,7 @@ test('the Node host declares exactly the capabilities it binds: its six by defau
 });
 
 test('the Node host encodes a CLI request as the plain data it stands for, and the plan options come back as the CLI built them', async () => {
-  const { createNodeEngine, encodeRequest } = require('#model-apps/scripts/host/engine-node-host.js');
+  const { createNodeEngine, encodeRequest } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
   class Thing {}
   const thing = new Thing();
   const set = new Set(['x']);
@@ -525,8 +525,8 @@ test('the Node host encodes a CLI request as the plain data it stands for, and t
 });
 
 test('the Node host converts a Set or a Map only where a plan option rebuilds one: its positions are exactly those options', () => {
-  const { ENCODED_POSITIONS } = require('#model-apps/scripts/host/engine-node-host.js');
-  const { PLAN_OPTIONS } = require('#model-apps/engine/operations/app-plan.js');
+  const { ENCODED_POSITIONS } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
+  const { PLAN_OPTIONS } = require('../../../../../plugins/model-apps/engine/operations/app-plan.js');
   const rebuilt = Object.keys(PLAN_OPTIONS).filter((name) => PLAN_OPTIONS[name].rebuild);
   const named = [...new Set(ENCODED_POSITIONS.map((p) => { assert.deepEqual(p.path.slice(0, 2), ['input', 'options']); return p.path[2]; }))];
   assert.deepEqual(named.sort(), rebuilt.sort());
@@ -534,7 +534,7 @@ test('the Node host converts a Set or a Map only where a plan option rebuilds on
 });
 
 test('the Node host converts only what really is a collection: any other value at a plan option is passed on unchanged, and run() never throws', async () => {
-  const { createNodeEngine, encodeRequest, ENCODED_POSITIONS } = require('#model-apps/scripts/host/engine-node-host.js');
+  const { createNodeEngine, encodeRequest, ENCODED_POSITIONS } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
   const revoked = Proxy.revocable({}, {});
   revoked.revoke();
   const hostileProto = new Proxy({}, { getPrototypeOf() { throw new Error('getPrototypeOf trap'); } });
@@ -583,7 +583,7 @@ test('the Node host converts only what really is a collection: any other value a
 });
 
 test('the Node host copies a request as data: an own __proto__ key stays an own key, any depth is copied, and no getter runs', async () => {
-  const { createNodeEngine, encodeRequest } = require('#model-apps/scripts/host/engine-node-host.js');
+  const { createNodeEngine, encodeRequest } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
   const parsed = JSON.parse('{"__proto__":{"label":"fixture"},"x":1}');
   const encoded = encodeRequest({ op: 'spec.validate', input: { spec: parsed } });
   assert.ok(Object.prototype.hasOwnProperty.call(encoded.input.spec, '__proto__'), 'an own data property');

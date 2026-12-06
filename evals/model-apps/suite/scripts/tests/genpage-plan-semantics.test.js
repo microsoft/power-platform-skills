@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const semantics = require('#model-apps/scripts/host/genpage-plan-semantics.js');
+const semantics = require('../../../../../plugins/model-apps/scripts/host/genpage-plan-semantics.js');
 
 const A1 = [
   '- Decision: Use opportunity.customerid directly referencing the selected account; exclude opportunities whose customer is one of that account\'s contacts.',
@@ -371,7 +371,7 @@ test('a newly authored plan must carry every part; an older one is not asked to'
 // module leaves Node.
 test('page-file keys: the engine\'s normalizePath answers path.posix.normalize for every spelling a page file can take', () => {
   const path = require('node:path');
-  const { normalizePath } = require('#model-apps/engine/support/logical-path.js');
+  const { normalizePath } = require('../../../../../plugins/model-apps/engine/support/logical-path.js');
   const corpus = ['a.tsx', './a.tsx', '/a.tsx', 'a/', 'a//b.tsx', '.', '..', '../a.tsx', 'a/./b/../c.tsx', '/..', '//a', 'a\\b.tsx', 'pages/ x .tsx',
     'é/ü.tsx', 'a/b/../../..', './', '/', 'a/..', '~/a.tsx', 'C:/a.tsx', 'a/b/.', '...', '.a', 'a/.../b', 'src/pages/Orders.tsx', './src//pages/./Orders.tsx'];
   for (const spelling of corpus) assert.equal(normalizePath(spelling), path.posix.normalize(spelling), JSON.stringify(spelling));
@@ -394,7 +394,7 @@ test('plan semantics: the same records and comparison in a bare V8 realm as on N
   };
   assert.equal(answers(bare), answers(semantics));
   const golden = require('./fixtures/plan-semantics-goldens.json');
-  assert.deepStrictEqual(JSON.parse(semanticsVectors(bound(require('#model-apps/' + ENGINE)))), golden);
+  assert.deepStrictEqual(JSON.parse(semanticsVectors(bound(require('../../../../../plugins/model-apps/' + ENGINE)))), golden);
   assert.deepStrictEqual(JSON.parse(realm.run(`(${semanticsVectors})`)(bare)), golden);
   assert.deepStrictEqual([...realm.refused], []);
   assert.deepStrictEqual(realm.injected, []);
@@ -409,7 +409,7 @@ test('plan semantics: the records and comparison answer the goldens', () => {
 // The order of the names a host collation decides is the port's, not the engine's: a collation that reverses the code-unit order
 // reverses the lookup rows, paths and tied decision ids, and the default sorts (page files, targets, Used by) stay code-unit.
 test('plan semantics: the collate port decides the order of lookup rows, paths and decision ids of one number', () => {
-  const engine = require('#model-apps/' + ENGINE);
+  const engine = require('../../../../../plugins/model-apps/' + ENGINE);
   const reverse = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
   const rows = new Map([['a', { table: 'accounts', column: 'x', targets: ['b', 'a'], usedBy: [] }], ['b', { table: 'account', column: 'x', targets: [], usedBy: [] }]]);
   const read = { assumptions: null, pages: new Map([['p.tsx', { semantics: { entries: new Map([['R1', { id: 'R1' }], ['F1', { id: 'F1' }]]) }, lookups: { rows, paths: new Map(), strategy: 's' } }]]) };
@@ -421,7 +421,7 @@ test('plan semantics: the collate port decides the order of lookup rows, paths a
 });
 
 test('plan semantics: a host that hands in no collation is refused by name before anything is read', () => {
-  const engine = require('#model-apps/' + ENGINE);
+  const engine = require('../../../../../plugins/model-apps/' + ENGINE);
   const w = semantics.readWrittenSemantics(written());
   for (const [act, where] of [[() => engine.semanticRecord(w), 'semanticRecord'], [() => engine.semanticRecord(w, { collate: 'x' }), 'semanticRecord'], [() => engine.semanticRecord(w, null), 'semanticRecord'], [() => engine.compareSemantics(w, w, null), 'compareSemantics'], [() => engine.compareSemantics(w, w), 'compareSemantics'], [() => engine.compareSemantics(w, w, { promotions: true }), 'compareSemantics']]) {
     assert.throws(act, (error) => error instanceof TypeError && error.code === 'PORT_MISSING' && JSON.stringify(error.ports) === '["collate"]'

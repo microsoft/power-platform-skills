@@ -15,7 +15,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
-const { makeRunner, provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+const { makeRunner, provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const NAMES = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'];
 const SOLUTION = 'ContosoNames';

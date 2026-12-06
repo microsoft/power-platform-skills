@@ -6,8 +6,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
-const { createPowerAppsServiceClient, isAllowedHost, PowerAppsClientError, BAP_HOSTS, REQUEST_TIMEOUT_MS } = require('#model-apps/scripts/host/power-apps-service-client.js');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const { createPowerAppsServiceClient, isAllowedHost, PowerAppsClientError, BAP_HOSTS, REQUEST_TIMEOUT_MS } = require('../../../../../plugins/model-apps/scripts/host/power-apps-service-client.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 const TOKEN = 'power-apps-secret-token-value';
 const BAP_URL = 'https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01';
@@ -373,7 +373,7 @@ test('a body nested deeper than any real answer is replaced rather than walked, 
 });
 
 test('the SDK\'s error built from such an answer holds no token: it prints the body\'s message, and the message has been cleaned', async () => {
-  const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const { client } = harness({ token: JWT, answer: { statusCode: 403, headers: {}, body: JSON.stringify({ error: { code: 'InvalidAuthenticationToken', message: `Authorization rejected: ${JWT}` } }) } });
   const answered = await client.get(BAP_URL);
   const error = new ConnectionError(BAP_URL, answered.status, answered.body.error.message, answered.body);

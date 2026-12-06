@@ -110,7 +110,7 @@ test('the command line refuses each malformed --authorize key as pinned, before 
 });
 
 test('the engine decodes a file\'s base64 text as Node\'s Buffer did, for every pinned input', () => {
-  const { decodeBase64, encodeBase64 } = require('#model-apps/engine/support/base64.js');
+  const { decodeBase64, encodeBase64 } = require('../../../../../plugins/model-apps/engine/support/base64.js');
   const pinned = read('base64.json');
   for (const [name, { input, hex }] of Object.entries(pinned.decode)) {
     assert.equal(Array.from(decodeBase64(input), (b) => b.toString(16).padStart(2, '0')).join(''), hex, name);

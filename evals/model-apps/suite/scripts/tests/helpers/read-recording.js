@@ -19,7 +19,7 @@
 require('./replay-determinism.js');
 const path = require('node:path');
 const vm = require('node:vm');
-const readModule = require('#model-apps/engine/read/model-app.js');
+const readModule = require('../../../../../../plugins/model-apps/engine/read/model-app.js');
 
 // The codec, as source text, so the realm and Node each compile their own copy and each side tests `instanceof` against its own
 // built-ins. Every value is tagged (`{ $: kind, v }`), so a key named `$` in an answer is never mistaken for a tag:

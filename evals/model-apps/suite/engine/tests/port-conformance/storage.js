@@ -17,7 +17,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkStorage, checkStorageOpened } = require('#model-apps/engine/ports/storage.js');
+const { checkStorage, checkStorageOpened } = require('../../../../../../plugins/model-apps/engine/ports/storage.js');
 
 const TEMPORARY = Object.freeze(['preview', 'isolated-read', 'scratch']);
 // WorkspaceStorage keys are arrays of path segments, as the SDK passes them.

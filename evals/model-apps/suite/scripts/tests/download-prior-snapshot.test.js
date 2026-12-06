@@ -11,14 +11,14 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { pagesApp, swapGenpage } = require('./helpers/page-swap.js');
 const { traceDownload, withHiddenTable, keyedSpec, SCENARIOS, SWAP_A, SWAP_B } = require('./helpers/download-trace.js');
-const { readModelApp, specFileReaders, priorSpecReaders, loadPageParser, nodeReadServices } = require('#model-apps/scripts/download-model-app.js');
+const { readModelApp, specFileReaders, priorSpecReaders, loadPageParser, nodeReadServices } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
-const { takeSources } = require('#model-apps/engine/ports/sources.js');
-const { createNodeSources } = require('#model-apps/scripts/host/node/sources.js');
-const { utf8Port } = require('#model-apps/scripts/host/node/ports/utf8.js');
+const { takeSources } = require('../../../../../plugins/model-apps/engine/ports/sources.js');
+const { createNodeSources } = require('../../../../../plugins/model-apps/scripts/host/node/sources.js');
+const { utf8Port } = require('../../../../../plugins/model-apps/scripts/host/node/ports/utf8.js');
 const {
   capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED,
-} = require('#model-apps/engine/read/prior-snapshot.js');
+} = require('../../../../../plugins/model-apps/engine/read/prior-snapshot.js');
 
 const services = nodeReadServices();
 const FACT = { code: PRIOR_SPEC_UNSAFE_NOT_PRESERVED, notPreserved: ['languageCode', 'minimumPluginVersion'] };
@@ -141,7 +141,7 @@ test('a capture is the bytes read and nothing more, and each reader set decodes 
 
 test('a host decoder gives the text the engine decodes, and the pin from the readers decodes once for both', () => {
   const { decodeReplace } = utf8Port();
-  const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
+  const { decodeUtf8, UTF8_MODES } = require('../../../../../plugins/model-apps/engine/support/utf8.js');
   // ASCII (read as latin1), a kept byte order mark, other scripts, ill-formed sequences, an empty text, and a view into a larger buffer.
   const pool = Buffer.from('xx{"languageCode":1036}yy');
   const vectors = [Buffer.from('{"languageCode":1033}'), Buffer.from('\uFEFF{"a":"é"}'), Buffer.from('{"a":"日本 😀"}'),
@@ -162,7 +162,7 @@ test('a host decoder gives the text the engine decodes, and the pin from the rea
 
 test('the host decoder takes every view the engine decoder takes: any offset and length, another realm, a far offset', () => {
   const { decodeReplace } = utf8Port();
-  const { decodeUtf8, UTF8_MODES } = require('#model-apps/engine/support/utf8.js');
+  const { decodeUtf8, UTF8_MODES } = require('../../../../../plugins/model-apps/engine/support/utf8.js');
   const vm = require('node:vm');
   const same = (bytes, what) => assert.strictEqual(decodeReplace(bytes), decodeUtf8(bytes, UTF8_MODES.REPLACE), what);
   // Lengths 0-3 at offsets 0-3 of a buffer longer than the view and of one that ends with it: no word lies wholly inside these.

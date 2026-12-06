@@ -401,7 +401,7 @@ test('validatePage refuses a codeFile that escapes the working directory', () =>
   // Defence in depth: today `pageFile()` only returns a pinned codeFile for already-built pages
   // (which promotion skips), but codeFile is author-editable and download-derived, so the check
   // lives with the read rather than relying on that invariant holding forever.
-  const { validatePage } = require('#model-apps/scripts/promote-intent-pages.js');
+  const { validatePage } = require('../../../../../plugins/model-apps/scripts/promote-intent-pages.js');
   // The working directory is a folder inside this test's own temporary folder, so the file "outside" it is
   // still inside a folder the test removes (it used to be written straight into the OS temp folder).
   const dir = path.join(makeTempDir('promote-esc-'), 'work');

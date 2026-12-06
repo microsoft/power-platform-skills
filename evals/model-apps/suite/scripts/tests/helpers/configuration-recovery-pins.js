@@ -364,10 +364,10 @@ function rawTexts(records) {
 // receipt such a build leaves when it stops between recording the unit and sending its first request; read against that build's org.
 const UNSENT_API = 'contoso_Unsent';
 async function unsentState(tmpRoot, secrets = null) {
-  const A = require('#model-apps/scripts/host/configuration-artifacts.js');
-  const P = require('#model-apps/scripts/host/configuration-create-plan.js');
-  const S = require('#model-apps/scripts/host/configuration-create-state.js');
-  const { appUniqueName } = require('#model-apps/engine/contract/app-unique-name.js');
+  const A = require('../../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+  const P = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-plan.js');
+  const S = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-state.js');
+  const { appUniqueName } = require('../../../../../../plugins/model-apps/engine/contract/app-unique-name.js');
   const state = await faultedState(tmpRoot, 'lost', 2, secrets);
   const spec = { ...state.spec, customApis: [...state.spec.customApis, { ...state.spec.customApis[0], uniqueName: UNSENT_API }] };
   const appDir = path.join(state.caseDir, 'unsent');

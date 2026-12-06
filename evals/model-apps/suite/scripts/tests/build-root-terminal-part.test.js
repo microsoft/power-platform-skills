@@ -11,7 +11,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const ports = require('#model-apps/engine/gates/build-ports.js');
+const ports = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 
 const made = [];
 const realAuthority = ports.createTerminalAuthority;
@@ -42,8 +42,8 @@ probe.serve = async (answer) => {
   return Object.assign(server, { close: () => { entry.closed = true; return close(); } });
 };
 const { witness, RESULTS, failure, reachable, noDryCreate, noRootReads, noManagedRun, TERMINAL } = require('./helpers/build-root-witness.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createTerminalOpener } = require('#model-apps/engine/build/apply-lease-ports.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createTerminalOpener } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
 const { evidencedRoot } = probe;
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-terminal-part';

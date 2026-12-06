@@ -8,9 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const H = require('./helpers/protected-config-harness.js');
-const { createConfigurationRuntime, sweepPendingConfiguration } = require('#model-apps/scripts/host/configuration-build.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
-const { STAGES } = require('#model-apps/engine/support/stages.js');
+const { createConfigurationRuntime, sweepPendingConfiguration } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
 
 // Every read of `target` as `<label>.<key>` in `log`; a function member is logged again when it is called.
 function watched(target, label, log) {

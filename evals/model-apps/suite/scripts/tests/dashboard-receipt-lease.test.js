@@ -13,10 +13,10 @@ const assert = require('node:assert/strict');
 const { grantLease, settled, SOL } = require('./helpers/epoch-grant-lease.js');
 const { createManagedWire } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { expectedCreateBody } = require('#model-apps/scripts/host/create-request-body.js');
-const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { expectedCreateBody } = require('../../../../../plugins/model-apps/scripts/host/create-request-body.js');
+const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../../../../../plugins/model-apps/scripts/host/dashboard-recovery-workspace.js');
 const { catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 
 const FAMILY = Object.freeze({ kind: 'dashboard', collection: 'systemforms', idField: 'formid', load: 'write' });
@@ -224,7 +224,7 @@ test('a create the service protection limits refused says no attempt created the
 });
 
 test('a create with no usable receipt, its outcome unknown, says it may exist at its ID and offers no adoption; an edit says it may have been applied', () => {
-  const { unknownWriteMessage } = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
+  const { unknownWriteMessage } = require('../../../../../plugins/model-apps/scripts/host/dashboard-recovery-workspace.js');
   const pending = { root: { id: ID }, baseGeneration: null };
   const store = (p) => ({ readGroup: () => ({ pending: p }) });
   for (const p of [null, pending, { ...pending, dashboardCreate: { formatVersion: 1, rootId: ID, draftSha256: 'a'.repeat(64), dispatchToken: null, acknowledged: false } }]) {

@@ -13,7 +13,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { applyVectors, portedVectors, vectorText } = require('../../engine/tests/helpers/teardown-apply-vectors.js');
-const runGuard = require('#model-apps/engine/teardown/run-guard.js');
+const runGuard = require('../../../../../plugins/model-apps/engine/teardown/run-guard.js');
 
 const NAME = 'teardown-apply-vectors.json';
 
@@ -30,7 +30,7 @@ async function withRecordedTimer(body) {
 }
 
 test('teardown apply vectors match the golden (Node, the command line binding)', async () => {
-  const subject = require('#model-apps/scripts/host/sdk-teardown.js');
+  const subject = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
   const vectors = await withRecordedTimer((waits) => applyVectors(subject, runGuard, waits));
   assertGolden(NAME, vectorText(vectors));
 });
@@ -46,7 +46,7 @@ test('the golden compares the same under a CRLF checkout', () => {
 });
 
 test('teardown apply vectors match the golden (Node, the engine module over ports)', async () => {
-  assertGolden(NAME, vectorText(await portedVectors(require('#model-apps/engine/teardown/apply.js'), runGuard)));
+  assertGolden(NAME, vectorText(await portedVectors(require('../../../../../plugins/model-apps/engine/teardown/apply.js'), runGuard)));
 });
 
 // Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
@@ -55,7 +55,7 @@ test('the teardown apply reads each port once, when it is made', async () => {
   const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
   let reads;
   const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
-  assertGolden(NAME, vectorText(await portedVectors(require('#model-apps/engine/teardown/apply.js'), runGuard, wrap)));
+  assertGolden(NAME, vectorText(await portedVectors(require('../../../../../plugins/model-apps/engine/teardown/apply.js'), runGuard, wrap)));
   assert.deepEqual(readAgain(reads), []);
 });
 
@@ -76,7 +76,7 @@ test('teardown apply vectors match the golden (bare V8)', async () => {
 });
 
 test('a host that hands the teardown apply too few ports is refused by name, before anything is made', () => {
-  const { createTeardownApply } = require('#model-apps/engine/teardown/apply.js');
+  const { createTeardownApply } = require('../../../../../plugins/model-apps/engine/teardown/apply.js');
   const calls = [];
   const spy = (name) => () => { calls.push(name); };
   const state = {

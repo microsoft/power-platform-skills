@@ -18,9 +18,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./production-scripts.js');
-// The suite's own files (its runner) reach the product through the '#model-apps/*' alias of the repository's package.json, which is
-// followed like a relative require: require('#model-apps/scripts/host/output-redaction.js') is that file of the plugin.
-const { specifierPath } = require('./plugin-root.js');
 
 // The one shape of a token read: the arguments of `az account get-access-token`, as both readers spell them.
 const AZ_TOKEN_READ = /account['"],\s*['"]get-access-token/;
@@ -71,21 +68,24 @@ function namesTaken(code, match) {
 /**
  * Every place on the static require paths from `file` where a token could be obtained, or where the path cannot be followed.
  * @param {string} file an absolute path (a production script, or a file a test planted that requires one by absolute path)
+ * @param {string} [text] the source of `file`, when a test plants it at a path it must not write to: a file of the suite, whose
+ *   relative requires then cross into the plugin exactly as the suite's own do, wherever the temporary folder is
  * @returns {string[]} one line per finding, `<module>: <what>`; empty when none
  */
-function tokenReach(file) {
+function tokenReach(file, text) {
   const sources = new Set(tokenSources());
   const pluginRoot = path.dirname(SCRIPTS_DIR) + path.sep;
   // A planted file (a test's, in its own temporary folder) is named by its file name.
   const label = (f) => (f.startsWith(pluginRoot) ? scriptLabel(f) : path.basename(f));
   const findings = [];
   const seen = new Set();
-  const queue = [path.resolve(file)];
+  const start = path.resolve(file);
+  const queue = [start];
   while (queue.length) {
     const current = queue.shift();
     if (seen.has(current)) continue;
     seen.add(current);
-    const code = withoutComments(fs.readFileSync(current, 'utf8'));
+    const code = withoutComments(current === start && text !== undefined ? text : fs.readFileSync(current, 'utf8'));
     const at = label(current);
     if (IMPORT.test(code)) findings.push(`${at}: an import, which is not followed`);
     for (const match of code.matchAll(REQUIRE)) {
@@ -93,10 +93,10 @@ function tokenReach(file) {
         findings.push(`${at}: ${match[0]} is not a literal path, so where it leads is not followed`);
         continue;
       }
-      if (!match[2].startsWith('.') && !path.isAbsolute(match[2]) && !match[2].startsWith('#model-apps/')) continue;
+      if (!match[2].startsWith('.') && !path.isAbsolute(match[2])) continue;
       let target;
       try {
-        target = require.resolve(path.isAbsolute(match[2]) ? match[2] : specifierPath(current, match[2]));
+        target = require.resolve(path.resolve(path.dirname(current), match[2]));
       } catch {
         findings.push(`${at}: ${match[0]} cannot be resolved`);
         continue;

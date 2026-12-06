@@ -332,7 +332,7 @@ test('REAL BUNDLE: AI_APP_SETTING matches the SDK per-app setting map exactly', 
   const appMap = parsed.find((p) => p.nlSearch !== 'EnableNLGridSearch');
   assert.ok(appMap, 'could not identify the per-app setting map in the bundle');
 
-  const { AI_APP_SETTING } = require('#model-apps/scripts/host/ai-app-settings.js');
+  const { AI_APP_SETTING } = require('../../../../../plugins/model-apps/scripts/host/ai-app-settings.js');
   assert.deepStrictEqual(AI_APP_SETTING, appMap);
 
   // And pin the distinction itself: if these ever collapse to the same name, the "gate is not the
@@ -438,7 +438,7 @@ test('REAL BUNDLE: the deleted fallback leaves no trace in the bundle', async ()
 // rebuilt its headers would turn the fix off without a single other test noticing.
 test('REAL BUNDLE: a metadata read reaches the wire with Consistency: Strong through the plugin client, and a data read does not', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uptake-'));
   dirs.push(dir);

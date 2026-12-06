@@ -37,9 +37,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { TEARDOWN_PLAN_TARGETS } = require('#model-apps/engine/transport/teardown-read-shapes.js');
-const { OPERATION_SURFACES, TEARDOWN_PLAN_SURFACE } = require('#model-apps/engine/transport/read-only-session.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { TEARDOWN_PLAN_TARGETS } = require('../../../../../plugins/model-apps/engine/transport/teardown-read-shapes.js');
+const { OPERATION_SURFACES, TEARDOWN_PLAN_SURFACE } = require('../../../../../plugins/model-apps/engine/transport/read-only-session.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
 const ENGINE = path.join(PLUGIN_ROOT, 'engine');

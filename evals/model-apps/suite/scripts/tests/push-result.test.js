@@ -15,14 +15,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = SDK_CORE;
-const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('#model-apps/engine/transport/push-result.js');
-const { retryPolicyFor, RETRY } = require('#model-apps/scripts/host/retry-policy.js');
-const { pushFailed, requireSuccessfulPush } = require('#model-apps/scripts/host/push-outcome.js');
-const { partialEnrichment } = require('#model-apps/engine/features/views/default-view-enrichment.js');
-const { writeOutcome } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
+const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { pushFailed, requireSuccessfulPush } = require('../../../../../plugins/model-apps/scripts/host/push-outcome.js');
+const { partialEnrichment } = require('../../../../../plugins/model-apps/engine/features/views/default-view-enrichment.js');
+const { writeOutcome } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 
 const A = createPushResultAdapter(SDK_CORE, { typed: true });
 const ID = '00000000-0000-0000-0000-0000000000aa';

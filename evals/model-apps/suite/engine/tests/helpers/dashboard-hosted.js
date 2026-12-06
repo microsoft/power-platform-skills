@@ -9,13 +9,13 @@
 //   declared reconcile  that same contract instance, the recovery workspace above, and a create body and maker SDK no scenario
 //                       asks for here (the scenarios reach the reconcile's pure members and its publish only).
 // The create reopen takes no ports: its module is handed on as it is.
-const { createDashboardRecoveryWorkspace } = require('#model-apps/engine/features/dashboards/dashboard-recovery-workspace.js');
-const reopen = require('#model-apps/engine/features/dashboards/dashboard-create-reopen.js');
-const plainModule = require('#model-apps/engine/features/dashboards/dashboard-plain-publication.js');
-const reconcileModule = require('#model-apps/engine/features/dashboards/dashboard-reconcile.js');
+const { createDashboardRecoveryWorkspace } = require('../../../../../../plugins/model-apps/engine/features/dashboards/dashboard-recovery-workspace.js');
+const reopen = require('../../../../../../plugins/model-apps/engine/features/dashboards/dashboard-create-reopen.js');
+const plainModule = require('../../../../../../plugins/model-apps/engine/features/dashboards/dashboard-plain-publication.js');
+const reconcileModule = require('../../../../../../plugins/model-apps/engine/features/dashboards/dashboard-reconcile.js');
 const { hostedContract } = require('./managed-contract-hosted.js');
-const cliFailure = require('#model-apps/engine/contract/cli-failure.js');
-const bindingFacts = require('#model-apps/engine/managed/binding-facts.js');
+const cliFailure = require('../../../../../../plugins/model-apps/engine/contract/cli-failure.js');
+const bindingFacts = require('../../../../../../plugins/model-apps/engine/managed/binding-facts.js');
 const V = require('./dashboard-vectors.js');
 
 const unasked = (what) => () => { throw Object.assign(new Error(`a hosted dashboard scenario never asks for ${what}`), { code: 'PORT_MISSING' }); };

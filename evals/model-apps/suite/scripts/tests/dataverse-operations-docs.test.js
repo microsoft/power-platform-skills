@@ -12,9 +12,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { AUTHORING_CODES } = require('#model-apps/engine/contract/dataverse-operations.js');
-const { dataverseOperationsDisabledMessage } = require('#model-apps/scripts/host/feature-flags.js');
-const { USAGE, CATALOGUE_UNAVAILABLE } = require('#model-apps/scripts/list-dataverse-operations.js');
+const { AUTHORING_CODES } = require('../../../../../plugins/model-apps/engine/contract/dataverse-operations.js');
+const { dataverseOperationsDisabledMessage } = require('../../../../../plugins/model-apps/scripts/host/feature-flags.js');
+const { USAGE, CATALOGUE_UNAVAILABLE } = require('../../../../../plugins/model-apps/scripts/list-dataverse-operations.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8').replace(/\r\n/g, '\n');

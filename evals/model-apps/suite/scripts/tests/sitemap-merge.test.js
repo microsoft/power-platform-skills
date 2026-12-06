@@ -3,7 +3,7 @@
 // sitemap-adopt-real-bundle.test.js; these pin the correspondence rules one at a time.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes, subAreaTargetKey, specSubAreaTargetKey, keepsLiveValue, isDashboardLauncherUrl, DASHBOARD_LAUNCHER_URL } = require('#model-apps/engine/features/app/sitemap-merge.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes, subAreaTargetKey, specSubAreaTargetKey, keepsLiveValue, isDashboardLauncherUrl, DASHBOARD_LAUNCHER_URL } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-merge.js');
 
 const bag = (id, extra = []) => ({ a: [['Id', id], ...extra], c: [] });
 const entitySub = (id, entity, title, b) => ({ id, type: 'Entity', entity, title, ...(b ? { bag: b } : {}) });

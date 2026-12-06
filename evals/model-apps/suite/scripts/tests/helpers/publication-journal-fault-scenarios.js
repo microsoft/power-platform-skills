@@ -13,15 +13,15 @@
 
 const { makeTempDir } = require('./temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./managed-wire.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
-const { postPublishXml } = require('#model-apps/engine/codec/publish-xml.js');
-const { publishTablesXml, tablesPublishXml } = require('#model-apps/engine/managed/table-publish.js');
-const { systemFormLayerSha256 } = require('#model-apps/engine/managed/systemform-published.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { acquireLease, releaseLease } = require('#model-apps/scripts/host/apply-snapshot-store.js');
-const { ownerStamp } = require('#model-apps/scripts/host/process-owner.js');
-const { createTablePublication } = require('#model-apps/scripts/host/sdk-build.js');
-const { createManagedTablePublisher } = require('#model-apps/scripts/host/managed-scope-publisher.js');
+const { openManagedContext } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { postPublishXml } = require('../../../../../../plugins/model-apps/engine/codec/publish-xml.js');
+const { publishTablesXml, tablesPublishXml } = require('../../../../../../plugins/model-apps/engine/managed/table-publish.js');
+const { systemFormLayerSha256 } = require('../../../../../../plugins/model-apps/engine/managed/systemform-published.js');
+const { environmentFingerprint } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { acquireLease, releaseLease } = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const { ownerStamp } = require('../../../../../../plugins/model-apps/scripts/host/process-owner.js');
+const { createTablePublication } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { createManagedTablePublisher } = require('../../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

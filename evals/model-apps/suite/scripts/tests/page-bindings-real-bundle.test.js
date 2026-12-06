@@ -11,9 +11,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { statedPageBindings } = require('#model-apps/scripts/host/app-spec.js');
-const { parseDownloadedPages, pageBindingsReport } = require('#model-apps/scripts/download-model-app.js');
+const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { statedPageBindings } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { parseDownloadedPages, pageBindingsReport } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe, appendFileSafe, removeFileSafe, removeTreeWithRetry } = require('#model-apps/scripts/host/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe, appendFileSafe, removeFileSafe, removeTreeWithRetry } = require('../../../../../plugins/model-apps/scripts/host/safe-fs.js');
 
 const dirs = [];
 test.after(() => {

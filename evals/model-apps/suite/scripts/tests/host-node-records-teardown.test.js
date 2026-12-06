@@ -17,8 +17,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf } = require('./helpers/records-trace.js');
 const harness = require('./helpers/records-harness.js');
-const { writeFileAtomic, markDistrusted, readSnapshot } = require('#model-apps/scripts/host/apply-snapshot-store.js');
-const { makeEnvelope, serializeEnvelope, tombstone, isTombstoned } = require('#model-apps/scripts/host/apply-snapshot.js');
+const { writeFileAtomic, markDistrusted, readSnapshot } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const { makeEnvelope, serializeEnvelope, tombstone, isTombstoned } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 
 const BASE = makeTempDir('node-records-teardown-');

@@ -16,10 +16,10 @@ const path = require('node:path');
 const asyncHooks = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createMakerSdk } = require('#model-apps/scripts/host/maker-sdk.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);

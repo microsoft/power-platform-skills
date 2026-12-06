@@ -7,8 +7,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { sampleDataPhase } = require('#model-apps/engine/build/writer/sample-data.js');
-const { makeRunner } = require('#model-apps/engine/features/tables/entity-provision.js');
+const { sampleDataPhase } = require('../../../../../plugins/model-apps/engine/build/writer/sample-data.js');
+const { makeRunner } = require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 
 // One table whose sample rows have neither a single-column alternate key nor a non-empty primary name: the phase warns before it
@@ -78,7 +78,7 @@ test('sample data: with no diagnostics port the phase is refused by name, before
 // The data-model phase waits for a table just made with the writer's `lag` port (engine/ports/writer.js): its clock, its plain timer and
 // its jitter reach the table provisioning as `now`, `sleep` and `random`, not Date.now, setTimeout and Math.random read ambiently. A caller
 // that hands the phase no `lag` port is refused by name before the phase sends anything.
-const { dataModelPhase } = require('#model-apps/engine/build/writer/data-model.js');
+const { dataModelPhase } = require('../../../../../plugins/model-apps/engine/build/writer/data-model.js');
 const { environment, serviceError, ticketSpec } = require('../../engine/tests/helpers/entity-provision-vectors.js');
 
 // The columns' change set refused once with the lag of the table just made (as entity-provision-vectors.js's lagBatch, but once): the

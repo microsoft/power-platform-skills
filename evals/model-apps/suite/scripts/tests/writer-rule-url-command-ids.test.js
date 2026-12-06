@@ -12,8 +12,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const { isBusinessRuleMemberUrl } = require('#model-apps/engine/build/writer/business-rules.js');
-const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { isBusinessRuleMemberUrl } = require('../../../../../plugins/model-apps/engine/build/writer/business-rules.js');
+const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/host/node/url.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 
 const MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';

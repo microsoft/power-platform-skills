@@ -14,7 +14,7 @@ const {
   buildPackageJson,
   buildAmbientDeclarations,
   writeIfAllowed,
-} = require('#model-apps/scripts/generate-page-manifest.js');
+} = require('../../../../../plugins/model-apps/scripts/generate-page-manifest.js');
 
 function mkdirTemp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'genpage-manifest-test-'));

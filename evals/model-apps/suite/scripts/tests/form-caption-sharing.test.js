@@ -5,11 +5,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
-const { readSystemFormLayers, readSystemFormPublication, systemFormLayerSha256, systemFormRootLayerSha256 } = require('#model-apps/engine/managed/systemform-published.js');
-const { readFormCaptionCells, captionPairDifferences, cellCaptionDifferences } = require('#model-apps/engine/managed/caption-diagnostics.js');
+const { readSystemFormLayers, readSystemFormPublication, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../../../../../plugins/model-apps/engine/managed/systemform-published.js');
+const { readFormCaptionCells, captionPairDifferences, cellCaptionDifferences } = require('../../../../../plugins/model-apps/engine/managed/caption-diagnostics.js');
 const {
   readFormCaptionSharing, renderFormCaptionSharing, createFormCaptionSharingContext, attachFormCaptionSharing, eligibleRoots, sharingLabel,
-} = require('#model-apps/engine/managed/form-caption-sharing.js');
+} = require('../../../../../plugins/model-apps/engine/managed/form-caption-sharing.js');
 
 const ACCOUNT = { type: 'table', table: 'account' };
 const TAB = '0a0a0a0a-0000-4000-8000-0000000000a1';
@@ -277,7 +277,7 @@ test('the budgets: forms, reads and XML bytes past the limit stop the layer (or 
 });
 
 test('one XML byte budget holds the stopped form\'s own reads too: a stopped form past it is never parsed and opens no listing, and what it spent counts against the listing', async () => {
-  const diagnostics = require('#model-apps/engine/managed/caption-diagnostics.js');
+  const diagnostics = require('../../../../../plugins/model-apps/engine/managed/caption-diagnostics.js');
   const size = Buffer.byteLength(form(cell(CELL, 'RRR shared')), 'utf8');
   for (const [limits, why] of [[{ maxXmlBytes: size - 1 }, 'one document past the per-form budget'], [{ maxTotalXmlBytes: size + 1 }, 'the two layers past the total budget']]) {
     const { wire, client } = await over(principal);
@@ -397,8 +397,8 @@ test('a page that repeats forms is evidence against every form it repeats: none 
 
 // Every consumer of form XML after the reader — the cell parser and the fingerprint — recording each document it is handed.
 async function consumersSee(run) {
-  const publication = require('#model-apps/engine/managed/systemform-published.js');
-  const diagnostics = require('#model-apps/engine/managed/caption-diagnostics.js');
+  const publication = require('../../../../../plugins/model-apps/engine/managed/systemform-published.js');
+  const diagnostics = require('../../../../../plugins/model-apps/engine/managed/caption-diagnostics.js');
   const seen = [];
   const parse = diagnostics.readFormCaptionCells;
   const hash = publication.systemFormRootLayerSha256;

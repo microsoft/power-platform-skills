@@ -27,8 +27,8 @@ test('loading the barrier does not load the default transport: it is required at
 });
 
 test('gateRequest() handed no transport reads makeRequest at each call and calls it bare; any other non-function is refused', async () => {
-  const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const saved = auth.makeRequest;
   const calls = [];
   const fake = (tag) => function makeRequest(req) { 'use strict'; calls.push([tag, this, req.method]); return Promise.resolve({ statusCode: 200 }); };
@@ -53,7 +53,7 @@ test('gateRequest() handed no transport reads makeRequest at each call and calls
 });
 
 test('Node\'s Buffer and URL are read when a request is screened, not when the barrier or its gate is made', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const barrier = createPublicationBarrier();
   barrier.hold('T', [{ type: 'table', table: 'contoso_project' }], [], 'a declared form');
   const sent = [];
@@ -80,7 +80,7 @@ test('Node\'s Buffer and URL are read when a request is screened, not when the b
 // barrier moved into the engine, the engine's own utf8ByteLength counts it now. Names outside ASCII (two-, three- and four-byte
 // characters) make the two counts differ from the string's length; a lone surrogate JSON writes as an ASCII escape.
 test('the Content-Length of a trimmed publish is its body\'s UTF-8 byte length, as Buffer.byteLength counts it', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   for (const kept of ['contoso_t\u00e2che', 'contoso_\u4efb\u52a1', 'contoso_\u{1F4CB}', 'contoso_\uD800x']) {
     const barrier = createPublicationBarrier();
     barrier.hold('T', [{ type: 'table', table: 'contoso_project' }], [], 'a declared form');
@@ -149,8 +149,8 @@ const answer = async () => { const before = sent.length; try { const res = await
 // barrier read `JSON.parse(bodyText(req.body))` inside one try before its move. Under a table hold, the hold's local 409 and the
 // skipped publish recorded, as for a body that is no JSON; under the hold's own permit, a 409 and the permit refused, told once.
 test('on the old path a request whose own body property throws is a body that could not be read: the hold\'s 409 and record, a refused permit', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-  const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+  const { withRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
   const throwing = (scope) => Object.defineProperty(withRequestScope({ method: 'POST', url: `${ORIGIN}PublishXml`, headers: {} }, scope), 'body', { enumerable: true, get() { throw new RangeError('no body here'); } });
   const held = () => {
     const barrier = createPublicationBarrier();

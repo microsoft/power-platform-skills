@@ -12,21 +12,21 @@ const GOLDEN = require('./fixtures/creates-catalog-golden.json');
 const V = require('../../engine/tests/helpers/creates-catalog-vectors.js');
 
 test('the catalog admits, derives, refuses and routes exactly as recorded', () => {
-  assert.deepStrictEqual(V.catalogAnswers(require('#model-apps/engine/contract/creates-catalog.js')), GOLDEN.catalog);
+  assert.deepStrictEqual(V.catalogAnswers(require('../../../../../plugins/model-apps/engine/contract/creates-catalog.js')), GOLDEN.catalog);
 });
 
 test('the registry of create kinds answers exactly as recorded', () => {
-  assert.deepStrictEqual(V.capabilityAnswers(require('#model-apps/engine/contract/creates-capabilities.js')), GOLDEN.capabilities);
+  assert.deepStrictEqual(V.capabilityAnswers(require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js')), GOLDEN.capabilities);
 });
 
 test('one create\'s pin scope releases, records and fences exactly as recorded', async () => {
-  assert.deepStrictEqual(await V.pinScopeAnswers(require('#model-apps/engine/managed/create-pin-scope.js')), GOLDEN.pinScope);
+  assert.deepStrictEqual(await V.pinScopeAnswers(require('../../../../../plugins/model-apps/engine/managed/create-pin-scope.js')), GOLDEN.pinScope);
 });
 
 // The brands are private fields the engine module stamps on what it makes: an entry or catalog it made is recognised, a look-alike is
 // not, and the stamp adds no key an inspection, a copy or JSON could see.
 test('an entry or catalog the module made is recognised, and a look-alike is not', () => {
-  const made = require('#model-apps/engine/contract/creates-catalog.js');
+  const made = require('../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
   const read = made;
   {
     const catalog = made.createIntentCatalog(V.writerIntents());

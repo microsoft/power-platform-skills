@@ -27,7 +27,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { hugeFailureText } = require('./helpers/huge-failure-preload.js');
-const { validateFlags } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { validateFlags } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const HOOKS = path.join(SCRIPTS, '..', 'hooks');
@@ -365,7 +365,7 @@ function queuingPipe(capacity = 64 * 1024) {
 }
 
 test('launch-playwright-mcp.js reports a server that cannot be started with its whole message before it exits 1 — in this process, over a pipe that queues what it cannot take at once', () => {
-  const { launch } = require('#model-apps/scripts/launch-playwright-mcp.js');
+  const { launch } = require('../../../../../plugins/model-apps/scripts/launch-playwright-mcp.js');
   for (const size of [BIG, 10]) {
     const message = hugeFailureText('spawn', size);
     const err = queuingPipe();

@@ -6,13 +6,13 @@ const { appFiles, command, watch } = require('./helpers/build-command-capture.js
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { spec } = require('./helpers/route-oracle-org.js');
-const maker = require('#model-apps/scripts/host/maker-sdk.js');
-const pages = require('#model-apps/scripts/host/genpage-sdk.js');
-const verify = require('#model-apps/scripts/host/verify-spec.js');
-const barrier = require('#model-apps/scripts/host/publication-barrier.js');
-const observer = require('#model-apps/scripts/host/managed-feature-contract.js');
-const configuration = require('#model-apps/scripts/host/configuration-transport.js');
-const { isTranslationExport } = require('#model-apps/scripts/host/translation-labels.js');
+const maker = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const pages = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const verify = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const barrier = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const observer = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const configuration = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { isTranslationExport } = require('../../../../../plugins/model-apps/scripts/host/translation-labels.js');
 
 function kit(t) {
   const trace = [];

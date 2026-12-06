@@ -6,13 +6,13 @@
 
 const assert = require('node:assert');
 const { inOwnFolder } = require('./own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('#model-apps/scripts/host/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js').runSdkBuild);
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, ORIGIN } = require('./command-state-org.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { transferRequestScope } = require('#model-apps/engine/context/request-scope.js');
+const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { transferRequestScope } = require('../../../../../../plugins/model-apps/engine/context/request-scope.js');
 
 const T = 'new_ticket';
 const MD = '44444444-4444-4444-8444-444444444444';
@@ -106,9 +106,9 @@ async function buildWithJournal(h, spec, approvals, engineOptions = {}) {
   const fs = require('node:fs');
   const path = require('node:path');
   const { buildModelApp } = require('./build-host-for-test.js');
-  const { openJournal } = require('#model-apps/scripts/host/build-journal.js');
+  const { openJournal } = require('../../../../../../plugins/model-apps/scripts/host/build-journal.js');
   const { makeTempDir } = require('./temp-dirs.js');
-  const engine = require('#model-apps/scripts/host/sdk-build.js').runSdkBuild;
+  const engine = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js').runSdkBuild;
   const workspaceDir = makeTempDir('cs-journal-');
   const journal = openJournal(path.join(workspaceDir, 'logs'));
   const said = [];

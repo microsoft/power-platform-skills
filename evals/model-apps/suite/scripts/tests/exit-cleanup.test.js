@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter, once } = require('node:events');
 const { fork } = require('node:child_process');
-const { onProcessEnd, SIGNALS } = require('#model-apps/scripts/host/node/exit-cleanup.js');
+const { onProcessEnd, SIGNALS } = require('../../../../../plugins/model-apps/scripts/host/node/exit-cleanup.js');
 const { runInConsoles, controlProblem } = require('./helpers/console-event.js');
 
 const WINDOWS = process.platform === 'win32';

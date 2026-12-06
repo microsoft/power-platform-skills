@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/restore-membership-golden.json');
 const V = require('../../engine/tests/helpers/restore-membership-vectors.js');
-const { solutionMembershipCheck } = require('#model-apps/scripts/host/managed-restore-report.js');
-const engineHalf = require('#model-apps/engine/managed/managed-restore-report.js');
+const { solutionMembershipCheck } = require('../../../../../plugins/model-apps/scripts/host/managed-restore-report.js');
+const engineHalf = require('../../../../../plugins/model-apps/engine/managed/managed-restore-report.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 test('the membership check a managed restore makes answers and reads exactly as recorded', async () => {

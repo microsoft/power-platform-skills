@@ -11,9 +11,9 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { settleDeclaredDashboard, dashboardKey } = require('#model-apps/scripts/host/dashboard-reconcile.js');
-const { withDashboardWorkspaceScope, runnerOf } = require('#model-apps/scripts/host/dashboard-recovery-workspace.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { settleDeclaredDashboard, dashboardKey } = require('../../../../../plugins/model-apps/scripts/host/dashboard-reconcile.js');
+const { withDashboardWorkspaceScope, runnerOf } = require('../../../../../plugins/model-apps/scripts/host/dashboard-recovery-workspace.js');
 const { lease: leaseOf, parts, halt, errorOf, codesOf, H, ID, APP, FP, SOURCE } = require('./helpers/bound-runner-lease.js');
 
 const DASH = Object.freeze({ name: 'Ops', key: 'ops', reconcile: 'declared', description: 'Daily', tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map', name: 'Map' }] });

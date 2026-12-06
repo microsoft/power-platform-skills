@@ -20,7 +20,7 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { makeRunner, BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
+const { makeRunner, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
@@ -174,7 +174,7 @@ test('the runner adds no remedy to an SDK error it has none for', async () => {
 // keeps the SDK's words and code, adds the maker's step, and is never run again (a run again meets the same refusal).
 test('REAL BUNDLE: a Date and Time column with no behaviour, and a command row whose location or type changed, halt with the maker\u2019s step and are never run again', async () => {
   const bundle = require(BUNDLE);
-  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+  const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
   const runner = makeRunner({ emit: () => {}, total: 1 });
   const dateTime = new bundle.DateTimeBehaviorMissingError('contoso_project', ['contoso_due']);
   assert.strictEqual(dateTime.code, 'DATETIME_BEHAVIOR_MISSING');

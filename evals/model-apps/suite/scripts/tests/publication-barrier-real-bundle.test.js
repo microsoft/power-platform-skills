@@ -9,13 +9,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, passThroughCreates, buildPublishPaths } = require('./helpers/feature-ports.js');
-const { createPublicationBarrier, describeWithheld } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createFeatureSettlement, remedyFor } = require('#model-apps/engine/contract/declared-reconcile.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createPublicationBarrier, describeWithheld } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createFeatureSettlement, remedyFor } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { planViewReconcile, applyViewReconcile } = require('#model-apps/engine/managed/view-reconcile.js');
-const { planChartReconcile, applyChartReconcile } = require('#model-apps/engine/managed/chart-reconcile.js');
-const { chartDef } = require('#model-apps/scripts/host/sdk-build.js');
+const { planViewReconcile, applyViewReconcile } = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
+const { planChartReconcile, applyChartReconcile } = require('../../../../../plugins/model-apps/engine/managed/chart-reconcile.js');
+const { chartDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const view = (over = {}) => ({ entity: 'account', name: 'Declared view', activeOnly: false, columns: ['name'], reconcile: 'declared', ...over });
 const chart = (over = {}) => ({ entity: 'account', name: 'Declared chart', chartType: 'Column', groupBy: 'statecode', reconcile: 'declared', ...over });
@@ -288,7 +288,7 @@ const deferred = () => {
 // An SDK whose workspace read of artifact `gate.id` pauses inside the SDK's own publish of it, before
 // any request is sent (the SDK reads the artifact from its workspace and takes its lock first).
 async function pausingSdk(httpClient, gate) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const store = createNodeWorkspaceStorage(makeTempDir('barrier-race-'));
   const storage = new Proxy(store, { get(t, p) {
     if (p === 'readText') {

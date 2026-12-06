@@ -27,7 +27,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { main } = require('#model-apps/scripts/download-model-app.js');
+const { main } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { byIdOrder } = require('./helpers/app-read-replay.js');
 const { olderCase } = require('./helpers/older-read-golden.js');
 const OLDER = require('./golden/older-read/download-retry-parity.json');
@@ -189,15 +189,15 @@ test('the thrown-words reading is reachable only from the download\'s read-only 
   const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-read-download.js'), 'utf8');
   assert.deepEqual([...source.matchAll(/\bop:\s*'([^']+)'/g)].map((m) => m[1]), ['app.read'], 'the route runs app.read and nothing else');
   assert.equal(source.match(/\brequestReading\(/g).length, 1, 'one reading made, the read\'s');
-  const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-  const { readsThroughSession } = require('#model-apps/engine/transport/read-policy.js');
+  const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const { readsThroughSession } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
   const appRead = Object.values(OPERATIONS).find((op) => op.id === 'app.read');
   assert.equal(appRead.mutates, false);
   assert.equal(readsThroughSession('app.read'), true, 'its every request passes the read-only session\'s policy');
 });
 
 test('the read-only session refuses a write before any transport is asked, so the thrown-words reading never sends one again', () => {
-  const { createReadPolicy, READ_ONLY_SESSION_WRITE_REFUSED } = require('#model-apps/engine/transport/read-policy.js');
+  const { createReadPolicy, READ_ONLY_SESSION_WRITE_REFUSED } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const policy = createReadPolicy({ origin, operation: 'app.read', makeError: (code, message) => Object.assign(new Error(message), { code }) });
   const signed = { Authorization: 'Bearer t', Accept: 'application/json', 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' };

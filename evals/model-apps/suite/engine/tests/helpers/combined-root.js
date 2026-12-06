@@ -6,13 +6,13 @@
 // createWriteRoot. Each test file is a process of its own, so each builds its bundle once.
 
 const assert = require('node:assert/strict');
-const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
+const { bundleEngine } = require('../../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 const { scanBundle, createStrictRealm } = require('./strict-realm.js');
 const { createBridge } = require('./realm-bridge.js');
 const { createMemoryHost } = require('./memory-host.js');
 const { offerBinding } = require('./offer-binding.js');
-const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
+const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
 const S = require('./scope-fixtures.js');
 const D = require('./dispatch-fixtures.js');
 

@@ -20,8 +20,8 @@ const {
   statableBindings,
   bindingProblemText,
   mergeBindings,
-} = require('#model-apps/scripts/host/page-bindings.js');
-const { PARAMETER_KIND_BY_TYPE } = require('#model-apps/scripts/list-custom-apis.js');
+} = require('../../../../../plugins/model-apps/scripts/host/page-bindings.js');
+const { PARAMETER_KIND_BY_TYPE } = require('../../../../../plugins/model-apps/scripts/list-custom-apis.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const SHAREPOINT = { logicalName: 'contoso_sharepoint', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline', dataset: 'https://contoso.sharepoint.com/sites/x', tables: ['11111111-2222-3333-4444-555555555555'], tableDisplayNames: ['Pets'] };
@@ -74,7 +74,7 @@ test('declared Custom API kinds: the vocabulary contains exactly ten declared pr
 });
 
 test('declared Custom API kinds: discovery and validation use one immutable pure contract without a CLI dependency', () => {
-  const shared = require('#model-apps/engine/contract/custom-api-kinds.js');
+  const shared = require('../../../../../plugins/model-apps/engine/contract/custom-api-kinds.js');
   assert.strictEqual(PARAMETER_KINDS, shared.PARAMETER_KINDS);
   assert.strictEqual(PARAMETER_KIND_BY_TYPE, shared.PARAMETER_KIND_BY_TYPE);
   assert.ok(Object.isFrozen(shared.PARAMETER_KINDS) && Object.isFrozen(shared.PARAMETER_KIND_BY_TYPE));
@@ -84,9 +84,9 @@ test('declared Custom API kinds: discovery and validation use one immutable pure
     visited.add(module.id);
     for (const child of module.children) visit(child);
   }
-  visit(require.cache[require.resolve('#model-apps/scripts/host/page-bindings.js')]);
-  assert.ok(!visited.has(require.resolve('#model-apps/scripts/list-custom-apis.js')), 'production statability never loads the CLI entry point');
-  assert.deepStrictEqual(require.cache[require.resolve('#model-apps/engine/contract/custom-api-kinds.js')].children, []);
+  visit(require.cache[require.resolve('../../../../../plugins/model-apps/scripts/host/page-bindings.js')]);
+  assert.ok(!visited.has(require.resolve('../../../../../plugins/model-apps/scripts/list-custom-apis.js')), 'production statability never loads the CLI entry point');
+  assert.deepStrictEqual(require.cache[require.resolve('../../../../../plugins/model-apps/engine/contract/custom-api-kinds.js')].children, []);
 });
 
 test('declared Custom API kinds: both App Spec references agree with the runtime vocabulary', () => {

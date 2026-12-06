@@ -30,8 +30,8 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('#model-apps/scripts/host/sdk-build.js');
-const { requireSuccessfulPush } = require('#model-apps/scripts/host/entity-provision.js');
+const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { requireSuccessfulPush } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';

@@ -11,9 +11,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { readMarker } = require('#model-apps/scripts/host/genpage-base.js');
-const uploadMain = require('#model-apps/scripts/genpage-upload.js').main;
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
+const uploadMain = require('../../../../../plugins/model-apps/scripts/genpage-upload.js').main;
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { FakeGenPageServer, INSTANCE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 

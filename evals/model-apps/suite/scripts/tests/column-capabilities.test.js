@@ -30,8 +30,8 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { validateAppSpec, INTEGER_FORMATS } = require('#model-apps/scripts/host/app-spec.js');
-const { makeRunner, provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+const { validateAppSpec, INTEGER_FORMATS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { makeRunner, provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 

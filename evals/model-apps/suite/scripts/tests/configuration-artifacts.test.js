@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('#model-apps/scripts/host/configuration-artifacts.js');
+const C = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const VAULT_REF = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/contosovault/secrets/apikey';
@@ -863,7 +863,7 @@ test('configurationHaltMessage: create-value-refused spells its recovery, with t
 // A build that hands its own write scope with an edit terminal (ctx.write + ctx.edits): a plain edit, and an edit that creates
 // children, push through a writer fixed to the edited row, and a create through the writer its port hands; the context's own
 // SDK push is reached only by an exact edit of a protected port, which forwards no grant to an edit writer yet.
-const { createTerminalAuthority } = require('#model-apps/engine/gates/build-ports.js');
+const { createTerminalAuthority } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 const ruleSdk = () => stubSdk({ remotes: { 'duplicateRule:same email': ruleRemote() }, get: { [FLAG]: { IsDuplicateDetectionEnabled: { Value: true } }, [COUNT]: { value: [{ duplicateruleid: 'r-1' }] } } });
 const ruleBinding = { lookup: async (kind, key) => (kind === 'duplicateRule' && key === 'email' ? { id: 'r-1', childIds: { e: 'c-1' } } : null) };

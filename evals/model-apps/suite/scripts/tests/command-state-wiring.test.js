@@ -6,12 +6,12 @@
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
-const { diffPhases, PHASE_SLICES, stableStringify } = require('#model-apps/engine/contract/phase-diff.js');
-const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
+const { diffPhases, PHASE_SLICES, stableStringify } = require('../../../../../plugins/model-apps/engine/contract/phase-diff.js');
+const { classifyChanges } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('#model-apps/scripts/host/command-state-contract.js');
+const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('../../../../../plugins/model-apps/scripts/host/command-state-contract.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const ROW = '11111111-1111-4111-8111-111111111111';
@@ -75,7 +75,7 @@ test('verify checks each declared entry; a reader that cannot read command rows,
 });
 
 test('a verify of exactly --stage data reports each entry phase-skipped and reads no row; a full or unrestricted verify still checks them', async () => {
-  const { STAGES, PHASES } = require('#model-apps/engine/support/stages.js');
+  const { STAGES, PHASES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
   const base = { findTable: async () => ({ logicalName: 'new_x' }), findColumns: async () => [], queryRecords: async () => [], sitemapXml: async () => '<SiteMap/>' };
   const s = { ...spec([state(ROW), state(ROW2, { disabled: true })]), appShell: { areas: [] } };
   const kind = (r) => r.checks.filter((c) => c.kind === 'command-state').map((c) => [c.name, c.present]);
@@ -135,7 +135,7 @@ test('an apply that cannot apply command states is refused before the build runs
 });
 
 test('the wrapper refuses an invalid commandStates too, and the engine refuses it when the wrapper only warns', async () => {
-  const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+  const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const quiet = { log: () => {}, warn: () => {} };
   for (const [what, value, code] of [['app scope', [state(ROW, { scope: 'app' })], 'command-state-app-scope-unverified'], ['null', null, 'command-state-spec-invalid']]) {
     const bad = { ...spec(), commandStates: value };
@@ -160,10 +160,10 @@ test('the wrapper refuses an invalid commandStates too, and the engine refuses i
 test('the build\'s inline verify reads command rows with the client makeSdk made, as standalone verify does', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const { inlineVerifyReader } = require('#model-apps/scripts/build-model-app.js');
+  const { inlineVerifyReader } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const T = 'new_ticket';
   const MD = '44444444-4444-4444-8444-444444444444';
@@ -204,7 +204,7 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
 // and the run reads the environment's origin with. A host that hands no url port is refused by name — never read as "no transport", which
 // would turn into an unverified plan or a refusal that blames the build's command line.
 test('the build\'s command-state part takes its url port from the writer\'s ports, and a missing one is refused by name', async () => {
-  const { commandStateTransportFor, planCommandStatesForDryRun } = require('#model-apps/engine/build/writer/command-states.js');
+  const { commandStateTransportFor, planCommandStatesForDryRun } = require('../../../../../plugins/model-apps/engine/build/writer/command-states.js');
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
   const sdk = { dataverse: { apiUrl: (p) => `https://contoso.crm.dynamics.com/api/data/v9.0${p}` } };
   const opts = { commandStateClient: { get: async () => ({}), patch: async () => ({}) }, env: 'https://contoso.crm.dynamics.com' };

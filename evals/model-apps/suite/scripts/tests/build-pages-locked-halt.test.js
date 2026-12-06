@@ -10,8 +10,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
+const { runSdkBuild, appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 

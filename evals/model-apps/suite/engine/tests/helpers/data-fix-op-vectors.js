@@ -8,9 +8,9 @@
 // Then a host missing a port the operation declares: refused CAPABILITY_UNAVAILABLE, naming it, before any file is read, any lease
 // taken or any request sent.
 
-const { createEngine } = require('#model-apps/engine/index.js');
-const { createDataFixRunner, canonical } = require('#model-apps/engine/data/fix-runner.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
+const { createDataFixRunner, canonical } = require('../../../../../../plugins/model-apps/engine/data/fix-runner.js');
+const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
 const { dataFixSteps, memoryPorts, standInSdk, plan, APP, ORIGIN, USER, ORG, PLAN } = require('./data-fix-port-vectors.js');
 
 const CAPABILITIES = ['environment', 'files', 'journal'];

@@ -8,13 +8,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const configuration = require('#model-apps/scripts/host/configuration-transport.js');
-const { scopeOf } = require('#model-apps/engine/context/request-scope.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const configuration = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { scopeOf } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
-const membership = require('#model-apps/engine/managed/membership.js');
-const artifacts = require('#model-apps/scripts/host/configuration-artifacts.js');
+const membership = require('../../../../../plugins/model-apps/engine/managed/membership.js');
+const artifacts = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 
 const SOLUTION = 'ContosoSetup';
 

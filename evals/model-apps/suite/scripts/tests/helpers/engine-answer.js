@@ -14,13 +14,13 @@
 //     restore, in any order: an ended install passes every read on to what answered before it.
 const https = require('node:https');
 const http = require('node:http');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realAuth = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { installDouble } = require('./scoped-double.js');
 
-const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
-const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
+const realSdkBuild = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { entriesOver } = require('../../../../../../plugins/model-apps/engine/build/entry-pair.js');
 
 const POWER_APPS = 'https://service.powerapps.com/';
 

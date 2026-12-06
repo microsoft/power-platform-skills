@@ -18,11 +18,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('#model-apps/engine/contract/app-navigation.js');
-const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { lintAppSpec } = require('#model-apps/engine/contract/spec-lint.js');
-const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
+const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../../../../../plugins/model-apps/engine/contract/app-navigation.js');
+const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintAppSpec } = require('../../../../../plugins/model-apps/engine/contract/spec-lint.js');
+const { lintSpec } = require('../../../../../plugins/model-apps/scripts/lint-app-spec.js');
 const { SHAPES, specFor, oneGroup, page, table } = require('./helpers/navigation-shapes.js');
 
 const CLI = path.join(PLUGIN_ROOT, 'scripts', 'lint-app-spec.js');

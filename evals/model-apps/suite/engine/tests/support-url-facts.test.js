@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { seeded, int, bareSupport } = require('./helpers/support-corpus.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const CORPUS = require('#model-apps/engine/support/url-facts.corpus.json');
-const { URL_FACT_KEYS, checkUrlFacts, readUrlFacts } = require('#model-apps/engine/support/url-facts.js');
+const CORPUS = require('../../../../../plugins/model-apps/engine/support/url-facts.corpus.json');
+const { URL_FACT_KEYS, checkUrlFacts, readUrlFacts } = require('../../../../../plugins/model-apps/engine/support/url-facts.js');
 
 const label = (c) => `${JSON.stringify(c.input)}${c.base === undefined ? '' : ` against ${JSON.stringify(c.base)}`}`;
 

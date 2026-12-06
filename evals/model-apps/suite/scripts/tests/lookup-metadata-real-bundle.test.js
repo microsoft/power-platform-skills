@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { readLookups } = require(path.join(PLUGIN_ROOT, 'scripts', 'get-lookup-metadata.js'));
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const label = (text) => ({ UserLocalizedLabel: { Label: text }, LocalizedLabels: [{ Label: text, LanguageCode: 1033 }] });

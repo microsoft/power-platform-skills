@@ -182,14 +182,14 @@ async function driveCommandLine(census, dir) {
   const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
   const { loadCli } = require('./helpers/cli-harness.js');
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
-  const { main: downloadMain } = require('#model-apps/scripts/download-model-app.js');
-  const { PREFIX } = require('#model-apps/scripts/host/managed-bindings.js');
-  const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
-  const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-  const realHttp = require('#model-apps/scripts/host/sdk-http-client.js');
-  const realPlan = require('#model-apps/scripts/host/app-teardown-plan.js');
-  const { requestHttp, requestReading } = require('#model-apps/scripts/host/request-http.js');
-  const { LOCAL_ANSWER_LIMITS } = require('#model-apps/scripts/host/node-transport.js');
+  const { main: downloadMain } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
+  const { PREFIX } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+  const { readDeploymentBindings } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+  const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const realHttp = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const realPlan = require('../../../../../plugins/model-apps/scripts/host/app-teardown-plan.js');
+  const { requestHttp, requestReading } = require('../../../../../plugins/model-apps/scripts/host/request-http.js');
+  const { LOCAL_ANSWER_LIMITS } = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
   const planSocket = (org) => {
     const transport = { request: org.request, getToken: () => TOKEN, sleep: async () => {} };
     return { http: requestHttp(transport), reading: requestReading(transport, { answerLimits: LOCAL_ANSWER_LIMITS }) };
@@ -269,8 +269,8 @@ async function driveCommandLine(census, dir) {
 }
 
 async function driveStaleCreate(census, dir) {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('#model-apps/scripts/host/managed-create-transport.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
   const { ENV, URL_API, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
   // One sending Custom API attempt, a gate bound to it (as build-model-app.js composes it for a build), and a client
   // whose socket answers `first` to the first send and 204 after.
@@ -319,8 +319,8 @@ async function driveStaleCreate(census, dir) {
 // Gated writes the client retries, each screened by the publication barrier at every physical send: the create of a
 // pinned stable view (creates-stable-build.js pins its draft) and a PublishXml refused by the service protection limits.
 async function driveRetriedWrites(census) {
-  const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const VIEW = 'a1d1e2a3-8ac8-5f10-8300-6ddd477124af';
   const entitiesOf = (body) => [...JSON.parse(body).ParameterXml.matchAll(/<entity>(\w+)<\/entity>/g)].map((m) => m[1]);
@@ -373,7 +373,7 @@ async function driveRetriedWrites(census) {
     const gate = barrier.gateRequest(async (req) => { wire.push(entitiesOf(String(req.body))); return { statusCode: 429, headers: { 'Retry-After': '0' }, body: SERVICE_PROTECTION }; });
     const client = clientOver((req) => gate(req).then((a) => { events.push(a.statusCode); return a; }));
     // The permit rides on the requests of its view, as a run's publish carries it (sendPermitFacets), and ends once the publish settles.
-    const { scopedClient } = require('#model-apps/engine/context/request-scope.js');
+    const { scopedClient } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
     const permit = barrier.sendPermitFacets({ token: 'own', scope, onDispatch: () => events.push('dispatch') });
     const answer = await census.operation('publish under a send permit, service protection 429', () => answered(scopedClient(client, permit.facets).post(`${ENV}/api/data/v9.2/PublishXml`, publishOf(['contact']))).finally(() => permit.end()));
     out.permit = { answer, wire, events };

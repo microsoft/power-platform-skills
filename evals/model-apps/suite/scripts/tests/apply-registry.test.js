@@ -7,9 +7,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { createApplyDrivers } = require('#model-apps/engine/build/apply-create-drivers.js');
-const NodeDrivers = require('#model-apps/scripts/host/build-create-drivers.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createApplyDrivers } = require('../../../../../plugins/model-apps/engine/build/apply-create-drivers.js');
+const NodeDrivers = require('../../../../../plugins/model-apps/scripts/host/build-create-drivers.js');
 
 // The smallest parts createConfigurationInput admits, over a lease that is not ready: selecting through it is refused for the
 // lease, so a refusal for the lease proves the registry knew the input, and one for the composition that it did not.

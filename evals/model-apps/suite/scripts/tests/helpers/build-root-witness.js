@@ -2,12 +2,12 @@
 // A build root's witness (engine/tests/helpers/build-host-for-test.js) over a loopback Dataverse, for the tests that state what
 // the root does with each composed part. Nothing leaves the machine: the write root is pinned to a 127.0.0.1 origin.
 
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
-const { makers: PRODUCTION } = require('#model-apps/engine/build/lease-makers.js');
+const { makeBuildBases } = require('../../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
+const { makers: PRODUCTION } = require('../../../../../../plugins/model-apps/engine/build/lease-makers.js');
 const { createBuildHostForTest } = require('../../../engine/tests/helpers/build-host-for-test.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { evidencedBuildRoot, serve } = require('./write-root-probe.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { createPassthroughCreates } = require('../../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-witness';
 // The Power Apps source is given only when a test reserves the connectivity role: the compat connection is made from it.

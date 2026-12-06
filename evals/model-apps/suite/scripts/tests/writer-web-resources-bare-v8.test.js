@@ -15,11 +15,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { writerWebResourcesVectors, memoryHost, APP_FILES } = require('../../engine/tests/helpers/writer-web-resources-vectors.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
-const { createWebResourceRecords } = require('#model-apps/engine/state/web-resource-records.js');
+const { createWebResourceRecords } = require('../../../../../plugins/model-apps/engine/state/web-resource-records.js');
 
 const modules = () => ({
-  webResources: require('#model-apps/engine/build/writer/web-resources.js'),
-  makeRunner: require('#model-apps/engine/features/tables/entity-provision.js').makeRunner,
+  webResources: require('../../../../../plugins/model-apps/engine/build/writer/web-resources.js'),
+  makeRunner: require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js').makeRunner,
 });
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 const memoryVectors = () => writerWebResourcesVectors(modules(), () => memoryHost(createMemoryStatePorts, createWebResourceRecords));
@@ -28,8 +28,8 @@ const memoryVectors = () => writerWebResourcesVectors(modules(), () => memoryHos
 // by the Node records store (host/web-resource-records.js), as the CLI's writer run takes them. Its folders are named `/memory/app`
 // and `/memory/work` in the answers, as the memory host names them.
 async function nodeText() {
-  const { createNodeStateFiles } = require('#model-apps/scripts/host/node/state-files.js');
-  const records = require('#model-apps/scripts/host/web-resource-records.js');
+  const { createNodeStateFiles } = require('../../../../../plugins/model-apps/scripts/host/node/state-files.js');
+  const records = require('../../../../../plugins/model-apps/scripts/host/web-resource-records.js');
   const made = [];
   const newHost = () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'writer-web-resources-'));

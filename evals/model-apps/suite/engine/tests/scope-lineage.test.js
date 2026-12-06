@@ -11,7 +11,7 @@ const ENTRIES = {
   scope: 'context/request-scope.js',
   join: 'context/mark-join.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 // A client that answers every call with what it was called with.

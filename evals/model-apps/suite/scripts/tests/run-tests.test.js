@@ -656,9 +656,6 @@ const BUNDLED_SHARED_SOURCES = new Set([
   'shared/skills/**',
   'plugins/power-pages/scripts/lib/telemetry/region/**',
 ]);
-// The suite lives outside the plugin (evals/model-apps/suite) and reaches it through the root package.json's #model-apps/* alias, so
-// a change to that file can break every require of the suite: it must run the suite, and it is the one repository-root file allowed.
-const SUITE_ALIAS_MANIFEST = 'package.json';
 // pcf ships copies of model-apps and shared files, and scripts/validate-plugin-copies.js is the one list of them. A PR that edits
 // only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
 // from the list, never written again here: a second list was how six copies came to be checked but not watched.
@@ -688,7 +685,7 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
   for (const g of globs) {
     assert.ok(
       g.startsWith('plugins/model-apps/') || g.startsWith('evals/model-apps/') || g.endsWith('model-apps-script-tests.yml')
-        || g === SUITE_ALIAS_MANIFEST || BUNDLED_SHARED_SOURCES.has(g)
+        || BUNDLED_SHARED_SOURCES.has(g)
         || PCF_COPY_SYNC_PATHS.has(g),
       `path filter "${g}" is not scoped to model-apps — this workflow must not run for other plugins`
     );
@@ -696,7 +693,6 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
   // And it must not be scoped so tightly that the plugin's own code stops triggering it.
   assert.ok(globs.some((g) => g.startsWith('plugins/model-apps/')), 'the plugin source must trigger the workflow');
   assert.ok(globs.includes('evals/model-apps/**'), 'the suite (evals/model-apps/suite) must trigger the workflow');
-  assert.ok(globs.includes(SUITE_ALIAS_MANIFEST), 'a change to the root package.json, which holds the suite\'s alias, must run the suite');
   // Every shared source the plugin copies from must trigger it, and each one must exist: a renamed
   // or removed source would otherwise leave an allowed glob that matches nothing.
   for (const source of BUNDLED_SHARED_SOURCES) {

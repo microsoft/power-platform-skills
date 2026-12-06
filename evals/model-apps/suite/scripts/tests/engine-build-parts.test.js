@@ -12,29 +12,29 @@ const https = require('node:https');
 // Before any part loads: the ambient route's Azure CLI session (host/sdk-http-client.js createAzHttpClient, the client an ambient
 // makeSdk builds its SDKs over) and the ambient socket it sends on (host/dataverse-auth.js makeRequest) are counted, and the socket
 // refuses, so a part that makes a session beside the root's is seen however it imports it and never reaches the network.
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 const ambient = { sessions: 0, requests: 0 };
 auth.makeRequest = async () => { ambient.requests += 1; throw new Error('the ambient socket was reached'); };
-const sdkHttp = require('#model-apps/scripts/host/sdk-http-client.js');
+const sdkHttp = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const AMBIENT_CLIENT = sdkHttp.createAzHttpClient;
 sdkHttp.createAzHttpClient = (...args) => { ambient.sessions += 1; return AMBIENT_CLIENT(...args); };
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { createBuildHost } = require('#model-apps/scripts/host/build-root.js');
-const { engineBuildHost } = require('#model-apps/scripts/host/engine-build-host.js');
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
-const { makers: PRODUCTION_MAKERS } = require('#model-apps/engine/build/lease-makers.js');
-const { FAMILIES } = require('#model-apps/scripts/host/build-root-leases.js');
-const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { createBuildHost } = require('../../../../../plugins/model-apps/scripts/host/build-root.js');
+const { engineBuildHost } = require('../../../../../plugins/model-apps/scripts/host/engine-build-host.js');
+const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
+const { makers: PRODUCTION_MAKERS } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
+const { FAMILIES } = require('../../../../../plugins/model-apps/scripts/host/build-root-leases.js');
+const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const bindings = require('#model-apps/scripts/host/configuration-create-bindings.js');
-const entrance = require('#model-apps/scripts/host/configuration-value-entrance.js');
-const contract = require('#model-apps/scripts/host/managed-feature-contract.js');
-const context = require('#model-apps/scripts/host/managed-create-context.js');
-const protectedModule = require('#model-apps/scripts/host/configuration-protected.js');
-const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const bindings = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
+const entrance = require('../../../../../plugins/model-apps/scripts/host/configuration-value-entrance.js');
+const contract = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const context = require('../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
+const protectedModule = require('../../../../../plugins/model-apps/scripts/host/configuration-protected.js');
+const { checkedRunOf } = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, answer } = require('./helpers/build-root-witness.js');
 
@@ -305,12 +305,12 @@ test('the local draft check answers true only for a pending create whose draft h
 // The private reader of an engine-route activation reclaim (engine/features/process-flows/workflow-reclaim-workspace.js, composed here). Every SDK and storage
 // it makes, and every disposal, is seen through the modules the part calls at each use; every file, socket and process call made
 // while an operation runs is recorded, so a scratch SDK that touched a disk, opened its own transport or ran a process is caught.
-const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
-const memoryStorage = require('#model-apps/engine/support/memory-storage.js');
-const lifetime = require('#model-apps/engine/transport/sdk-lifetime.js');
+const makerSdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const memoryStorage = require('../../../../../plugins/model-apps/engine/support/memory-storage.js');
+const lifetime = require('../../../../../plugins/model-apps/engine/transport/sdk-lifetime.js');
 const { createWorkflowWire, ORIGIN: WF_ORIGIN } = require('./helpers/workflow-wire.js');
 const { clientOver } = require('./helpers/managed-wire.js');
-const { compileRuleIntent } = require('#model-apps/scripts/host/rule-settlement.js');
+const { compileRuleIntent } = require('../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
 
 const WRITE_LIKE = /write|append|mkdir|mkdtemp|rm|unlink|rename|copy|cp$|truncate|symlink|link|utimes|chmod|chown|open/i;
 async function trapped(work) {

@@ -12,11 +12,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { API, configSpec, configHarness, withContext, configPass, shapeOf, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');
-const { withManagedCreateSetView } = require('#model-apps/scripts/host/managed-create-transport.js');
+const { withManagedCreateSetView } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
 const { sendingIn } = require('./helpers/sdk-views.js');
-const { protectedOperationSeam, protectedLeasePort } = require('#model-apps/scripts/host/configuration-protected-sets.js');
-const { createEngineConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
-const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
+const { protectedOperationSeam, protectedLeasePort } = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
+const { createEngineConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const { checkedRunOf } = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
 
 const ADDS_A_CHILD = { ...API, description: 'Adds two numbers', requestParameters: [...API.requestParameters, { uniqueName: 'B', type: 'string' }] };
 const failureText = (err) => `${err && err.code} ${err && err.message} ${JSON.stringify(err)}`;
@@ -235,7 +235,7 @@ test('the entry the opener is handed runs once, only while that opener is pendin
 });
 
 test('an operation\'s opener is spent once: a second opening is refused and only one push runs', async () => {
-  const { sealOperationSeam } = require('#model-apps/scripts/host/configuration-protected-sets.js');
+  const { sealOperationSeam } = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
   const port = {};
   let current = null;
   const opened = [];
@@ -337,7 +337,7 @@ test('lease bindings of any other shape are refused typed as the port is made, w
 });
 
 test('the module\'s exported port maker takes one argument: lease bindings handed beside it are ignored, so only the sealed accessor makes a lease\'s port', async () => {
-  const P = require('#model-apps/scripts/host/configuration-protected.js');
+  const P = require('../../../../../plugins/model-apps/scripts/host/configuration-protected.js');
   const h = await configHarness();
   const ctxPort = portOver();
   const later = withContext(h, ctxPort.make);
@@ -462,7 +462,7 @@ test('an edit\'s proof sink is called once after each exact read of its bound ro
 });
 
 test('the seam\'s read is the port\'s own exact-id reader over the solution reader the port was made with, its answer unchanged', async () => {
-  const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
+  const B = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
   const h = await configHarness();
   await configPass(h, configSpec());
   const later = withContext(h, null);

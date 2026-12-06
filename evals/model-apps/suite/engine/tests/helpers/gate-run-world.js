@@ -8,7 +8,7 @@
 const crypto = require('node:crypto');
 const { loadBare } = require('./bare-vm.js');
 const { nodeUrlFacts } = require('./node-url-facts.js');
-const { dataverseOrigin } = require('#model-apps/engine/contract/dataverse-origin.js');
+const { dataverseOrigin } = require('../../../../../../plugins/model-apps/engine/contract/dataverse-origin.js');
 const S = require('./scope-fixtures.js');
 
 const ENTRIES = {
@@ -18,7 +18,7 @@ const ENTRIES = {
   workflow: 'context/workflow-effect-gate.js',
   transport: 'transport/http-client.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 // Both realms, the node one first: each test runs once in each.
 const REALMS = Object.freeze([['node', loaded], ['bare vm', bare.exports]]);

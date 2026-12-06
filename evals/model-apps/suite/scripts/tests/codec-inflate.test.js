@@ -10,9 +10,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
-const { inflateRaw, InflateError } = require('#model-apps/engine/codec/inflate.js');
+const { inflateRaw, InflateError } = require('../../../../../plugins/model-apps/engine/codec/inflate.js');
 const { lcg, stream, fixedBlock, dynamicBlock, storedBlock } = require('./helpers/archive-corpus.js');
-const { NODE_CODEC: NODE_PROMOTION_CODEC } = require('#model-apps/scripts/host/node/promotion-codec.js');
+const { NODE_CODEC: NODE_PROMOTION_CODEC } = require('../../../../../plugins/model-apps/scripts/host/node/promotion-codec.js');
 
 const viaZlib = (bytes, max) => {
   try {

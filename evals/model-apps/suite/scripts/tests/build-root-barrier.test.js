@@ -8,12 +8,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { appFolder, command } = require('./helpers/build-command-harness.js');
 const { secureBuildRoot, ORG } = require('./helpers/secure-build-root.js');
-const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
-const { engineBuildDeps } = require('#model-apps/scripts/host/engine-build-deps.js');
-const { settleNet } = require('#model-apps/engine/build/host-select.js');
-const { BuildHalt } = require('#model-apps/scripts/host/sdk-build.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
-const { createPublicationBarrier, describeWithheld } = require('#model-apps/scripts/host/publication-barrier.js');
+const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
+const { engineBuildDeps } = require('../../../../../plugins/model-apps/scripts/host/engine-build-deps.js');
+const { settleNet } = require('../../../../../plugins/model-apps/engine/build/host-select.js');
+const { BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { createPublicationBarrier, describeWithheld } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 
 const SPEC = Object.freeze({
   schemaVersion: 2,
@@ -34,7 +34,7 @@ async function invocation(folder, body, barrier) {
   const pair = entriesOver(async (spec, o) => body(spec, o)).createEngineEntry();
   const r = await secureBuildRoot({ managed: false, barrier, seal: pair.seal });
   const warned = [];
-  const net = settleNet(r.built, { report: require('#model-apps/scripts/host/keep-primary.js').reportToStderr });
+  const net = settleNet(r.built, { report: require('../../../../../plugins/model-apps/scripts/host/keep-primary.js').reportToStderr });
   try {
     const deps = {
       log: () => {}, warn: (m) => warned.push(m),

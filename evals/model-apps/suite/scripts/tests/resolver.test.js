@@ -8,7 +8,7 @@ const path = require("node:path");
 const https = require("node:https");
 const { EventEmitter } = require("node:events");
 
-const resolver = require("#model-apps/scripts/lib/telemetry/resolver.js");
+const resolver = require("../../../../../plugins/model-apps/scripts/lib/telemetry/resolver.js");
 const { makeTempDir } = require("./helpers/temp-dirs");
 
 const SHIPPED_IKEY = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'ikey.json');

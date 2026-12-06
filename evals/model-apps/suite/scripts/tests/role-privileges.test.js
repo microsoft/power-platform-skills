@@ -4,8 +4,8 @@
 // row landed — verified clean. This is a metadata read, not a runtime check.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('#model-apps/engine/features/security/role-privileges.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('../../../../../plugins/model-apps/engine/features/security/role-privileges.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 
 // A realistic privilege set as EntityDefinitions returns it.
 const privsFor = (entity, id) => [
@@ -67,7 +67,7 @@ test('a role holding every declared privilege at the declared depth passes', () 
 // App Spec starts accepting is covered automatically, so the next multi-word token cannot repeat
 // this. A hand-listed test would have had to be remembered, and this one was not.
 test('EVERY access token the App Spec accepts resolves through ACCESS_TYPE (casing included)', () => {
-  const { ACCESS_LEVELS } = require('#model-apps/scripts/host/app-spec.js');
+  const { ACCESS_LEVELS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   const tokens = [...ACCESS_LEVELS];
   assert.ok(tokens.length >= 8, `expected the full access-level set, got ${tokens.length}`);
   // One table exposing one privilege per access token, with the PrivilegeType spelling Dataverse

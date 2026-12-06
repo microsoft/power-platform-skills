@@ -7,7 +7,7 @@
 // (over the same folder, for a host on disk), whose leases this one never lent.
 
 const assert = require('node:assert/strict');
-const { checkRecordRead, takeRecordPublish } = require('#model-apps/engine/ports/records.js');
+const { checkRecordRead, takeRecordPublish } = require('../../../../../../plugins/model-apps/engine/ports/records.js');
 
 const APP = 'contoso_app';
 const OWNED = `page-ownership.created.${'a'.repeat(64)}.json`;

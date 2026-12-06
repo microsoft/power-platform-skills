@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const RULES = fs.readFileSync(path.join(PLUGIN_ROOT, 'references', 'rules.md'), 'utf8').replace(/\r\n/g, '\n');
 

@@ -11,12 +11,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
-const crb = require('#model-apps/scripts/host/create-request-body.js');
-const throwaway = require('#model-apps/scripts/host/throwaway-sdk.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const crb = require('../../../../../plugins/model-apps/scripts/host/create-request-body.js');
+const throwaway = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { canonicalJson } = require('#model-apps/engine/contract/canonical.js');
+const { canonicalJson } = require('../../../../../plugins/model-apps/engine/contract/canonical.js');
 
 const ENTITIES = { contoso_item: { attributes: { contoso_name: 'String', contoso_code: 'String', contoso_kind: 'Picklist' } } };
 const SOLUTION = 'ContosoReview';

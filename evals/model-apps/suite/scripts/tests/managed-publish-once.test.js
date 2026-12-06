@@ -20,10 +20,10 @@ const { ORACLE, tempDir } = require('./helpers/route-oracle-kit.js');
 const { readFixture } = require('./record-route-oracle.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const { witnessOf } = require('./helpers/route-witness.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const SCENARIOS = path.join(__dirname, 'fixtures', 'route-oracle', 'build', 'scenarios.js');
@@ -540,8 +540,8 @@ for (const [routeName, route] of ROUTES) {
 // The coverage protocol holds a table for each pending attempt on it under that attempt's own token, and only a table: a pending
 // dashboard is withheld as before, with nothing held. Over the real store and barrier, without a send: coverage answers before one.
 test('coverage holds a table for each pending attempt under its own token, names each in the app\u2019s halt, and holds nothing for a pending dashboard', async () => {
-  const { publishManagedScope } = require('#model-apps/scripts/host/managed-feature-contract.js');
-  const { describeWithheldApp, describeWithheld } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { publishManagedScope } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+  const { describeWithheldApp, describeWithheld } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   const barrier = createPublicationBarrier();
   const dir = makeTempDir('once-pending-');
   const { store } = openManagedContext({ workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_Support', solutionUniqueName: 'ContosoSD', barrier });
@@ -655,7 +655,7 @@ test('under a hold the build composes no publish naming the held table beside an
   assert.ok(!held.skipped.includes('publish request (checked when sent)'), `nothing was cut when sent: ${JSON.stringify(held.skipped)}`);
   // The managed publisher asks per table too, and publishes one table per request (managed-scope-publisher.js): the held one is
   // withheld whole, its publish never started.
-  const { publishManagedScope } = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const { publishManagedScope } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   let started = 0;
   const asked = await publishManagedScope({ store, barrier, scope: { type: 'table', table: 'new_ticket' }, groups: [], carry: true, client: { get: async () => ({ status: 404, body: null }) }, publish: async () => { started += 1; } });
   assert.deepEqual([asked, started], [{ sent: false, withheld: true, confirmed: [] }, 0]);

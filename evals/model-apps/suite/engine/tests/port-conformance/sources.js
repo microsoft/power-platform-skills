@@ -28,7 +28,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { checkSources, checkSourceSnapshot, checkSourceRead, checkSourceListing } = require('#model-apps/engine/ports/sources.js');
+const { checkSources, checkSourceSnapshot, checkSourceRead, checkSourceListing } = require('../../../../../../plugins/model-apps/engine/ports/sources.js');
 
 const SOURCE_FILES = Object.freeze({
   'app.json': '{"name":"app"}\n',

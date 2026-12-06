@@ -17,7 +17,7 @@ const { inMemoryHttps } = require('./in-memory-https.js');
 const { installFakePac } = require('./fake-pac.js');
 const { TOKEN } = require('./reach-cli.js');
 
-const realTransport = require('#model-apps/scripts/host/node-transport.js');
+const realTransport = require('../../../../../../plugins/model-apps/scripts/host/node-transport.js');
 
 let az = null;
 // Once per process: the fake az is put first on PATH (process.env, which host/process-runner.js resolves `az` against), with the

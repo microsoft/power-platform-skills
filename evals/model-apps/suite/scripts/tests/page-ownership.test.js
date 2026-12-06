@@ -4,15 +4,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { reconcilePageIds } = require('#model-apps/engine/features/pages/manifest.js');
-const { runTeardown: realRunTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { reconcilePageIds } = require('../../../../../plugins/model-apps/engine/features/pages/manifest.js');
+const { runTeardown: realRunTeardown } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
-const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 
 // What the page backend was asked to write: a build that must not touch a page leaves this empty.
 const writes = (genpage) => genpage.calls.filter((c) => c.method === 'create' || c.method === 'update');
@@ -355,7 +355,7 @@ test('an environment A receipt cannot authorize or be consumed by teardown in B'
 test('confirmed absence in B leaves A creation and pending teardown records intact', async () => {
   const workspaceDir = workspace();
   recordPageCreation(workspaceDir, 'contoso_pages', 'overview', OWN, 'Overview', ENV);
-  require('#model-apps/scripts/host/page-ownership-records.js').recordPageTeardown(workspaceDir, 'contoso_pages', [{ id: OWN, key: 'overview', name: 'Overview' }], ENV);
+  require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js').recordPageTeardown(workspaceDir, 'contoso_pages', [{ id: OWN, key: 'overview', name: 'Overview' }], ENV);
   const before = new Map(fs.readdirSync(workspaceDir).map((f) => [f, fs.readFileSync(path.join(workspaceDir, f), 'utf8')]));
   const { sdk, state } = sdkForPages({ candidates: manifest(OWN).pages, membership: [], rows: [] });
   await runTeardown(spec(), { apply: true, workspaceDir, env: OTHER_ENV }, { sdk });
@@ -839,7 +839,7 @@ for (const schemaVersion of [1, 99, null]) {
     fs.mkdirSync(workspaceDir);
     const record = { schemaVersion, kind: 'created', appUniqueName: 'contoso_pages', key: 'overview', pageId: OWN, name: 'Overview' };
     const identity = schemaVersion === 1 ? ['contoso_pages', 'overview', OWN] : ['unknown', 'contoso_pages', 'overview', OWN];
-    const file = path.join(workspaceDir, `page-ownership.created.${require('#model-apps/engine/support/hash.js').sha256(JSON.stringify(identity))}.json`);
+    const file = path.join(workspaceDir, `page-ownership.created.${require('../../../../../plugins/model-apps/engine/support/hash.js').sha256(JSON.stringify(identity))}.json`);
     const contents = schemaVersion === null ? '{' : JSON.stringify(record);
     fs.writeFileSync(file, contents);
     fs.writeFileSync(path.join(appDir, 'overview.tsx'), 'export default () => null;');

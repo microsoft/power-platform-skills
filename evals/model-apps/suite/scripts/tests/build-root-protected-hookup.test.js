@@ -11,16 +11,16 @@ const path = require('node:path');
 // The ports the cell selects are heard where they are made: the hookup takes `selectLeasePort` when it is loaded, so the listener
 // is installed before it is. `onSelect` sees what the cell hands the create drivers and may answer the port itself; null lets the
 // real one run.
-const drivers = require('#model-apps/scripts/host/build-create-drivers.js');
+const drivers = require('../../../../../plugins/model-apps/scripts/host/build-create-drivers.js');
 const realSelect = drivers.selectLeasePort;
 let onSelect = null;
 drivers.selectLeasePort = (...args) => (onSelect && onSelect(...args)) || realSelect(...args);
-const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { createProtectedHookup } = require('#model-apps/scripts/host/build-protected-hookup.js');
-const { engineBuildParts } = require('#model-apps/scripts/host/engine-build-parts.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
-const { checkedRunOf } = require('#model-apps/scripts/host/managed-checked-run.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createProtectedHookup } = require('../../../../../plugins/model-apps/scripts/host/build-protected-hookup.js');
+const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { checkedRunOf } = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedBuildRoot } = require('./helpers/write-root-probe.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
@@ -157,7 +157,7 @@ test('the root\'s claim stays the one of the context checked when the hookup was
 });
 
 test('the hookup is made over the approvals and retirements the command\'s own engine input carries', () => {
-  const { engineInput } = require('#model-apps/engine/build/host-select.js');
+  const { engineInput } = require('../../../../../plugins/model-apps/engine/build/host-select.js');
   const approvals = new Set(['adopt:envvar:contoso_url']);
   const retirements = new Set(['retire:envvar:contoso_old']);
   const input = engineInput({
@@ -292,8 +292,8 @@ test('the root binds a protected build\'s accepted store to its run at the latch
   } finally { await refused.built.settle({ r: { ok: true }, thrown: null }); await refused.server.close(); }
 });
 test('a lease\'s port is handed the deployment bindings as the two lookups the configuration code reads: each list of entries rebuilt into a Map, none kept as none, and a malformed list refused not-composed with no port made', () => {
-  const { engineInput } = require('#model-apps/engine/build/host-select.js');
-  const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const { engineInput } = require('../../../../../plugins/model-apps/engine/build/host-select.js');
+  const { readDeploymentBindings } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const carrierOf = (configurationBindings) => engineInput({
     env: ENV, spec: {}, workspaceDir: makeTempDir('root-hookup-bindings-'), authoringLanguageCode: 1033, throttle: null, seal: () => {}, bootstrap: {},
     opts: { apply: true, configurationBindings }, gates: { workflow: () => false, managed: () => true },

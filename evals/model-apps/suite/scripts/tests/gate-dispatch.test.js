@@ -14,13 +14,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-const { dataverseOrigin } = require('#model-apps/engine/contract/dataverse-origin.js');
+const { dataverseOrigin } = require('../../../../../plugins/model-apps/engine/contract/dataverse-origin.js');
 const S = require('../../engine/tests/helpers/scope-fixtures.js');
 const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const crypto = require('node:crypto');
 const HP = require('../../engine/tests/helpers/hand-off-points.js');
-const PT = require('#model-apps/engine/gates/publish-trim.js');
+const PT = require('../../../../../plugins/model-apps/engine/gates/publish-trim.js');
 
 const ENTRIES = {
   run: 'gates/gate-run.js',
@@ -31,7 +31,7 @@ const ENTRIES = {
   hooks: 'transport/send-hooks.js',
   ros: 'transport/read-only-session.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const nodeHost = {

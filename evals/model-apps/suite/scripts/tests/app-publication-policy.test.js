@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAppPublication } = require('#model-apps/engine/features/app/app-publication-policy.js');
+const { createAppPublication } = require('../../../../../plugins/model-apps/engine/features/app/app-publication-policy.js');
 
 const APP = '11111111-0000-4000-8000-000000000001';
 const OTHER = '11111111-0000-4000-8000-000000000009';

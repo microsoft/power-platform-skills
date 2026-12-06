@@ -21,7 +21,7 @@ const STOP = Object.assign(new Error('the probe stops the apply here'), { probeS
 
 // Replaced on their modules before the entry loads, as the entry takes them at its import or at its first call: the identity check
 // answers inconclusive (an apply goes on with a warning), the authoring language is settled, and the app folder's reader ends the run.
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const auth = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 const realWrite = process.stderr.write;
 const writerTagged = (tag) => function write(chunk, ...rest) {
   if (typeof chunk === 'string' && chunk.startsWith('⚠ probe:')) {
@@ -32,12 +32,12 @@ const writerTagged = (tag) => function write(chunk, ...rest) {
 };
 const message = { toString() { process.stderr.write = writerTagged('installed-while-formatting'); return 'probe: the identity check was inconclusive'; } };
 auth.preflightAuth = async () => ({ ok: false, inconclusive: true, error: message });
-require('#model-apps/scripts/host/entity-provision.js').resolveAuthoringLanguage = async () => 1033;
-require('#model-apps/scripts/host/deployed-baseline.js').confinedReader = (dir) => { out.confinedReader = path.relative(workDir, dir); throw STOP; };
+require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js').resolveAuthoringLanguage = async () => 1033;
+require('../../../../../../plugins/model-apps/scripts/host/deployed-baseline.js').confinedReader = (dir) => { out.confinedReader = path.relative(workDir, dir); throw STOP; };
 
-const entry = require('#model-apps/scripts/build-model-app.js');
-const flow = require('#model-apps/scripts/host/changed-only-flow.js');
-const snap = require('#model-apps/scripts/host/apply-snapshot.js');
+const entry = require('../../../../../../plugins/model-apps/scripts/build-model-app.js');
+const flow = require('../../../../../../plugins/model-apps/scripts/host/changed-only-flow.js');
+const snap = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
 
 async function writerAndResolve() {
   const realResolve = path.resolve;

@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { bundleEngine, ENGINE_ROOT } = require('#model-apps/scripts/host/bundle-engine.js');
+const { bundleEngine, ENGINE_ROOT } = require('../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 const { ALLOWED_GLOBALS, scanBundle, scanModuleText, createStrictRealm, judgeBaseline } = require('./helpers/strict-realm.js');
 const { compareWithNode } = require('./helpers/strict-driver.js');
 const plant = require('./helpers/plant-engine.js').planter(test);

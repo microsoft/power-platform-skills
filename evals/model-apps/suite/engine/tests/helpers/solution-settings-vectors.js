@@ -213,7 +213,7 @@ function settingsWorldOver(transport, scenario, mark) {
 
 /** The memory world on Node, over the transport module the engine itself loads. */
 function settingsWorld(scenario, mark) {
-  return settingsWorldOver(require('#model-apps/engine/features/solution/settings-transport.js'), scenario, mark);
+  return settingsWorldOver(require('../../../../../../plugins/model-apps/engine/features/solution/settings-transport.js'), scenario, mark);
 }
 
 const SCENARIOS = Object.freeze([

@@ -7,12 +7,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { createEditTerminals } = require('#model-apps/engine/gates/edit-writer.js');
-const { leaseParent, isLeaseParent } = require('#model-apps/engine/gates/build-operations.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { createEditTerminals } = require('../../../../../plugins/model-apps/engine/gates/edit-writer.js');
+const { leaseParent, isLeaseParent } = require('../../../../../plugins/model-apps/engine/gates/build-operations.js');
 const { evidencedRoot, serve } = require('./helpers/write-root-probe.js');
-const { createTerminalOpener } = require('#model-apps/engine/build/apply-lease-ports.js');
-const { createRowProof } = require('#model-apps/engine/build/row-proof.js');
+const { createTerminalOpener } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
+const { createRowProof } = require('../../../../../plugins/model-apps/engine/build/row-proof.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-edit-writer';
 const sources = () => ({ dataverse: { audience: 'dataverse', getToken: () => TOKEN } });

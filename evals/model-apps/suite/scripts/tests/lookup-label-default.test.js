@@ -25,9 +25,9 @@ const {
   isOldLookupColumnLabel,
   isOldLookupFieldLabel,
   relationshipSchemaName,
-} = require('#model-apps/scripts/host/app-spec.js');
-const { makeRunner, provisionDataModel, relationshipsInCreateOrder } = require('#model-apps/scripts/host/entity-provision.js');
-const { compileFormIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
+} = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { makeRunner, provisionDataModel, relationshipsInCreateOrder } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { compileFormIntent } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
@@ -996,7 +996,7 @@ test('REAL BUNDLE (ADO 6691205 rebuild): the relabel is a MergeLabels PUT of the
 
 // ── 5. the plan budgets exactly the steps the phase emits ─────────────────────────────────────────
 
-const { planFor } = require('#model-apps/scripts/host/sdk-build.js');
+const { planFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 test('ADO 6691205 plan: one step per lookup the build labels, none for an explicit label — and the phase emits exactly those', async () => {
   // The runner's total is fixed from the plan, so a step the phase emits and the plan does not budget
@@ -1049,7 +1049,7 @@ test('ADO 6691205 plan: a declared parent with no displayName that the build may
 
 // ── 6. an existing FORM's lookup cell (REAL bundle) ───────────────────────────────────────────────
 
-const { repairLookupCellLabels } = require('#model-apps/engine/features/forms/lookup-cell-labels.js');
+const { repairLookupCellLabels } = require('../../../../../plugins/model-apps/engine/features/forms/lookup-cell-labels.js');
 
 // A real form carrying the lookup's cell, labelled `cellLabel`, beside an ordinary field cell.
 async function formWithLookupCell(cellLabel, lookupField = 'contoso_projectid') {
@@ -1241,7 +1241,7 @@ test('REAL BUNDLE (ADO 6691205 rebuild): a lookup the form holds twice with no o
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
@@ -1304,10 +1304,10 @@ test('ADO 6691205 rebuild: a cell a maker relabelled differently from its column
 
 // ── 8. every surface that SHOWS a lookup label goes through the same rule ─────────────────────────
 
-const { schemaFacts } = require('#model-apps/engine/features/tables/schema-facts.js');
-const { renderFormWireframe } = require('#model-apps/engine/features/forms/preview.js');
-const { renderAppPreview } = require('#model-apps/engine/features/app/preview.js');
-const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
+const { schemaFacts } = require('../../../../../plugins/model-apps/engine/features/tables/schema-facts.js');
+const { renderFormWireframe } = require('../../../../../plugins/model-apps/engine/features/forms/preview.js');
+const { renderAppPreview } = require('../../../../../plugins/model-apps/engine/features/app/preview.js');
+const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
 
 const shown = () => specOf([project(), task()], [
   oneToMany('contoso_project', { schemaName: 'contoso_ProjectId' }),

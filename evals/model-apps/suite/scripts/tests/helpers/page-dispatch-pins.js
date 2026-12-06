@@ -57,7 +57,7 @@ const TURN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const UPDATE = [...UPLOAD, '--app-id', APP_ID, '--page-id', P1, '--app-dir', 'app'];
 const marked = (deployed) => (dir) => {
   files(dir);
-  const { writeMarker, pageHash } = require('#model-apps/scripts/host/genpage-base.js');
+  const { writeMarker, pageHash } = require('../../../../../../plugins/model-apps/scripts/host/genpage-base.js');
   const code = path.join(dir, 'page.tsx');
   writeMarker(code, { pageId: P1, appId: APP_ID, deployedSha256: pageHash(deployed), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
 };

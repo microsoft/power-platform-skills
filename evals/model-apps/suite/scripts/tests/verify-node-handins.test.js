@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { verifyReaderHost, nodeVerifyEnvironment } = require('#model-apps/scripts/host/verify-node.js');
+const { verifyReaderHost, nodeVerifyEnvironment } = require('../../../../../plugins/model-apps/scripts/host/verify-node.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
 const CHILD = path.join(__dirname, 'helpers', 'verify-handins-child.js');
@@ -115,8 +115,8 @@ test('the configuration, URL-parser and ambient theme modules are loaded through
 });
 
 test('the reader\'s artifact reads and translation export are called bare, with the arguments they were given, through the ports the engine takes', () => {
-  const { takePorts } = require('#model-apps/engine/support/required-ports.js');
-  const { READER_HOST_MEMBERS } = require('#model-apps/engine/contract/app-verify-ports.js');
+  const { takePorts } = require('../../../../../plugins/model-apps/engine/support/required-ports.js');
+  const { READER_HOST_MEMBERS } = require('../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
   const names = ['readTranslationLabels', 'readLiveForm', 'readLiveDashboard', 'readLiveRule', 'readLiveBpf'];
   const calls = [];
   const captured = Object.fromEntries(names.map((name) => [name, function read(...args) { calls.push([name, this === undefined ? 'bare' : 'other', arguments.length, ...args]); return name; }]));

@@ -1,7 +1,7 @@
 // evals/model-apps/suite/scripts/tests/helpers/fake-auth.js
 // Shared piece of the CLI test harnesses that stub host/dataverse-auth.js.
 'use strict';
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
+const realAuth = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 /**
  * Builds a `validateFlags` stand-in for a harness that cans `parseArgs` to a fixed result.

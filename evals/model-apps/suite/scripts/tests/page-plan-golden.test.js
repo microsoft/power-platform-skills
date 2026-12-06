@@ -20,8 +20,8 @@ function assertRecorded(answers) {
 }
 
 test('the page plan, its helpers and the lexical page-file rule answer and refuse exactly as recorded', () => {
-  const { pageFileProblems } = require('#model-apps/scripts/host/page-file-targets.js');
-  assertRecorded(JSON.parse(JSON.stringify(pagePlanAnswers(require('#model-apps/engine/features/pages/page-plan.js'), pageFileProblems))));
+  const { pageFileProblems } = require('../../../../../plugins/model-apps/scripts/host/page-file-targets.js');
+  assertRecorded(JSON.parse(JSON.stringify(pagePlanAnswers(require('../../../../../plugins/model-apps/engine/features/pages/page-plan.js'), pageFileProblems))));
 });
 
 // The same scenarios on the engine's own page plan and lexical rule (engine/features/pages/page-file-rules.js), first on Node and then
@@ -30,8 +30,8 @@ test('the page plan, its helpers and the lexical page-file rule answer and refus
 test('the page plan and the lexical page-file rule answer the same in a bare-V8 realm as on Node', () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
-  const { pageTargetProblems } = require('#model-apps/engine/features/pages/page-file-rules.js');
-  const node = JSON.parse(JSON.stringify(pagePlanAnswers(require('#model-apps/engine/features/pages/page-plan.js'), pageTargetProblems)));
+  const { pageTargetProblems } = require('../../../../../plugins/model-apps/engine/features/pages/page-file-rules.js');
+  const node = JSON.parse(JSON.stringify(pagePlanAnswers(require('../../../../../plugins/model-apps/engine/features/pages/page-plan.js'), pageTargetProblems)));
   assertRecorded(node);
   const hosted = createHostedRealm({
     entries: { plan: 'features/pages/page-plan.js', rules: 'features/pages/page-file-rules.js' },

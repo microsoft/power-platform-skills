@@ -32,13 +32,13 @@ const { loadCli } = require('./helpers/cli-harness.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { getAuthToken } = require('#model-apps/scripts/host/dataverse-auth.js');
-const { readPageOwnership, recordPageCreation, recordPagePending, recordPageTeardown } = require('#model-apps/scripts/host/page-ownership-records.js');
-const nodeCommandRun = require('#model-apps/scripts/host/node-command-run.js');
-const snapStore = require('#model-apps/scripts/host/apply-snapshot-store.js');
-const realTempWorkspace = require('#model-apps/scripts/host/temp-workspace.js');
+const { getAuthToken } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { readPageOwnership, recordPageCreation, recordPagePending, recordPageTeardown } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const nodeCommandRun = require('../../../../../plugins/model-apps/scripts/host/node-command-run.js');
+const snapStore = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const realTempWorkspace = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { answersTypedOutcomes } = require('#model-apps/engine/transport/push-result.js');
+const { answersTypedOutcomes } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 
 // This file's own temp folder (made and removed by the shared helper), so the SDK throwaway folders a run leaves (tempLeftovers) are
 // counted against this file's runs alone: other test files make folders of that name.
@@ -56,7 +56,7 @@ const PAGES_STEP = 'generative pages proven for this app';
 // (compat guardedDeletesOf), today's does not. On the guarded route a page step whose read refuses stops the run in the guard's words,
 // which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes. The guard's words are
 // written out here, not built by engine/teardown/delete-outcomes.js (the code under test), so a change to them shows in this file.
-const GUARDED = answersTypedOutcomes(require('#model-apps/scripts/host/sdk-bundle.js'));
+const GUARDED = answersTypedOutcomes(require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js'));
 const refusal = (words) => (GUARDED
   ? `kept what this step would delete: the read that finds its rows failed (${words}), so whether any is still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`
   : words);
@@ -454,8 +454,8 @@ describe('declared differences: where only the engine\'s checked readers refuse'
 // The teardown's preview (no --apply) over the fake service, as the command line runs it (host/app-teardown-plan.js planForTeardown):
 // only its socket is this file's, handed to the plan's own Node port (node-transport.js nodeEngineHttp) with the token source the
 // command line opens. Answers what the preview printed and the requests it sent.
-const realPlan = require('#model-apps/scripts/host/app-teardown-plan.js');
-const { nodeEngineHttp } = require('#model-apps/scripts/host/node-transport.js');
+const realPlan = require('../../../../../plugins/model-apps/scripts/host/app-teardown-plan.js');
+const { nodeEngineHttp } = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
 async function previewOn(env) {
   const socket = engineRoute((req) => env.org.request(req));
   const planForTeardown = (options) => {
@@ -483,7 +483,7 @@ async function previewOn(env) {
 // readers made once per run, and only after the entry has fenced the tombstone. Read through the real composition, wrapped to look at
 // the workspace when each read is made.
 test('the engine route reads the page-ownership records under the build lease, with the tombstone written, from readers made once', async () => {
-  const real = require('#model-apps/scripts/host/teardown-records.js');
+  const real = require('../../../../../plugins/model-apps/scripts/host/teardown-records.js');
   const reads = [];
   let made = 0;
   let workspaceDir;
@@ -574,7 +574,7 @@ describe('reads that fail while the page step resolves: the engine route ends re
 // On the guarded route that failed step stops the run where it is: the steps after it (the table and the icon too: the page manifest
 // is moved last there) are not attempted.
 test('a reader refused at the completion scan: the app and the page are deleted, the manifest and the solution kept, exit 1', async () => {
-  const real = require('#model-apps/scripts/host/teardown-records.js');
+  const real = require('../../../../../plugins/model-apps/scripts/host/teardown-records.js');
   let reads = 0;
   const wrapped = {
     ...real,

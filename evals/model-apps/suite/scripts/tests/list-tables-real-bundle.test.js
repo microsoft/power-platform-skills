@@ -16,9 +16,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
-const { readTables, searchTerms } = require('#model-apps/scripts/list-tables.js');
+const { readTables, searchTerms } = require('../../../../../plugins/model-apps/scripts/list-tables.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const READ = 'GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';
@@ -162,7 +162,7 @@ test('REAL BUNDLE: --type custom lists the tables the platform flags IsCustomEnt
 
 // If a re-vendored SDK changed what customOnly keeps — or dropped the option — the script would print another list than the SDK's own. This pins them equal.
 test('REAL BUNDLE: --type custom is exactly what sdk.findTables(term, { customOnly: true }) answers, for the whole list and for each term', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const org = createFakeAppsOrg({ tables: FIXTURE });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tables-type-'));
   try {
@@ -291,7 +291,7 @@ test('END TO END, a platform that refuses the read: one { ok: false } line with 
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an { ok: false } line — no table list, and no empty one in its place', () => {
-  const { resolveExecutable } = require('#model-apps/scripts/host/process-runner.js');
+  const { resolveExecutable } = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

@@ -11,8 +11,8 @@
 // of a body text) into a body form of the host: `host` (its byte type: a Buffer on Node), `plain` (a plain Uint8Array), `foreign`
 // (a Uint8Array made in another realm).
 
-const { encodeUtf8 } = require('#model-apps/engine/support/utf8.js');
-const { withRequestScope } = require('#model-apps/engine/context/request-scope.js');
+const { encodeUtf8 } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const { withRequestScope } = require('../../../../../../plugins/model-apps/engine/context/request-scope.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROOT = '/api/data/v9.2/';

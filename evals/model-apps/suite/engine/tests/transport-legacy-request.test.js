@@ -7,11 +7,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBare } = require('./helpers/bare-vm.js');
-const { createLegacyRequest, mergedHeaders, requestHeaders, GENERIC_WORDS, DEFAULT_IDLE_MS } = require('#model-apps/engine/transport/legacy-request.js');
-const { HTTP_CAUSES, NOT_SENT_ONLY_CAUSES } = require('#model-apps/engine/ports/http.js');
-const { isTransientTransportFailure } = require('#model-apps/engine/transport/http-client.js');
-const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
-const { answerEvidence, mayResend } = require('#model-apps/engine/transport/answer-evidence.js');
+const { createLegacyRequest, mergedHeaders, requestHeaders, GENERIC_WORDS, DEFAULT_IDLE_MS } = require('../../../../../plugins/model-apps/engine/transport/legacy-request.js');
+const { HTTP_CAUSES, NOT_SENT_ONLY_CAUSES } = require('../../../../../plugins/model-apps/engine/ports/http.js');
+const { isTransientTransportFailure } = require('../../../../../plugins/model-apps/engine/transport/http-client.js');
+const { createCancelController } = require('../../../../../plugins/model-apps/engine/ports/cancel.js');
+const { answerEvidence, mayResend } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
 
 const NOW = 1_000_000;
 const utf8 = (text) => new TextEncoder().encode(text);

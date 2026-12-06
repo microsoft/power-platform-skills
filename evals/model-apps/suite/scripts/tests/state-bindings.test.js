@@ -39,18 +39,18 @@ test('every binding gives an ESM import each name its require gives', async () =
 });
 
 test('a caller\'s fs given as null fails as it did before the split, and makes no folder on the real disk', () => {
-  const { makeTurnBindingStore } = require('#model-apps/scripts/host/page-turn-store.js');
+  const { makeTurnBindingStore } = require('../../../../../plugins/model-apps/scripts/host/page-turn-store.js');
   const folder = path.join(makeTempDir('state-null-fs-'), 'turns');
   const store = makeTurnBindingStore(folder, { fs: null });
   assert.throws(() => store.get(TURN), TypeError);
-  const { makeTurnRecord } = require('#model-apps/scripts/host/page-turn-intent.js');
+  const { makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   const record = makeTurnRecord({ turnId: TURN, operation: 'update', environmentFingerprint: 'e'.repeat(64), pageId: '77777777-7777-4777-8777-777777777777', requestSha256: 'a'.repeat(64), effectiveInputsSha256: 'f'.repeat(64) });
   assert.throws(() => store.bind(TURN, record), TypeError);
   assert.equal(fs.existsSync(folder), false);
 });
 
 test('a caller\'s fs is used for the whole journal — its folder check, its appends and its status — never the real disk for one step', () => {
-  const { openJournal } = require('#model-apps/scripts/host/build-journal.js');
+  const { openJournal } = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
   const dir = path.join(makeTempDir('state-one-fs-'), 'journal');
   const calls = new Set();
   const counting = new Proxy(fs, {
@@ -70,7 +70,7 @@ test('a caller\'s fs is used for the whole journal — its folder check, its app
 });
 
 test('a files port over a caller\'s fs refuses the members whose Node helper would write through node:fs, touching nothing', () => {
-  const { createNodeStateFiles } = require('#model-apps/scripts/host/node/state-files.js');
+  const { createNodeStateFiles } = require('../../../../../plugins/model-apps/scripts/host/node/state-files.js');
   const dir = makeTempDir('state-refuse-');
   const files = createNodeStateFiles({ fs });
   for (const call of [
@@ -81,10 +81,10 @@ test('a files port over a caller\'s fs refuses the members whose Node helper wou
 });
 
 test('what a state module writes is scrubbed of an obtained token before the files port sees it, whatever the implementation', () => {
-  const { noteToken } = require('#model-apps/scripts/host/output-redaction.js');
-  const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
-  const { createBuildJournal } = require('#model-apps/engine/state/build-journal.js');
-  const { createWebResourceRecords } = require('#model-apps/engine/state/web-resource-records.js');
+  const { noteToken } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
+  const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
+  const { createBuildJournal } = require('../../../../../plugins/model-apps/engine/state/build-journal.js');
+  const { createWebResourceRecords } = require('../../../../../plugins/model-apps/engine/state/web-resource-records.js');
   const token = `contract-sentinel-${'7'.repeat(24)}`;
   noteToken(token);
   const memory = createMemoryStatePorts();
@@ -105,8 +105,8 @@ test('what a state module writes is scrubbed of an obtained token before the fil
 // The lease's release runs in a `finally`, after the change ran: it must be the helper the module took when it loaded, as before the
 // split, so nothing the change did (a test's stub, a module reloaded under it) decides whether the lock is freed.
 test('a record lease is released by the helper taken at load, even if the module\'s export is replaced during the change', () => {
-  const store = require('#model-apps/scripts/host/apply-snapshot-store.js');
-  const { withRecordLease } = require('#model-apps/scripts/host/record-lease.js');
+  const store = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+  const { withRecordLease } = require('../../../../../plugins/model-apps/scripts/host/record-lease.js');
   const root = makeTempDir('state-lock-capture-');
   const original = store.releaseLease;
   let result;
@@ -123,7 +123,7 @@ test('a record lease is released by the helper taken at load, even if the module
 });
 
 test('an environment whose conversion throws is the turn\'s argument error, as one that is no URL', () => {
-  const { environmentFingerprint } = require('#model-apps/scripts/host/page-turn-intent.js');
+  const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   let conversions = 0;
   const environment = {
     [Symbol.toPrimitive]() {
@@ -138,8 +138,8 @@ test('an environment whose conversion throws is the turn\'s argument error, as o
 // Locks and files come from one backend: over a caller's own fs there is no lock that lives in that store, so the locks port refuses
 // before it takes anything — a record lease never makes the real workspace folder or a real `.lock` for a store it does not write.
 test('over a caller\'s fs the locks port refuses before it takes anything, and a web-resource note reaches nothing outside that fs', (t) => {
-  const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
-  const { createWebResourceRecords } = require('#model-apps/engine/state/web-resource-records.js');
+  const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
+  const { createWebResourceRecords } = require('../../../../../plugins/model-apps/engine/state/web-resource-records.js');
   const dir = makeTempDir('state-one-backend-locks-');
   const ports = nodePorts({ fs });
   assert.throws(() => ports.locks.takeRecordLock(dir, 'record.json.lock', {}), { code: 'PORT_UNSUPPORTED' });
@@ -178,8 +178,8 @@ test('over a caller\'s fs the locks port refuses before it takes anything, and a
 // Module loads (a lazily required helper's source being read) are not part of the write and are left out; the temp name's pid, time
 // and random part are the write's own and are normalised.
 test('on the Node route a hold is written with the released sequence of file calls, bytes and random draws, and no lock', (t) => {
-  const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
-  const { defaultViewHolds } = require('#model-apps/scripts/host/default-view-holds.js');
+  const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
+  const { defaultViewHolds } = require('../../../../../plugins/model-apps/scripts/host/default-view-holds.js');
   const files = nodePorts().files;
   assert.equal(typeof files.readVersioned, 'undefined', 'the Node files port claims no compare-and-set');
   assert.equal(typeof files.writeIfVersion, 'undefined', 'the Node files port claims no compare-and-set');

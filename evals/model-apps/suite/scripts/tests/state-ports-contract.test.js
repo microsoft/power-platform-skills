@@ -11,7 +11,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { stateFilesContract, stateLocksContract, stateModulesContract } = require('./helpers/state-ports-contract.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
-const { nodePorts } = require('#model-apps/scripts/host/node/ports.js');
+const { nodePorts } = require('../../../../../plugins/model-apps/scripts/host/node/ports.js');
 
 const nodeMake = () => {
   const root = makeTempDir('state-ports-');

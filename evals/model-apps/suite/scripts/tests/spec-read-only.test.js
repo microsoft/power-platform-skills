@@ -92,7 +92,7 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
 });
 
 test('the host stock page-file check, which the engine hands its frozen snapshot, reads a deeply frozen spec and answers as on a mutable one', () => {
-  const { appSourceFileErrors } = require('#model-apps/scripts/host/content-hash.js');
+  const { appSourceFileErrors } = require('../../../../../plugins/model-apps/scripts/host/content-hash.js');
   const deepFreeze = (value) => { if (value !== null && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
   const appDir = path.join(__dirname, 'fixtures', 'no-such-app-folder');
   let checked = 0;
@@ -106,7 +106,7 @@ test('the host stock page-file check, which the engine hands its frozen snapshot
   assert.ok(checked > 0, 'some page source file was looked for');
 });
 test('the command line host hands a port a caller injects a copy of its own, and only its own stock methods the frozen snapshot', async () => {
-  const { createNodeEngine, NODE_CAPABILITIES } = require('#model-apps/scripts/host/engine-node-core.js');
+  const { createNodeEngine, NODE_CAPABILITIES } = require('../../../../../plugins/model-apps/scripts/host/engine-node-core.js');
   const spec = { ...CORPUS.find((c) => c.name === 'page files').spec };
   const handed = [];
   const writer = (port) => (s) => { handed.push([port, Object.isFrozen(s)]); s.wrote = port; return port === 'files' ? [] : { ok: true, app: s.app }; };
@@ -125,7 +125,7 @@ test('the command line host hands a port a caller injects a copy of its own, and
   assert.equal(stockLint.result.errors.filter((e) => /codeFile 'Page\d\.tsx' does not exist/.test(e)).length, 2);
 });
 test('a caller cannot make its own port a stock read-only one: however it is passed in, a writing delegate is handed a writable copy of its own', async () => {
-  const core = require('#model-apps/scripts/host/engine-node-core.js');
+  const core = require('../../../../../plugins/model-apps/scripts/host/engine-node-core.js');
   const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
   const spec = deepFreeze(structuredClone(CORPUS.find((c) => c.name === 'page files').spec));
   const handed = [];
@@ -180,7 +180,7 @@ test("the command line's verify host reaches its own deployment check only as ve
   assert.match(source, /\nconst \{ createNodeVerifyEngine, ownVerifyCheck, rethrow \} = require\('\.\/host\/engine-node-core\.js'\);[^\n]* const ownCheck = ownVerifyCheck\(module, verifyDeployment\);\r?\n/, 'the command line hands the host exactly the check it exports, as it loads');
   assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\), environment: verifyEnvironment \}, ownCheck\)/, 'and composes its engine with what it got back');
   assert.match(source, /\nasync function verifyDeployment\(/, 'that check is the module\'s own declaration, the function module.exports names');
-  const { createNodeVerifyEngine } = require('#model-apps/scripts/host/engine-node-core.js');
+  const { createNodeVerifyEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-core.js');
   const spec = CORPUS.find((c) => c.name === 'page files').spec;
   const verify = await createNodeVerifyEngine({ env: {} }).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
   assert.equal(verify.ok, false);

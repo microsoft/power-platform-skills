@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
-const { SUPPORT_CODES, supportError } = require('#model-apps/engine/support/errors.js');
+const { SUPPORT_CODES, supportError } = require('../../../../../plugins/model-apps/engine/support/errors.js');
 
 const SUPPORT_DIR = path.join(PLUGIN_ROOT, 'engine', 'support');
 

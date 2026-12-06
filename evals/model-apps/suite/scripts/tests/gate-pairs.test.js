@@ -233,7 +233,7 @@ const NODE_CACHE_LOOKUP = Object.freeze({
 test('gate pairs: an explicit module that reaches Node\'s module cache through process.getBuiltinModule fails the harness — the scan refuses it; unscanned, the realm refuses it as it runs; the real adapter is never read', async () => {
   const interleaved = (m) => S.CONFIGURATION_SCENARIOS.interleaved(m);
   // The line the inserted `process` lands on: the line after the anchor's.
-  const source = require('node:fs').readFileSync(require.resolve('#model-apps/engine/context/configuration-scope.js'), 'utf8');
+  const source = require('node:fs').readFileSync(require.resolve('../../../../../plugins/model-apps/engine/context/configuration-scope.js'), 'utf8');
   const line = source.slice(0, source.indexOf(NODE_CACHE_LOOKUP.after)).split('\n').length + 1;
   await assert.rejects(G.pair(interleaved, { changes: [NODE_CACHE_LOOKUP] }),
     new RegExp(`the explicit side holds code the engine may not run: engine/context/configuration-scope\\.js:${line} free process`));

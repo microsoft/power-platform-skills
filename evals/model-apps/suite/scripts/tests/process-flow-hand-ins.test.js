@@ -9,9 +9,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const { createWorkflowDrive } = require('#model-apps/engine/features/process-flows/workflow-drive.js');
-const { createRuleSettlement } = require('#model-apps/engine/features/process-flows/rule-settlement.js');
-const { createBpfSettlement } = require('#model-apps/engine/features/process-flows/bpf-settlement.js');
+const { createWorkflowDrive } = require('../../../../../plugins/model-apps/engine/features/process-flows/workflow-drive.js');
+const { createRuleSettlement } = require('../../../../../plugins/model-apps/engine/features/process-flows/rule-settlement.js');
+const { createBpfSettlement } = require('../../../../../plugins/model-apps/engine/features/process-flows/bpf-settlement.js');
 
 // Every hand-in member, each a spy that fails the test if the factory calls it: refusing a host must do nothing at all.
 function fullHost(calls) {
@@ -65,7 +65,7 @@ for (const [name, factory, required] of FACTORIES) {
 // A switched-off rule API answers the create member with a 400 whose code says so; it is recognised by the PATH of the URL it
 // answered, read through the handed-in parser (the realm has no URL of its own), and never on a URL the parser refuses.
 test('the rule settlement reads the refused URL through the handed-in parser', () => {
-  const { HTTP_SEND_HISTORY } = require('#model-apps/engine/transport/http-client.js');
+  const { HTTP_SEND_HISTORY } = require('../../../../../plugins/model-apps/engine/transport/http-client.js');
   const member = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
   const refusal = (url) => Object.assign(new Error('HTTP 400'), {
     code: 'CONNECTION_ERROR', statusCode: 400, url,
@@ -85,7 +85,7 @@ test('one refusal names every missing member, each member is read once, and the 
   const V = require('../../engine/tests/helpers/process-flow-vectors.js');
   const answers = await V.handInAnswers({
     createWorkflowDrive, createRuleSettlement, createBpfSettlement,
-    contract: require('#model-apps/scripts/host/managed-feature-contract.js'), workflowEffect: require('#model-apps/scripts/host/workflow-effect-context.js'), url: { parse: require('#model-apps/scripts/host/contract-host.js').parseUrlFacts },
+    contract: require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js'), workflowEffect: require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js'), url: { parse: require('../../../../../plugins/model-apps/scripts/host/contract-host.js').parseUrlFacts },
   });
   const refused = (where, ports) => ({ name: 'TypeError', code: 'PORT_MISSING', ports, message: `${where}: the host must supply ${ports.join(', ')}` });
   assert.deepEqual(answers, {

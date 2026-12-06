@@ -5,9 +5,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
-const { createCancelController } = require('#model-apps/engine/ports/cancel.js');
-const { takeStaging } = require('#model-apps/engine/ports/staging.js');
-const { openStagingPublish, stagingPublish, failureOutcome } = require('#model-apps/engine/read/staging-publish.js');
+const { createCancelController } = require('../../../../../plugins/model-apps/engine/ports/cancel.js');
+const { takeStaging } = require('../../../../../plugins/model-apps/engine/ports/staging.js');
+const { openStagingPublish, stagingPublish, failureOutcome } = require('../../../../../plugins/model-apps/engine/read/staging-publish.js');
 
 const bytesOf = (text) => new TextEncoder().encode(text);
 const LIMITS = Object.freeze({ maxEntries: 10, maxTotalBytes: 1000 });

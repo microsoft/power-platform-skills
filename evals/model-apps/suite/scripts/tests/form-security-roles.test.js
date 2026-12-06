@@ -21,7 +21,7 @@ const assert = require('node:assert');
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
@@ -251,7 +251,7 @@ test('a non-Main form is addressed by its own identity, not the entity default',
 // assignment is offered to EVERY role, so a malformed or empty assignment REMOVES access rather than
 // failing to add it. They are therefore hard errors, not warnings.
 
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const errorsFor = (securityRoles, mutate) => {
   const spec = specWithFormRoles(securityRoles);
   if (mutate) mutate(spec);

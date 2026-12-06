@@ -34,21 +34,21 @@ const path = require('node:path');
 const privateTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'op-closure-tmp-'));
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = privateTemp;
 // Made once outside every operation, so the parent and its privacy verdict exist before the first step: no operation is charged with them.
-require('#model-apps/scripts/host/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
+require('../../../../../../plugins/model-apps/scripts/host/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
 // After temp-workspace.js's own end-of-process cleanup, which the call above registered.
 process.once('exit', () => { try { fs.rmSync(privateTemp, { recursive: true, force: true }); } catch { /* the next run makes its own */ } });
 
 const TOKEN = 'lifecycle-matrix-token-0123456789';
-const processRunner = require('#model-apps/scripts/host/process-runner.js');
+const processRunner = require('../../../../../../plugins/model-apps/scripts/host/process-runner.js');
 const realRunSync = processRunner.runSync;
 // dataverse-auth.js reads the Azure CLI token through its own binding of getAuthToken, so the identity check of an apply cannot be given a
 // token through the export: the one place to answer it is the CLI call itself. Nothing else this driver runs starts `az`.
 processRunner.runSync = (command, args, options) => (command === 'az' && args[0] === 'account' && args[1] === 'get-access-token' ? `${TOKEN}\n` : realRunSync(command, args, options));
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
+const auth = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 auth.getAuthToken = () => TOKEN;
 auth.getAuthTokenAsync = async () => TOKEN;
 let current = null;
-require('#model-apps/scripts/host/node-transport.js').nodeTransport = () => ({ request: (opts) => current.request(opts) });
+require('../../../../../../plugins/model-apps/scripts/host/node-transport.js').nodeTransport = () => ({ request: (opts) => current.request(opts) });
 
 // The one apply this driver runs through the command (runBuildCommand, below) runs on the engine host, which sends on the process's
 // socket (host/node-transport.js processSocket reads Node's global agent at the call), not through the entry's transport replaced
@@ -71,20 +71,20 @@ const { inMemoryHttps } = require('./in-memory-https.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, kitchenSinkSpec } = require('./lifecycle-harness.js');
 const { lifecycleSteps, editedSpec } = require('./lifecycle-trail-format.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { makeGenpageSdk } = require('../../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
+const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 // The App Spec binding and the version module it loads (plugin-version.js), loaded here outside every operation as verify-spec.js
 // loaded them before its pass moved into the engine (which takes the pure contract directly): which operation first loads a module is
 // load order, not work, and charging app.plan with it would make its list depend on what else the driver required.
-require('#model-apps/scripts/host/app-spec.js');
-const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
-const { commandVerifyEnvironment } = require('#model-apps/scripts/host/verify-node.js');
-const { appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
-const { PHASES } = require('#model-apps/engine/support/stages.js');
-const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-core.js');
+require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { readerFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { commandVerifyEnvironment } = require('../../../../../../plugins/model-apps/scripts/host/verify-node.js');
+const { appUniqueName } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { PHASES } = require('../../../../../../plugins/model-apps/engine/support/stages.js');
+const { createNodeEngine } = require('../../../../../../plugins/model-apps/scripts/host/engine-node-core.js');
 
 const coverage = process.env.OP_CLOSURE_COVERAGE === '1' ? require('./op-closure-coverage.js').start(hook) : null;
 // An operation's entry run inside another's (a build's inline verification, its sample-data phase) is the inner operation's: its window
@@ -139,14 +139,14 @@ async function dataStage(org, harness, root, spec, apply) {
 // as a host makes its ports before it calls the engine, and handed (below): the scope counts what the operation runs, not the host's
 // composition or the work done behind its ports.
 function nativeTeardownPlan(org, harness, spec) {
-  require('#model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // installs the headless `window` the core needs when it loads
-  const core = require('#model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
-  const { createEngine } = require('#model-apps/engine/index.js');
-  const { createNodeClock } = require('#model-apps/scripts/host/node/clock.js');
-  const { createNodeEntropy } = require('#model-apps/scripts/host/node/entropy.js');
-  const { cancelFromAbortSignal } = require('#model-apps/scripts/host/node/cancel.js');
-  const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
-  const { createNodeRecordReader } = require('#model-apps/scripts/host/node/records-reader.js');
+  require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // installs the headless `window` the core needs when it loads
+  const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+  const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
+  const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');
+  const { createNodeEntropy } = require('../../../../../../plugins/model-apps/scripts/host/node/entropy.js');
+  const { cancelFromAbortSignal } = require('../../../../../../plugins/model-apps/scripts/host/node/cancel.js');
+  const { createNodeUrl } = require('../../../../../../plugins/model-apps/scripts/host/node/url.js');
+  const { createNodeRecordReader } = require('../../../../../../plugins/model-apps/scripts/host/node/records-reader.js');
   const clock = createNodeClock();
   const url = createNodeUrl();
   const identity = 'op-closure-profile';
@@ -182,7 +182,7 @@ function nativeTeardownPlan(org, harness, spec) {
     ports, target: org.origin, deadlineMs: clock.now() + 600_000, maxResponseBytes: 8 * 1024 * 1024,
     app: { uniqueName: appUniqueName(spec) },
   };
-  const engine = createEngine({}, { profile: 'local', services: { url, facts: { pluginVersion: require('#model-apps/.plugin/plugin.json').version } } });
+  const engine = createEngine({}, { profile: 'local', services: { url, facts: { pluginVersion: require('../../../../../../plugins/model-apps/.plugin/plugin.json').version } } });
   return { run: () => engine.run({ op: 'app.teardown.plan', input: { spec } }, { invocation }) };
 }
 
@@ -201,7 +201,7 @@ async function engineTeardown(spec) {
   const specPath = path.join(harness.appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
   const socket = inMemoryHttps((req) => org.request({ url: req.url, method: req.method, headers: req.headers, body: req.body }));
-  const { main } = require('#model-apps/scripts/teardown-model-app.js');
+  const { main } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
   const nodeHttps = require('node:https');
   const saved = { argv: process.argv, exit: process.exit, out: process.stdout.write, err: process.stderr.write, agent: nodeHttps.globalAgent };
   const out = [];
@@ -252,7 +252,7 @@ const commandOptions = (org, harness, apply) => ({
   await step('data.add', '--stage data, apply', () => dataStage(org, harness, root, edited, true), built);
   await step('app.plan', 'engine app.plan (the build\'s files port)', async () => {
     // The dispatcher's files port (host/engine-node-host.js defaultFiles), without the dispatcher's az token source.
-    const { planPortsOver, hostCaptures } = require('#model-apps/scripts/host/build-plan-ports.js');
+    const { planPortsOver, hostCaptures } = require('../../../../../../plugins/model-apps/scripts/host/build-plan-ports.js');
     const files = planPortsOver(hostCaptures, (text) => process.stderr.write(text));
     const engine = createNodeEngine({ env: process.env, files });
     const envelope = await hook.scope('app.plan', () => engine.run({ op: 'app.plan', input: { spec: edited, env: org.origin, workspaceDir: harness.workspaceDir, options: commandOptions(org, harness, false) } }));

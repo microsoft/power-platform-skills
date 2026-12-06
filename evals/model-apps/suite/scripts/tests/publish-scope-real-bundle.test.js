@@ -20,14 +20,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { writerSource } = require('./helpers/fresh-writer.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { annotateContentHashes } = require('#model-apps/scripts/host/content-hash.js');
-const { classifyChanges } = require('#model-apps/engine/build/changed-only/classify.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { annotateContentHashes } = require('../../../../../plugins/model-apps/scripts/host/content-hash.js');
+const { classifyChanges } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { FakeGenPageServer, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
@@ -1375,7 +1375,7 @@ test('the publish phase\u2019s managed table publish, with an app to publish, is
 // fake org is the SDK's own client, with no barrier between them, so each request is seen as the build composed it.
 
 test('a held table is left out of the tables published before the app, and of the publish phase\u2019s request: the other tables are still published together, nothing is cut when sent, and the build says what it did not publish', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
   // Lookup gets a chart: it is published before the app for that alone, and the app holds no form of it, so the app is written.
   const spec = makeSpec({ charts: [...makeSpec().charts, { entity: 'contoso_lookup', name: 'Lookups By Name', chartType: 'Pie', groupBy: 'contoso_name', measure: 'count' }] });
   const free = scenario();

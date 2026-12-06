@@ -94,8 +94,8 @@ test('a veto after the record was prepared: nothing reaches the wire and nothing
 // Two creates in flight on one barrier, each let through under its own attempt's token, their replies coming back in the other
 // order. The admissions stand in for the gate's books (create-facets.js handedOff keeps `leftAs` as each send leaves).
 test('two creates in flight: each pin is told its own attempt\'s reply, whatever order the replies come in', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-  const { attemptReply } = require('#model-apps/engine/gates/effect-handle.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+  const { attemptReply } = require('../../../../../plugins/model-apps/engine/gates/effect-handle.js');
   const barrier = createPublicationBarrier();
   const screen = barrier.pinScreen();
   const told = { a: [], b: [] };
@@ -124,8 +124,8 @@ test('two creates in flight: each pin is told its own attempt\'s reply, whatever
 // A token the books kept from an earlier send that no reply boundary read stays out of a later leave that never reached the
 // books: that leave's outcome (here a local refusal) is not the earlier attempt's answer.
 test('a leave stopped before the books: an earlier attempt\'s token is not told this leave\'s outcome', async () => {
-  const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-  const { attemptReply } = require('#model-apps/engine/gates/effect-handle.js');
+  const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+  const { attemptReply } = require('../../../../../plugins/model-apps/engine/gates/effect-handle.js');
   const barrier = createPublicationBarrier();
   const screen = barrier.pinScreen();
   const told = [];

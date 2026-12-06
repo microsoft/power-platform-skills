@@ -36,12 +36,12 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, diffContents } = require('./helpers/lifecycle-harness.js');
 const { onRoute } = require('./helpers/guarded-route.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { RETRY, retryPolicyFor } = require('#model-apps/scripts/host/retry-policy.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { KIND_HANDLERS } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { RETRY, retryPolicyFor } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 
 // Loaded where it is used, so that a test fails on its own assertion when the module is not there.
-const dangling = () => require('#model-apps/engine/features/app/app-sitemap-dangling.js');
+const dangling = () => require('../../../../../plugins/model-apps/engine/features/app/app-sitemap-dangling.js');
 
 const SOLUTION = 'ContosoNav';
 const APP = 'contoso_navc';
@@ -527,7 +527,7 @@ test('every error the dangling-link path throws is marked failClosed; a proof th
 });
 
 test('deleteStep: an error marked failClosed is passed on before every shortcut — not found, a dependency block, an undeletable artifact — and an unmarked one is read exactly as before', async () => {
-  const { deleteStep } = require('#model-apps/scripts/host/sdk-teardown.js');
+  const { deleteStep } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
   const item = { id: 'a1', name: 'System Managed Ops' };
   let asked = 0;
   const handler = (error, extra = {}) => ({ del: async () => { throw error; }, confirmAbsent: async () => { asked += 1; return true; }, ...extra });

@@ -16,10 +16,10 @@ const { execFileSync } = require('node:child_process');
 const nodeBuffer = require('node:buffer');
 // FILES are the two files as the table names them (`from`): their paths at the recorded commit, kept as recorded.
 const { FIXTURE, PROBE, FILES: [RECORDED_BINDING] } = require('./helpers/record-genpage-backend-captures.js');
-const pageTurnIntent = require('#model-apps/scripts/host/page-turn-intent.js');
-const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
-const genpageSdk = require('#model-apps/scripts/host/genpage-sdk.js');
-const { makeAppComponentScope } = require('#model-apps/scripts/host/app-component-scope.js');
+const pageTurnIntent = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+const makerSdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const genpageSdk = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { makeAppComponentScope } = require('../../../../../plugins/model-apps/scripts/host/app-component-scope.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
@@ -53,7 +53,7 @@ function probe() {
 
 test('receivers: every function the base took at load and called bare is called with no receiver, as the base called it', () => {
   const { receivers, direct } = probe();
-  const binding = require('#model-apps/scripts/host/genpage-sdk.js');
+  const binding = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
   const engineFile = fs.readFileSync(path.join(PLUGIN, 'engine', 'features', 'app', 'genpage-backend.js'), 'utf8');
   const engineTakes = (row) => {
     const at = path.relative(path.join(PLUGIN, 'engine', 'features', 'app'), libFile(row.module)).split(path.sep).join('/');
@@ -160,7 +160,7 @@ test('accesses: each operation reads the members of a module it loads when neede
 test('load: a library function the backend took when it loaded is the one it still holds after the library export is replaced', async () => {
   const original = pageTurnIntent.normalizeTurnId;
   await swap(pageTurnIntent, 'normalizeTurnId', () => () => 'replaced', () => {
-    assert.strictEqual(require('#model-apps/scripts/host/genpage-sdk.js').normalizeTurnId, original);
+    assert.strictEqual(require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js').normalizeTurnId, original);
   });
 });
 

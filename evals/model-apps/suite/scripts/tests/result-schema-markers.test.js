@@ -15,15 +15,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createEngine, CAPABILITIES } = require('#model-apps/engine/index.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-const { leaves, undeclared } = require('#model-apps/engine/contract/result-schema.js');
-const { safeAppAccess } = require('#model-apps/engine/operations/spec-render.js');
-const { runSdkBuild, appUniqueName } = require('#model-apps/scripts/host/sdk-build.js');
-const { validateAppSpec, migrateAppSpec, pluginVersion } = require('#model-apps/scripts/host/app-spec.js');
-const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
-const { renderAppSpecDoc } = require('#model-apps/engine/features/app/spec-doc.js');
-const { createNodeUrl } = require('#model-apps/scripts/host/node/url.js');
+const { createEngine, CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const { leaves, undeclared } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
+const { safeAppAccess } = require('../../../../../plugins/model-apps/engine/operations/spec-render.js');
+const { runSdkBuild, appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec, migrateAppSpec, pluginVersion } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { lintSpec } = require('../../../../../plugins/model-apps/scripts/lint-app-spec.js');
+const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
+const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/host/node/url.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { applyPorts } = require('../../engine/tests/helpers/apply-files.js');
@@ -33,7 +33,7 @@ const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
-const { createSafeProjector, fallbackEnvelope } = require('#model-apps/engine/safe-envelope.js');
+const { createSafeProjector, fallbackEnvelope } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
 const { withVerifyRun } = require('../../engine/tests/helpers/verify-environment.js');
 
 const MARK = 'zqdiag';

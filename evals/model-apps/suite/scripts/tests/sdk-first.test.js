@@ -5,9 +5,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, connectivityPreflight, powerAppsPreflight, CONNECTIVITY_REFUSALS } = require('#model-apps/scripts/host/sdk-first.js');
-const { SdkError, ConnectionError, InvalidArgumentError, withCleanupWarnings, readCleanupWarnings } = require('#model-apps/scripts/host/maker-sdk.js');
-const { PowerAppsClientError, TOKEN_UNAVAILABLE, URL_REFUSED } = require('#model-apps/scripts/host/power-apps-service-client.js');
+const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, connectivityPreflight, powerAppsPreflight, CONNECTIVITY_REFUSALS } = require('../../../../../plugins/model-apps/scripts/host/sdk-first.js');
+const { SdkError, ConnectionError, InvalidArgumentError, withCleanupWarnings, readCleanupWarnings } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { PowerAppsClientError, TOKEN_UNAVAILABLE, URL_REFUSED } = require('../../../../../plugins/model-apps/scripts/host/power-apps-service-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const err = (code, message = `${code} message`, extra = {}) => Object.assign(new Error(message), { code }, extra);

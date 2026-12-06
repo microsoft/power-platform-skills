@@ -13,9 +13,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
-const { VERBS } = require('#model-apps/scripts/genpage.js');
-const { pageFolderFiles } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { buildManifest } = require('#model-apps/engine/features/pages/manifest.js');
+const { VERBS } = require('../../../../../plugins/model-apps/scripts/genpage.js');
+const { pageFolderFiles } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { buildManifest } = require('../../../../../plugins/model-apps/engine/features/pages/manifest.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
 // Every document is read with its line ends normalized: a Windows checkout gives it CRLF (git's core.autocrlf), and the command and the example are found by LF

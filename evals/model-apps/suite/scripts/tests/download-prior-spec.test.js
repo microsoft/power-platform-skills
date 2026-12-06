@@ -16,10 +16,10 @@ const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { main } = require('#model-apps/scripts/download-model-app.js');
-const { capturePrior } = require('#model-apps/scripts/host/app-read-download.js');
-const { createNodeStaging } = require('#model-apps/scripts/host/node/staging.js');
-const { createNodeSources } = require('#model-apps/scripts/host/node/sources.js');
+const { main } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
+const { capturePrior } = require('../../../../../plugins/model-apps/scripts/host/app-read-download.js');
+const { createNodeStaging } = require('../../../../../plugins/model-apps/scripts/host/node/staging.js');
+const { createNodeSources } = require('../../../../../plugins/model-apps/scripts/host/node/sources.js');
 const OLDER = require('./golden/older-read/download-prior-spec.json');
 
 const roots = [];

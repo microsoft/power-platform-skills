@@ -7,7 +7,7 @@
 // The run's publication barriers are counted from their one factory. The body (host/sdk-build.js) and the write parts
 // (host/build-write-parts.js) take `createPublicationBarrier` when they are loaded, so the count is installed here, before anything
 // that loads them; each test file runs in its own process, so no other file sees it.
-const barrierModule = require('#model-apps/scripts/host/publication-barrier.js');
+const barrierModule = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const barriersMade = [];
 const createBarrier = barrierModule.createPublicationBarrier;
 barrierModule.createPublicationBarrier = (...args) => {
@@ -17,7 +17,7 @@ barrierModule.createPublicationBarrier = (...args) => {
 };
 // The same way, the body's opening of a plain dashboard's publication is heard (it takes `openPlainDashboardPublication` when it is
 // loaded): `onPlainOpened` sees what the body hands it — the root's ordinary port and the run's barrier — and changes nothing.
-const plainModule = require('#model-apps/scripts/host/dashboard-plain-publication.js');
+const plainModule = require('../../../../../plugins/model-apps/scripts/host/dashboard-plain-publication.js');
 const openPlain = plainModule.openPlainDashboardPublication;
 let onPlainOpened = null;
 plainModule.openPlainDashboardPublication = (args) => {
@@ -30,13 +30,13 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const realSdkBuild = require('#model-apps/scripts/host/sdk-build.js');
+const realSdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { openBuildBindingGroups } = realSdkBuild;
 const { describeWithheld } = barrierModule;
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { engineHostOver } = require('./helpers/engine-host-fixture.js');
-const { workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
-const realJournal = require('#model-apps/scripts/host/build-journal.js');
+const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
+const realJournal = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { engineEntryOver, tokenFor, ENVIRONMENT, POWER_APPS, PUBLISH, RESUME_ARGV, mainRun, todayRun, ok, bindingStore, ruleSpec, workflowsOn, PROJECT, plainDashboardSpec, dashboardCreates, dashboardJournal } = entry;
 const { CONNECTION, SHAREPOINT, INVENTORY, inventorySpec, platformOn, processesStarted } = entry;
@@ -45,8 +45,8 @@ const { linesOf, ORACLE } = require('./helpers/route-oracle-kit.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const org = require('./helpers/route-oracle-org.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
-const { TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { haltDisplay } = require('#model-apps/scripts/build-model-app.js');
+const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { haltDisplay } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
 
 // Each non-GET request on the wire, keyed `METHOD collection` (the path's first segment, without its key or query).
 function writesOf(wire) {
@@ -92,7 +92,7 @@ test('on the engine route the sign-in check\'s identity read is the run\'s only 
   assert.deepStrictEqual(plain.route.languageReads, [], 'no reader needed the provisioned languages');
   // An explicit authoring language (checked by the real resolver before the root exists), a localized label and dashboard tile captions
   // need them: one read for the invocation, never one per reader as the ambient route reads them.
-  const captioned = await mainRun(t, declaredSpec(), { argv: ['--language-code', '1033'], modules: { './host/entity-provision.js': require('#model-apps/scripts/host/entity-provision.js') } });
+  const captioned = await mainRun(t, declaredSpec(), { argv: ['--language-code', '1033'], modules: { './host/entity-provision.js': require('../../../../../plugins/model-apps/scripts/host/entity-provision.js') } });
   ok(captioned);
   assert.deepStrictEqual(captioned.route.signIn, ['auth', 'WhoAmI']);
   assert.deepStrictEqual(captioned.route.languageReads, ['provisioned'], 'read once');
@@ -365,7 +365,7 @@ test('from main(), a rerun whose reclaimed activation mark is refused because an
   wf.script((e) => e.method === 'PATCH' && /^workflows\(/i.test(e.path), { statusCode: 412, unapplied: true, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match the RowVersion property provided.' } } });
   const first = await mainRun(t, spec, { folder, orgOf, answer: workflowsOn(wf) });
   assert.strictEqual(first.settled.thrown && first.settled.thrown.code, 'managed-settlement-pending', 'the first run\'s activation is refused');
-  const { fingerprint } = require('#model-apps/engine/managed/managed-activation-reclaim.js');
+  const { fingerprint } = require('../../../../../plugins/model-apps/engine/managed/managed-activation-reclaim.js');
   const file = path.join(folder.workspaceDir, fs.readdirSync(folder.workspaceDir).find((n) => /^managed-bindings\..+\.json$/.test(n)));
   let [rival, left] = [null, null];
   const pass = workflowsOn(wf);
@@ -395,7 +395,7 @@ test('from main(), a rerun whose reclaimed activation mark is refused because an
 });
 
 test('on the engine route an advisory verify that cannot run is a warning: the build reached from the real entry still succeeds, its writes made', async (t) => {
-  const realVerifySpec = require('#model-apps/scripts/host/verify-spec.js');
+  const realVerifySpec = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
   const failing = { ...realVerifySpec, verifySpec: async () => { throw new Error('the verify read failed'); } };
   const r = await mainRun(t, declaredSpec(), { argv: [...PUBLISH, '--verify'], modules: { './host/verify-spec.js': failing } });
   ok(r);
@@ -500,7 +500,7 @@ test('on the engine route a protected build whose environment variable and conne
 // defect of the code itself. `writesAfter` is every request that is not a read sent once the lookup has thrown.
 const RESOLVE_FRAME = /at (async )?Object\.resolve \([^)]*configuration-protected\.js/;
 async function resolveThrowing(t, thrown) {
-  const bindings = require('#model-apps/scripts/host/configuration-create-bindings.js');
+  const bindings = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
   const spec = boundSpec();
   const world = boundWorld(spec);
   const read = bindings.readConfigurationRow;
@@ -571,10 +571,10 @@ const pageSpec = () => {
 const writePage = (folder, text) => fs.writeFileSync(path.join(folder.appDir, KITCHEN), `import * as React from 'react';\nexport default function KitchenPage() { return <div>${text}</div>; }\n`);
 const lastApplied = (folder) => { const p = path.join(folder.workspaceDir, 'last-applied.json'); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
 const CHANGED_ONLY = [...RESUME_ARGV, '--changed-only'];
-const httpClient = require('#model-apps/scripts/host/sdk-http-client.js');
+const httpClient = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const makeClient = httpClient.createAzHttpClient;
 const { TOKEN } = require('./helpers/reach-cli.js');
-const snapshots = require('#model-apps/scripts/host/apply-snapshot-store.js');
+const snapshots = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 
 // One world per route: its own app folder and organisation. `step(argv)` runs one apply there and answers how it ended, what it decided
 // and the deployed baseline it left. The organisation mints each page's id at random, so an id is named by the order it was first seen in
@@ -684,7 +684,7 @@ test('on the engine route a fast changed-only page apply whose verify fails exit
   const folder = appFolder(spec);
   writePage(folder, 'Kitchen');
   const orgOf = org.makeOrg();
-  const verifyModule = require('#model-apps/scripts/host/verify-spec.js');
+  const verifyModule = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
   const failing = { on: false, calls: 0 };
   const modules = { './host/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
     if (!failing.on) return verifyModule.verifySpec(...args);
@@ -930,7 +930,7 @@ test('on the engine route a journal that cannot be opened ends the root once and
 // The attempt's page backend is its lease's, and its throwaway workspace (host/genpage-sdk.js: `genpage-<pid>-<random>` in the plugin's temp
 // folder, holding every page's source) is removed by the pages phase as it ends, before it releases the app's pages lock, as today's route
 // removes the backend it makes itself: a failure in a later phase must find no page source left behind.
-const makerSdk = require('#model-apps/scripts/host/maker-sdk.js');
+const makerSdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const STORAGE_CALLS = ['readText', 'writeTextAtomic', 'deleteFile', 'deleteByPrefix', 'ensureContainer', 'exists'];
 // The app's pages lock (host/sdk-build.js acquireAppPagesLease: `app-pages.<hash>.lock` in the app's workspace) is held.
 const pagesLocked = (folder) => fs.existsSync(folder.workspaceDir) && fs.readdirSync(folder.workspaceDir).some((n) => n.startsWith('app-pages.'));

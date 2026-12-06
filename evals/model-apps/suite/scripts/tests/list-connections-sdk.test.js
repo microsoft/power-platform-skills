@@ -7,8 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { connectivity, connectivityRefusal } = require('#model-apps/scripts/host/sdk-first.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { connectivity, connectivityRefusal } = require('../../../../../plugins/model-apps/scripts/host/sdk-first.js');
 
 const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'list-connections.js');
 const { connectionRowFromSdk, parsePacConnectionList, pacFailureMessage } = require(scriptPath);
@@ -145,7 +145,7 @@ test('a failure of the SDK that is not a refusal fails the script — nothing el
 });
 
 test('every failure is one ok:false line — the SDK\'s own read with its code, any other without one — and the line is pure ASCII', async () => {
-  const { ConnectionError, InvalidArgumentError } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { ConnectionError, InvalidArgumentError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const forbidden = new ConnectionError('https://api.bap.microsoft.com/x', 403, 'forbidden');
   const run = await drive({ sdkFirst: async () => { throw forbidden; } });
   assert.deepEqual(run.emitted, [{ ok: false, payload: { ok: false, error: forbidden.message, code: 'CONNECTION_ERROR' } }]);
@@ -160,7 +160,7 @@ test('every failure is one ok:false line — the SDK\'s own read with its code, 
 
 test('failureLine: one ok:false line for whatever was thrown — its message, and its code only when that is a non-empty string', () => {
   const { failureLine } = require(scriptPath);
-  const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   assert.deepEqual(failureLine(new Error('boom')), { ok: false, error: 'boom' });
   assert.deepEqual(failureLine(Object.assign(new Error('boom'), { code: 'X_CODE' })), { ok: false, error: 'boom', code: 'X_CODE' });
   for (const code of [undefined, null, '', 42, {}, true]) assert.deepEqual(failureLine(Object.assign(new Error('boom'), { code })), { ok: false, error: 'boom' }, String(code));

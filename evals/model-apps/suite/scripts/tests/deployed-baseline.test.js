@@ -6,9 +6,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('#model-apps/scripts/host/deployed-baseline.js');
-const { chromeByTargetKey } = require('#model-apps/engine/features/app/sitemap-merge.js');
-const { recordedContentSha } = require('#model-apps/scripts/host/content-hash.js');
+const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+const { chromeByTargetKey } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-merge.js');
+const { recordedContentSha } = require('../../../../../plugins/model-apps/scripts/host/content-hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = () => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A', uniqueName: 'new_a' }, pages: [{ key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } }] });
@@ -145,11 +145,11 @@ test('the baseline is written with its deployed ids and read back as schemaVersi
 // here against one that does.
 test('a baseline the migrator cannot read is no baseline, not a crash', () => {
   const dir = tmp();
-  const modPath = require.resolve('#model-apps/scripts/host/deployed-baseline.js');
+  const modPath = require.resolve('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
   // The pure logic takes its migrator from the engine's own app-spec contract (host/app-spec.js re-exports that one), so that is the module stubbed.
-  const specPath = require.resolve('#model-apps/engine/contract/app-spec.js');
+  const specPath = require.resolve('../../../../../plugins/model-apps/engine/contract/app-spec.js');
   // The module's logic is state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
-  const purePath = require.resolve('#model-apps/engine/state/deployed-baseline.js');
+  const purePath = require.resolve('../../../../../plugins/model-apps/engine/state/deployed-baseline.js');
   const saved = { mod: require.cache[modPath], pure: require.cache[purePath], spec: require.cache[specPath] };
   try {
     const ws = path.join(dir, '.maker-workspace');
@@ -158,7 +158,7 @@ test('a baseline the migrator cannot read is no baseline, not a crash', () => {
     delete require.cache[modPath];
     delete require.cache[purePath];
     require.cache[specPath] = { ...saved.spec, exports: { ...saved.spec.exports, migrateAppSpec: () => { throw new Error('unreadable'); } } };
-    const fresh = require('#model-apps/scripts/host/deployed-baseline.js');
+    const fresh = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
     assert.strictEqual(fresh.readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), null);
   } finally {
     require.cache[specPath] = saved.spec;
@@ -170,7 +170,7 @@ test('a baseline the migrator cannot read is no baseline, not a crash', () => {
 
 // A page's `__contentSha` is the source an apply SENT, and the build's Griffel check judges the next source against it (sdk-build.js griffelStanding). So it must describe what the apply
 // looked at — not the file as it is when the baseline is written, which a maker can have saved over while the build ran (the baseline is written when the build ends).
-const { sha256 } = require('#model-apps/engine/support/hash.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 const twoPages = () => ({ ...spec(), pages: [
   { key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } },
   { key: 'about', name: 'About', source: { kind: 'tsx', codeFile: 'pages/about.tsx' } },

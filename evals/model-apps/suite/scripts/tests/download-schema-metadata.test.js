@@ -2,10 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = require('#model-apps/engine/features/tables/download-column-options.js');
-const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata, alternateKeyMatches } = require('#model-apps/engine/features/tables/schema-metadata.js');
-const { iconWebResources, labelFromDataverse, entityFromMetadata } = require('#model-apps/scripts/download-model-app.js');
-const { makeRunner, provisionDataModel } = require('#model-apps/scripts/host/entity-provision.js');
+const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = require('../../../../../plugins/model-apps/engine/features/tables/download-column-options.js');
+const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata, alternateKeyMatches } = require('../../../../../plugins/model-apps/engine/features/tables/schema-metadata.js');
+const { iconWebResources, labelFromDataverse, entityFromMetadata } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
+const { makeRunner, provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 
 const label = (text, lcid = 1033) => ({ LocalizedLabels: [{ Label: text, LanguageCode: lcid }] });
 const attr = (name, type, extra = {}) => ({ logicalName: name, attributeType: type, isCustomAttribute: true, ...extra });
@@ -126,7 +126,7 @@ test('a later page that cannot be read keeps every typed-column option the first
 });
 
 test('a later page that cannot be read keeps every choice, file and image row the first page had, and says the list was read in part', async () => {
-  const { readOptionSets, readMediaColumns } = require('#model-apps/engine/read/table-columns.js');
+  const { readOptionSets, readMediaColumns } = require('../../../../../plugins/model-apps/engine/read/table-columns.js');
   const rowsOf = (url) => (/Picklist/.test(url) ? [`${/MultiSelect/.test(url) ? 'm' : 'c'}1`] : /FileAttribute/.test(url) ? ['f1'] : ['i1'])
     .map((n) => ({ LogicalName: `contoso_${n}`, MaxSizeInKB: 10, IsPrimaryImage: false, OptionSet: { Name: `contoso_${n}`, IsGlobal: false, Options: [] } }));
   const typed = (n, t) => ({ logicalName: `contoso_${n}`, AttributeTypeName: { Value: t } });
@@ -149,7 +149,7 @@ test('a later page that cannot be read keeps every choice, file and image row th
 });
 
 test('the choice and the file and image column reads are read to their end when the service pages them', async () => {
-  const { readOptionSets, readMediaColumns } = require('#model-apps/engine/read/table-columns.js');
+  const { readOptionSets, readMediaColumns } = require('../../../../../plugins/model-apps/engine/read/table-columns.js');
   const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.0';
   // Every projection answered as two pages: its first row, then a link to the rest.
   const rowsOf = (url) => (/Picklist/.test(url) ? [`${/MultiSelect/.test(url) ? 'm' : 'c'}1`, `${/MultiSelect/.test(url) ? 'm' : 'c'}2`]

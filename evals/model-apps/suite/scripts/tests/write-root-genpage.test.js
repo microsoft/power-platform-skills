@@ -8,7 +8,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const { evidencedRoot, serve, settle } = require('./helpers/write-root-probe.js');
 

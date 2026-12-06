@@ -24,11 +24,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('#model-apps/scripts/_vendor-build/sdk-codes.js');
-const { CODES_TABLE, CORE_FILE, codeListText } = require('#model-apps/scripts/_vendor-build/build-sdk.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('../../../../../plugins/model-apps/scripts/_vendor-build/sdk-codes.js');
+const { CODES_TABLE, CORE_FILE, codeListText } = require('../../../../../plugins/model-apps/scripts/_vendor-build/build-sdk.js');
 const { projectionDifferences } = require('./helpers/safe-error-projection.js');
-const SDK = require('#model-apps/scripts/host/sdk-bundle.js');
+const SDK = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 
 const ts = loadVendoredTypeScript();
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');

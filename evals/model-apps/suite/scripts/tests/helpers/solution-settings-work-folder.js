@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { OWNER_FILE, workspaceParent } = require('#model-apps/scripts/host/temp-workspace.js');
+const { OWNER_FILE, workspaceParent } = require('../../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 
 // `solution-settings-4242-AbC123`: the pid of the run that made the folder, then the six characters mkdtemp adds.
 const RECORDED_WORK_FOLDER = /^solution-settings-(\d+)-[A-Za-z0-9]{6}$/;

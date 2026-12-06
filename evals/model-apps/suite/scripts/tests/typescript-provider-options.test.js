@@ -7,10 +7,10 @@
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('#model-apps/engine/features/pages/typescript-provider.js');
-const { pageStructure } = require('#model-apps/scripts/host/page-structure.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('../../../../../plugins/model-apps/engine/features/pages/typescript-provider.js');
+const { pageStructure } = require('../../../../../plugins/model-apps/scripts/host/page-structure.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const ts = loadVendoredTypeScript();

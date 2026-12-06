@@ -15,8 +15,8 @@
 const crypto = require('node:crypto');
 const {
   quarantineUnreadableReceipt, parseCreateState, STATE_FILE, QUARANTINE_FILE_PREFIX, ARCHIVE_FILE_PREFIX,
-} = require('#model-apps/scripts/host/configuration-create-state.js');
-const { parseEnvelope, serializeEnvelope, markIneligible, bumpGeneration, newGeneration } = require('#model-apps/scripts/host/apply-snapshot.js');
+} = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-state.js');
+const { parseEnvelope, serializeEnvelope, markIneligible, bumpGeneration, newGeneration } = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
 
 const SNAPSHOT = 'apply-snapshot.json';
 const quarantineName = (id) => `${QUARANTINE_FILE_PREFIX}${id}.json`;

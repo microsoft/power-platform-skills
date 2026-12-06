@@ -17,10 +17,10 @@
 // answer then confirmed read-only, and not started; the settle wait; and the workflow effect write on each of its routes.
 // Plain JavaScript with no host API; every input is made here, in the realm the scenarios run in.
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
-const { sha256Hex } = require('#model-apps/engine/support/sha256.js');
-const { encodeUtf8 } = require('#model-apps/engine/support/utf8.js');
-const { canonicalJson } = require('#model-apps/engine/contract/declared-reconcile.js');
-const { transferRequestScope, facetOf } = require('#model-apps/engine/context/request-scope.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
+const { encodeUtf8 } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
+const { transferRequestScope, facetOf } = require('../../../../../../plugins/model-apps/engine/context/request-scope.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const FORMS = `${ORG}/api/data/v9.2/systemforms`;

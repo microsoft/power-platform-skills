@@ -11,9 +11,9 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { traceRunDownload, SCENARIOS, SWAP_A, SWAP_B } = require('./helpers/download-trace.js');
 const { pagesApp } = require('./helpers/page-swap.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { readModelApp, priorSpecReaders, loadPageParser, nodeReadServices } = require('#model-apps/scripts/download-model-app.js');
+const { readModelApp, priorSpecReaders, loadPageParser, nodeReadServices } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
-const { READ_MODEL_APP_SURFACE, readOnlyFacade } = require('#model-apps/engine/transport/read-only-session.js');
+const { READ_MODEL_APP_SURFACE, readOnlyFacade } = require('../../../../../plugins/model-apps/engine/transport/read-only-session.js');
 
 const makeError = (code, message) => Object.assign(new Error(message), { code });
 const AMBIGUOUS = `const count = {valueOf(){return 12;}}/2; const half = count / 2;\nexport default () => { navigateTo({pageType:"generative", pageId:"${SWAP_B}"}); return half; };\n`;

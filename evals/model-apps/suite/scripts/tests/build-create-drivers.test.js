@@ -8,13 +8,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTerminalAuthority, TERMINAL_CODES } = require('#model-apps/engine/gates/build-ports.js');
-const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('#model-apps/engine/gates/build-operations.js');
-const { createTerminalOpener } = require('#model-apps/engine/build/apply-lease-ports.js');
-const { createCreateDrivers, createConfigurationOpener, createSetDrivers } = require('#model-apps/scripts/host/build-create-drivers.js');
-const { sealCheckedRun } = require('#model-apps/scripts/host/managed-checked-run.js');
-const { sealOperationSeam } = require('#model-apps/scripts/host/configuration-protected-sets.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+const { createTerminalAuthority, TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
+const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('../../../../../plugins/model-apps/engine/gates/build-operations.js');
+const { createTerminalOpener } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
+const { createCreateDrivers, createConfigurationOpener, createSetDrivers } = require('../../../../../plugins/model-apps/scripts/host/build-create-drivers.js');
+const { sealCheckedRun } = require('../../../../../plugins/model-apps/scripts/host/managed-checked-run.js');
+const { sealOperationSeam } = require('../../../../../plugins/model-apps/scripts/host/configuration-protected-sets.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
 const { evidencedRoot, serve } = require('./helpers/write-root-probe.js');
 const { signal, arrives } = require('./helpers/arrival.js');
 

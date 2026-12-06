@@ -13,11 +13,11 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ORIGIN } = require('./helpers/command-state-org.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openManagedContext } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createManagedTablePublisher } = require('#model-apps/scripts/host/managed-scope-publisher.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openManagedContext } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createManagedTablePublisher } = require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { transferRequestScope } = require('#model-apps/engine/context/request-scope.js');
+const { transferRequestScope } = require('../../../../../plugins/model-apps/engine/context/request-scope.js');
 
 const PROVISION = Object.freeze({ name: 'provision' });
 const halt = (phase, label, code, extra) => Object.assign(new Error(`${phase} ${label} ${code}`), { code, extra });

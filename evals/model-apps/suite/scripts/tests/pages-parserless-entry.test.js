@@ -13,12 +13,12 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
-const { createPageViews } = require('#model-apps/engine/features/pages/typescript-views.js');
-const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
-const { takeWriterPorts } = require('#model-apps/engine/ports/writer.js');
+const { createPageViews } = require('../../../../../plugins/model-apps/engine/features/pages/typescript-views.js');
+const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
+const { takeWriterPorts } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts, nodeWriterDefaults } = require('#model-apps/scripts/host/sdk-build.js');
-const { runSdkBuild: writerBody } = require('#model-apps/engine/build/writer/entry.js');
+const { nodeWriterPorts, nodeWriterDefaults } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: writerBody } = require('../../../../../plugins/model-apps/engine/build/writer/entry.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const UNSETTLED = 'interface Api { <U>(x: U): U; }';
@@ -202,7 +202,7 @@ async function heldThrough(part, writer, views, bytesOf) {
 }
 
 test('with no parser, the pages phase reads the page sources the entry checked, on Node and in bare V8', async () => {
-  const node = await heldThrough(require('#model-apps/engine/build/writer/pages-create.js'), { takeWriterPorts }, { createPageViews }, (b) => b);
+  const node = await heldThrough(require('../../../../../plugins/model-apps/engine/build/writer/pages-create.js'), { takeWriterPorts }, { createPageViews }, (b) => b);
   assert.deepStrictEqual(JSON.parse(node), {
     readsAtEntry: 2, heldIsFrozen: true, parser: false, overview: true, other: 'after', lateOverHeld: null, lateOverHost: 'pages-parser-unavailable', hostReadsTheNewFile: true,
   });
@@ -235,7 +235,7 @@ async function ownedThrough(part, writer, views, bytesOf, isKind) {
 }
 
 test('with no parser, a host that reuses its read buffer after the check cannot change the page deployed, on Node and in bare V8', async () => {
-  const node = await ownedThrough(require('#model-apps/engine/build/writer/pages-create.js'), { takeWriterPorts }, { createPageViews }, (b) => Buffer.from(b), Buffer.isBuffer);
+  const node = await ownedThrough(require('../../../../../plugins/model-apps/engine/build/writer/pages-create.js'), { takeWriterPorts }, { createPageViews }, (b) => Buffer.from(b), Buffer.isBuffer);
   assert.deepStrictEqual(JSON.parse(node), { hostBufferNow: true, deployed: true, sameKind: true, sameEveryRead: true });
   const realm = loadBare({ writer: 'ports/writer.js', part: 'build/writer/pages-create.js', views: 'features/pages/typescript-views.js' });
   const BareBytes = vm.runInContext('Uint8Array', realm.context);
@@ -249,7 +249,7 @@ test('with no parser, a host that reuses its read buffer after the check cannot 
 // The pages phase still refuses where it would call the maker (pages-phase-bare-v8.test.js), for an existing app whose spec dropped
 // every page, which the entry cannot know of.
 test('a composition that hands no page backend maker is refused at the entry when the build will make one, and only then', async () => {
-  const { retryPolicyFor, RETRY } = require('#model-apps/engine/transport/retry-policy.js');
+  const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/engine/transport/retry-policy.js');
   const { genpageSdk: _, ...withoutBackend } = nodeWriterDefaults;
   const compose = (portsOf) => entriesOver(writerBody, { portsOf, defaults: Object.freeze(withoutBackend) }).runSdkBuild;
   const reader = { readers: () => nodeWriterPorts().pageViews, files: NEEDS_PARSER };

@@ -7,8 +7,8 @@
 // and puts the original descriptor back.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const A = require('#model-apps/scripts/host/configuration-artifacts.js');
-const B = require('#model-apps/scripts/host/configuration-create-bindings.js');
+const A = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+const B = require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js');
 
 const SOL = 'ContosoSol';
 const TYPES = { connectionreference: 10132, customapi: 10133, duplicaterule: 4414, customapirequestparameter: 10134, customapiresponseproperty: 10135, duplicaterulecondition: 4416 };

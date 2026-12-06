@@ -11,7 +11,7 @@
 //     an error with a code of its own keeps it, and any other is GENPAGE_APP_LEASE_UNRESOLVED.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES } = require('#model-apps/engine/index.js');
+const { createEngine, CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
 const memory = require('./helpers/page-upload-memory.js');
 
 const run = (ports, op, input) => createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run({ op, input });

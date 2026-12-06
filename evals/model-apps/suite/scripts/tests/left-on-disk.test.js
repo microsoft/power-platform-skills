@@ -4,7 +4,7 @@
 // verify-model-app.test.js, sdk-build-pages-deploy.test.js, build-model-app.test.js).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { leftOnDiskWarning } = require('#model-apps/engine/support/left-on-disk.js');
+const { leftOnDiskWarning } = require('../../../../../plugins/model-apps/engine/support/left-on-disk.js');
 
 test('a non-empty `{ left }` is one warning that names every folder and says what to do; anything else says nothing', () => {
   assert.strictEqual(

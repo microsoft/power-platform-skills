@@ -16,15 +16,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { indexArtifacts } = require('#model-apps/engine/build/changed-only/snapshot-index.js');
-const flow = require('#model-apps/scripts/host/changed-only-flow.js');
-const snap = require('#model-apps/scripts/host/apply-snapshot.js');
-const { buildSeedGroup, statusReasonTargets } = require('#model-apps/scripts/host/entity-provision.js');
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { validateProvisionInput } = require('#model-apps/engine/features/tables/provision-input.js');
-const { parameterKindsFromRows, toCustomApiEntry } = require('#model-apps/scripts/list-custom-apis.js');
+const { indexArtifacts } = require('../../../../../plugins/model-apps/engine/build/changed-only/snapshot-index.js');
+const flow = require('../../../../../plugins/model-apps/scripts/host/changed-only-flow.js');
+const snap = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
+const { buildSeedGroup, statusReasonTargets } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { validateProvisionInput } = require('../../../../../plugins/model-apps/engine/features/tables/provision-input.js');
+const { parameterKindsFromRows, toCustomApiEntry } = require('../../../../../plugins/model-apps/scripts/list-custom-apis.js');
 
 const NAMES = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'];
 // A map holding each of `names` as its OWN key, as JSON.parse makes it: a plain object literal cannot (`{ __proto__: x }` and
@@ -39,7 +39,7 @@ const json = (value) => JSON.stringify(value);
 
 test('ownValue answers only an entry a map holds: an inherited member is absent, and an own __proto__ key is an entry like any other', () => {
   // Loaded here, so that the other tests of this file fail on their own assertions when the module is not there.
-  const { ownValue } = require('#model-apps/engine/support/own-keys.js');
+  const { ownValue } = require('../../../../../plugins/model-apps/engine/support/own-keys.js');
   const held = ownMap([...NAMES, 'Ops Overview'], (name) => `id of ${name}`);
   for (const name of [...NAMES, 'Ops Overview']) assert.equal(ownValue(held, name), `id of ${name}`, `${name}: the entry held`);
   for (const name of NAMES) {

@@ -9,7 +9,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { witness, failure } = require('./helpers/build-root-witness.js');
-const { makers: { theme } } = require('#model-apps/engine/build/lease-makers.js');
+const { makers: { theme } } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
 
 const end = async (w) => { await w.built.settle({ r: { ok: true }, thrown: null }); await w.server.close(); };
 const portOf = (w) => w.counts.sealed[w.counts.sealed.length - 1].ops.theme;

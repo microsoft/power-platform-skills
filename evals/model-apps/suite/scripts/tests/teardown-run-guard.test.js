@@ -12,10 +12,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, KIND_HANDLERS } = require('#model-apps/scripts/host/sdk-teardown.js');
-const runGuard = require('#model-apps/engine/teardown/run-guard.js');
-const { CAUSES } = require('#model-apps/engine/teardown/delete-outcomes.js');
-const records = require('#model-apps/scripts/host/page-ownership-records.js');
+const { planTeardown, runTeardown, KIND_HANDLERS } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const runGuard = require('../../../../../plugins/model-apps/engine/teardown/run-guard.js');
+const { CAUSES } = require('../../../../../plugins/model-apps/engine/teardown/delete-outcomes.js');
+const records = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { widgetSpec, APP, widgetWorld, ENV } = require('./helpers/teardown-world.js');
 const { unguardedEffects, missingEffectModules, RUNNERS } = require('./helpers/teardown-effects.js');
 

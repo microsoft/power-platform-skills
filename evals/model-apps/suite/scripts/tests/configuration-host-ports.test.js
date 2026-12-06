@@ -12,10 +12,10 @@ const os = require('node:os');
 const path = require('node:path');
 const V = require('./helpers/configuration-fold-vectors.js');
 const { libOrHost } = require('./helpers/lib-or-host.js');
-const { createConfigurationArtifacts } = require('#model-apps/engine/features/configuration/configuration-artifacts.js');
-const { createConfigurationCreateBindings } = require('#model-apps/engine/features/configuration/configuration-create-bindings.js');
-const { createConfigurationCreatePlan } = require('#model-apps/engine/features/configuration/configuration-create-plan.js');
-const { createConfigurationProtectedSets } = require('#model-apps/engine/features/configuration/configuration-protected-sets.js');
+const { createConfigurationArtifacts } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-artifacts.js');
+const { createConfigurationCreateBindings } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-create-bindings.js');
+const { createConfigurationCreatePlan } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-create-plan.js');
+const { createConfigurationProtectedSets } = require('../../../../../plugins/model-apps/engine/features/configuration/configuration-protected-sets.js');
 
 // A host member whose every read throws: taking it is what the test sees.
 const untouchable = (names, base = {}) => {
@@ -31,13 +31,13 @@ const missing = (fn) => {
 
 // The artifacts' suppliers as the old path hands them: each answers the library module it names.
 const SUPPLIERS = {
-  createPlan: () => require('#model-apps/scripts/host/configuration-create-plan.js'),
-  createState: () => require('#model-apps/scripts/host/configuration-create-state.js'),
-  writeTransport: () => require('#model-apps/scripts/host/configuration-transport.js'),
-  bodyCreates: () => require('#model-apps/scripts/host/configuration-body-creates.js'),
-  passthroughCreates: () => require('#model-apps/scripts/host/creates-passthrough.js'),
-  copyMemory: () => require('#model-apps/scripts/host/workspace-configuration-memory.js'),
-  inventoryRefusals: () => require('#model-apps/scripts/host/connection-inventory-refusals.js'),
+  createPlan: () => require('../../../../../plugins/model-apps/scripts/host/configuration-create-plan.js'),
+  createState: () => require('../../../../../plugins/model-apps/scripts/host/configuration-create-state.js'),
+  writeTransport: () => require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js'),
+  bodyCreates: () => require('../../../../../plugins/model-apps/scripts/host/configuration-body-creates.js'),
+  passthroughCreates: () => require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js'),
+  copyMemory: () => require('../../../../../plugins/model-apps/scripts/host/workspace-configuration-memory.js'),
+  inventoryRefusals: () => require('../../../../../plugins/model-apps/scripts/host/connection-inventory-refusals.js'),
 };
 const PLAN_ONLY = ['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'inventoryRefusals'];
 const without = (names) => Object.fromEntries(Object.entries(SUPPLIERS).filter(([name]) => !names.includes(name)));
@@ -60,7 +60,7 @@ async function harnessOver(C) {
 }
 
 test('planning takes only the copy memory and the pass-through creates; applying without the write members is refused, nothing sent', async () => {
-  const lib = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const lib = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const spec = V.spec();
   const ref = await harnessOver(lib);
   const expected = await lib.planConfiguration(spec, { sdk: ref.h.sdk, creates: ref.h.creates });
@@ -93,7 +93,7 @@ test('a host without the write transport alone is refused that member at apply, 
 test('applying takes the write members and not the copy memory, which only planning and observing read', async () => {
   const C = createConfigurationArtifacts(untouchable(['copyMemory'], without(['copyMemory'])));
   for (const name of ['applyConfiguration', 'applyEnvironmentVariables', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applySolutionVersion']) {
-    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('#model-apps/scripts/host/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
+    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
   }
   const { h } = await harnessOver(C);
   const before = h.org.requests.length;
@@ -102,7 +102,7 @@ test('applying takes the write members and not the copy memory, which only plann
 });
 
 test('observing takes the copy memory and the inventory refusals, and no write member', async () => {
-  const lib = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const lib = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const C = createConfigurationArtifacts(untouchable(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'], without(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'])));
   const ref = await harnessOver(lib);
   const { h, norm } = await harnessOver(C);
@@ -116,12 +116,12 @@ test('observing takes the copy memory and the inventory refusals, and no write m
 
 // The create bindings' host as the old path hands it.
 function bindingsHost() {
-  const { apiPath, headerValue } = require('#model-apps/scripts/host/workflow-effect-context.js');
-  const { sentProjection } = require('#model-apps/scripts/host/managed-create-transport.js');
-  const { CODES, acceptSaved } = require('#model-apps/scripts/host/managed-create-context.js');
-  const { createIntentCatalog } = require('#model-apps/scripts/host/creates-port.js');
+  const { apiPath, headerValue } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
+  const { sentProjection } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+  const { CODES, acceptSaved } = require('../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
+  const { createIntentCatalog } = require('../../../../../plugins/model-apps/scripts/host/creates-port.js');
   return {
-    artifacts: require('#model-apps/scripts/host/configuration-artifacts.js'),
+    artifacts: require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js'),
     apiPath: (...args) => apiPath(...args),
     headerValue: (...args) => headerValue(...args),
     sentProjection: (...args) => sentProjection(...args),
@@ -172,7 +172,7 @@ test('the create bindings hand the URL parser the arguments the module always pa
   assert.deepEqual(await B.readAllPages(dataverse, '/customapis'), { complete: true, rows: [1, 2] });
   assert.deepEqual(counts, [1]);
   counts.length = 0;
-  const A = require('#model-apps/scripts/host/configuration-artifacts.js');
+  const A = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const s = V.spec();
   const rule = s.duplicateDetectionRules[0];
   const p = B.planOf(s, { kind: 'duplicateRule', key: rule.key, bindings: A.readDeploymentBindings({}, s), solution: s.solution.uniqueName, componentTypes: { duplicaterule: 4414, duplicaterulecondition: 4416 } });
@@ -183,8 +183,8 @@ test('the create bindings hand the URL parser the arguments the module always pa
 });
 
 test('the create plan takes its members when made', () => {
-  const lib = require('#model-apps/scripts/host/configuration-create-plan.js');
-  const host = { artifacts: require('#model-apps/scripts/host/configuration-artifacts.js'), bindings: require('#model-apps/scripts/host/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
+  const lib = require('../../../../../plugins/model-apps/scripts/host/configuration-create-plan.js');
+  const host = { artifacts: require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js'), bindings: require('../../../../../plugins/model-apps/scripts/host/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
   for (const name of Object.keys(host)) {
     const partial = { ...host };
     delete partial[name];

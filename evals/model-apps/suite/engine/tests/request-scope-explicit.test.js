@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('#model-apps/scripts/host/dataverse-origin.js');
+const { dataverseOrigin } = require('../../../../../plugins/model-apps/scripts/host/dataverse-origin.js');
 
 const ENTRIES = {
   scope: 'context/request-scope.js',
@@ -59,7 +59,7 @@ function modes(engine) {
   };
 }
 
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../../../../plugins/model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 for (const [where, engine] of [['node', loaded], ['bare vm', bare.exports]]) {

@@ -15,11 +15,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
-const { readTables } = require('#model-apps/scripts/list-tables.js');
-const { listApps } = require('#model-apps/scripts/apps.js');
-const { readLanguages } = require('#model-apps/scripts/list-languages.js');
+const { readTables } = require('../../../../../plugins/model-apps/scripts/list-tables.js');
+const { listApps } = require('../../../../../plugins/model-apps/scripts/apps.js');
+const { readLanguages } = require('../../../../../plugins/model-apps/scripts/list-languages.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TABLE_READ = /^\/EntityDefinitions\?/;

@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const c = require('#model-apps/engine/features/tables/schema-feature-contract.js');
+const c = require('../../../../../plugins/model-apps/engine/features/tables/schema-feature-contract.js');
 
 function spec(extra = {}) {
   return Object.assign({

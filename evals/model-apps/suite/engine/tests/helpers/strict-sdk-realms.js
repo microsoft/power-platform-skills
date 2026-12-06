@@ -3,7 +3,7 @@
 // strict-sdk.test.js (the hand-over and check (a) in the engine realm) and strict-sessions.test.js (an operation's sessions
 // opened, used and closed). The design of the realms, the bridge and the judging order is described in strict-sdk.test.js's
 // header; this file only holds the pieces both use.
-const { bundleEngine } = require('#model-apps/scripts/host/bundle-engine.js');
+const { bundleEngine } = require('../../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
 const { createStrictRealm } = require('./strict-realm.js');
 const { createBridge } = require('./realm-bridge.js');
 const { loadBare } = require('../../../scripts/tests/helpers/bare-context.js');

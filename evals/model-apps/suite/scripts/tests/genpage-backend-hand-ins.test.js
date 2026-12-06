@@ -7,8 +7,8 @@
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { createGenpageBackend } = require('#model-apps/engine/features/app/genpage-backend.js');
-const { makeAppComponentScope } = require('#model-apps/engine/features/app/app-component-scope.js');
+const { createGenpageBackend } = require('../../../../../plugins/model-apps/engine/features/app/genpage-backend.js');
+const { makeAppComponentScope } = require('../../../../../plugins/model-apps/engine/features/app/app-component-scope.js');
 const { INSTANCE } = require('./helpers/fake-genpage-server.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';

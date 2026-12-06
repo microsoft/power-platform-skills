@@ -18,14 +18,14 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { pagesApp, swapGenpage, treeBytes } = require('./helpers/page-swap.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { traceDownload, traceRunDownload, readersOver, sayOf, shownIn, SCENARIOS, NOT_JSON, keyedSpec, SWAP_A, SWAP_B } = require('./helpers/download-trace.js');
-const { readModelApp, specFileReaders, priorSpecReaders, readPreviousPageKeys, loadPageParser, nodeReadServices } = require('#model-apps/scripts/download-model-app.js');
+const { readModelApp, specFileReaders, priorSpecReaders, readPreviousPageKeys, loadPageParser, nodeReadServices } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 // What the command line hands a read (its `services`), as each call below hands it.
 const services = nodeReadServices();
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
-const { takeStaging } = require('#model-apps/engine/ports/staging.js');
-const { openStagingPublish } = require('#model-apps/engine/read/staging-publish.js');
-const { stagingPageSink } = require('#model-apps/engine/read/page-tree.js');
+const { takeStaging } = require('../../../../../plugins/model-apps/engine/ports/staging.js');
+const { openStagingPublish } = require('../../../../../plugins/model-apps/engine/read/staging-publish.js');
+const { stagingPageSink } = require('../../../../../plugins/model-apps/engine/read/page-tree.js');
 const BEFORE = require('./fixtures/download-before-split.json');
 
 const COLD = path.join(__dirname, 'helpers', 'read-model-app-cold.js');
@@ -154,8 +154,8 @@ test('a sink and readers that answer at once add no promise turn: what each sche
     settle: () => at('settle'),
   };
   const prior = { pageKeys: () => at('prior', { keys: new Map(), conflicts: [] }) };
-  const { readAppPages } = require('#model-apps/engine/read/app-pages.js');
-  const { createPageViews } = require('#model-apps/engine/features/pages/typescript-views.js');
+  const { readAppPages } = require('../../../../../plugins/model-apps/engine/read/app-pages.js');
+  const { createPageViews } = require('../../../../../plugins/model-apps/engine/features/pages/typescript-views.js');
   const out = await readAppPages({}, { genpage, outDir: HELD_OUT, smPages: [{ pageId: SWAP_A, title: 'Alpha' }], concurrency: 1 },
     { say: () => {}, pageSink, prior, pageViews: createPageViews({ defaultLoader: loadPageParser }) });
   assert.ok(!out.refusal, JSON.stringify(out.refusal));

@@ -15,11 +15,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { runTeardown } = require('#model-apps/scripts/host/sdk-teardown.js');
-const { manifestResourceName } = require('#model-apps/engine/features/pages/manifest.js');
-const { createApp } = require('#model-apps/scripts/apps.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { runTeardown } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { manifestResourceName } = require('../../../../../plugins/model-apps/engine/features/pages/manifest.js');
+const { createApp } = require('../../../../../plugins/model-apps/scripts/apps.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 

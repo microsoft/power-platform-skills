@@ -34,7 +34,7 @@ function assertOneIdentity(contract, compat, makeObject, getOwnPropertySymbols) 
 }
 
 test('under Node the compat facade re-exports the contract\'s typed-outcome mark, one symbol and one function each', () => {
-  assertOneIdentity(require('#model-apps/engine/contract/typed-outcomes.js'), require('#model-apps/engine/transport/push-result.js'), () => ({}), Object.getOwnPropertySymbols);
+  assertOneIdentity(require('../../../../../plugins/model-apps/engine/contract/typed-outcomes.js'), require('../../../../../plugins/model-apps/engine/transport/push-result.js'), () => ({}), Object.getOwnPropertySymbols);
 });
 
 test('in a hosted realm a typed outcome marked through compat is read through the contract, with the same symbol', () => {
@@ -45,6 +45,6 @@ test('in a hosted realm a typed outcome marked through compat is read through th
   // The SDK objects are the realm's own, so the mark is set and read entirely in the realm.
   const realmObjectApi = copy.toBare({}).constructor;
   assertOneIdentity(hosted.engine.contract, hosted.engine.compat, () => copy.toBare({}), (o) => [...realmObjectApi.getOwnPropertySymbols(o)]);
-  assert.notEqual(hosted.engine.contract.GUARDED_DELETES, require('#model-apps/engine/contract/typed-outcomes.js').GUARDED_DELETES, 'the realm has its own bundle');
+  assert.notEqual(hosted.engine.contract.GUARDED_DELETES, require('../../../../../plugins/model-apps/engine/contract/typed-outcomes.js').GUARDED_DELETES, 'the realm has its own bundle');
   assert.deepEqual(hosted.trespass(), [], 'the mark reaches for nothing the hosting worker lacks');
 });

@@ -6,7 +6,7 @@
 // runs live in build-entry-switch.test.js and the command line in build-route-ignored-cli.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildHostOf } = require('#model-apps/engine/build/host-select.js');
+const { buildHostOf } = require('../../../../../plugins/model-apps/engine/build/host-select.js');
 const { buildGraph, closureOf } = require('./helpers/architecture.js');
 
 const OPERATIONS = Object.freeze([

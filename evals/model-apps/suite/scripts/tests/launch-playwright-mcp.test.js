@@ -9,8 +9,8 @@ const { EventEmitter } = require('node:events');
 const {
   buildMcpArgs,
   launch,
-} = require('#model-apps/scripts/launch-playwright-mcp.js');
-const { invocation } = require('#model-apps/scripts/host/process-runner.js');
+} = require('../../../../../plugins/model-apps/scripts/launch-playwright-mcp.js');
+const { invocation } = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
 
 test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
   const expectedConfigPath = path.join(PLUGIN_ROOT, 'scripts', 'playwright-mcp-fullscreen.config.json');

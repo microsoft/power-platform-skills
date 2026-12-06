@@ -9,10 +9,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings, CODES } = require('#model-apps/scripts/host/managed-bindings.js');
-const { withRecordLease } = require('#model-apps/scripts/host/record-lease.js');
+const { openManagedBindings, CODES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { withRecordLease } = require('../../../../../plugins/model-apps/scripts/host/record-lease.js');
 const R = require('./helpers/managed-rows.js');
-const { holdThrough } = require('#model-apps/engine/gates/epoch-hold.js');
+const { holdThrough } = require('../../../../../plugins/model-apps/engine/gates/epoch-hold.js');
 
 const FORM = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';

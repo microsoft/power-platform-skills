@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkEntropy, checkUuid, checkEntropyBytes } = require('#model-apps/engine/ports/entropy.js');
+const { checkEntropy, checkUuid, checkEntropyBytes } = require('../../../../../../plugins/model-apps/engine/ports/entropy.js');
 
 const isThenable = (value) => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
 

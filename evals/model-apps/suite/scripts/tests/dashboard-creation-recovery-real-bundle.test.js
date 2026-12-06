@@ -29,16 +29,16 @@ const path = require('node:path');
 const { makeTempDir, withoutPath } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
-const { sha256 } = require('#model-apps/engine/support/hash.js');
-const { environmentFingerprint } = require('#model-apps/scripts/host/page-ownership-records.js');
-const { dashboardNameKey } = require('#model-apps/scripts/host/app-spec.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
+const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+const { dashboardNameKey } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 
 // Loaded where it is used, so that every test below fails on its own assertion when the module is not there.
-const records = () => require('#model-apps/scripts/host/dashboard-creation-records.js');
-const { applyDashboardDecision, parseDashboardDecision } = require('#model-apps/scripts/host/dashboard-create-journal.js');
+const records = () => require('../../../../../plugins/model-apps/scripts/host/dashboard-creation-records.js');
+const { applyDashboardDecision, parseDashboardDecision } = require('../../../../../plugins/model-apps/scripts/host/dashboard-create-journal.js');
 
 const keyIn = (text, action) => { const m = new RegExp(`${action}:dashboard-create:[0-9a-f-]{36}/[0-9a-f]{32}`).exec(text); assert.ok(m, `a ${action} key in: ${text}`); return m[0]; };
 const decide = (env, token) => applyDashboardDecision({ workspaceDir: env.harness.workspaceDir, environment: env.org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, leaseOk: () => true }, parseDashboardDecision([token]));

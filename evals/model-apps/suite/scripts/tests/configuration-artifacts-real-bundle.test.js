@@ -8,14 +8,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create-port.js');
-const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('#model-apps/scripts/host/configuration-transport.js');
-const { createConfigurationRuntime } = require('#model-apps/scripts/host/configuration-build.js');
-const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
-const C = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { createConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
+const { attachConfigurationCreateBridge } = require('../../../../../plugins/model-apps/scripts/host/configuration-create-writer.js');
+const C = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -859,8 +859,8 @@ test('a consent halt for a rule key with spaces or quotes prints a flag that rea
   const fs = require('node:fs');
   const path = require('node:path');
   const { spawnSync } = require('node:child_process');
-  const { authorizationKeys } = require('#model-apps/scripts/build-model-app.js');
-  const { commandArg } = require('#model-apps/scripts/host/cli-failure.js');
+  const { authorizationKeys } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+  const { commandArg } = require('../../../../../plugins/model-apps/scripts/host/cli-failure.js');
   const dir = makeTempDir('config-authorize-shell-');
   const probe = path.join(dir, 'argv.js');
   fs.writeFileSync(probe, "require('node:fs').writeFileSync(process.env.AUTHORIZE_ARGV_OUT, JSON.stringify(process.argv.slice(2)));\n", 'utf8');
@@ -1118,7 +1118,7 @@ test('build runtime: the build\'s create port is used for configuration only whe
 });
 
 test('build runtime: with no port, or the build\'s plain pass-through, every kind is created through the default create writer at derived ids, and a rerun writes nothing', async () => {
-  const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
   for (const creates of [undefined, createPassthroughCreates()]) {
     const label = creates ? 'pass-through' : 'no port';
     const h = await harness();

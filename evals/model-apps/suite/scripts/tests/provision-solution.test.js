@@ -3,7 +3,7 @@
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { runProvisionSolution, findPublisher, odataEscape } = require('#model-apps/scripts/provision-solution.js');
+const { runProvisionSolution, findPublisher, odataEscape } = require('../../../../../plugins/model-apps/scripts/provision-solution.js');
 
 // Mock SDK for tests
 function mockSdk({ publishers = [], solution = [], createSolutionResult = null, createSolutionError = null }) {
@@ -324,7 +324,7 @@ const ENVU = 'https://contoso.crm.dynamics.com';
 
 function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmThrows = null, createSolution } = {}) {
   const fsCalls = [];
-  const real = require('#model-apps/scripts/host/dataverse-auth.js');
+  const real = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const emitted = [];
   const fsStub = {
     mkdtempSync: (p) => { fsCalls.push({ op: 'mkdtemp', p }); return p + 'XXXX'; },
@@ -342,7 +342,7 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
       // Its removal (sdkWorkspace) is the real one, removing through this stub.
       './host/temp-workspace.js': {
         makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('#model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
+        sdkWorkspace: (dirs) => require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
       },
       './host/dataverse-auth': {
         parseArgs: real.parseArgs,

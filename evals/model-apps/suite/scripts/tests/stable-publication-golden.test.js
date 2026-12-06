@@ -19,20 +19,20 @@ const V = require('../../engine/tests/helpers/stable-publication-vectors.js');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('the managed table publisher routes, reads, sends one PublishXml, confirms, and halts exactly as recorded', async () => {
-  assert.deepStrictEqual(plain(await V.publisherAnswers(require('#model-apps/scripts/host/managed-scope-publisher.js'))), GOLDEN.publisher);
+  assert.deepStrictEqual(plain(await V.publisherAnswers(require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js'))), GOLDEN.publisher);
 });
 
 test('the recovery of a lost view publish proves, refuses and words each outcome exactly as recorded', async () => {
-  const answers = await V.recoveryAnswers({ ...require('#model-apps/scripts/host/managed-scope-publisher.js'), ...require('#model-apps/scripts/host/view-publication-recovery.js') });
+  const answers = await V.recoveryAnswers({ ...require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js'), ...require('../../../../../plugins/model-apps/scripts/host/view-publication-recovery.js') });
   assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
 });
 
 test('the catalog intents of the declared views and charts are the recorded ones', () => {
-  assert.deepStrictEqual(V.intentAnswers(require('#model-apps/scripts/host/creates-stable-build.js')), GOLDEN.intents);
+  assert.deepStrictEqual(V.intentAnswers(require('../../../../../plugins/model-apps/scripts/host/creates-stable-build.js')), GOLDEN.intents);
 });
 
 test('the completion bound of a view or chart change is the recorded number of bytes, astral, lone-surrogate and long keys included', () => {
-  const { completionBytesFor, FAMILY } = require('#model-apps/engine/managed/stable-create-facts.js');
+  const { completionBytesFor, FAMILY } = require('../../../../../plugins/model-apps/engine/managed/stable-create-facts.js');
   assert.deepStrictEqual({ view: FAMILY.view.mod.PARTS, chart: FAMILY.chart.mod.PARTS }, GOLDEN.parts);
   for (const c of GOLDEN.completionBytes) {
     assert.strictEqual(completionBytesFor(c.kind, c.key, c.table, c.app === '<undefined>' ? undefined : c.app, GOLDEN.parts[c.parts]), c.bytes, JSON.stringify(c.key).slice(0, 60));
@@ -40,8 +40,8 @@ test('the completion bound of a view or chart change is the recorded number of b
 });
 
 test('the publisher and the recovery take the managed feature contract as a port: read once, refused when absent, and the one every publish and confirmation runs on', async () => {
-  const { managedScopePublisher } = require('#model-apps/engine/managed/managed-scope-publisher.js');
-  const { viewPublicationRecovery } = require('#model-apps/engine/managed/view-publication-recovery.js');
+  const { managedScopePublisher } = require('../../../../../plugins/model-apps/engine/managed/managed-scope-publisher.js');
+  const { viewPublicationRecovery } = require('../../../../../plugins/model-apps/engine/managed/view-publication-recovery.js');
   for (const [make, member] of [[managedScopePublisher, 'publishManagedScope'], [viewPublicationRecovery, 'confirmUncertainPublication']]) {
     const boom = () => { throw new Error('a getter that throws'); };
     for (const ports of [undefined, null, {}, { contract: null }, { contract: {} }, { get contract() { return boom(); } }, { contract: { get [member]() { return boom(); } } }]) {
@@ -76,17 +76,17 @@ test('the publisher and the recovery take the managed feature contract as a port
 test('every export of the old paths keeps the shape it had before the fold: type, arity, name, tag, prototype and constructibility', () => {
   const { currentPath } = require('./helpers/module-history.js');
   for (const [rel, shapes] of Object.entries(EDGES.shapes)) {
-    assert.deepStrictEqual(V.exportShapes(require(`#model-apps/${currentPath(rel)}`)), shapes, rel);
+    assert.deepStrictEqual(V.exportShapes(require(`../../../../../plugins/model-apps/${currentPath(rel)}`)), shapes, rel);
   }
 });
 
 // The publisher was an ordinary function: `new createManagedTablePublisher(args)` answered the publisher itself, so every
 // recorded scenario answers the same through `new`.
 test('the old-path publisher constructed with `new` publishes, refuses and recovers exactly as when it is called', async () => {
-  const { createManagedTablePublisher: C } = require('#model-apps/scripts/host/managed-scope-publisher.js');
+  const { createManagedTablePublisher: C } = require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js');
   const constructed = (...args) => new C(...args);
   assert.deepStrictEqual(plain(await V.publisherAnswers({ createManagedTablePublisher: constructed })), GOLDEN.publisher);
-  const answers = await V.recoveryAnswers({ ...require('#model-apps/scripts/host/view-publication-recovery.js'), createManagedTablePublisher: constructed });
+  const answers = await V.recoveryAnswers({ ...require('../../../../../plugins/model-apps/scripts/host/view-publication-recovery.js'), createManagedTablePublisher: constructed });
   assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
 });
 
@@ -95,9 +95,9 @@ test('the old-path publisher constructed with `new` publishes, refuses and recov
 // the contract its factory was handed, with the name, arity, tag and refusal of `new` it had.
 test('the recovery\'s `visit` is a real async function, on the old path and from the factory', () => {
   const { types } = require('node:util');
-  const { viewPublicationRecovery } = require('#model-apps/engine/managed/view-publication-recovery.js');
+  const { viewPublicationRecovery } = require('../../../../../plugins/model-apps/engine/managed/view-publication-recovery.js');
   const contract = { confirmUncertainPublication: async () => {} };
-  for (const visit of [require('#model-apps/scripts/host/view-publication-recovery.js').visit, viewPublicationRecovery({ contract }).visit]) {
+  for (const visit of [require('../../../../../plugins/model-apps/scripts/host/view-publication-recovery.js').visit, viewPublicationRecovery({ contract }).visit]) {
     assert.strictEqual(types.isAsyncFunction(visit), true);
     assert.deepStrictEqual([visit.name, visit.length, Object.prototype.toString.call(visit)], ['visit', 1, '[object AsyncFunction]']);
     assert.throws(() => new visit({}), TypeError);
@@ -106,7 +106,7 @@ test('the recovery\'s `visit` is a real async function, on the old path and from
 });
 
 test('the publisher\'s and the recovery\'s edges answer as recorded: a lost or worded PublishXml, a carried group, the wired route, an unsent dispatch, pending words', async () => {
-  const lib = { ...require('#model-apps/scripts/host/managed-scope-publisher.js'), ...require('#model-apps/scripts/host/view-publication-recovery.js') };
+  const lib = { ...require('../../../../../plugins/model-apps/scripts/host/managed-scope-publisher.js'), ...require('../../../../../plugins/model-apps/scripts/host/view-publication-recovery.js') };
   assert.deepStrictEqual(plain(await V.publisherEdgeAnswers(lib)), EDGES.publisher);
   assert.deepStrictEqual(plain(await V.recoveryEdgeAnswers(lib)), EDGES.recovery);
 });

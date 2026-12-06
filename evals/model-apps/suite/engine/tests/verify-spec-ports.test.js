@@ -4,7 +4,7 @@
 // `read` at all — so a verify over an incomplete host neither reads nor reports.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createVerifySpec, VERIFY_PORTS } = require('#model-apps/engine/verify/verify-spec.js');
+const { createVerifySpec, VERIFY_PORTS } = require('../../../../../plugins/model-apps/engine/verify/verify-spec.js');
 
 const PORTS = () => ({
   pageRefs: { extractNavTargets: () => [], strayPageRefs: () => [] },

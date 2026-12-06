@@ -24,7 +24,7 @@ const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { runSwapped } = require('./helpers/bare-engine-swap.js');
 const { faultedState, copyApp } = require('./helpers/configuration-recovery-pins.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { CODES } = require('#model-apps/engine/errors.js');
+const { CODES } = require('../../../../../plugins/model-apps/engine/errors.js');
 
 const ROOT = path.resolve(PLUGIN_ROOT);
 const { MODULES, splitGuard } = require('./helpers/configuration-recover-cases.js');
@@ -43,9 +43,9 @@ test('the recovery rules, their ports and the operation load in a bare V8 contex
 // The operation `op` (as loaded on Node, or in the bare context) over a copy of the faulted app folder and a fresh memory org: every
 // environment call by member and argument count, the requests the org saw, the warnings and the answers, paths and tokens normalised.
 async function drive(op, state, name) {
-  require('#model-apps/scripts/configuration-recovery.js');
-  const { registeredRecoveryHost } = require('#model-apps/scripts/host/configuration-recovery-node.js');
-  const sdkHttp = require('#model-apps/scripts/host/sdk-http-client.js');
+  require('../../../../../plugins/model-apps/scripts/configuration-recovery.js');
+  const { registeredRecoveryHost } = require('../../../../../plugins/model-apps/scripts/host/configuration-recovery-node.js');
+  const sdkHttp = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const snapshot = JSON.parse(fs.readFileSync(state.orgFile, 'utf8'));
   const org = createConfigOrg({
     tables: [{ logicalName: 'contact', attributes: ['emailaddress1', 'lastname'] }],
@@ -93,7 +93,7 @@ test('the operation in a bare V8 context calls the same ports, sends the same re
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'recover-bare-'));
   try {
     const state = await faultedState(tmp, 'lost', 3);
-    const onNode = await drive(require('#model-apps/engine/operations/configuration-recover.js'), state, 'app-node');
+    const onNode = await drive(require('../../../../../plugins/model-apps/engine/operations/configuration-recover.js'), state, 'app-node');
     const { exports } = loadBare({ op: 'operations/configuration-recover.js' });
     const bare = await drive(exports.op, state, 'app-bare');
     assert.equal(bare, onNode);

@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makeBuildBases } = require('#model-apps/scripts/host/build-root-bases.js');
+const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
 const { witness, failure } = require('./helpers/build-root-witness.js');
 
 // The Node bases, with each release counted (and made to fail when asked), so a test can say how often the root released them.

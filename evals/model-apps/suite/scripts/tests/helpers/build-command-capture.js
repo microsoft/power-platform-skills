@@ -8,7 +8,7 @@ const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
-const http = require('#model-apps/scripts/host/sdk-http-client.js');
+const http = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
 
 const scripts = path.join(PLUGIN_ROOT, 'scripts');

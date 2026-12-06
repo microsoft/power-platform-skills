@@ -49,9 +49,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { judgeFailure } = require('#model-apps/scripts/host/retry-policy.js');
-const { writeOutcome } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { SdkError, ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+const { judgeFailure } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { writeOutcome } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { SdkError, ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(SCRIPTS, 'host', 'sdk-bundle.js');

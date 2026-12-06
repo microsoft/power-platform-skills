@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { preserveAuthoredLanguageCode } = require('#model-apps/scripts/download-model-app.js');
+const { preserveAuthoredLanguageCode } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { APP, PUBLISHED, CURRENT, PAGE, FORM_A, FORM_B, DASHBOARD } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
@@ -546,7 +546,7 @@ test('a downloaded secured column asks for 2.21.0 without the flag, and a higher
 
 // app.theme (Preview). engine/features/app/app-theme.js downloadAppTheme (its reads are pinned in app-theme*.test.js) is replaced by an
 // answer; what is pinned is where runDownload asks for it, and what it writes, refuses or exports with that answer.
-const appTheme = require('#model-apps/engine/features/app/app-theme.js');
+const appTheme = require('../../../../../plugins/model-apps/engine/features/app/app-theme.js');
 const OWN_LOGO = 'contoso_/images/logo.svg';
 const themeAnswer = (t, answer) => {
   const asked = [];

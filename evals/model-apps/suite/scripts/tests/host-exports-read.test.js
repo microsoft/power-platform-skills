@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 // The plugin's own lexer: blanks comments, strings, templates and regular expressions and keeps every offset, so text inside one
 // is never read as an export.
-const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
+const { blankLiterals } = require('../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT, '.');

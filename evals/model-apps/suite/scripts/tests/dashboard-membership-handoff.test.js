@@ -10,11 +10,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runSdkBuild, createEngineEntry } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild, createEngineEntry } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { runManagedFeature, createAttemptSendObserver } = require('#model-apps/scripts/host/managed-feature-contract.js');
-const { DECLARED_FEATURES } = require('#model-apps/engine/contract/declared-features.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { DECLARED_FEATURES } = require('../../../../../plugins/model-apps/engine/contract/declared-features.js');
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { receiptStandIn, faceStandIn } = require('./helpers/dashboard-receipt-stand-in.js');

@@ -10,10 +10,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { prepareGenpage } = require('#model-apps/scripts/host/prepare-genpage.js');
-const { pageStructure } = require('#model-apps/scripts/host/page-structure.js');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
+const { prepareGenpage } = require('../../../../../plugins/model-apps/scripts/host/prepare-genpage.js');
+const { pageStructure } = require('../../../../../plugins/model-apps/scripts/host/page-structure.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const ts = loadVendoredTypeScript();
@@ -177,7 +177,7 @@ test('REAL BUNDLE: the page backend compiles with the caller\'s compiler, to the
 });
 
 test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
-  const { createPrepareGenpage } = require('#model-apps/engine/features/pages/prepare-genpage.js');
+  const { createPrepareGenpage } = require('../../../../../plugins/model-apps/engine/features/pages/prepare-genpage.js');
   for (const host of [null, undefined, {}]) {
     assert.throws(() => createPrepareGenpage(host), { name: 'TypeError', message: 'createPrepareGenpage: hand in the host\'s pageStructure and loadVendoredTypeScript' });
   }

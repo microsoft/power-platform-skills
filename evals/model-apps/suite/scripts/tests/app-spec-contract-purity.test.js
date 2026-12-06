@@ -152,13 +152,13 @@ test('no call sees another: two plugin versions back to back and interleaved giv
 });
 
 test('without a URL parser the contract fails closed: no URL is accepted', () => {
-  const { isSafeHttpUrl } = require('#model-apps/engine/contract/app-spec.js');
+  const { isSafeHttpUrl } = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
   assert.strictEqual(isSafeHttpUrl('https://contoso.example/'), false);
   assert.strictEqual(isSafeHttpUrl('https://contoso.example/', (t) => new URL(t)), true);
 });
 
 test('the contract\'s posix path normalization is Node\'s path.posix.normalize', () => {
-  const { normalizePosix } = require('#model-apps/engine/contract/app-source-path.js');
+  const { normalizePosix } = require('../../../../../plugins/model-apps/engine/contract/app-source-path.js');
   const parts = ['', '.', '..', 'a', 'b', '...', '.a'];
   const seen = new Set();
   for (const lead of ['', '/', '//']) {
@@ -174,5 +174,5 @@ test('the contract\'s posix path normalization is Node\'s path.posix.normalize',
 });
 
 test('the contract\'s theme palette slots are the vendored SDK\'s', () => {
-  assert.deepStrictEqual([...require('#model-apps/engine/contract/app-theme.js').THEME_PALETTE_SLOTS], [...require('#model-apps/scripts/host/maker-sdk.js').THEME_PALETTE_SLOTS]);
+  assert.deepStrictEqual([...require('../../../../../plugins/model-apps/engine/contract/app-theme.js').THEME_PALETTE_SLOTS], [...require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').THEME_PALETTE_SLOTS]);
 });

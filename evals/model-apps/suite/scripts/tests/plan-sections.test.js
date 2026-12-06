@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const sections = require('#model-apps/engine/features/pages/plan-sections.js');
+const sections = require('../../../../../plugins/model-apps/engine/features/pages/plan-sections.js');
 const PLAN_EVIDENCE = path.join(REPO_ROOT, 'evals', 'model-apps', 'genpage', 'lib', 'plan-evidence.js');
 
 test('the eval harness re-exports the plugin\'s plan-section primitives, the same functions', () => {

@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const catalog = require('./helpers/operations-catalog.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, OPERATION_VARIANTS } = require('#model-apps/engine/contract/request-policy.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, OPERATION_VARIANTS } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
 
 test('the generated operation files are what the catalogue gives', () => {
   assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from evals/model-apps/suite');

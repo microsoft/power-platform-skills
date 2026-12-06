@@ -12,8 +12,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { openPlainDashboardPublication } = require('#model-apps/scripts/host/dashboard-plain-publication.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { openPlainDashboardPublication } = require('../../../../../plugins/model-apps/scripts/host/dashboard-plain-publication.js');
 const { plainDashboardBuild } = require('./helpers/plain-dashboard-root.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

@@ -12,10 +12,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const pp = require('#model-apps/engine/read/promotion-plan.js');
-const { planFromFlags } = require('#model-apps/scripts/plan-app-promotion.js');
-const { NODE_CODEC } = require('#model-apps/scripts/host/node/promotion-codec.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const pp = require('../../../../../plugins/model-apps/engine/read/promotion-plan.js');
+const { planFromFlags } = require('../../../../../plugins/model-apps/scripts/plan-app-promotion.js');
+const { NODE_CODEC } = require('../../../../../plugins/model-apps/scripts/host/node/promotion-codec.js');
 
 const SOURCE = 'https://contoso-dev.crm.dynamics.com';
 const TARGET = 'https://contoso-test.crm.dynamics.com';

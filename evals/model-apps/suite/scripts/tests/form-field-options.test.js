@@ -549,8 +549,8 @@ test('validation does not THROW on a non-iterable fields (the BigInt scan re-ite
 // Rejected rather than warned: the two layouts differ in whether a rebuild REMOVES deployed fields,
 // so guessing wrong is destructive.
 
-const { validateAppSpec: validateSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { compileFormIntent: compileIntent } = require('#model-apps/engine/features/forms/artifact-intent.js');
+const { validateAppSpec: validateSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { compileFormIntent: compileIntent } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
 
 function layoutSpec(form) {
   return {
@@ -609,7 +609,7 @@ test('__explicitLayout reports what was COMPILED, not what was requested', () =>
 // inline `fields[]` entry already refused an unknown key as an error, so the map now does the same,
 // over the same five keys. `name` is not one of them: in the map, the KEY names the field.
 
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
@@ -797,7 +797,7 @@ test('the build command refuses the same spec on a dry run before it reads a tok
 // still be torn down, previewed and verified: the structural profile (teardown and preview) always, and
 // read-only verification through `fieldOptionKeys: 'warn'`, which only app.verify (engine/operations/app-verify.js) passes.
 
-const { lintSpec } = require('#model-apps/scripts/lint-app-spec.js');
+const { lintSpec } = require('../../../../../plugins/model-apps/scripts/lint-app-spec.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const READ_ONLY_TYPO = unknownOptionKey('new_points', 'readOnlyy', " — did you mean 'readOnly'?");
 

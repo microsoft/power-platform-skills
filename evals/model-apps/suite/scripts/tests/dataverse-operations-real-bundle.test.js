@@ -10,10 +10,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { statedPageBindings } = require('#model-apps/scripts/host/app-spec.js');
-const { getReviewedDataverseOperation, toActionBinding } = require('#model-apps/engine/contract/dataverse-operations.js');
-const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('#model-apps/scripts/download-model-app.js');
+const { makeGenpageSdk, pageFolderFiles } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { statedPageBindings } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { getReviewedDataverseOperation, toActionBinding } = require('../../../../../plugins/model-apps/engine/contract/dataverse-operations.js');
+const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport } = require('./helpers/fake-genpage-server.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 

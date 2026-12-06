@@ -10,14 +10,14 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
-const { createAzTokenSource, legacyTokenGetter } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const auth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { DEFAULT_REFRESH_BEFORE_MS } = require('#model-apps/engine/tokens.js');
+const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
+const { createAzTokenSource, legacyTokenGetter } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { DEFAULT_REFRESH_BEFORE_MS } = require('../../../../../plugins/model-apps/engine/tokens.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 
-const SAMPLE = require('#model-apps/samples/app-spec.project-tracker.json');
+const SAMPLE = require('../../../../../plugins/model-apps/samples/app-spec.project-tracker.json');
 const CONTOSO = 'https://contoso.crm.dynamics.com';
 const FABRIKAM = 'https://fabrikam.crm.dynamics.com';
 const T0 = Date.UTC(2030, 0, 1);
@@ -168,7 +168,7 @@ test('(c) a batch\'s live plans sign with their own run\'s tokens: a sign-in cha
   // that reads one token the way the plan host's client does and answers a build with no phases. Before the plan carried the run's
   // tokens it read the process memo instead, which is keyed by resource alone, so the second plan would have signed as the first
   // plan's account.
-  const build = require('#model-apps/scripts/host/build-plan-host.js');
+  const build = require('../../../../../plugins/model-apps/scripts/host/build-plan-host.js');
   const real = build.planBuildHost;
   const seen = [];
   build.planBuildHost = {
@@ -427,7 +427,7 @@ test('(d) ONE engine serving two callers, interleaved on one environment: no tok
 
 test('(e) engine.run cannot reach the process: engine/ names no process exit, crash handler or output guard', () => {
   const fs = require('node:fs');
-  const { TESTS_ROOT, specifierPath } = require('./helpers/plugin-root.js');
+  const { TESTS_ROOT } = require('./helpers/plugin-root.js');
   // engine/ is the product's engine and, as before the tests left the plugin folder, its tests (the suite's engine/tests): both
   // are read, and each must contribute files, so neither root can drop out of the scan unnoticed.
   const dir = path.resolve(PLUGIN_ROOT, 'engine');
@@ -453,11 +453,11 @@ test('(e) engine.run cannot reach the process: engine/ names no process exit, cr
     // The redaction RULE lives in the engine (engine/contract/output-redaction.js: how a text is read for a token, with no
     // process in it), so the name alone is no longer a reach. What must stay out is the Node output guard, scripts/lib/
     // output-redaction.js: no code names it, and every require naming output-redaction must land inside engine/ (a test reaches
-    // it through the '#model-apps/*' alias, which is resolved to the product file it names).
+    // it by a relative path out of the suite, resolved to the product file it names).
     assert.doesNotMatch(text, /lib[/\\]+output-redaction/, file);
     for (const [, spec] of text.matchAll(/require\(\s*['"`]([^'"`]*output-redaction[^'"`]*)['"`]\s*\)/g)) {
-      const target = specifierPath(file, spec);
-      assert.ok((spec.startsWith('.') || spec.startsWith('#model-apps/')) && inside(target), `${file} requires ${spec}, outside engine/`);
+      const target = path.resolve(path.dirname(file), spec);
+      assert.ok(spec.startsWith('.') && inside(target), `${file} requires ${spec}, outside engine/`);
     }
   }
 });

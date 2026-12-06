@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { verifyPlanProvenance } = require('#model-apps/scripts/genpage-plan-provenance.js');
+const { verifyPlanProvenance } = require('../../../../../plugins/model-apps/scripts/genpage-plan-provenance.js');
 
 const PAGE = '11111111-1111-4111-8111-111111111111';
 const PLUGIN = path.resolve(PLUGIN_ROOT);

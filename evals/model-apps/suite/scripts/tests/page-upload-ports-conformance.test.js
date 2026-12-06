@@ -7,8 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PAGE_UPLOAD_PORTS } = require('#model-apps/engine/contract/page-upload-ports.js');
-const { backendPort, filesPort } = require('#model-apps/scripts/host/page-upload-node.js');
+const { PAGE_UPLOAD_PORTS } = require('../../../../../plugins/model-apps/engine/contract/page-upload-ports.js');
+const { backendPort, filesPort } = require('../../../../../plugins/model-apps/scripts/host/page-upload-node.js');
 const memory = require('../../engine/tests/helpers/page-upload-memory.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 

@@ -10,11 +10,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('#model-apps/scripts/host/genpage-sdk.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('#model-apps/scripts/host/app-operation-lease.js');
-const genpageMain = require('#model-apps/scripts/genpage.js').main;
-const uploadMain = require('#model-apps/scripts/genpage-upload.js').main;
-const genpageBase = require('#model-apps/scripts/host/genpage-base.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
+const genpageMain = require('../../../../../plugins/model-apps/scripts/genpage.js').main;
+const uploadMain = require('../../../../../plugins/model-apps/scripts/genpage-upload.js').main;
+const genpageBase = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 const { withAppComponents } = require('./helpers/fake-app-components.js');
 

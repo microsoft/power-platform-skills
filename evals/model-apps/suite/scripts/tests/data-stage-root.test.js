@@ -27,8 +27,8 @@ const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 // screen (engine/gates/managed-create-set.js, asked by engine/gates/create-facets.js for every request admitted inside a set).
 // gate-run.js takes configurationSendOnce when it loads, so it is wrapped before anything here loads the engine.
 const engineReach = { configuration: [], managedCreate: 0 };
-const configurationScope = require('#model-apps/engine/context/configuration-scope.js');
-const managedCreateSet = require('#model-apps/engine/gates/managed-create-set.js');
+const configurationScope = require('../../../../../plugins/model-apps/engine/context/configuration-scope.js');
+const managedCreateSet = require('../../../../../plugins/model-apps/engine/gates/managed-create-set.js');
 {
   const sendOnce = configurationScope.configurationSendOnce;
   configurationScope.configurationSendOnce = (method, ...rest) => {
@@ -42,7 +42,7 @@ const managedCreateSet = require('#model-apps/engine/gates/managed-create-set.js
     return screenSet(...args);
   };
 }
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
+const { openManagedBindings } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const APP = 'contoso_dataprobe';
@@ -115,10 +115,10 @@ function environment({ lose = null } = {}) {
 
 const STUBS = {
   // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model): none.
-  './host/changed-only-flow.js': { ...require('#model-apps/scripts/host/changed-only-flow.js'), resolveLiveIdentity: async () => null },
-  './host/entity-provision.js': { ...require('#model-apps/scripts/host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
-  './host/genpage-sdk.js': { ...require('#model-apps/scripts/host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
-  './lib/telemetry/skill-completed.js': { ...require('#model-apps/scripts/lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
+  './host/changed-only-flow.js': { ...require('../../../../../plugins/model-apps/scripts/host/changed-only-flow.js'), resolveLiveIdentity: async () => null },
+  './host/entity-provision.js': { ...require('../../../../../plugins/model-apps/scripts/host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
+  './host/genpage-sdk.js': { ...require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+  './lib/telemetry/skill-completed.js': { ...require('../../../../../plugins/model-apps/scripts/lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
 };
 
 // `--allow-destructive` skips the read-only collision check, whose reads (app modules, forms) the strict org does not model.

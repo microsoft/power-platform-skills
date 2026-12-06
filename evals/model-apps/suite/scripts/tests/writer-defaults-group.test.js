@@ -25,8 +25,8 @@ Module.prototype._compile = function compileWithProbe(content, filename) {
   return compile.call(this, probed, filename);
 };
 
-const callInputsModule = require('#model-apps/engine/build/writer/call-inputs.js');
-const notesModule = require('#model-apps/engine/build/writer/run-notes.js');
+const callInputsModule = require('../../../../../plugins/model-apps/engine/build/writer/call-inputs.js');
+const notesModule = require('../../../../../plugins/model-apps/engine/build/writer/run-notes.js');
 
 const seen = { callInputs: [], runs: [] };
 const { createCallInputs } = callInputsModule;
@@ -41,11 +41,11 @@ notesModule.setupNotes = function setupNotesSeen(run) {
   return setupNotes(run);
 };
 
-const { WRITER_DEFAULTS } = require('#model-apps/engine/ports/writer.js');
-const { PHASES } = require('#model-apps/engine/support/stages.js');
-const { entriesOver } = require('#model-apps/engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('#model-apps/engine/build/writer/entry.js');
-const sdkBuild = require('#model-apps/scripts/host/sdk-build.js');
+const { WRITER_DEFAULTS } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
+const { PHASES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
+const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
+const { runSdkBuild: body } = require('../../../../../plugins/model-apps/engine/build/writer/entry.js');
+const sdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const spec = Object.freeze({
@@ -61,11 +61,11 @@ const apply = () => ({ apply: true, workspaceDir: makeTempDir('writer-defaults-g
 
 // The supplier as the recipe writes one: each method looked up on its module when it is called. These two library modules stand in for
 // the facades a settlement default would forward to; neither is called by this build otherwise.
-const genpage = require('#model-apps/scripts/host/genpage-sdk.js');
-const themeReads = require('#model-apps/scripts/host/app-theme-reads.js');
+const genpage = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const themeReads = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
 const settleProbe = Object.freeze({
-  settleA: (...args) => require('#model-apps/scripts/host/genpage-sdk.js').makeGenpageSdk(...args),
-  settleB: (...args) => require('#model-apps/scripts/host/app-theme-reads.js').ambientThemeRunFor(...args),
+  settleA: (...args) => require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js').makeGenpageSdk(...args),
+  settleB: (...args) => require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js').ambientThemeRunFor(...args),
 });
 
 test('a default that is a group of functions is read once, frozen as handed, and reaches every attempt\'s parts', async (t) => {

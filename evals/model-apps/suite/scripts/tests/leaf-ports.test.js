@@ -7,10 +7,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { createContentHash } = require('#model-apps/engine/state/content-hash.js');
-const { hostAppSpec } = require('#model-apps/engine/contract/app-spec-host.js');
-const ai = require('#model-apps/engine/features/app/ai-app-settings.js');
-const commandState = require('#model-apps/engine/contract/command-state-approvals.js');
+const { createContentHash } = require('../../../../../plugins/model-apps/engine/state/content-hash.js');
+const { hostAppSpec } = require('../../../../../plugins/model-apps/engine/contract/app-spec-host.js');
+const ai = require('../../../../../plugins/model-apps/engine/features/app/ai-app-settings.js');
+const commandState = require('../../../../../plugins/model-apps/engine/contract/command-state-approvals.js');
 
 // The refusal a missing port is the engine's one entry check (engine/support/required-ports.js): a TypeError with the code
 // PORT_MISSING, naming every missing port — or the missing method of a port, as `url.parse` — in `ports` and in the message.
@@ -71,7 +71,7 @@ test('command-state: the origin and both approval keys without a url port are re
 // takePorts is requirePorts for a factory that keeps its ports: it reads each port and each named method once, and what it answers is
 // what was read then — a getter that answers another port, or a method replaced later, is never met — bound to the port it came from.
 test('required-ports: takePorts keeps what one read answered and refuses as requirePorts does', () => {
-  const { takePorts, requirePorts } = require('#model-apps/engine/support/required-ports.js');
+  const { takePorts, requirePorts } = require('../../../../../plugins/model-apps/engine/support/required-ports.js');
   const files = { name: 'files', unlink() { return this.name; } };
   let reads = 0;
   const given = { get files() { reads += 1; return reads === 1 ? files : undefined; }, hash: { sha256Hex: 1 } };
@@ -101,7 +101,7 @@ test('required-ports: takePorts keeps what one read answered and refuses as requ
 // shape cannot be asked (a revoked Proxy, from Array.isArray) is refused by the typed refusal, never by a raw error. The refusals
 // keep their words.
 test('required-ports: takePorts reads nothing of a port function, keeps its receiver and arguments, and refuses only with PORT_MISSING', () => {
-  const { takePorts, requirePorts, PORT_MISSING } = require('#model-apps/engine/support/required-ports.js');
+  const { takePorts, requirePorts, PORT_MISSING } = require('../../../../../plugins/model-apps/engine/support/required-ports.js');
   const metadata = (fn) => Object.defineProperties(fn, {
     name: { get() { throw new Error('name was read'); } },
     length: { get() { throw new Error('length was read'); } },

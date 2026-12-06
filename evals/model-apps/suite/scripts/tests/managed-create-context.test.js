@@ -7,10 +7,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carriedBy } = require('./helpers/sdk-views.js');
-const { createDeferredManagedCreateGate, sentProjection } = require('#model-apps/scripts/host/managed-create-transport.js');
-const { CODES, createManagedCreateContext, buildRowPlan, defaultApprovalToken, acceptSaved } = require('#model-apps/scripts/host/managed-create-context.js');
-const { CODES: STORE } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createDeferredManagedCreateGate, sentProjection } = require('../../../../../plugins/model-apps/scripts/host/managed-create-transport.js');
+const { CODES, createManagedCreateContext, buildRowPlan, defaultApprovalToken, acceptSaved } = require('../../../../../plugins/model-apps/scripts/host/managed-create-context.js');
+const { CODES: STORE } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { H, API, REQ, API_KEY, REQ_KEY, URL_API, URL_MEMBER, open, codeOf, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
 
 const NOT_FOUND = 'configuration-row-not-found';

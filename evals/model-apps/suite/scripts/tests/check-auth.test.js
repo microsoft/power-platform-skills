@@ -255,8 +255,8 @@ async function run({ argv = [], exec = {}, whoAmI, whoAmIThrows, tokenFailure = 
       // check-auth starts every CLI through the process runner; its execFileAsync keeps execFile's shape.
       './host/process-runner': { execFileAsync: makeExecFile(exec, calls), runSync: makeExec(exec, calls) },
       './host/dataverse-auth': {
-        parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
-        validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
+        parseArgs: require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js').parseArgs,
+        validateFlags: require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js').validateFlags,
         getAuthToken: (url) => {
           calls.push(`token ${url}`);
           return 'token-value';
@@ -305,8 +305,8 @@ async function runWithAsyncChildren({ argv = [], exec = {}, token, whoAmI } = {}
         execFileAsync: makeCancelableExecFile(exec, calls),
       },
       './host/dataverse-auth': {
-        parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
-        validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
+        parseArgs: require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js').parseArgs,
+        validateFlags: require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js').validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },
         getAuthTokenAsync: async (url) => {
           calls.push(`token ${url}`);
@@ -776,8 +776,8 @@ function runGated({ argv = ['--env', ENVURL], requirePac = false, tokenKind = nu
     requires: {
       './host/process-runner': { execFileAsync, runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
       './host/dataverse-auth': {
-        parseArgs: require('#model-apps/scripts/host/dataverse-auth.js').parseArgs,
-        validateFlags: require('#model-apps/scripts/host/dataverse-auth.js').validateFlags,
+        parseArgs: require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js').parseArgs,
+        validateFlags: require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js').validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },
         getAuthTokenAsync: (url, opts = {}) => {
           events.push('start token');
@@ -922,7 +922,7 @@ test('without --env nothing is started early, because the environment comes from
 // frozen), up to twice. A wrong-tenant 401 is exactly what this preflight is run to diagnose, so the early WhoAmI must not
 // do that while the other probes are running.
 test('an early WhoAmI answered 401 does not refresh the token while the other probes run: it is sent again after pac, where the refresh blocks nothing', async () => {
-  const { dataverseRequest: realRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { dataverseRequest: realRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   let sent = 0;
   const { events, gates, finished } = runGated({
     whoAmIRequest: (log) => (url, method, apiPath, body, options) => {
@@ -956,7 +956,7 @@ test('an early WhoAmI answered 401 does not refresh the token while the other pr
 });
 
 test('an early WhoAmI that is still refused after the refresh reports whoami_401, as it always did', async () => {
-  const { dataverseRequest: realRequest } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { dataverseRequest: realRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const { gates, finished } = runGated({
     whoAmIRequest: () => (url, method, apiPath, body, options) => realRequest(url, method, apiPath, body, {
       ...options, getToken: () => 'TOK', request: async () => ({ statusCode: 401, body: '' }),

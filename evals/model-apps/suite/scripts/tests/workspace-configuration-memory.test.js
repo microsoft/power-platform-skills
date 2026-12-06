@@ -15,17 +15,17 @@ const { fork, spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-const { keepSensitiveConfigurationInMemory } = require('#model-apps/scripts/host/workspace-configuration-memory.js');
-const { hasUnsyncedEdits } = require('#model-apps/engine/support/unsynced-edits.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { keepSensitiveConfigurationInMemory } = require('../../../../../plugins/model-apps/scripts/host/workspace-configuration-memory.js');
+const { hasUnsyncedEdits } = require('../../../../../plugins/model-apps/engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
-const bundle = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
-const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
-const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
+const bundle = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { configurationSendOnce } = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+const { readDeploymentBindings } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
+const { attachConfigurationCreateBridge } = require('../../../../../plugins/model-apps/scripts/host/configuration-create-writer.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const { STAGES } = require('#model-apps/engine/support/stages.js');
+const { STAGES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
 
 const SOLUTION = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

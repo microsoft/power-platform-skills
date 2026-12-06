@@ -33,7 +33,7 @@ function validatorSources(read = (file) => readText(`engine/contract/${file}`)) 
   return sources;
 }
 function validatorTopLevelKeys(read) {
-  const keys = new Set(Object.keys(require('#model-apps/engine/contract/spec-shape.js').COLLECTIONS));
+  const keys = new Set(Object.keys(require('../../../../../../plugins/model-apps/engine/contract/spec-shape.js').COLLECTIONS));
   for (const source of validatorSources(read).values()) {
     for (const m of source.matchAll(/(?<![\w.$-])spec\.([A-Za-z_]\w*)/g)) keys.add(m[1]);
     for (const m of source.matchAll(/hasOwnProperty\.call\(spec,\s*'(\w+)'\)/g)) keys.add(m[1]);
@@ -41,7 +41,7 @@ function validatorTopLevelKeys(read) {
   return [...keys].sort();
 }
 
-const catalogueKeys = () => require('#model-apps/engine/contract/spec-features.js').SPEC_FEATURES.map((f) => f.key);
+const catalogueKeys = () => require('../../../../../../plugins/model-apps/engine/contract/spec-features.js').SPEC_FEATURES.map((f) => f.key);
 
 // Every App Spec section that exists today: the keys the validator reads, and the engine's catalogue (which adds the declared facets).
 function specKeys(readContract) {
@@ -65,9 +65,9 @@ module.exports = {
   specKeys,
   catalogueKeys,
   specScript: 'build-model-app.js',
-  featureFlags: () => require('#model-apps/scripts/host/feature-flags.js').KNOWN_FLAGS,
-  operations: () => require('#model-apps/engine/operations/registry.js').OPERATIONS,
-  localProfile: () => require('#model-apps/engine/profiles/local.json'),
+  featureFlags: () => require('../../../../../../plugins/model-apps/scripts/host/feature-flags.js').KNOWN_FLAGS,
+  operations: () => require('../../../../../../plugins/model-apps/engine/operations/registry.js').OPERATIONS,
+  localProfile: () => require('../../../../../../plugins/model-apps/engine/profiles/local.json'),
   text: {
     specKey: '(read by the validator or listed in engine/contract/spec-features.js)',
     specNotCatalogued: '; also add it to engine/contract/spec-features.js and classify it in every engine/profiles/*.json',

@@ -3,7 +3,7 @@
 // `async_hooks`. A module may require only other files under engine/. This is how the proof shows the engine runs where
 // AsyncLocalStorage does not exist.
 
-const { PLUGIN_ROOT, TESTS_ROOT, specifierPath } = require('../../../scripts/tests/helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('../../../scripts/tests/helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -25,8 +25,8 @@ function loadBare(entries, { transform = (abs, source) => source } = {}) {
     cache.set(abs, module);
     const wrapper = vm.runInContext(`(function (module, exports, require) {${transform(abs, fs.readFileSync(abs, 'utf8'))}\n})`, context, { filename: abs });
     wrapper(module, module.exports, (spec) => {
-      if (!spec.startsWith('.') && !spec.startsWith('#model-apps/')) throw new Error(`bare engine: require('${spec}') is not available`);
-      return load(specifierPath(abs, spec));
+      if (!spec.startsWith('.')) throw new Error(`bare engine: require('${spec}') is not available`);
+      return load(path.resolve(path.dirname(abs), spec));
     });
     return module.exports;
   }

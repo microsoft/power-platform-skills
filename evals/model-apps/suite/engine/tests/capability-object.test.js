@@ -13,10 +13,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('#model-apps/engine/index.js');
-const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
-const PROFILES = require('#model-apps/engine/profiles/index.js');
-const { policyOnlyIn } = require('#model-apps/engine/contract/request-policy.js');
+const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
+const { policyOnlyIn } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

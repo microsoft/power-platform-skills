@@ -9,11 +9,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme, createAppThemeRun } = require('#model-apps/engine/features/app/app-theme.js');
-const { ambientThemeReads } = require('#model-apps/scripts/host/app-theme-reads.js');
-const { createAppPublication } = require('#model-apps/engine/features/app/app-publication-policy.js');
-const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-const { applyAppMainForms } = require('#model-apps/engine/managed/app-components.js');
+const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme, createAppThemeRun } = require('../../../../../plugins/model-apps/engine/features/app/app-theme.js');
+const { ambientThemeReads } = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
+const { createAppPublication } = require('../../../../../plugins/model-apps/engine/features/app/app-publication-policy.js');
+const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+const { applyAppMainForms } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { SITEMAP } = require('./helpers/app-pin-server.js');
 const { appThemeServer, SENTINEL, SOLUTION, THEME_DEF, APPSETTING_TYPE } = require('./helpers/app-theme-server.js');
@@ -461,7 +461,7 @@ test('REAL BUNDLE: download captures a theme whose header logo exists with no co
 // app publication that paid it, before it calls itself complete. An accepted publish is not proof that the app resolves
 // the theme; a build with no theme makes no theme read at all.
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('#model-apps/scripts/host/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const THEME_READS = /^GET \/(appsettings|RetrieveSetting|settingdefinitions)/;
@@ -518,7 +518,7 @@ test('REAL BUNDLE ENGINE: a whole-build retry with the same SDK keeps the theme\
   const { buildModelApp: buildInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
   const { fakeGenpage } = require('./helpers/fake-genpage.js');
-  const { ConnectionError } = require('#model-apps/scripts/host/maker-sdk.js');
+  const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const KEYS = "GET /EntityDefinitions(LogicalName='appsetting')/Keys";
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();

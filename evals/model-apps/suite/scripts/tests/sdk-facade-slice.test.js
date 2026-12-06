@@ -17,10 +17,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { withVendoredCompiler } = require('#model-apps/scripts/host/maker-sdk.js');
-const { compileViewIntent, viewCreateArtifact } = require('#model-apps/engine/managed/view-reconcile.js');
-const { createMakerSdkFactory } = require('#model-apps/engine/transport/sdk-facade.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { withVendoredCompiler } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { compileViewIntent, viewCreateArtifact } = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
+const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 
 const SDK_NODE_PATH = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
@@ -432,7 +432,7 @@ const compatSdk = (org, dir, instanceUrl = 'https://contoso.crm.dynamics.com', m
 });
 
 test('a scan of three other apps asks for each collection name once, through the SDK and its views alike; a view\'s wrap never sees a remembered lookup', { skip }, async () => {
-  const { fetchAppsForPages } = require('#model-apps/engine/features/app/sitemap-pages.js');
+  const { fetchAppsForPages } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-pages.js');
   const dir = makeTempDir('sdk-facade-set-names-');
   try {
     const org = appsOrg();

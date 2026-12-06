@@ -13,7 +13,7 @@ const GOLDEN = require('./fixtures/form-page-embeds-decisions.golden.json');
 const { formPageEmbedsTranscript } = require('../../engine/tests/helpers/form-page-embeds-cases.js');
 
 const MODULE = 'features/app/form-page-embeds.js';
-const nodeEmbeds = require(`#model-apps/engine/${MODULE}`);
+const nodeEmbeds = require(`../../../../../plugins/model-apps/engine/${MODULE}`);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('the form page embeds step bundles and loads in the hosted realm, reaching for nothing it does not offer', () => {

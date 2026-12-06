@@ -3,9 +3,9 @@
 // ports first — before it reads its arguments or does anything — refuses a missing one by name (PORT_MISSING), and reads each once.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createVerifyReader, PAGE_READS_END_WAIT_MS } = require('#model-apps/engine/verify/verify-reader.js');
-const { verifyDeployment } = require('#model-apps/engine/verify/verify-run.js');
-const { READER_HOST_MEMBERS } = require('#model-apps/engine/contract/app-verify-ports.js');
+const { createVerifyReader, PAGE_READS_END_WAIT_MS } = require('../../../../../plugins/model-apps/engine/verify/verify-reader.js');
+const { verifyDeployment } = require('../../../../../plugins/model-apps/engine/verify/verify-run.js');
+const { READER_HOST_MEMBERS } = require('../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
 const { memoryReaderHost, memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 
 const SDK = { queryRecords: async () => [], findTables: async () => [], dataverse: { get: async () => ({ status: 200, body: {} }) } };

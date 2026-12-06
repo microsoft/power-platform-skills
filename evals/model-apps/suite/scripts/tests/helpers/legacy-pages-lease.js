@@ -4,10 +4,10 @@
 // pages phase — and be kept out by it — when both spell the app the same way. This is that release's function, kept verbatim (only the requires
 // changed), so the tests meet the protocol an old build really follows rather than a reading of it.
 const path = require('node:path');
-const { acquireLease, releaseLease } = require('#model-apps/scripts/host/apply-snapshot-store.js');
-const { ownerStamp, ownerState, describeOwner } = require('#model-apps/scripts/host/process-owner.js');
-const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
+const { acquireLease, releaseLease } = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const { ownerStamp, ownerState, describeOwner } = require('../../../../../../plugins/model-apps/scripts/host/process-owner.js');
+const { BuildHalt } = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 
 function acquireLegacyPagesLease(wsDir, appUnique, deps = {}) {
   const now = deps.now || (() => Date.now());

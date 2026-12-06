@@ -7,14 +7,14 @@
 // runManagedFeature: witness `terminal: RUNS`).
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./temp-dirs.js');
-const { openManagedBindings } = require('#model-apps/scripts/host/managed-bindings.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
-const { createIntentCatalog } = require('#model-apps/engine/contract/creates-catalog.js');
-const { BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { RETRY } = require('#model-apps/scripts/host/retry-policy.js');
-const { settleDeclaredRule } = require('#model-apps/scripts/host/rule-settlement.js');
-const { settleDeclaredBpf } = require('#model-apps/scripts/host/bpf-settlement.js');
-const { runManagedFeature } = require('#model-apps/scripts/host/managed-feature-contract.js');
+const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createIntentCatalog } = require('../../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
+const { BuildHalt } = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { RETRY } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+const { settleDeclaredRule } = require('../../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
+const { settleDeclaredBpf } = require('../../../../../../plugins/model-apps/scripts/host/bpf-settlement.js');
+const { runManagedFeature } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { TERMINAL } = require('./build-root-witness.js');
 const { D_KIT } = require('./gate-pairs-dispatch.js');
 

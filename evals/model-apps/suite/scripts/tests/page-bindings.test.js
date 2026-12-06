@@ -18,21 +18,21 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('#model-apps/scripts/host/app-spec.js');
-const { statableBindings } = require('#model-apps/scripts/host/page-bindings.js');
+const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { statableBindings } = require('../../../../../plugins/model-apps/scripts/host/page-bindings.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
-const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('#model-apps/scripts/download-model-app.js');
+const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { finishRead } = require('./helpers/app-read-finish.js');
-const { runSdkBuild, BuildHalt } = require('#model-apps/scripts/host/sdk-build.js');
-const { classifyPages } = require('#model-apps/engine/build/changed-only/classify.js');
-const { buildManifest } = require('#model-apps/engine/features/pages/manifest.js');
+const { runSdkBuild, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { classifyPages } = require('../../../../../plugins/model-apps/engine/build/changed-only/classify.js');
+const { buildManifest } = require('../../../../../plugins/model-apps/engine/features/pages/manifest.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
-const { makeThrottleBudget } = require('#model-apps/engine/transport/throttle-budget.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -1010,7 +1010,7 @@ test('a build into another environment refuses a binding whose connection refere
 // called "SQL Timeout 503 try again later" must not make this refusal read as one: it is raised before anything is written, and a run again reads the same reference. The words alone DO read as
 // transient (the control), so it is the halt's own policy (`retry: RETRY.NEVER`) that is held here — tests/halt-retry-policy.test.js names this file for it.
 test('the conflict halt of a page whose name reads as a transient error is still final — the build does not run again for it', async () => {
-  const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+  const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
   const { spec, outDir } = await portableCopy();
   spec.pages.find((p) => p.key === 'weather').name = 'SQL Timeout 503 try again later';
   const { sdk, writes } = targetEnvironment({ references: [referenceRow('contoso_msnweather', 'shared_office365users'), BOTH_REFERENCES[1]], apis: BOTH_APIS });
@@ -1310,10 +1310,10 @@ test('a dry run whose read of the references fails says so, and halts nothing', 
 // step's requests go to the real maker-SDK bundle over the strict configuration org (tests/helpers/fake-config-org.js).
 const configurationRouted = (() => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/maker-sdk.js');
-  const { configurationSendOnce } = require('#model-apps/scripts/host/configuration-transport.js');
-  const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
-  const { attachConfigurationCreateBridge } = require('#model-apps/scripts/host/configuration-create-writer.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+  const { configurationSendOnce } = require('../../../../../plugins/model-apps/scripts/host/configuration-transport.js');
+  const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
+  const { attachConfigurationCreateBridge } = require('../../../../../plugins/model-apps/scripts/host/configuration-create-writer.js');
   const CONFIG_KIND = /^(environmentVariable|connectionReference|customApi|duplicateRule)/;
   const CONFIG_PATH = /^\/(duplicaterules|EntityDefinitions\(LogicalName='(connectionreference|customapi|duplicaterule)'\))/;
   return async function routed(mock, spec) {
@@ -1341,7 +1341,7 @@ const configurationRouted = (() => {
   };
 })();
 
-const { readDeploymentBindings } = require('#model-apps/scripts/host/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 
 const declareReferences = (spec) => {
   spec.minimumPluginVersion = '2.21.0';

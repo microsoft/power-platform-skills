@@ -78,8 +78,8 @@
 //                           row by id have answered it blank;
 //   formCreateUnpublished   the older model of a form of a table: its create publishes nothing (its plain GET answers 404 until
 //                           its table's publish), an app's publish leaves it alone, and its plain read answers its saved token.
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { appSitemapLinkRows } = require('./app-sitemap-link-rows.js');
 const { withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');

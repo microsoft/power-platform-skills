@@ -12,7 +12,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const PORTS = path.join(PLUGIN_ROOT, 'engine', 'ports');
 const CONSUMER = path.join(PORTS, '__consumer__.ts');

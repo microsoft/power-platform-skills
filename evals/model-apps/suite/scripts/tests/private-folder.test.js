@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createPrivateFile, lockDownFolder, parseUserSid, ownerOnlyProblem, spellingOf } = require('#model-apps/scripts/host/private-folder.js');
+const { createPrivateFile, lockDownFolder, parseUserSid, ownerOnlyProblem, spellingOf } = require('../../../../../plugins/model-apps/scripts/host/private-folder.js');
 const { spawnSync } = require('node:child_process');
 
 const SID = 'S-1-12-1-1111111111-2222222222-3333333333-4444444444';

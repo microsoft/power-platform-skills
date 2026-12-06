@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 // The migration's pure intent helpers, used to drive the generic surface in the CONTRACT tests below.
-const { formEventsRegionIntent, findFieldCellPointer } = require('#model-apps/engine/features/forms/artifact-intent.js');
+const { formEventsRegionIntent, findFieldCellPointer } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
@@ -138,7 +138,7 @@ test('vendored SDK exposes the AI methods', () => {
 });
 
 test('vendored SDK exposes the consolidation methods', () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(require('os').tmpdir()), instanceUrl: 'https://x/', httpClient: { get: async () => ({}), post: async () => ({}), patch: async () => ({}), delete: async () => ({}), put: async () => ({}) } });
   for (const m of ['resolveArtifact', 'findArtifact', 'deleteAppCascade', 'seedRecordGraph', 'enrichDefaultViews']) {
     assert.strictEqual(typeof sdk[m], 'function', `sdk.${m} should be a function`);
@@ -292,7 +292,7 @@ test('CONTRACT: name-based SDK methods accept logical/unique names verbatim (nev
 
 test('CONTRACT: free-text sitemap titles/URLs are XML-escaped, not rejected (a safe DOM factory must escape VALUES, only validate NAMES)', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
+  const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const spec = {
     solution: { uniqueName: 'EscA', publisherPrefix: 'new' },
     app: { name: 'R&D <Ops> "Hub"', description: 'a & b < c > d' },
@@ -644,7 +644,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
   // teardown + verify re-implement the SEC-1 ownership guard by string-matching this marker (the SDK
   // does not export it). If a re-vendored bundle changes the marker text, teardown would stop
   // recognizing its own roles (leak) and verify would false-fail — so pin the exact string here.
-  const { SDK_ROLE_MARKER } = require('#model-apps/scripts/host/app-spec.js');
+  const { SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
   const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(bundle.includes(SDK_ROLE_MARKER), `the vendored bundle must contain the role marker '${SDK_ROLE_MARKER}'`);
 });
@@ -656,8 +656,8 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
 // the serialized payload can, so assert the bytes the SDK would POST.
 test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the serialized sitemap XML', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
-  const { buildSmokeSpec } = require('#model-apps/scripts/smoke-eval.js');
+  const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+  const { buildSmokeSpec } = require('../../../../../plugins/model-apps/scripts/smoke-eval.js');
   const spec = buildSmokeSpec('t');
   const def = appDef(spec, { forms: {}, views: {}, charts: {}, dashboards: {}, pages: {} });
 

@@ -8,8 +8,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { loadVendoredTypeScript } = require('#model-apps/scripts/host/typescript-compiler.js');
-const { stripComments, dtsProblems, exportedNames } = require('#model-apps/scripts/_vendor-build/dts-hygiene.js');
+const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { stripComments, dtsProblems, exportedNames } = require('../../../../../plugins/model-apps/scripts/_vendor-build/dts-hygiene.js');
 
 const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
 const DTS = path.join(VENDOR, 'cds-maker-sdk.d.ts');

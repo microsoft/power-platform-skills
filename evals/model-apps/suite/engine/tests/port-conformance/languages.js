@@ -10,7 +10,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { checkLanguages, checkOrgLanguageCode, checkProvisionedLanguages } = require('#model-apps/engine/ports/languages.js');
+const { checkLanguages, checkOrgLanguageCode, checkProvisionedLanguages } = require('../../../../../../plugins/model-apps/engine/ports/languages.js');
 
 function registerLanguagesConformance(label, makeFixture) {
   const run = (name, reachable, body) => test(`${label}: languages: ${name}`, async () => body(await makeFixture({ reachable })));

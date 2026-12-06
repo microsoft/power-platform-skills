@@ -5,9 +5,9 @@
 // the guard on the runner itself; the column change set it was made for is held in table-columns-in-create.test.js, against the real SDK.
 const test = require('node:test');
 const assert = require('node:assert');
-const { makeRunner, runBestEffort, mapLimit, BuildHalt } = require('#model-apps/scripts/host/entity-provision.js');
-const { makeThrottleBudget, waitDoesNotFit } = require('#model-apps/engine/transport/throttle-budget.js');
-const { isTransientHalt } = require('#model-apps/scripts/build-model-app.js');
+const { makeRunner, runBestEffort, mapLimit, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { makeThrottleBudget, waitDoesNotFit } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
+const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // What the HTTP client does when the wait the service asked for does not fit: it tells the budget.

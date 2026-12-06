@@ -14,9 +14,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('#model-apps/scripts/host/sdk-bundle.js');
-const { verifySpec } = require('#model-apps/scripts/host/verify-spec.js');
-const { readerFor } = require('#model-apps/scripts/verify-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { readerFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   nativeGrid, nativeChart, customGrid, customChart, assistantTile, otherCustomControl, customDescription, dashboardXml,

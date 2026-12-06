@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const CAPTURES = require('./fixtures/write-scripts-captures.json');
-const { createAzHttpClient } = require('#model-apps/scripts/host/sdk-http-client.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 
@@ -93,7 +93,7 @@ test('apps.js createApp: the workspace, the transport and the crypto defaults ar
   const org = createFakeAppsOrg({ pages: [{ id: PAGE, name: 'Overview' }] });
   const client = createAzHttpClient(ORIGIN, { getToken: () => TOKEN, request: org.request, sleep: async () => {} });
   const SITEMAP = '6b07123a-1cde-4350-baa4-50bf8229192c';
-  const p = probe('apps.js', () => { fresh('apps.js', 'host/app-create-node.js'); return require('#model-apps/scripts/apps.js'); },
+  const p = probe('apps.js', () => { fresh('apps.js', 'host/app-create-node.js'); return require('../../../../../plugins/model-apps/scripts/apps.js'); },
     // The values the captured crypto functions give, so the run shows which one it used.
     (row, original) => (row.name === 'randomUUID' ? () => SITEMAP : row.name === 'randomBytes' ? (n) => (n === 4 ? Buffer.from('96761469', 'hex') : original(n)) : original),
     (row, original) => (row.name === 'randomUUID' ? () => '00000000-0000-4000-8000-0000000000aa' : row.name === 'randomBytes' ? (n) => (n === 4 ? Buffer.alloc(4, 0xaa) : original(n)) : original));
@@ -113,7 +113,7 @@ test('apps.js createApp: the workspace, the transport and the crypto defaults ar
 
 test('create-connection-reference.js: the default client, the workspace and the configuration helper are the ones captured at import, called bare', async () => {
   const org = createConfigOrg({ solution: { uniqueName: 'ContosoSol', version: '1.0.0.0', prefix: 'contoso' } });
-  const p = probe('create-connection-reference.js', () => { fresh('create-connection-reference.js', 'host/connection-reference-create-node.js'); return require('#model-apps/scripts/create-connection-reference.js'); },
+  const p = probe('create-connection-reference.js', () => { fresh('create-connection-reference.js', 'host/connection-reference-create-node.js'); return require('../../../../../plugins/model-apps/scripts/create-connection-reference.js'); },
     // The default client over the fake org: the az token and the network are the only things swapped.
     (row, original) => (row.name === 'createAzHttpClient'
       ? (env, deps = {}) => original(org.origin, { ...deps, getToken: () => TOKEN, request: (req) => org.request(req), sleep: async () => {} })
@@ -155,7 +155,7 @@ test('provision-entities.js provisionEntities: the provisioning core is the one 
   function emit(event) {
     events.push({ receiver: this, count: arguments.length, event });
   }
-  const p = probe('provision-entities.js', () => { fresh('provision-entities.js', 'host/entities-provision-node.js'); return require('#model-apps/scripts/provision-entities.js'); },
+  const p = probe('provision-entities.js', () => { fresh('provision-entities.js', 'host/entities-provision-node.js'); return require('../../../../../plugins/model-apps/scripts/provision-entities.js'); },
     undefined,
     (row) => () => { throw new Error(`${row.name}: the replacement was reached`); });
   let result;
@@ -175,12 +175,12 @@ test('provision-entities.js provisionEntities: the provisioning core is the one 
 // reaches the factory the run was going to use too late: the create reads the pages' views through the original and makes a draft app.
 // The page with no name of its own (its title is its id) is taken the same way.
 test('createApp: the page backend factory is the one host/genpage-sdk.js exported before the unique name\'s suffix was drawn, a named page or not', async () => {
-  const genpage = require('#model-apps/scripts/host/genpage-sdk.js');
+  const genpage = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
   const original = genpage.makeGenpageSdk;
   const seen = {};
   for (const [label, name] of [['named', 'Overview'], ['no name', '']]) {
     fresh('apps.js', 'host/app-create-node.js');
-    const { createApp } = require('#model-apps/scripts/apps.js');
+    const { createApp } = require('../../../../../plugins/model-apps/scripts/apps.js');
     const org = createFakeAppsOrg({ pages: [{ id: PAGE, name }] });
     const client = createAzHttpClient(ORIGIN, { getToken: () => TOKEN, request: org.request, sleep: async () => {} });
     const late = () => { throw new Error('late page backend selected'); };
@@ -198,7 +198,7 @@ test('createApp: the page backend factory is the one host/genpage-sdk.js exporte
 });
 test('createApp takes description: null and publish: null as absent, as the script read them by their truthiness', async () => {
   fresh('apps.js', 'host/app-create-node.js');
-  const { createApp } = require('#model-apps/scripts/apps.js');
+  const { createApp } = require('../../../../../plugins/model-apps/scripts/apps.js');
   const run = async (extra) => {
     const org = createFakeAppsOrg({ pages: [{ id: PAGE, name: 'Overview' }] });
     const client = createAzHttpClient(ORIGIN, { getToken: () => TOKEN, request: org.request, sleep: async () => {} });
@@ -218,6 +218,6 @@ test('createApp takes description: null and publish: null as absent, as the scri
 
 test('createConnectionReference with an empty environment and no client of the caller\'s rejects with the default client\'s error, as it did', async () => {
   fresh('create-connection-reference.js', 'host/connection-reference-create-node.js');
-  const { createConnectionReference } = require('#model-apps/scripts/create-connection-reference.js');
+  const { createConnectionReference } = require('../../../../../plugins/model-apps/scripts/create-connection-reference.js');
   await assert.rejects(createConnectionReference({ env: '', logicalName: 'new_sp', connectorId: SP }), /Invalid Dataverse org URL/);
 });

@@ -17,7 +17,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { log, gatedSession, refusal, ORIGIN, TOKEN, APPS, ROW, FORMS, FORM_ID, createMemoryHost } = require('../../engine/tests/helpers/hand-off-session.js');
-const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
+const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 
 const sleeps = (host) => host.events.filter((e) => e.port === 'clock' && e.op === 'sleep');
 

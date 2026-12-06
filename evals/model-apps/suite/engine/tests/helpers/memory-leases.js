@@ -3,8 +3,8 @@
 // this object instead of in files, so it holds within one port only — what a test host needs, and all it can promise. Workspaces are
 // '/'-joined strings: no path module, so it loads in a bare engine.
 
-const { BuildHalt } = require('#model-apps/engine/transport/halt.js');
-const { LEASE_CODES } = require('#model-apps/engine/ports/leases.js');
+const { BuildHalt } = require('../../../../../../plugins/model-apps/engine/transport/halt.js');
+const { LEASE_CODES } = require('../../../../../../plugins/model-apps/engine/ports/leases.js');
 
 // A key per app per workspace; app names compare without case, as the Node port's lease files do.
 const keyOf = (workspaceDir, appUniqueName) => `${String(workspaceDir)}\u0000${String(appUniqueName).toLowerCase()}`;

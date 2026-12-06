@@ -36,13 +36,13 @@ test('the corpus covers every profile, the linter, the migrator and recorded sui
 });
 
 test('scripts/lib gives every corpus case the recorded result', () => {
-  const api = { ...require('#model-apps/scripts/host/app-spec.js'), ...require('#model-apps/engine/contract/spec-lint.js') };
+  const api = { ...require('../../../../../plugins/model-apps/scripts/host/app-spec.js'), ...require('../../../../../plugins/model-apps/engine/contract/spec-lint.js') };
   const bad = mismatches(api, { skipVersionDependent: manifestVersion !== corpus.pluginVersion });
   assert.deepStrictEqual(bad.slice(0, 5), [], `${bad.length} of ${corpus.cases.length} cases differ`);
 });
 
 test('engine/contract, called directly with the corpus version as its fact, gives every corpus case the recorded result', () => {
-  const contract = require('#model-apps/engine/contract/index.js');
+  const contract = require('../../../../../plugins/model-apps/engine/contract/index.js');
   const facts = Object.freeze({ pluginVersion: corpus.pluginVersion, parseUrl: (text) => new URL(text) });
   const api = { ...contract, validateAppSpec: (spec, opts) => contract.validateAppSpec(spec, opts, facts) };
   const bad = mismatches(api, { skipVersionDependent: false });

@@ -445,7 +445,7 @@ each('stable create runs: each create pins in its own scope through runScoped, a
 // createThroughPort). The push leaves through the build's provision SDK, which is solution-bound when the spec names a solution: a
 // request derived from the SDK's (its MSCRM.SolutionUniqueName header added) is still held to the pin of the create it was handed by.
 test('stable create runs: the declared reconcile hands each create its own pin scope, and a push through a solution-bound SDK is held to that pin', async () => {
-  const { createThroughPort } = require('#model-apps/engine/contract/declared-reconcile.js');
+  const { createThroughPort } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
   const w = stableWorld('node');
   const ctx = { creates: { ...w.stable.port, run: w.stable.port.runScoped } };
   const bound = async (id, name) => (await w.gated({ method: 'POST', url: `${API}/savedqueries`, headers: { 'MSCRM.SolutionUniqueName': 'contoso_solution' }, body: JSON.stringify({ name, savedqueryid: id }) })).statusCode;
@@ -466,7 +466,7 @@ test('stable create runs: the declared reconcile hands each create its own pin s
 // as the receipt's: noted dispatch then answer, as the ambient push of the old code did through the same SDK. A create sent through
 // the view once its push is over is answered unsent.
 test('dashboard create receipt over a view: a create through a solution-bound SDK, and every SDK derived from its view, is the receipt\'s, as the ambient push was', async () => {
-  const F = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const F = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const { transferRequestScope } = require(RS);
   const make = () => {
     const notes = [];
@@ -479,7 +479,7 @@ test('dashboard create receipt over a view: a create through a solution-bound SD
     };
     const unused = async () => { throw new Error('not used'); };
     const httpClient = { post, get: unused, delete: unused, patch: unused, put: unused, postRaw: unused, patchRaw: unused };
-    const sdk = require('#model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const sdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
     const store = { noteDashboardCreateDispatch(token) { notes.push(['dispatch', token]); return { dispatchToken: `d-${token}` }; }, noteDashboardCreateAnswer(token) { notes.push(['answer', token]); } };
     const receipt = (token) => ({ store, token, sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
     return { notes, socket, observer, sdk, receipt };
@@ -517,7 +517,7 @@ test('workflow effect over a view: a write through a solution-bound SDK, and eve
     const socket = [];
     const request = async (req) => { socket.push([req.method, req.url.slice(API.length), (req.headers || {})['MSCRM.SolutionUniqueName'] || null]); return { statusCode: 204, headers: {}, body: '' }; };
     const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, workflowEffectGate: W.createWorkflowEffectGate({ store: WORKFLOW_STORE }) });
-    const sdk = require('#model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const sdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
     return { socket, httpClient, sdk };
   };
   const derived = {
@@ -560,7 +560,7 @@ test('configuration write and managed create set over views: a write through a s
     const gate = M.createDeferredManagedCreateGate();
     gate.bind(SET_STORE);
     const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: CT.configurationSendOnce, workflowEffectGate: gate });
-    const sdk = require('#model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const sdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
     return { socket, httpClient, sdk };
   };
   const derived = {
@@ -605,7 +605,7 @@ test('configuration write and managed create set over views: a write through a s
 // through the guarded client and counted on the operation's scope, as the same write through the SDK itself was inside the
 // ambient scope; a nested step reuses the scope; once the operation is over its view sends nothing.
 test('theme read over a view: a write through a guarded, solution-bound SDK, and every SDK derived from its view, is counted on the operation\'s scope, as the ambient write was', async () => {
-  const themeReads = require('#model-apps/scripts/host/app-theme-reads.js');
+  const themeReads = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
   const make = () => {
     const socket = [];
     const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
@@ -614,7 +614,7 @@ test('theme read over a view: a write through a guarded, solution-bound SDK, and
       return { status: 204, headers: {}, body: undefined };
     }]));
     const guarded = themeReads.guardAppThemeReads(raw);
-    const sdk = require('#model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: guarded, solutionUniqueName: 'Contoso' });
+    const sdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: guarded, solutionUniqueName: 'Contoso' });
     return { socket, sdk: themeReads.markThemeReadGuarded(sdk, guarded) };
   };
   const derived = {
@@ -1158,7 +1158,7 @@ each('stable create: two admitted pushes that share one pending completion are e
 // the header; a copy that dropped it would send the request as ordinary traffic, and its gate would withhold or misjudge it.
 // Every SDK derived from one is the same: a child view, a view of `withoutSolution()`, and a `withTransport` view below it.
 const SDK_REALMS = {
-  node: () => ({ create: require('#model-apps/scripts/host/maker-sdk.js').createMakerSdk, storage: require('./helpers/bare-sdk.js').nodeMemoryStorage(), scope: require(RS) }),
+  node: () => ({ create: require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').createMakerSdk, storage: require('./helpers/bare-sdk.js').nodeMemoryStorage(), scope: require(RS) }),
   bare: () => {
     const { realm, sdk, memoryStorage } = require('./helpers/bare-sdk.js').bareSdkRealm();
     return { create: sdk.createMakerSdk, storage: memoryStorage, scope: realm.require('engine/context/request-scope.js') };
@@ -1210,8 +1210,8 @@ for (const realm of Object.keys(SDK_REALMS)) {
 // the same guarded client), so a theme operation handed it still accepts it — the view never bypasses the guard. Every SDK
 // derived from the view (its `withTransport` child, its solution-free client) keeps the view's facets, over a solution-bound SDK too.
 test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read guard, and every SDK derived from it keeps its facets', async () => {
-  const { scopedView } = require('#model-apps/engine/context/run-scope-gates.js');
-  const themeReads = require('#model-apps/scripts/host/app-theme-reads.js');
+  const { scopedView } = require('../../../../../plugins/model-apps/engine/context/run-scope-gates.js');
+  const themeReads = require('../../../../../plugins/model-apps/scripts/host/app-theme-reads.js');
   const { scopeOf, scopedClient } = require(RS);
   const seen = [];
   const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
@@ -1220,7 +1220,7 @@ test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read g
     return { status: 204, headers: {}, body: undefined };
   }]));
   const guarded = themeReads.guardAppThemeReads(raw);
-  const make = (httpClient, extra = {}) => require('#model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, ...extra });
+  const make = (httpClient, extra = {}) => require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, ...extra });
   const sdk = themeReads.markThemeReadGuarded(make(guarded, { solutionUniqueName: 'Contoso' }), guarded);
   const A = { permit: 'A' };
   const view = scopedView(sdk, A);
@@ -1475,7 +1475,7 @@ each('publication permit and dashboard receipt: a re-send the client scheduled i
 // its layers were read and its hold taken, but the publisher never runs, nothing is journaled or sent, and the hold ends. No
 // gate's own withSendPermit runs the publish in their place, so no publish leaves outside a run's view.
 test('a managed scope publish with neither the producer\'s permit nor the barrier\'s request permit is refused unsent', async () => {
-  const M = require('#model-apps/scripts/host/managed-feature-contract.js');
+  const M = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
   const { createMemoryManagedStore } = require('../../engine/tests/helpers/memory-managed-store.js');
   const store = createMemoryManagedStore();
   const MAIN = '11111111-1111-4111-8111-111111111111';

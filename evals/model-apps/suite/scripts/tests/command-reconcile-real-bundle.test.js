@@ -9,9 +9,9 @@ const { createCommandBarServer } = require('./helpers/command-bar-server.js');
 const { fakeCreates, fakeManaged } = require('./helpers/feature-ports.js');
 const {
   validateManagedCommands, planCommandReconcile, applyCommandReconcile, expectedCommandQueries, isManagedEntity,
-} = require('#model-apps/engine/features/commands/reconcile.js');
-const { commandDef } = require('#model-apps/scripts/host/sdk-build.js');
-const { createNodeEntropy } = require('#model-apps/scripts/host/node/entropy.js');
+} = require('../../../../../plugins/model-apps/engine/features/commands/reconcile.js');
+const { commandDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { createNodeEntropy } = require('../../../../../plugins/model-apps/scripts/host/node/entropy.js');
 
 const WR = '66666666-6666-6666-6666-666666666666';
 const WEB = { cr_lib: WR };
@@ -375,7 +375,7 @@ test('a lost create resolved by adoption binds the named rows, writes nothing, a
 // controls a create sent were already there, so none is recorded as created. They are read back and bound as adopted, and the run
 // asks for another pass. Today's bundle answers no facts, so this is inert there.
 test('a create whose push facts say it wrote nothing binds the controls it finds as adopted, never as created', async () => {
-  const { createPassthroughCreates } = require('#model-apps/scripts/host/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
   const srv = createCommandBarServer();
   const sdk = await srv.newSdk();
   let n = 0;

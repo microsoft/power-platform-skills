@@ -27,7 +27,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { table, longText, ACCENT } = require('./helpers/exit-output-child.js');
 const { TOKEN, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
-const { makeWritesBlocking, guardStream } = require('#model-apps/scripts/host/output-redaction.js');
+const { makeWritesBlocking, guardStream } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 
 const CHILD = path.join(__dirname, 'helpers', 'exit-output-child.js');
 const QUEUED = path.join(__dirname, 'helpers', 'queued-stdio-preload.js');
@@ -270,7 +270,7 @@ function endedWith(fn) {
 }
 
 test('emitResult has every text it wrote taken whole by the pipe when it calls process.exit — a pipe that takes 64 KiB at once and queues the rest — and never returns to its caller', () => {
-  const { emitResult } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { emitResult } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const calls = {
     ok: () => emitResult(true, table(BIG)),
     ascii: () => emitResult(true, table(BIG, ACCENT), { ascii: true }),
@@ -291,7 +291,7 @@ test('emitResult has every text it wrote taken whole by the pipe when it calls p
 });
 
 test('a small result was always taken at once by such a pipe, and still is: emitResult writes the same texts in the same order', () => {
-  const { emitResult } = require('#model-apps/scripts/host/dataverse-auth.js');
+  const { emitResult } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const ended = endedWith(() => emitResult(false, { ok: false, error: 'the build stopped: sign in with az login', rows: table(SMALL) }));
   assert.equal(ended.code, 1);
   assert.equal(ended.takenAtExit.stdout, `${JSON.stringify({ ok: false, error: 'the build stopped: sign in with az login', rows: table(SMALL) })}\n`);

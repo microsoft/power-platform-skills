@@ -7,13 +7,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { open, apiPlan, apiExpected, apiBody, apiClassifier, URL_API, API } = require('./helpers/managed-rows.js');
-const { createManagedCreateBatch } = require('#model-apps/engine/managed/managed-create-batch.js');
-const { createManagedCreateTransport } = require('#model-apps/engine/managed/managed-create-transport.js');
-const { createManagedCreateContextKit } = require('#model-apps/engine/managed/managed-create-context.js');
-const { createStableBuild } = require('#model-apps/engine/managed/creates-stable-build.js');
-const { COMPANION, createStableViewRefusal } = require('#model-apps/engine/managed/stable-view-refusal.js');
-const { createCompositePortForSpec } = require('#model-apps/scripts/host/creates-port.js');
-const { stableViewIdentityFor } = require('#model-apps/scripts/host/creates-stable-build.js');
+const { createManagedCreateBatch } = require('../../../../../plugins/model-apps/engine/managed/managed-create-batch.js');
+const { createManagedCreateTransport } = require('../../../../../plugins/model-apps/engine/managed/managed-create-transport.js');
+const { createManagedCreateContextKit } = require('../../../../../plugins/model-apps/engine/managed/managed-create-context.js');
+const { createStableBuild } = require('../../../../../plugins/model-apps/engine/managed/creates-stable-build.js');
+const { COMPANION, createStableViewRefusal } = require('../../../../../plugins/model-apps/engine/managed/stable-view-refusal.js');
+const { createCompositePortForSpec } = require('../../../../../plugins/model-apps/scripts/host/creates-port.js');
+const { stableViewIdentityFor } = require('../../../../../plugins/model-apps/scripts/host/creates-stable-build.js');
 
 const API9 = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 // A host member whose every read throws: taking it is what the test sees.
@@ -46,7 +46,7 @@ test('the batch option takes only the URL parser, and a parser that answers noth
 });
 
 test('a row request answered successfully takes no rejection reader; a PATCH whose answer reader is missing is refused at its screen, unsealed', () => {
-  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('#model-apps/scripts/host/workflow-effect-context.js').apiPath(url) });
+  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js').apiPath(url) });
   const kit = createManagedCreateTransport(host);
   const { store, set } = sendingSet();
   const gate = kit.createDeferredManagedCreateGate();

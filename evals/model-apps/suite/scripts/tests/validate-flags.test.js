@@ -10,8 +10,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { validateFlags, parseArgs } = require('#model-apps/scripts/host/dataverse-auth.js');
-const { nearestName } = require('#model-apps/engine/contract/nearest-name.js');
+const { validateFlags, parseArgs } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { nearestName } = require('../../../../../plugins/model-apps/engine/contract/nearest-name.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
 const script = (n) => path.join(PLUGIN_ROOT, 'scripts', n);

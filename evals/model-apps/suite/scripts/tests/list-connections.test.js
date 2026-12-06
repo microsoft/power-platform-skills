@@ -697,7 +697,7 @@ function driveDiscovery({ pac, refs, refsError }) {
   const queries = [];
   const emitted = [];
   const sdkAsked = [];
-  const real = require('#model-apps/scripts/host/dataverse-auth.js');
+  const real = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv: [ENV_URL],
     requires: {

@@ -8,8 +8,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'apps.js');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -159,7 +159,7 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
     // in order with the rest. `disposals` counts how often it was disposed, and `backends` how often one was made, with the options it was made with.
     './host/genpage-sdk.js': {
       // A pure function of a stored name, not part of the backend: the real one.
-      unescapePacName: require('#model-apps/scripts/host/genpage-sdk.js').unescapePacName,
+      unescapePacName: require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js').unescapePacName,
       makeGenpageSdk: (env, backendDeps) => {
         backends.push({ env, deps: backendDeps });
         return {
@@ -310,7 +310,7 @@ test('--env must be a Dataverse https origin, and --name and --solution are requ
 });
 
 test('pageIdArguments reads every occurrence — repeated, with an equals sign, or comma-separated — which parseArgs would keep only the last of', () => {
-  const { pageIdArguments } = require('#model-apps/scripts/apps.js');
+  const { pageIdArguments } = require('../../../../../plugins/model-apps/scripts/apps.js');
   assert.deepStrictEqual(pageIdArguments(['create', '--page-id', 'a', '--name', 'x', '--page-id', 'b']), { ids: ['a', 'b'] });
   assert.deepStrictEqual(pageIdArguments(['--page-id=a', '--page-id', 'b,c', '--page-id= d , e ']), { ids: ['a', 'b', 'c', 'd', 'e'] });
   assert.deepStrictEqual(pageIdArguments(['create']), { ids: [] });
@@ -321,7 +321,7 @@ test('pageIdArguments reads every occurrence — repeated, with an equals sign, 
 });
 
 test('the script is a CLI only when run directly, and exports what the real-bundle tests drive and the eval graders read', () => {
-  const mod = require('#model-apps/scripts/apps.js');
+  const mod = require('../../../../../plugins/model-apps/scripts/apps.js');
   assert.deepStrictEqual(Object.keys(mod).sort(), ['COMMANDS', 'createApp', 'deriveUniqueName', 'listApps', 'pageIdArguments']);
   // The flag contract the graders read: the flags each command knows and the ones that must carry a value (the rest, `--publish`, are switches).
   assert.deepStrictEqual(Object.keys(mod.COMMANDS), ['list', 'create']);
@@ -1349,7 +1349,7 @@ test('a publish that answers nothing, or throws, is a failure too — never a pu
 // --- the unique name ----------------------------------------------------------------------------------------------
 
 test('deriveUniqueName is the display name, lower-cased, runs of anything but a-z and 0-9 as one underscore, then _ and 8 hex digits', () => {
-  const { deriveUniqueName } = require('#model-apps/scripts/apps.js');
+  const { deriveUniqueName } = require('../../../../../plugins/model-apps/scripts/apps.js');
   const hex = () => '1a2b3c4d';
   assert.strictEqual(deriveUniqueName('Account Metrics', hex), 'account_metrics_1a2b3c4d');
   assert.strictEqual(deriveUniqueName('  GenPages -- Action  E2E!! ', hex), 'genpages_action_e2e_1a2b3c4d');
@@ -1365,7 +1365,7 @@ test('deriveUniqueName is the display name, lower-cased, runs of anything but a-
 });
 
 test('a name cut at the limit does not end in an underscore before the hex digits', () => {
-  const { deriveUniqueName } = require('#model-apps/scripts/apps.js');
+  const { deriveUniqueName } = require('../../../../../plugins/model-apps/scripts/apps.js');
   const name = `${'a'.repeat(90)} b`;
   const unique = deriveUniqueName(name, () => '1a2b3c4d');
   assert.strictEqual(unique, `${'a'.repeat(90)}_1a2b3c4d`, 'the 91 characters of room end after the 90 a\u2019s and the underscore that follows them is dropped, not doubled');

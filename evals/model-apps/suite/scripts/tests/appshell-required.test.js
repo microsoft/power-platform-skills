@@ -17,9 +17,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { validateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
-const { appDef } = require('#model-apps/scripts/host/sdk-build.js');
-const { navigationVerdict } = require('#model-apps/engine/contract/app-navigation.js');
+const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { appDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { navigationVerdict } = require('../../../../../plugins/model-apps/engine/contract/app-navigation.js');
 
 const base = () => ({
   solution: { uniqueName: 'ZZTest', publisherPrefix: 'zzt' },

@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createStableCreateLane } = require('#model-apps/engine/managed/stable-create-lane.js');
+const { createStableCreateLane } = require('../../../../../plugins/model-apps/engine/managed/stable-create-lane.js');
 
 const gate = () => {
   let open;
@@ -17,7 +17,7 @@ const turns = async (n = 10) => { for (let i = 0; i < n; i += 1) await null; };
 const runnerOf = (calls) => ({
   mapLimit: (items, limit, fn, ...rest) => {
     calls.push({ items, limit, rest });
-    return require('#model-apps/engine/support/map-limit.js').mapLimit(items, limit, fn, ...rest);
+    return require('../../../../../plugins/model-apps/engine/support/map-limit.js').mapLimit(items, limit, fn, ...rest);
   },
 });
 

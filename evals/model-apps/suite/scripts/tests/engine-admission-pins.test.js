@@ -14,8 +14,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
-const { createNodeEngine } = require('#model-apps/scripts/host/engine-node-host.js');
-const { legacyTokenGetter } = require('#model-apps/scripts/host/node/engine-node-tokens.js');
+const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
+const { legacyTokenGetter } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
@@ -376,7 +376,7 @@ test('the engine\'s snapshot in a bare V8 context: each kind of value is copied 
 // The engine's run is the async function it was (util.types.isAsyncFunction, length 1, name run): a caller that tells an async
 // function from a plain one that returns a promise sees no change from the engine letting go of the request it admitted.
 test('the engine\'s run is a native async function of length 1 named run', () => {
-  const { createEngine } = require('#model-apps/engine/index.js');
+  const { createEngine } = require('../../../../../plugins/model-apps/engine/index.js');
   const { run } = createEngine({}, { profile: 'local' });
   assert.deepStrictEqual([require('node:util').types.isAsyncFunction(run), run.length, run.name], [true, 1, 'run']);
 });

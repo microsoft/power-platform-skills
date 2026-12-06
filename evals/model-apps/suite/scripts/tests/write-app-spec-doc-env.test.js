@@ -9,8 +9,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('#model-apps/scripts/host/dataverse-auth.js');
-const { withThrowawaySdk } = require('#model-apps/scripts/host/throwaway-sdk.js');
+const realAuth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { withThrowawaySdk } = require('../../../../../plugins/model-apps/scripts/host/throwaway-sdk.js');
 const { extensionSpec, grant } = require('./helpers/app-access-specs.js');
 
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'write-app-spec-doc.js');

@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { main, parseCommand, decide, unconfirmedMessage, UsageError, UNCONFIRMED_EXIT } = require('#model-apps/scripts/genpage-shared-check.js');
+const { main, parseCommand, decide, unconfirmedMessage, UsageError, UNCONFIRMED_EXIT } = require('../../../../../plugins/model-apps/scripts/genpage-shared-check.js');
 
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'genpage-shared-check.js');
 const ENV = 'https://contoso.crm.dynamics.com';

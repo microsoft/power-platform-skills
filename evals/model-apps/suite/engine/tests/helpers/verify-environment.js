@@ -12,8 +12,8 @@
 // baseline and no bindings, the session's SDK and the page backend are empty objects. A test hands in the members its case is about —
 // most often verifySpec (the report) and openClient (it sees the run's `auth`, so the tokens the engine handed over).
 
-const { VERIFY_RUN_PORTS } = require('#model-apps/engine/contract/app-verify-ports.js');
-const { dataverseOrigin } = require('#model-apps/engine/contract/dataverse-origin.js');
+const { VERIFY_RUN_PORTS } = require('../../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
+const { dataverseOrigin } = require('../../../../../../plugins/model-apps/engine/contract/dataverse-origin.js');
 
 const unread = (name) => () => { throw new Error(`memory verify environment: ${name} was not expected to be read`); };
 
@@ -78,7 +78,7 @@ function untouchedVerifyEnvironment(fail) {
 // environment: for a test of the engine's boundary — what it makes of an answer, a warning or a token read — that needs answers and warnings
 // no verification gives (a Map, a typed array, an Error as a warning). As engine-services.test.js watches a run, on the module's export.
 async function withVerifyRun(run, body) {
-  const op = require('#model-apps/engine/operations/app-verify.js');
+  const op = require('../../../../../../plugins/model-apps/engine/operations/app-verify.js');
   const own = op.run;
   const calls = op.calls;
   op.run = run;
