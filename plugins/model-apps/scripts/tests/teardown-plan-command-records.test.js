@@ -49,6 +49,7 @@ const { execFileSync } = require('node:child_process');
 const oracle = require('./helpers/teardown-plan-oracle.js');
 const pages = require('../host/page-ownership-records.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { copyFixture } = require('./helpers/digest-fixture-names.js');
 const { WHOLE_PLAN } = require('../host/app-teardown-plan.js');
 const { LOCAL_RECORD_LIMITS } = require('../host/node-command-run.js');
 
@@ -455,14 +456,16 @@ test('DECLARED DIFFERENCE — a gone page named differently by two creation rece
 // Records that name one page under two keys but give it the same names, and every record set the released writer wrote
 // (fixtures/teardown-plan-released), each in the volume's listing order and its reverse: the route answers alike in both orders, and its
 // plan, where it succeeds, is held to the apply's own resolver in both orders (runCase membership) — agreeing records are not refused.
+// The fixture keeps each record under a shorter name; its provenance names the real ones (helpers/digest-fixture-names.js).
 const RELEASED = path.join(__dirname, 'fixtures', 'teardown-plan-released');
+const RELEASED_SETS = JSON.parse(fs.readFileSync(path.join(RELEASED, 'provenance.json'), 'utf8')).sets;
 const releasedSet = (set) => (built, ws) => {
   fs.mkdirSync(ws);
-  for (const name of fs.readdirSync(path.join(RELEASED, set))) fs.copyFileSync(path.join(RELEASED, set, name), path.join(ws, name));
+  copyFixture(path.join(RELEASED, set), ws, Object.keys(RELEASED_SETS[set].files));
 };
 const AGREEING = {
   'two creation receipts naming one page under different keys with the same names': withAgreeing,
-  ...Object.fromEntries(Object.keys(JSON.parse(fs.readFileSync(path.join(RELEASED, 'provenance.json'), 'utf8')).sets).map((set) => [`the released records '${set}'`, releasedSet(set)])),
+  ...Object.fromEntries(Object.keys(RELEASED_SETS).map((set) => [`the released records '${set}'`, releasedSet(set)])),
 };
 for (const [name, workspace] of Object.entries(AGREEING)) {
   test(`${name}: the plan mode answers alike in either listing order, and deletes what the apply would`, async () => {

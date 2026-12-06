@@ -13,8 +13,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const { copyFixture } = require('./helpers/digest-fixture-names.js');
+
 const LIB = path.join(__dirname, '..', 'lib');
 const SOURCE = path.join(__dirname, 'fixtures', 'shipped-declared-store');
+// The store's real file name; the fixture keeps it under a shorter one (helpers/digest-fixture-names.js says why).
+const STORE_FILE = 'managed-bindings.cd77119e0068d9c421c6992a2daeb0c67a7b9e57af16408bca264a8f67f81656.json';
 const FIXTURE = path.join(__dirname, 'fixtures', 'declared-store-read-shipped.json');
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -26,7 +30,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v, (_k, x) => (x instanceof Map ?
 async function answers(root, { nullCodes }) {
   const ws = path.join(root, 'ws');
   const empty = path.join(root, 'empty');
-  fs.cpSync(SOURCE, ws, { recursive: true });
+  copyFixture(SOURCE, ws, [STORE_FILE]);
   fs.mkdirSync(empty);
   const words = (s) => String(s).split(root).join('<root>').replace(/\\/g, '/');
   const outcome = async (fn) => {

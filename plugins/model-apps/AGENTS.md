@@ -7580,6 +7580,16 @@ otherwise exits non-zero on any failure exactly as the full run does. **A select
 reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no `--area`, `--layer` or `--kind`,
 unchanged by any of this — before a merge; the selected run says so before its tests and again under its summary.
 
+### Path length
+
+The plugin is installed by copying its folder under the user's profile, and on Windows a path over 260 characters can fail
+to install or to load. `scripts/tests/plugin-path-length.test.js` (area `architecture`) fails when a tracked path under
+`plugins/model-apps` is longer than 140 characters counted from the repository root. Workspace files carry a 64-hex digest in
+their names (`page-ownership.created.<sha256>.json`, `managed-bindings.<sha256>.json`), so a fixture holding one keeps it under
+a shorter name — the digest cut to 12 characters — and its test writes it under the real name into its own temp folder with
+`scripts/tests/helpers/digest-fixture-names.js` (`copyFixture`, `storedName`, `storedPath`); the real names come from the
+fixture's provenance or the test. The bytes stay the fixture's.
+
 ## Eval Suite
 
 The plugin has a 3-layer eval suite under `evals/model-apps/genpage/`. Two
