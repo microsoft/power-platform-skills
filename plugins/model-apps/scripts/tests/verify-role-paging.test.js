@@ -54,6 +54,9 @@ test('verify: a later page of the role associations that cannot be read keeps th
     'page one links to itself': { link: (url) => url, follows: 0 },
     'page two links to itself': { link: (url) => `${url}${NEXT}`, later: (request) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: { value: [], '@odata.nextLink': request.url } }), follows: 1 },
     403: { link: (url) => `${url}${NEXT}`, later: () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'denied' } } }), follows: 1 },
+    // In the collection, but with a query option a download's read-only session does not send. Verify reads through no such session, so
+    // nothing refuses it: it is followed, and its answer read, as any other link in the collection.
+    'a query option the download session does not send': { link: (url) => `${url}&$count=true${NEXT}`, later: () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: { value: [] } }), follows: 1 },
   };
   const linking = ({ link, later }) => async (request, org) => {
     if (request.method !== 'GET') return undefined;

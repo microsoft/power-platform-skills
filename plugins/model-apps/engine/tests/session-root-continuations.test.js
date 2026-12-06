@@ -268,6 +268,38 @@ test('a page that links back to the first page is not followed: nothing more is 
   host.assertDone();
 });
 
+// A link of the same collection that the session's read policy would refuse: laterPages asks the chain's pure check (refusalOf) first,
+// so the read keeps page one's rows and says it is incomplete; nothing more is sent and the session is not faulted. Each shape the
+// pager's own checks let through and the policy refuses: an option no read sends, an encoded option name, a repeated option, a
+// character no read's URL carries.
+test('a link the session\'s read policy would refuse is not followed: page one\'s rows are kept, the session is not faulted', async () => {
+  const { laterPages } = require('../managed/later-pages.js');
+  const links = {
+    '$count': `${pageUrl(1)}&$count=true&$skiptoken=2`,
+    '$skip': `${pageUrl(1)}&$skip=1`,
+    'an encoded option name': `${pageUrl(1)}&%24skiptoken=2`,
+    'a repeated option': `${pageUrl(1)}&$skiptoken=2&$skiptoken=3`,
+    'a tab': `${pageUrl(1)}&$skiptoken=2\t`,
+  };
+  for (const [shape, link] of Object.entries(links)) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    expectPage(host, 1, 3, { link });
+    const { root } = rootOver(host);
+    const outcome = await root.run(declare(), async ({ app }) => {
+      const chain = app.dataverse.chain();
+      const first = await chain.get(`/${SET}`);
+      const later = await laterPages(chain, `/${SET}`, first.body, 'apps');
+      return { rows: first.body.value.length + later.rows.length, incomplete: later.incomplete };
+    });
+    assert.equal(outcome.status, 'ok', `${shape}: ${outcome.error && `${outcome.error.code}: ${outcome.error.message}`}`);
+    assert.equal(outcome.value.rows, 1, shape);
+    assert.match(outcome.value.incomplete, /^apps: @odata\.nextLink is not a read this session sends \(/, shape);
+    assert.deepEqual(sent(host), [pageUrl(1)], shape);
+    assert.equal(root.fault(), null, shape);
+    host.assertDone();
+  }
+});
+
 // THE SESSION FAULT (gates/session-fault.js): a read the ENGINE refuses faults the invocation's session where it is refused, whatever
 // its caller does with the rejection — the SDK or the operation may catch it and go on with fewer rows, which is never a complete read.
 // The run then fails with the first fault's code, and the root keeps the fault (`fault()`) for the publication, which a faulted session

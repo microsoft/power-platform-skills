@@ -14,7 +14,8 @@
 // differs (the service's `$skiptoken`) — by the lexical rule the read-only session judges a continuation by
 // (engine/support/continuation-link.js sameCollection). That and a repeat are checked here BEFORE anything is sent, whichever client
 // follows it: the SDK's own getAbsolute only checks the origin, and a session's chain (transport/continuation-chain.js) refuses a link
-// it did not issue by faulting the whole session. The first page's own URL counts as seen, so a link back to it is a repeat.
+// it did not issue by faulting the whole session. The first page's own URL counts as seen, so a link back to it is a repeat. A session's
+// chain also answers its read policy's rules for a URL (refusalOf), asked here too, so a link the session would refuse is never sent.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api#page-results
 const { collectionOf, sameCollection } = require('../support/continuation-link.js');
 
@@ -46,7 +47,7 @@ function firstPageOf(reader, path) {
  * that was read, whether or not the read reached the end. `reader` is the one the first page was read with (a read-only session's
  * `chain()` when it offers one, so every page is one logical call); a chain's `release()` is called when the read stops early, as a
  * pager that says it stopped (transport/read-only-session.js). Never throws for a page it could not read.
- * @param {{ get: Function, getAbsolute?: Function, apiUrl?: Function, release?: Function }} reader
+ * @param {{ get: Function, getAbsolute?: Function, apiUrl?: Function, release?: Function, refusalOf?: Function }} reader
  * @param {string} path the first page's path below the API root, as it was read
  * @param {*} firstBody the first page's answer body
  * @param {string} label what is being read, for a message
@@ -80,6 +81,11 @@ async function laterPages(reader, path, firstBody, label) {
     if (!sameCollection(first.url, url, first.origin, () => false)) return stop('@odata.nextLink names another collection than the one it pages');
     if (seen.has(url)) return stop('repeated @odata.nextLink');
     if (page > MAX_PAGES) return stop(`needed more than ${MAX_PAGES} pages`);
+    // A read-only session refuses a link its policy does not admit (a query option no read sends, such as `$count`; an encoded or
+    // repeated option name; a character no read's URL carries) by faulting the whole session, which the rows already read could not
+    // outlive. Its chain answers the same rules as a pure check (refusalOf), so such a link ends the read here, nothing sent.
+    const refusal = typeof reader.refusalOf === 'function' ? reader.refusalOf(url) : null;
+    if (refusal) return stop(`@odata.nextLink is not a read this session sends (${refusal})`.slice(0, 200));
     seen.add(url);
     let response;
     try {

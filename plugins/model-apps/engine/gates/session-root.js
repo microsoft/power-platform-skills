@@ -346,7 +346,7 @@ function createSessionRoot(parts) {
       if (stopIfCancelled()) return;
       await Reflect.apply(initWorkspace, seen, []);
       if (stopIfCancelled()) return;
-      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp });
+      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal });
       if (family.theme) record.themes = themeReadsOf(record, root, made);
       stopIfCancelled();
     }
@@ -365,7 +365,7 @@ function createSessionRoot(parts) {
           if (typeof work !== 'function') return Promise.reject(fault.raise(new TypeError('themeReads.open: work is a function')));
           const run = record.gateRun;
           return root.withScope(run.themeRead(descriptor), (child) => {
-            const themed = readOnlyFacade(child.seen(made), { makeError, surface: THEMED_READ_SURFACE, calls: readCallsOf({ record, base: child, made, makeError }), refused: fault.raise });
+            const themed = readOnlyFacade(child.seen(made), { makeError, surface: THEMED_READ_SURFACE, calls: readCallsOf({ record, base: child, made, makeError }), refused: fault.raise, linkRefusal: policy.linkRefusal });
             record.themed.push(themed);
             const reader = child.themeRead;
             const scope = Object.freeze({

@@ -74,6 +74,9 @@ test('a download whose typed-column projection has a later page it cannot read k
     'page one links to itself': { link: (url) => url, follows: 0, reason: /repeated @odata\.nextLink/ },
     'page two links to itself': { link: (url) => `${url}${NEXT}`, later: (request) => ({ statusCode: 200, headers: json, body: { value: [], '@odata.nextLink': request.url } }), follows: 1, reason: /repeated @odata\.nextLink/ },
     403: { link: (url) => `${url}${NEXT}`, later: () => ({ statusCode: 403, headers: json, body: { error: { code: '0x80040220', message: 'denied' } } }), follows: 1, reason: /HTTP 403: denied/ },
+    // In the collection, but with a query option the read-only session does not send: checked before it is handed over, not sent
+    // (handed over, the session refuses it as a fault and fails the download).
+    'a query option the session does not send': { link: (url) => `${url}&$count=true${NEXT}`, later: () => ({ statusCode: 200, headers: json, body: { value: [] } }), follows: 0, reason: /not a read this session sends/ },
   };
   const linking = (kind) => async (request, org) => {
     const { link, later } = kind;
