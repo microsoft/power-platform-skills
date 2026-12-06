@@ -57,8 +57,8 @@ test('planted: pcf-inventory stops accepting --workspace', async () => {
 
 test('planted: no test passes --workspace to pcf-inventory any more', async () => {
   const facts = await factsReady;
-  // The ledger reads flags and test text, not behaviour: a flag that is still accepted but ignored is caught by the assertions in
-  // pcf-inventory.test.js and pcf-verify-cli.test.js that --workspace reaches makePcfSdk. What the ledger catches is the step before
+  // The ledger reads flags and test text, not behaviour: what --workspace does (it is accepted and ignored) is pinned by the tests in
+  // pcf-inventory.test.js and pcf-verify-cli.test.js that run each script with it and assert it writes nothing. What the ledger catches is the step before
   // that — the test that passed the flag stops passing it — so that a flag cannot quietly lose the test that pins its effect.
   const files = [...ledgerLib.passingFiles('pcf-inventory.js', ledger.scripts['pcf-inventory.js'], facts).get('--workspace')];
   const file = ledger.scripts['pcf-inventory.js'].passedBy['--workspace'];

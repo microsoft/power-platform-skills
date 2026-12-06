@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
 const dataverse = require('../lib/pcf-dataverse.js');
 
@@ -202,7 +203,6 @@ test('verify-pcf reports a registered control separately from draft-only binding
     '--form', 'Main',
     '--column', 'new_rating',
     '--clients', 'web,phone',
-    '--workspace', 'D:\\tmp\\pcf-workspace',
     '--param', 'value=column:new_rating',
     '--param', 'max=static:5:Whole.None',
   ], stubs);
@@ -224,8 +224,29 @@ test('verify-pcf reports a registered control separately from draft-only binding
     value: { column: 'new_rating' },
     max: { static: '5', type: 'Whole.None' },
   });
-  // --workspace is where the SDK keeps its metadata cache: a flag still accepted but no longer passed on would go unnoticed otherwise.
-  assert.equal(calls.find((call) => call[0] === 'makePcfSdk')[2], 'D:\\tmp\\pcf-workspace');
+});
+
+// --workspace once named the folder for the SDK's metadata cache. pcf opens no SDK workspace any more, so the flag is accepted (an
+// existing call must not break) and ignored. Run as a real process over the real SDK and the real binding check
+// (helpers/fake-org-client-preload.js answers the reads), so nothing between the flag and the disk is stubbed: every read succeeds, and
+// neither the named folder nor `.maker-workspace` in the working folder exists afterwards.
+test('verify-pcf accepts --workspace and writes nothing', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-verify-cwd-'));
+  try {
+    const ran = spawnSync(process.execPath, [
+      '--require', path.join(__dirname, 'helpers', 'fake-org-client-preload.js'),
+      scriptPath, '--env', 'https://contoso.crm.dynamics.com', '--control', 'new_Contoso.StarRating',
+      '--table', 'account', '--form', 'Information', '--column', 'name', '--workspace', path.join(cwd, 'ws'),
+    ], { cwd, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' }, timeout: 60000 });
+    const payload = JSON.parse(ran.stdout);
+    assert.equal(payload.error, undefined, ran.stderr);
+    assert.equal(payload.control.registered.ok, true);
+    assert.equal(payload.bindings.length, 1);
+    assert.equal(payload.bindings[0].form.name, 'Information');
+    assert.deepEqual(fs.readdirSync(cwd), [], 'no --workspace folder and no .maker-workspace');
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
 });
 
 test('verify-pcf usage errors print usage and do not create an SDK', async () => {

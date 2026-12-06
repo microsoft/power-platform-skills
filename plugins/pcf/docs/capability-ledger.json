@@ -160,7 +160,8 @@
         "--where-used": "scripts/tests/pcf-inventory.test.js",
         "--workspace": "scripts/tests/pcf-inventory.test.js"
       },
-      "untestedFlags": []
+      "untestedFlags": [],
+      "note": "--workspace is accepted and ignored: pcf opens no SDK workspace and writes no .maker-workspace folder."
     },
     "pcf-push.js": {
       "servedBy": ["script:pcf-push.js"],
@@ -252,7 +253,8 @@
         "--intent": "scripts/tests/pcf-skill-docs.test.js",
         "--workspace": "scripts/tests/pcf-verify-cli.test.js"
       },
-      "untestedFlags": ["--control-id"]
+      "untestedFlags": ["--control-id"],
+      "note": "--workspace is accepted and ignored: pcf opens no SDK workspace and writes no .maker-workspace folder."
     },
     "write-pcf-plan.js": {
       "servedBy": ["script:write-pcf-plan.js"],

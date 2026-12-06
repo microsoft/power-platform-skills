@@ -16,7 +16,8 @@ const WHERE_USED_CAVEAT = "registered solution dependencies only — not proof o
 
 // PCF only reads: a handful of row queries and two governed reads (a form's FormXML and a control's registered dependents). It
 // edits no artifact, so it uses the SDK's native families on one connection — Records for the queries, Discovery for the reads —
-// and no authoring session: no workspace is opened or written, so `workspaceDir` is kept only for the callers' signature.
+// and no authoring session: no workspace is opened or written. `workspaceDir` is unused and kept only so that a caller passing
+// the HTTP client third (the tests) keeps working; `--workspace` on pcf-inventory.js and verify-pcf.js is accepted and ignored.
 // One connection per call of this factory: the SDK keeps no lookup between family calls (a query reads the table's
 // EntitySetName each time), and a connection needs no disposal: only an authoring session is disposed of, and PCF opens none.
 async function makePcfSdk(env, workspaceDir, httpClient = createAzHttpClient(env)) {

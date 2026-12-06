@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 
-const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 const {
@@ -23,7 +22,9 @@ const { PROPERTY_TYPES } = require('./lib/pcf-manifest.js');
 
 const USAGE = `Usage:
   node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --table <logical> --form <name|guid> (--column <col>|--control-id <id>) [--clients web,phone,tablet] [--param name=column:<col>] [--param name=static:<value>[:<type>]] [--workspace <dir>]
-  node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json [--workspace <dir>]`;
+  node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json [--workspace <dir>]
+
+--workspace is accepted and ignored: pcf writes no SDK metadata cache and creates no .maker-workspace folder.`;
 
 const KNOWN = [
   'env',
@@ -36,6 +37,7 @@ const KNOWN = [
   'clients',
   'param',
   'intent',
+  // Accepted so that an existing call keeps working, and ignored: pcf opens no SDK workspace (lib/pcf-dataverse.js).
   'workspace',
 ];
 const NEED_VALUE = ['env', 'control', 'version', 'table', 'form', 'column', 'control-id', 'clients', 'param', 'intent', 'workspace'];
@@ -60,6 +62,7 @@ async function main(argv = process.argv.slice(2)) {
       clients: 'comma-separated values: web,phone,tablet',
       param: 'name=column:<col> or name=static:<value>[:<type>], where a trailing :<type> counts only when it is a PCF property type such as Whole.None',
       intent: '@path-to-json',
+      workspace: 'accepted and ignored (pcf writes no SDK metadata cache)',
     },
   });
   if (flagError) usageError(flagError);
@@ -83,12 +86,11 @@ async function main(argv = process.argv.slice(2)) {
   const cliParameters = parseRepeatedParams(argv);
 
   const env = String(flags.env);
-  const workspace = flags.workspace ? String(flags.workspace) : path.resolve('.maker-workspace', 'pcf-verify');
   let registered = { ok: false, version: null, expected: flags.version ? String(flags.version) : null, componentState: null };
   const bindingResults = [];
 
   try {
-    const sdk = await makePcfSdk(env, workspace);
+    const sdk = await makePcfSdk(env);
     registered = await registrationResult(sdk, String(flags.control), flags.version ? String(flags.version) : undefined);
 
     for (const binding of bindings) {

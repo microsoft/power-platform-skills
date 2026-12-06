@@ -350,9 +350,9 @@ function errorReason(err) {
   return errorText(err);
 }
 
-async function readRegistration({ envOrigin, projectDir, solution, publisherPrefix, manifest }) {
+async function readRegistration({ envOrigin, solution, publisherPrefix, manifest }) {
   try {
-    const sdk = await makePcfSdk(envOrigin, path.join(projectDir, '.maker-workspace', 'pcf-push'));
+    const sdk = await makePcfSdk(envOrigin);
     const prefix = publisherPrefix ? String(publisherPrefix) : await solutionPrefix(sdk, String(solution));
     const expectedName = orgControlName(prefix, manifest.model.control.namespace, manifest.model.control.constructor);
     const expectedVersion = manifest.model.control.version || null;

@@ -1,7 +1,7 @@
 'use strict';
 // A REAL PROCESS that runs `pcf-push.js` end to end — the real SDK bundle, the production Azure CLI-token client and the real result printer — over a fake `pac` and a fake Dataverse that refuses the read that confirms the push
 // (HTTP 403) with a diagnostic repeating the access token the process sent, folded onto several lines, so a test can read what reached the process's descriptors and its folders: stdout, stderr, the receipt
-// `pcf-receipt.json` and the SDK's workspace. Run by tests/pcf-push-token.test.js:
+// `pcf-receipt.json` and the rest of the project folder. Run by tests/pcf-push-token.test.js:
 //   node push-token-child.js <project folder> <how the diagnostic spells the token>
 // `how` is `folded` (every eight characters, as a gateway wraps a long header), `plain`, `escaped-fold` (the fold written as the JSON escape `\r\n`, as a diagnostic that was itself JSON holds it), `part-base64` (the
 // characters of the signature's base64 that are made of its own bits, at the second alignment: what a longer encoded value holds of it), `part-base64-complete` (the signature's complete base64, padding and all) or `none`

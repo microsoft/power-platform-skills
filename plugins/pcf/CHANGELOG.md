@@ -19,6 +19,8 @@ First preview release: ships the `/pcf:pcf` skill, matrix-pinned templates and r
 - An optional call with type arguments that is handed a context member, such as `factory?.<T>(context.device).captureImage()`, is now reported as a Pages call even when the factory returns its own object; call it without `?.` or keep the result in a local first.
 - `inventory`, `upgrade` and `ci-build` share one boolean-flag check; what each one refuses is unchanged.
 - The virtual templates' samples use Fluent v9 `Input` and `Button`.
+- pcf no longer creates a `.maker-workspace` folder; `--workspace` on `pcf-inventory.js` and `verify-pcf.js` is accepted and ignored.
+- A form that cannot be read now shows the service's message after the HTTP status.
 
 ### Fixed
 
@@ -27,7 +29,7 @@ First preview release: ships the `/pcf:pcf` skill, matrix-pinned templates and r
 - grid-customizer renders Choice cells with their formatted label.
 - An Azure CLI token read that times out, or that the sign-in check stops early, no longer leaves the Azure CLI running in the background.
 - `check-auth.js` no longer reports success for an identity that cannot read customizations (no security role in the environment); it fails with `no_customization_role` and names a role to ask for.
-- The push receipt (`pcf-receipt.json`) no longer carries an access token that a refused confirmation read quoted, and every file the SDK writes into a push's workspace goes through the same output guard as model-apps' scripts.
+- The push receipt (`pcf-receipt.json`) no longer carries an access token that a refused confirmation read quoted.
 - A large result is no longer cut short on Linux and macOS: `emitResult`, the printer of an uncaught error, `check-auth.js`, the result printers of `pcf-inventory.js`, `verify-pcf.js` and `lint-pcf.js`, every script's usage error and the write-safety hook's message make their writes blocking before the process exits. What is printed and every exit status are unchanged; Windows was never affected.
 - The output guard (the same module model-apps 2.19.0 ships) also keeps an access token out of bytes written to stdout or stderr, masked with `*` byte for byte so framed output keeps its length, out of the token's base64 — and the base64 of each of its parts of 24 characters or more — and its percent-encoded and HTML spellings, and out of a token that `util.inspect` or an ellipsis cut short or that was split between two writes (each piece of 24 characters or more), keeping an escape split between two writes whole, also after a nested write and the write around it were both refused. Still left: a piece shorter than 24 characters, the middle piece of a token written in three or more writes, a short piece on the far side of a split escape, base64 of a piece of the token that is not a whole part, and bytes written to a file.
 - The Pages guard check now catches Pages calls written through parentheses, template-literal keys, `.call`, `.apply`, `.bind` or `Reflect.apply`, and counts them as feature use.
