@@ -1,11 +1,15 @@
 'use strict'; // @test area=architecture layer=unit kind=guard
 // The plugin carries no tests. A marketplace install copies the whole plugins/model-apps folder onto every maker's machine,
 // so the suite — its tests, helpers, fixtures, goldens and runner — lives beside it in evals/model-apps/suite and reaches it
-// through the root package.json's `#model-apps/*` import alias. These checks keep it that way:
+// with plain relative requires (`require('../../../../../plugins/model-apps/engine/x.js')` from scripts/tests/). These checks keep
+// it that way:
 //   - no tracked file under plugins/model-apps is a test, a test folder's file or the runner;
-//   - no module of the plugin requires through the alias or into evals/: an installed plugin has neither the repository's
-//     package.json nor the evals folder, so such a require would work in the repository and fail on every maker's machine;
-//   - the root package.json holds the alias and nothing else, so the repository root does not become a package by accident;
+//   - no module of the plugin requires into evals/: an installed plugin has no evals folder, so such a require would work in the
+//     repository and fail on every maker's machine;
+//   - there is no package.json at the repository root. One there would make the whole checkout a package: npm would take the root
+//     as the project for every folder without a manifest of its own, Node would read it for the module type of every other plugin's
+//     scripts, and an `imports` alias in it would be visible to every plugin. The suite needs none of that;
+//   - no tracked file names the import alias the suite once used instead of relative paths, so nothing comes to depend on it again;
 //   - the evaluation job's node commands (their globs brace-expanded) do not reach into the suite, which runs in its own job (the
 //     suite is ~20,000 tests);
 //   - the roots helper never climbs past a repository boundary into an enclosing checkout.
@@ -26,13 +30,16 @@ const PLUGIN = 'plugins/model-apps';
 const TEST_DIR = 'tests?|fixtures?|goldens?|__tests__|__fixtures__|__mocks__|__snapshots__|snapshots|testdata|test-fixtures|test-helpers'
   + '|architecture-baselines|port-conformance';
 const TEST_PATH = new RegExp(`(?:^|/)(?:${TEST_DIR})/|\\.(?:test|spec)\\.[cm]?[jt]sx?$|(?:^|/)run-tests\\.[cm]?js$`, 'i');
-// A module specifier that leaves an installed plugin: the alias, or a path into evals/. The file is read as code, through the
-// suite's JavaScript tokenizer (helpers/architecture.js), not as lines of text: a comment that quotes an import is not a load, and
-// a load is one with or without whitespace and line breaks between its parts. Every literal form is read — require(),
-// module.require(), require.resolve(), import(), a static `import … from` / `export … from` and a side-effect import — e.g.
-//   require('#model-apps/engine/x.js')      require.resolve(<newline> "../../../evals/model-apps/suite/x.js")
-//   import('#model-apps/x.js')              import {<newline> y,<newline> } from '../evals/z.js'      import'#model-apps/x.js';
-const leaves = (spec) => spec.startsWith('#model-apps/') || /(?:^|[^\w.-])evals\//.test(spec);
+// A module specifier that leaves an installed plugin: a path into evals/. The file is read as code, through the suite's JavaScript
+// tokenizer (helpers/architecture.js), not as lines of text: a comment that quotes an import is not a load, and a load is one with
+// or without whitespace and line breaks between its parts. Every literal form is read — require(), module.require(),
+// require.resolve(), import(), a static `import … from` / `export … from` and a side-effect import — e.g.
+//   require('../../evals/x.js')      require.resolve(<newline> "../../../evals/model-apps/suite/x.js")
+//   import('../evals/x.js')          import {<newline> y,<newline> } from '../evals/z.js'      import'../evals/x.js';
+const leaves = (spec) => /(?:^|[^\w.-])evals\//.test(spec);
+// The import alias the suite reached the product through while the repository root held a package.json. Built from two parts so
+// that this file, which must spell it to look for it, is not itself a mention.
+const OLD_ALIAS = ['#', 'model-apps'].join('');
 
 function tracked(t, dir = PLUGIN) {
   try {
@@ -45,8 +52,8 @@ function tracked(t, dir = PLUGIN) {
 
 // Each load that leaves, as '<line>: <that line>', the line being the one its require / import / from keyword is on.
 function leavingLines(text) {
-  // Only a file that spells one of the two can load through them with a literal, so the rest (the vendored bundles) are not tokenized.
-  if (!text.includes('#model-apps/') && !text.includes('evals/')) return [];
+  // Only a file that spells evals/ can load from it with a literal, so the rest (the vendored bundles) are not tokenized.
+  if (!text.includes('evals/')) return [];
   const lines = text.split(/\r?\n/);
   return moduleSpecifiers(text).filter(({ spec }) => leaves(spec)).map(({ line }) => `${line}: ${lines[line - 1].trim()}`);
 }
@@ -59,13 +66,13 @@ test('no test, test helper, fixture, golden or runner is tracked under plugins/m
     'the plugin ships to every maker: put tests, their helpers, fixtures and goldens in evals/model-apps/suite (the same path inside it)');
 });
 
-test('no module of the plugin requires through the #model-apps alias or into evals/', (t) => {
+test('no module of the plugin requires into evals/', (t) => {
   const files = tracked(t);
   if (!files) return;
   const modules = files.filter((file) => /\.[cm]?js$/.test(file));
   assert.ok(modules.length > 100, `${modules.length} modules under ${PLUGIN}`);
   const found = modules.flatMap((file) => leavingLines(fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')).map((hit) => `${file}:${hit}`));
-  assert.deepEqual(found, [], 'an installed plugin has neither the repository\'s package.json nor evals/: require the module by its relative path');
+  assert.deepEqual(found, [], 'an installed plugin has no evals/: keep what the plugin runs inside plugins/model-apps');
 });
 
 test('the scans bite: each planted path and specifier is caught, and the plugin\'s own forms are not', () => {
@@ -79,32 +86,33 @@ test('the scans bite: each planted path and specifier is caught, and the plugin\
     assert.ok(!TEST_PATH.test(kept), kept);
   }
   const planted = [
-    "const x = require('#model-apps/engine/x.js');",
+    "const x = require('../../../evals/model-apps/engine/x.js');",
     'const p = require.resolve("../../../evals/model-apps/suite/x.js");',
-    "const m = await import('#model-apps/x.js');",
+    "const m = await import('../evals/x.js');",
     "import { y } from '../evals/z.js';",
     'const z = require(`evals/model-apps/x.js`);',
-    "import '#model-apps/side-effect.js';",
+    "import '../evals/side-effect.js';",
     "import '../../../evals/model-apps/suite/setup.js';",
-    "import'#model-apps/engine/index.js';",
-    "const e = require('#model-apps/engine/index.js')",
+    "import'../../evals/model-apps/index.js';",
+    "const e = require('../../evals/model-apps/index.js')",
     "export{a}from'../evals/a.js';",
-    "const q = module.require('#model-apps/q.js');",
+    "const q = module.require('../evals/q.js');",
   ];
   assert.deepEqual(leavingLines(planted.join('\n')).map((hit) => Number(hit.split(':')[0])), planted.map((_, i) => i + 1));
   // Split over lines: each is reported on the line its keyword is on.
-  const split = ['const x = require(', "  '#model-apps/engine/x.js');", 'import {', '  y,', "} from '../evals/z.js';", 'const r = require.resolve(', '  "../evals/r.js",', ');'];
+  const split = ['const x = require(', "  '../../evals/x.js');", 'import {', '  y,', "} from '../evals/z.js';", 'const r = require.resolve(', '  "../evals/r.js",', ');'];
   assert.deepEqual(leavingLines(split.join('\r\n')), ['1: const x = require(', "5: } from '../evals/z.js';", '6: const r = require.resolve(']);
   const kept = [
     "const x = require('../../engine/contract/odata.js');",
     '// the suite lives in evals/model-apps/suite',
     "const s = 'evals/model-apps/suite';",
-    "// require('#model-apps/engine/index.js') is what a suite test writes",
+    "// require('../../evals/x.js') is what a plugin module must not write",
     "/* import '../evals/x.js'; */",
     '/**',
     " * e.g. `import { y } from '../evals/z.js'`",
     ' */',
-    "const doc = \"require('#model-apps/x.js')\";",
+    "const doc = \"require('../evals/x.js')\";",
+    "const prevalsed = require('./prevals/x.js');",
   ];
   assert.deepEqual(leavingLines(kept.join('\r\n')), []);
 });
@@ -222,7 +230,45 @@ test('the roots helper stops at a repository boundary instead of climbing into a
   assert.throws(() => findRepoRoot(suite), /holds no plugins/, 'a .git folder is a boundary too');
 });
 
-test('the root package.json holds the suite\'s #model-apps alias and nothing else', () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-  assert.deepEqual(manifest, { private: true, imports: { '#model-apps/*': './plugins/model-apps/*' } });
+test('there is no package.json at the repository root', (t) => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'package.json')), false,
+    'the repository root is not a package: reach the product from the suite by a relative path, and give a tool that needs a manifest one in its own folder');
+  const files = tracked(t, 'package.json');
+  if (!files) return;
+  assert.deepEqual(files, [], 'no package.json is tracked at the repository root');
+});
+
+// Every tracked file that names the old alias, as '<file>:<line>:<text>' (git grep, so binary files and untracked scratch are left out).
+// Any mention counts, code or prose: a specifier would fail with no package.json to define it, and a document that still teaches it
+// sends the next contributor looking for a file that is gone.
+function aliasMentions(t, cwd = REPO_ROOT) {
+  try {
+    return execFileSync('git', ['grep', '-n', '-I', '-F', '-e', OLD_ALIAS, '--'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
+  } catch (error) {
+    // git grep exits 1 when nothing matches; anything else (no git, not a checkout) leaves nothing to enumerate.
+    if (error.status === 1) return [];
+    t.skip('not a git checkout: there is nothing to enumerate');
+    return null;
+  }
+}
+
+test('no tracked file names the import alias the suite once reached the product through', (t) => {
+  const found = aliasMentions(t);
+  if (!found) return;
+  assert.deepEqual(found, [], 'require the product from the suite by its relative path (../../../../../plugins/model-apps/<path> from scripts/tests/)');
+});
+
+test('the alias scan bites: a planted specifier and a planted mention are found, a relative path is not', (t) => {
+  const repo = makeTempDir('alias-scan-');
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: repo, stdio: 'ignore' });
+  } catch {
+    t.skip('git is not available');
+    return;
+  }
+  fs.writeFileSync(path.join(repo, 'a.test.js'), `const x = require('../plugins/model-apps/engine/x.js');\nconst y = require('${OLD_ALIAS}/engine/y.js');\n`);
+  fs.writeFileSync(path.join(repo, 'NOTES.md'), `The suite reaches the plugin through \`${OLD_ALIAS}/*\`.\n`);
+  fs.writeFileSync(path.join(repo, 'clean.js'), "require('../../../../../plugins/model-apps/engine/index.js');\n");
+  execFileSync('git', ['add', '-A'], { cwd: repo, stdio: 'ignore' });
+  assert.deepEqual(aliasMentions(t, repo).map((hit) => hit.split(':').slice(0, 2).join(':')), ['NOTES.md:1', 'a.test.js:2']);
 });

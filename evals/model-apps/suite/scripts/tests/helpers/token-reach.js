@@ -18,9 +18,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./production-scripts.js');
-// The suite's own files (its runner) reach the product through the '#model-apps/*' alias of the repository's package.json, which is
-// followed like a relative require: require('#model-apps/scripts/host/output-redaction.js') is that file of the plugin.
-const { specifierPath } = require('./plugin-root.js');
 
 // The one shape of a token read: the arguments of `az account get-access-token`, as both readers spell them.
 const AZ_TOKEN_READ = /account['"],\s*['"]get-access-token/;
@@ -93,10 +90,10 @@ function tokenReach(file) {
         findings.push(`${at}: ${match[0]} is not a literal path, so where it leads is not followed`);
         continue;
       }
-      if (!match[2].startsWith('.') && !path.isAbsolute(match[2]) && !match[2].startsWith('#model-apps/')) continue;
+      if (!match[2].startsWith('.') && !path.isAbsolute(match[2])) continue;
       let target;
       try {
-        target = require.resolve(path.isAbsolute(match[2]) ? match[2] : specifierPath(current, match[2]));
+        target = require.resolve(path.resolve(path.dirname(current), match[2]));
       } catch {
         findings.push(`${at}: ${match[0]} cannot be resolved`);
         continue;

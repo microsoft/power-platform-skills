@@ -30,9 +30,11 @@ function recordedEntries() {
   const fromGoldens = fs.readdirSync(path.join(SUITE_TESTS, 'golden'))
     .filter((f) => /^cli-.+\.json$/.test(f))
     .map((f) => f.slice('cli-'.length, -'.json'.length));
-  // The harness requires the entries it drives in-process: require('#model-apps/scripts/verify-model-app.js'). The build it takes through one test
-  // helper beside it (require('./build-host-for-test.js'), which hands buildModelApp a default runner and requires
-  // '#model-apps/scripts/build-model-app.js' itself), so a helper the harness requires is read one hop deep for the entries it requires in turn.
+  // The harness requires the entries it drives in-process: require('../../../../../../plugins/model-apps/scripts/verify-model-app.js').
+  // The build it takes through one test helper beside it (require('./build-host-for-test.js'), which hands buildModelApp a default
+  // runner and requires '../../../../../../plugins/model-apps/scripts/build-model-app.js' itself), so a helper the harness requires is
+  // read one hop deep for the entries it requires in turn. Both sit in helpers/, so each relative require is resolved from there and
+  // counts when it lands on a file directly under the plugin's scripts/.
   const HELPERS = path.join(SUITE_TESTS, 'helpers');
   const harnessRequires = arch.scanSource(fs.readFileSync(path.join(HELPERS, 'lifecycle-harness.js'), 'utf8')).requires.map((r) => r.spec);
   const viaHelpers = harnessRequires
@@ -40,7 +42,8 @@ function recordedEntries() {
     .filter(Boolean)
     .flatMap((m) => arch.scanSource(fs.readFileSync(path.join(HELPERS, m[1]), 'utf8')).requires.map((r) => r.spec));
   const fromTrails = [...new Set([...harnessRequires, ...viaHelpers]
-    .map((spec) => /^#model-apps\/scripts\/([^/]+)\.js$/.exec(spec))
+    .filter((spec) => spec.startsWith('.'))
+    .map((spec) => /^([^/\\]+)\.js$/.exec(path.relative(SCRIPTS, path.resolve(HELPERS, spec))))
     .filter(Boolean)
     .map((m) => m[1]))];
   return { fromGoldens, fromTrails, all: [...new Set([...fromGoldens, ...fromTrails])].filter((n) => fs.existsSync(path.join(SCRIPTS, `${n}.js`))).sort() };

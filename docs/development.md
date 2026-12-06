@@ -130,8 +130,8 @@ plugin's `.plugin/plugin.json`. This keeps existing subscriptions updating witho
 duplicating display/update metadata.
 
 A marketplace install copies a plugin's whole folder, so a plugin's tests can live outside it. The Model Apps suite does:
-its tests, helpers, fixtures and runner are in `evals/model-apps/suite/`, which reaches the plugin through the root
-`package.json`'s `#model-apps/*` alias. Run it from that folder with `node scripts/run-tests.js` (see
+its tests, helpers, fixtures and runner are in `evals/model-apps/suite/`, which reaches the plugin by plain relative paths
+(`../../../../../plugins/model-apps/<path>` from `scripts/tests/`). Run it from that folder with `node scripts/run-tests.js` (see
 `plugins/model-apps/AGENTS.md`, "Building & Testing").
 
 Plugins maintained in other repositories, such as `dataverse`, use a remote `source` object instead of a path.

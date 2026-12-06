@@ -5921,7 +5921,8 @@ When you do go direct, all four of these apply:
 
 **One-command regression gate (run before every commit)** — from `evals/model-apps/suite/`. The tests, their helpers, fixtures and
 the runner live there, outside the plugin, so that an install of the plugin carries none of them; the suite reaches the
-plugin through the repository root `package.json`'s `#model-apps/*` alias, and every `scripts/tests/…` or `engine/tests/…` path
+plugin by plain relative paths (`require('../../../../../plugins/model-apps/engine/index.js')` from `scripts/tests/`; there is no
+`package.json` at the repository root), and every `scripts/tests/…` or `engine/tests/…` path
 in this file is relative to the suite's folder:
 
 ```bash
@@ -5963,7 +5964,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   is and the run says so (`kept`), since it cannot tell a test's folder from the workspace of a build another
   process started beside the suite and deletes nothing it cannot show to be its own — delete it by hand.
   **CI runs this command in four parts per cell (`--shard=<n>/4`)** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
-  touching `plugins/model-apps/**`, `evals/model-apps/**`, the root `package.json` (its `#model-apps/*` alias),
+  touching `plugins/model-apps/**`, `evals/model-apps/**`,
   `shared/telemetry/**`, `shared/skills/**` or the workflow itself, across ubuntu × windows × macos and Node 20 × 22.
   The parts are dealt by the seconds each test file took in CI, recorded in
   `scripts/tests/helpers/test-durations.json` (`helpers/test-shard.js`): heaviest first, each file to the

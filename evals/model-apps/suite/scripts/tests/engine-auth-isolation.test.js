@@ -427,7 +427,7 @@ test('(d) ONE engine serving two callers, interleaved on one environment: no tok
 
 test('(e) engine.run cannot reach the process: engine/ names no process exit, crash handler or output guard', () => {
   const fs = require('node:fs');
-  const { TESTS_ROOT, specifierPath } = require('./helpers/plugin-root.js');
+  const { TESTS_ROOT } = require('./helpers/plugin-root.js');
   // engine/ is the product's engine and, as before the tests left the plugin folder, its tests (the suite's engine/tests): both
   // are read, and each must contribute files, so neither root can drop out of the scan unnoticed.
   const dir = path.resolve(PLUGIN_ROOT, 'engine');
@@ -453,11 +453,11 @@ test('(e) engine.run cannot reach the process: engine/ names no process exit, cr
     // The redaction RULE lives in the engine (engine/contract/output-redaction.js: how a text is read for a token, with no
     // process in it), so the name alone is no longer a reach. What must stay out is the Node output guard, scripts/lib/
     // output-redaction.js: no code names it, and every require naming output-redaction must land inside engine/ (a test reaches
-    // it through the '#model-apps/*' alias, which is resolved to the product file it names).
+    // it by a relative path out of the suite, resolved to the product file it names).
     assert.doesNotMatch(text, /lib[/\\]+output-redaction/, file);
     for (const [, spec] of text.matchAll(/require\(\s*['"`]([^'"`]*output-redaction[^'"`]*)['"`]\s*\)/g)) {
-      const target = specifierPath(file, spec);
-      assert.ok((spec.startsWith('.') || spec.startsWith('#model-apps/')) && inside(target), `${file} requires ${spec}, outside engine/`);
+      const target = path.resolve(path.dirname(file), spec);
+      assert.ok(spec.startsWith('.') && inside(target), `${file} requires ${spec}, outside engine/`);
     }
   }
 });

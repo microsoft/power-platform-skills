@@ -6,8 +6,8 @@
 // recorded evidence is beside it, in evals/model-apps/engine/recordings):
 //   evals/model-apps/suite/scripts/tests/<x>   tested   plugins/model-apps/scripts/<...>
 //   evals/model-apps/suite/engine/tests/<x>    tested   plugins/model-apps/engine/<...>
-// A test reaches the product through PLUGIN_ROOT (paths) or the '#model-apps/*' alias in the repository's package.json (modules),
-// and reaches another test file relatively, as before.
+// A test reaches the product through PLUGIN_ROOT (paths) or a plain relative require out of the suite (modules:
+// require('../../../../../plugins/model-apps/engine/x.js') from scripts/tests/), and reaches another test file relatively, as before.
 //
 // TESTS_ROOT  the folder holding scripts/tests and engine/tests (the runner's working folder; test names are relative to it)
 // REPO_ROOT   the repository root: the nearest folder above TESTS_ROOT that holds plugins/model-apps/.plugin/plugin.json, never
@@ -41,12 +41,4 @@ const TEST_DIRS = ['scripts/tests', 'engine/tests'];
 const isTestPath = (rel) => rel === 'scripts/run-tests.js' || TEST_DIRS.some((d) => rel === d || rel.startsWith(`${d}/`));
 const resolveNamed = (rel) => path.join(isTestPath(rel) ? TESTS_ROOT : PLUGIN_ROOT, ...rel.split('/'));
 
-// The file a require specifier in `fromFile` names, for the loaders that evaluate a test helper in a realm of their own and so
-// never go through Node's resolution (engine/tests/helpers/hosted-realm.js, bare-vm.js): '#model-apps/engine/x.js' (the alias in
-// the repository's package.json) is the product's file, any other specifier is relative to `fromFile`.
-const ALIAS = '#model-apps/';
-const specifierPath = (fromFile, spec) => (spec.startsWith(ALIAS)
-  ? path.join(PLUGIN_ROOT, ...spec.slice(ALIAS.length).split('/'))
-  : path.resolve(path.dirname(fromFile), spec));
-
-module.exports = { TESTS_ROOT, REPO_ROOT, PLUGIN_ROOT, TEST_DIRS, isTestPath, resolveNamed, specifierPath, findRepoRoot };
+module.exports = { TESTS_ROOT, REPO_ROOT, PLUGIN_ROOT, TEST_DIRS, isTestPath, resolveNamed, findRepoRoot };

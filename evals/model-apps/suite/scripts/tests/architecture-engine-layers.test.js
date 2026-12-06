@@ -263,49 +263,51 @@ test('no engine test of the plugin reaches the Node ports', () => {
   assert.deepEqual(found.map((v) => `${v.file}:${v.line} ${v.rule}`), []);
 });
 
-// The tests live outside the plugin folder (evals/model-apps/suite) and reach the product through the '#model-apps/*' alias, so the
-// rule walks the suite's test trees under the names they had in the plugin and follows the alias, directly and through a helper.
-test('a suite test that reaches scripts/host/node/ through the #model-apps alias is reported under its plugin name', () => {
+// The tests live outside the plugin folder (evals/model-apps/suite) and reach the product with relative requires that leave the
+// suite, so the rule walks the suite's test trees under the names they had in the plugin and follows those requires into the
+// product, directly and through a helper. The tree is laid out as the repository is, so each spelling below is the one a real test
+// writes at that depth.
+test('a suite test that reaches scripts/host/node/ by a relative path out of the suite is reported under its plugin name', () => {
   const root = tree({
-    'plugin/scripts/host/node/clock.js': '',
-    'plugin/scripts/host/node/ports.js': "require('./clock.js');",
-    'plugin/scripts/lib/binding.js': "require('../host/node/ports.js');",
-    'suite/engine/tests/probe.test.js': "require('#model-apps/scripts/host/node/clock.js');",
-    'suite/engine/tests/via-helper.test.js': "\nrequire('../../scripts/tests/helpers/h.js');",
-    'suite/engine/tests/fine.test.js': "require('#model-apps/engine/index.js');",
-    'suite/scripts/tests/helpers/h.js': "require('#model-apps/scripts/lib/binding.js');",
-    'suite/scripts/tests/allowed.test.js': "require('#model-apps/scripts/host/node/clock.js');",
-    'suite/scripts/run-tests.js': "require('#model-apps/scripts/host/node/clock.js');",
+    'plugins/model-apps/scripts/host/node/clock.js': '',
+    'plugins/model-apps/scripts/host/node/ports.js': "require('./clock.js');",
+    'plugins/model-apps/scripts/lib/binding.js': "require('../host/node/ports.js');",
+    'evals/model-apps/suite/engine/tests/probe.test.js': "require('../../../../../plugins/model-apps/scripts/host/node/clock.js');",
+    'evals/model-apps/suite/engine/tests/via-helper.test.js': "\nrequire('../../scripts/tests/helpers/h.js');",
+    'evals/model-apps/suite/engine/tests/fine.test.js': "require('../../../../../plugins/model-apps/engine/index.js');",
+    'evals/model-apps/suite/scripts/tests/helpers/h.js': "require('../../../../../../plugins/model-apps/scripts/lib/binding.js');",
+    'evals/model-apps/suite/scripts/tests/allowed.test.js': "require('../../../../../plugins/model-apps/scripts/host/node/clock.js');",
+    'evals/model-apps/suite/scripts/run-tests.js': "require('../../../../plugins/model-apps/scripts/host/node/clock.js');",
   });
-  const found = checkHostNodeImports(path.join(root, 'plugin'), path.join(root, 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`);
+  const found = checkHostNodeImports(path.join(root, 'plugins', 'model-apps'), path.join(root, 'evals', 'model-apps', 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`);
   assert.deepEqual(found, ['engine/tests/probe.test.js:1 host-node', 'engine/tests/via-helper.test.js:2 host-node', 'scripts/lib/binding.js:1 host-node']);
   // The real scan has the suite's trees in its scope: losing them would make the checks above pass on nothing.
   const suite = suiteSources(PLUGIN_ROOT, TESTS_ROOT, SUITE_TEST_TREES, new Set());
   assert.ok(suite.filter((f) => f.includes(`${path.sep}engine${path.sep}tests${path.sep}`)).length > 100 && suite.some((f) => f.endsWith('run-tests.js')), 'the suite\'s engine tests and runner are scanned');
 });
 
-test('a suite script test that loads the internal factory through the alias is reported, as it was inside the plugin', () => {
-  const root = tree({
-    'plugin/engine/create-with-profile.js': 'module.exports = {};',
-    'plugin/engine/index.js': "module.exports = require('./create-with-profile.js');",
-    'suite/scripts/tests/sneaky.test.js': "\nrequire('#model-apps/engine/create-with-profile.js');",
-    'suite/scripts/run-tests.js': "require('#model-apps/engine/create-with-profile');",
-    'suite/engine/tests/made-up.test.js': "require('#model-apps/engine/create-with-profile.js');",
-  });
-  const found = internalFactoryRequires(path.join(root, 'plugin'), path.join(root, 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`).sort();
-  assert.deepEqual(found, ['scripts/run-tests.js:1 internal-factory', 'scripts/tests/sneaky.test.js:2 internal-factory']);
-});
-
-test('a sibling plugin\'s load of the internal factory is reported whether it is spelled through the alias or relatively', () => {
+test('a suite script test that loads the internal factory by a relative path out of the suite is reported, as it was inside the plugin', () => {
   const root = tree({
     'plugins/model-apps/engine/create-with-profile.js': 'module.exports = {};',
     'plugins/model-apps/engine/index.js': "module.exports = require('./create-with-profile.js');",
-    'plugins/pcf/scripts/tests/alias.test.js': "require('#model-apps/engine/create-with-profile.js');",
-    'plugins/pcf/scripts/tests/relative.test.js': "\nrequire('../../../model-apps/engine/create-with-profile.js');",
-    'plugins/pcf/scripts/tests/public.test.js': "require('#model-apps/engine/index.js');",
+    'evals/model-apps/suite/scripts/tests/sneaky.test.js': "\nrequire('../../../../../plugins/model-apps/engine/create-with-profile.js');",
+    'evals/model-apps/suite/scripts/run-tests.js': "require('../../../../plugins/model-apps/engine/create-with-profile');",
+    'evals/model-apps/suite/engine/tests/made-up.test.js': "require('../../../../../plugins/model-apps/engine/create-with-profile.js');",
   });
-  const found = internalFactoryRequires(path.join(root, 'plugins', 'model-apps'), path.join(root, 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`).sort();
-  assert.deepEqual(found, ['../pcf/scripts/tests/alias.test.js:1 internal-factory', '../pcf/scripts/tests/relative.test.js:2 internal-factory']);
+  const found = internalFactoryRequires(path.join(root, 'plugins', 'model-apps'), path.join(root, 'evals', 'model-apps', 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`).sort();
+  assert.deepEqual(found, ['scripts/run-tests.js:1 internal-factory', 'scripts/tests/sneaky.test.js:2 internal-factory']);
+});
+
+test('a sibling plugin\'s load of the internal factory is reported however the relative path is spelled', () => {
+  const root = tree({
+    'plugins/model-apps/engine/create-with-profile.js': 'module.exports = {};',
+    'plugins/model-apps/engine/index.js': "module.exports = require('./create-with-profile.js');",
+    'plugins/pcf/scripts/tests/roundabout.test.js': "require('./../../../model-apps/scripts/../engine/create-with-profile');",
+    'plugins/pcf/scripts/tests/relative.test.js': "\nrequire('../../../model-apps/engine/create-with-profile.js');",
+    'plugins/pcf/scripts/tests/public.test.js': "require('../../../model-apps/engine/index.js');",
+  });
+  const found = internalFactoryRequires(path.join(root, 'plugins', 'model-apps'), path.join(root, 'evals', 'model-apps', 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`).sort();
+  assert.deepEqual(found, ['../pcf/scripts/tests/relative.test.js:2 internal-factory', '../pcf/scripts/tests/roundabout.test.js:1 internal-factory']);
 });
 
 // Every host binds the engine through this one factory, so its shape is what they share: one export, and a fresh frozen set of
