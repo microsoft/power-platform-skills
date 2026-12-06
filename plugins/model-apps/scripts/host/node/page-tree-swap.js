@@ -415,13 +415,15 @@ const PAGE_STAGE_NAME = /^\.download-pages\.([1-9]\d*)\.[0-9a-f]{8}\.tmp$/;
 // cannot be checked keeps the folder: every doubt answers keep, so a download that is still
 // staging is never touched. The pid is the only owner record such a folder has: a download holds no lock while it stages (the
 // folder's publication lock, staging.js PUBLISH_LOCK, is taken only after its stage is read back and removed), and a stamp file in
-// each stage would add a write to every download. A pid names a process only on the machine that made it, so an output folder that two
-// machines download into AT ONCE (a network share) is the one case this cannot see; the other machine's download then fails at its
-// read-back, as it would if its stage were removed by hand, and publishes nothing.
+// each stage would add a write to every download. A pid names a process only on the machine that made it, so a folder that another
+// machine is downloading into (a network share) could answer 'gone' here; the folder must therefore ALSO be untouched for a day
+// (STALE_STAGE_MS, by its last-modified time against `clock.now()`, the host's clock port), which no download's staging lasts.
 //
-// HOW. Each is adopted by a guard of its own first (a plain folder at its own path, not a link or junction) and removed through it
-// (generatedFolders, removeTreeWithRetry), so nothing outside it is read or removed. Answers the names removed, for tests.
-function removeStalePageStages(outDir, { probe, fs: fsImpl = fs, pid = process.pid }) {
+// HOW. Each is adopted by a guard of its own first (a plain folder at its own path, not a link or junction), its age read and it
+// removed through that guard (generatedFolders, removeTreeWithRetry), so nothing outside it is read or removed. Answers the names
+// removed, for tests.
+const STALE_STAGE_MS = 24 * 60 * 60 * 1000;
+function removeStalePageStages(outDir, { probe, clock, fs: fsImpl = fs, pid = process.pid }) {
   const removed = [];
   let root;
   let names;
@@ -432,8 +434,11 @@ function removeStalePageStages(outDir, { probe, fs: fsImpl = fs, pid = process.p
     if (!owner || Number(owner[1]) === pid || probe(Number(owner[1])) !== 'gone') continue;
     try {
       const guard = generatedFolders(fsImpl, (p) => p);
-      if (removeTreeWithRetry(guard.adopt(path.join(root, name)), { fs: guard.fs }) === null) removed.push(name);
-    } catch { /* not a plain folder of its own, or not removable now: kept, for the next download */ }
+      const dir = guard.adopt(path.join(root, name));
+      // `>=` on numbers only: an mtime or a clock reading that is not a number (NaN) compares false, so the folder is kept.
+      if (!(clock.now() - guard.fs.lstatSync(dir).mtimeMs >= STALE_STAGE_MS)) continue;
+      if (removeTreeWithRetry(dir, { fs: guard.fs }) === null) removed.push(name);
+    } catch { /* not a plain folder of its own, its age unreadable, or not removable now: kept, for the next download */ }
   }
   return removed;
 }

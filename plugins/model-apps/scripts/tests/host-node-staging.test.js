@@ -363,23 +363,31 @@ test('node staging: a download removes the staging folders a stopped download le
   const elsewhere = tempApp();
   try {
     // 101 stopped (gone), 202 still staging (alive), 303 cannot be checked (unknown); the folder of this process and names of another
-    // shape are never candidates; a junction named as a gone download's stage is not followed and stays.
-    const states = { 101: 'gone', 202: 'alive', 303: 'unknown', 404: 'gone' };
+    // shape are never candidates; a junction named as a gone download's stage is not followed and stays. 606 is gone too, but its
+    // folder was modified one second less than a day before the clock's reading, so it may be another machine's download into a shared
+    // folder: it stays. The day is measured on the clock handed in, against each folder's last-modified time.
+    const states = { 101: 'gone', 202: 'alive', 303: 'unknown', 404: 'gone', 606: 'gone' };
     const asked = [];
     const probe = (pid) => { asked.push(pid); return states[pid]; };
     const names = ['.download-pages.101.0a1b2c3d.tmp', '.download-pages.202.0a1b2c3d.tmp', '.download-pages.303.0a1b2c3d.tmp',
-      '.download-pages.505.0a1b2c3d.tmp', '.download-pages.101.0A1B2C3E.tmp', '.download-pages.101.tmp', '.pages-replace.101.0a1b2c3d.tmp', 'pages'];
+      '.download-pages.505.0a1b2c3d.tmp', '.download-pages.101.0A1B2C3E.tmp', '.download-pages.101.tmp', '.pages-replace.101.0a1b2c3d.tmp', 'pages',
+      '.download-pages.606.0a1b2c3d.tmp'];
     for (const name of names) {
       fs.mkdirSync(path.join(outDir, name, 'pages', 'p1'), { recursive: true });
       fs.writeFileSync(path.join(outDir, name, 'pages', 'p1', 'page.tsx'), 'x');
     }
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const modified = 1_700_000_000;
+    for (const name of names) fs.utimesSync(path.join(outDir, name), modified, name.includes('.606.') ? modified + 1 : modified);
+    const clock = { now: () => modified * 1000 + DAY_MS };
     fs.writeFileSync(path.join(elsewhere, 'keep.txt'), 'kept');
     fs.symlinkSync(elsewhere, path.join(outDir, '.download-pages.404.0a1b2c3d.tmp'), 'junction');
-    assert.deepEqual(removeStalePageStages(outDir, { probe, pid: 505 }), ['.download-pages.101.0a1b2c3d.tmp']);
+    assert.deepEqual(removeStalePageStages(outDir, { probe, clock, pid: 505 }), ['.download-pages.101.0a1b2c3d.tmp']);
     assert.deepEqual(fs.readdirSync(outDir).sort(), [...names.slice(1), '.download-pages.404.0a1b2c3d.tmp'].sort());
-    assert.deepEqual(asked.sort(), [101, 202, 303, 404], 'the pid of this process, and names of another shape, are not asked about');
+    assert.deepEqual(asked.sort(), [101, 202, 303, 404, 606], 'the pid of this process, and names of another shape, are not asked about');
     assert.equal(fs.readFileSync(path.join(elsewhere, 'keep.txt'), 'utf8'), 'kept', 'nothing is removed through a link');
-    assert.deepEqual(removeStalePageStages(path.join(outDir, 'missing'), { probe }), [], 'a folder that is not there has nothing to remove');
+    assert.deepEqual(removeStalePageStages(outDir, { probe, clock: { now: () => modified * 1000 + DAY_MS + 1000 }, pid: 505 }), ['.download-pages.606.0a1b2c3d.tmp'], 'a day after its last change, it goes too');
+    assert.deepEqual(removeStalePageStages(path.join(outDir, 'missing'), { probe, clock }), [], 'a folder that is not there has nothing to remove');
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.rmSync(elsewhere, { recursive: true, force: true });
