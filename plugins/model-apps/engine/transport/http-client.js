@@ -847,7 +847,7 @@ function createHttpClient(orgUrl, deps, options) {
     const { scope, admitted, effectSend, once } = hooks.decide(method_, url, bodyOut, options, ctl.bytes === true, entered);
     const noRetry = recordDelete || isBatch || once;
     // A typed SDK's write (answer-evidence.js writesOnce): sent once, but for the service protection refusal that asked for a wait, a 401 and a send proved never to have left.
-    const writeOnce = !once && method_ !== 'GET' && writesOnce(options);
+    const writeOnce = !once && method_ !== 'GET' && method_ !== 'HEAD' && writesOnce(options);
     // A PUBLISH (`POST …/PublishXml`, `…/PublishAllXml`) is sent ONCE on a 5xx, on a transport failure and on a 429 — but for the two answers that prove
     // the platform never started it: a 401 (refused before it ran: the token is refreshed and the publish sent again, as any request is) and a 429 of the
     // service protection limits (isServiceProtectionRefusal: waited out like any throttled request, inside the run's budget when the client has one).
