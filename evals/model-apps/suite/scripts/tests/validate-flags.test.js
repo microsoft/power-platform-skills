@@ -1,5 +1,5 @@
 // @test area=cli layer=entry kind=behaviour
-// plugins/model-apps/scripts/tests/validate-flags.test.js
+// evals/model-apps/suite/scripts/tests/validate-flags.test.js
 // Contract for the shared CLI flag validator and the "did you mean" matcher behind it.
 'use strict';
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');

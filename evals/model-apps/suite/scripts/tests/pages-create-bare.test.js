@@ -16,7 +16,7 @@ const { pagesCreateTranscript } = require('../../engine/tests/helpers/pages-crea
 const { nodeWriterPorts } = require('#model-apps/scripts/host/sdk-build.js');
 
 const MODULE = 'build/writer/pages-create.js';
-const nodePart = require(`../../engine/${MODULE}`);
+const nodePart = require(`#model-apps/engine/${MODULE}`);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 // The page readers port, counting the reads, so the proof also shows the part reads its pages through the port it is handed.

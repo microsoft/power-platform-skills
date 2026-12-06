@@ -1839,7 +1839,7 @@ function ratchetFailure(name, { root = PLUGIN_ROOT, baselineDir = BASELINE_DIR }
   }
   if (stale.length) {
     lines.push(`The ${name} ratchet improved, and its baseline must follow so the gain is kept:`, ...stale.map((s) => `  - ${s}`));
-    lines.push(`Run \`${LOWER_COMMAND}\` from plugins/model-apps and commit the baseline it writes.`);
+    lines.push(`Run \`${LOWER_COMMAND}\` from evals/model-apps/suite and commit the baseline it writes.`);
   }
   return lines.join('\n');
 }

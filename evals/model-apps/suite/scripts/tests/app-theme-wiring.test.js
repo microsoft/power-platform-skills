@@ -290,9 +290,9 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   const { spawnSync } = require('node:child_process');
   const script = `
     const { inOwnFolder } = require('./helpers/own-app-folder.js');
-    const { runSdkBuild } = require('../host/sdk-build.js');
+    const { runSdkBuild } = require('#model-apps/scripts/host/sdk-build.js');
     const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-    const { validateAppSpec, appMembershipWarnings } = require('../host/app-spec.js');
+    const { validateAppSpec, appMembershipWarnings } = require('#model-apps/scripts/host/app-spec.js');
     (async () => {
       const spec = membershipSpec();
       validateAppSpec(spec); appMembershipWarnings(spec);

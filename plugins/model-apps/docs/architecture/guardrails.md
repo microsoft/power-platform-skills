@@ -4,10 +4,13 @@ Tests that stop the code from getting more tangled while many people and coding 
 They are ordinary `node:test` files, so `node scripts/run-tests.js` runs them with the rest of the suite. All the measuring lives in one helper, `scripts/tests/helpers/architecture.js`; a new rule
 should reuse its reader and graph rather than add a regular expression of its own.
 
+The suite lives outside the plugin, in `evals/model-apps/suite`, so that an install of the plugin carries no tests: every test path and
+command below is relative to that folder, and the paths it measures (`engine/`, `scripts/`, `docs/`) are the plugin's.
+
 ## Run them
 
 ```bash
-cd plugins/model-apps
+cd evals/model-apps/suite
 node --test scripts/tests/architecture-ratchets.test.js     # the ratchets on the real tree
 node --test scripts/tests/architecture-checker.test.js      # fixtures proving each ratchet bites
 node --test scripts/tests/architecture-engine-layers.test.js
@@ -30,7 +33,7 @@ Each ratchet has a baseline in `scripts/tests/architecture-baselines/<name>.json
 - **A number below its baseline also fails**, and tells you to lower it. That is one command:
 
   ```bash
-  cd plugins/model-apps
+  cd evals/model-apps/suite
   node scripts/tests/helpers/architecture.js --lower
   ```
 
@@ -168,7 +171,7 @@ measurement cannot see; the read's own modules are in `engine/`, which requires 
 Both lists only shrink, and with their own command, because the measurement runs the driver in a separate process:
 
 ```bash
-cd plugins/model-apps
+cd evals/model-apps/suite
 node scripts/tests/helpers/read-closure-baseline.js --lower
 ```
 
@@ -240,7 +243,7 @@ The call measurement has three blind spots:
   incomplete.
 
 ```bash
-cd plugins/model-apps
+cd evals/model-apps/suite
 node scripts/tests/helpers/op-closure-baseline.js --lower      # lowers every operation's baseline in one drive
 ```
 
@@ -482,12 +485,12 @@ three steps above.
 
 Several files are generated from the code, and a test fails when a committed one no longer matches what its generator
 gives. After a change that moves, adds or removes a module, an operation or a test file, regenerate them from
-`plugins/model-apps` and commit what changed:
+`evals/model-apps/suite` and commit what changed:
 
 ```bash
 node scripts/tests/helpers/operations-catalog.js --write     # engine/operations/index.js, the request operation lists, the profiles' operation rows
 node scripts/tests/helpers/architecture-map.js --write       # docs/architecture/current-structure.md
-node scripts/tests/helpers/test-stamps.js --write            # docs/architecture/test-map.md
+node scripts/tests/helpers/test-stamps.js --write            # docs/test-map.md, in the suite
 node scripts/tests/helpers/architecture.js --lower           # the ratchet baselines that went down
 node scripts/tests/helpers/op-closure-baseline.js --lower    # the operation closure baselines that went down
 node scripts/tests/helpers/read-closure-baseline.js --lower  # the read closure baselines that went down
@@ -1257,7 +1260,7 @@ node scripts/tests/helpers/architecture-map.js --write
 
 and commit the result. `architecture-docs.test.js` fails when the doc drifts.
 
-[test-map.md](test-map.md) is generated the same way from the test stamps (AGENTS.md "Test stamps"), with
+The test map (`docs/test-map.md` in `evals/model-apps/suite`) is generated the same way from the test stamps (AGENTS.md "Test stamps"), with
 `node scripts/tests/helpers/test-stamps.js --write`; `test-stamps.test.js` fails when it drifts.
 
 ## The capability ledger

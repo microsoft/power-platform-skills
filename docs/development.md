@@ -129,6 +129,11 @@ Plugin descriptions, versions, licenses, and keywords are controlled from each
 plugin's `.plugin/plugin.json`. This keeps existing subscriptions updating without
 duplicating display/update metadata.
 
+A marketplace install copies a plugin's whole folder, so a plugin's tests can live outside it. The Model Apps suite does:
+its tests, helpers, fixtures and runner are in `evals/model-apps/suite/`, which reaches the plugin through the root
+`package.json`'s `#model-apps/*` alias. Run it from that folder with `node scripts/run-tests.js` (see
+`plugins/model-apps/AGENTS.md`, "Building & Testing").
+
 Plugins maintained in other repositories, such as `dataverse`, use a remote `source` object instead of a path.
 Copilot CLI reads `marketplace.json` and Claude Code reads `.claude-plugin/marketplace.json`, and they spell a plugin in a repository subdirectory differently.
 So `marketplace.json` uses `"source": "github"` with `repo` and `path`, and the legacy file uses `"source": "git-subdir"` with `url` and `path`.

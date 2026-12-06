@@ -2,7 +2,7 @@
 // The lexer-oracle CI job runs only the test files that read its variables (helpers/oracle-tests.js, `run-tests.js --oracles`). These pin
 // that the committed list is the one the code gives, that the run refuses a list that is not, and that the derivation finds a read the
 // three ways the test side makes one, so a new test that reads a variable cannot drop out of the one job that sets it.
-const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,14 +13,15 @@ const { testFiles } = require('./helpers/test-stamps');
 
 const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const readPlugin = (file) => fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8');
+const readSuite = (file) => fs.readFileSync(path.join(TESTS_ROOT, file), 'utf8');
 
 test('the committed oracle list is the list the code gives', () => {
-  assert.deepEqual(deriveOracleTests(testFiles(), readPlugin), ORACLE_TESTS);
+  assert.deepEqual(deriveOracleTests(testFiles(), readSuite), ORACLE_TESTS);
   assert.deepEqual([...ORACLE_TESTS].sort(), ORACLE_TESTS, 'kept sorted');
 });
 
 test('--oracles selects exactly the committed list from the real tree', () => {
-  const run = selectedRun(['--oracles', '--list'], testFiles(), readPlugin);
+  const run = selectedRun(['--oracles', '--list'], testFiles(), readSuite);
   assert.equal(run.exit, 0, run.stderr);
   assert.deepEqual(run.stdout.split('\n').filter(Boolean).sort(), ORACLE_TESTS);
   assert.match(run.stderr, /^selected the 11 test files that read the parser-oracle variables/m);
@@ -47,7 +48,7 @@ test('no product file reads a parser-oracle variable', () => {
 // The job fetches the parsers and the 2.13.0 scripts only; the previous release's bundle and the downgrade release are fetched by the
 // main suite job, which runs every file that reads them.
 test('no oracle test reads the previous-release variables the oracle job does not fetch', () => {
-  assert.deepEqual(deriveOracleTests(ORACLE_TESTS, readPlugin, ['MODEL_APPS_PREVIOUS_BUNDLE', 'MODEL_APPS_DOWNGRADE_SCRIPTS']), []);
+  assert.deepEqual(deriveOracleTests(ORACLE_TESTS, readSuite, ['MODEL_APPS_PREVIOUS_BUNDLE', 'MODEL_APPS_DOWNGRADE_SCRIPTS']), []);
 });
 
 // A tree in memory: plugin-relative path -> text. The reads in these texts are spelt with `${q}` and `${dot}` so this file itself
@@ -90,7 +91,7 @@ test('a read is found directly, through a chain of requires, and through a helpe
 test('--oracles refuses a committed list that is not the derived one, naming the file', () => {
   const files = [...ORACLE_TESTS, 'scripts/tests/new-sweep.test.js'];
   const sweep = `const ts = require(${q}./helpers/typescript-oracle${q}).loadTypescriptOracle();\n`;
-  const read = (file) => (file.split('\\').join('/') === 'scripts/tests/new-sweep.test.js' ? sweep : readPlugin(file));
+  const read = (file) => (file.split('\\').join('/') === 'scripts/tests/new-sweep.test.js' ? sweep : readSuite(file));
   const run = selectedRun(['--oracles'], files, read);
   assert.equal(run.exit, 2);
   assert.match(run.stderr, /^ {2}scripts\/tests\/new-sweep\.test\.js reads a parser-oracle variable: add it to ORACLE_TESTS$/m);

@@ -83,7 +83,7 @@ const MODULES = {
 const madeOver = (name) => MODULES[name].make(untouchable(MODULES[name].onUse, MODULES[name].made()));
 
 // Each module's old path; one since moved from scripts/lib to scripts/host is read there.
-const oldPath = (name) => { try { return require.resolve(`../lib/${name}.js`); } catch { return require.resolve(`../host/${name}.js`); } };
+const oldPath = (name) => { try { return require.resolve(`#model-apps/scripts/lib/${name}.js`); } catch { return require.resolve(`#model-apps/scripts/host/${name}.js`); } };
 
 test('each module takes the members it held from loading when it is made, and is refused, by name, without one', () => {
   for (const [name, { make, made, alongside = [] }] of Object.entries(MODULES)) {

@@ -59,7 +59,7 @@ function unclassifiedScripts(files) {
     message: `${file} is outside every classified place under scripts/ (${SCRIPT_PLACES.map((p) => p.where).join(', ')}). `
       + 'Move it into one: an entry script at scripts/<name>.js, a Node adapter or binding in scripts/host/, logic in engine/. '
       + 'If it is a new kind of place, add a row to SCRIPT_PLACES in scripts/tests/helpers/architecture-map.js, say why in the change, '
-      + 'and run `node scripts/tests/helpers/architecture-map.js --write` from plugins/model-apps.',
+      + 'and run `node scripts/tests/helpers/architecture-map.js --write` from evals/model-apps/suite.',
   }));
 }
 

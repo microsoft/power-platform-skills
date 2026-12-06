@@ -97,13 +97,13 @@ const RECORDED_RUN = /^evals\/[^/]+\/[^/]+\/fixtures\/[^/]+\/(?:workflow-log\.md
 const RETIRED_FLAG_ALLOWED = new Map([
   ['plugins/model-apps/CHANGELOG.md', { history: true, probes: Object.keys(RETIRED_FLAG_PROBES) }],
   // Pins the retirement: the flag reads disabled, its helpers are gone, and its variable changes nothing.
-  ['plugins/model-apps/scripts/tests/feature-flags.test.js', { probes: ['library', 'helper', 'variable'] }],
+  ['evals/model-apps/suite/scripts/tests/feature-flags.test.js', { probes: ['library', 'helper', 'variable'] }],
   // Discovery reads no gate and lists the same whatever the variable says.
-  ['plugins/model-apps/scripts/tests/list-custom-apis.test.js', { probes: ['helper', 'variable'] }],
+  ['evals/model-apps/suite/scripts/tests/list-custom-apis.test.js', { probes: ['helper', 'variable'] }],
   // The dataverse-operations gate ignores the variable.
-  ['plugins/model-apps/scripts/tests/list-dataverse-operations.test.js', { probes: ['variable'] }],
+  ['evals/model-apps/suite/scripts/tests/list-dataverse-operations.test.js', { probes: ['variable'] }],
   // The golden vectors pin that the flag rules give today's answers, the retired variable set among them, which changes nothing.
-  ['plugins/model-apps/scripts/tests/helpers/leaf-vectors.js', { probes: ['variable'] }],
+  ['evals/model-apps/suite/scripts/tests/helpers/leaf-vectors.js', { probes: ['variable'] }],
   // A recorded probe decides no grade, and the reader of recorded tool results reads the probe commands the fixtures hold.
   ['evals/model-apps/genpage/tests/action-binding-union.test.js', { probes: ['cli'] }],
   ['evals/model-apps/genpage/tests/built-in-operation-pattern.test.js', { probes: ['cli'] }],
@@ -169,7 +169,7 @@ test('nothing the plugin ships asks for the custom-api flag: no script, hook, ag
   for (const file of [
     'plugins/model-apps/scripts/list-custom-apis.js', 'plugins/model-apps/scripts/host/feature-flags.js', 'plugins/model-apps/hooks/hooks.json',
     'plugins/model-apps/agents/genpage-customapi-builder.md', 'plugins/model-apps/skills/genpage/SKILL.md', 'plugins/model-apps/references/custom-api.md',
-    'plugins/model-apps/scripts/tests/list-custom-apis.test.js', 'plugins/model-apps/scripts/tests/helpers/fake-custom-api-preload.js',
+    'evals/model-apps/suite/scripts/tests/list-custom-apis.test.js', 'evals/model-apps/suite/scripts/tests/helpers/fake-custom-api-preload.js',
     'plugins/pcf/scripts/check-auth.js', 'plugins/pcf/AGENTS.md',
     'evals/model-apps/genpage/lib/custom-api-contract.js', 'evals/model-apps/genpage/run-layer-1.js', 'evals/model-apps/genpage/EVAL_GUIDE.md',
     'evals/model-apps/genpage/tests/custom-api-lifecycle.test.js', 'evals/model-apps/genpage/fixtures/24-custom-api-lifecycle/workflow-log.md',
@@ -207,8 +207,8 @@ test('the custom-api flag scan finds a caller planted in any root — a pcf scri
     ['plugins/model-apps/scripts/flag-probe.cjs', 'library'],
     ['plugins/model-apps/hooks/flag-probe.ps1', 'shell'],
     ['plugins/model-apps/skills/genpage/SKILL.md', 'cli'],
-    ['plugins/model-apps/scripts/tests/helpers/flag-probe.cjs', 'library'],
-    ['plugins/model-apps/scripts/tests/new-feature.test.js', 'cli'],
+    ['evals/model-apps/suite/scripts/tests/helpers/flag-probe.cjs', 'library'],
+    ['evals/model-apps/suite/scripts/tests/new-feature.test.js', 'cli'],
     ['plugins/pcf/scripts/flag-probe.cjs', 'library'],
     ['plugins/pcf/skills/pcf-create/SKILL.md', 'cli'],
     ['evals/model-apps/genpage/lib/flag-probe.cjs', 'library'],

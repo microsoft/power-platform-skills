@@ -1375,60 +1375,6 @@
     },
     "envAtLoad": []
   },
-  "run-tests.js": {
-    "exports": {
-      "main": {
-        "type": "function",
-        "name": "main",
-        "length": 1,
-        "constructible": true,
-        "reexported": false
-      },
-      "pluginTestFiles": {
-        "type": "function",
-        "name": "pluginTestFiles",
-        "length": 1,
-        "constructible": true,
-        "reexported": false
-      },
-      "reportStrayFolders": {
-        "type": "function",
-        "name": "reportStrayFolders",
-        "length": 1,
-        "constructible": true,
-        "reexported": false
-      },
-      "runPluginSuite": {
-        "type": "function",
-        "name": "runPluginSuite",
-        "length": 1,
-        "constructible": true,
-        "reexported": false
-      },
-      "sdkTestSpec": {
-        "type": "function",
-        "name": "sdkTestSpec",
-        "length": 2,
-        "constructible": true,
-        "reexported": false
-      },
-      "summarize": {
-        "type": "function",
-        "name": "summarize",
-        "length": 2,
-        "constructible": true,
-        "reexported": true
-      },
-      "withTempDir": {
-        "type": "function",
-        "name": "withTempDir",
-        "length": 2,
-        "constructible": true,
-        "reexported": false
-      }
-    },
-    "envAtLoad": []
-  },
   "smoke-eval.js": {
     "exports": {
       "buildSmokeSpec": {

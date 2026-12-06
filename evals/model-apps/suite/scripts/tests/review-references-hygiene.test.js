@@ -68,7 +68,7 @@ const { validateAppSpec, migrateAppSpec } = require('#model-apps/scripts/host/ap
 
 const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT);
 const SCAN_ROOTS = ['plugins/model-apps', 'evals/model-apps'];
-const THIS_FILE = 'plugins/model-apps/scripts/tests/review-references-hygiene.test.js';
+const THIS_FILE = 'evals/model-apps/suite/scripts/tests/review-references-hygiene.test.js';
 const NOT_SCANNED_PREFIXES = ['plugins/model-apps/scripts/vendor/', 'evals/model-apps/genpage/fixtures/'];
 
 // A finding id as the reviews wrote it: one letter and one or two digits ("C4", "I3", "R2", "T5", "F9",

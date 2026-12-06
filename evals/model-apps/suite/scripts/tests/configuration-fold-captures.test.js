@@ -69,7 +69,7 @@ function probe(moment) {
         return out;
       };
     }
-    const V = require('./scripts/tests/helpers/configuration-fold-vectors.js');
+    const V = require(${JSON.stringify(path.join(__dirname, 'helpers', 'configuration-fold-vectors.js'))});
     const C = require('./scripts/host/configuration-artifacts.js');
     if (${JSON.stringify(moment)} === 'run') {
       for (const name of LIBRARY) require(lib(name));

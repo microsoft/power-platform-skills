@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture.js');
+const { TESTS_ROOT } = require('./plugin-root.js');
 
 const BASELINE = path.join(__dirname, '..', 'architecture-baselines', 'one-route.json');
 
@@ -120,7 +121,8 @@ function seamUsers(root) {
 }
 
 /** Everything one-route.json holds, measured from the plugin at `root`. */
-function measureOneRoute(root = arch.PLUGIN_ROOT) {
+// The real plugin's tests live in the suite; a planted plugin keeps its own beside it.
+function measureOneRoute(root = arch.PLUGIN_ROOT, testsRoot = root === arch.PLUGIN_ROOT ? TESTS_ROOT : root) {
   const groups = { oldRouteNames: {}, construction: {}, bodyEntry: {}, hostImporters: {}, testSeam: {} };
   const transportOnly = {};
   for (const { abs, rel } of productSources(root)) {
@@ -132,7 +134,7 @@ function measureOneRoute(root = arch.PLUGIN_ROOT) {
   for (const node of graph.values()) for (const host of HOSTS) if (node.edges.has(host)) groups.hostImporters[`${host} <- ${node.key}`] = 1;
   // Whether each transport-only script reaches the engine's write gate at all (a writer that does is on its way to being gated).
   for (const rel of Object.keys(transportOnly)) transportOnly[rel] = { reachesWriteRoot: arch.closureOf(graph, rel).has(WRITE_ROOT) };
-  return { groups: { ...groups, ambientRecordings: ambientRecordings(), seamUsers: seamUsers(root) }, transportOnly };
+  return { groups: { ...groups, ambientRecordings: ambientRecordings(), seamUsers: seamUsers(testsRoot) }, transportOnly };
 }
 
 function readOneRoute(file = BASELINE) {

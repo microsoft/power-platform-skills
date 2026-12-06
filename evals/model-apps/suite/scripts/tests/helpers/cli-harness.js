@@ -1,4 +1,4 @@
-// plugins/model-apps/scripts/tests/helpers/cli-harness.js
+// evals/model-apps/suite/scripts/tests/helpers/cli-harness.js
 // Loads a model-apps CLI in an isolated VM context with injectable module stubs, so a test can
 // drive main() end to end and assert the WIRE CALLS it makes — rather than regex-matching source.
 'use strict';

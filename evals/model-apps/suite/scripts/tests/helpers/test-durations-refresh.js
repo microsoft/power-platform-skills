@@ -2,7 +2,7 @@
 // Rebuilds test-durations.json, the seconds each test file takes, by which run-tests.js --shard deals the suite into CI parts
 // (test-shard.js), and holds the checks that say when the record is due. Test tooling: nothing the plugin ships loads it.
 //
-//   node scripts/tests/helpers/test-durations-refresh.js <job log>...     # from plugins/model-apps; rewrites the record
+//   node scripts/tests/helpers/test-durations-refresh.js <job log>...     # from evals/model-apps/suite; rewrites the record
 //   node scripts/tests/helpers/test-durations-refresh.js --check          # the freshness checks and predicted minutes only
 //
 // A job log is the text of one CI job of the suite (a run's logs, downloaded), or the output of a local

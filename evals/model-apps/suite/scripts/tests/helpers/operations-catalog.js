@@ -248,7 +248,7 @@ if (require.main === module) {
   } else {
     const off = stale();
     if (off.length) {
-      process.stderr.write(`stale: ${off.join(', ')}: run \`node scripts/tests/helpers/operations-catalog.js --write\` from plugins/model-apps\n`);
+      process.stderr.write(`stale: ${off.join(', ')}: run \`node scripts/tests/helpers/operations-catalog.js --write\` from evals/model-apps/suite\n`);
       process.exitCode = 1;
     } else {
       process.stdout.write('operation files up to date\n');

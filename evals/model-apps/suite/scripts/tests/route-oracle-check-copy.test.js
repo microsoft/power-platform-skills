@@ -14,8 +14,8 @@ const OPERATIONS = ['build', 'data', 'verify'];
 const skip = recordingsSkip('route-oracle');
 
 test('--check passes for build, data and verify in a copy of the plugin with no git and no scenario module', { skip }, (t) => {
-  const { root, copy, runnerPath } = copyPlugin(t);
-  for (const op of OPERATIONS) assert.equal(fs.existsSync(path.join(copy, 'scripts', 'tests', 'fixtures', 'route-oracle', op, 'scenarios.js')), false);
+  const { root, tests, runnerPath } = copyPlugin(t);
+  for (const op of OPERATIONS) assert.equal(fs.existsSync(path.join(tests, 'fixtures', 'route-oracle', op, 'scenarios.js')), false);
   // One of each operation keeps this fast; the full set is replayed by the route-oracle-check-<part>.test.js files.
   // A recording that still needs a module the switched route deleted fails here (kit.deniedAfterSwitch; none until the switch).
   const deny = deniedAfterSwitch().flatMap((m) => ['--deny', m]);

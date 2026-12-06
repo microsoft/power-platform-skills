@@ -35,7 +35,7 @@ const ENTRIES = {
   ros: 'transport/read-only-session.js',
   workflow: 'context/workflow-effect-gate.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const nodeHost = {

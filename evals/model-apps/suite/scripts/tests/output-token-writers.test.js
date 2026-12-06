@@ -441,9 +441,6 @@ const UNFOLLOWED = {
   'host/bundle-engine.js: an import, which is not followed': 'the text of the message that refuses a dynamic import() in an engine file; the bundler itself has none',
   "host/bundle-engine.js: require(\\'<relative path>\\') is not a literal path, so where it leads is not followed":
     'the text of the two messages that refuse a computed require and a require read as a value in an engine file',
-  // Reached only while the runner (run-tests.js) is in the plugin folder; it leaves the scan with the suite.
-  "tests/helpers/az-guard.js: require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-runner.js') is not a literal path, so where it leads is not followed":
-    "the plugin's process runner (host/process-runner.js), which requires node built-ins only; computed because pcf carries the same helper and its copy must reach pcf's own runner",
 };
 const assertObtainsNoToken = (label) => {
   const findings = tokenReach(productionScripts().find((candidate) => scriptLabel(candidate) === label));
@@ -514,9 +511,9 @@ test('every production caller of host/exclusive-file.js hands it the output guar
 test('the plugin writes to its descriptors only through the streams a script prints on — the one raw write is guarded by its own, and no child inherits them in a script that obtains a token', () => {
   assert.deepStrictEqual(scriptsMatching(/\bwriteSync\(\s*[12]\b/), ['host/solution-settings-node.js'], 'the note solution-settings.js leaves at the end of a run goes through its own `leaving`');
   assert.deepStrictEqual(scriptsMatching(/\.pipe\(\s*process\.std(?:out|err)|process\.std(?:out|err)\.(?:_|fd\b)|\.writeSync\(\s*process\.std/), [], 'nothing is piped to a stream, and none is written below `write`');
-  // A child that inherits the streams writes to them without passing through this process: these are developer tools and the test runner, which obtain no token.
-  assert.deepStrictEqual(scriptsMatching(/stdio\s*:\s*(?:'inherit'|"inherit"|\[[^\]]*['"]inherit['"])/), ['launch-playwright-mcp.js', 'regenerate-verified-icons.js', 'run-tests.js']);
-  for (const label of ['launch-playwright-mcp.js', 'regenerate-verified-icons.js', 'run-tests.js']) {
+  // A child that inherits the streams writes to them without passing through this process: these are developer tools, which obtain no token.
+  assert.deepStrictEqual(scriptsMatching(/stdio\s*:\s*(?:'inherit'|"inherit"|\[[^\]]*['"]inherit['"])/), ['launch-playwright-mcp.js', 'regenerate-verified-icons.js']);
+  for (const label of ['launch-playwright-mcp.js', 'regenerate-verified-icons.js']) {
     assertObtainsNoToken(label);
   }
 });

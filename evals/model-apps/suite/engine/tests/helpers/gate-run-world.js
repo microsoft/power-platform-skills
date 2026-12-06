@@ -18,7 +18,7 @@ const ENTRIES = {
   workflow: 'context/workflow-effect-gate.js',
   transport: 'transport/http-client.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 // Both realms, the node one first: each test runs once in each.
 const REALMS = Object.freeze([['node', loaded], ['bare vm', bare.exports]]);

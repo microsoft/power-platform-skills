@@ -3,7 +3,7 @@
 // registered operation in two hosts, compared.
 //
 //   recorded            download-model-app.js main() downloads an app built into the stateful fake environment
-//                       (plugins/model-apps/scripts/tests/helpers/app-read-replay.js): every request it sent, in order, with its
+//                       (evals/model-apps/suite/scripts/tests/helpers/app-read-replay.js): every request it sent, in order, with its
 //                       answer, and every file it wrote. That recording is the only thing either host is answered from.
 //   two hosts           the engine `require`d in Node over the vendored SDK core loaded in Node, and the engine BUNDLE in a strict
 //                       realm with the SDK core in a realm of its own behind the test host's marshalling adapter, both under the
@@ -18,9 +18,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps');
-const replay = () => require(path.join(PLUGIN, 'scripts', 'tests', 'helpers', 'app-read-replay.js'));
-const realms = () => require(path.join(PLUGIN, 'engine', 'tests', 'helpers', 'strict-sdk-realms.js'));
+// The plugin's test helpers live in the suite, beside this evaluation.
+const SUITE = path.join(__dirname, '..', '..', 'suite');
+const replay = () => require(path.join(SUITE, 'scripts', 'tests', 'helpers', 'app-read-replay.js'));
+const realms = () => require(path.join(SUITE, 'engine', 'tests', 'helpers', 'strict-sdk-realms.js'));
 
 // The kitchen-sink app (every page kind, form, view and theme the spec covers), with the navigation on its generative page in two
 // spellings: one the lexer reads alone, one after an object literal divided by a number, which the lexer reads as a regex and

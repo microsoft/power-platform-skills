@@ -35,7 +35,7 @@ function probe(preload, workspace) {
       binding[name] = function replaced(...args) { called.push(name); return real.apply(this, args); };
     }
     const { runSdkBuild } = require('./scripts/host/sdk-build.js');
-    const { makeSimpleMockSdk } = require('./scripts/tests/helpers/mock-sdk.js');
+    const { makeSimpleMockSdk } = require(${JSON.stringify(path.join(__dirname, 'helpers', 'mock-sdk.js'))});
     const spec = (version) => ({
       schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso', ...(version ? { version: '1.0.0.0' } : {}) },
       app: { name: 'Capture Probe' }, entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],

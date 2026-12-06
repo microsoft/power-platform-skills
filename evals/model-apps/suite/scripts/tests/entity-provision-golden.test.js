@@ -35,7 +35,7 @@ async function capturingStderr(run, { omit = [] } = {}) {
   }
 }
 
-const ENGINE = '../../engine/features/tables/entity-provision.js';
+const ENGINE = '#model-apps/engine/features/tables/entity-provision.js';
 const golden = () => JSON.parse(readGolden());
 
 test('table provisioning sends, says and answers what the golden holds (Node, library module)', async () => {

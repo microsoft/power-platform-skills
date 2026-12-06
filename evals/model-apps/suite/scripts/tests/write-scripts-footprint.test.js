@@ -10,7 +10,7 @@
 // a host port the operation never takes). The engine's fixed core (about 2 MiB at the smallest heap limits) is inside the budget;
 // nothing that grows with the input is.
 
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -44,7 +44,9 @@ const snap = () => {
   fs.writeFileSync(process.env.FOOTPRINT_OUT, JSON.stringify({ heap: process.memoryUsage().heapUsed, mods: mods.length }));
 };
 if (process.env.FOOTPRINT_REFERENCE) {
-  for (const m of JSON.parse(process.env.FOOTPRINT_REFERENCE)) require(path.join(PLUGIN, m));
+  // A test helper of the reference (a preload) is in the suite, outside the plugin, so it is not counted on either side.
+  const at = (m) => (m.startsWith('scripts/tests/') || m.startsWith('engine/tests/') ? path.join(process.env.FOOTPRINT_SUITE, m) : path.join(PLUGIN, m));
+  for (const m of JSON.parse(process.env.FOOTPRINT_REFERENCE)) require(at(m));
   snap();
 } else {
   const https = require('node:https');
@@ -82,6 +84,7 @@ function measure(dir, { reference, script, args = [], env = {}, preloads = [] },
       POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
       ...env,
       FOOTPRINT_PLUGIN: PLUGIN,
+      FOOTPRINT_SUITE: TESTS_ROOT,
       FOOTPRINT_OUT: out,
       FOOTPRINT_REFERENCE: which === 'reference' ? JSON.stringify(reference) : '',
     },

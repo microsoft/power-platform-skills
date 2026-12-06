@@ -344,12 +344,12 @@ test('engine route: a real SIGINT to the process while the credential is read st
 }, async (t) => {
   const fake = fakeCli(t);
   fake.set({ hold: HOLD_MS });
-  const mod = (rel) => JSON.stringify(path.join(__dirname, rel));
+  const mod = (spec) => JSON.stringify(require.resolve(spec));
   // The driver's socket can reach nothing: a lookup that refuses every name, so a GET that escaped the cancel never leaves the machine.
   const driver = `
-    const { createBuildWriteRoot } = require(${mod('../../engine/gates/write-root.js')});
-    const { makeThrottleBudget } = require(${mod('../../engine/transport/throttle-budget.js')});
-    const { writeRootOver } = require(${mod('../host/build-write-parts.js')});
+    const { createBuildWriteRoot } = require(${mod('#model-apps/engine/gates/write-root.js')});
+    const { makeThrottleBudget } = require(${mod('#model-apps/engine/transport/throttle-budget.js')});
+    const { writeRootOver } = require(${mod('#model-apps/scripts/host/build-write-parts.js')});
     const lookup = (host, options, callback) => callback(Object.assign(new Error('no network in this test'), { code: 'ENOTFOUND' }));
     const parts = writeRootOver({ agents: { https: new (require('https').Agent)() }, lookup })({ env: ${JSON.stringify(ORG)}, throttle: makeThrottleBudget(), roles: ${JSON.stringify({ ...ROLES, connectivity: true })}, workspaceDir: ${JSON.stringify(makeTempDir('ma-write-parts-compat-'))} });
     const b = createBuildWriteRoot(parts);

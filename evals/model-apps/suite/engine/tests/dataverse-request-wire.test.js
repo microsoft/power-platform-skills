@@ -340,7 +340,7 @@ const PRODUCERS = [
 // adapter, and the host module's wait is one. A part the verify did reach would throw here, not wait.
 function protectedVerifyPortOf() {
   const { createConfigurationProtected } = require('#model-apps/engine/features/configuration/configuration-protected.js');
-  const host = (file) => require(`../../scripts/host/${file}`);
+  const host = (file) => require(`#model-apps/scripts/host/${file}`);
   const sets = host('configuration-protected-sets.js');
   const unreached = (name) => () => { throw new Error(`the protected verify reached ${name}`); };
   return createConfigurationProtected({

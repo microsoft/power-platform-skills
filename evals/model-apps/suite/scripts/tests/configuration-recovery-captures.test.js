@@ -78,8 +78,8 @@ function probe(moment) {
         return out;
       };
     }
-    const V = require('./scripts/tests/helpers/configuration-fold-vectors.js');
-    const W = require('./scripts/tests/helpers/configuration-foldb-vectors.js');
+    const V = require(${JSON.stringify(path.join(__dirname, 'helpers', 'configuration-fold-vectors.js'))});
+    const W = require(${JSON.stringify(path.join(__dirname, 'helpers', 'configuration-foldb-vectors.js'))});
     // The az-token client the command builds when it is handed none: the case's org answers, with no sign-in and no wait.
     let org = null;
     const http = require('./scripts/host/sdk-http-client.js');

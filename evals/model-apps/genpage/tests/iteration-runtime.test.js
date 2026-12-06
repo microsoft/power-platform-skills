@@ -27,7 +27,7 @@ const HELPERS = ['LOOKUP_GUID', 'LOOKUP_QUALIFIED', 'normalizeLookupReference', 
 
 let typescript;
 const ts = () => (typescript ||= loadVendoredTypeScript());
-// The vendored SDK's own compile options, exactly (plugins/model-apps/scripts/tests/iteration-emit.test.js holds them to what the bundle
+// The vendored SDK's own compile options, exactly (evals/model-apps/suite/scripts/tests/iteration-emit.test.js holds them to what the bundle
 // stores), and those of a compiler without iterator support: a test is never made to pass by changing either.
 const sdkCompile = (source, { iteratorSupport = true } = {}) => ts().transpileModule(source, {
   compilerOptions: { target: ts().ScriptTarget.ES5, module: ts().ModuleKind.ES2020, jsx: ts().JsxEmit.React, ...(iteratorSupport ? { downlevelIteration: true } : {}) },

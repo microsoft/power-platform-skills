@@ -20,8 +20,8 @@ const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.j
 const PLUGIN = path.resolve(PLUGIN_ROOT);
 const FIXTURE = path.join(__dirname, 'fixtures', 'leaf-goldens.json');
 const MANIFESTS = [path.join(PLUGIN, '.plugin', 'plugin.json'), path.join(PLUGIN, '.claude-plugin', 'plugin.json')];
-const lib = (name) => require(`../lib/${name}.js`);
-const host = (name) => require(`../host/${name}.js`);
+const lib = (name) => require(`#model-apps/scripts/lib/${name}.js`);
+const host = (name) => require(`#model-apps/scripts/host/${name}.js`);
 
 // The library App Spec binding as it answers with a manifest that holds `version` (null: no readable manifest). The binding reads
 // the manifest through fs.readFileSync, looked up at call time, once per load, so it is loaded afresh with the read stubbed.

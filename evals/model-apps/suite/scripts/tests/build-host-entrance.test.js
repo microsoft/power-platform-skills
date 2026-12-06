@@ -1210,7 +1210,7 @@ test('on the engine route declared business rules and process flows are taken in
   t.mock.method(require('#model-apps/scripts/host/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
   // The body and the workflow driver bind the opener when they load, so they are loaded again over the observed one and kept for the run
   // (the body loads the settlement modules only when a rule or a flow is reached).
-  const chain = ['host/sdk-build.js', 'host/managed-feature-contract.js', 'host/workflow-drive.js', 'host/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));
+  const chain = ['host/sdk-build.js', 'host/managed-feature-contract.js', 'host/workflow-drive.js', 'host/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`#model-apps/scripts/${f}`));
   const kept = chain.map((f) => require.cache[f]);
   t.after(() => chain.forEach((f, i) => { if (kept[i]) require.cache[f] = kept[i]; else delete require.cache[f]; }));
   chain.forEach((f) => { delete require.cache[f]; });

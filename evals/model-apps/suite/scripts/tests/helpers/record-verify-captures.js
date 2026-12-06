@@ -15,7 +15,7 @@
 //   … --base <checkout>   use a checkout of BASE already on disk instead of adding (and removing) a worktree next to this repository
 //
 // Without BASE in the clone, --check says so and exits 0: there is nothing to compare against, and the fixture is what the test reads.
-const { REPO_ROOT } = require('./plugin-root.js');
+const { REPO_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -48,7 +48,10 @@ function captureScenario(pluginDir, scenario, scratch) {
   const preload = path.join(scratch, `${scenario}.preload.js`);
   fs.writeFileSync(preload, `require(${JSON.stringify(PROBE)}).install(${JSON.stringify(out)}, ${JSON.stringify(pluginDir)});\n`);
   const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
-  spawnSync(process.execPath, [path.join(pluginDir, 'scripts', 'tests', 'record-route-oracle.js'), '--check', '--operation', 'verify', '--only', scenario, '--preload', preload], { cwd: pluginDir, env, stdio: 'ignore', windowsHide: true });
+  // A checkout from before the tests left the plugin replays with its own recorder; a later one with the suite's (evals/model-apps/suite).
+  const own = path.join(pluginDir, 'scripts', 'tests', 'record-route-oracle.js');
+  const recorder = fs.existsSync(own) ? own : path.join(TESTS_ROOT, 'scripts', 'tests', 'record-route-oracle.js');
+  spawnSync(process.execPath, [recorder, '--check', '--operation', 'verify', '--only', scenario, '--preload', preload], { cwd: pluginDir, env, stdio: 'ignore', windowsHide: true });
   if (!fs.existsSync(out)) throw new Error(`verify-captures: ${scenario} left no table`);
   const { events, extended } = JSON.parse(fs.readFileSync(out, 'utf8'));
   return { events: collapse(events), extended: collapse(extended) };

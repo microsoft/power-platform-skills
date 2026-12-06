@@ -2,7 +2,7 @@
 // posix-cells.js lists the tests that skip on Windows and must run on Linux or macOS, and, on those cells, fails a run in which one
 // of them did not run. The list is checked against the sources here; the runner is driven through the real suite launcher over a
 // stand-in test file, with the platform it judges for given, so a skip it must refuse is seen on any machine.
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { TESTS_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,7 +19,7 @@ test('the list is every test in scripts/tests and engine/tests that skips on Win
 test('each test whose skip the account decides is declared under its listed name in its file, and is not also a platform cell', () => {
   for (const cell of ACCOUNT_CELLS) {
     assert.ok(!CELLS.some((c) => c.file === cell.file && c.name === cell.name), `${cell.name} is listed once`);
-    const text = fs.readFileSync(path.join(PLUGIN_ROOT, cell.file), 'utf8');
+    const text = fs.readFileSync(path.join(TESTS_ROOT, cell.file), 'utf8');
     // A name written in place, or made in a loop: test(`DECLARED DIFFERENCE — ${name}: …`) over an object whose key gives `${name}`.
     const declared = [...text.matchAll(/\btest\(\s*(['`])((?:\\.|(?!\1)[^\\])*)\1/g)].some(([, , written]) => {
       if (written === cell.name) return true;
@@ -34,7 +34,7 @@ test('each test whose skip the account decides is declared under its listed name
 test('a test that skips on Windows and is not listed is found, in a file the list already covers', () => {
   const file = path.join('scripts', 'tests', 'temp-workspace.test.js');
   const planted = "\ntest('planted: only a POSIX cell runs this', { skip: process.platform === 'win32' && 'POSIX only' }, () => {});\n";
-  const { cells } = scan({ read: (f) => fs.readFileSync(path.join(PLUGIN_ROOT, f), 'utf8') + (f === file ? planted : '') });
+  const { cells } = scan({ read: (f) => fs.readFileSync(path.join(TESTS_ROOT, f), 'utf8') + (f === file ? planted : '') });
   assert.deepEqual(cells.filter((c) => !CELLS.some((l) => l.file === c.file && l.name === c.name)),
     [{ file: 'scripts/tests/temp-workspace.test.js', name: 'planted: only a POSIX cell runs this', runsOn: ['linux', 'darwin'] }]);
 });

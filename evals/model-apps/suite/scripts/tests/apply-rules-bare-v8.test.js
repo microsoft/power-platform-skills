@@ -23,7 +23,7 @@ const CASES = require('./fixtures/apply-pins/rule-cases.json');
 const MODULES = Object.freeze({ authorize: 'build/apply-authorize.js', discovery: 'build/apply-discovery.js', rules: 'build/apply-rules.js' });
 const asData = (abs, source) => (abs.endsWith('.json') ? `module.exports = ${source};` : source);
 const bare = () => loadBare(MODULES, { transform: asData }).exports;
-const onNode = Object.fromEntries(Object.entries(MODULES).map(([k, rel]) => [k, require(`../../engine/${rel}`)]));
+const onNode = Object.fromEntries(Object.entries(MODULES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
 
 // A Set, a Map or an Error made in the other realm is not an instance of this realm's, so each is told by its tag.
 const tag = (x) => Object.prototype.toString.call(x);

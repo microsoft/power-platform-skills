@@ -20,7 +20,7 @@
 //
 // Known limits, which a reader of a finding (or of a pass) should keep in mind: a write in an enclosing block, or in an earlier turn of the event
 // loop (before an `await`), is not compared with the call; a write through a helper (`emitResult`, a `warn(…)`, a stream kept in a variable) is not
-// seen — the helper's own call protects it; protection inside a called function is not seen (run-tests.js, smoke-eval.js and
+// seen — the helper's own call protects it; protection inside a called function is not seen (smoke-eval.js and
 // resolve-interaction-mode.js are listed for it); an exit reached through an alias of another form (an argument, a property of an object other
 // than `io` or `proc`) is not found; and control flow is not followed. `process.exitCode` with a natural end waits for the writes and is no exit.
 const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
@@ -184,7 +184,6 @@ const ALLOWED = {
   'scripts/provision-entities.js': [1, USAGE],
   'scripts/provision-solution.js': [1, USAGE],
   'scripts/resolve-interaction-mode.js': [1, 'main prints {"ok":true,"interactive",…,"reason"} with a reason from a closed set of three (under 120 bytes)'],
-  'scripts/run-tests.js': [1, 'main makes both streams blocking before its reports; its usage line is a constant'],
   'scripts/smoke-eval.js': [2, 'a constant usage line; main makes both streams blocking when it starts, before everything it forwards'],
   'scripts/verify-model-app.js': [1, USAGE],
   'scripts/write-app-spec-doc.js': [1, USAGE],

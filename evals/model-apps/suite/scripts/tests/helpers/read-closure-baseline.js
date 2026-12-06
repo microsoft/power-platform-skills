@@ -75,7 +75,7 @@ function comparison(list, measured, recorded) {
       'what app.read runs belongs in the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the read\'s reach.',
       `If this is intended, add it to "${list}" in scripts/tests/architecture-baselines/read-closure.json by hand, for review.`);
   }
-  if (shrank.length) lines.push(`readModelApp no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
+  if (shrank.length) lines.push(`readModelApp no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from evals/model-apps/suite) and commit the baseline.`);
   return lines.length ? lines.join('\n') : null;
 }
 

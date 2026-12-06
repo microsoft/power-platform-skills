@@ -4326,7 +4326,6 @@ scripts/
   preview-app.js               ← app-builder: ASCII whole-app design preview (data model + sitemap + forms + page-intents + design)
   write-app-spec-doc.js        ← app-builder: renders the readable model-app-plan.md design doc from app-spec.json (`--env` also reads, read-only, the roles the app has associated with it; a read that fails is reported in the document, never fatal)
   ai-preflight.js              ← app-builder: preflight AI feature availability (admin-gate report; the engine read operation `ai.preflight`)
-  run-tests.js                 ← one-command plugin + SDK regression runner
   smoke-eval.js                ← scripted live smoke eval (build → assert → teardown)
   generate-page-manifest.js    ← Phase 0.5: writes working-dir package.json + genpage.d.ts
   genpage-upload.js            ← /genpage: deploy one page through the page backend (prompt passed BY FILE, never composed into a command; a create needs no app — `--app-id` is optional for a create only: a page needs no app, so a create without it is added to no app and makes no app-scoped check; `--add-to-sitemap` and an update still need `--app-id`, and an update must prove the page is in that app's navigation; an update keeps the page's name, model, data sources and bindings unless given; a named app also gets the default views of the tables the page reads pinned into its components; `--add-to-sitemap` titles the page's entry in the environment's base language, which it reads with the backend's `baseLanguage()` before the placement — as `genpage.js add-to-app` does, and so when a later run completes the placement — and a language that cannot be read stops a create before anything is written (`page-names-unreadable`, below) and fails a placement that a later run completes before the app is touched — the page is written and published, the marker says the placement is unfinished, and the report says only what is known: this run changed nothing in the app's navigation (and, when it completes a placement an earlier run began, did not look at what that run saved there, so it never says the page was "NOT added"), nothing guessed in its place (an upload that places no page writes no title and asks the environment nothing); a create that places its page first reads the titles of the page entries in the app's saved navigation, in the environment's base language, and is refused with nothing written when one already has the page's name (`page-name-taken`, with `existingPageId`) or when that language or navigation cannot be read (`page-names-unreadable`) — features/pages/page-name-taken.js; refuses a create whose `makeStyles` writes a Griffel shorthand (`griffel-shorthand`, before anything is read) and an update that ADDS one the deployed page did not already have — one it already had goes ahead with a warning — and, for an update, no-base / deployed-changed / deployed-unreadable unless --overwrite-deployed; the page's text is made from the file's bytes ONCE and that text is what is checked, hashed and written; a failed write is reported with the page's `pageId`, the backend's `outcome` and the SDK's `code`, so a caller can tell "unknown" from "failed"; `--solution <unique name>` (AB#6443257) is the solution the page joins: read before anything is written (a solution that is not there or is managed, or a page table whose component type cannot be read, refuses the upload with nothing made; a system solution is not read), and the page added LAST, once written, published and placed (`solution`, `addedToSolution`, `systemSolution` in the result) — an add that fails is `ok: false` with `code: "solution-add-failed"` and the page's id, naming the `add-page-to-solution.js` command that adds it, never a second create; a create that did not finish joins the solution when the same command, run again with `--page-id`, finishes it; a write the service throttles is waited out (`engine/transport/throttle-budget.js`), and a wait of more than a few seconds is announced on stderr as `WARNING: …`, never in the result; a page THIS script created and did not finish — its publish failed, or the `--add-to-sitemap` placement did — is finished by running the same command again with `--page-id` added: the base marker beside the code file says `unfinished` for exactly that page, and stands in for the navigation proof an update makes for that page alone; finishing a placement asks the backend to FINISH it — the app is published again even when its saved navigation already names the page, and the marker stays while the app's published navigation can be read and does not show the page (`GENPAGE_APP_PUBLISH_UNPROVEN`, saved: the app's publish is what is left), so a placement that was saved and never published is not reported done; a published navigation that cannot be read at all clears the marker with a warning, since the publish was accepted and keeping the marker would make every later update of the page need `--add-to-sitemap` and publish the app again for as long as that layer stays unreadable)
@@ -4413,7 +4412,6 @@ scripts/
   vendor/cds-maker-sdk.*       ← headless vendored SDK: the hosted core (.v2.core.cjs), its Node adapters (.node.cjs), declarations (.d.ts) and provenance (.provenance.json) (rebuilt via _vendor-build/)
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
-  tests/                       ← node --test coverage for the scripts + hooks
 engine/                        ← the engine: the modules that run without Node, in tiered folders (folder map: docs/architecture/current-structure.md; rules: docs/architecture/guardrails.md). Among them:
   build/changed-only/classify.js ← changed-only: classify a spec diff → fast (page-content) | full | noop + sticky debt
   build/changed-only/projection.js ← changed-only: pure form-placement / sitemap projections — test-only, no build runs them (v1 fast path is pages-only, checked by page verify)
@@ -5921,7 +5919,10 @@ When you do go direct, all four of these apply:
 
 ## Building & Testing
 
-**One-command regression gate (run before every commit)** — from `plugins/model-apps/`:
+**One-command regression gate (run before every commit)** — from `evals/model-apps/suite/`. The tests, their helpers, fixtures and
+the runner live there, outside the plugin, so that an install of the plugin carries none of them; the suite reaches the
+plugin through the repository root `package.json`'s `#model-apps/*` alias, and every `scripts/tests/…` or `engine/tests/…` path
+in this file is relative to the suite's folder:
 
 ```bash
 # Plugin unit suite only (node:test):
@@ -5971,7 +5972,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   **Refresh the record** when `run-tests.test.js` says it is due: over 5% of the test files unrecorded or
   over 5% of its names gone, one file predicted over 15 minutes, or the slowest part predicted over 20 on the
   slowest cell (Windows, Node 20). Download the job logs of one CI run of every part of every cell and run
-  `node scripts/tests/helpers/test-durations-refresh.js <log>...` from `plugins/model-apps`, newest logs
+  `node scripts/tests/helpers/test-durations-refresh.js <log>...` from `evals/model-apps/suite`, newest logs
   first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
@@ -7543,7 +7544,7 @@ touching `ikey.json`.
 
 ### Generated files
 
-The operation lists, `docs/architecture/current-structure.md`, `docs/architecture/test-map.md` and the ratchet and
+The operation lists, `docs/architecture/current-structure.md`, the suite's `docs/test-map.md` and the ratchet and
 closure baselines are generated from the code, and a test fails when a committed one drifts. The commands that
 regenerate each are in `docs/architecture/guardrails.md`, "Generated files"; the rules a module must fit where it
 lives, and how a Node port key is added ("Adding a Node port key"), are in the same file.
@@ -7555,7 +7556,7 @@ Line 1 of every test file names what it covers: `'use strict'; // @test area=<ar
 (`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too). There is no
 exception list: every test file is stamped, so every file belongs to exactly one area and the area runs together cover
 the whole suite. The stamps are mapped in
-[docs/architecture/test-map.md](docs/architecture/test-map.md), regenerated with
+`evals/model-apps/suite/docs/test-map.md`, regenerated with
 `node scripts/tests/helpers/test-stamps.js --write`.
 
 - **area** — the part of the plugin under test: `architecture` (ratchets and structure checks), `build` (the build

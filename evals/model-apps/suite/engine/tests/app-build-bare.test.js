@@ -57,7 +57,7 @@ const isModule = (abs, m) => abs.split(/[\\/]/).join('/').endsWith(`/engine/buil
 test('every module the apply moved into the engine loads in a bare V8 context, and exports there what it exports on Node', () => {
   const { exports } = loadBare(movedEntries(), { transform: asData });
   for (const m of MOVED) {
-    const onNode = require(`../build/${m}.js`);
+    const onNode = require(`#model-apps/engine/build/${m}.js`);
     assert.deepEqual(Object.keys(exports[m]), Object.keys(onNode), m);
     assert.deepEqual(Object.keys(exports[m]).map((k) => typeof exports[m][k]), Object.keys(onNode).map((k) => typeof onNode[k]), m);
   }

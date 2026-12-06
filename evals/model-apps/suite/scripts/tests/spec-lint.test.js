@@ -1,5 +1,5 @@
 // @test area=engine-core layer=unit kind=behaviour
-// plugins/model-apps/scripts/tests/spec-lint.test.js
+// evals/model-apps/suite/scripts/tests/spec-lint.test.js
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { lintAppSpec, NO_VALUE_OPS, KNOWN_FILTER_OPS } = require('#model-apps/engine/contract/spec-lint.js');

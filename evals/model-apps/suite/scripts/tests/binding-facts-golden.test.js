@@ -66,10 +66,10 @@ test('the same answers, from the engine modules alone in a bare-V8 realm, are ex
 // differs, as the library binds it to the process's output redaction.
 test('each library path re-exports the engine module\'s own objects', () => {
   const pairs = [
-    ['../host/managed-bindings.js', '../../engine/managed/binding-facts.js'],
-    ['../host/managed-feature-contract.js', '../../engine/managed/publish-answer.js'],
-    ['../host/dashboard-recovery-workspace.js', '../../engine/managed/bound-runner.js'],
-    ['../host/workflow-drive.js', '../../engine/managed/workflow-port-bind.js'],
+    ['#model-apps/scripts/host/managed-bindings.js', '#model-apps/engine/managed/binding-facts.js'],
+    ['#model-apps/scripts/host/managed-feature-contract.js', '#model-apps/engine/managed/publish-answer.js'],
+    ['#model-apps/scripts/host/dashboard-recovery-workspace.js', '#model-apps/engine/managed/bound-runner.js'],
+    ['#model-apps/scripts/host/workflow-drive.js', '#model-apps/engine/managed/workflow-port-bind.js'],
   ];
   let checked = 0;
   for (const [lib, engine] of pairs) {

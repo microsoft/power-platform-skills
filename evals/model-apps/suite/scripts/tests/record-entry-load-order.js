@@ -8,8 +8,8 @@
 // (with this file and helpers/entry-load-order.js copied into it when it predates them), and write into this checkout's fixture:
 //
 //   git worktree add --detach <dir> <commit>
-//   copy scripts/tests/record-entry-load-order.js and scripts/tests/helpers/entry-load-order.js into <dir>/plugins/model-apps
-//   node <dir>/plugins/model-apps/scripts/tests/record-entry-load-order.js --out <this checkout>/plugins/model-apps/scripts/tests/fixtures/entry-load-order.json
+//   copy scripts/tests/record-entry-load-order.js and scripts/tests/helpers/{entry-load-order,plugin-root}.js into <dir>/evals/model-apps/suite
+//   node <dir>/evals/model-apps/suite/scripts/tests/record-entry-load-order.js --out <this checkout>/evals/model-apps/suite/scripts/tests/fixtures/entry-load-order.json
 //   git worktree remove --force <dir>
 //
 // No test writes the reference; re-record it only when a change is meant to change what the command loads, and say so in that change.

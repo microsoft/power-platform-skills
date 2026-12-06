@@ -48,8 +48,8 @@ test('--check replays every plan recording identical on the product route', { sk
 });
 
 test('--check passes for a plan recording in a copy of the plugin with no git and no scenario module', { skip }, (t) => {
-  const { root, copy, runnerPath } = kit.copyPlugin(t);
-  assert.strictEqual(fs.existsSync(path.join(copy, 'scripts', 'tests', 'fixtures', 'route-oracle', 'plan', 'scenarios.js')), false);
+  const { root, tests, runnerPath } = kit.copyPlugin(t);
+  assert.strictEqual(fs.existsSync(path.join(tests, 'fixtures', 'route-oracle', 'plan', 'scenarios.js')), false);
   const deny = kit.deniedAfterSwitch().flatMap((m) => ['--deny', m]);
   const { status, out } = kit.runner(['--check', '--only', 'preview-view-edit', ...deny], { work: root, runnerPath });
   assert.strictEqual(status, 0, out);

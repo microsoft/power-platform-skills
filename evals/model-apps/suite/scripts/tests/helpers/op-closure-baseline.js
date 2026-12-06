@@ -207,7 +207,7 @@ function comparison(op, list, measured, recorded) {
       `what ${op} runs belongs in the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the operation's reach.`,
       `If this is intended, add it to "${list}" in scripts/tests/architecture-baselines/${op}-closure.json by hand, for review.`);
   }
-  if (shrank.length) lines.push(`${op} no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
+  if (shrank.length) lines.push(`${op} no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from evals/model-apps/suite) and commit the baseline.`);
   return lines.length ? lines.join('\n') : null;
 }
 

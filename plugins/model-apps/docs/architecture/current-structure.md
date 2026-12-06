@@ -9,7 +9,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
-| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~8,300 |
+| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~2,400 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,500 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 695 | ~171,300 |
@@ -74,10 +74,6 @@ its source, so a change here is copied there in the same change.
 - `scripts/lib/telemetry/ikey.json`
 - `scripts/lib/telemetry/skill-completed.js`
 - `scripts/resolve-interaction-mode.js`
-- `scripts/tests/helpers/az-guard.js`
-- `scripts/tests/helpers/capability-ledger.js`
-- `scripts/tests/helpers/flag-probe-preload.js`
-- `scripts/tests/helpers/node-test-suite.js`
 - `scripts/vendor/.gitattributes`
 - `scripts/vendor/cds-maker-sdk.provenance.json`
 - `scripts/vendor/cds-maker-sdk.v2.core.cjs`
@@ -150,12 +146,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1009
+- Modules whose require closure reaches the SDK: 58 of 1001
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 784 of 1009.
+- Modules whose require closure reaches no hard I/O built-in: 780 of 1001.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

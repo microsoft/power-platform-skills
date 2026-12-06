@@ -2,7 +2,7 @@
 // Two-host parity of the engine's read-only teardown preview, app.teardown.plan: the command line's plan mode (teardown-model-app.js
 // --plan), recorded, replayed to the registered operation in two hosts, compared.
 //
-//   recorded            the plan-mode oracle's case (plugins/model-apps/scripts/tests/helpers/teardown-plan-replay.js recordPlan):
+//   recorded            the plan-mode oracle's case (evals/model-apps/suite/scripts/tests/helpers/teardown-plan-replay.js recordPlan):
 //                       an app built into the stateful fake environment, a workspace of page-ownership records, and every request
 //                       the command line's plan sent, in order, with its answer — the only thing either host is answered from.
 //   two hosts           the engine `require`d in Node over the vendored SDK core loaded in Node, and the engine BUNDLE in a strict
@@ -18,8 +18,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { pinnedSetProblem } = require('./app-read-parity.js');
 
-const PLUGIN = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps');
-const helpers = path.join(PLUGIN, 'scripts', 'tests', 'helpers');
+// The plugin's test helpers live in the suite, beside this evaluation.
+const helpers = path.join(__dirname, '..', '..', 'suite', 'scripts', 'tests', 'helpers');
 const plans = () => require(path.join(helpers, 'teardown-plan-replay.js'));
 const reads = () => require(path.join(helpers, 'app-read-replay.js'));
 

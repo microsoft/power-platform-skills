@@ -16,13 +16,20 @@
 // caught as it is made, by wrapping createWorkflowEffectKit before anything that makes one loads, so the root is read in a process
 // of its own.
 
-const { PLUGIN_ROOT } = require('./plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'effect-kit-answers.json');
+
+// A checkout from before the tests left the plugin holds its own memory host in engine/tests/helpers/; a later one holds none,
+// and its host is the suite's (evals/model-apps/suite).
+function memoryHostAt(root) {
+  const own = path.join(root, 'engine', 'tests', 'helpers', 'memory-host.js');
+  return fs.existsSync(own) ? own : path.join(TESTS_ROOT, 'engine', 'tests', 'helpers', 'memory-host.js');
+}
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROW = '11111111-2222-3333-4444-555555555555';
 const ADDRESSES = Object.freeze({
@@ -76,7 +83,7 @@ function kitsAt(root) {
     return kit;
   };
   const kits = {};
-  const { createMemoryHost } = require(path.join(root, 'engine', 'tests', 'helpers', 'memory-host.js'));
+  const { createMemoryHost } = require(memoryHostAt(root));
   const { createRunTransport } = require(path.join(root, 'engine', 'transport', 'run-transport.js'));
   const host = createMemoryHost({ credentials: 'engine' });
   createRunTransport({

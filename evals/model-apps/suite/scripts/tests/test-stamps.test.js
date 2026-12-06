@@ -13,9 +13,9 @@ test('every test file is stamped', () => {
   assert.deepEqual(stamps.stampFindings(), []);
 });
 
-test('docs/architecture/test-map.md is the map the stamps give', () => {
+test('docs/test-map.md is the map the stamps give', () => {
   const committed = fs.readFileSync(stamps.DOC, 'utf8').replace(/\r\n/g, '\n');
-  assert.equal(committed, stamps.renderMap(), 'the test map is stale: run `node scripts/tests/helpers/test-stamps.js --write` from plugins/model-apps and commit it');
+  assert.equal(committed, stamps.renderMap(), 'the test map is stale: run `node scripts/tests/helpers/test-stamps.js --write` from evals/model-apps/suite and commit it');
 });
 
 test('the map lists transition tests apart, under the seam they retire with', () => {

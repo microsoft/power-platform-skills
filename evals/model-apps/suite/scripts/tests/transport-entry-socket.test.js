@@ -12,6 +12,7 @@ const arch = require('./helpers/architecture');
 
 const ROOT = arch.PLUGIN_ROOT;
 const SCRIPTS = path.join(ROOT, 'scripts');
+const SUITE_TESTS = path.join(require('./helpers/plugin-root.js').TESTS_ROOT, 'scripts', 'tests');
 // How long one entry-script child may run before it is ended (see runRecordedCase): a hang guard sized for a loaded host.
 const CASE_HANG_GUARD_MS = 120000;
 
@@ -26,13 +27,13 @@ const SENDERS = new Set([
 ]);
 
 function recordedEntries() {
-  const fromGoldens = fs.readdirSync(path.join(SCRIPTS, 'tests', 'golden'))
+  const fromGoldens = fs.readdirSync(path.join(SUITE_TESTS, 'golden'))
     .filter((f) => /^cli-.+\.json$/.test(f))
     .map((f) => f.slice('cli-'.length, -'.json'.length));
   // The harness requires the entries it drives in-process: require('#model-apps/scripts/verify-model-app.js'). The build it takes through one test
   // helper beside it (require('./build-host-for-test.js'), which hands buildModelApp a default runner and requires
   // '#model-apps/scripts/build-model-app.js' itself), so a helper the harness requires is read one hop deep for the entries it requires in turn.
-  const HELPERS = path.join(SCRIPTS, 'tests', 'helpers');
+  const HELPERS = path.join(SUITE_TESTS, 'helpers');
   const harnessRequires = arch.scanSource(fs.readFileSync(path.join(HELPERS, 'lifecycle-harness.js'), 'utf8')).requires.map((r) => r.spec);
   const viaHelpers = harnessRequires
     .map((spec) => /^\.\/([^/]+\.js)$/.exec(spec))
@@ -98,7 +99,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { installFakePac, envWithOnlyOnPath } = require('./helpers/fake-pac.js');
 
-const SPY = path.join(SCRIPTS, 'tests', 'helpers', 'socket-spy-preload.js');
+const SPY = path.join(SUITE_TESTS, 'helpers', 'socket-spy-preload.js');
 const CONTOSO = 'https://contoso.crm.dynamics.com';
 // A JWT-shaped synthetic token (not a credential): what the fake `az` prints.
 const SYNTHETIC_TOKEN = [

@@ -92,11 +92,13 @@ test('the scan bites: a planted creating call with no register entry fails, by n
   const planted = path.join(__dirname, 'fixtures', 'create-scan', 'planted-creates.txt');
   const found = scan([], [planted]).creates;
   const problems = unregistered(found, new Map());
+  // The scan names a file from the plugin's root, and the planted file is the suite's (evals/model-apps/suite), outside the plugin.
+  const rel = path.relative(PLUGIN, planted).split(path.sep).join('/');
   assert.deepEqual(problems.map((p) => p.split(': ')[0]).sort(), [
-    'engine/tests/fixtures/create-scan/planted-creates.txt|addSolutionComponent',
-    'engine/tests/fixtures/create-scan/planted-creates.txt|createRecordsBulk',
-    'engine/tests/fixtures/create-scan/planted-creates.txt|createSolution',
-    'engine/tests/fixtures/create-scan/planted-creates.txt|seedRecordGraph',
+    `${rel}|addSolutionComponent`,
+    `${rel}|createRecordsBulk`,
+    `${rel}|createSolution`,
+    `${rel}|seedRecordGraph`,
   ]);
 });
 

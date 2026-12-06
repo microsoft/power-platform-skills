@@ -18,7 +18,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 
 // A library binding that moved, unchanged, to scripts/host/ is read there.
-const libOrHost = (file) => (fs.existsSync(path.join(PLUGIN_ROOT, 'scripts', 'lib', `${file}.js`)) ? `../lib/${file}.js` : `../host/${file}.js`);
+const libOrHost = (file) => (fs.existsSync(path.join(PLUGIN_ROOT, 'scripts', 'lib', `${file}.js`)) ? `#model-apps/scripts/lib/${file}.js` : `#model-apps/scripts/host/${file}.js`);
 
 const ROOT = path.resolve(PLUGIN_ROOT);
 
@@ -73,7 +73,7 @@ test('both entries keep the process\'s one contract and one effect context: load
 test('a run host without the library bindings makes one contract and one effect context of its own, at its first settlement', () => {
   const out = inFreshProcess(`
     require('./scripts/host/sdk-build.js');
-    const { createMemoryWriterPorts } = require('./scripts/tests/helpers/memory-writer-ports.js');
+    const { createMemoryWriterPorts } = require(${JSON.stringify(path.join(__dirname, 'helpers', 'memory-writer-ports.js'))});
     const counts = [];
     const note = () => counts.push({ ...made });
     const [one, other] = [createMemoryWriterPorts(), createMemoryWriterPorts()];

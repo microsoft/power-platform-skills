@@ -224,6 +224,13 @@ test('run-tests.js refuses a part past the total with the usage line and exit co
   assert.deepStrictEqual([result.status, result.stdout, result.stderr], [2, '', 'Usage: node scripts/run-tests.js [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]\n']);
 });
 
+// The runner's other offline outcome (it was a CLI golden while the runner was one of the plugin's entry scripts).
+test('run-tests.js refuses a bare --with-sdk with its usage line and exit code 2, and runs no test', () => {
+  const result = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'run-tests.js'), '--with-sdk'], { encoding: 'utf8', timeout: 60000 });
+  assert.ifError(result.error);
+  assert.deepStrictEqual([result.status, result.stdout, result.stderr], [2, '', 'Usage: node scripts/run-tests.js [--with-sdk <sdk-repo-path>]\n']);
+});
+
 test('sdkTestSpec resolves the package dir and reports presence', () => {
   const spec = sdkTestSpec('D:/nope', 'D:/also-nope');
   assert.ok(spec.pkgDir.endsWith(path.join('packages', 'cds-maker-sdk')));
@@ -614,6 +621,9 @@ const BUNDLED_SHARED_SOURCES = new Set([
   'shared/skills/**',
   'plugins/power-pages/scripts/lib/telemetry/region/**',
 ]);
+// The suite lives outside the plugin (evals/model-apps/suite) and reaches it through the root package.json's #model-apps/* alias, so
+// a change to that file can break every require of the suite: it must run the suite, and it is the one repository-root file allowed.
+const SUITE_ALIAS_MANIFEST = 'package.json';
 // pcf ships copies of model-apps and shared files, and scripts/validate-plugin-copies.js is the one list of them. A PR that edits
 // only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
 // from the list, never written again here: a second list was how six copies came to be checked but not watched.
@@ -643,13 +653,15 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
   for (const g of globs) {
     assert.ok(
       g.startsWith('plugins/model-apps/') || g.startsWith('evals/model-apps/') || g.endsWith('model-apps-script-tests.yml')
-        || BUNDLED_SHARED_SOURCES.has(g)
+        || g === SUITE_ALIAS_MANIFEST || BUNDLED_SHARED_SOURCES.has(g)
         || PCF_COPY_SYNC_PATHS.has(g),
       `path filter "${g}" is not scoped to model-apps — this workflow must not run for other plugins`
     );
   }
   // And it must not be scoped so tightly that the plugin's own code stops triggering it.
   assert.ok(globs.some((g) => g.startsWith('plugins/model-apps/')), 'the plugin source must trigger the workflow');
+  assert.ok(globs.includes('evals/model-apps/**'), 'the suite (evals/model-apps/suite) must trigger the workflow');
+  assert.ok(globs.includes(SUITE_ALIAS_MANIFEST), 'a change to the root package.json, which holds the suite\'s alias, must run the suite');
   // Every shared source the plugin copies from must trigger it, and each one must exist: a renamed
   // or removed source would otherwise leave an allowed glob that matches nothing.
   for (const source of BUNDLED_SHARED_SOURCES) {
@@ -714,7 +726,7 @@ test('the model-apps CI workflow runs the oracle tests once with pinned TypeScri
   const commit = /git fetch --no-tags --depth=1 origin ([0-9a-f]{40})\b/.exec(job);
   assert.ok(commit, 'the released lexer is fetched by a full commit hash');
   assert.match(job, ORACLE_RUN, 'the plugin\'s own test command runs, for the oracle tests');
-  assert.match(job, /^ {14}working-directory: plugins\/model-apps[ \t]*$/m, 'from the plugin\'s directory');
+  assert.match(job, /^ {14}working-directory: evals\/model-apps\/suite[ \t]*$/m, 'from the suite\'s directory');
   // Where the history has that commit, it must be the release: a hash that names another commit would compare
   // the lexer with the wrong one. (A shallow clone, which is what CI has, does not have it; the job fetches it.)
   let release = null;

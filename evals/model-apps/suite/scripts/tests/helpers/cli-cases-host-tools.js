@@ -1,6 +1,6 @@
 'use strict';
 // Characterization cases for the scripts a host or a developer runs around the build: the interaction-mode probe, the version notice,
-// the eval fixture capture, the engine's own entry point (modelapps.js), the test runner's usage error, the feature-flag command line,
+// the eval fixture capture, the engine's own entry point (modelapps.js), the feature-flag command line,
 // and the command-line contract
 // of the four App Spec tools whose offline output engine-facade-goldens.test.js already pins. None reaches an environment.
 //
@@ -66,11 +66,6 @@ function captureFixture() {
     c('unknown-eval', ['--working-dir', 'work', '--eval', '99999', '--slug', 'cover']),
     c('fixture-exists', ['--working-dir', 'work', '--eval', '1', '--slug', 'account-card-gallery']),
   ]);
-}
-
-function runTests() {
-  // The runner's only offline outcome: anything else runs the whole plugin suite.
-  return contract('run-tests.js', [['with-sdk-without-path', ['--with-sdk']]]);
 }
 
 // The feature-flag command line the skills gate on by its exit code. It reads the plugin's committed feature-flags.json and the
@@ -160,5 +155,5 @@ function specTools() {
   ];
 }
 
-const FAMILIES = { resolveInteractionMode, checkVersion, captureFixture, runTests, featureFlags, modelapps, specTools };
+const FAMILIES = { resolveInteractionMode, checkVersion, captureFixture, featureFlags, modelapps, specTools };
 module.exports = { ...FAMILIES, all: () => Object.values(FAMILIES).flatMap((f) => f()) };

@@ -59,7 +59,7 @@ function modes(engine) {
   };
 }
 
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 for (const [where, engine] of [['node', loaded], ['bare vm', bare.exports]]) {

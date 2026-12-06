@@ -76,7 +76,7 @@ test('the publisher and the recovery take the managed feature contract as a port
 test('every export of the old paths keeps the shape it had before the fold: type, arity, name, tag, prototype and constructibility', () => {
   const { currentPath } = require('./helpers/module-history.js');
   for (const [rel, shapes] of Object.entries(EDGES.shapes)) {
-    assert.deepStrictEqual(V.exportShapes(require(`../../${currentPath(rel)}`)), shapes, rel);
+    assert.deepStrictEqual(V.exportShapes(require(`#model-apps/${currentPath(rel)}`)), shapes, rel);
   }
 });
 

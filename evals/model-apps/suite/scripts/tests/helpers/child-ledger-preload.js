@@ -7,7 +7,7 @@
 // file that started it, and a folder carries no name. This file records, in every node process of the batch, each child process
 // with its id, its parent's id, the test file and the test that started it, so a leftover can be traced back by process id.
 //
-// As the driver (run from plugins/model-apps; never the whole suite — a batch of at most MAX_FILES files):
+// As the driver (run from evals/model-apps/suite; never the whole suite — a batch of at most MAX_FILES files):
 //   node scripts/tests/helpers/child-ledger-preload.js <test file> [<test file> ...]
 // It runs the batch through scripts/run-tests.js runPluginSuite (the suite's own temporary folder, stand-in az, and its check of
 // the plugin folder), with this file preloaded into every node process through NODE_OPTIONS. Then it reports, and exits 1 on a failed

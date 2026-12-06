@@ -9,7 +9,7 @@ const path = require('node:path');
 const { DOC, measureStructure, renderStructure } = require('./helpers/architecture-map');
 const { PLUGIN_ROOT, tokenize } = require('./helpers/architecture');
 
-const REGENERATE = 'Run `node scripts/tests/helpers/architecture-map.js --write` from plugins/model-apps and commit the doc.';
+const REGENERATE = 'Run `node scripts/tests/helpers/architecture-map.js --write` from evals/model-apps/suite and commit the doc.';
 const APPROX = /~([\d,]+)/g;
 
 test('docs/architecture/current-structure.md matches the code it describes', () => {
@@ -145,7 +145,13 @@ test('every relative link in docs/architecture/ resolves', () => {
 const { execFileSync } = require('node:child_process');
 
 const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
-const UNREAD = [/^plugins\/model-apps\/(scripts|engine)\/tests\//, /^scripts\/tests\//, /(^|\/)node_modules\//];
+const UNREAD = [/^evals\/model-apps\/suite\//, /^scripts\/tests\//, /(^|\/)node_modules\//];
+// The plugin's tests moved to evals/model-apps/suite (a maker's install carries none of them). A comment in the plugin's own files that
+// names one by its old path is left as it was, so the shipped bytes did not change with the move: for those files a test path is
+// looked for in the suite. Every other file must name the suite path itself.
+const { TESTS_ROOT } = require('./helpers/plugin-root.js');
+const MOVED = /^(scripts|engine)\/tests\/|^scripts\/run-tests\.js$/;
+const writtenTarget = (rel, target) => path.join(rel.startsWith('plugins/model-apps/') && MOVED.test(target) ? TESTS_ROOT : PLUGIN_ROOT, target);
 const TEXT = /\.(c|m)?js$|\.(json|md|ya?ml|txt|ps1|sh)$/i;
 const FILE = String.raw`((?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:c|m)?js|(?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:json|md|txt|ps1|sh))(?![\w*\\/-]|\.\w)`;
 const WRITTEN = new RegExp(String.raw`plugins[\\/]+model-apps[\\/]+(scripts|engine)[\\/]+` + FILE, 'g');
@@ -257,7 +263,7 @@ function danglingPluginPaths(rel, text) {
   for (const m of text.matchAll(WRITTEN)) {
     const target = `${m[1]}/${m[2].replace(/[\\/]+/g, '/')}`;
     if ((AT_ANOTHER_COMMIT[rel] || []).includes(target)) continue;
-    if (!fs.existsSync(path.join(PLUGIN_ROOT, target))) out.push(`${rel}:${lineOf(m.index)} names plugins/model-apps/${target}`);
+    if (!fs.existsSync(writtenTarget(rel, target))) out.push(`${rel}:${lineOf(m.index)} names plugins/model-apps/${target}`);
   }
   if (rel.startsWith('plugins/model-apps/')) {
     for (const m of text.matchAll(ROOTED)) {

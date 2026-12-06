@@ -1,7 +1,7 @@
 'use strict'; // @test area=download layer=entry kind=behaviour
 // Also guards https://github.com/microsoft/power-platform-skills/issues/494 — download did not read
 // artifact descriptions back, so a downloaded spec silently lost every description on rebuild.
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -2874,7 +2874,7 @@ test('generatedFolders: each guarded fs method is refused on a path in a folder 
 });
 
 test('writePageTree, the staged readback and their helpers make no raw fs read, write, mkdir, rename or removal: each one in a folder they made goes through the one guarded fs (#814)', () => {
-  const read = (file) => fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', file), 'utf8').replace(/\r\n/g, '\n');
+  const read = (file, root = PLUGIN_ROOT) => fs.readFileSync(path.join(root, 'scripts', file), 'utf8').replace(/\r\n/g, '\n');
   // A top-level function, from its `function` line to its closing brace (the first line that is just `}`).
   const body = (text, name) => {
     const start = text.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
@@ -2891,7 +2891,7 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
   const source = read('download-model-app.js');
   // runDownload and downloadApp are the test seam that hands readModelApp an SDK (helpers/handed-sdk-download.js); the page sink
   // they hold is the one these tests drive, so it is held to the same rule.
-  const seamSource = read(path.join('tests', 'helpers', 'handed-sdk-download.js'));
+  const seamSource = read(path.join('tests', 'helpers', 'handed-sdk-download.js'), TESTS_ROOT);
   const swapSource = read(path.join('host', 'node', 'page-tree-swap.js'));
   const SWAP = ['writePageTree', 'warnStrandedPageTrees', 'ownedDir', 'generatedFolders', 'assertPageTreeReplaceable', 'assertNoPlantedPageLinks', 'makeHiddenDir', 'makePageStage'];
   for (const name of [...SWAP, 'runDownload', 'parseDownloadedPages']) {

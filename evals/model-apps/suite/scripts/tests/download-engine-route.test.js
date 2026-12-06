@@ -6,7 +6,7 @@
 // `{ request }` transport becomes the engine's http port (host/request-http.js) with makeRequest's failures read as the Node socket
 // reads them. The record of what the route prints, writes and sends is download-oracle.test.js. Where it differs from the older read
 // it replaced, the older read's outcome is golden/older-read/download-engine-route.json, recorded on that read before it was removed.
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -123,8 +123,8 @@ function olderReadSeamNames(root) {
 }
 
 test('no product path and no test names the older read\'s seam', () => {
-  const root = path.join(PLUGIN_ROOT);
-  const found = olderReadSeamNames(root);
+  // The plugin and its suite (evals/model-apps/suite, where the tests live), each path relative to its own root.
+  const found = { ...olderReadSeamNames(PLUGIN_ROOT), ...olderReadSeamNames(TESTS_ROOT) };
   const unlisted = Object.entries(found).filter(([rel, n]) => !(rel in OLDER_READ_SEAM_NAMES) || n > OLDER_READ_SEAM_NAMES[rel]).map(([rel, n]) => `${rel}: ${n}`);
   assert.deepEqual(unlisted, [], 'a file that takes the older read, which no product path and no other test may');
   // A file that names it less often, or no more, is taken out of the list by the change that removed it.

@@ -15,11 +15,10 @@
 // Prints one JSON line per probe, then what the barrier says it withheld.
 const path = require('node:path');
 
-const PLUGIN = path.resolve(__dirname, '..', '..', '..', '..', '..');
-const { parseArgs, readJsonArg } = require(path.join(PLUGIN, 'scripts', 'host', 'dataverse-auth.js'));
-const { migrateAppSpec } = require(path.join(PLUGIN, 'scripts', 'host', 'app-spec.js'));
-const { nodeTransport } = require(path.join(PLUGIN, 'scripts', 'host', 'node-transport.js'));
-const { openStandaloneManagedFence } = require(path.join(PLUGIN, 'scripts', 'host', 'managed-standalone-fence.js'));
+const { parseArgs, readJsonArg } = require('#model-apps/scripts/host/dataverse-auth.js');
+const { migrateAppSpec } = require('#model-apps/scripts/host/app-spec.js');
+const { nodeTransport } = require('#model-apps/scripts/host/node-transport.js');
+const { openStandaloneManagedFence } = require('#model-apps/scripts/host/managed-standalone-fence.js');
 
 const entities = (...tables) => `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>`;
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json' };

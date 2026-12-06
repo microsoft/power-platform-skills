@@ -19,12 +19,12 @@ const PARTS = { pageChecks: 'build/writer/page-checks.js', appShell: 'build/writ
 const SPEC = 'contract/app-spec.js';
 const specsText = JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'writer-plan-specs.json'), 'utf8')));
 const golden = readGoldenText(path.join(__dirname, 'golden', 'writer-plan-vectors.json'));
-const nodePlan = require(`../../engine/${PARTS.plan}`);
+const nodePlan = require(`#model-apps/engine/${PARTS.plan}`);
 
 test('the page-checks, app-shell and plan parts bundle and load in the hosted realm, reaching for nothing it does not offer', () => {
   const { engine, trespass } = createHostedRealm({ entries: PARTS });
   for (const [name, rel] of Object.entries(PARTS)) {
-    assert.deepStrictEqual(Object.keys(engine[name]).sort(), Object.keys(require(`../../engine/${rel}`)).sort(), name);
+    assert.deepStrictEqual(Object.keys(engine[name]).sort(), Object.keys(require(`#model-apps/engine/${rel}`)).sort(), name);
   }
   assert.deepStrictEqual(trespass(), []);
 });

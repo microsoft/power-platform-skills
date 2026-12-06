@@ -97,7 +97,7 @@ function selectedRun(args, files, read, shard) {
   }
   const by = KEYS.filter((key) => select[key]).map((key) => `${key}=${select[key].join(',')}`).join(' ');
   const chosen = stamped.filter(({ stamp }) => KEYS.every((key) => !select[key] || select[key].includes(stamp[key]))).map(({ file }) => file);
-  if (!chosen.length) return refused(`no stamped test file has ${by}: the stamped files are mapped in docs/architecture/test-map.md`);
+  if (!chosen.length) return refused(`no stamped test file has ${by}: the stamped files are mapped in docs/test-map.md`);
   const part = filesOfShard(chosen, shard);
   if (!part.length) return refused(`part ${shard.index} of ${shard.total} of the ${plural(chosen.length, 'file')} with ${by} holds no file: ask for fewer parts`);
   // A file with no stamp, or with a stamp that is not valid (which the stamp guard fails), is never selected, whatever was asked for.

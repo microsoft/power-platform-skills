@@ -654,7 +654,7 @@ When a new rule is added to `rules.md` or a new phase requirement lands in `SKIL
 6. **Run the full test + runner sweep:**
 
    ```bash
-   node --test plugins/model-apps/scripts/tests/*.test.js evals/model-apps/genpage/tests/*.test.js
+   node --test evals/model-apps/suite/scripts/tests/*.test.js evals/model-apps/genpage/tests/*.test.js
    node evals/model-apps/genpage/run-layer-1.js
    node evals/model-apps/genpage/run-layer-2.js
    ```

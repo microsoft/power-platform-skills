@@ -8,7 +8,7 @@
 // the account decides rather than the platform. Run on a Linux or macOS cell, this file runs
 // the listed files and fails when a listed test meant for that platform is skipped, todo, failed or not found:
 //
-//   node scripts/tests/posix-cells.js        (from plugins/model-apps; the ubuntu and macos cells of test-model-apps-scripts run it)
+//   node scripts/tests/posix-cells.js        (from evals/model-apps/suite; the ubuntu and macos cells of test-model-apps-scripts run it)
 //
 // A test "skips on Windows" when its skip is decided by the platform where the test is declared: a `skip` option (written in place,
 // shorthand for a file-level `const skip = …` or a loop's row, or a file-level options object such as `onlyPosix`), or an `if (…)`
@@ -18,13 +18,12 @@
 // row value made from them (WINDOWS, POSIX). It is evaluated as each of win32, linux and darwin would answer it, as an unprivileged
 // user (getuid 1000; Windows has none) with no environment; any other name in it is tried both true and false. A skip decided
 // inside some other helper is out of reach here; the scan reports what it cannot read rather than guess.
-const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { TESTS_ROOT } = require('./helpers/plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { blankLiterals } = require('#model-apps/engine/features/pages/source-literals.js');
 
-const PLUGIN_ROOT = path.join(MODEL_APPS_PLUGIN_ROOT);
 const FOLDERS = [path.join('scripts', 'tests'), path.join('engine', 'tests')];
 const POSIX_PLATFORMS = ['linux', 'darwin'];
 const PLATFORMS = ['win32', ...POSIX_PLATFORMS];
@@ -334,7 +333,7 @@ function testFiles(root) {
 }
 
 // Every test in the plugin's test folders that skips on Windows and runs on Linux or macOS. `read` is a seam for posix-cells.test.js.
-function scan({ root = PLUGIN_ROOT, read = (file) => fs.readFileSync(path.join(root, file), 'utf8') } = {}) {
+function scan({ root = TESTS_ROOT, read = (file) => fs.readFileSync(path.join(root, file), 'utf8') } = {}) {
   const cells = [];
   const issues = [];
   for (const file of testFiles(root)) {
@@ -348,7 +347,7 @@ function scan({ root = PLUGIN_ROOT, read = (file) => fs.readFileSync(path.join(r
 const nameMatcher = (name) => new RegExp(`^${name.split('${}').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\S]*?')}$`);
 
 // What a run's tests say of the cells meant for `platform`: each found at least once, and every test it names ran and passed.
-function verdictOf(cells, tests, platform, root = PLUGIN_ROOT) {
+function verdictOf(cells, tests, platform, root = TESTS_ROOT) {
   const problems = [];
   let required = 0;
   // node:test names a file as the module loader found it, through every link: on macOS a file under the temp folder
@@ -377,7 +376,7 @@ function verdictOf(cells, tests, platform, root = PLUGIN_ROOT) {
 }
 
 // `platform`, `cells`, `run`, `root` and `write` are seams for posix-cells.test.js.
-function main({ platform = process.platform, cells = [...CELLS, ...ACCOUNT_CELLS], root = PLUGIN_ROOT, run, write = (text) => process.stdout.write(text) } = {}) {
+function main({ platform = process.platform, cells = [...CELLS, ...ACCOUNT_CELLS], root = TESTS_ROOT, run, write = (text) => process.stdout.write(text) } = {}) {
   if (!POSIX_PLATFORMS.includes(platform)) {
     write(`\n=== POSIX cells ===\n  FAIL  the listed tests run on ${POSIX_PLATFORMS.join(' and ')}; this is ${platform}\n`);
     return 1;

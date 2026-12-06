@@ -17,10 +17,8 @@ for (const name of Object.keys(arch.measures)) {
 test('architecture ratchet: every require in production code is a literal path the graph can follow', () => {
   // A computed require hides an edge from every graph rule. The two known ones load a file chosen at run
   // time on purpose (a telemetry resolver beside its config, an icon module named on the command line); a
-  // new one must be justified here, so a reviewer sees it. scripts/tests/helpers/az-guard.js is in the graph only while the
-  // runner (scripts/run-tests.js) is in the plugin folder; it reaches the plugin's process runner through helpers/plugin-root.js,
-  // because pcf carries the same file and its copy must reach pcf's own runner. It leaves the graph with the suite.
-  const allowed = new Set(['scripts/lib/telemetry/lib/resolver-loader.js', 'scripts/regenerate-verified-icons.js', 'scripts/tests/helpers/az-guard.js']);
+  // new one must be justified here, so a reviewer sees it.
+  const allowed = new Set(['scripts/lib/telemetry/lib/resolver-loader.js', 'scripts/regenerate-verified-icons.js']);
   const nodes = arch.buildGraph();
   const dynamic = [...nodes.values()]
     .filter((n) => n.kind === 'source' && n.dynamicRequires.length && !allowed.has(n.key))

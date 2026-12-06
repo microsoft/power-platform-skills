@@ -11,7 +11,7 @@ const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 const MODULE = 'build/writer/app-header.js';
-const nodeHeader = require(`../../engine/${MODULE}`);
+const nodeHeader = require(`#model-apps/engine/${MODULE}`);
 const bareHeader = loadBare({ header: MODULE }).exports.header;
 
 test('the app header part bundles and loads in the hosted realm, reaching for nothing it does not offer', () => {

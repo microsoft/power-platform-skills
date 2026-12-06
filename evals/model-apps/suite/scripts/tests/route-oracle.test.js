@@ -94,9 +94,9 @@ test('--check replays every teardown recording identically', { skip }, (t) => {
 });
 
 test('--check passes in a copy of the plugin with no git and no scenario module, with the switched route\'s modules denied', { skip }, (t) => {
-  const { root, copy, runnerPath } = copyPlugin(t);
-  const copied = path.join(copy, 'scripts', 'tests', 'fixtures', 'route-oracle', 'teardown');
-  assert.equal(fs.existsSync(path.join(copy, 'scripts', 'tests', 'route-oracle.test.js')), false);
+  const { root, tests, runnerPath } = copyPlugin(t);
+  const copied = path.join(tests, 'fixtures', 'route-oracle', 'teardown');
+  assert.equal(fs.existsSync(path.join(tests, 'route-oracle.test.js')), false);
   assert.equal(fs.existsSync(path.join(copied, 'scenarios.js')), false);
   assert.ok(fs.existsSync(path.join(copied, 'gate-below-entry.js')));
   const deny = deniedAfterSwitch().flatMap((m) => ['--deny', m]);

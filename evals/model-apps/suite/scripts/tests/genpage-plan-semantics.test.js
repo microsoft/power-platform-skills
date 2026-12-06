@@ -394,7 +394,7 @@ test('plan semantics: the same records and comparison in a bare V8 realm as on N
   };
   assert.equal(answers(bare), answers(semantics));
   const golden = require('./fixtures/plan-semantics-goldens.json');
-  assert.deepStrictEqual(JSON.parse(semanticsVectors(bound(require('../../' + ENGINE)))), golden);
+  assert.deepStrictEqual(JSON.parse(semanticsVectors(bound(require('#model-apps/' + ENGINE)))), golden);
   assert.deepStrictEqual(JSON.parse(realm.run(`(${semanticsVectors})`)(bare)), golden);
   assert.deepStrictEqual([...realm.refused], []);
   assert.deepStrictEqual(realm.injected, []);
@@ -409,7 +409,7 @@ test('plan semantics: the records and comparison answer the goldens', () => {
 // The order of the names a host collation decides is the port's, not the engine's: a collation that reverses the code-unit order
 // reverses the lookup rows, paths and tied decision ids, and the default sorts (page files, targets, Used by) stay code-unit.
 test('plan semantics: the collate port decides the order of lookup rows, paths and decision ids of one number', () => {
-  const engine = require('../../' + ENGINE);
+  const engine = require('#model-apps/' + ENGINE);
   const reverse = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
   const rows = new Map([['a', { table: 'accounts', column: 'x', targets: ['b', 'a'], usedBy: [] }], ['b', { table: 'account', column: 'x', targets: [], usedBy: [] }]]);
   const read = { assumptions: null, pages: new Map([['p.tsx', { semantics: { entries: new Map([['R1', { id: 'R1' }], ['F1', { id: 'F1' }]]) }, lookups: { rows, paths: new Map(), strategy: 's' } }]]) };
@@ -421,7 +421,7 @@ test('plan semantics: the collate port decides the order of lookup rows, paths a
 });
 
 test('plan semantics: a host that hands in no collation is refused by name before anything is read', () => {
-  const engine = require('../../' + ENGINE);
+  const engine = require('#model-apps/' + ENGINE);
   const w = semantics.readWrittenSemantics(written());
   for (const [act, where] of [[() => engine.semanticRecord(w), 'semanticRecord'], [() => engine.semanticRecord(w, { collate: 'x' }), 'semanticRecord'], [() => engine.semanticRecord(w, null), 'semanticRecord'], [() => engine.compareSemantics(w, w, null), 'compareSemantics'], [() => engine.compareSemantics(w, w), 'compareSemantics'], [() => engine.compareSemantics(w, w, { promotions: true }), 'compareSemantics']]) {
     assert.throws(act, (error) => error instanceof TypeError && error.code === 'PORT_MISSING' && JSON.stringify(error.ports) === '["collate"]'

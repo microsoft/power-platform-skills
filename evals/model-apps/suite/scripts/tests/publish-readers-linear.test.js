@@ -30,6 +30,7 @@ const P = require('#model-apps/engine/gates/publish-request.js');
 const T = require('#model-apps/engine/gates/publish-trim.js');
 const { createPublicationBarrier } = require('#model-apps/scripts/host/publication-barrier.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 
 const TARGETS_BASE = path.join(__dirname, 'fixtures', 'publish-targets.base.js');
 const TARGETS_SHA256 = '3493e746b95729b57bb4da2982503341eafebadea9ff2c953fa557aa413cf66c';
@@ -236,6 +237,18 @@ test('a run of white space inside an open element costs the trim regular express
   }
 });
 
+// A frozen reader requires the plugin's modules by the relative paths it had when it sat in the plugin's scripts/tests/fixtures/,
+// and it may not be edited (its hash is pinned). The suite now lives outside the plugin (evals/model-apps/suite), so the reader is
+// compiled under the name it had there, where those relative paths still reach the plugin's engine/.
+function loadFrozen(file) {
+  const filename = path.join(PLUGIN_ROOT, 'scripts', 'tests', 'fixtures', path.basename(file));
+  const m = new Module(filename, module);
+  m.filename = filename;
+  m.paths = Module._nodeModulePaths(path.dirname(filename));
+  m._compile(fs.readFileSync(file, 'utf8'), filename);
+  return m.exports;
+}
+
 test('the frozen readers are the ones pinned', () => {
   const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'utf8').digest('hex');
   assert.equal(sha(TARGETS_BASE), TARGETS_SHA256);
@@ -243,8 +256,8 @@ test('the frozen readers are the ones pinned', () => {
 });
 
 test('the live readers answer as the frozen ones for every recorded ParameterXml and for runs of white space anywhere', { skip: recordingsSkip('route-oracle') }, () => {
-  const OLD_TARGETS = require(TARGETS_BASE);
-  const OLD_TRIM = require(TRIM_BASE);
+  const OLD_TARGETS = loadFrozen(TARGETS_BASE);
+  const OLD_TRIM = loadFrozen(TRIM_BASE);
   const port = createPublicationBarrier().publishScreen();
   const corpus = [];
   const walk = (dir) => {

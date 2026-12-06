@@ -88,8 +88,8 @@ function probe(moment) {
         return out;
       };
     }
-    const V = require('./scripts/tests/helpers/configuration-fold-vectors.js');
-    const W = require('./scripts/tests/helpers/configuration-foldb-vectors.js');
+    const V = require(${JSON.stringify(path.join(__dirname, 'helpers', 'configuration-fold-vectors.js'))});
+    const W = require(${JSON.stringify(path.join(__dirname, 'helpers', 'configuration-foldb-vectors.js'))});
     if (${JSON.stringify(moment)} === 'run') {
       for (const name of LIBRARY) require(file(name));
       require('./scripts/configuration-recovery.js');

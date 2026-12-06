@@ -31,7 +31,7 @@ const ENTRIES = {
   hooks: 'transport/send-hooks.js',
   ros: 'transport/read-only-session.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const nodeHost = {

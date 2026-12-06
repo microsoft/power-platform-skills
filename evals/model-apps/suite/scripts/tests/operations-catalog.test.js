@@ -11,7 +11,7 @@ const { OPERATIONS } = require('#model-apps/engine/operations/registry.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, OPERATION_VARIANTS } = require('#model-apps/engine/contract/request-policy.js');
 
 test('the generated operation files are what the catalogue gives', () => {
-  assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from plugins/model-apps');
+  assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from evals/model-apps/suite');
 });
 
 // Generated from the catalogue too. That the catalogue loads (its shapes and its hosting cells) is checked below.

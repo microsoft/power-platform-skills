@@ -118,7 +118,7 @@ function copyPlugin(t, root = tempDir(t, 'copy')) {
   if (!fs.existsSync(testsCopy)) fs.cpSync(tests, testsCopy, { recursive: true, filter });
   fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(root, 'package.json'));
   fs.cpSync(ORACLE, recordingsDir('route-oracle', copy), { recursive: true });
-  return { root, copy, runnerPath: path.join(testsCopy, 'record-route-oracle.js') };
+  return { root, copy, tests: testsCopy, runnerPath: path.join(testsCopy, 'record-route-oracle.js') };
 }
 
 // Planted faults are files `--require`d after the recorder; these wrap the socket every request of a run goes out on.

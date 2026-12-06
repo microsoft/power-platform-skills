@@ -26,7 +26,7 @@ const ENTRIES = {
   evidence: 'transport/answer-evidence.js',
   readCalls: 'gates/read-calls.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../engine/${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`#model-apps/engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 // Bytes of any realm (the client hands a request body of bytes on as a view of the caller's buffer) read as UTF-8.

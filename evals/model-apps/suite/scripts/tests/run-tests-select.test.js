@@ -105,7 +105,7 @@ test('a selection that matches no stamped file is refused, and points at the tes
   const run = select('--area', 'gates', '--kind', 'pin');
   assert.equal(run.exit, 2);
   assert.equal(run.files, undefined);
-  assert.match(run.stderr, /^no stamped test file has area=gates kind=pin: .*docs\/architecture\/test-map\.md/);
+  assert.match(run.stderr, /^no stamped test file has area=gates kind=pin: .*docs\/test-map\.md/);
 });
 
 test('--shard deals the selection into parts, which together hold every selected file once; an empty part is refused', () => {
