@@ -356,3 +356,32 @@ test('node staging: a publication lock left by a download proven gone does not b
     assert.equal(fs.existsSync(path.join(outDir, '.download-publish.lock')), false);
   } finally { done(); }
 });
+
+test('node staging: a download removes the staging folders a stopped download left, and only those', () => {
+  const { removeStalePageStages } = require('../host/node/page-tree-swap.js');
+  const outDir = tempApp();
+  const elsewhere = tempApp();
+  try {
+    // 101 stopped (gone), 202 still staging (alive), 303 cannot be checked (unknown); the folder of this process and names of another
+    // shape are never candidates; a junction named as a gone download's stage is not followed and stays.
+    const states = { 101: 'gone', 202: 'alive', 303: 'unknown', 404: 'gone' };
+    const asked = [];
+    const probe = (pid) => { asked.push(pid); return states[pid]; };
+    const names = ['.download-pages.101.0a1b2c3d.tmp', '.download-pages.202.0a1b2c3d.tmp', '.download-pages.303.0a1b2c3d.tmp',
+      '.download-pages.505.0a1b2c3d.tmp', '.download-pages.101.0A1B2C3E.tmp', '.download-pages.101.tmp', '.pages-replace.101.0a1b2c3d.tmp', 'pages'];
+    for (const name of names) {
+      fs.mkdirSync(path.join(outDir, name, 'pages', 'p1'), { recursive: true });
+      fs.writeFileSync(path.join(outDir, name, 'pages', 'p1', 'page.tsx'), 'x');
+    }
+    fs.writeFileSync(path.join(elsewhere, 'keep.txt'), 'kept');
+    fs.symlinkSync(elsewhere, path.join(outDir, '.download-pages.404.0a1b2c3d.tmp'), 'junction');
+    assert.deepEqual(removeStalePageStages(outDir, { probe, pid: 505 }), ['.download-pages.101.0a1b2c3d.tmp']);
+    assert.deepEqual(fs.readdirSync(outDir).sort(), [...names.slice(1), '.download-pages.404.0a1b2c3d.tmp'].sort());
+    assert.deepEqual(asked.sort(), [101, 202, 303, 404], 'the pid of this process, and names of another shape, are not asked about');
+    assert.equal(fs.readFileSync(path.join(elsewhere, 'keep.txt'), 'utf8'), 'kept', 'nothing is removed through a link');
+    assert.deepEqual(removeStalePageStages(path.join(outDir, 'missing'), { probe }), [], 'a folder that is not there has nothing to remove');
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+    fs.rmSync(elsewhere, { recursive: true, force: true });
+  }
+});

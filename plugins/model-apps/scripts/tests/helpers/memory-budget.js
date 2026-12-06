@@ -23,6 +23,7 @@
 //
 // A test may also hand measure() an `answer(request, org)`: it is asked first for each request of the MEASURED run (never the set-up
 // apply), and answers it ({ statusCode, headers, body }) or leaves it to the fake (undefined) — to page a read the fake answers whole.
+// And a prepare(run): called once the set-up is done, just before the measured run starts — to put files in the run's folder.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -283,7 +284,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
  * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed — once the run and every process it
  * started have exited (spawnRun), and registered with the suite's temporary folders in case this does not get that far.
  */
-async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null }) {
+async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, prepare = null }) {
   const spec = COMMANDS[command];
   if (!spec) throw new Error(`memory-budget: unknown command ${command} (known: ${Object.keys(COMMANDS).join(', ')})`);
   // A run's folder is registered with the suite's temporary folders (helpers/temp-dirs.js) unless it is kept or given a root: a case that
@@ -317,6 +318,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified') {
       generate(input, run);
     }
+    if (prepare) prepare(run);
     const before = new Set(listTree(path.join(run, 'tmp')));
     const sentBefore = service.received.count;
     const writesBefore = service.received.writes;
