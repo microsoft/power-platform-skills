@@ -156,6 +156,8 @@ const textOf = (err) => { try { return String((err && err.message) || err); } ca
 //   statusOf(err), notFoundOf(err), trustWords   the caller's readings of an error (classifyRefusedDelete)
 //   ownReading(err)      for a 4xx answer no class reads: 'referenced' when the handler reads it so today — never 'undeletable' (a
 //                        system row is a positive finding no guarded answer's words make)
+//   sharedUse(err, item) for a 400 no class or ownReading reads: true (or a promise of exactly true) only when the handler proves
+//                        another app still uses this row — the row is then foreign, cause 'shared', and the step goes on
 //   handled, keyOf(id)   the run's Map of ids already sent a delete, and the run's key of an id (engine/teardown/run-guard.js): such
 //                        an id is not sent one again
 //   stop(entries)        called with the survivor's entry the moment one is met — before anything else the step does
@@ -221,6 +223,11 @@ async function attempt(item, hooks, read) {
     // make a row "undeletable" here: "failed to verify whether system-managed" is no finding that it is.
     const own = verdict.cause === 'ambiguous' && status >= 400 && status < 500 ? read(hooks.ownReading, err) : null;
     if (own === 'referenced') return { list: 'skipped', entry: { id: item.id, reason: own } };
+    // A 400 the handler proves is another app's use of the row (the guarded dashboard's keptShared: the service's in-use code, and a
+    // dependency read naming apps only) is KEPT-SHARED — foreign, as a role another app uses: not a survivor, so the step goes on. The hook
+    // answers false at once for every other error, so only that refusal ever waits on a read; a read that fails or proves less is no proof.
+    const shared = verdict.cause === 'ambiguous' && status === 400 ? read(hooks.sharedUse, err, item) : null;
+    if (shared && (await proves(() => shared))) return { list: 'skipped', entry: { id: item.id, reason: CAUSES.shared.outcome, cause: 'shared' } };
     if (verdict.outcome === 'absent') return { list: 'absent' };
     return { list: 'skipped', entry: { id: item.id, reason: verdict.outcome, cause: verdict.cause, ...(verdict.outcome === 'foreign' ? {} : { detail: textOf(err) }) } };
   }
@@ -386,16 +393,21 @@ async function guardedRoleListing({ rows, name, marker, appsUsing }) {
 const OUTCOME_ORDER = ['foreign', 'protected', 'unresolved'];
 
 // The step's report of its refused rows, one part per cause, foreign first: "1 kept — protected: …", "1 not deleted — not this
-// tooling's: …" (a foreign row is not promised to survive: its table's delete may still remove it).
+// tooling's: …" (a foreign row is not promised to survive: its table's delete may still remove it). A row another app still uses is this
+// tooling's own, so it is not said as "not this tooling's": "1 kept — another app still uses it".
 function refusalParts(skipped) {
   const counts = new Map();
   for (const s of skipped || []) {
     if (!s || !Object.prototype.hasOwnProperty.call(CAUSES, s.cause) || CAUSES[s.cause].outcome !== s.reason) continue;
     counts.set(s.cause, (counts.get(s.cause) || 0) + 1);
   }
+  const words = (cause, n) => {
+    if (cause === 'shared') return `${n} kept — another app still uses ${n > 1 ? 'them' : 'it'}`;
+    return CAUSES[cause].outcome === 'foreign' ? `${n} not deleted — not this tooling's: ${CAUSES[cause].words}` : `${n} kept — ${CAUSES[cause].outcome}: ${CAUSES[cause].words}`;
+  };
   return [...counts]
     .sort((a, b) => OUTCOME_ORDER.indexOf(CAUSES[a[0]].outcome) - OUTCOME_ORDER.indexOf(CAUSES[b[0]].outcome))
-    .map(([cause, n]) => (CAUSES[cause].outcome === 'foreign' ? `${n} not deleted — not this tooling's: ${CAUSES[cause].words}` : `${n} kept — ${CAUSES[cause].outcome}: ${CAUSES[cause].words}`));
+    .map(([cause, n]) => words(cause, n));
 }
 
 const rowName = (s) => (s.id === null || s.id === undefined ? 'a row it could not identify' : `row ${s.id}`);

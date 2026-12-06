@@ -10,8 +10,8 @@ const { restoreStockMainForm } = require('./stock-main-form.js');
 const { collectionRows } = require('../managed/app-components.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
 
-/** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean }} helpers */
-function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
+/** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean, isInUseRefusal: (err: unknown) => boolean }} helpers */
+function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) {
   // The deletes of an SDK whose remote deletes are GUARDED (engine/transport/push-result.js guardedDeletesOf): such an SDK deletes a
   // view, chart, form, dashboard, generative page or command bar only on the version its workspace HOLDS — an If-Match on that row's
   // token, a command bar's rows children-first in one change set conditioned on each row's — and refuses with ARTIFACT_DELETE_NO_ETAG,
@@ -67,10 +67,30 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
   };
   const forms = savedLayerAbsent('systemforms', 'formid');
 
+  // A dashboard's delete refused because other components still depend on it (engine/teardown/apply.js isInUseRefusal: HTTP 400, code
+  // 0x8004F01F) — the dashboard another app's navigation still lists, live-measured: such a dashboard is kept, as a role another app
+  // uses is kept, and the run goes on. The code alone says only "referenced by N other components", not WHICH, so the platform's own
+  // dependency read is asked once, after that refusal and never before (a healthy teardown sends nothing more):
+  //   GET /RetrieveDependenciesForDelete(ObjectId=<dashboard id>,ComponentType=60)
+  //   → { "value": [{ "requiredcomponenttype": 60, "dependentcomponenttype": 80, "dependentcomponentobjectid": "<app id>", "dependencytype": 4, … }] }
+  // one row per dependent component (component types: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/dependency
+  // — 60 a system form, 80 a model-driven app). Only an answer of one row or more, every row an app, says "another app still uses it":
+  // this app's own app module was deleted by an earlier step (the plan deletes the app first, and a guarded run stops at an app it could not
+  // delete), so an app the read names is another app. Anything else — an empty or malformed answer, a dependent of another type (a chart,
+  // a view, a process), a read that fails or a dashboard id that is no GUID — proves nothing, and the refusal stays the unresolved answer
+  // it was. Answers false at once (no read) for every other error, so every other refusal reads exactly as before.
+  const APP_MODULE = 80;
+  async function appsStillUse(sdk, id) {
+    if (!FORM_GUID_RE.test(String(id)) || !sdk || !requestClientOf(sdk)) return false;
+    const rows = await collectionRows(requestClientOf(sdk), `/RetrieveDependenciesForDelete(ObjectId=${id},ComponentType=60)`, `what still depends on dashboard ${id}`);
+    return Array.isArray(rows) && rows.length > 0 && rows.every((r) => !!r && typeof r === 'object' && Number(r.dependentcomponenttype) === APP_MODULE);
+  }
+  const keptShared = (sdk, item, err) => (isInUseRefusal(err) ? appsStillUse(sdk, item && item.id) : false);
+
   return {
     view: { del: (sdk, item) => holdThenDelete(sdk, 'view', item.id, `view ${item.id}`), receipt: resolvedDelete, confirmAbsent: savedLayerAbsent('savedqueries', 'savedqueryid') },
     chart: { del: (sdk, item) => holdThenDelete(sdk, 'chart', item.id, `chart ${item.id}`), receipt: resolvedDelete, confirmAbsent: savedLayerAbsent('savedqueryvisualizations', 'savedqueryvisualizationid') },
-    dashboard: { del: (sdk, item) => holdThenDelete(sdk, 'dashboard', item.id, `dashboard ${item.id}`), receipt: resolvedDelete, confirmAbsent: forms },
+    dashboard: { del: (sdk, item) => holdThenDelete(sdk, 'dashboard', item.id, `dashboard ${item.id}`), receipt: resolvedDelete, confirmAbsent: forms, keptShared },
     form: {
       // The stock main form is restored FIRST, so the version the fetch holds is the form as it is after that restore (which demotes it).
       // The last-Main-form refusal of its delete is passed on for the run to settle (lastMainFormRefused above).

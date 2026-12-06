@@ -61,16 +61,16 @@ const SPEC = {
 const roots = [];
 after(() => { for (const root of roots) fs.rmSync(root, { recursive: true, force: true }); });
 
-// One environment with SPEC built in it, and the spec file the teardown is pointed at.
-async function built() {
+// One environment with `spec` (SPEC unless another is given) built in it, and the spec file the teardown is pointed at.
+async function built(spec = SPEC) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teardown-routes-'));
   roots.push(root);
   const org = createLifecycleOrg();
   const harness = createLifecycleHarness(org, root);
-  const build = await harness.build(SPEC, { verify: false });
+  const build = await harness.build(spec, { verify: false });
   assert.equal(build.result.ok, true, `the build failed: ${build.stderr}`);
   const specPath = path.join(harness.appDir, 'app-spec.json');
-  fs.writeFileSync(specPath, JSON.stringify(SPEC));
+  fs.writeFileSync(specPath, JSON.stringify(spec));
   return { root, org, harness, specPath, workspaceDir: harness.workspaceDir, names: seededNames(org) };
 }
 
@@ -109,12 +109,12 @@ function shapeOfSnapshot(text) {
  *   `answer(req, ask)`: the socket's answer to each request (`ask()` is the fake organisation's own); `around(env, go)` runs the
  *   teardown inside something the test holds (the app's build lease); `deps` is handed to main(), which reads none of it; `auth` replaces
  *   exports of the entry's host/dataverse-auth.js (reach-cli.js); `unauthorized`: without --allow-destructive; `host(agents)`: the engine
- *   route's runOnEngine is handed what this makes of the socket's agents
+ *   route's runOnEngine is handed what this makes of the socket's agents; `spec`: the spec built and torn down (SPEC unless given)
  */
 async function teardownOn(options = {}) {
-  const env = await built();
+  const env = await built(options.spec);
   const answer = options.answer || ((req, ask) => ask());
-  const socket = engineRoute((req) => answer(req, () => env.org.request(req)), { cancel: options.cancel, holdConnection: options.holdConnection });
+  const socket = engineRoute((req) => answer(req, () => env.org.request(req), env), { cancel: options.cancel, holdConnection: options.holdConnection });
   const leftBefore = tempLeftovers();
   // The process's token memo (host/dataverse-auth.js) is filled before the run, so the Azure CLI calls it makes are its own re-reads
   // (a 401's `{ fresh: true }`), not the first read of whichever case happened to run first.
@@ -1096,5 +1096,51 @@ describe('the engine route\'s SDK over the root\'s frozen client', () => {
     assert.ok(after.includes('GET') && after.includes('DELETE'), `the SDK made over the frozen client read and deleted through it (sent after it was made: ${after.join(', ')})`);
     assert.equal(run.exitCode, 0, run.stderr);
     assert.equal(run.leftovers, 0);
+  });
+});
+
+// A dashboard another app still uses (live-captured): its conditional delete is refused with HTTP 400 and CannotDeleteInUseComponent
+//   {"error":{"code":"0x8004f01f","message":"The SystemForm(<id>) component cannot be deleted because it is referenced by 1 other components. For a list of referenced components, use the RetrieveDependenciesForDeleteRequest."}}
+// and RetrieveDependenciesForDelete names one row per app that holds it (dependent component type 80). The teardown keeps that dashboard
+// as another app's, says so on its line, and finishes the rest: exit 0, as a teardown that keeps another app's role.
+const DASHBOARD_SPEC = { ...SPEC, dashboards: [{ name: 'Routes Overview', tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] }] };
+const dashboardIdOf = (env) => env.org.find('systemforms', (f) => f.type === 0 && f.name === 'Routes Overview')[0].formid;
+const isDashboardDelete = (req, env) => req.method === 'DELETE' && req.url.includes(`/systemforms(${dashboardIdOf(env)})`);
+const isDependencyRead = (req) => req.method === 'GET' && /\/RetrieveDependenciesForDelete\(/.test(req.url);
+const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify(body) });
+const inUse = (env, code = '0x8004f01f') => json(400, { error: { code, message: `The SystemForm(${dashboardIdOf(env)}) component cannot be deleted because it is referenced by 1 other components. For a list of referenced components, use the RetrieveDependenciesForDeleteRequest.` } });
+const usedBy = (env, types) => json(200, { value: types.map((type, i) => ({ dependencyid: `0d0d0d0d-0000-4000-8000-00000000000${i}`, dependencytype: 4, requiredcomponenttype: 60, requiredcomponentobjectid: dashboardIdOf(env), dependentcomponenttype: type, dependentcomponentobjectid: `0a0a0a0a-0000-4000-8000-00000000000${i}` })) });
+const sharedDashboard = (types = [80], code) => (req, ask, env) => (isDashboardDelete(req, env) ? inUse(env, code) : isDependencyRead(req) ? usedBy(env, types) : ask());
+const KEPT_LINE = 'dashboard "Routes Overview" (1 kept — another app still uses it)';
+
+describe('teardown apply: a dashboard another app still uses', () => {
+  test('kept, said so on its line, one dependency read after the refusal, and the rest of the teardown done: exit 0 and the workspace cleared as on a clean run', async () => {
+    const healthy = await teardownOn({ spec: DASHBOARD_SPEC, argv: ['--clear-workspace'] });
+    assert.equal(healthy.exitCode, 0, healthy.stderr);
+    assert.ok(!healthy.wire.some(isDependencyRead), 'a healthy teardown sends no dependency read');
+    const { env, ...kept } = await teardownOn({ spec: DASHBOARD_SPEC, argv: ['--clear-workspace'], answer: sharedDashboard() });
+    assert.equal(kept.exitCode, 0, kept.stderr);
+    assert.ok(kept.stderr.includes(KEPT_LINE), kept.stderr);
+    assert.match(kept.stderr, /teardown complete — \d+ deleted, \d+ not found, 0 failed, 1 kept/);
+    const at = kept.wire.findIndex((req) => req.method === 'DELETE' && req.url.includes('/systemforms('));
+    assert.ok(at >= 0 && isDependencyRead(kept.wire[at + 1]), 'the dependency read is sent right after the refusal');
+    assert.equal(kept.wire.filter(isDependencyRead).length, 1);
+    assert.ok(kept.wire.some(isTableDelete) && kept.wire.some(isSolutionDelete), 'the steps after the dashboard ran');
+    assert.equal(env.org.find('systemforms', (f) => f.type === 0 && f.name === 'Routes Overview').length, 1, 'the dashboard is still there');
+    // Every request but the refusal's dependency read is the healthy teardown's, in order; the workspace ends as the healthy run's.
+    const shape = (wire) => wire.filter((req) => !isDependencyRead(req)).map((req) => `${req.method} ${req.url}`);
+    assert.deepEqual(shape(kept.wire), shape(healthy.wire));
+    assert.deepEqual(kept.workspace, healthy.workspace);
+  });
+
+  test('controls: another 400 code, or a dependent that is not an app, is today\'s unresolved answer — the run stops, exit 1', async () => {
+    const other = await teardownOn({ spec: DASHBOARD_SPEC, answer: sharedDashboard([80], '0x80040237') });
+    assert.equal(other.exitCode, 1);
+    assert.ok(!other.wire.some(isDependencyRead), 'no dependency read for another code');
+    assert.ok(!other.stderr.includes(KEPT_LINE) && !other.wire.some(isSolutionDelete), other.stderr);
+    const mixed = await teardownOn({ spec: DASHBOARD_SPEC, answer: sharedDashboard([80, 59]) });
+    assert.equal(mixed.exitCode, 1);
+    assert.equal(mixed.wire.filter(isDependencyRead).length, 1);
+    assert.ok(!mixed.stderr.includes(KEPT_LINE) && !mixed.wire.some(isSolutionDelete), mixed.stderr);
   });
 });
