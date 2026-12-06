@@ -1,6 +1,7 @@
 'use strict';
 // Stand-ins for `az` and `pac` that a test puts first on its child's PATH, for a run of a real pcf command with no real CLI behind it.
 //   az   signed out: exits 1 with the Azure CLI's own sign-in error on stderr, as `az account get-access-token` does for a signed-out user.
+//        Signed in when the child's env has PCF_FAKE_AZ_TOKEN: `az account get-access-token` then prints that value, as `-o tsv` does.
 //   pac  exits 0 with one line on stdout, as a `pac pcf push` that succeeded (the push itself is not what such a test checks).
 // Each is a shim in a folder of its own that starts this file with node and its name (the same shapes as helpers/az-guard.js):
 //   Windows  az.cmd   @"<node>" "<this file>" az %*      (host/process-runner.js starts a .cmd through cmd.exe, as it does the real az.cmd)
@@ -13,6 +14,10 @@ const path = require('node:path');
 if (require.main === module) {
   const name = process.argv[2];
   if (name === 'az') {
+    if (process.env.PCF_FAKE_AZ_TOKEN && process.argv.includes('get-access-token')) {
+      process.stdout.write(`${process.env.PCF_FAKE_AZ_TOKEN}\n`);
+      process.exit(0);
+    }
     process.stderr.write("ERROR: Please run 'az login' to setup account.\n");
     process.exit(1);
   }

@@ -12,28 +12,32 @@
 // an error pcf made itself around a reason it already quotes — is its message, unchanged, so a reason is never printed twice.
 //
 // The reason is text the transport made from what it was told (the Azure CLI, the socket, a proxy), so before it is printed it goes
-// through the same two cleaners as the rest of pcf's error text: the output guard's `redactOutput` (host/output-redaction.js), which
-// takes out every access token this process obtained in any spelling the guard reads, and `scrubSecrets` (below), the pattern scrubber
-// pcf-push.js applies to what it reports — a JWT-shaped string, a bearer value, a `key=value` secret, and a URL cut to its host. It is
-// then put on one line and cut to REASON_MAX characters: a proxy's error page must not swamp the result.
+// through the output guard's `redactOutput` (host/output-redaction.js), which takes out every access token this process obtained in any
+// spelling the guard reads — the one secret a reason can carry that pcf itself put there. That is all the cleaning a command gets by
+// default, so pcf-inventory.js and verify-pcf.js print the text the earlier bundle printed, character for character (the request URL in
+// full, `… for https://contoso.crm.dynamics.com. Run 'az login' first.`). pcf-push.js passes `scrub: scrubSecrets` (below), the
+// pattern scrubber it applies to everything it reports — a JWT-shaped string, a bearer value, a `key=value` secret, and a URL cut to its
+// host — so its reasons read as they always have. The reason is then put on one line and cut to REASON_MAX characters: a proxy's error
+// page must not swamp the result.
 const { redactOutput } = require('../host/output-redaction.js');
 
 const REASON_MAX = 300;
 
 /**
  * What pcf prints for `err`: its message, and — when the SDK kept the reason for a failure to reach Dataverse out of the message — that
- * reason after a colon, cleaned and bounded. `messageMax` cuts the message part only (pcf-dataverse.js keeps a read's reason short).
+ * reason after a colon, cleaned and bounded. `messageMax` cuts the message part only (pcf-dataverse.js keeps a read's reason short);
+ * `scrub` is a further cleaner for the reason, run after the output guard (pcf-push.js passes scrubSecrets).
  * @param {unknown} err
- * @param {{ messageMax?: number }} [options]
+ * @param {{ messageMax?: number, scrub?: (text: string) => string }} [options]
  * @returns {string}
  */
-function errorText(err, { messageMax } = {}) {
+function errorText(err, { messageMax, scrub } = {}) {
   const message = messageOf(err);
   const head = (text) => (messageMax ? text.slice(0, messageMax) : text);
   const raw = hiddenTransportReason(err, message);
-  // Compared before cleaning: the scrubber rewrites URLs, so a reason the message already quotes would no longer match it after.
+  // Compared before cleaning: a scrubber rewrites URLs, so a reason the message already quotes would no longer match it after.
   if (!raw || normalized(message).includes(normalized(raw))) return head(message);
-  const reason = clean(raw);
+  const reason = clean(raw, scrub);
   if (!reason) return head(message);
   return `${head(message.slice(0, -1))}: ${reason}`;
 }
@@ -63,14 +67,16 @@ function hiddenTransportReason(err, message) {
   return text.trim();
 }
 
-function clean(text) {
+function clean(text, scrub) {
   let cleaned;
   try {
-    // The guard reads the raw text first: the pattern scrubber below rewrites URLs and `key=value` pairs, which could break up a
+    // The guard reads the raw text first: a scrubber such as scrubSecrets rewrites URLs and `key=value` pairs, which could break up a
     // spelling of an obtained token the guard would otherwise recognise.
-    cleaned = scrubSecrets(redactOutput(text));
+    cleaned = redactOutput(text);
+    if (scrub) cleaned = scrub(cleaned);
   } catch {
-    // redactOutput refuses a text it cannot check rather than guess; the reason is then left out, never printed unchecked.
+    // redactOutput refuses a text it cannot check rather than guess (and a scrubber that throws is treated the same); the reason is
+    // then left out, never printed unchecked.
     return '';
   }
   cleaned = cleaned.replace(/\s+/g, ' ').trim();

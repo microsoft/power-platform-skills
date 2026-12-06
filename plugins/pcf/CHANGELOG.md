@@ -25,7 +25,7 @@ Preview. This section also covers what first shipped as 1.0.0 and 1.0.1: the `/p
 ### Fixed
 
 - When `pac pcf push` loses its publish to a SQL deadlock (1205), the publish is sent again, each re-send exactly once, and the result reports how many sends were made.
-- When the Azure CLI is signed out or Dataverse cannot be reached, `pcf-inventory.js`, `verify-pcf.js` and the push's read-back again say why (for example "Run 'az login' first."), not only which address failed; the reason is redacted like the rest of the output.
+- When the Azure CLI is signed out or Dataverse cannot be reached, `pcf-inventory.js`, `verify-pcf.js` and the push's read-back again say why (for example "Run 'az login' first."), in the same words as before, not only which address failed.
 - grid-customizer renders Choice cells with their formatted label.
 - An Azure CLI token read that times out, or that the sign-in check stops early, no longer leaves the Azure CLI running in the background.
 - `check-auth.js` no longer reports success for an identity that cannot read customizations (no security role in the environment); it fails with `no_customization_role` and names a role to ask for.

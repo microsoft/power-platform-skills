@@ -346,8 +346,9 @@ function scrubbedTail(text, maxLines) {
 }
 
 // An error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (errorText, lib/pcf-error-text.js).
+// The reason goes through scrubSecrets as well as the output guard, as every reason this script reports does.
 function errorReason(err) {
-  return errorText(err);
+  return errorText(err, { scrub: scrubSecrets });
 }
 
 async function readRegistration({ envOrigin, solution, publisherPrefix, manifest }) {

@@ -1,12 +1,13 @@
 'use strict';
 // lib/pcf-error-text.js: the reason the bundled SDK keeps out of a "Transport failure reaching <url>." message is printed again after it,
-// cleaned (the output guard, then the pattern scrubber) and bounded; every other error is printed as its message, unchanged.
+// cleaned (the output guard; a caller's scrubber after it when one is passed) and bounded; every other error is printed as its message,
+// unchanged.
 // The transport failures here are the SDK's own, made by its real connection over an HTTP client that throws as the production one does
 // when it gets no token or no answer (host/sdk-http-client.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { REASON_MAX, errorText } = require('../lib/pcf-error-text.js');
+const { REASON_MAX, errorText, scrubSecrets } = require('../lib/pcf-error-text.js');
 const { makePcfSdk, findCustomControl, dependentsOf } = require('../lib/pcf-dataverse.js');
 const { noteToken } = require('../host/output-redaction.js');
 
@@ -31,7 +32,8 @@ async function transportFailure(cause) {
 test('the Azure CLI reason the SDK keeps in the cause is printed after the message', async () => {
   const err = await transportFailure(new Error(`Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`));
   assert.equal(err.message, `${LEAD}.`, 'the SDK message holds no reason (the case this restores)');
-  assert.equal(errorText(err), `${LEAD}: Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
+  assert.equal(errorText(err), `${LEAD}: Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`);
+  assert.equal(errorText(err, { scrub: scrubSecrets }), `${LEAD}: Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
 });
 
 test('a network cause is printed after the message, and where-used reasons carry it too', async () => {
@@ -43,16 +45,19 @@ test('a network cause is printed after the message, and where-used reasons carry
   assert.match(whereUsed.reason, /^Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/RetrieveDependentComponents\S*: Request failed: getaddrinfo ENOTFOUND contoso\.crm\.dynamics\.com$/);
 });
 
-test('a secret in the cause is redacted: an obtained token, a JWT-shaped value, a key=value secret and a URL query', async () => {
+test('the output guard withholds an obtained token in the cause; a scrubber, when passed, cleans the rest', async () => {
   const obtained = 'obtained-token-0123456789abcdefghijklmnop';
   noteToken(obtained);
   const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYWtlciJ9.c2lnbmF0dXJlLXZhbHVl';
   const err = await transportFailure(new Error(`proxy said ${obtained} and ${jwt} access_token=abc123secret via https://proxy.contoso.com/p?sig=topsecret`));
-  const text = errorText(err);
-  for (const secret of [obtained, jwt, 'abc123secret', 'topsecret']) assert.equal(text.includes(secret), false, `${secret} is not printed: ${text}`);
-  assert.match(text, /<redacted-jwt>/);
-  assert.match(text, /access_token=<redacted>/);
-  assert.match(text, /https:\/\/proxy\.contoso\.com\/…/);
+  const guarded = errorText(err);
+  assert.equal(guarded.includes(obtained), false, `the obtained token is not printed: ${guarded}`);
+  assert.equal(guarded, `${LEAD}: proxy said <token> and ${jwt} access_token=abc123secret via https://proxy.contoso.com/p?sig=topsecret`);
+  const scrubbed = errorText(err, { scrub: scrubSecrets });
+  for (const secret of [obtained, jwt, 'abc123secret', 'topsecret']) assert.equal(scrubbed.includes(secret), false, `${secret} is not printed: ${scrubbed}`);
+  assert.match(scrubbed, /<redacted-jwt>/);
+  assert.match(scrubbed, /access_token=<redacted>/);
+  assert.match(scrubbed, /https:\/\/proxy\.contoso\.com\/…/);
 });
 
 test('a long cause is put on one line and bounded', async () => {
