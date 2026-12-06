@@ -296,6 +296,18 @@ test('a suite script test that loads the internal factory through the alias is r
   assert.deepEqual(found, ['scripts/run-tests.js:1 internal-factory', 'scripts/tests/sneaky.test.js:2 internal-factory']);
 });
 
+test('a sibling plugin\'s load of the internal factory is reported whether it is spelled through the alias or relatively', () => {
+  const root = tree({
+    'plugins/model-apps/engine/create-with-profile.js': 'module.exports = {};',
+    'plugins/model-apps/engine/index.js': "module.exports = require('./create-with-profile.js');",
+    'plugins/pcf/scripts/tests/alias.test.js': "require('#model-apps/engine/create-with-profile.js');",
+    'plugins/pcf/scripts/tests/relative.test.js': "\nrequire('../../../model-apps/engine/create-with-profile.js');",
+    'plugins/pcf/scripts/tests/public.test.js': "require('#model-apps/engine/index.js');",
+  });
+  const found = internalFactoryRequires(path.join(root, 'plugins', 'model-apps'), path.join(root, 'suite')).map((v) => `${v.file}:${v.line} ${v.rule}`).sort();
+  assert.deepEqual(found, ['../pcf/scripts/tests/alias.test.js:1 internal-factory', '../pcf/scripts/tests/relative.test.js:2 internal-factory']);
+});
+
 // Every host binds the engine through this one factory, so its shape is what they share: one export, and a fresh frozen set of
 // ports per call, one property per port. Which ports it holds is not pinned: a change that needs one adds it.
 test('the shared Node ports factory is plain: one export, nodePorts, answering a fresh frozen object of ports', () => {

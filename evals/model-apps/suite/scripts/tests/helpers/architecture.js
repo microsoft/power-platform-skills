@@ -636,7 +636,8 @@ function internalFactoryRequires(pluginRoot, testsRoot = pluginRoot === PLUGIN_R
     for (const entry of fs.readdirSync(pluginsDir, { withFileTypes: true })) {
       const sibling = path.join(pluginsDir, entry.name);
       if (!entry.isDirectory() || sibling === pluginRoot) continue;
-      found.push(...factoryLoadsIn(sibling, factory, false, (abs) => toPosix(path.relative(pluginRoot, abs)), caseless));
+      // The repository's '#model-apps/*' alias reaches this plugin from a sibling's files as well, so it resolves here too.
+      found.push(...factoryLoadsIn(sibling, factory, false, (abs) => toPosix(path.relative(pluginRoot, abs)), caseless, [], pluginRoot));
     }
   }
   return found;
