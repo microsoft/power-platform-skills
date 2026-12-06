@@ -8,10 +8,11 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [2.30.0]
 
 - **Custom page telemetry on by default:** `/genpage` adds Application Insights only when you ask to measure something; `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` turns it off. Plugin usage telemetry is unchanged.
-- **Your app folder is upgraded in place** to a new workspace format the first time a build applies; earlier plugin versions cannot open it afterwards.
+- **Your app folder is upgraded in place** the first time a build applies; earlier plugin versions cannot open it, so copy it first to go back.
 - **Stricter teardown:** dry runs only read; deletes check each item's kind and version first; publishes that cannot be proved safe are held back; the app is kept if page ownership is unclear.
 - **A wrong environment stops early:** an unreachable or mistyped `--env` stops before any write.
-- **Created once:** after a lost, timed-out or rate-limited answer, forms, views, dashboards, rules and flows are not sent again; the stop or next run names what finishes the job.
+- **Created once:** after a lost, timed-out or rate-limited answer, forms, views, dashboards, business rules and flows are not sent again; the stop or next run names what finishes the job.
+- **After a dropped connection** a build reads before re-sending a create, and continues with the table, duplicate rule, Custom API, variable or connection reference it finds.
 - **Publish stops say what was sent;** an app waits while a change to its table may have been sent but is not yet confirmed. A chart already live no longer owes a publish.
 - **New dashboards are published** and never deleted (`docs/plain-dashboard-publication.md`).
 - **Labels no longer fall back to English (1033).**
