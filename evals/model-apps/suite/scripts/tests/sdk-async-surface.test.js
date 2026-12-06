@@ -42,7 +42,7 @@
 // https://github.com/microsoft/power-platform-skills/issues/475, where the corpus below doubles as
 // the acceptance suite for the replacement.
 // ---------------------------------------------------------------------------------------------
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
@@ -53,6 +53,9 @@ const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const SCRIPTS_DIR = path.resolve(PLUGIN_ROOT, 'scripts');
 const ENGINE_WRITER_DIR = path.resolve(PLUGIN_ROOT, 'engine', 'build', 'writer');
+// The suite's scripts/ (its tests, helpers, fixtures and runner) sat under the plugin's scripts/ before they moved out of the plugin,
+// and the scan read them there: they stay in it.
+const SUITE_SCRIPTS_DIR = path.resolve(TESTS_ROOT, 'scripts');
 // The SDK calls the scan finds in engine/build/writer once the leaf parts (forms grids, site map fence, …) and the table parts
 // (view-defs, security, publish, …) had moved in; see the floor assertion in the scan test. Raise it as parts move in; never lower it.
 const WRITER_CALLS_FLOOR = 77;
@@ -362,8 +365,11 @@ function pluginSourceFiles() {
   // The build writer's parts are held to the same rule where they moved: a part moved from scripts/lib/build-writer into
   // engine/build/writer must not drop out of the scan when it moves.
   walk(ENGINE_WRITER_DIR);
+  walk(SUITE_SCRIPTS_DIR);
   return out;
 }
+
+const inSuite = (file) => file.startsWith(SUITE_SCRIPTS_DIR + path.sep);
 
 test('every SDK generic-surface call in the plugin is awaited', () => {
   const findings = [];
@@ -371,6 +377,8 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
   let calls = 0;
   let writerCalls = 0;
   let waived = 0;
+  let suiteScanned = 0;
+  let sawRunner = false;
 
   for (const file of pluginSourceFiles()) {
     // This file names the methods in prose and in its own pattern definitions; scanning it would
@@ -378,12 +386,14 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
     if (path.basename(file) === path.basename(__filename)) continue;
     const raw = fs.readFileSync(file, 'utf8');
     scanned++;
+    if (inSuite(file)) suiteScanned++;
+    if (file === path.join(SUITE_SCRIPTS_DIR, 'run-tests.js')) sawRunner = true;
     const hits = findUnawaitedCalls(raw);
     calls += hits.candidates;
     if (file.startsWith(ENGINE_WRITER_DIR + path.sep)) writerCalls += hits.candidates;
     waived += hits.waived || 0;
     for (const h of hits) {
-      const finding = `${path.relative(SCRIPTS_DIR, file)}:${h.line}: [${h.kind}] ${h.text}`;
+      const finding = `${inSuite(file) ? path.relative(TESTS_ROOT, file) : path.relative(SCRIPTS_DIR, file)}:${h.line}: [${h.kind}] ${h.text}`;
       if (!findings.includes(finding)) findings.push(finding);
     }
   }
@@ -394,6 +404,8 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
   // The parts of the build writer that moved into the engine hold most of the form and site map calls; seeing them proves the
   // second root is walked. A floor, not an exact count: a part moving in adds calls, and none should ever silently leave.
   assert.ok(writerCalls >= WRITER_CALLS_FLOOR, `the scan found the SDK calls in engine/build/writer (saw ${writerCalls})`);
+  // The suite's scripts/ is the third root: its tests, helpers and runner, which the scan read when they sat in the plugin.
+  assert.ok(suiteScanned > 1000 && sawRunner, `the scan walked the suite's scripts/ and its runner (saw ${suiteScanned} files)`);
   // The waiver must stay RARE and deliberate. If this ever grows large, the rule is being routed
   // around rather than followed.
   assert.ok(waived <= 5, `only a handful of deliberate ${OPT_OUT} waivers exist (saw ${waived})`);
