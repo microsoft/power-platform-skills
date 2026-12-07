@@ -905,6 +905,103 @@ test('ADO 6691205 rebuild: a table that answers without the lookup column says "
   assert.deepStrictEqual(r.warnings, []);
 });
 
+test('the label reads send each column as one encoded $filter literal, take no row of a column not asked for, and put only a table name of logical-name shape in a path', async () => {
+  const { readColumnLabels, readTableLabel } = require('../../../../../plugins/model-apps/engine/features/tables/lookup-labels.js');
+  const asked = [];
+  const answering = (rows) => ({ get: async (p) => { asked.push(p); return { status: 200, headers: {}, body: { value: rows } }; } });
+  const odd = "a&b#c+d'e%27 f";
+  const got = await readColumnLabels(answering([{ LogicalName: 'CONTOSO_PROJECTID', DisplayName: label([[1033, 'Project']]) }]), 'contoso_task', ['contoso_projectid', odd]);
+  assert.strictEqual(got.state, 'ok', 'a row of an asked column in another letter case is that column');
+  assert.strictEqual(asked[0], `/EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,DisplayName&$filter=LogicalName eq 'contoso_projectid' or LogicalName eq '${encodeURIComponent("a&b#c+d''e%27 f")}'`);
+  assert.strictEqual(new URLSearchParams(asked[0].split('?')[1]).get('$filter'), "LogicalName eq 'contoso_projectid' or LogicalName eq 'a&b#c+d''e%27 f'", 'one filter value, read back whole');
+  for (const rows of [[{ LogicalName: 'contoso_otherid', DisplayName: label([[1033, 'Other']]) }], [{ LogicalName: 7 }], [null]]) {
+    assert.deepStrictEqual(await readColumnLabels(answering(rows), 'contoso_task', ['contoso_projectid']), { state: 'error', why: 'the response carried a column that was not asked for' }, JSON.stringify(rows));
+  }
+  asked.length = 0;
+  assert.deepStrictEqual(await readColumnLabels(answering([]), 'contoso_task', ['contoso_\uD800id']), { state: 'error', why: 'a column name is not well-formed text' });
+  for (const table of ["contoso_task')/x?", 'contoso task', 'contoso_t%61sk', '', 7]) {
+    assert.strictEqual((await readColumnLabels(answering([]), table, ['contoso_projectid'])).state, 'error', String(table));
+    assert.strictEqual((await readTableLabel(answering([]), table, 1033)).state, 'error', String(table));
+  }
+  assert.deepStrictEqual(asked, [], 'no request is sent for a name that cannot be sent as it is');
+});
+
+// The parent table's label read answers with the table it read (`LogicalName`), and its label goes into a write — the lookup column's
+// create, or the relabel of an old default. So the answer must name the table asked for (in any letter case, as Dataverse matches a
+// logical name); one naming another table, or none, is not used: the lookup is labelled exactly as when the table is not found (the
+// name the spec gives), and the build says it could not read the label. The physical sends are the real SDK's HTTP client's writes.
+const ACCOUNT_LABEL_READ = /EntityDefinitions\(LogicalName='account'\)\?\$select=LogicalName,DisplayName$/;
+const PLANTED = 'Planted Contact';
+const parentAnswers = {
+  'not found': { status: 404, headers: {}, body: {} },
+  'another table': { status: 200, headers: {}, body: { LogicalName: 'contact', DisplayName: label([[1033, PLANTED]]) } },
+  'no table name': { status: 200, headers: {}, body: { DisplayName: label([[1033, PLANTED]]) } },
+  'a table name that is not text': { status: 200, headers: {}, body: { LogicalName: ['account'], DisplayName: label([[1033, PLANTED]]) } },
+  'the table in another letter case': { status: 200, headers: {}, body: { LogicalName: 'Account', DisplayName: label([[1033, 'Client Account']]) } },
+};
+
+test('readTableLabel uses a label only from an answer that names the table asked for', async () => {
+  const { readTableLabel } = require('../../../../../plugins/model-apps/engine/features/tables/lookup-labels.js');
+  const reading = (answer) => ({ get: async () => answer });
+  assert.deepStrictEqual(await readTableLabel(reading(parentAnswers['the table in another letter case']), 'account', 1033), { state: 'ok', label: 'Client Account' });
+  assert.deepStrictEqual(await readTableLabel(reading(parentAnswers['not found']), 'account', 1033), { state: 'absent' });
+  for (const which of ['another table', 'no table name', 'a table name that is not text']) {
+    const got = await readTableLabel(reading(parentAnswers[which]), 'account', 1033);
+    assert.strictEqual(got.state, 'error', which);
+    assert.ok(!JSON.stringify(got).includes(PLANTED) && !JSON.stringify(got).includes('contact'), `${which}: the answer's text is not carried`);
+  }
+});
+
+test('REAL BUNDLE: a parent label answered for another table is never written to the lookup column it creates', async () => {
+  const spec = specOf([task()], [oneToMany('account', { schemaName: 'contoso_AccountId' })]);
+  const created = {};
+  for (const [which, answer] of Object.entries(parentAnswers)) {
+    const { sdk, writes } = await realSdk([exists('contoso_task'), [ACCOUNT_LABEL_READ, answer]]);
+    const warnings = [];
+    await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: () => {}, total: 20 }), spec, apply: true, preResolvedLanguageCode: 1033, warn: (w) => warnings.push(w) });
+    assert.ok(!JSON.stringify(writes).includes(PLANTED), `${which}: no physical write carries the other table's label`);
+    const post = writes.find((w) => /\/RelationshipDefinitions$/.test(w.url));
+    created[which] = { labels: labelsOf(post), warnings };
+  }
+  assert.deepStrictEqual(created['not found'], { labels: [[1033, 'Account']], warnings: [] });
+  for (const which of ['another table', 'no table name', 'a table name that is not text']) {
+    assert.deepStrictEqual(created[which].labels, created['not found'].labels, `${which}: labelled as for a table not found`);
+    assert.ok(created[which].warnings.some((w) => /could not read the display name of table 'account'/.test(w)), `${which}: ${JSON.stringify(created[which].warnings)}`);
+  }
+  assert.deepStrictEqual(created['the table in another letter case'].labels, [[1033, 'Client Account']]);
+});
+
+test('REAL BUNDLE (rebuild): a parent label answered for another table is never written over a lookup\'s old default', async () => {
+  const spec = specOf([task()], [{ type: 'OneToMany', referenced: 'account', referencing: 'contoso_task', lookup: { schemaName: 'contoso_AccountId' } }]);
+  const id = '33333333-3333-3333-3333-333333333333';
+  const relabelled = {};
+  for (const [which, answer] of Object.entries(parentAnswers)) {
+    const { sdk, writes } = await realSdk([
+      exists('contoso_task'), exists('account'),
+      [/OneToManyRelationships/, { status: 200, headers: {}, body: { value: [{ SchemaName: 'contoso_account_task', ReferencingEntity: 'contoso_task', ReferencingAttribute: 'contoso_accountid' }] } }],
+      [COLUMN_LABEL, { status: 200, headers: {}, body: { value: [{ LogicalName: 'contoso_accountid', DisplayName: label([[1033, 'account']]) }] } }],
+      [/Attributes\(LogicalName='contoso_accountid'\)\?\$select=MetadataId,AttributeType/, { status: 200, headers: {}, body: { MetadataId: id, AttributeType: 'Lookup' } }],
+      [new RegExp(`Attributes\\(${id}\\)/Microsoft.Dynamics.CRM.LookupAttributeMetadata`), {
+        status: 200,
+        headers: {},
+        body: {
+          '@odata.context': 'x', LogicalName: 'contoso_accountid', SchemaName: 'contoso_AccountId', AttributeType: 'Lookup', Targets: ['account'],
+          DisplayName: label([[1033, 'account']]), RequiredLevel: { Value: 'None', CanBeChanged: true, ManagedPropertyLogicalName: 'canmodifyrequirementlevelsettings' },
+        },
+      }],
+      [ACCOUNT_LABEL_READ, answer],
+    ]);
+    await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: () => {}, total: 40 }), spec, apply: true, preResolvedLanguageCode: 1033, reconcileLookupLabels: true, warn: () => {} });
+    assert.ok(!JSON.stringify(writes).includes(PLANTED), `${which}: no physical write carries the other table's label`);
+    relabelled[which] = writes.filter((w) => w.verb === 'PUT').map((w) => (w.body.DisplayName.LocalizedLabels || []).map((l) => [l.LanguageCode, l.Label]));
+  }
+  assert.deepStrictEqual(relabelled['not found'], [[[1033, 'Account']]]);
+  for (const which of ['another table', 'no table name', 'a table name that is not text']) {
+    assert.deepStrictEqual(relabelled[which], relabelled['not found'], `${which}: relabelled as for a table not found`);
+  }
+  assert.deepStrictEqual(relabelled['the table in another letter case'], [[[1033, 'Client Account']]]);
+});
+
 const contactLookup = () => specOf([task()], [oneToMany('contact', { schemaName: 'contoso_ContactId' })]);
 const contactEnv = (labels, parentLabel) => rebuildEnv({ labels, relationship: 'contoso_contact_task', referenced: 'contact', lookup: 'contoso_contactid', parentLabel });
 const PARENT_READ = /\(LogicalName='contact'\)\?\$select=LogicalName,DisplayName$/;

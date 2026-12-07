@@ -343,6 +343,29 @@ test('the published read takes a content of null as zero bytes; an answer withou
   assert.deepEqual(await answer({ webresourceid: OTHER, content: null }), { state: 'unreadable' }, 'another row\'s answer is never this row\'s');
 });
 
+test('the lookup by name sends the name as one encoded $filter literal; a row of another name is unreadable, never "absent", so nothing is created', async () => {
+  const asked = [];
+  const reads = (rows) => webResourceReads({ get: async (p) => { asked.push(p); return { status: 200, body: { value: rows } }; } });
+  const reserved = "contoso_/a&b#c+d'e%27 f.js";
+  assert.deepEqual(await reads([{ webresourceid: WID, name: reserved.toUpperCase(), webresourcetype: 3 }]).byName(reserved),
+    { state: 'ok', rows: [{ id: WID, name: reserved.toUpperCase(), type: 3, etag: undefined }] }, 'a row of the name in another letter case is that name');
+  // The `/` stays as itself (a web resource is named like a path, and those names reach the wire as they always did); the rest is encoded.
+  assert.equal(asked[0], "/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq 'contoso_/a%26b%23c%2Bd''e%2527%20f.js'");
+  assert.equal(new URLSearchParams(asked[0].split('?')[1]).get('$filter'), "name eq 'contoso_/a&b#c+d''e%27 f.js'", 'one filter value, read back whole');
+  assert.deepEqual(await reads([{ webresourceid: OTHER, name: 'contoso_/scripts/other.js', webresourcetype: 3 }]).byName(NAME), { state: 'unreadable' });
+  assert.deepEqual(await reads([{ webresourceid: WID, name: NAME, webresourcetype: 3 }, { webresourceid: OTHER, name: 'contoso_/x.js', webresourcetype: 3 }]).byName(NAME), { state: 'unreadable' });
+  assert.deepEqual(await reads([]).byName('contoso_/\uD800.js'), { state: 'unreadable' }, 'a name that is not well-formed text is not sent');
+
+  // Through the plan: the server holds no row of the name, and its answer carries a row of another name.
+  const srv = server(null);
+  const client = clientOf(srv);
+  const answering = { ...client, get: async (p) => (/\$filter=name eq/.test(p) ? { status: 200, headers: {}, body: { value: [{ webresourceid: OTHER, name: 'contoso_/scripts/other.js', webresourcetype: 3 }] } } : client.get(p)) };
+  const { plan, result } = await run(srv, declared('var v = 2;'), { managed: fakeManaged(), creates: passThroughCreates() }, { reads: webResourceReads(answering) });
+  assert.notEqual(plan.action, 'create');
+  assert.deepEqual(codes(result.unknown), ['web-resource-lookup-unreadable']);
+  assert.equal(srv.writes.length, 0, 'nothing is created or written');
+});
+
 test('real SDK: emptying a bound web resource that reads back as content null is confirmed by the build\'s own read, with no receipt; a rerun writes nothing', async () => {
   const srv = server('var v = 1;');
   emptyAsNull(srv);

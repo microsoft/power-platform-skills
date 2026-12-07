@@ -257,6 +257,64 @@ test('no app, two apps, an unreadable layer or component list, an unknown table 
   await assert.rejects(resolveCommandStateContext(readerFor(org), { appUniqueName: ' ' }), { code: 'command-state-context-unverified' });
 });
 
+// The unique name is the spec's text inside a $filter value; the app's id then scopes every row the run edits.
+test('the app lookup sends a reserved-character unique name as one $filter value, and refuses an answered app of another name', async () => {
+  for (const name of ['contoso_a&b', 'contoso_a#b', 'contoso_a+b', "contoso_o'brien", 'contoso_a%27b', 'contoso_a b']) {
+    const org = createCommandStateOrg({ tables: TABLES, apps: [{ appmoduleid: APP_ID, uniquename: name }] });
+    const context = await resolveCommandStateContext(readerFor(org), { appUniqueName: name, entities: ['contoso_ticket'] });
+    assert.strictEqual(context.appId, APP_ID, name);
+    const url = new URL(org.requests[0].url);
+    assert.strictEqual(url.hash, '', name);
+    assert.deepStrictEqual([...url.searchParams.keys()], ['$select', '$filter'], name);
+    assert.strictEqual(url.searchParams.get('$filter'), `uniquename eq '${name.replace(/'/g, "''")}'`, name);
+  }
+  // The same app in another letter case is the app asked for: Dataverse matches the name without regard to case.
+  const cased = createCommandStateOrg({ tables: TABLES, overrides: (req) => (req.path.startsWith('/appmodules?') ? json(200, { value: [{ appmoduleid: APP_ID, uniquename: 'CONTOSO_SUPPORT' }] }) : undefined) });
+  assert.strictEqual((await resolveCommandStateContext(readerFor(cased), { appUniqueName: 'contoso_Support', entities: ['contoso_ticket'] })).appId, APP_ID);
+  for (const [answered, said] of [
+    ['contoso_other', /the lookup answered an app of another unique name$/],
+    [undefined, /the lookup answered an app whose unique name is no value/],
+    [7, /the lookup answered an app whose unique name is a number/],
+    ['contoso_\u001b[2J\n', /the lookup answered an app of another unique name$/],
+  ]) {
+    const org = createCommandStateOrg({ tables: TABLES, overrides: (req) => (req.path.startsWith('/appmodules?') ? json(200, { value: [{ appmoduleid: OTHER_APP_ID, uniquename: answered }] }) : undefined) });
+    await assert.rejects(resolveCommandStateContext(readerFor(org), { appUniqueName: 'contoso_Support', entities: ['contoso_ticket'] }), (err) => {
+      assert.strictEqual(err.code, 'command-state-context-unverified', String(answered));
+      assert.match(err.message, said);
+      // The answered name is the service's text: never quoted in a halt.
+      assert.doesNotMatch(err.message, /contoso_other|2J/);
+      assert.doesNotMatch(err.message, /[\u0000-\u001f\u007f-\u009f]/);
+      return true;
+    }, String(answered));
+    assert.deepStrictEqual(org.requests.map((r) => r.path.replace(/\?.*/, '')), ['/appmodules'], 'the other app\u2019s id is never used');
+    assert.deepStrictEqual(org.writes(), []);
+  }
+});
+
+// A spec's unique name with the padding a command line trims, or in another Unicode normalisation form, names the app it spells: the
+// name is put in one canonical form (trimmed, NFC) before it is sent and before the answered app is compared with it, through the
+// helper every lookup of this kind uses (engine/contract/odata.js). The wrong-row check is not weakened: another name is refused.
+test('a padded or NFD/NFC-equivalent app unique name finds its app; an app of another name is still refused', async () => {
+  const nfc = 'contoso_Caf\u00e9';
+  const nfd = 'contoso_Cafe\u0301';
+  for (const [asked, answered, sent] of [
+    ['contoso_Support ', 'contoso_Support', 'contoso_Support'],
+    [' contoso_Support\u00a0', 'CONTOSO_SUPPORT', 'contoso_Support'],
+    [nfd, nfc, nfc],
+    [nfc, nfd, nfc],
+  ]) {
+    const org = createCommandStateOrg({ tables: TABLES, overrides: (req) => (req.path.startsWith('/appmodules?') ? json(200, { value: [{ appmoduleid: APP_ID, uniquename: answered }] }) : undefined) });
+    const context = await resolveCommandStateContext(readerFor(org), { appUniqueName: asked, entities: ['contoso_ticket'] });
+    assert.strictEqual(context.appId, APP_ID, JSON.stringify(asked));
+    assert.strictEqual(new URL(org.requests[0].url).searchParams.get('$filter'), `uniquename eq '${sent}'`, JSON.stringify(asked));
+  }
+  for (const [asked, answered] of [['contoso_Support ', 'contoso_Other'], [nfd, 'contoso_Cafe'], [nfc, 'contoso_Caf\u00e8'], ['contoso_Support', 'contoso_Support_']]) {
+    const org = createCommandStateOrg({ tables: TABLES, overrides: (req) => (req.path.startsWith('/appmodules?') ? json(200, { value: [{ appmoduleid: OTHER_APP_ID, uniquename: answered }] }) : undefined) });
+    await assert.rejects(resolveCommandStateContext(readerFor(org), { appUniqueName: asked, entities: ['contoso_ticket'] }), /the lookup answered an app of another unique name$/, JSON.stringify(answered));
+    assert.deepStrictEqual(org.requests.map((r) => r.path.replace(/\?.*/, '')), ['/appmodules'], JSON.stringify(answered));
+  }
+});
+
 // The design keeps ETags, digests and raw responses out of the feature's halts and journals: every read this module makes, refused with
 // the service's own words (here carrying a row version) or cut with no answer, is said by its status, Dataverse code or system code alone.
 test('a refused or unanswered read is said by its status and code, never by the service\'s text', async () => {
