@@ -8,8 +8,8 @@
       "modulesInCycles": 17
     },
     "closureSize": {
-      "engine/contract/spec-lint.js": 41,
-      "scripts/host/app-spec.js": 37
+      "engine/contract/spec-lint.js": 42,
+      "scripts/host/app-spec.js": 38
     },
     "hardIoKinds": {
       "engine/bindings.js": 0,
@@ -191,6 +191,7 @@
       "engine/contract/result-schema.js": 0,
       "engine/contract/row-version.js": 0,
       "engine/contract/rule-settlement.js": 0,
+      "engine/contract/sample-row-key.js": 0,
       "engine/contract/schema-feature-contract.js": 0,
       "engine/contract/solution-component-types.js": 0,
       "engine/contract/solution-inventory-kinds.js": 0,
@@ -359,6 +360,7 @@
       "engine/features/tables/org-language.js": 0,
       "engine/features/tables/provision-input.js": 0,
       "engine/features/tables/relationship-metadata.js": 0,
+      "engine/features/tables/sample-key-answers.js": 0,
       "engine/features/tables/schema-facts.js": 0,
       "engine/features/tables/schema-feature-contract.js": 0,
       "engine/features/tables/schema-metadata.js": 0,

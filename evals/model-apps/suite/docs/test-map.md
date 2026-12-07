@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1191 stamped files.
+1192 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 49 | 4 | 0 | 55 |
-| build | 280 | 62 | 8 | 34 | 0 | 384 |
+| build | 281 | 62 | 8 | 34 | 0 | 385 |
 | cli | 39 | 16 | 6 | 7 | 0 | 68 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
 | engine-core | 100 | 11 | 4 | 5 | 0 | 120 |
@@ -441,6 +441,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-bindings.test.js`
     - `scripts/tests/managed-create-batch.test.js`
     - `scripts/tests/publish-halt-warning.test.js`
+    - `scripts/tests/sample-row-keys.test.js`
     - `scripts/tests/sdk-build-declared.test.js`
     - `scripts/tests/stable-view-refused-create.test.js`
     - `scripts/tests/translation-labels.test.js`

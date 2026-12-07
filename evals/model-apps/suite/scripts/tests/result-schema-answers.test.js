@@ -356,10 +356,10 @@ BRANCHES.push(
 );
 
 // data.plan and data.add answer the build's sample-data phase: here over a stand-in environment and SDK
-// (engine/tests/helpers/sample-data-op-vectors.js), a keyed and a keyless group of two rows each, the rows by reference through the port.
+// (engine/tests/helpers/sample-data-op-vectors.js), two keyed groups of two rows each, the rows by reference through the port.
 BRANCHES.push(
   { op: 'data.plan', label: 'a plan of two tables', ...sampleDataCase('data.plan'), shows: (r) => r.steps.length === 2 && r.steps.every((s) => s.phase === 'sample-data') },
-  { op: 'data.add', label: 'a keyed and a keyless group inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
+  { op: 'data.add', label: 'two keyed groups inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
 );
 // solution.settings answers what the template and import runs (engine/features/solution/settings-run.js) answer: here over its two
 // ports held in memory (engine/tests/helpers/solution-settings-vectors.js), a fresh world per run. A failed run throws, so only its

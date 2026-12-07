@@ -82,8 +82,17 @@ async function makerAddsResidualFilter(org) {
   if (res.statusCode >= 300) throw new Error(`the maker's edit answered ${res.statusCode}: ${res.body}`);
 }
 
+// The previous release's bundle predates `withTransport`, which this release's sample-data phase requires (an SDK without it is refused
+// before any sample row is written: features/tables/sample-key-answers.js sampleSeedingView). That release's own engine seeded through
+// the SDK itself, and an SDK whose view is itself is exactly that to this engine, so the previous build seeds as it did then.
+const seedsAsItself = (factory) => (options) => {
+  const sdk = factory(options);
+  if (typeof sdk.withTransport !== 'function') sdk.withTransport = function itself() { return this; };
+  return sdk;
+};
+
 const SDKS = {
-  previous: () => withVendoredCompiler(requirePrevious().createMakerSdk),
+  previous: () => seedsAsItself(withVendoredCompiler(requirePrevious().createMakerSdk)),
   current: () => createMakerSdk,
 };
 

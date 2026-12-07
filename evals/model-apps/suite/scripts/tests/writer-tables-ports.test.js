@@ -1,9 +1,10 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The sample-data phase writes its one warning (a group of sample rows with no idempotency key) through the writer's diagnostics
-// port (`callInputs.ports.diagnostics.line`, engine/ports/writer.js), not to the process's stderr: the phase runs in engine/ with no
-// host, so the line must reach whatever the host composed. On the local route that port is keep-primary's stderr report
-// (sdk-build.js nodeWriterPorts), which writes the same text to the same stream, so the command line prints what it printed.
-// A caller that hands the phase no diagnostics port is refused by name before the phase reads or sends anything.
+// The sample-data phase says what it has to say through the writer's diagnostics port (`callInputs.ports.diagnostics.line`,
+// engine/ports/writer.js), never to the process's stderr: the phase runs in engine/ with no host, so a line must reach whatever the
+// host composed. On the local route that port is keep-primary's stderr report (sdk-build.js nodeWriterPorts). The one line it used to
+// write (a group of sample rows with no key a re-run could match) is now a refusal, so a keyed group writes nothing there, and a keyless
+// one is refused before any row is sent. A caller that hands the phase no diagnostics port is refused by name before the phase reads
+// or sends anything.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -11,26 +12,26 @@ const { sampleDataPhase } = require('../../../../../plugins/model-apps/engine/bu
 const { makeRunner } = require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 
-// One table whose sample rows have neither a single-column alternate key nor a non-empty primary name: the phase warns before it
-// sends the group, as entity-provision.test.js's keyless case shows for the provisioning call itself.
+// One table whose two sample rows are keyed by their primary name; KEYLESS_SPEC's rows have neither a single-column alternate key nor
+// a non-empty primary name, as entity-provision.test.js's keyless case has for the provisioning call itself.
 const SPEC = Object.freeze({
   solution: { uniqueName: 'S', publisherPrefix: 'new' },
   entities: [{ schemaName: 'new_log', displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }],
   relationships: [],
-  sampleData: { new_log: [{ new_tier: 'x' }, {}] },
+  sampleData: { new_log: [{ new_name: 'A' }, { new_name: 'B' }] },
 });
-const KEYLESS = 'WARNING: sample rows for new_log have no idempotency key (no single-column alternate key, and not every row has a non-empty new_name) '
-  + '— a re-run or a retried insert will DUPLICATE these 2 row(s). Add a single-column alternate key or give every row a unique new_name value.\n';
+const KEYLESS_SPEC = Object.freeze({ ...SPEC, sampleData: { new_log: [{ new_tier: 'x' }, {}] } });
 
-function phaseInputs(ports, sent) {
-  // Row ids as Dataverse answers them: a keyless insert is proved only by a valid id per row (engine/transport/insert-outcome.js).
+function phaseInputs(ports, sent, spec = SPEC) {
+  // Row ids as Dataverse answers them: an insert is proved only by a valid id per row (engine/transport/insert-outcome.js).
   const sdk = {
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (group) => {
       sent.push(group);
       return { createdIds: { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] } };
     },
   };
-  const callInputs = { spec: SPEC, sdk, sampleData: SPEC.sampleData, provision: {}, has: () => true, opts: {}, ports };
+  const callInputs = { spec, sdk, sampleData: spec.sampleData, provision: {}, has: () => true, opts: {}, ports };
   const attemptState = {
     runner: makeRunner({ emit: () => {}, total: 1 }),
     result: { created: { records: {} } },
@@ -48,15 +49,25 @@ async function processStderrDuring(fn) {
   return seen;
 }
 
-test('sample data: the keyless warning goes through the diagnostics port, and nothing of the phase\'s own reaches process.stderr', async () => {
+test('sample data: a keyed group is sent once and says nothing, and nothing of the phase\'s own reaches process.stderr', async () => {
   const memory = createMemoryWriterPorts();
   const sent = [];
   const { callInputs, attemptState } = phaseInputs(memory.ports, sent);
   const direct = await processStderrDuring(() => sampleDataPhase(callInputs, attemptState));
-  assert.deepEqual(memory.lines(), [KEYLESS]);
+  assert.deepEqual(memory.lines(), []);
   assert.deepEqual(direct, []);
-  assert.equal(sent.length, 1, 'the group is still sent once, after the warning');
+  assert.equal(sent.length, 1, 'the group is sent once');
   assert.deepEqual(attemptState.result.created.records, { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] });
+});
+
+test('sample data: a group with no key a re-run could match is refused before it is sent, and writes no line anywhere', async () => {
+  const memory = createMemoryWriterPorts();
+  const sent = [];
+  const { callInputs, attemptState } = phaseInputs(memory.ports, sent, KEYLESS_SPEC);
+  let err = null;
+  const direct = await processStderrDuring(async () => { err = await sampleDataPhase(callInputs, attemptState).then(() => null, (e) => e); });
+  assert.match(String(err && err.message), /^sample-data failed: sampleData\['new_log'\]\[0\]: this row has no new_name value/);
+  assert.deepEqual([sent, memory.lines(), direct, attemptState.result.created.records], [[], [], [], {}]);
 });
 
 test('sample data: with no diagnostics port the phase is refused by name, before it reads the spec or sends a row', async () => {

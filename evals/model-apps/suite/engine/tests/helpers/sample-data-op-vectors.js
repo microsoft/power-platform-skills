@@ -4,10 +4,11 @@
 // calls it, over the same stand-in SDK and reads: the steps, the warning lines, every insert sent, the ids recorded and the refusal must
 // be the phase's own, call for call. Plain ECMAScript, so the SAME vectors run in Node and inside a hosted realm (helpers/hosted-realm.js).
 //
-// The scenarios: a plan with and without the data-model phase in the same build; an insert of a keyed and a keyless group; an insert
-// whose answer is lost (a dropped connection after the request left), which must stop with SAMPLE_DATA_OUTCOME_UNKNOWN and not send the
-// insert again; a re-run after that stop, which must find the keyed rows already there and insert none of them twice; a re-run within one
-// invocation after a later step stopped, which must not send a keyless group's proved insert again. Then a host missing a port method:
+// The scenarios: a plan with and without the data-model phase in the same build; an insert of two keyed groups; a keyless group (rows a
+// re-run could not match), refused before any group is sent; an insert whose answer is lost (a dropped connection after the request left),
+// which must stop with SAMPLE_DATA_OUTCOME_UNKNOWN and not send the insert again; a re-run after that stop, which must find the keyed rows
+// already there and insert none of them twice; a re-run within one invocation after a later step stopped, which must insert neither group
+// twice. Then a host missing a port method:
 // refused CAPABILITY_UNAVAILABLE, naming it, before any row is read or any request is sent.
 
 const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
@@ -21,7 +22,7 @@ const CAPABILITIES = ['environment'];
 const plain = (value) => (value === undefined ? '<undefined>' : JSON.parse(JSON.stringify(value)));
 const GUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-// A customer table whose rows are keyed by their name, and a ticket table whose rows have no name (no key a re-run can match them by).
+// A customer and a ticket table whose rows are keyed by their name; KEYLESS_TICKETS have no name (no key a re-run can match them by).
 const SPEC = {
   solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },
   app: { name: 'Contoso' },
@@ -35,8 +36,9 @@ const SPEC = {
 };
 const ROWS = {
   contoso_customer: [{ contoso_name: 'Fabrikam', contoso_tier: 'Pro' }, { contoso_name: 'Northwind', contoso_tier: 'Basic' }],
-  contoso_ticket: [{ contoso_note: 'first' }, { contoso_note: 'second' }],
+  contoso_ticket: [{ contoso_name: 'T1', contoso_note: 'first' }, { contoso_name: 'T2', contoso_note: 'second' }],
 };
+const KEYLESS_TICKETS = [{ contoso_note: 'first' }, { contoso_note: 'second' }];
 const DATA_MODEL = {
   entities: {
     contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' },
@@ -51,10 +53,12 @@ function environment() {
 }
 
 // A stand-in Maker SDK over `env`: seedRecordGraph inserts a group's rows as CreateMultiple does — a keyed group (matchOn) finds each
-// row already there by its key and inserts only the rest, a keyless one inserts every row — and answers one id per row. `lose` names a
+// row already there by its key and inserts only the rest, a group without one (never sent: the phase refuses it) would insert every
+// row — and answers one id per row. `lose` names a
 // table whose insert leaves and whose answer is lost (the rows are written, the connection drops): the SDK's ConnectionError of status 0.
 function standInSdk(env, log, { lose = null } = {}) {
   return {
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     async seedRecordGraph(groups) {
       const group = groups[0];
       const table = group.entityLogical;
@@ -141,7 +145,7 @@ async function planOf(spec, dataModelInRun) {
   const { sampleData: rows, ...rest } = spec;
   const engine = engineOver({ environment: { sampleRows: () => rows } });
   const envelope = await engine.run({ op: 'data.plan', input: { spec: rest, ...(dataModelInRun ? { dataModelInRun } : {}) } });
-  return { viaOp: envelope.ok ? plain(envelope.result) : failureOf(envelope.error), direct: { steps: plain(sampleSteps(spec, dataModelInRun)).map(({ phase, label }) => ({ phase, label })) } };
+  return { viaOp: envelope.ok ? plain(envelope.result) : failureOf(envelope.error.cause !== undefined ? envelope.error.cause : envelope.error), direct: { steps: plain(sampleSteps(spec, dataModelInRun)).map(({ phase, label }) => ({ phase, label })) } };
 }
 
 // Each scenario, run directly and through the operation, each over its own copy of the environment: the two must match.
@@ -204,18 +208,21 @@ async function sampleDataOpVectors() {
   const secured = { ...spec, entities: [{ ...SPEC.entities[0], columns: [...SPEC.entities[0].columns, { schemaName: 'contoso_limit', displayName: 'Limit', type: 'Text', maxLength: 100, isSecured: true }] }, SPEC.entities[1]],
     sampleData: { ...ROWS, contoso_customer: ROWS.contoso_customer.map((row) => ({ ...row, contoso_limit: '5000' })) } };
   const plans = { alone: await planOf(spec, false), withDataModel: await planOf(spec, true), secured: await planOf(secured, false), securedWithDataModel: await planOf(secured, true) };
+  // The plan of a keyless group: refused as the insert refuses it, in the same words.
+  const keylessPlan = (await planOf({ ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } }, false)).viaOp;
   const scenarios = [];
-  scenarios.push(await both('insert a keyed and a keyless group', null, { spec }));
+  scenarios.push(await both('insert two keyed groups', null, { spec }));
+  scenarios.push(await both('a keyless group is refused before any group is sent', null, { spec: { ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } } }));
   scenarios.push(await both('with the data model in the same build', null, { spec, dataModelInRun: true }));
   scenarios.push(await both('an insert whose answer is lost', null, { spec, lose: 'contoso_customer' }));
   // The re-run after that stop: the customers were written by the lost insert; found by their key, none is inserted again.
   scenarios.push(await both('a re-run after a lost answer', (env) => direct(env, { spec, lose: 'contoso_customer' }), { spec }));
-  // One invocation's whole-run retry: the first attempt inserted both groups, then stopped on a later step; the keyless one is not sent again.
+  // One invocation's whole-run retry: the first attempt inserted both groups, then stopped on a later step; neither is inserted twice.
   scenarios.push(await both('a re-run in the same invocation', null, { spec, seeded: true }));
   const refusals = {};
   for (const method of ['sampleRows', 'withSampleRun', 'emit', 'line', null]) refusals[method || 'no environment port'] = await missingPort(method);
   const withheld = { undefined: await rowsWithheld(undefined), null: await rowsWithheld(null) };
-  return { plans, scenarios: plain(scenarios), refusals, withheld, shared: plain(await sharedRecords()) };
+  return { plans, keylessPlan, scenarios: plain(scenarios), refusals, withheld, shared: plain(await sharedRecords()) };
 }
 
 // One run's request and a factory of fresh ports for it (the result-schema tests): data.plan or data.add over the spec's rows, a fresh

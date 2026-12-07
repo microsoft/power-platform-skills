@@ -42,9 +42,11 @@ test('under Node every call the slice sends was declared before it was sent, and
   assert.deepEqual(charts.describedAgain.sent.map((s) => s[0]), ['findArtifact', 'createArtifact', 'pushArtifact', 'addSolutionComponent', 'findArtifact', 'fetchArtifact', 'getArtifact', 'updateRecord']);
   assert.match(charts.descriptionRefused.warnings[0], /could not reconcile its description/);
   assert.equal(charts.descriptionRefused.answer, 'done', 'a refused description write does not fail the build');
-  // The keyless warning reaches the writer's diagnostics port, as one line.
-  assert.equal(sampleData.seeded.lines.length, 1);
-  assert.match(sampleData.seeded.lines[0], /^WARNING: sample rows for contoso_customer have no idempotency key/);
+  // Every group is keyed, so the phase says nothing through the writer's diagnostics port; a customer with no key is refused before any row is sent.
+  assert.deepEqual(sampleData.seeded.lines, []);
+  assert.deepEqual(sampleData.seeded.sent.map((s) => s[0]), ['seedRecordGraph', 'seedRecordGraph']);
+  assert.match(sampleData.refusedKeyless.answer.threw.message, /^sample-data failed: sampleData\['contoso_customer'\]\[1\]: this row has no contoso_name value/);
+  assert.deepEqual([sampleData.refusedKeyless.sent, sampleData.refusedKeyless.lines], [[], []]);
   assert.deepEqual(sampleData.securedThenSeeded.sent.map((s) => s[0]), ['dataverse.get', 'seedRecordGraph', 'seedRecordGraph']);
   assert.equal(sampleData.refusedUnsecured.answer.threw.code, 'COLUMN_NOT_SECURED');
   assert.deepEqual(sampleData.refusedUnsecured.sent.map((s) => s[0]), ['dataverse.get'], 'no row is sent once a seeded secured column is found unsecured');

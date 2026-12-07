@@ -104,6 +104,7 @@ function environment({ tables = {}, solutions = [], publishers = [], fail = {}, 
     insertStatusValue: async (...args) => { call('insertStatusValue', args); return 100000000 + counts.insertStatusValue; },
     createAlternateKey: async (...args) => { call('createAlternateKey', args); return {}; },
     setColumnVisualization: async (...args) => { call('setColumnVisualization', args); return {}; },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       call('seedRecordGraph', [groups, opts]);
       const g = groups[0];
@@ -304,6 +305,7 @@ async function sampleVectors(ep, seams) {
   const spec = twoTables();
   spec.sampleData.contoso_customer.push({ contoso_tier: 'Basic' });
   const dataModel = { entities: { contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' }, contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' } }, statusReasonValues: {} };
+  // A second customer row with no name and no alternate key: a re-run could not find it, so the phase refuses it before it sends anything.
   await run('keyless', spec, dataModel);
   const keyed = twoTables();
   keyed.entities[0].alternateKeys = [{ schemaName: 'contoso_NameKey', displayName: 'Name', columns: ['contoso_name'] }];

@@ -365,7 +365,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // engine/contract/token-shapes.js, the rule output-redaction.js reads a token by its shape and a URL's query string in error text with,
 // and engine/support/url-query.js (a URL's query, which error text quotes a URL without) — no stable-identity module. 742 with
 // engine/support/shown-text.js, the bounded, control-escaped rendering a lookup's refusal quotes a name with — no stable-identity module.
-const TODAYS_ROUTE = { modules: 742, sha256: 'b413ea1f9c775db2c0ada24f564b01d60721d237edfd8f66c01d5775650d5428' };
+// 744 with engine/contract/sample-row-key.js, the one rule that says which column a table's sample rows are found by (validation and
+// the writer both ask it), and engine/features/tables/sample-key-answers.js, which reads the rows' lookup answers under that key's fold —
+// no stable-identity module.
+const TODAYS_ROUTE = { modules: 744, sha256: '00417fa2d8d9105b966458a2fd32c5f8619dfe6619daa7de06b81d210c2f1633' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

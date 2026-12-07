@@ -84,7 +84,7 @@ const IMPORTED = {
     'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-read-replay.js',
     'helpers/download-oracle.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
-    'lock-refused-page-publish-real-bundle.test.js', 'push-preview.test.js', 'sample-insert-once-real-bundle.test.js', 'sdk-options-real-bundle.test.js',
+    'lock-refused-page-publish-real-bundle.test.js', 'push-preview.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'table-create-lost-answer.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
     'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
     'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',

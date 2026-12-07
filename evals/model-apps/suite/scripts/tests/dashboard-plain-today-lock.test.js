@@ -143,7 +143,10 @@ async function todays() {
 // loaded set; reads, turns and requests are unchanged.
 // Modules 50c124b976588b7e since engine/support/url-query.js, the part of that rule a URL's query is read with, joined it; reads, turns
 // and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '50c124b976588b7e' });
+// Modules 20ad33d763a8f40c since the rule for a sample row's key (engine/contract/sample-row-key.js) and the sample-data step's reading of
+// its lookup of existing rows under the key's fold (engine/features/tables/sample-key-answers.js) joined the loaded set; reads, turns
+// and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '20ad33d763a8f40c' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

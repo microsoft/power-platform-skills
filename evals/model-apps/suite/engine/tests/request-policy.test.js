@@ -253,9 +253,11 @@ test('sample rows are bounded per table by count and by the length of the query 
   assert.equal(hostingAdd(spec({ sampleData: { contoso_task: rows(201) } })).code, 'HOSTED_SAMPLE_DATA_TOO_LARGE');
   const long = rows(120, (i) => `${'x'.repeat(200)} ${i}`);
   assert.equal(hostingAdd(spec({ sampleData: { contoso_task: long } })).code, 'HOSTED_SAMPLE_DATA_TOO_LARGE');
-  // A single-column alternate key every row fills is a key, whatever the primary name holds.
+  // A single-column alternate key every row fills is a key, whatever the primary name holds — when the spec declares its column, so
+  // its type is known (a key on an undeclared column is no key: its lookup could be sent as quoted text against a number).
   const keyed = spec({ sampleData: { contoso_task: [{ contoso_code: 'T1' }, { contoso_code: 'T2' }] } });
   keyed.entities[0].alternateKeys = [{ columns: ['contoso_code'] }];
+  keyed.entities[0].columns = [{ schemaName: 'contoso_code', type: 'Text' }];
   assert.equal(hostingAdd(keyed).allowed, true);
 });
 
@@ -541,7 +543,7 @@ test('generated: every string the policy encodes or coerces, given a lone surrog
     ['an object with its own toString', { toString() { toStringCalls += 1; return 'Task 1'; } }],
     ['an object whose toString throws', { toString() { throw new Error('coerced'); } }],
   ];
-  const keyed = (column) => ({ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name' }, columns: [], alternateKeys: [{ columns: [column] }] });
+  const keyed = (column) => ({ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name' }, columns: [{ schemaName: column, type: 'Text' }], alternateKeys: [{ columns: [column] }] });
   const positions = [
     // the value in the primary name column
     { name: 'the primary key value', build: (v) => spec({ sampleData: { contoso_task: [{ contoso_name: 'Task 1' }, { contoso_name: v }] } }), path: ['sampleData', 'contoso_task', 1], strings: true, values: true },

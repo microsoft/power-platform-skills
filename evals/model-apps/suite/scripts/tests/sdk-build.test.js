@@ -322,6 +322,7 @@ function mockSdk(opts = {}) {
       return { logicalName: o.schemaName.toLowerCase() };
     },
     createRecordsBulk: async (e, rows) => { calls.push({ name: 'createRecordsBulk', args: [e, rows] }); return rows.map((_, i) => `${e}-${i}`); },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       calls.push({ name: 'seedRecordGraph', args: [groups, opts] });
       const createdIds = {};

@@ -4,8 +4,8 @@
 // (engine/build/writer/sample-data.js, with field-security-steps.js's check of the seeded secured columns) send, say and answer over
 // a few scenarios: two tables made with their relationship and then their two charts (once with the lag of a table just made), a
 // chart created and one that exists with another description, a description write the service refuses, sample rows seeded after
-// their secured column is read as secured (one group without an idempotency key, whose warning goes to the writer's diagnostics
-// port), and the seed refused because a seeded secured column is not secured.
+// their secured column is read as secured, the seed refused because a seeded secured column is not secured, and the seed refused,
+// before any row is sent, because one customer has no key a re-run could match it by.
 //
 // The client is STRICT: a scenario declares every call it expects, in order and with its answer, before the phase runs, and a call
 // that was not declared next is refused and recorded — so the two realms are held to the same requests, not just the same answers.
@@ -41,7 +41,7 @@ function declaredClient(io) {
     updateRecord: method('updateRecord'),
     dataverse: { get: method('dataverse.get') },
   };
-  const sdk = { seedRecordGraph: method('seedRecordGraph') };
+  const sdk = { withTransport() { return this; }, seedRecordGraph: method('seedRecordGraph') };
   return {
     provision,
     sdk,
@@ -52,7 +52,7 @@ function declaredClient(io) {
 
 const io = () => ({ sent: [], undeclared: [], events: [], warnings: [], lines: [], notes: [] });
 
-const tablesSpec = ({ secured = false } = {}) => ({
+const tablesSpec = ({ secured = false, keyless = false } = {}) => ({
   solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },
   app: { name: 'Contoso' },
   entities: [
@@ -70,8 +70,8 @@ const tablesSpec = ({ secured = false } = {}) => ({
     { entity: 'contoso_customer', name: 'Customers by tier', chartType: 'pie', groupBy: 'contoso_tier', description: 'Customers per tier.' },
   ],
   sampleData: {
-    // The second customer has no name to match a row on, so its group goes without an idempotency key, and the phase warns.
-    contoso_customer: [{ contoso_name: 'Fabrikam', contoso_tier: 'Pro', ...(secured ? { contoso_creditlimit: '5000' } : {}) }, { contoso_tier: 'Basic' }],
+    // `keyless`: the second customer has no name, so a re-run could not match it, and the phase refuses the spec before it sends a row.
+    contoso_customer: [{ contoso_name: 'Fabrikam', contoso_tier: 'Pro', ...(secured ? { contoso_creditlimit: '5000' } : {}) }, { ...(keyless ? {} : { contoso_name: 'Northwind' }), contoso_tier: 'Basic' }],
     contoso_ticket: [{ contoso_name: 'T1', contoso_priority: 'High', $parent: { entity: 'contoso_customer', match: { contoso_name: 'Fabrikam' } } }],
   },
 });
@@ -125,21 +125,21 @@ async function chartsRun({ charts, makeRunner }, { existing, refuseDescription =
 }
 
 // One sample-data phase over the declared calls. `security`: the IsSecured the read answers for the seeded secured column, or null
-// for a spec with none (and so no read).
-async function sampleRun({ sampleData, makeRunner }, { security }) {
+// for a spec with none (and so no read). `keyless`: a customer has no key, and no seed is declared.
+async function sampleRun({ sampleData, makeRunner }, { security, keyless = false }) {
   const out = io();
   const client = declaredClient(out);
   if (security !== null) {
     client.declare('dataverse.get', () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_creditlimit', IsSecured: security }, { LogicalName: 'contoso_tier', IsSecured: false }] } }));
   }
   // One seed per table, parents first: the customers, then the tickets bound to them.
-  if (security !== false) {
+  if (security !== false && !keyless) {
     for (const base of [900, 910]) client.declare('seedRecordGraph', (groups) => ({ createdIds: { [groups[0].entityLogical]: groups[0].records.map((_, i) => GUID(base + i)) } }));
   }
   const runner = makeRunner({ emit: (e) => out.events.push(plain(e)), total: 9 });
   const result = { created: { records: {} } };
   const callInputs = {
-    spec: tablesSpec({ secured: security !== null }), sdk: client.sdk, provision: client.provision, sampleData: true,
+    spec: tablesSpec({ secured: security !== null, keyless }), sdk: client.sdk, provision: client.provision, sampleData: true,
     has: (phase) => phase !== 'data-model', opts: {},
     ports: { diagnostics: { line: (text) => { out.lines.push(String(text)); } } },
   };
@@ -248,6 +248,7 @@ async function writerTablesVectors(modules) {
       seeded: await sampleRun(modules, { security: null }),
       securedThenSeeded: await sampleRun(modules, { security: true }),
       refusedUnsecured: await sampleRun(modules, { security: false }),
+      refusedKeyless: await sampleRun(modules, { security: null, keyless: true }),
     },
   };
 }
