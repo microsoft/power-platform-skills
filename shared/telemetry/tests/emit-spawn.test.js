@@ -8,7 +8,7 @@ const path = require("node:path");
 
 const childProcess = require("node:child_process");
 
-const { fireAndForget } = require("../lib/emit-spawn");
+const { fireAndForget, callerPath } = require("../lib/emit-spawn");
 const { telemetryOptOutEnvVarName } = require("../lib/user-config");
 
 const EMIT_SPAWN = require.resolve("../lib/emit-spawn");
@@ -113,6 +113,66 @@ test("fireAndForget hands the event to a detached dispatcher and returns without
   assert.equal(child.unrefs, 1, "the caller's event loop does not wait for the dispatcher");
 });
 
+// A process's working folder is held open for as long as it runs: on Windows that folder (and every folder above it)
+// cannot be removed or renamed until the process ends. The dispatcher outlives its caller by design — it can spend
+// seconds on the local mirror's retention sweep and up to the POST timeout on the network — so started in the caller's
+// folder it kept a user's project folder, or a test's temporary folder, from being removed after the caller had exited.
+// It starts at the root of the drive it lives on instead: a folder that always exists and that nothing removes.
+test("the dispatcher does not start in the caller's working folder, which it would hold after the caller has exited", () => {
+  const { fireAndForget: dispatch, calls } = loadWithRecordedSpawn();
+  dispatch(sampleEvent, {});
+  const { cwd } = calls[0].options;
+  const dispatcher = path.resolve(calls[0].args[0]);
+  assert.equal(typeof cwd, "string", "a working folder is named, so the caller's is not inherited");
+  assert.equal(cwd, path.parse(dispatcher).root, "the root of the dispatcher's own drive");
+  assert.notEqual(path.resolve(cwd), process.cwd(), "never the caller's own folder");
+});
+
+// The dispatcher no longer shares the caller's working folder, so a relative path the caller hands it would name a
+// different file there. Each one is resolved against the caller's folder before it is handed over; a fully
+// qualified one is passed exactly as given.
+test("a relative path the caller hands the dispatcher still names the caller's file", () => {
+  withEnv({ POWER_PLATFORM_SKILLS_IKEY_JSON: undefined }, () => {
+    const { fireAndForget: dispatch, calls } = loadWithRecordedSpawn();
+    dispatch(sampleEvent, {
+      configDir: "config-dir",
+      fakeProbe: path.join("probes", "probe.json"),
+      ikeyJsonPath: path.join("plugin", "ikey.json"),
+    });
+    const { env } = calls[0].options;
+    assert.equal(env.POWER_PLATFORM_SKILLS_CONFIG_DIR, path.resolve("config-dir"));
+    assert.equal(env.POWER_PLATFORM_SKILLS_FAKE_HTTPS, path.resolve("probes", "probe.json"));
+    assert.equal(env.POWER_PLATFORM_SKILLS_IKEY_JSON, path.resolve("plugin", "ikey.json"));
+  });
+  withEnv({ POWER_PLATFORM_SKILLS_IKEY_JSON: path.join("override", "ikey.json") }, () => {
+    const { fireAndForget: dispatch, calls } = loadWithRecordedSpawn();
+    dispatch(sampleEvent, { ikeyJsonPath: "/plugin/ikey.json" });
+    assert.equal(calls[0].options.env.POWER_PLATFORM_SKILLS_IKEY_JSON, path.resolve("override", "ikey.json"), "the test override too");
+  });
+  // Empty means "not set" to the dispatcher, and stays empty.
+  const { fireAndForget: dispatch, calls } = loadWithRecordedSpawn();
+  withEnv({ POWER_PLATFORM_SKILLS_IKEY_JSON: undefined }, () => dispatch(sampleEvent, {}));
+  const { env } = calls[0].options;
+  assert.deepEqual(
+    [env.POWER_PLATFORM_SKILLS_CONFIG_DIR, env.POWER_PLATFORM_SKILLS_FAKE_HTTPS, env.POWER_PLATFORM_SKILLS_IKEY_JSON],
+    ["", "", ""]
+  );
+});
+
+// On Windows "\tmp\probe.json" and "/tmp/probe.json" count as absolute, yet name a folder on the CURRENT drive —
+// and the dispatcher's current drive is its own, not the caller's. A caller in D:\work that names "/tmp/probe.json"
+// means D:\tmp\probe.json, even when the dispatcher is installed on C:. path.win32 makes this checkable on any OS.
+test("a drive-less rooted path still names the file on the caller's drive", () => {
+  const caller = "D:\\work";
+  assert.equal(callerPath("/tmp/probe.json", caller, path.win32), "D:\\tmp\\probe.json");
+  assert.equal(callerPath("\\cfg", caller, path.win32), "D:\\cfg");
+  assert.equal(callerPath("probes\\probe.json", caller, path.win32), "D:\\work\\probes\\probe.json");
+  assert.equal(callerPath("C:\\plugin\\ikey.json", caller, path.win32), "C:\\plugin\\ikey.json", "a fully qualified path is kept");
+  assert.equal(callerPath("\\\\server\\share\\ikey.json", caller, path.win32), "\\\\server\\share\\ikey.json", "so is a UNC path");
+  assert.equal(callerPath("/tmp/probe.json", "/home/maker", path.posix), "/tmp/probe.json");
+  assert.equal(callerPath("", caller, path.win32), "", "empty still means not set");
+});
+
 test("dispatch never breaks the caller: a dispatcher that cannot start, or has already exited, is ignored", () => {
   const unstartable = loadWithRecordedSpawn({ throwOnSpawn: true });
   assert.doesNotThrow(() => unstartable.fireAndForget(sampleEvent, {}));
@@ -137,10 +197,10 @@ test("the dispatcher is started with a minimal environment: the caller's secrets
     dispatch(sampleEvent, {
       iKey: "ikey-value",
       collectorUrl: "https://collector.invalid/",
-      configDir: "/config-dir",
-      fakeProbe: "/probe.json",
+      configDir: path.resolve("/config-dir"),
+      fakeProbe: path.resolve("/probe.json"),
       cloud: "Public",
-      ikeyJsonPath: "/plugin/ikey.json",
+      ikeyJsonPath: path.resolve("/plugin/ikey.json"),
     });
     const env = calls[0].options.env;
 
@@ -168,10 +228,10 @@ test("the dispatcher is started with a minimal environment: the caller's secrets
     // What the dispatcher does need arrives as given.
     assert.equal(env.POWER_PLATFORM_SKILLS_IKEY, "ikey-value");
     assert.equal(env.POWER_PLATFORM_SKILLS_COLLECTOR, "https://collector.invalid/");
-    assert.equal(env.POWER_PLATFORM_SKILLS_CONFIG_DIR, "/config-dir");
-    assert.equal(env.POWER_PLATFORM_SKILLS_FAKE_HTTPS, "/probe.json");
+    assert.equal(env.POWER_PLATFORM_SKILLS_CONFIG_DIR, path.resolve("/config-dir"));
+    assert.equal(env.POWER_PLATFORM_SKILLS_FAKE_HTTPS, path.resolve("/probe.json"));
     assert.equal(env.POWER_PLATFORM_SKILLS_CLOUD, "Public");
-    assert.equal(env.POWER_PLATFORM_SKILLS_IKEY_JSON, "/plugin/ikey.json");
+    assert.equal(env.POWER_PLATFORM_SKILLS_IKEY_JSON, path.resolve("/plugin/ikey.json"));
   });
 });
 
