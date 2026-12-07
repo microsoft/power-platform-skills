@@ -8,10 +8,12 @@
     "page.sharedCheck": "on"
   },
   "hosting": {
-    "page.sharedCheck": "on"
+    "page.sharedCheck": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "page.sharedCheck": "[later] generative pages need the page backend on host ports and a pinned page compiler, which the service does not have yet"
+    }
   }
 }

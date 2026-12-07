@@ -1,6 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // app.list (engine/operations/app-list.js) run through the engine's one pipeline — under 'local', as `apps.js list` runs it, and
-// under 'hosting', where it is on when the host supplies an environment port:
+// under 'hosting' with its cell opened (the registered hosting profile has it 'later'), where it runs when the host supplies an
+// environment port:
 //   - both profiles list it;
 //   - a host with no environment port, or one without the reader's methods, is refused CAPABILITY_UNAVAILABLE naming the port,
 //     before any read;
@@ -15,7 +16,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 
-const { engine: E } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const { engine: E } = registeredEngine({ hostingOn: ['app.list'] });
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';

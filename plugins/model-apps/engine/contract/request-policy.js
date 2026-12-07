@@ -6,8 +6,10 @@
 //
 // Every switch is in the profile's one schema (engine/policy.js checks it): `operations`, `features`, `rules`, `reasons`.
 //   * coarse: the operation's cell, each App Spec feature's cell, and a feature's rollout flag;
-//   * finer: rules a hosted builder keeps even for a feature that is on, each switched by `profile.rules`. Their codes are
-//     the codes a hosted builder answers with today, so a host that adopts this module keeps its answers.
+//   * finer: rules a hosted builder keeps even for a feature that is on, each switched by `profile.rules`. The first five codes are
+//     the codes a hosted builder answers with today, so a host that adopts this module keeps its answers; `noAssignment` (no role
+//     or field security profile assigned to users or teams) and `chartMeasurePrimaryCount` (a chart counts its primary key, the
+//     one aggregate its writer sends over it) are the engine's own;
 //   * per call: the kinds a server enabled (`enabledKinds`) are checked whenever the caller supplies them. They are a fact
 //     about the server answering this call, not about the profile, so no profile switches them. The filter covers exactly the
 //     fourteen artifact kinds of KINDS below. Every other top-level section is outside it — `commandStates`,
@@ -64,6 +66,8 @@ const RULE_CODES = Object.freeze({
   inlineContent: 'HOSTED_INLINE_CONTENT_REQUIRED',
   sampleDataKeyed: 'HOSTED_SAMPLE_DATA_UNKEYED',
   sampleDataBounded: 'HOSTED_SAMPLE_DATA_TOO_LARGE',
+  noAssignment: 'HOSTED_ASSIGNMENT_UNSUPPORTED',
+  chartMeasurePrimaryCount: 'HOSTED_CHART_MEASURE_UNSUPPORTED',
 });
 const RULES = Object.freeze(Object.keys(RULE_CODES));
 // The per-call check of the kinds a server enabled: not a profile rule, but its refusals are listed with the rules'.
@@ -79,6 +83,9 @@ const KINDS = Object.freeze([
 
 // Rows one call may carry for one table.
 const MAX_SAMPLE_ROWS_PER_TABLE = 200;
+// The sections whose entries can assign what they define to users or teams (`assignTo`): a persona its security role, a field
+// security profile itself (contract/app-spec.js and contract/schema-feature-contract.js validate the lists).
+const ASSIGNING_SECTIONS = Object.freeze(['personas', 'fieldSecurityProfiles']);
 // Existing sample rows are found with ONE GET whose $filter names every row's key. Dataverse answers 414 for a URL near
 // 32 KB, so the filter's encoded length is held under this, which leaves room for the rest of the URL.
 const MAX_SEED_FILTER_LENGTH = 24000;
@@ -164,6 +171,15 @@ function specFindings(spec, malformedSections, rules) {
   if (!bad.has('webResources') && Array.isArray(spec.webResources)) {
     spec.webResources.forEach((wr, i) => { if (!isObject(wr) || typeof wr.name !== 'string') add('entry-malformed', ['webResources', i]); });
   }
+  // The two hosted rules below read one property of each entry, so each entry is held to being an object only when its rule is on.
+  if (rules.noAssignment === 'on') {
+    for (const section of ASSIGNING_SECTIONS) {
+      if (!bad.has(section) && Array.isArray(spec[section])) spec[section].forEach((entry, i) => { if (!isObject(entry)) add('entry-malformed', [section, i]); });
+    }
+  }
+  if (rules.chartMeasurePrimaryCount === 'on' && !bad.has('charts') && Array.isArray(spec.charts)) {
+    spec.charts.forEach((ch, i) => { if (!isObject(ch)) add('entry-malformed', ['charts', i]); });
+  }
   if (!bad.has('sampleData') && isObject(spec.sampleData)) {
     for (const [table, rows] of Object.entries(spec.sampleData)) rows.forEach((row, i) => { if (!isObject(row)) add('entry-malformed', ['sampleData', table, i]); });
   }
@@ -216,6 +232,8 @@ const REFUSAL_MESSAGES = Object.freeze({
   HOSTED_INLINE_CONTENT_REQUIRED: 'a web resource\'s contentPath cannot be read here: inline the file as content (text) or contentBase64 (binary).',
   HOSTED_SAMPLE_DATA_UNKEYED: 'a rebuild, or the engine\'s retry of an insert, would add these sample rows again, because not every row has a primary name value and the table has no single-column alternate key to match them on: give every row a unique primary name, or leave this table\'s sample rows out.',
   HOSTED_SAMPLE_DATA_TOO_LARGE: `these sample rows are more than one call can match against the table (at most ${MAX_SAMPLE_ROWS_PER_TABLE} rows, in a query Dataverse accepts): send fewer rows per call; rows already added are matched and skipped, so the rest can follow in later calls.`,
+  HOSTED_ASSIGNMENT_UNSUPPORTED: 'this host does not assign security roles or field security profiles to users or teams: remove assignTo, and have an administrator of the environment assign them.',
+  HOSTED_CHART_MEASURE_UNSUPPORTED: 'a chart\'s series is its table\'s primary key, and this host builds only a count of it: remove the chart\'s measure, or set it to "count".',
 });
 /** The message of a rule's refusal, from its code and its details (the kind, or the aspect of a table refused). */
 function refusalMessage(code, details) {
@@ -289,6 +307,22 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
       if (length > MAX_SEED_FILTER_LENGTH) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, filterLength: length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
       }
+    });
+  }
+  // Who holds a role or a field security profile is the environment administrator's decision: a persona's or a profile's
+  // `assignTo` ({ teams: [<guid>], users: [<guid>] }) would make it, so it is refused, whatever the lists hold.
+  if (on('noAssignment')) {
+    for (const section of ASSIGNING_SECTIONS) {
+      (Array.isArray(spec[section]) ? spec[section] : []).forEach((entry, index) => {
+        if (entry.assignTo !== undefined) refuse('noAssignment', { section, index });
+      });
+    }
+  }
+  // The chart writer sends `{ attribute: '<table>id', aggregate: ch.measure || 'count' }` as the series (build/writer/view-defs.js
+  // chartDef): the series is always the primary key, so the aggregate it would send is decided the same way here.
+  if (on('chartMeasurePrimaryCount')) {
+    (Array.isArray(spec.charts) ? spec.charts : []).forEach((ch, index) => {
+      if ((ch.measure || 'count') !== 'count') refuse('chartMeasurePrimaryCount', { section: 'charts', index });
     });
   }
   return refusals;

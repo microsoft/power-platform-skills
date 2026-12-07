@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1185 stamped files.
+1187 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 280 | 62 | 8 | 34 | 0 | 384 |
 | cli | 39 | 16 | 6 | 7 | 0 | 68 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 100 | 11 | 4 | 3 | 0 | 118 |
+| engine-core | 100 | 11 | 4 | 5 | 0 | 120 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 29 | 3 | 1 | 5 | 0 | 38 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
@@ -754,6 +754,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`
   - pin
+    - `engine/tests/hosted-boundary.test.js`
+    - `engine/tests/hosted-scope.test.js`
     - `scripts/tests/publication-barrier-shape.test.js`
     - `scripts/tests/surface-resolver.test.js`
 - root

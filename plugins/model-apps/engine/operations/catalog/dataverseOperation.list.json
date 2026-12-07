@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "dataverseOperation.list": "the listing is offered only behind the dataverse-operations feature flag, which the command line reads from its own process environment; no host carries that switch, and offering built-in operation bindings to a hosted author is its own reviewed change"
+      "dataverseOperation.list": "[pro-dev] the listing is offered only behind the dataverse-operations feature flag, which the command line reads from its own process environment; no host carries that switch, and offering built-in operation bindings to a hosted author is its own reviewed change"
     }
   }
 }

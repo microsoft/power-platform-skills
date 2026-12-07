@@ -11,12 +11,12 @@ can be enabled.
 | Name | Callable through the engine | `local` | `hosting` | Who runs it today |
 |---|---|---|---|---|
 | `spec.validate`, `spec.lint`, `spec.render` | yes | on | on | the engine |
-| `app.plan` | yes | on | on | the engine (a legacy port does the planning) |
-| `app.verify` | yes | on | on | the engine |
-| `app.read` | yes | on | off | the engine, over the host's per-call ports |
+| `app.plan` | yes | on | later | the engine, over the host's `files` port (and its `environment` port for a live plan); under `hosting`, refused by its cell |
+| `app.verify` | yes | on | later | the engine, over the host's `environment` and `files` ports; under `hosting`, refused by its cell |
+| `app.read` | yes | on | later | the engine, over the host's per-call ports; under `hosting`, refused by its cell |
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
-| `app.build` | under `local` yes; under `hosting` **no — policy only** | on | on | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, a host's own writer |
+| `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
 | `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
@@ -33,8 +33,28 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   The refusal has `outcome: 'nothing'` and `retry: false`, and its details are
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
-So a hosted engine today validates, lints, renders, plans and verifies. It does not build, add sample data
-or tear down. `scripts/tests/engine-profiles.test.js` holds these claims.
+So a hosted engine today validates, lints and renders, and nothing else. Every other hosting cell is
+`later` or `off`, the general Web API request (`dataverse.request`) and the reads included. Each reason of an
+operation, variant or App Spec feature cell that is not `on` starts with its class, so a refusal says whether
+the gap is planned or deliberate: `[later]` (offered once what the reason names exists; a `later` cell always
+has this tag), `[admin]` (an administrator's task), `[pro-dev]` (a developer's tool), `[not-hosted]`
+(meaningless in a sandbox) or `[service]` (the service owns it, as it owns creating the solution an app is
+built into). `engine/policy.js` refuses to load a profile in which such a reason has no tag; a rule's reason
+says why the rule is on and carries none. `engine/tests/hosted-scope.test.js` pins one row per hosting cell;
+`engine/tests/hosted-boundary.test.js` proves, on the shipped engine and its profiles, that nothing a hosted
+engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-profiles.test.js` holds the
+claims above. The engine also refuses to load a profile whose `name` is not the name it is registered under
+(`engine/profiles/index.js`).
+
+The `hosting` profile turns on seven rules, all `off` under `local`. Two of them exist for hosting only:
+`noAssignment` refuses a persona's or a field security profile's `assignTo` (`HOSTED_ASSIGNMENT_UNSUPPORTED`),
+because who holds a role is the environment administrator's decision; `chartMeasurePrimaryCount` refuses a
+chart whose `measure` is not a count (`HOSTED_CHART_MEASURE_UNSUPPORTED`), because a chart's series is its
+table's primary key. Rules are checked for every operation that carries an App Spec, apart from the three
+authoring ones (validate, lint, render); under `hosting` every such operation is `later` or `off`, so today
+neither of the two fires on any operation a hosted engine admits. A refusal names the App Spec section and
+index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
+receives keeps that section.
 
 ## Before a host enables writes
 

@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The read scripts' operations run through the engine's one pipeline on Node, over in-memory ports:
-//   - both profiles list each one (on for a host that binds its ports);
+//   - both profiles list each one (on for a host that binds its ports; hosting with its cell opened, below);
 //   - a host with no environment port, or one missing a method the operation calls, is refused CAPABILITY_UNAVAILABLE naming the
 //     port, before any call;
 //   - a failed read is OPERATION_FAILED carrying the thrown error whole under full diagnostics (the command line prints its words),
@@ -12,7 +12,9 @@ const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 
-const { engine: E } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const { engine: E } = registeredEngine({ hostingOn: ['customApi.list', 'language.list', 'table.list', 'solution.inspect', 'promotion.plan'] });
 const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
   profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: SERVICES,
 });

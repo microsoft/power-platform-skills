@@ -177,8 +177,8 @@ function redactionCases() {
 }
 
 // The run's engine. `probeEngineApi` answers an engine API whose hosting profile has dataverse.request ON. The registered hosting
-// profile has it on too (engine/operations/catalog/dataverse.request.json), for a host that supplies the environment port and the url
-// service; the probe sets the cell itself, so the guards stay held under a hosting profile with it on whatever the catalogue says.
+// profile has it off ([pro-dev]: engine/operations/catalog/dataverse.request.json, pinned by engine/tests/hosted-scope.test.js); the
+// probe sets the cell itself, so the guards stay held under a hosting profile with it on, ready for a host that is given it.
 // Everything else of the profile is the registered one, under its own name, so the engine treats the run as hosted (safe
 // diagnostics, pinned ports). Evaluated as it is in a bare V8 realm, so it reaches nothing outside its arguments.
 function probeEngineApi(engineApi, createEngineWithProfile, profiles) {

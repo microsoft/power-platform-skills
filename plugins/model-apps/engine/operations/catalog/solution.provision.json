@@ -8,10 +8,12 @@
     "solution.provision": "on"
   },
   "hosting": {
-    "solution.provision": "on"
+    "solution.provision": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "solution.provision": "[service] the service creates and owns the solution and publisher an app is built into, so a hosted engine never provisions them"
+    }
   }
 }

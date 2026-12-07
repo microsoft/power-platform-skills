@@ -8,10 +8,12 @@
     "connector.describe": "on"
   },
   "hosting": {
-    "connector.describe": "on"
+    "connector.describe": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "connector.describe": "[pro-dev] describing a connector's operations serves a developer wiring connectors, not a maker building an app in the service"
+    }
   }
 }

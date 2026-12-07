@@ -90,7 +90,9 @@
     "existingTableUnchanged": "off",
     "inlineContent": "off",
     "sampleDataKeyed": "off",
-    "sampleDataBounded": "off"
+    "sampleDataBounded": "off",
+    "noAssignment": "off",
+    "chartMeasurePrimaryCount": "off"
   },
   "reasons": {},
   "limits": {

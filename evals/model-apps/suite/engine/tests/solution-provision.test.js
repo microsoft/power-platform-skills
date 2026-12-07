@@ -1,7 +1,8 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // solution.provision (engine/operations/solution-provision.js) run through the engine's one pipeline (createEngine: profile and
 // policy, snapshot, input shape, pinned ports, redaction, the safe envelope) — under 'local', as the command line runs it
-// (scripts/provision-solution.js), and under 'hosting', where it is on when the host supplies an environment port:
+// (scripts/provision-solution.js), and under 'hosting' with its cell opened (the registered hosting profile has it off: the service
+// creates the solution), where it runs when the host supplies an environment port:
 //   - a catalogue that registers it (and app.list) loads: an operation that reads no App Spec (request-policy.js NO_SPEC) may
 //     declare `features: 'none'`, while any other featureless operation still stops the engine at load;
 //   - a host with no environment port is refused CAPABILITY_UNAVAILABLE naming it, under the safe envelope too, before any call;
@@ -17,7 +18,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 
-const { engine: E, engineDir } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const { engine: E, engineDir } = registeredEngine({ hostingOn: ['solution.provision'] });
 const PUB = { publisherid: '2b1c0000-0000-4000-8000-0000000000a1', uniquename: 'contoso', customizationprefix: 'cto' };
 const INPUT = { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core', publisherUniqueName: 'contoso' };
 

@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The read operations the read scripts run (scripts/ai-preflight.js, …) on the engine's one pipeline, over in-memory ports:
-//   - the regenerated catalogue registers each, and both profiles list it on;
+//   - the regenerated catalogue registers each, and both profiles list it on (hosting with its cell opened, below);
 //   - a host with no port, or a port without one of the pinned methods, is refused CAPABILITY_UNAVAILABLE naming the port, under
 //     the safe envelope too, before any call (the in-memory port records every call, and records none);
 //   - each answers what its script prints, from the port calls its script made.
@@ -12,7 +12,11 @@ const { registeredEngine } = require('./helpers/registered-engine.js');
 
 const { parseUrlFacts } = require('../../../../../plugins/model-apps/scripts/host/contract-host.js');
 
-const { engine: E } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const { engine: E } = registeredEngine({
+  hostingOn: ['ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect'],
+});
 // Every engine here has the url service (Node's parser, what the command line hands), so an operation that parses a URL is refused for
 // its missing port, not for the service.
 const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {

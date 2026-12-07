@@ -9,7 +9,10 @@ const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { createEngine, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+// The safe answers are proved under hosting through app.plan or app.verify, which the registered hosting profile has 'later' (engine/tests/
+// hosted-scope.test.js pins that refusal): here `profile: 'hosting'` names that profile with those cells on (helpers/registered-engine.js).
+const createEngine = require('./helpers/registered-engine.js').deploymentEngine();
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment, untouchedVerifyEnvironment, withVerifyRun } = require('./helpers/verify-environment.js');
@@ -495,12 +498,8 @@ const MARKED_CASES = {
     { schemaName: 'zqmark_bad', displayName: 'zqmark', type: 'zqmark' }, { schemaName: 'zqmark_ref', displayName: 'zqmark', type: 'AutoNumber' },
   ] }] }), env: MARKED_ENV, specPath: 'zqmark', workspaceDir: 'zqmark' } }),
   'error:PLAN_REFUSED': () => localEngine(planning({ ok: false, errors: ['zqmark', { message: 'zqmark' }, 'entities[0] zqmark', new Error('zqmark')] })).run(markedPlan(markedSpec())),
-  'error:NOT_ENABLED_IN_PROFILE:operation': () => {
-    const profile = JSON.parse(JSON.stringify(PROFILES.hosting));
-    profile.operations['app.plan'] = 'off';
-    profile.reasons['app.plan'] = 'not offered here';
-    return createEngineWithProfile(planning(), profile, { capabilities: [...CAPABILITIES] }).run(markedPlan(markedSpec()));
-  },
+  // The registered hosting profile, whose app.plan cell is 'later'.
+  'error:NOT_ENABLED_IN_PROFILE:operation': () => createEngineWithProfile(planning(), PROFILES.hosting, { capabilities: [...CAPABILITIES] }).run(markedPlan(markedSpec())),
   'error:NOT_ENABLED_IN_PROFILE:variant': () => hostingEngine().run(markedPlan(markedSpec(), { changedOnly: true })),
   'error:NOT_ENABLED_IN_PROFILE:feature': () => hostingEngine().run(markedPlan(markedSpec({ pages: [{ key: 'zqmark', name: 'zqmark' }] }))),
   'error:FEATURE_DISABLED': () => localEngine(planning()).run(markedPlan(markedSpec({ forms: [{ entity: 'zqmark_task', name: 'zqmark', reconcile: 'declared' }] }))),
@@ -525,6 +524,8 @@ const MARKED_CASES = {
   [`refusal:${RULE_CODES.sampleDataKeyed}`]: () => hostingEngine().run(markedPlan(markedSpec({ sampleData: { zqmark_task: [{ zqmark_notes: 'zqmark' }] } }))),
   [`refusal:${RULE_CODES.sampleDataBounded}`]: () => hostingEngine().run(
     markedPlan(markedSpec({ sampleData: { zqmark_task: Array.from({ length: 201 }, (_, i) => ({ zqmark_name: `zqmark ${i}` })) } }))),
+  [`refusal:${RULE_CODES.noAssignment}`]: () => hostingEngine().run(markedPlan(markedSpec({ personas: [{ name: 'zqmark', assignTo: { teams: ['zqmark'], users: ['zqmark'] } }] }))),
+  [`refusal:${RULE_CODES.chartMeasurePrimaryCount}`]: () => hostingEngine().run(markedPlan(markedSpec({ charts: [{ entity: 'zqmark_task', name: 'zqmark', measure: 'zqmark' }] }))),
   [`refusal:${KIND_CODE}`]: () => hostingEngine().run(markedPlan(markedSpec({ views: [{ entity: 'zqmark_task', name: 'zqmark' }] })), { enabledKinds: ['entities'] }),
   'notice:TEARDOWN_LEAVES_ROWS': () => hostingEngine().run(markedPlan(markedSpec({ entities: [existing()], sampleData: { zqmark_existing: [{ zqmark_name: 'zqmark' }] } }))),
 };

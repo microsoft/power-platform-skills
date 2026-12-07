@@ -34,8 +34,8 @@
 //     fault, not a typed refusal listing every bad member — and a capability's METHOD is bound lazily, at the first run that calls
 //     it (bindings.js), so a method that is missing or throws is that run's answer, not createEngine's.
 // A raw Dataverse request (`dataverse.request`) is on when the host hands `environment` — its `origin()` and its
-// `request(request, { tokens })` — and the `url` service; there is no separate `http` or `dataverse` member. Under `hosting` it
-// keeps that profile's limits: a path under the bound environment's API root, no caller headers, a DELETE only when confirmed.
+// `request(request, { tokens })` — and the `url` service; there is no separate `http` or `dataverse` member. Its `hosting` cell is
+// `off`: it sends any method a caller names, so a hosted call is refused NOT_ENABLED_IN_PROFILE by that cell before any port is read.
 //
 // The two-argument form `createEngine(ports, { profile, capabilities, rollout, diagnostics, sdk, services, ownedInputs })` is the
 // earlier call, adapted here, at the boundary, to the same composition: `capabilities` names the ports the host supplies (inert

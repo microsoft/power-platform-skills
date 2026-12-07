@@ -16,7 +16,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { deploymentEngine, registeredEngine } = require('./helpers/registered-engine.js');
+// Admission is proved through app.plan and app.verify, which the registered hosting profile has 'later' (engine/tests/hosted-scope.test.js
+// pins that refusal): here `profile: 'hosting'` names that profile with those cells on, so every step after the operation cell is
+// proved under hosting as a host gets it once they are open.
+const createEngine = deploymentEngine();
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { planFiles } = require('./helpers/plan-files.js');
@@ -232,7 +237,7 @@ test('admission order: the operation name, then the input snapshot and its shape
   const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
   const off = JSON.parse(JSON.stringify(PROFILES.hosting));
   off.operations['app.plan'] = 'off';
-  off.reasons['app.plan'] = 'not offered here';
+  off.reasons['app.plan'] = '[later] not offered here';
   const offEngine = createEngineWithProfile(answeringPorts().ports, off, { capabilities: [...CAPABILITIES] });
   const misshapen = await offEngine.run({ op: 'app.plan', input: { spec: spec(), env: ENV, workspaceDir: 'w', options: {}, extra: 1 } });
   assert.equal(misshapen.error.code, CODES.INVALID_INPUT, 'the shape is checked before the cell');
@@ -877,6 +882,9 @@ const READ_INPUTS = {
 };
 
 test('a hosted engine is offered what its capabilities cover, and refuses the rest by the capability it lacks, before any port', async () => {
+  // What a host's capabilities cover, over a copy whose hosting profile has on every operation it has 'later' or closed for now
+  // (engine/tests/hosted-scope.test.js pins the registered cells), so the capability gate is proved for each as it will be once open.
+  const { createEngine } = registeredEngine({ hostingOn: ['app.plan', 'app.build', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'] }).engine;
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
   assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'every operation hosting has on, and this host\'s capabilities cover, is offered: app.plan runs in the engine over the files port, and needs no delegate');
   // The read operations need the environment port and nothing else: a host that does not declare it is not offered them, and each is

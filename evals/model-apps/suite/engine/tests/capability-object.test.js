@@ -18,6 +18,7 @@ const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operati
 const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 const { policyOnlyIn } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
+const { registeredEngine } = require('./helpers/registered-engine.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -219,15 +220,18 @@ test('the members are taken through takePorts: every bad member is named in one 
 
 // "Absent is undefined or null" holds for every member: null composes exactly as the member left out, and a hosted engine's
 // diagnostics stay safe.
+// table.list is 'later' under the registered hosting profile, so the hosting runs take a copy with its cell on.
 test('null is absent for diagnostics, sdk and inputs, as for every other member', async () => {
+  const opened = registeredEngine({ hostingOn: ['table.list'] }).engine.createEngine;
   for (const profile of ['local', 'hosting']) {
+    const make = profile === 'hosting' ? opened : createEngine;
     const throwing = new Proxy({}, { get: (_, key) => (typeof key === 'string' && key !== 'then' ? () => { throw new Error('the host\'s own words'); } : undefined) });
     const failing = { environment: throwing, url: SERVICES.url };
-    const omitted = createEngine({ profile, ...failing });
+    const omitted = make({ profile, ...failing });
     const omittedAnswer = await omitted.run({ op: 'table.list', input: {} });
     assert.equal(omittedAnswer.error.code, CODES.OPERATION_FAILED);
     for (const name of ['diagnostics', 'sdk', 'inputs']) {
-      const engine = createEngine({ profile, ...failing, [name]: null });
+      const engine = make({ profile, ...failing, [name]: null });
       assert.deepEqual(engine.describe(), omitted.describe(), `${profile}, ${name}: null`);
       assert.deepEqual(await engine.run({ op: 'table.list', input: {} }), omittedAnswer, `${profile}, ${name}: null`);
     }

@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "app.teardown.plan": "a teardown preview reads the page-ownership records a build keeps in its workspace, which a hosted engine does not have yet"
+      "app.teardown.plan": "[later] a teardown preview reads the page-ownership records a build keeps in its workspace, which a hosted engine does not have yet"
     }
   }
 }

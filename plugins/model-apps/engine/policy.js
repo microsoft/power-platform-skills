@@ -15,6 +15,19 @@ const { MAX_DEPTH_LIMIT } = require('./support/clone.js');
 
 const CELLS = Object.freeze(['on', 'off', 'later']);
 const RULE_CELLS = Object.freeze(['on', 'off']);
+// The class of an operation or feature a profile does not have on, as the first word of its reason, so a reader of the profile, of
+// describe() or of a refusal sees at once whether the gap is planned or deliberate:
+//   [later]       planned: a later change offers it here, once what the reason names exists (a 'later' cell always has this tag);
+//   [admin]       an administrator's task, not offered to the profile's callers;
+//   [pro-dev]     a developer's tool, not offered to the profile's callers;
+//   [not-hosted]  meaningless in a sandbox (it reads or writes a folder or an environment the caller names);
+//   [service]     the service around the engine owns it.
+// e.g. "[service] the service creates and owns the solution and publisher an app is built into, …".
+const REASON_TAGS = Object.freeze(['later', 'admin', 'pro-dev', 'not-hosted', 'service']);
+const reasonTag = (text) => {
+  const match = /^\[([a-z-]+)\] \S/.exec(text);
+  return match && REASON_TAGS.includes(match[1]) ? match[1] : null;
+};
 // A profile's whole schema. Anything else at its top level is refused: a cell kept under another key (a nested section, say) is
 // a cell nothing reads, so it would silently count as off — or as on.
 const SECTIONS = Object.freeze(['name', 'summary', 'operations', 'features', 'rules', 'reasons', 'limits']);
@@ -89,6 +102,12 @@ function assertProfileComplete(profile, known) {
       if (!hasReason(id) && policyOnly && cells[id] === 'on') {
         problems.push(`${section} '${id}' is "on" with no reason — it is policy only (the engine does not run it), so add "${id}": "<who runs it, and why not the engine>" to "reasons"`);
       } else if (!hasReason(id)) problems.push(`${section} '${id}' is "${cells[id]}" with no reason — add "${id}": "<why>" to "reasons", so a refusal can say why`);
+      else if (section !== 'rules' && cells[id] !== 'on') {
+        const tag = reasonTag(reasons[id]);
+        const tags = REASON_TAGS.map((t) => `[${t}]`).join(', ');
+        if (tag === null) problems.push(`${section} '${id}' is "${cells[id]}" and its reason has no class tag — start it with one of ${tags} and a space`);
+        else if (cells[id] === 'later' && tag !== 'later') problems.push(`${section} '${id}' is "later" but its reason is tagged [${tag}] — a 'later' cell is planned, so its reason starts with [later]`);
+      }
     }
     for (const id of Object.keys(cells)) {
       if (!expected.includes(id)) problems.push(`${section} '${id}' is classified but is not a known ${what} — remove it, or register it`);
@@ -223,4 +242,4 @@ function notCallable(id, profile, callable) {
   return engineError(CODES.OPERATION_NOT_CALLABLE, notCallableMessage(/** @type {string} */ (id), callable), { details });
 }
 
-module.exports = { CELLS, RULE_CELLS, SECTIONS, assertProfileComplete, gate, capabilityRefusal, requiredCapabilities, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable };
+module.exports = { CELLS, RULE_CELLS, REASON_TAGS, reasonTag, SECTIONS, assertProfileComplete, gate, capabilityRefusal, requiredCapabilities, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable };

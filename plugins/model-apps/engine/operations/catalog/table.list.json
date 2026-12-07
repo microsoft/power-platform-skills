@@ -8,10 +8,12 @@
     "table.list": "on"
   },
   "hosting": {
-    "table.list": "on"
+    "table.list": "later"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "table.list": "[later] the hosted path of this read runs through ports the host does not yet bind natively, and it stays closed until that path is proved in a bare runtime"
+    }
   }
 }

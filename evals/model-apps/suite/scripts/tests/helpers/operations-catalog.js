@@ -44,34 +44,19 @@ const HEADER = (what) => [
 
 // What a hosted runtime may run is decided in a reviewed edit of this list, not by a catalogue file: every hosting cell that is not
 // 'off' must be named here with its value. A catalogue file of a parallel unit that turns an operation on for hosting (or a new
-// operation that arrives on) fails to load until this list says so. request-policy.test.js pins the 'off' half.
+// operation that arrives on) fails to load until this list says so. engine/tests/hosted-scope.test.js pins every hosting cell, the
+// 'off' ones included.
+//
+// Only the three authoring operations are on: they are pure, so a hosted call sends nothing. Every write a hosted engine could
+// reach (solution.provision, solution.addPage, the general Web API request, the policy-only build) is closed, and plan, verify
+// and the reads are 'later' until each runs natively in a bare runtime with its own proof; engine/tests/hosted-scope.test.js
+// pins one row per hosting cell, and engine/tests/hosted-boundary.test.js proves that nothing admitted hosted sends a write.
 const HOSTING_NOT_OFF = Object.freeze({
-  'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on', 'app.plan': 'on', 'app.plan.changedOnly': 'later',
-  'app.build': 'on', 'app.build.changedOnly': 'later', 'app.verify': 'on',
-  // On for a host that binds the environment port (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it before any I/O); the
-  // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
-  'solution.provision': 'on', 'app.list': 'on',
-  'solution.addPage': 'on',
-  // Reads, on for a host that binds the ports each names (absent, the same CAPABILITY_UNAVAILABLE refusal before any I/O); the
-  // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
-  'ai.preflight': 'on',
-  'page.sharedCheck': 'on',
-  'table.lookupMetadata': 'on',
-  'app.commandStates': 'on',
-  'connector.describe': 'on',
-  'connection.list': 'on',
-  // The read scripts' operations: on for a host that binds their ports (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it
-  // before any I/O); the bare-V8 proofs are engine/tests/read-scripts-bare-v8.test.js.
-  'customApi.list': 'on',
-  'language.list': 'on',
-  'table.list': 'on',
-  'solution.inspect': 'on',
-  'promotion.plan': 'on',
-  // The general Web API request: on for a host that supplies the environment port (its bound origin and its one-attempt Web API
-  // transport) and the url service; absent, a CAPABILITY_UNAVAILABLE or SERVICE_UNAVAILABLE refusal naming it before any I/O. Its
-  // guards (target, method, body, redaction) are held on Node and in a bare V8 realm under a hosting profile with it on
-  // (engine/tests/dataverse-request-guards.test.js); engine/tests/request-policy.test.js pins the cell and the refusals.
-  'dataverse.request': 'on',
+  'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on',
+  'app.plan': 'later', 'app.plan.changedOnly': 'later', 'app.build': 'later', 'app.build.changedOnly': 'later', 'app.verify': 'later',
+  // Reads, 'later' until each is proved through a host's own native ports.
+  'app.read': 'later', 'solution.inspect': 'later', 'app.list': 'later', 'table.list': 'later', 'language.list': 'later',
+  'ai.preflight': 'later', 'table.lookupMetadata': 'later', 'app.commandStates': 'later',
 });
 // An id and a module name are written into generated JavaScript (a quoted string and a require path), so both are held to a plain
 // shape: an id of dotted lower-case words, a module a file name directly in engine/operations (no folder, no '..', no quote).

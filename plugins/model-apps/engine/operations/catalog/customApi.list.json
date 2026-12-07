@@ -8,10 +8,12 @@
     "customApi.list": "on"
   },
   "hosting": {
-    "customApi.list": "on"
+    "customApi.list": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "customApi.list": "[pro-dev] listing custom APIs serves a developer wiring server logic, not a maker building an app in the service"
+    }
   }
 }

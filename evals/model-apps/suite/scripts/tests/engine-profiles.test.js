@@ -28,6 +28,11 @@ const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/hos
 const { committedSpecs, mutations } = require('./helpers/cli-characterization.js');
 const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
+const { deploymentEngine } = require('../../engine/tests/helpers/registered-engine.js');
+// The registered hosting profile has app.plan, app.build and app.verify 'later' (engine/tests/hosted-scope.test.js pins each cell): what a
+// hosted plan or verification is refused, or offered, once those cells are on is proved over a copy with them on. Only engine/tests
+// may load the engine's internal factory, so the copy is made through that folder's helper.
+const deploymentOpen = deploymentEngine();
 
 const GOLDEN_DIR = path.join(__dirname, 'golden');
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -247,13 +252,18 @@ test('each refusal — capability, profile, rollout — comes back typed, names 
     },
     {
       engine: createEngine(untouchablePorts(), every({ profile: 'hosting', rollout: rolloutFlags({}) })),
+      request: { op: 'app.plan', input: { spec: sample(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } },
+      code: CODES.NOT_ENABLED_IN_PROFILE, says: /operation 'app\.plan' is 'later' in the 'hosting' profile: \[later\] \S/,
+    },
+    {
+      engine: deploymentOpen(untouchablePorts(), every({ profile: 'hosting', rollout: rolloutFlags({}) })),
       request: { op: 'app.plan', input: { spec: withPages, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } },
       code: CODES.NOT_ENABLED_IN_PROFILE, says: /'pages'.*'later' in the 'hosting' profile: \S/,
     },
     {
-      engine: createEngine(untouchablePorts(), every({ profile: 'hosting', rollout: rolloutFlags({}) })),
+      engine: deploymentOpen(untouchablePorts(), every({ profile: 'hosting', rollout: rolloutFlags({}) })),
       request: { op: 'app.verify', input: { spec: { ...sample(), customApis: [{ uniqueName: 'x' }] }, env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' } },
-      code: CODES.NOT_ENABLED_IN_PROFILE, says: /'customApis'.*'later' in the 'hosting' profile/,
+      code: CODES.NOT_ENABLED_IN_PROFILE, says: /'customApis'.*'off' in the 'hosting' profile: \[pro-dev\] /,
     },
     {
       engine: createEngine(untouchablePorts(), every({ profile: 'local', rollout: { ...rolloutFlags({}), 'declared:forms': false } })),
@@ -272,7 +282,7 @@ test('each refusal — capability, profile, rollout — comes back typed, names 
       code: CODES.UNKNOWN_OPERATION, says: /^(?![\s\S]*app\.deploy)/,
     },
     {
-      engine: createEngine(untouchablePorts(), every({ profile: 'hosting' })),
+      engine: deploymentOpen(untouchablePorts(), every({ profile: 'hosting' })),
       request: { op: 'app.plan', input: { spec: sample(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {}, changedOnly: true } },
       code: CODES.NOT_ENABLED_IN_PROFILE, says: /app\.plan\.changedOnly.*'later' in the 'hosting' profile: \S/,
     },
@@ -364,10 +374,11 @@ for (const name of Object.keys(PROFILES)) {
 }
 
 test('describe() shows a variant of an offered operation that the profile refuses, with its cell and reason; the local catalogue has none', () => {
-  const hosted = createEngine(allCapabilities(), every({ profile: 'hosting', rollout: rolloutFlags({}) })).describe();
+  const hosted = deploymentOpen(allCapabilities(), every({ profile: 'hosting', rollout: rolloutFlags({}) })).describe();
   const planOp = hosted.operations.find((o) => o.id === 'app.plan');
   assert.deepStrictEqual(planOp.refusedVariants, [{ id: 'app.plan.changedOnly', when: 'changedOnly is true', cell: 'later', reason: PROFILES.hosting.reasons['app.plan.changedOnly'] }]);
-  assert.match(renderCatalog('hosting', { rollout: rolloutFlags({}) }), /app\.plan\.changedOnly.*later/);
+  // The rendered catalogue is the registered profile's, where app.plan itself is 'later', so neither it nor its variant is listed there.
+  assert.doesNotMatch(renderCatalog('hosting', { rollout: rolloutFlags({}) }), /app\.plan/);
   // The authoring operations' two caller-named seams are off under hosting, whatever capabilities the host supplies.
   for (const [opId, id, when] of [['spec.lint', 'spec.lint.appDir', 'appDir is given'], ['spec.render', 'spec.render.envUrl', 'view is doc and envUrl is given']]) {
     assert.deepStrictEqual(hosted.operations.find((o) => o.id === opId).refusedVariants, [{ id, when, cell: 'off', reason: PROFILES.hosting.reasons[id] }]);
@@ -411,6 +422,7 @@ test('a name the policy decides but the engine cannot run is listed apart, expla
   assert.strictEqual(refused.error.code, CODES.OPERATION_NOT_CALLABLE);
   // A profile with such a name on and no reason saying it is policy only is incomplete: the cell alone would read as callable.
   const unexplained = clone(PROFILES.hosting);
+  unexplained.operations['app.build'] = 'on';
   delete unexplained.reasons['app.build'];
   assert.throws(() => assertProfileComplete(unexplained, KNOWN), /operations 'app\.build' is "on" .*policy only/);
 });

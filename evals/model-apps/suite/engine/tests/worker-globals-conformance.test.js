@@ -11,7 +11,8 @@
 // the realm as on Node, under the hosting profile and the local one with every capability named; the three operations that need
 // no port (spec.validate, spec.lint, spec.render) run there to the same envelopes as on Node; the engine composed from ONE capability
 // object in the realm runs a read (table.list) and a write (solution.addPage) over in-realm memory capabilities to the same requests
-// and envelopes as on Node, and a mutant of it per global the worker lacks, each reading that one, fails that comparison; and the realm recorded no reach outside the worker's globals —
+// and envelopes as on Node (both cells are closed in the registered hosting profile, so that composition runs an engine copy with them
+// on: helpers/registered-engine.js hostingOn), and a mutant of it per global the worker lacks, each reading that one, fails that comparison; and the realm recorded no reach outside the worker's globals —
 // a failure lists each reach as `<kind> <global> at <engine file>:<line>`. The negative control reads two missing globals
 // in a realm of its own and shows they are reported by name and module.
 
@@ -147,6 +148,11 @@ const ONE_OBJECT_SETUP = JSON.stringify({
     { logicalName: 'contoso_task', schemaName: 'contoso_Task', displayName: 'Task', isCustom: true },
   ],
 });
+// The registered hosting profile has table.list 'later' and solution.addPage off: the composition runs over an engine copy with both on,
+// bundled into a worker realm of its own, and compared with that copy on Node.
+const OPENED = require('./helpers/registered-engine.js').registeredEngine({ hostingOn: ['table.list', 'solution.addPage'] });
+const opened = createHostedRealm({ root: OPENED.engineDir });
+test.after(() => assert.deepEqual(opened.trespass(), [], 'the engine reached for a global the hosting worker does not have'));
 const ONE_OBJECT_RUNS = [
   { op: 'table.list', input: { terms: ['contoso'], type: 'custom' } },
   { op: 'solution.addPage', input: { solutionUniqueName: addPageArgs[1], appId: addPageArgs[2], pageIds: listOf(addPageFlags['page-ids']), connectionRefs: listOf(addPageFlags['connection-refs']) } },
@@ -162,16 +168,16 @@ const inWorker = (realmed) => runOneObject(realmed.realm.evaluate(`(${composeOne
   realmed.engine, realmed.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' })));
 
 test('one capability object composes the engine in the worker\'s globals: a read and a write send and answer what they do on Node', async () => {
-  const realm = await inWorker(hosted);
-  const onNodeRun = await runOneObject(composeOneObject(node, createMemoryEnvironment));
+  const realm = await inWorker(opened);
+  const onNodeRun = await runOneObject(composeOneObject(OPENED.engine, createMemoryEnvironment));
   for (const answer of realm.answers) assert.equal(answer.ok, true, JSON.stringify(answer));
   assert.deepEqual(realm.answers.map((a) => a.op), ONE_OBJECT_RUNS.map((r) => r.op));
   assert.deepEqual(realm.sent.reads, [['contoso', { customOnly: true }]], 'the read reached the host\'s findTables once, with the custom option');
   assert.ok(realm.sent.wire.length > 0 && realm.sent.wire.every((r) => r.url.startsWith(`${ADD_PAGE.argv[0]}/api/data/v9.2/`)), 'the write sent its requests to the bound environment');
   assert.deepEqual(realm.answers, onNodeRun.answers);
   assert.deepEqual(realm.sent, onNodeRun.sent);
-  assert.deepEqual(hosted.trespass(), []);
-  for (const name of hosted.globalsRead()) assert.ok(WORKER_GLOBALS.includes(name), name);
+  assert.deepEqual(opened.trespass(), []);
+  for (const name of opened.globalsRead()) assert.ok(WORKER_GLOBALS.includes(name), name);
 });
 
 // One mutant per global the worker lacks: each reaches for that one name from table.list's run, so a shim the realm let through for
@@ -179,10 +185,11 @@ test('one capability object composes the engine in the worker\'s globals: a read
 const MISSING_GLOBALS = ['setInterval', 'queueMicrotask', 'fetch', 'AbortController', 'structuredClone', 'performance', 'DOMParser', 'TextEncoder'];
 test('negative control: the same composition over an engine that reaches for any global the worker lacks fails the comparison, naming it', async () => {
   const RUN = 'return listTables(input, (term, options) => ports.environment.findTables(term, options));';
-  const onNodeRun = await runOneObject(composeOneObject(node, createMemoryEnvironment));
+  const onNodeRun = await runOneObject(composeOneObject(OPENED.engine, createMemoryEnvironment));
   for (const name of MISSING_GLOBALS) {
     assert.ok(!WORKER_GLOBALS.includes(name), `${name} is not one of the worker's globals`);
     const mutant = createHostedRealm({
+      root: OPENED.engineDir,
       mutate: (code) => {
         assert.equal(code.split(RUN).length, 2, 'the mutant edits table.list\'s run, once');
         return code.replace(RUN, `void ${name}; ${RUN}`);

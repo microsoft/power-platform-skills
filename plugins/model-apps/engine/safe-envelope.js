@@ -57,7 +57,10 @@ function ownData(value, key) {
   }
 }
 const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : undefined);
-const POSITIONED = Object.freeze(['entities', 'webResources', 'sampleData']);
+// The App Spec sections a refusal or a notice may name, a fixed list so no caller key is ever echoed. The last three are the
+// hosted rules' (request-policy.js): noAssignment names `personas` or `fieldSecurityProfiles` — the same index in either is a
+// different entry, so without the section a caller could not tell which one to fix — and chartMeasurePrimaryCount names `charts`.
+const POSITIONED = Object.freeze(['entities', 'webResources', 'sampleData', 'personas', 'fieldSecurityProfiles', 'charts']);
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined);
 const oneOf = (v, list) => (typeof v === 'string' && list.includes(v) ? v : undefined);
 // The first `max` entries of an array (default: at most 10000), each read as own data; [] for anything that is not an array.
