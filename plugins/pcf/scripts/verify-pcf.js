@@ -21,10 +21,8 @@ const { verifyBinding } = require('./lib/pcf-binding-verify.js');
 const { PROPERTY_TYPES } = require('./lib/pcf-manifest.js');
 
 const USAGE = `Usage:
-  node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --table <logical> --form <name|guid> (--column <col>|--control-id <id>) [--clients web,phone,tablet] [--param name=column:<col>] [--param name=static:<value>[:<type>]] [--workspace <dir>]
-  node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json [--workspace <dir>]
-
---workspace is accepted and ignored: pcf writes no SDK metadata cache and creates no .maker-workspace folder.`;
+  node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --table <logical> --form <name|guid> (--column <col>|--control-id <id>) [--clients web,phone,tablet] [--param name=column:<col>] [--param name=static:<value>[:<type>]]
+  node scripts/verify-pcf.js --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json`;
 
 const KNOWN = [
   'env',
@@ -37,7 +35,9 @@ const KNOWN = [
   'clients',
   'param',
   'intent',
-  // Accepted so that an existing call keeps working, and ignored: pcf opens no SDK workspace (lib/pcf-dataverse.js).
+  // Left out of USAGE (and the skills and docs) but still accepted with its value, so that a call written for the released version
+  // keeps working. The value is ignored: pcf opens no SDK workspace (lib/pcf-dataverse.js). It is still a value-taking flag, so
+  // giving it none stays the usage error it always was.
   'workspace',
 ];
 const NEED_VALUE = ['env', 'control', 'version', 'table', 'form', 'column', 'control-id', 'clients', 'param', 'intent', 'workspace'];

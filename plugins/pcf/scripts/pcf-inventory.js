@@ -14,11 +14,11 @@ const {
 const { errorText } = require('./lib/pcf-error-text.js');
 
 const USAGE = `Usage:
-  node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used] [--workspace <dir>]
+  node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used]`;
 
---workspace is accepted and ignored: pcf writes no SDK metadata cache and creates no .maker-workspace folder.`;
-
-// `workspace` stays accepted so that an existing call keeps working, and does nothing: pcf opens no SDK workspace (lib/pcf-dataverse.js).
+// `workspace` is deliberately left out of USAGE (and the skills and docs) but stays accepted with its value, so that a call written for
+// the released version keeps working. The value is ignored: pcf opens no SDK workspace (lib/pcf-dataverse.js). It is still a
+// value-taking flag, so giving it none stays the usage error it always was.
 const KNOWN = ['env', 'control', 'include-managed', 'where-used', 'workspace'];
 const NEED_VALUE = ['env', 'control', 'workspace'];
 

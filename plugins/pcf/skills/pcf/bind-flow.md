@@ -33,11 +33,9 @@ For the Power Apps grid, configure the grid's **Customizer control** property wi
 Run after saving and again after publishing:
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/verify-pcf.js" --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --table <logical> --form <name|guid> (--column <col>|--control-id <id>) [--clients web,phone,tablet] [--param name=column:<col>] [--param name=static:<value>[:<type>]] [--workspace <dir>]
-node "${PLUGIN_ROOT}/scripts/verify-pcf.js" --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json [--workspace <dir>]
+node "${PLUGIN_ROOT}/scripts/verify-pcf.js" --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --table <logical> --form <name|guid> (--column <col>|--control-id <id>) [--clients web,phone,tablet] [--param name=column:<col>] [--param name=static:<value>[:<type>]]
+node "${PLUGIN_ROOT}/scripts/verify-pcf.js" --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json
 ```
-
-`--workspace` is accepted and ignored: pcf writes no SDK metadata cache and creates no `.maker-workspace` folder.
 
 In `--param name=static:<value>[:<type>]`, the text after the last colon is the type only when it is a PCF property type such as `Whole.None`; otherwise it is part of the value, so `site=static:https://contoso.example` keeps its colons.
 
