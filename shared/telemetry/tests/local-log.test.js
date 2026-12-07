@@ -455,10 +455,9 @@ test("a sweep stops at its budget and later sweeps finish the job", (t) => {
   for (const dir of fresh) assert.ok(fs.existsSync(dir), `${dir} should be kept`);
 
   // A spent time budget still examines one queued entry, so every sweep makes
-  // progress. Start a new pass with the default budget (removing the queue does
-  // that), then continue it on a zero budget.
+  // progress. Start a new pass with the default budget, then continue it on a zero
+  // budget.
   const more = [0, 1, 2].map((i) => makeSession(root, "power-pages", `y-old-${i}`, 15 * DAY_MS));
-  fs.rmSync(path.join(pluginLogDir(root, "power-pages"), PRUNE_QUEUE_FILE));
   pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 1 });
   pruneOldSessions(root, "power-pages", Date.now(), { _timeBudgetMs: 0 });
   assert.ok(more.some((dir) => fs.existsSync(dir)), "a zero time budget stops after one entry");
@@ -523,7 +522,7 @@ test("a sweep marker dated in the future makes a sweep due", (t) => {
   assert.ok(fs.statSync(marker).mtimeMs <= Date.now() + 1000, "and the marker is re-stamped with the current time");
 });
 
-test("a malformed or unreadable sweep marker makes a sweep due and restarts from the top", (t) => {
+test("a malformed sweep marker makes a sweep due and restarts from the top; a non-file one blocks clean-up untouched", (t) => {
   const root = mkTmp(t);
   appendLocal({ name: "first", data: { pluginName: "power-pages", sessionId: "first" } }, { configDir: root });
   const marker = path.join(pluginLogDir(root, "power-pages"), PRUNE_STATE_FILE);
@@ -534,21 +533,24 @@ test("a malformed or unreadable sweep marker makes a sweep due and restarts from
   assert.equal(fs.existsSync(old), false, "a malformed marker does not block the sweep");
   assertReadableMarker(marker, "and is rewritten");
 
-  // A marker that cannot be read as a file at all (here: a folder in its place).
+  // A folder in the marker's place cannot be replaced by a rename and is not ours to
+  // remove: clean-up is skipped, quietly, and the folder is left as it is.
   fs.rmSync(marker, { force: true });
   fs.mkdirSync(marker);
+  fs.writeFileSync(path.join(marker, "keep.txt"), "x");
   const old2 = makeSession(root, "power-pages", "old2", 15 * DAY_MS);
   assert.doesNotThrow(() =>
     appendLocal({ name: "b", data: { pluginName: "power-pages", sessionId: "b" } }, { configDir: root })
   );
-  assert.equal(fs.existsSync(old2), false, "an unreadable marker does not block the sweep");
-  assertReadableMarker(marker, "and is replaced by a readable one");
+  assert.ok(fs.existsSync(path.join(marker, "keep.txt")), "the folder is not removed");
+  assert.ok(fs.existsSync(old2), "clean-up is skipped");
+  assert.equal(fs.existsSync(path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE)), false, "lock released");
 });
 
-// The marker records a finished pass: {"queue":<bytes>,"pos":<bytes>} with pos == queue.
+// The marker records a finished pass: no queue in use, pos == queue.
 function assertReadableMarker(marker, message) {
-  const { queue, pos } = JSON.parse(fs.readFileSync(marker, "utf8"));
-  assert.ok(Number.isSafeInteger(queue) && pos === queue, message);
+  const { gen, queue, pos } = JSON.parse(fs.readFileSync(marker, "utf8"));
+  assert.ok(gen === null && Number.isSafeInteger(queue) && pos === queue, message);
 }
 
 test("two processes sweeping the same plugin at once neither throw nor leave a lock", { timeout: 60000 }, async (t) => {
@@ -664,7 +666,7 @@ for (const [label, arrange] of Object.entries(LISTING_ORDERS)) {
   });
 }
 
-test("a resumed sweep on a large, slow directory examines its first entry within the budget and reads at most the cap", (t) => {
+test("a resumed sweep on a large, slow directory lists nothing and examines exactly the next names", (t) => {
   const root = mkTmp(t);
   const sessionsRoot = pluginLogDir(root, "power-pages");
   fs.mkdirSync(sessionsRoot, { recursive: true });
@@ -674,13 +676,16 @@ test("a resumed sweep on a large, slow directory examines its first entry within
   const names = [];
   for (let i = 0; i < N; i++) names.push(`s-${String(i).padStart(6, "0")}`);
   let slow = false;
+  let listings = 0;
   let read = 0;
   t.mock.method(fs, "opendirSync", () => {
+    listings++;
     let next = 0;
     return {
       readSync: () => {
         if (next >= N) return null;
-        // A slow disk or network share: 0.2 ms per entry once `slow` is set.
+        // A slow disk or network share: 0.2 ms per entry once `slow` is set, so
+        // listing up to a resumed sweep's place would take seconds.
         if (slow) for (const until = performance.now() + 0.2; performance.now() < until; );
         read++;
         const name = names[next++];
@@ -689,29 +694,32 @@ test("a resumed sweep on a large, slow directory examines its first entry within
       closeSync() {},
     };
   });
-  const realStat = fs.statSync;
-  let examined = 0;
-  let firstExamAt = null;
-  t.mock.method(fs, "statSync", (p, ...rest) => {
-    if (String(p).endsWith(LOG_FILE_NAME)) {
-      examined++;
-      if (firstExamAt === null) firstExamAt = performance.now();
-    }
-    return realStat(p, ...rest);
-  });
-  const opts = { _maxEntries: 500, _timeBudgetMs: 100 };
+  const examined = recordExaminations(t, sessionsRoot);
+  const queueBytes = countQueueReads(t);
+  // A budget far above a resumed sweep's real cost (a few ms) keeps the timing check
+  // stable on a busy machine, and far below what listing 50,000 slow entries takes.
+  const opts = { _maxEntries: 500, _timeBudgetMs: 1000 };
 
   pruneOldSessions(root, "power-pages", Date.now(), opts); // a new pass lists the directory
+  assert.deepEqual(examined.names, names.slice(0, 500));
   slow = true;
-  for (let sweep = 0; sweep < 2; sweep++) {
+  for (let sweep = 1; sweep <= 3; sweep++) {
+    listings = 0;
     read = 0;
-    examined = 0;
-    firstExamAt = null;
+    examined.names = [];
+    examined.firstAt = null;
+    queueBytes.total = 0;
     const start = performance.now();
     pruneOldSessions(root, "power-pages", Date.now(), opts);
-    assert.ok(firstExamAt !== null && firstExamAt - start < 100, `first entry examined after ${firstExamAt - start} ms`);
-    assert.ok(read + examined <= opts._maxEntries, `read ${read} listing entries and examined ${examined}`);
-    assert.ok(examined > 0, "the sweep made progress");
+    assert.equal(listings, 0, "a resumed sweep does not list the directory");
+    assert.equal(read, 0);
+    // Which names, not just how many: a resume that restarted at the top of the
+    // queue, or anywhere but its saved offset, examines other names.
+    assert.deepEqual(examined.names, names.slice(500 * sweep, 500 * (sweep + 1)), `sweep ${sweep} resumes at its offset`);
+    assert.ok(examined.firstAt - start < opts._timeBudgetMs, `first entry examined after ${examined.firstAt - start} ms`);
+    // Each queued name is "s-000000\n" (9 bytes); a sweep reads its 500 names plus
+    // at most one chunk of read-ahead and the queue's one-line header.
+    assert.ok(queueBytes.total <= 500 * 9 + 4096 + 64, `read ${queueBytes.total} queue bytes for 500 names`);
   }
 });
 
@@ -770,4 +778,305 @@ test("non-session entries count towards the listing cap, and gone dirs towards t
   assert.ok(fs.existsSync(expired[0]), "checking the two gone dirs used up this sweep's cap");
   pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 3 });
   assert.equal(expired.filter((dir) => fs.existsSync(dir)).length, 0);
+});
+
+// --- Listing continuation, control files and the lock ------------------------------
+
+// Record which session entries a sweep examines (each examination starts with an
+// lstat of the entry), in order, and when the first one happened.
+function recordExaminations(t, sessionsRoot) {
+  const realLstat = fs.lstatSync;
+  const record = { names: [], firstAt: null };
+  t.mock.method(fs, "lstatSync", (p, ...rest) => {
+    const name = path.basename(String(p));
+    if (path.dirname(String(p)) === sessionsRoot && !name.startsWith(".")) {
+      record.names.push(name);
+      if (record.firstAt === null) record.firstAt = performance.now();
+    }
+    return realLstat(p, ...rest);
+  });
+  return record;
+}
+
+// Count the bytes read from the queue file.
+function countQueueReads(t) {
+  const realOpen = fs.openSync;
+  const realRead = fs.readSync;
+  const realClose = fs.closeSync;
+  const fds = new Set();
+  const stats = { total: 0 };
+  t.mock.method(fs, "openSync", (p, ...rest) => {
+    const fd = realOpen(p, ...rest);
+    if (path.basename(String(p)) === PRUNE_QUEUE_FILE) fds.add(fd);
+    return fd;
+  });
+  t.mock.method(fs, "readSync", (fd, ...rest) => {
+    const read = realRead(fd, ...rest);
+    if (fds.has(fd)) stats.total += read;
+    return read;
+  });
+  t.mock.method(fs, "closeSync", (fd) => {
+    fds.delete(fd);
+    return realClose(fd);
+  });
+  return stats;
+}
+
+const isLink = (p) => fs.lstatSync(p).isSymbolicLink();
+
+for (const label of ["sorted", "reverse"]) {
+  test(`a listing cut short continues where it stopped: one round reaches every dir once (${label})`, (t) => {
+    const root = mkTmp(t);
+    const sessionsRoot = pluginLogDir(root, "power-pages");
+    const fresh = [];
+    const old = [];
+    for (let i = 0; i < 30; i++) {
+      const dir = makeSession(root, "power-pages", `d-${String(i).padStart(2, "0")}`, i % 3 === 0 ? 15 * DAY_MS : 0);
+      (i % 3 === 0 ? old : fresh).push(dir);
+    }
+    for (let i = 0; i < 3; i++) fs.writeFileSync(path.join(sessionsRoot, `note-${i}.txt`), "");
+    const entries = fs.readdirSync(sessionsRoot).length;
+    const stats = forceListingOrder(t, LISTING_ORDERS[label]);
+    const examined = recordExaminations(t, sessionsRoot);
+    // Each listing reads at most 7 entries, far fewer than the directory holds: a
+    // pass that restarted at the top would never get past the first few dirs.
+    const opts = { _maxEntries: 3, _maxListed: 7 };
+
+    let sweeps = 0;
+    while (sweeps < 100 && old.some((dir) => fs.existsSync(dir))) {
+      const before = examined.names.length;
+      pruneOldSessions(root, "power-pages", Date.now(), opts);
+      assert.ok(examined.names.length - before <= opts._maxEntries, "skipped entries are not examined");
+      sweeps++;
+    }
+    assert.equal(old.filter((dir) => fs.existsSync(dir)).length, 0, `expired dirs left after ${sweeps} sweeps`);
+    for (const dir of fresh) assert.ok(fs.existsSync(dir), `${dir} should be kept`);
+    // Removing a dir moves every later entry one place up the listing; without
+    // allowing for that, the dir on a segment boundary would be skipped this round
+    // and another examined twice.
+    assert.equal(new Set(examined.names).size, examined.names.length, "no dir examined twice in one round");
+    // The sweep's own three files may take listing slots too.
+    assert.ok(stats.listings <= Math.ceil((entries + 3) / opts._maxListed) + 1, `${stats.listings} listings`);
+  });
+}
+
+test("files that always list first cannot starve the dirs after them", (t) => {
+  const root = mkTmp(t);
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  fs.mkdirSync(sessionsRoot, { recursive: true });
+  for (let i = 0; i < 5; i++) fs.writeFileSync(path.join(sessionsRoot, `a-${i}.txt`), "");
+  const old = makeSession(root, "power-pages", "z-old", 15 * DAY_MS);
+  forceListingOrder(t, LISTING_ORDERS.sorted);
+  for (let sweep = 0; sweep < 3 && fs.existsSync(old); sweep++) {
+    pruneOldSessions(root, "power-pages", Date.now(), { _maxListed: 5 });
+  }
+  assert.equal(fs.existsSync(old), false, "the next pass continues after the files the first one read");
+});
+
+const CHANGING_ORDERS = {
+  "sorted and reverse in turn": (entries, listing) =>
+    listing % 2 ? LISTING_ORDERS.reverse(entries) : LISTING_ORDERS.sorted(entries),
+  "shuffled anew on every listing": LISTING_ORDERS["shuffled anew on every listing"],
+};
+
+for (const [label, arrange] of Object.entries(CHANGING_ORDERS)) {
+  test(`a listing order that changes between passes loses no dir for good (${label})`, (t) => {
+    const root = mkTmp(t);
+    const fresh = [];
+    const old = [];
+    for (let i = 0; i < 40; i++) {
+      const dir = makeSession(root, "power-pages", `d-${String(i).padStart(2, "0")}`, i % 4 === 1 ? 15 * DAY_MS : 0);
+      (i % 4 === 1 ? old : fresh).push(dir);
+    }
+    forceListingOrder(t, arrange);
+    let sweeps = 0;
+    while (sweeps < 200 && old.some((dir) => fs.existsSync(dir))) {
+      pruneOldSessions(root, "power-pages", Date.now(), { _maxListed: 7 });
+      sweeps++;
+    }
+    assert.equal(old.filter((dir) => fs.existsSync(dir)).length, 0, `expired dirs left after ${sweeps} sweeps`);
+    for (const dir of fresh) assert.ok(fs.existsSync(dir), `${dir} should be kept`);
+  });
+}
+
+test("the queue file exists only while a pass is in progress", (t) => {
+  const root = mkTmp(t);
+  const queue = path.join(pluginLogDir(root, "power-pages"), PRUNE_QUEUE_FILE);
+  [0, 1, 2].map((i) => makeSession(root, "power-pages", `a-${i}`, 15 * DAY_MS));
+  pruneOldSessions(root, "power-pages");
+  assert.equal(fs.existsSync(queue), false, "a pass finished in one sweep writes no queue");
+
+  const old = [0, 1, 2, 3, 4, 5].map((i) => makeSession(root, "power-pages", `b-${i}`, 15 * DAY_MS));
+  pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 2 });
+  assert.ok(fs.existsSync(queue), "a pass left unfinished saves the rest");
+  for (let i = 0; i < 5 && old.some((dir) => fs.existsSync(dir)); i++) {
+    pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 2 });
+  }
+  assert.equal(old.filter((dir) => fs.existsSync(dir)).length, 0);
+  assert.equal(fs.existsSync(queue), false, "the finished queue is deleted");
+});
+
+test("a queue path holding a folder or a link is never read, replaced or removed, and the interval advances", (t) => {
+  for (const kind of ["folder", "link"]) {
+    const root = mkTmp(t);
+    const sessionsRoot = pluginLogDir(root, "power-pages");
+    makeSession(root, "power-pages", "old", 15 * DAY_MS);
+    const queue = path.join(sessionsRoot, PRUNE_QUEUE_FILE);
+    const outside = path.join(root, "outside");
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, "keep.txt"), "x");
+    if (kind === "folder") {
+      fs.mkdirSync(queue);
+      fs.writeFileSync(path.join(queue, "keep.txt"), "x");
+    } else {
+      fs.symlinkSync(outside, queue, "junction");
+    }
+
+    assert.doesNotThrow(() => pruneOldSessions(root, "power-pages"));
+    assert.ok(fs.existsSync(path.join(queue, "keep.txt")), `${kind}: left as it was`);
+    assert.equal(isLink(queue), kind === "link", `${kind}: not replaced`);
+    assert.deepEqual(fs.readdirSync(outside), ["keep.txt"], `${kind}: nothing written through it`);
+    const marker = path.join(sessionsRoot, PRUNE_STATE_FILE);
+    assert.ok(Math.abs(fs.statSync(marker).mtimeMs - Date.now()) < 60 * 1000, `${kind}: the sweep is recorded`);
+
+    // ...so a new session within the interval does not sweep again.
+    const opendirSync = t.mock.method(fs, "opendirSync");
+    appendLocal({ name: "next", data: { pluginName: "power-pages", sessionId: "next" } }, { configDir: root });
+    assert.equal(opendirSync.mock.callCount(), 0, `${kind}: the interval advanced`);
+    t.mock.restoreAll();
+  }
+});
+
+test("an unreadable queue never throws out of the sweep: it relists and the interval advances", (t) => {
+  const root = mkTmp(t);
+  const old = [0, 1, 2, 3, 4, 5].map((i) => makeSession(root, "power-pages", `s-${i}`, 15 * DAY_MS));
+  pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 1 });
+  makeSweepDue(root, "power-pages");
+  const realOpen = fs.openSync;
+  t.mock.method(fs, "openSync", (p, ...rest) => {
+    if (path.basename(String(p)) === PRUNE_QUEUE_FILE) {
+      throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    }
+    return realOpen(p, ...rest);
+  });
+  assert.doesNotThrow(() => pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 2 }));
+  t.mock.restoreAll();
+
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  const marker = path.join(sessionsRoot, PRUNE_STATE_FILE);
+  assert.ok(Math.abs(fs.statSync(marker).mtimeMs - Date.now()) < 60 * 1000, "the sweep is recorded");
+  assert.equal(old.filter((dir) => fs.existsSync(dir)).length, 3, "a new pass examined two more dirs");
+  assert.equal(fs.existsSync(path.join(sessionsRoot, PRUNE_LOCK_FILE)), false, "lock released");
+});
+
+test("a session entry that has become a link is skipped, never judged or removed through", (t) => {
+  const root = mkTmp(t);
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  const old = [0, 1, 2, 3].map((i) => makeSession(root, "power-pages", `s-${i}`, 15 * DAY_MS));
+  forceListingOrder(t, LISTING_ORDERS.sorted);
+  pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 1 }); // queues s-1..s-3
+
+  // An expired-looking folder elsewhere, linked in place of a queued session.
+  const outside = path.join(root, "outside");
+  fs.mkdirSync(outside);
+  const outsideLog = path.join(outside, LOG_FILE_NAME);
+  fs.writeFileSync(outsideLog, "{}\n");
+  const longAgo = new Date(Date.now() - 15 * DAY_MS);
+  fs.utimesSync(outsideLog, longAgo, longAgo);
+  fs.rmSync(old[2], { recursive: true, force: true });
+  fs.symlinkSync(outside, old[2], "junction");
+
+  for (let i = 0; i < 4; i++) pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 1 });
+  assert.equal(fs.existsSync(old[1]) || fs.existsSync(old[3]), false, "the real expired dirs are removed");
+  assert.ok(isLink(old[2]), "the link is not removed");
+  assert.ok(fs.existsSync(outsideLog), "nor anything it points to");
+  assert.ok(fs.readdirSync(sessionsRoot).includes("s-2"));
+});
+
+test("a marker that is a link is never followed, written through or removed", (t) => {
+  const root = mkTmp(t);
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
+  const outside = path.join(root, "outside");
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, "keep.txt"), "x");
+  const marker = path.join(sessionsRoot, PRUNE_STATE_FILE);
+  fs.symlinkSync(outside, marker, "junction");
+
+  assert.doesNotThrow(() => pruneOldSessions(root, "power-pages"));
+  assert.ok(isLink(marker), "the link stays");
+  assert.deepEqual(fs.readdirSync(outside), ["keep.txt"], "nothing written through it");
+  assert.ok(fs.existsSync(old), "clean-up is skipped");
+});
+
+test("a queue replaced by another of the same size is not resumed, and an oversized marker is not trusted", (t) => {
+  const root = mkTmp(t);
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  for (let i = 0; i < 8; i++) makeSession(root, "power-pages", `s-${i}`, 0);
+  const stats = forceListingOrder(t, LISTING_ORDERS.sorted);
+  pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 1 });
+  assert.equal(stats.listings, 1);
+
+  // Same bytes in another order: same size, different file.
+  const queue = path.join(sessionsRoot, PRUNE_QUEUE_FILE);
+  const before = fs.readFileSync(queue, "latin1");
+  const after = before.split("\n").slice(0, -1).reverse().join("\n") + "\n";
+  assert.equal(after.length, before.length);
+  fs.writeFileSync(queue, after, "latin1");
+  pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 1 });
+  assert.equal(stats.listings, 2, "a queue the marker does not describe starts a new pass");
+
+  // A fresh marker padded far past any real one: valid JSON, but not read.
+  const marker = path.join(sessionsRoot, PRUNE_STATE_FILE);
+  fs.writeFileSync(marker, JSON.stringify({ gen: null, queue: 0, pos: 0, listed: 0 }) + " ".repeat(1 << 20));
+  appendLocal({ name: "next", data: { pluginName: "power-pages", sessionId: "next" } }, { configDir: root });
+  assert.equal(stats.listings, 3, "an oversized marker counts as malformed, so the sweep is due");
+  assert.ok(fs.statSync(marker).size < 512, "and is rewritten");
+});
+
+test("a stale-lock takeover never removes a lock another process has just re-created", (t) => {
+  const root = mkTmp(t);
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
+  const lock = path.join(sessionsRoot, PRUNE_LOCK_FILE);
+  fs.writeFileSync(lock, "dead");
+  const staleTime = new Date(Date.now() - PRUNE_STALE_LOCK_MS - 60 * 1000);
+  fs.utimesSync(lock, staleTime, staleTime);
+  // Right after this process judges the lock stale, another process removes it and
+  // creates its own.
+  let replaced = false;
+  const replaceAfter = (real) => (p, ...rest) => {
+    const result = real(p, ...rest);
+    if (!replaced && String(p) === lock) {
+      replaced = true;
+      fs.unlinkSync(lock);
+      fs.writeFileSync(lock, "other");
+    }
+    return result;
+  };
+  t.mock.method(fs, "lstatSync", replaceAfter(fs.lstatSync));
+  t.mock.method(fs, "statSync", replaceAfter(fs.statSync));
+  pruneOldSessions(root, "power-pages");
+  t.mock.restoreAll();
+
+  assert.ok(replaced);
+  assert.equal(fs.readFileSync(lock, "utf8"), "other", "the other process's lock is in place");
+  assert.ok(fs.existsSync(old), "and this process left the sweep to it");
+  assert.deepEqual(fs.readdirSync(sessionsRoot).filter((name) => name.endsWith(".tmp")), []);
+});
+
+test("a sweep releases only the lock it created", (t) => {
+  const root = mkTmp(t);
+  makeSession(root, "power-pages", "old", 15 * DAY_MS);
+  const lock = path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE);
+  // Mid-sweep another process takes the lock over (as it would a stale one).
+  const realOpendir = fs.opendirSync;
+  t.mock.method(fs, "opendirSync", (...args) => {
+    fs.unlinkSync(lock);
+    fs.writeFileSync(lock, "other");
+    return realOpendir(...args);
+  });
+  pruneOldSessions(root, "power-pages");
+  t.mock.restoreAll();
+  assert.equal(fs.readFileSync(lock, "utf8"), "other", "another process's lock is not released");
 });

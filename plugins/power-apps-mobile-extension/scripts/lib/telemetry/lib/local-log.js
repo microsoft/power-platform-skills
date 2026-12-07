@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 const LOG_FILE_NAME = "events.jsonl";
 const ROTATE_BYTES = 10 * 1024 * 1024; // 10 MB per-session size safety cap
@@ -96,48 +97,72 @@ function appendLocal(record, { configDir } = {}) {
 // only keeps it from growing without bound. Scripts start a new session on every
 // run, so a machine can hold tens of thousands of session dirs, and visiting all of
 // them inside the detached dispatcher on every run cost seconds. So:
-//   * a new session pays O(1): one stat of the marker below decides whether a sweep
-//     is due, and a sweep is due at most once per PRUNE_INTERVAL_MS per plugin;
-//   * everything one sweep does is bounded: listing the directory (PRUNE_MAX_LISTED
-//     entries), examining dirs (PRUNE_MAX_ENTRIES) and both together in time
-//     (PRUNE_TIME_BUDGET_MS); the next sweep resumes where it stopped without
-//     re-reading what came before (see "Pass" below), so every dir is eventually
-//     visited — expired dirs can therefore outlive the 14-day window on a machine
-//     with very many sessions, until the sweep reaches them;
+//   * a new session pays O(1): one small marker read decides whether a sweep is due,
+//     and a sweep is due at most once per PRUNE_INTERVAL_MS per plugin;
+//   * one sweep's work is bounded: directory entries it lists (PRUNE_MAX_LISTED,
+//     plus the entries it skips to reach its continuation point, see "Pass" below),
+//     dirs it examines (PRUNE_MAX_ENTRIES), queue bytes it reads (about one 4 KiB
+//     chunk beyond what it examines), and all of it together in time
+//     (PRUNE_TIME_BUDGET_MS). The budget is checked between file operations, not
+//     inside them: one slow operation (a stat on a stalled share, removing a large
+//     expired dir, writing the queue) can overrun it by its own duration;
 //   * a lock file makes concurrent dispatchers sweep one at a time; losing the race
 //     only skips a sweep;
 //   * a marker or lock dated in the future (the clock was ahead when it was stamped,
 //     then corrected; or a bad timestamp) counts as old, and a marker that cannot be
-//     read counts as missing, so neither can hold clean-up off indefinitely.
+//     parsed counts as missing, so neither can hold clean-up off indefinitely.
+// Expired dirs can outlive the 14-day window on a machine with very many sessions,
+// until a sweep reaches them.
 //
 // Pass. A directory listing cannot be resumed: Node (like the OS APIs under it) can
-// only read a listing from its start, and no platform promises an order. A cursor
-// into the listing — a position or a name — therefore has to re-read every entry
-// before it on each sweep, a prefix that grows with the directory. So the listing is
-// read once per PASS and saved, one name per line, to the queue file; sweeps then
-// consume the queue by byte offset, which a file (unlike a directory) can seek to:
-//   .prune-queue        "3f2c…-9e1a\n0b7d…-44c2\n…"     (names in listing order)
-//   .prune-state.json   {"queue":1849260,"pos":74000}  (mtime = last sweep)
-// "queue" is the queue file's size when it was written and "pos" the byte offset of
-// the next unexamined line. A sweep resumes there only when the file still has that
-// size and pos lies inside it; otherwise — no queue, the pass finished, a sweep died
-// between writing the two files, a corrupt marker — it starts a new pass by listing
-// the directory again. The queue is a snapshot, so the listing order never matters,
-// and dirs added or removed mid-pass cannot shift it: a removed dir fails its stat
-// and is skipped, an added one is listed by the next pass. Every dir present at the
-// start of a pass is examined during that pass, so an expired dir waits at most two
-// passes. The one limit: reaching an entry means reading every entry the listing
-// yields before it in ONE process, so a directory that cannot be listed within a
-// sweep's budget (more than PRUNE_MAX_LISTED entries, or a disk too slow to list it
-// in PRUNE_TIME_BUDGET_MS) is covered only as far as one sweep can list it. Bounding
-// the sweep's cost is the point, so that is the side this trades.
+// only read a listing from its start, and no platform promises an order. So:
+//   1. A pass lists a SEGMENT of the directory once: it skips the entries earlier
+//      passes of this round consumed (reading names only — skipped entries are not
+//      examined and do not count towards PRUNE_MAX_ENTRIES), then lists up to
+//      PRUNE_MAX_LISTED more. When the listing reaches its end, the next pass starts
+//      a new round from the top.
+//   2. The pass examines its segment's session dirs. Whatever one sweep does not get
+//      to is saved, one name per line, to the queue file; later sweeps consume it by
+//      byte offset — a file, unlike a directory, can be read from the middle — so a
+//      resumed sweep never lists the directory. A pass that finishes in one sweep
+//      writes no queue, and a finished queue is deleted.
+//   .prune-queue       "prune-queue 9f86d081884c7d65\n3f2c…-9e1a\n0b7d…-44c2\n…"
+//   .prune-state.json  {"gen":"9f86d081884c7d65","queue":1849289,"pos":74029,"listed":100000}
+//                      {"gen":null,"queue":0,"pos":0,"listed":4000}   (no queue in use)
+//                      (mtime = last sweep)
+// "gen" is a random id written into both the queue's first line and the marker, so a
+// queue resumes only when it is the one this marker describes (a same-size file left
+// by a sweep that died between its two writes does not); "queue" is its size and
+// "pos" the byte offset of its next unexamined line. Anything else — no queue, a
+// finished or damaged one, a corrupt marker — starts the next pass instead.
+// "listed" is how many directory entries this round has consumed. It does not count
+// the sweep's own ".prune*" files (they come and go between passes), and every dir a
+// sweep removes lowers it by one: a removed dir was listed earlier in the round, so
+// without that every later entry would sit one place nearer the top, and the entry
+// on the segment boundary would be skipped unseen.
+// What this guarantees: with a stable listing order, a round visits every entry in
+// ceil(entries / PRUNE_MAX_LISTED) passes (fewer entries per pass if the budget cuts
+// a listing short), and an expired dir is removed within about two rounds. With an
+// order that changes between listings, or entries added or removed by others mid-round,
+// a segment boundary can shift and an entry can be missed in one round — but each
+// round lists the directory afresh, so nothing is missed forever unless the order
+// keeps conspiring against it. The residual limit: skipping is still reading, and
+// reaching an entry means reading every entry the listing yields before it in ONE
+// process. A directory so large or slow that skipping to the continuation point does
+// not finish within the budget starts the next round from the top instead (so its
+// front is still cleaned) and is covered only as far as one sweep can read it.
 //
-// The three files live in the sessions root and are plain files, so sweeps and
-// latestSessionLog (which only look at directories) ignore them. Session dir names
-// are sanitized to [A-Za-z0-9_-], so they cannot collide with these dot-names, and
-// a queued name is used only if it still has that shape — a damaged queue can never
-// name a path outside the sessions root.
-const PRUNE_STATE_FILE = ".prune-state.json"; // mtime = last sweep; body = queue size and offset
+// Control files. The marker, queue and lock live in the sessions root, are plain
+// files, and their names start with ".prune", which no session name can (session
+// names are sanitized to [A-Za-z0-9_-]); sweeps and latestSessionLog only look at
+// directories. Every check is no-follow (lstat): a sweep never reads, writes, stats
+// or removes through a link. Files are written under a fresh name opened exclusively
+// and then renamed into place, so an existing link at the name is replaced, never
+// written through. Anything at a control path that is not a regular file of this user
+// (a folder, a link, a device) is never read, replaced or removed — clean-up is
+// skipped instead. A queued name is used only if it still has a session's shape, so
+// a damaged queue can never name a path outside the sessions root.
+const PRUNE_STATE_FILE = ".prune-state.json"; // mtime = last sweep; body = pass position
 const PRUNE_QUEUE_FILE = ".prune-queue";
 const PRUNE_LOCK_FILE = ".prune.lock";
 const PRUNE_INTERVAL_MS = 15 * 60 * 1000;
@@ -148,20 +173,35 @@ const PRUNE_STALE_LOCK_MS = 5 * 60 * 1000;
 // Files stamped by this machine's clock are never ahead of it unless the clock
 // moved back; the margin only absorbs coarse file-system timestamps.
 const PRUNE_CLOCK_SKEW_MS = 60 * 1000;
-// Queue lines one sweep examines (each costs a stat and maybe a removal). A line
-// counts whether it names a live, missing or malformed entry.
+// Session dirs one sweep examines (each costs a stat and maybe a removal). A queued
+// name counts whether it names a live, missing or malformed entry.
 const PRUNE_MAX_ENTRIES = 2000;
-// Directory entries one listing reads, files and other non-session entries
-// included. Reading an entry is a buffered read with no stat, so this is far above
-// PRUNE_MAX_ENTRIES: 100,000 entries list in about 70 ms on a warm local disk, and
-// their names make a queue of about 4 MB.
+// Directory entries one pass lists after its skip, files and other non-session
+// entries included. Reading an entry is a buffered read with no stat, so this is far
+// above PRUNE_MAX_ENTRIES: 100,000 entries list in about 90 ms on a warm local disk,
+// and their names make a queue of about 4 MB when they are 36-character session ids
+// (at most about 25 MB if every name had the 255-byte maximum).
 const PRUNE_MAX_LISTED = 100000;
 const PRUNE_TIME_BUDGET_MS = 250;
-// Sweep-built queues only ever hold sanitized session names (see sanitizeSegment).
-const SESSION_NAME = /^[A-Za-z0-9_-]+$/;
-// Session names are at most 255 bytes, so a 64 KiB read always holds a whole line
-// unless the queue is damaged.
-const QUEUE_CHUNK_BYTES = 64 * 1024;
+// Sweep-built queues only ever hold sanitized session names (see sanitizeSegment);
+// a file-system name is at most 255 bytes.
+const SESSION_NAME = /^[A-Za-z0-9_-]{1,255}$/;
+const CONTROL_PREFIX = ".prune";
+// `<control file>.<16 hex>.tmp`: a write or lock takeover that died before its rename.
+const STRAY_TEMP = /^\.prune.*\.[0-9a-f]{16}\.tmp$/;
+const MAX_STRAYS_PER_PASS = 16;
+// One queue line is at most a 255-byte name and its newline, so a read of
+// min(QUEUE_CHUNK_BYTES, 256 x names still allowed) always holds a whole line unless
+// the queue is damaged, and a sweep reads at most one chunk past its last examined
+// name — about 110 names of read-ahead, not thousands.
+const MAX_QUEUE_LINE = 256;
+const QUEUE_CHUNK_BYTES = 4096;
+// The marker is under 100 bytes; anything much larger is not one of ours.
+const MAX_MARKER_BYTES = 512;
+// Open for reading without following a final link where the platform supports it
+// (O_NOFOLLOW is POSIX; Windows has no such flag, and the lstat before and fstat
+// after each open cover it there).
+const READ_NO_FOLLOW = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
 
 // True when a file stamped at mtimeMs is older than maxAgeMs, or dated in the
 // future by more than the skew margin. Read naively ("now - mtime"), a file dated
@@ -170,18 +210,109 @@ function agedOrFuture(mtimeMs, now, maxAgeMs) {
   return now - mtimeMs >= maxAgeMs || mtimeMs - now > PRUNE_CLOCK_SKEW_MS;
 }
 
-// The marker: its mtime is the last sweep, its body {"queue":<bytes>,"pos":<bytes>}
-// where the pass stands (see "Pass" above). Returns null when it is missing,
-// unreadable or malformed (a sweep killed mid-write leaves a truncated body; a
-// marker from an older version has another shape), so callers treat all of these
-// as "never swept": due, and a new pass.
-function readState(statePath) {
+function randomId() {
+  return crypto.randomBytes(8).toString("hex");
+}
+
+function lstatOrNull(filePath) {
   try {
-    const mtimeMs = fs.statSync(statePath).mtimeMs;
-    const { queue, pos } = JSON.parse(fs.readFileSync(statePath, "utf8"));
-    if (!Number.isSafeInteger(queue) || !Number.isSafeInteger(pos)) return null;
-    if (pos < 0 || pos > queue) return null;
-    return { mtimeMs, queue, pos };
+    return fs.lstatSync(filePath);
+  } catch {
+    return null;
+  }
+}
+
+// A regular file (not a link, folder or device) owned by this user. Ownership is a
+// POSIX notion; on Windows (no getuid) the file type alone decides.
+function ownedFile(stat) {
+  return stat.isFile() && (typeof process.getuid !== "function" || stat.uid === process.getuid());
+}
+
+// Read a small control file without following a link, or null when it is missing,
+// not a regular file, or larger than maxBytes.
+function readSmallFile(filePath, maxBytes) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, READ_NO_FOLLOW);
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > maxBytes) return null;
+    const buf = Buffer.alloc(maxBytes + 1);
+    const read = fs.readSync(fd, buf, 0, buf.length, 0);
+    return read > maxBytes ? null : buf.toString("utf8", 0, read);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) closeQuietly(fd);
+  }
+}
+
+function closeQuietly(fd) {
+  try {
+    fs.closeSync(fd);
+  } catch {
+    // already closed
+  }
+}
+
+// Remove a control file only if it is still a regular file of ours — never a folder
+// or a link someone put in its place, and never recursively.
+function removeOwnFile(filePath) {
+  const stat = lstatOrNull(filePath);
+  if (!stat || !ownedFile(stat)) return;
+  try {
+    fs.unlinkSync(filePath);
+  } catch {
+    // gone already
+  }
+}
+
+// Write a whole control file: create a fresh temporary name exclusively ("wx" never
+// opens an existing file or link), write and date it, then rename it over the target.
+// The rename replaces whatever directory entry is at the target — an old file, or a
+// link, which is replaced rather than written through; a folder makes it fail. Any
+// failure removes the temporary file and is left to the caller.
+function writeAtomic(filePath, body, now) {
+  const temp = `${filePath}.${randomId()}.tmp`;
+  let done = false;
+  try {
+    const fd = fs.openSync(temp, "wx");
+    try {
+      fs.writeFileSync(fd, body, "utf8");
+      if (now !== undefined) fs.futimesSync(fd, new Date(now), new Date(now));
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temp, filePath);
+    done = true;
+  } finally {
+    if (!done) {
+      try {
+        fs.unlinkSync(temp);
+      } catch {
+        // never created
+      }
+    }
+  }
+}
+
+// The marker (see "Pass" above). Returns null when it is missing or its body is not
+// a marker this version wrote (a sweep killed mid-write leaves a truncated body; a
+// marker from another version has another shape) — callers treat both as "never
+// swept": due, and a new round. Returns BLOCKED when something other than a regular
+// file of ours is at the marker's path: it cannot be replaced safely, so clean-up is
+// skipped rather than the object removed.
+const BLOCKED = Object.freeze({ blocked: true });
+const GEN = /^[0-9a-f]{16}$/;
+function readState(statePath) {
+  const stat = lstatOrNull(statePath);
+  if (!stat) return null;
+  if (!ownedFile(stat)) return BLOCKED;
+  try {
+    const { gen, queue, pos, listed } = JSON.parse(readSmallFile(statePath, MAX_MARKER_BYTES));
+    if (!(gen === null || (typeof gen === "string" && GEN.test(gen)))) return null;
+    if (![queue, pos, listed].every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
+    if (pos > queue) return null;
+    return { mtimeMs: stat.mtimeMs, gen, queue, pos, listed };
   } catch {
     return null;
   }
@@ -191,66 +322,92 @@ function sweepDue(state, now) {
   return !state || agedOrFuture(state.mtimeMs, now, PRUNE_INTERVAL_MS);
 }
 
-// Write a whole file. If that fails because something unwritable is in its place
-// (say a folder), remove that and write once more; any remaining failure is left to
-// the caller.
-function writeReplacing(filePath, body) {
-  try {
-    fs.writeFileSync(filePath, body, "utf8");
-  } catch {
-    fs.rmSync(filePath, { recursive: true, force: true });
-    fs.writeFileSync(filePath, body, "utf8");
-  }
+// Stamp the marker with the sweep's own clock so `now` stays one time source.
+function writeState(statePath, state, now) {
+  writeAtomic(statePath, JSON.stringify(state), now);
 }
 
-// Stamp the marker with the sweep's own clock so `now` stays one time source. An
-// unwritable marker is replaced — otherwise every new session would find it
-// unreadable and sweep again.
-function writeState(statePath, state, now) {
-  writeReplacing(statePath, JSON.stringify(state));
-  fs.utimesSync(statePath, new Date(now), new Date(now));
+function createLock(lockPath, token) {
+  const fd = fs.openSync(lockPath, "wx");
+  let written = false;
+  try {
+    fs.writeFileSync(fd, token, "utf8");
+    written = true;
+  } finally {
+    fs.closeSync(fd);
+    // A lock without its token could never be released by its owner; drop it now
+    // rather than leave it to go stale. Nobody else can have taken it over yet: it
+    // is not stale.
+    if (!written) removeOwnFile(lockPath);
+  }
 }
 
 // Exclusive create ("wx" = O_CREAT|O_EXCL) is atomic on every platform Node
-// supports, so exactly one racing dispatcher gets the lock and every loser returns
-// false and skips. A stale lock (left by a dispatcher that died mid-sweep, or dated
-// in the future) is removed and the exclusive create tried once more, so the
-// process that finds it takes the sweep over; if another process got there first,
-// that second create fails and this one skips. Two processes that judge the same
-// lock stale within microseconds can still both sweep — harmless, since a sweep only
-// removes expired dirs and swallows every error, and far rarer than the stall
-// this avoids.
+// supports, so exactly one racing dispatcher gets the lock and every loser skips.
+// The lock holds a random token, so a process releases only the lock it created.
+// Returns the token, or null when the lock is held.
+// A stale lock (left by a dispatcher that died mid-sweep, or dated in the future) is
+// taken over without ever deleting a lock by path: it is first renamed aside, which
+// moves exactly one file atomically, and only then judged. If what was moved turns
+// out to be fresh — another process replaced the stale lock between this process's
+// check and its rename — it is linked back (a hard link, like "wx", never replaces an
+// existing lock) and this process skips. On a file system without hard links, or if
+// a third process locked in that instant, the moved lock stays aside; its owner's
+// sweep finishes and its release finds no token of its own. Two sweeps may then
+// overlap — harmless, since a sweep only removes expired dirs and swallows every
+// error — but neither ever removes the other's lock.
 function acquireSweepLock(lockPath, now) {
-  const create = () => {
-    fs.closeSync(fs.openSync(lockPath, "wx"));
-    return true;
-  };
+  const token = randomId();
   try {
-    return create();
+    createLock(lockPath, token);
+    return token;
   } catch (err) {
-    if (!err || err.code !== "EEXIST") return false; // e.g. ENOENT: no sessions dir yet
+    if (!err || err.code !== "EEXIST") return null; // e.g. ENOENT: no sessions dir yet
   }
   try {
-    if (!agedOrFuture(fs.statSync(lockPath).mtimeMs, now, PRUNE_STALE_LOCK_MS)) return false;
-    fs.unlinkSync(lockPath);
-    return create();
+    const stale = (stat) => ownedFile(stat) && agedOrFuture(stat.mtimeMs, now, PRUNE_STALE_LOCK_MS);
+    if (!stale(fs.lstatSync(lockPath))) return null;
+    const aside = `${lockPath}.${token}.tmp`;
+    fs.renameSync(lockPath, aside);
+    if (!stale(fs.lstatSync(aside))) {
+      try {
+        fs.linkSync(aside, lockPath);
+        fs.unlinkSync(aside);
+      } catch {
+        // left aside; see above
+      }
+      return null;
+    }
+    fs.unlinkSync(aside);
+    createLock(lockPath, token);
+    return token;
   } catch {
-    return false; // another process removed, replaced or re-took it first
+    return null; // another process removed, replaced or re-took it first
   }
 }
 
+// Release only the lock this process created. The read and the unlink are two
+// steps, but another process takes a lock over only once it is PRUNE_STALE_LOCK_MS
+// old, and a sweep lasts well under a second.
+function releaseSweepLock(lockPath, token) {
+  if (readSmallFile(lockPath, 64) === token) removeOwnFile(lockPath);
+}
+
 // Remove one session dir when its events.jsonl was last written more than
-// MAX_LOG_AGE_DAYS ago; a dir with no readable log is judged by its OWN mtime, so a
+// MAX_LOG_AGE_DAYS ago; a dir with no log file is judged by its OWN mtime, so a
 // just-created dir from a concurrent dispatcher isn't deleted out from under it.
+// Both checks are lstat: a session entry that is now a link or junction is skipped,
+// never judged or removed through, and an events.jsonl that is not a regular file is
+// not followed (the dir's own date decides). rmSync removes links inside the dir
+// without following them.
 // Returns whether the dir was removed.
 function removeIfExpired(dir, now) {
   try {
-    let mtimeMs;
-    try {
-      mtimeMs = fs.statSync(path.join(dir, LOG_FILE_NAME)).mtimeMs;
-    } catch {
-      mtimeMs = fs.statSync(dir).mtimeMs;
-    }
+    const dirStat = fs.lstatSync(dir);
+    if (!dirStat.isDirectory()) return false;
+    let mtimeMs = dirStat.mtimeMs;
+    const log = lstatOrNull(path.join(dir, LOG_FILE_NAME));
+    if (log && log.isFile()) mtimeMs = log.mtimeMs;
     if (now - mtimeMs > MAX_LOG_AGE_MS) {
       fs.rmSync(dir, { recursive: true, force: true });
       return true;
@@ -268,22 +425,64 @@ function monotonicMs() {
   return performance.now();
 }
 
-// Start a pass: read the sessions root once, up to maxListed entries or the
-// deadline, keeping directories with a session-shaped name. Every entry read counts,
-// files and dot-files included. At least one entry is read even on a spent budget.
-// The listing is closed before anything is removed, so removals never race the open
-// directory handle. A listing that fails part-way keeps what it read; the next pass
-// lists again.
-function listSessions(sessionsRoot, maxListed, deadline) {
-  const names = [];
+// True while the sweep may examine another entry. The first is always allowed, so
+// even a spent budget makes progress.
+function examineAllowed(sweep) {
+  if (sweep.examined === 0) return true;
+  if (sweep.examined < sweep.maxEntries && monotonicMs() < sweep.deadline) return true;
+  sweep.stopped = true;
+  return false;
+}
+
+function examineOne(name, sweep) {
+  sweep.examined++;
+  if (SESSION_NAME.test(name) && removeIfExpired(path.join(sweep.root, name), sweep.now)) sweep.removed++;
+}
+
+// List one segment of the sessions root: skip `skip` non-control entries (names
+// only), then read up to maxListed entries, keeping directories with a session's
+// shape and their position in the round ("ordinal"). Every entry read after the skip
+// counts towards maxListed, control files included; at least one is read even on a
+// spent budget. The skip is bounded by the deadline alone: a lower count would stop
+// short of the continuation point. The listing is closed before anything is
+// removed, so removals never race the open directory handle. A listing that fails
+// part-way keeps what it read.
+//   skipCut   the deadline came before the skip finished;
+//   skipEnded the directory ended before the skip finished (it shrank);
+//   ended     the listing reached the directory's end.
+function listSegment(sessionsRoot, skip, maxListed, deadline) {
+  const seg = { names: [], ordinals: [], strays: [], consumed: 0, skipCut: false, skipEnded: false, ended: false };
   let handle;
   try {
     handle = fs.opendirSync(sessionsRoot, { bufferSize: 256 });
+    while (seg.consumed < skip) {
+      if (monotonicMs() >= deadline) {
+        seg.skipCut = true;
+        return seg;
+      }
+      const entry = handle.readSync();
+      if (entry === null) {
+        seg.skipEnded = true;
+        return seg;
+      }
+      if (!entry.name.startsWith(CONTROL_PREFIX)) seg.consumed++;
+    }
     for (let listed = 0; listed < maxListed; listed++) {
       if (listed > 0 && monotonicMs() >= deadline) break;
       const entry = handle.readSync();
-      if (entry === null) break;
-      if (entry.isDirectory() && SESSION_NAME.test(entry.name)) names.push(entry.name);
+      if (entry === null) {
+        seg.ended = true;
+        break;
+      }
+      if (entry.name.startsWith(CONTROL_PREFIX)) {
+        if (STRAY_TEMP.test(entry.name) && seg.strays.length < MAX_STRAYS_PER_PASS) seg.strays.push(entry.name);
+        continue;
+      }
+      if (entry.isDirectory() && SESSION_NAME.test(entry.name)) {
+        seg.names.push(entry.name);
+        seg.ordinals.push(seg.consumed);
+      }
+      seg.consumed++;
     }
   } catch {
     // keep what was read
@@ -294,60 +493,100 @@ function listSessions(sessionsRoot, maxListed, deadline) {
       // already closed
     }
   }
-  return names;
+  return seg;
 }
 
-// Examine queued names in order; `pos` is the queue byte offset of lines[0]. Each
-// line counts towards the entry cap whatever it names — a dir removed since it was
-// listed, or a malformed line, costs a check too. At least one line is examined per
-// sweep, so even a spent budget makes progress. Returns the offset of the first line
-// left unexamined; sweep.stopped tells the caller the budget, not the input, ran out.
-function examineLines(lines, pos, sweep) {
-  for (const name of lines) {
-    if (sweep.examined > 0 && (sweep.examined >= sweep.maxEntries || monotonicMs() >= sweep.deadline)) {
-      sweep.stopped = true;
-      return pos;
+// Remove temporary files left by a sweep that died between creating and renaming
+// one. Only old regular files of ours: a fresh one may belong to a sweep in progress.
+function removeStrayTemps(sessionsRoot, strays, now) {
+  for (const name of strays) {
+    const filePath = path.join(sessionsRoot, name);
+    const stat = lstatOrNull(filePath);
+    if (stat && ownedFile(stat) && agedOrFuture(stat.mtimeMs, now, PRUNE_STALE_LOCK_MS)) removeOwnFile(filePath);
+  }
+}
+
+function queueHeader(gen) {
+  return `prune-queue ${gen}\n`;
+}
+
+// Continue a pass from byte offset `pos` of the queue open on `fd`, `end` bytes long.
+// Reads only what this sweep may still examine (see MAX_QUEUE_LINE). Returns the
+// offset of the first line left unexamined.
+function examineQueue(fd, pos, end, sweep) {
+  const buf = Buffer.alloc(QUEUE_CHUNK_BYTES);
+  while (pos < end && examineAllowed(sweep)) {
+    const allowed = Math.max(1, sweep.maxEntries - sweep.examined);
+    const want = Math.min(buf.length, end - pos, allowed * MAX_QUEUE_LINE);
+    const read = fs.readSync(fd, buf, 0, want, pos);
+    // latin1 maps each byte to one character, so line lengths stay byte counts even
+    // if a damaged queue holds non-ASCII bytes.
+    const text = buf.toString("latin1", 0, read);
+    // No whole line where one must be (or the file shrank): damaged. End the pass;
+    // the next sweep lists the directory again.
+    if (text.lastIndexOf("\n") < 0) return end;
+    for (let start = 0, newline; (newline = text.indexOf("\n", start)) >= 0; start = newline + 1) {
+      if (start > 0 && !examineAllowed(sweep)) return pos;
+      examineOne(text.slice(start, newline), sweep);
+      pos += newline - start + 1;
     }
-    sweep.examined++;
-    pos += name.length + 1;
-    if (SESSION_NAME.test(name)) removeIfExpired(path.join(sweep.root, name), sweep.now);
   }
   return pos;
 }
 
-// Continue a pass from byte offset `pos` of a queue that is `end` bytes long, reading
-// it in chunks so only what this sweep examines is read. Returns the next offset.
-function examineQueue(queuePath, pos, end, sweep) {
-  const fd = fs.openSync(queuePath, "r");
+// Continue the pass the marker describes. Returns the next offset, or -1 when the
+// queue is not the one the marker describes or cannot be read — the caller then
+// starts a new pass. Never throws.
+function resumeQueue(queuePath, state, sweep) {
+  let fd;
   try {
-    const buf = Buffer.alloc(QUEUE_CHUNK_BYTES);
-    while (pos < end && !sweep.stopped) {
-      const read = fs.readSync(fd, buf, 0, Math.min(buf.length, end - pos), pos);
-      // latin1 maps each byte to one character, so line lengths stay byte counts
-      // even if a damaged queue holds non-ASCII bytes.
-      const text = buf.toString("latin1", 0, read);
-      const lastNewline = text.lastIndexOf("\n");
-      // No whole line in a full chunk (or the file shrank): damaged. End the pass;
-      // the next sweep lists the directory again.
-      if (lastNewline < 0) return end;
-      pos = examineLines(text.slice(0, lastNewline).split("\n"), pos, sweep);
-    }
-    return pos;
+    fd = fs.openSync(queuePath, READ_NO_FOLLOW);
+    const stat = fs.fstatSync(fd);
+    const header = queueHeader(state.gen);
+    if (!ownedFile(stat) || stat.size !== state.queue || state.pos < header.length) return -1;
+    const buf = Buffer.alloc(header.length);
+    if (fs.readSync(fd, buf, 0, buf.length, 0) !== buf.length || buf.toString("latin1") !== header) return -1;
+    return examineQueue(fd, state.pos, state.queue, sweep);
+  } catch {
+    return -1;
   } finally {
-    fs.closeSync(fd);
+    if (fd !== undefined) closeQuietly(fd);
   }
 }
 
-function fileSize(filePath) {
-  try {
-    return fs.statSync(filePath).size;
-  } catch {
-    return -1;
+// Start a pass at entry `listed` of the round: list a segment, examine what this
+// sweep can, queue the rest. Returns the marker body.
+function startPass(sessionsRoot, queuePath, hadQueue, listed, now, limits, sweep) {
+  let seg = listSegment(sessionsRoot, listed, limits.maxListed, sweep.deadline);
+  // The directory shrank below the continuation point: begin the next round now.
+  if (seg.skipEnded) seg = listSegment(sessionsRoot, 0, limits.maxListed, sweep.deadline);
+  removeStrayTemps(sessionsRoot, seg.strays, now);
+  let next = 0;
+  while (next < seg.names.length && examineAllowed(sweep)) examineOne(seg.names[next++], sweep);
+  // Every dir this round removed was listed before the continuation point; see "Pass".
+  const continueAt = (consumed) => Math.max(0, consumed - sweep.removed);
+  // A skip the budget cut short starts the next round from the top (see "Pass");
+  // a listing that reached the end does too.
+  const roundEnd = seg.skipCut || seg.ended ? 0 : continueAt(seg.consumed);
+  if (next >= seg.names.length) {
+    if (hadQueue) removeOwnFile(queuePath);
+    return { gen: null, queue: 0, pos: 0, listed: roundEnd };
   }
+  const gen = randomId();
+  const header = queueHeader(gen);
+  const body = header + seg.names.slice(next).join("\n") + "\n";
+  try {
+    writeAtomic(queuePath, body);
+  } catch {
+    // No queue: continue the listing at the first unexamined dir instead, so the
+    // next pass lists it again rather than skipping what this one could not save.
+    return { gen: null, queue: 0, pos: 0, listed: continueAt(seg.ordinals[next]) };
+  }
+  return { gen, queue: body.length, pos: header.length, listed: roundEnd };
 }
 
 // One bounded sweep: continue the pass the marker describes, or start a new one.
-// Returns the marker body to record.
+// Returns the marker body to record. Never throws.
 function sweepOnce(sessionsRoot, state, now, limits) {
   const sweep = {
     root: sessionsRoot,
@@ -355,27 +594,30 @@ function sweepOnce(sessionsRoot, state, now, limits) {
     maxEntries: limits.maxEntries,
     deadline: monotonicMs() + limits.timeBudgetMs,
     examined: 0,
+    removed: 0,
     stopped: false,
   };
   const queuePath = path.join(sessionsRoot, PRUNE_QUEUE_FILE);
-  if (state && state.pos < state.queue && fileSize(queuePath) === state.queue) {
-    return { queue: state.queue, pos: examineQueue(queuePath, state.pos, state.queue, sweep) };
+  const queueStat = lstatOrNull(queuePath);
+  let listed = state ? state.listed : 0;
+  // Something other than our own regular file sits at the queue path: never read,
+  // replace or remove it. Skip clean-up; the marker still records this sweep, so the
+  // next one waits its interval rather than running on every new session.
+  if (queueStat && !ownedFile(queueStat)) return { gen: null, queue: 0, pos: 0, listed };
+  if (state && state.gen && state.pos < state.queue && queueStat) {
+    const pos = resumeQueue(queuePath, state, sweep);
+    if (pos >= 0) {
+      listed = Math.max(0, listed - sweep.removed);
+      if (pos < state.queue) return { gen: state.gen, queue: state.queue, pos, listed };
+      removeOwnFile(queuePath);
+      return { gen: null, queue: 0, pos: 0, listed };
+    }
+    // Unreadable, or not the queue the marker describes: start a new pass, which
+    // replaces the file. What a failed resume removed still moves the listing.
+    listed = Math.max(0, listed - sweep.removed);
+    sweep.removed = 0;
   }
-  const names = listSessions(sessionsRoot, limits.maxListed, sweep.deadline);
-  const body = names.length ? names.join("\n") + "\n" : "";
-  let queued = true;
-  try {
-    writeReplacing(queuePath, body);
-  } catch {
-    queued = false;
-  }
-  // The names are already in memory, so this sweep examines them from there rather
-  // than reading back the file it just wrote.
-  const pos = examineLines(names, 0, sweep);
-  // Without a queue on disk the pass cannot be continued: {0,0} makes the next due
-  // sweep list again, so a queue that cannot be written still costs one bounded
-  // sweep per interval and clears what that sweep reaches.
-  return queued ? { queue: body.length, pos } : { queue: 0, pos: 0 };
+  return startPass(sessionsRoot, queuePath, Boolean(queueStat), listed, now, limits, sweep);
 }
 
 // Run one bounded sweep now, unless another process holds the lock. `now` and
@@ -385,7 +627,7 @@ function pruneOldSessions(configDir, pluginName, now = Date.now(), opts = {}) {
 }
 
 // Run a sweep only when one is due. The common case — a new session, no sweep due —
-// costs a single stat.
+// costs one small marker read.
 function maybePruneOldSessions(configDir, pluginName, now = Date.now(), opts = {}) {
   sweepIfAllowed(configDir, pluginName, now, opts, true);
 }
@@ -395,14 +637,16 @@ function sweepIfAllowed(configDir, pluginName, now, opts, onlyIfDue) {
   try {
     const sessionsRoot = pluginLogDir(configDir, pluginName);
     const statePath = path.join(sessionsRoot, PRUNE_STATE_FILE);
-    if (onlyIfDue && !sweepDue(readState(statePath), now)) return;
+    const seen = readState(statePath);
+    if (seen === BLOCKED || (onlyIfDue && !sweepDue(seen, now))) return;
     const lockPath = path.join(sessionsRoot, PRUNE_LOCK_FILE);
-    if (!acquireSweepLock(lockPath, now)) return;
+    const token = acquireSweepLock(lockPath, now);
+    if (!token) return;
     try {
       // Check again under the lock: a dispatcher that saw "due" just before another
       // finished its sweep must not run a second one in the same interval.
       const state = readState(statePath);
-      if (onlyIfDue && !sweepDue(state, now)) return;
+      if (state === BLOCKED || (onlyIfDue && !sweepDue(state, now))) return;
       const limits = {
         maxEntries: opts._maxEntries > 0 ? opts._maxEntries : PRUNE_MAX_ENTRIES,
         maxListed: opts._maxListed > 0 ? opts._maxListed : PRUNE_MAX_LISTED,
@@ -410,11 +654,7 @@ function sweepIfAllowed(configDir, pluginName, now, opts, onlyIfDue) {
       };
       writeState(statePath, sweepOnce(sessionsRoot, state, now, limits), now);
     } finally {
-      try {
-        fs.unlinkSync(lockPath);
-      } catch {
-        // already gone (a stale-lock cleanup elsewhere) — nothing to release
-      }
+      releaseSweepLock(lockPath, token);
     }
   } catch {
     // swallow — fail closed; retention must never break the dispatcher it runs in
