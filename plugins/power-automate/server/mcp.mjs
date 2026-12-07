@@ -1159,9 +1159,10 @@ function validateDataverseBindings(parameters, host, connector, actionPath, sche
       if (unresolved(node))
         return "unverified";
       if (node.type === "array") {
+        if (!/^(0|[1-9]\d*)$/.test(parts[i]))
+           return "unknown";
         node = node.items;
-        if (/^(0|[1-9]\d*)$/.test(parts[i]))
-          continue;
+        continue;
       }
       if (unresolved(node) ||
           node.additionalProperties === true || typeof node.additionalProperties === "object" ||
