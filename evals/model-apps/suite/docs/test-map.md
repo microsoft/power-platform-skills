@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1188 stamped files.
+1189 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -21,7 +21,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
 | engine-core | 100 | 11 | 4 | 5 | 0 | 120 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
-| gates | 29 | 3 | 1 | 5 | 0 | 38 |
+| gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
 | hosts | 117 | 4 | 6 | 8 | 0 | 135 |
 | support | 48 | 4 | 3 | 1 | 0 | 56 |
@@ -945,6 +945,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/gate-managed-create.test.js`
     - `scripts/tests/gate-run.test.js`
     - `scripts/tests/managed-standalone-fence-engine.test.js`
+    - `scripts/tests/publication-barrier-batch-body.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
     - `scripts/tests/workflow-effect-late-412.test.js`
