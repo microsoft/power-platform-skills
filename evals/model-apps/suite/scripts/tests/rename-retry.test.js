@@ -297,59 +297,166 @@ test('a distrust marker is written after a refusal for a moment; one that cannot
   assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')), []);
 });
 
-test('clearWorkspace makes ONE attempt to move the folder aside: a refusal, for a moment or not, clears nothing and keeps its reason', (t) => {
-  asPlatform(t, 'win32');
-  const waits = fakeWaits(t);
-  const parent = makeTempDir('rename-retry-clear-');
+// The clear moves the workspace folder aside, and on Windows a folder cannot be renamed while any process holds a file in it open:
+// a scanner or an indexer reading the manifest or the lock the clear itself just wrote is enough. The move is waited out like any
+// rename the plugin owns, but each attempt after the first is made only while the folder is still the one this clear holds.
+const clearable = (prefix) => {
+  const parent = makeTempDir(prefix);
   const target = path.join(parent, 'workspace');
   fs.mkdirSync(target);
   fs.writeFileSync(path.join(target, 'keep.txt'), 'x');
-  for (const code of ['EBUSY', 'EPERM', 'EACCES']) {
-    let renames = 0;
-    const refuse = t.mock.method(fs, 'renameSync', (from, to, ...rest) => { if (from === target) { renames += 1; throw refusal(code); } return real(from, to, ...rest); });
-    const held = store.clearWorkspace(target);
-    refuse.mock.restore();
-    assert.deepEqual(held, { ok: false, reason: `it could not be moved aside (${code})` });
-    assert.equal(renames, 1, `${code}: one attempt`);
-    assert.ok(fs.existsSync(path.join(target, 'keep.txt')), 'nothing was cleared');
-    assert.ok(!fs.existsSync(path.join(target, store.LEASE_FILE)), 'and the lease is released');
+  return { parent, target };
+};
+// Answers `code` to the first `times` moves of `target` (all of them when Infinity), counting them; `during(n)` runs after the n-th
+// refusal, as a program holding the folder would act while the clear waits.
+const refuseMove = (t, target, code, times, during = () => {}) => {
+  const state = { moves: 0 };
+  const mock = t.mock.method(fs, 'renameSync', (from, to, ...rest) => {
+    if (from !== target) return real(from, to, ...rest);
+    state.moves += 1;
+    if (state.moves <= times) { const e = refusal(code); during(state.moves); throw e; }
+    return real(from, to, ...rest);
+  });
+  return { state, restore: () => mock.mock.restore() };
+};
+
+test('clearWorkspace on Windows waits out a refusal for a moment (EPERM, EACCES, EBUSY): the folder is moved aside on a later attempt and cleared', (t) => {
+  asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
+  const waits = fakeWaits(t);
+  for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
+    waits.length = 0;
+    const { parent, target } = clearable(`rename-retry-clear-${code}-`);
+    const move = refuseMove(t, target, code, 2);
+    let checked = 0;
+    const removed = [];
+    const answer = store.clearWorkspace(target, { beforeRename: () => { checked += 1; }, beforeRemove: (aside) => removed.push(aside) });
+    move.restore();
+    assert.deepEqual(answer, { ok: true }, code);
+    assert.equal(move.state.moves, 3, `${code}: two refusals, then the move`);
+    assert.deepEqual(waits, [25, 50], `${code}: the same growing pauses as every rename the plugin waits out`);
+    assert.equal(checked, 1, `${code}: the check before the move runs once`);
+    assert.equal(removed.length, 1, `${code}: the folder moved aside is checked before it is deleted`);
+    assert.match(removed[0], /[\\/]workspace\.cleared-\d+-[0-9a-z]+$/);
+    assert.deepEqual(fs.readdirSync(parent), [], `${code}: cleared`);
   }
-  assert.deepEqual(waits, [], 'it did not wait');
-  assert.deepEqual(store.clearWorkspace(target), { ok: true });
-  assert.deepEqual(fs.readdirSync(parent), []);
 });
 
+test('clearWorkspace under a lock that stays keeps its reason after a bounded wait, clears nothing and releases its lease and claim', (t) => {
+  asPlatform(t, 'win32');
+  shortBudget(t);
+  const waits = fakeWaits(t);
+  for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
+    waits.length = 0;
+    const { target } = clearable(`rename-retry-clear-held-${code}-`);
+    const move = refuseMove(t, target, code, Infinity);
+    const held = store.clearWorkspace(target);
+    move.restore();
+    assert.deepEqual(held, { ok: false, reason: `it could not be moved aside (${code})` });
+    assert.ok(move.state.moves > 1, `${code}: waited`);
+    assert.equal(waits.reduce((a, b) => a + b, 0), 60, `${code}: for the budget and no longer`);
+    assert.ok(fs.existsSync(path.join(target, 'keep.txt')), 'nothing was cleared');
+    assert.ok(!fs.existsSync(path.join(target, store.LEASE_FILE)), 'the lease is released');
+    assert.ok(!fs.existsSync(path.join(target, `${store.LEASE_FILE}.reclaim`)), 'and its claim');
+    assert.deepEqual(store.clearWorkspace(target), { ok: true }, 'and the next clear goes through');
+  }
+});
+
+test('clearWorkspace makes one attempt for any other code, and on any other platform, exactly as before', (t) => {
+  asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
+  const waits = fakeWaits(t);
+  for (const code of ['ENOENT', 'EXDEV', 'EIO']) {
+    const { target } = clearable(`rename-retry-clear-${code}-`);
+    const move = refuseMove(t, target, code, Infinity);
+    const held = store.clearWorkspace(target);
+    move.restore();
+    assert.deepEqual(held, { ok: false, reason: `it could not be moved aside (${code})` });
+    assert.equal(move.state.moves, 1, `${code}: one attempt`);
+    assert.ok(fs.existsSync(path.join(target, 'keep.txt')));
+  }
+  assert.deepEqual(waits, [], 'it did not wait');
+});
+
+for (const host of ['linux', 'darwin']) {
+  test(`clearWorkspace on ${host} makes one attempt whatever the code`, (t) => {
+    asPlatform(t, host);
+    freshRenameWaitTotal(t);
+    const waits = fakeWaits(t);
+    for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
+      const { target } = clearable(`rename-retry-clear-${host}-${code}-`);
+      const move = refuseMove(t, target, code, Infinity);
+      const held = store.clearWorkspace(target);
+      move.restore();
+      assert.deepEqual(held, { ok: false, reason: `it could not be moved aside (${code})` });
+      assert.equal(move.state.moves, 1, `${code}: one attempt`);
+    }
+    assert.deepEqual(waits, [], 'it did not wait');
+  });
+}
 test('clearWorkspace never deletes a folder that took the place of the one it was asked to clear', (t) => {
   asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
   const parent = makeTempDir('rename-retry-replaced-');
   const target = path.join(parent, 'workspace');
   const original = path.join(parent, 'original-moved-by-maker');
   fs.mkdirSync(target);
   fs.writeFileSync(path.join(target, 'original.txt'), 'original cache');
-  // A sync client moves the folder and another takes its name while a refused rename is waited out. There is no wait:
-  // the one attempt is refused and the answer is { ok: false }.
+  // A sync client moves the folder and another takes its name while the refused move is waited out. The next attempt is not made:
+  // the folder at the path no longer holds this clear's lease.
+  let waited = 0;
   t.mock.method(Atomics, 'wait', () => {
+    waited += 1;
     real(target, original);
     fs.mkdirSync(target);
     fs.writeFileSync(path.join(target, 'foreign.txt'), 'new owner content');
     return 'timed-out';
   });
-  let first = true;
-  t.mock.method(fs, 'renameSync', (from, to, ...rest) => {
-    if (from === target && first) { first = false; throw refusal('EPERM'); }
-    return real(from, to, ...rest);
-  });
+  const move = refuseMove(t, target, 'EPERM', 1);
   const disposable = (d) => { const r = records.checkPageOwnershipClearable(d); if (!r.ok) throw new Error(r.reason); };
   const result = store.clearWorkspace(target, { beforeRename: () => disposable(target), beforeRemove: disposable });
-  // The maker acts right after the refused call.
-  if (!fs.existsSync(original)) {
-    real(target, original);
-    fs.mkdirSync(target);
-    fs.writeFileSync(path.join(target, 'foreign.txt'), 'new owner content');
-  }
+  move.restore();
+  assert.equal(waited, 1, 'it waited once');
+  assert.equal(move.state.moves, 1, 'and made no second attempt');
   assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EPERM)' });
   assert.ok(fs.existsSync(path.join(target, 'foreign.txt')), 'the replacement folder is intact');
   assert.ok(fs.existsSync(path.join(original, 'original.txt')));
+});
+
+test('clearWorkspace stops waiting when the folder stops being the one it holds: its lease or claim taken over, or a copy or a link in its place', (t) => {
+  asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
+  const lease = store.LEASE_FILE;
+  const changes = {
+    'its lease rewritten by another holder': (target) => fs.writeFileSync(path.join(target, lease), JSON.stringify({ pid: 1, at: Date.now(), rnd: 'other' })),
+    'its claim removed': (target) => fs.rmSync(path.join(target, `${lease}.reclaim`)),
+    // A sync client that moves the folder and restores a copy of it: the copy holds the same lock and claim, but is another folder.
+    'a copy of it in its place': (target) => {
+      const moved = `${target}-moved`;
+      real(target, moved);
+      fs.cpSync(moved, target, { recursive: true });
+    },
+    'a link to the same folder in its place': (target) => {
+      const moved = `${target}-moved`;
+      real(target, moved);
+      fs.symlinkSync(moved, target, 'junction');
+    },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const { parent, target } = clearable('rename-retry-clear-changed-');
+    let waited = 0;
+    const wait = t.mock.method(Atomics, 'wait', () => { waited += 1; change(target); return 'timed-out'; });
+    const move = refuseMove(t, target, 'EBUSY', 1);
+    const result = store.clearWorkspace(target);
+    move.restore();
+    wait.mock.restore();
+    assert.equal(waited, 1, `${name}: it waited once`);
+    assert.equal(move.state.moves, 1, `${name}: and made no second attempt`);
+    assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EBUSY)' }, name);
+    const kept = fs.readdirSync(parent).map((n) => path.join(parent, n));
+    assert.ok(kept.some((d) => fs.existsSync(path.join(d, 'keep.txt'))), `${name}: nothing was deleted`);
+    assert.ok(!kept.some((d) => /\.cleared-/.test(d)), `${name}: and nothing was moved aside`);
+  }
 });
 
 test('a teardown that records several page receipts under a lock that stays waits 30 s at most and keeps its fence against a concurrent release', (t) => {
