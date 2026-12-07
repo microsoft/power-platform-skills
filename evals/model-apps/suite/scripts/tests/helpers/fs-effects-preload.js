@@ -16,9 +16,17 @@
 // consecutive repeats collapsed to `<line> ×<n>`. A folder `mkdtemp` made is named by its order (`<mkdtemp1>`, …) in its own line's
 // answer and in every later line, so a random suffix is not in the record. Paths are as the script gave them; the caller normalizes
 // its own work folder. The log file itself, and the socket spy's (SOCKET_SPY_LOG, written at exit too), are not in the record.
+//
+// FS_EFFECTS_DETAIL=1 (the command-line differential, helpers/cli-differential.js) writes each call as an object instead, with what the
+// line leaves out: { line, n?, mode?, flags?, data?, result }. `mode` is a permission argument (chmod, mkdir, open, writeFile) as octal
+// text, `flags` an open flag (or copyFile's, rm's options), `data` the bytes a write handed over (base64: what was written, even to a file
+// deleted before the run ended), and `result` how the call ended — `ok` or the error's code — as its throw, callback or promise reported
+// it. Repeats are collapsed only when the whole object is the same. A write stream's bytes are not in `data` (Node writes them from its
+// own code, which is not logged): what such a stream left is in the file itself. Without the variable, the format above is unchanged.
 const fs = require('node:fs');
 
 const log = process.env.FS_EFFECTS_LOG;
+const detail = process.env.FS_EFFECTS_DETAIL === '1';
 const ignored = new Set([log, process.env.SOCKET_SPY_LOG].filter(Boolean));
 const writeLog = fs.writeFileSync;
 const lines = [];
@@ -69,48 +77,119 @@ function fromNodeItself() {
   const caller = held.stack.split('\n').slice(1).find((frame) => !frame.includes(__filename));
   return caller !== undefined && /^\s*at (?:.*\()?node:internal\//.test(caller);
 }
-const record = (line) => { if (line !== null && !ignored.has(line.replace(/^\S+ /, '')) && !fromNodeItself()) note(line); };
+// In detail mode a call is an entry of its own, settled when the call ends; consecutive equal entries are collapsed at exit.
+const entries = [];
+function record(line, info) {
+  if (line === null || ignored.has(line.replace(/^\S+ /, '')) || fromNodeItself()) return null;
+  if (!detail) { note(line); return null; }
+  const entry = { line, ...(info || {}) };
+  entries.push(entry);
+  return entry;
+}
+const settle = (entry, error) => { if (entry) entry.result = error ? (error.code || 'error') : 'ok'; };
+const octal = (mode) => (typeof mode === 'number' ? `0o${mode.toString(8)}` : typeof mode === 'string' ? `0o${mode}` : undefined);
+const bytesOf = (data, encoding) => {
+  if (typeof data === 'string') return Buffer.from(data, typeof encoding === 'string' ? encoding : 'utf8').toString('base64');
+  if (ArrayBuffer.isView(data)) return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
+  if (data !== undefined && data !== null && typeof data !== 'function') return `<${typeof data === 'object' ? 'iterable' : typeof data}>`;
+  return undefined;
+};
+const clean = (info) => Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined));
+// What the line leaves out of a call, by operation: its permission bits, its flags and the bytes it hands over.
+function infoOf(op, args) {
+  const options = (at) => (args[at] !== null && typeof args[at] === 'object' && !ArrayBuffer.isView(args[at]) ? args[at] : {});
+  switch (op) {
+    case 'writeFile': case 'appendFile': {
+      const o = typeof args[2] === 'string' ? { encoding: args[2] } : options(2);
+      return clean({ data: bytesOf(args[1], o.encoding), mode: octal(o.mode), flags: o.flag });
+    }
+    case 'chmod': case 'lchmod': case 'fchmod': return clean({ mode: octal(args[1]) });
+    case 'mkdir': return clean(typeof args[1] === 'number' || typeof args[1] === 'string' ? { mode: octal(args[1]) } : { mode: octal(options(1).mode), flags: options(1).recursive ? 'recursive' : undefined });
+    case 'open': return clean({ flags: args[1] === undefined || typeof args[1] === 'function' ? undefined : String(args[1]), mode: typeof args[2] === 'function' ? undefined : octal(args[2]) });
+    case 'stream': { const o = typeof args[1] === 'string' ? {} : options(1); return clean({ flags: o.flags, mode: octal(o.mode) }); }
+    case 'copyFile': return clean({ flags: typeof args[2] === 'number' ? String(args[2]) : undefined });
+    case 'rm': case 'rmdir': return clean({ flags: [options(1).recursive ? 'recursive' : '', options(1).force ? 'force' : ''].filter(Boolean).join(',') || undefined });
+    case 'truncate': case 'ftruncate': return clean({ flags: typeof args[1] === 'number' ? String(args[1]) : undefined });
+    case 'write': {
+      if (typeof args[1] === 'string') return clean({ data: bytesOf(args[1], typeof args[3] === 'string' ? args[3] : undefined) });
+      if (!ArrayBuffer.isView(args[1])) return {};
+      const view = Buffer.from(args[1].buffer, args[1].byteOffset, args[1].byteLength);
+      const o = options(2);
+      const offset = typeof args[2] === 'number' ? args[2] : o.offset || 0;
+      const length = typeof args[3] === 'number' ? args[3] : o.length === undefined ? view.length - offset : o.length;
+      return clean({ data: view.subarray(offset, offset + length).toString('base64') });
+    }
+    case 'writev': return clean({ data: Array.isArray(args[1]) ? Buffer.concat(args[1].map((b) => Buffer.from(b.buffer, b.byteOffset, b.byteLength))).toString('base64') : undefined });
+    case 'symlink': return clean({ flags: typeof args[2] === 'string' ? args[2] : undefined });
+    default: return {};
+  }
+}
+// A call ends by throwing (sync), through its callback (the last argument of a callback form) or by its promise; each is reported
+// as it was — the wrapper hands back the same answer, rethrows the same error, and its promise rejects whenever the original does.
+function settled(entry, args, callbackForm, call) {
+  if (entry && callbackForm && typeof args[args.length - 1] === 'function') {
+    const callback = args[args.length - 1];
+    args[args.length - 1] = function settledCallback(error, ...rest) { settle(entry, error); return callback.call(this, error, ...rest); };
+  }
+  let answer;
+  try { answer = call(args); } catch (error) { settle(entry, error); throw error; }
+  if (entry && !callbackForm && answer && typeof answer.then === 'function') {
+    return answer.then((value) => { settle(entry, null); return value; }, (error) => { settle(entry, error); throw error; });
+  }
+  if (entry && !callbackForm) settle(entry, null);
+  return answer;
+}
 
-function wrap(target, name, lineOf, after) {
+function wrap(target, name, lineOf, after, op) {
   const original = target[name];
   if (typeof original !== 'function') return;
+  // createWriteStream answers a stream, not through a callback; every other fs entry not named …Sync takes one.
+  const callbackForm = target === fs && !name.endsWith('Sync') && name !== 'createWriteStream';
   target[name] = function spied(...args) {
-    record(lineOf(args));
-    const answer = original.apply(this, args);
+    const entry = record(lineOf(args), detail && op ? infoOf(op, args) : null);
+    const answer = settled(entry, args, callbackForm, (a) => original.apply(this, a));
     return after ? after(args, answer) : answer;
   };
 }
 
 for (const op of PATH_OPS) {
-  wrap(fs, op, (args) => pathLine(op, args));
-  wrap(fs, `${op}Sync`, (args) => pathLine(op, args));
-  wrap(fs.promises, op, (args) => pathLine(op, args));
+  wrap(fs, op, (args) => pathLine(op, args), null, op);
+  wrap(fs, `${op}Sync`, (args) => pathLine(op, args), null, op);
+  wrap(fs.promises, op, (args) => pathLine(op, args), null, op);
 }
 for (const op of FD_OPS) {
-  wrap(fs, op, (args) => fdLine(op, args[0]));
-  wrap(fs, `${op}Sync`, (args) => fdLine(op, args[0]));
+  wrap(fs, op, (args) => fdLine(op, args[0]), null, op);
+  wrap(fs, `${op}Sync`, (args) => fdLine(op, args[0]), null, op);
 }
 // mkdtemp: the folder it made is named by its order from then on.
-const named = (made) => { if (typeof made === 'string') { temps.push(made); note(`  = <mkdtemp${temps.length}>`); } return made; };
-wrap(fs, 'mkdtempSync', (args) => `mkdtemp ${text(args[0])}`, (args, made) => named(made));
-wrap(fs.promises, 'mkdtemp', (args) => `mkdtemp ${text(args[0])}`, (args, answer) => answer.then(named));
+// In detail mode the folders' own names are listed too (`mkdtemp` at exit), so the recorder can rename them wherever else they appear.
+const made = [];
+const named = (dir) => {
+  if (typeof dir === 'string') {
+    temps.push(dir);
+    if (detail) { made.push(dir); entries.push({ line: `  = <mkdtemp${temps.length}>`, result: 'ok' }); } else note(`  = <mkdtemp${temps.length}>`);
+  }
+  return dir;
+};
+wrap(fs, 'mkdtempSync', (args) => `mkdtemp ${text(args[0])}`, (args, dir) => named(dir), 'mkdtemp');
+wrap(fs.promises, 'mkdtemp', (args) => `mkdtemp ${text(args[0])}`, (args, answer) => answer.then(named), 'mkdtemp');
 const mkdtemp = fs.mkdtemp;
 fs.mkdtemp = function spiedMkdtemp(prefix, ...rest) {
-  record(`mkdtemp ${text(prefix)}`);
+  const entry = record(`mkdtemp ${text(prefix)}`, detail ? {} : null);
   const callback = rest.pop();
-  return mkdtemp.call(this, prefix, ...rest, (error, made) => { if (!error) named(made); callback(error, made); });
+  return mkdtemp.call(this, prefix, ...rest, (error, dir) => { settle(entry, error); if (!error) named(dir); callback(error, dir); });
 };
 // open: only a writable one is a mutation; its descriptor is then known by its path.
 wrap(fs, 'openSync', (args) => (isWritable(args[1]) ? `open ${text(args[0])} ${args[1]}` : null), (args, fd) => {
   if (isWritable(args[1])) writableFds.set(fd, text(args[0]));
   return fd;
-});
+}, 'open');
 const open = fs.open;
 fs.open = function spiedOpen(file, ...rest) {
   const flags = typeof rest[0] === 'function' ? undefined : rest[0];
-  if (isWritable(flags)) record(`open ${text(file)} ${flags}`);
+  const entry = isWritable(flags) ? record(`open ${text(file)} ${flags}`, detail ? infoOf('open', [file, ...rest]) : null) : null;
   const callback = rest.pop();
-  return open.call(this, file, ...rest, (error, fd) => { if (!error && isWritable(flags)) writableFds.set(fd, text(file)); callback(error, fd); });
+  return open.call(this, file, ...rest, (error, fd) => { settle(entry, error); if (!error && isWritable(flags)) writableFds.set(fd, text(file)); callback(error, fd); });
 };
 // The handle `fs.promises.open` answers has mutators of its own, which reach the file through its descriptor and none of the
 // entries above. Each is logged whatever the handle was opened for: a chmod with the mode the file already has, on a handle opened
@@ -127,8 +206,10 @@ function spyOnHandles(handle) {
     const spied = proto[op];
     if (typeof spied !== 'function') continue;
     proto[op] = function handleSpied(...args) {
-      record(`handle.${op} ${handlePaths.has(this) ? handlePaths.get(this) : '<not opened here>'}`);
-      return spied.apply(this, args);
+      // A handle's own methods take what the descriptor forms take after the descriptor: (data, …) for write and writeFile, (mode) for chmod.
+      const as = op === 'chmod' ? 'fchmod' : op === 'truncate' ? 'ftruncate' : op;
+      const entry = record(`handle.${op} ${handlePaths.has(this) ? handlePaths.get(this) : '<not opened here>'}`, detail ? infoOf(as, [this, ...args]) : null);
+      return settled(entry, args, false, (a) => spied.apply(this, a));
     };
   }
 }
@@ -137,9 +218,20 @@ wrap(fs.promises, 'open', (args) => (isWritable(args[1]) ? `open ${text(args[0])
   handlePaths.set(handle, text(args[0]));
   spyOnHandles(handle);
   return handle;
-}));
-wrap(fs, 'createWriteStream', (args) => `createWriteStream ${text(args[0])}`);
+}), 'open');
+wrap(fs, 'createWriteStream', (args) => `createWriteStream ${text(args[0])}`, null, 'stream');
 
-if (log) {
+if (log && detail) {
+  process.on('exit', () => {
+    const out = [];
+    for (const entry of entries) {
+      const last = out[out.length - 1];
+      const { n, ...lastEntry } = last || {};
+      if (last && JSON.stringify(lastEntry) === JSON.stringify(entry)) last.n = (n || 1) + 1;
+      else out.push({ ...entry });
+    }
+    writeLog(log, JSON.stringify({ calls: out, mkdtemp: made }));
+  });
+} else if (log) {
   process.on('exit', () => { writeLog(log, JSON.stringify(lines.map(({ line, n }) => (n > 1 ? `${line} ×${n}` : line)))); });
 }

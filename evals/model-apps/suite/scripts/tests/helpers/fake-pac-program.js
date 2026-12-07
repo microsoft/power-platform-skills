@@ -9,6 +9,9 @@
 //                      "snapshot": ["--settings-file", "--path"],   record what these flags' files held (text, a package's size, and the permission bits of the file and of its folder)
 //                      "echoValueOf": "--settings-file" } ] }       say `{{value}}` in stdout and stderr as the first environment variable value the file that flag names holds at the time of the call — what a pac that
 //                                                                  quotes the file it reads does
+// `{{generation}}` in a response's stdout is the number of this call among the calls that answered with it (1, 2, …): a fake `az` that hands
+// out a NEW token each time it is asked, as a refresh does, so a test can tell which token a request carried. Each number is taken by
+// creating a file `generation-<n>` beside the log with `wx` (it fails when the file is there), so two calls made at once never share one.
 // A call no response matches exits 9, so a script that runs a pac command a test did not expect fails loudly.
 //
 // Two ways to run: as a script (`node fake-pac-program.js <pac's arguments>`), and — behind a launcher the process runner starts directly (fake-pac.js, launcher
@@ -49,6 +52,18 @@ if (response) {
     }
   }
 }
+let generation = null;
+if (response && /\{\{generation\}\}/.test(response.stdout || '')) {
+  for (let n = 1; generation === null; n += 1) {
+    try {
+      fs.closeSync(fs.openSync(path.join(path.dirname(config.log), `generation-${n}`), 'wx'));
+      generation = n;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+  call.generation = generation;
+}
 fs.appendFileSync(config.log, `${JSON.stringify(call)}\n`);
 
 if (!response) {
@@ -56,6 +71,6 @@ if (!response) {
   process.exit(9);
 }
 if (response.writeFlag) fs.writeFileSync(args[args.indexOf(response.writeFlag) + 1], response.writeContent);
-if (response.stdout) process.stdout.write(response.stdout.replace(/\{\{value\}\}/g, () => echoed));
+if (response.stdout) process.stdout.write(response.stdout.replace(/\{\{value\}\}/g, () => echoed).replace(/\{\{generation\}\}/g, () => String(generation)));
 if (response.stderr) process.stderr.write(response.stderr.replace(/\{\{value\}\}/g, () => echoed));
 process.exit(response.status || 0);
