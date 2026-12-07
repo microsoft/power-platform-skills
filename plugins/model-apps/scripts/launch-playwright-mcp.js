@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 
-// Launches the Playwright MCP server with the best available browser.
-// Detects system-installed Chromium-based browsers in preference order,
-// then falls back to Playwright's bundled Chromium.
-// Self-contained — no external dependencies required.
+// Launches the Playwright MCP server with the best available browser (system Chromium-based browsers first, then Playwright's own).
 
 const os = require('os');
 const path = require('path');
@@ -11,13 +8,16 @@ const { detectBrowser } = require('./host/detect-browser');
 // npx is a batch shim on Windows; the runner starts it without a shell (see host/process-runner.js).
 const { spawnProcess } = require('./host/process-runner');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
+// Exact, never a tag or range: the version the tool runs changes only when this line does, in a reviewed change.
+// The pin does not lock the package's transitive dependencies.
+const PLAYWRIGHT_MCP_VERSION = '0.0.86';
 
 function buildMcpArgs(browser, {
   configPath = path.join(__dirname, 'playwright-mcp-fullscreen.config.json'),
 } = {}) {
   return [
     '-y',
-    '@playwright/mcp@latest',
+    `@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}`,
     '--browser',
     browser,
     '--config',

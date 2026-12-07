@@ -11,39 +11,35 @@ const {
   launch,
 } = require('../../../../../plugins/model-apps/scripts/launch-playwright-mcp.js');
 const { invocation } = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
+const { isExactVersion } = require('../check-playwright-mcp-update.js');
+
+// The version the launcher declares, read from its source so that the assertions below compare the arguments with
+// the constant itself and not with a value the argument builder produced.
+function declaredPin() {
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'launch-playwright-mcp.js'), 'utf8');
+  const declarations = [...source.matchAll(/const PLAYWRIGHT_MCP_VERSION = '([^']*)';/g)];
+  assert.equal(declarations.length, 1, 'one constant holds the version');
+  return declarations[0][1];
+}
 
 test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
   const expectedConfigPath = path.join(PLUGIN_ROOT, 'scripts', 'playwright-mcp-fullscreen.config.json');
   const args = buildMcpArgs('chrome');
   const configIndex = args.indexOf('--config');
 
-  assert.deepEqual(args.slice(0, 4), ['-y', '@playwright/mcp@latest', '--browser', 'chrome']);
+  assert.deepEqual(args.slice(0, 4), ['-y', `@playwright/mcp@${declaredPin()}`, '--browser', 'chrome']);
   assert.equal(args.includes('--viewport-size'), false);
   assert.notEqual(configIndex, -1);
   assert.equal(args[configIndex + 1], expectedConfigPath, 'the path is passed as-is; the process runner quotes it where needed');
 });
 
-// An exact version is MAJOR.MINOR.PATCH with an optional pre-release part (https://semver.org); a dist-tag ("latest",
-// "next") and every range form npm accepts ("^1.2.3", "~1.2.3", ">=1.2.3", "1.x", "*", "1.2.3 - 1.2.5", "1.2.3 || 1.2.4")
-// fail it, so the version is only ever changed on purpose.
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/;
-
+// The validator is the one the update check uses (its own test holds the tag, range and malformed-version cases).
 test('the browser tool runs at an exact, reviewed version held in one constant', () => {
-  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'launch-playwright-mcp.js'), 'utf8');
-  const declarations = [...source.matchAll(/const PLAYWRIGHT_MCP_VERSION = '([^']*)';/g)];
-  assert.equal(declarations.length, 1, 'one constant holds the version');
-  const version = declarations[0][1];
-  assert.match(version, EXACT_VERSION, `"${version}" is a tag or a range, not an exact version`);
+  const version = declaredPin();
+  assert.ok(isExactVersion(version), `"${version}" is a tag, a range or not a version, not an exact version`);
 
-  assert.equal(buildMcpArgs('chrome')[1], `@playwright/mcp@${version}`);
-});
-
-test('the exact-version rule refuses a tag and a range and accepts an exact version', () => {
-  for (const bad of ['latest', 'next', '', '^0.0.86', '~0.0.86', '>=0.0.86', '0.0.x', '0.x', '*', 'v0.0.86', '0.0', '0.0.85 - 0.0.86', '0.0.85 || 0.0.86', ' 0.0.86']) {
-    assert.doesNotMatch(bad, EXACT_VERSION, JSON.stringify(bad));
-  }
-  for (const good of ['0.0.86', '1.12.3', '0.0.79-alpha-1787869812000', '2.0.0-rc.1']) {
-    assert.match(good, EXACT_VERSION, good);
+  for (const browser of ['chrome', 'msedge', 'chromium']) {
+    assert.equal(buildMcpArgs(browser)[1], `@playwright/mcp@${version}`, browser);
   }
 });
 
@@ -81,7 +77,7 @@ test('launch wires spawn and process exit handling', () => {
   });
 
   assert.equal(spawnCall.command, 'npx');
-  assert.deepEqual(spawnCall.args.slice(0, 4), ['-y', '@playwright/mcp@latest', '--browser', 'msedge']);
+  assert.deepEqual(spawnCall.args.slice(0, 4), ['-y', `@playwright/mcp@${declaredPin()}`, '--browser', 'msedge']);
   assert.deepEqual(spawnCall.options, { stdio: 'inherit' }, 'no shell: the process runner decides how npx starts');
 
   child.emit('exit', 7);

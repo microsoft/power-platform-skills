@@ -7,7 +7,7 @@
 // Not recorded at all, by design:
 //   regenerate-verified-icons.js  takes no flag and starts with `npm install` from the registry, then rewrites a committed reference
 //                                 file; npm sits beside node on most machines, so even a run with an empty PATH could reach it.
-//   launch-playwright-mcp.js      takes no flag and starts `npx @playwright/mcp@latest` with the terminal; same reason.
+//   launch-playwright-mcp.js      takes no flag and starts `npx @playwright/mcp@<pinned version>` with the terminal; same reason.
 // Their behaviour is covered by their own unit tests with an injected spawn.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const path = require('node:path');

@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1187 stamped files.
+1186 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,12 +19,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 280 | 62 | 8 | 34 | 0 | 384 |
 | cli | 39 | 16 | 6 | 7 | 0 | 68 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 100 | 11 | 4 | 5 | 0 | 120 |
+| engine-core | 100 | 11 | 4 | 3 | 0 | 118 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 29 | 3 | 1 | 5 | 0 | 38 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
 | hosts | 117 | 4 | 6 | 8 | 0 | 135 |
-| support | 47 | 4 | 3 | 1 | 0 | 55 |
+| support | 48 | 4 | 3 | 1 | 0 | 56 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
 ## By area
@@ -754,8 +754,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`
   - pin
-    - `engine/tests/hosted-boundary.test.js`
-    - `engine/tests/hosted-scope.test.js`
     - `scripts/tests/publication-barrier-shape.test.js`
     - `scripts/tests/surface-resolver.test.js`
 - root
@@ -1272,6 +1270,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-utf8.test.js`
     - `engine/tests/teardown.test.js`
     - `scripts/tests/build-failure-diagnostics.test.js`
+    - `scripts/tests/check-playwright-mcp-update.test.js`
     - `scripts/tests/console-event.test.js`
     - `scripts/tests/console-test-skips.test.js`
     - `scripts/tests/fake-lifecycle-org-contract.test.js`

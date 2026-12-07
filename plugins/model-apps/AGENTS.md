@@ -4244,6 +4244,17 @@ Test this plugin locally:
 claude --plugin-dir /path/to/plugins/model-apps
 ```
 
+## Maintainer notes
+
+This plugin keeps no separate release checklist; these are the items a maintainer runs before a release.
+
+- **Browser tool version.** `scripts/launch-playwright-mcp.js` starts the browser tool (`@playwright/mcp`) at the exact version held in
+  its `PLAYWRIGHT_MCP_VERSION` constant; `scripts/tests/launch-playwright-mcp.test.js` refuses a tag or a range there. Before a release run
+  `node scripts/check-playwright-mcp-update.js` from `evals/model-apps/suite/` (it reads the npm registry, so it needs the network, and no test
+  runs it). It exits 1 when a newer version is published. Adopt one in an ordinary pull request that changes the constant and
+  shows a browser smoke (start the launcher, open a page, take a snapshot). The pin does not lock the package's transitive dependencies.
+  The check compares with every published release, not the registry's `latest` tag.
+
 ## File Tree
 
 The canonical layout of the plugin (architecture **diagrams** live in
