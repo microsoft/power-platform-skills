@@ -1,0 +1,478 @@
+{
+  "standard": "WCAG 2.2",
+  "level": "AA",
+  "source": "https://www.w3.org/TR/WCAG22/",
+  "note": "All Level A and AA success criteria of WCAG 2.2 (4.1.1 Parsing is obsolete and removed). \"automated\" lists the tests that can find failures; passing them does not prove conformance.",
+  "probes": {
+    "keyboard": {
+      "name": "Keyboard walk",
+      "what": "Presses Tab through each page at both widths and records where focus goes; focus stuck on the same few elements before the end of the page is a keyboard trap."
+    },
+    "focusVisible": {
+      "name": "Visible focus",
+      "what": "For each element reached with Tab, checks that something visibly changes (outline, border, shadow, or background)."
+    },
+    "focusObscured": {
+      "name": "Focus not hidden",
+      "what": "For each element reached with Tab, checks that it is not completely covered by a fixed or sticky header, footer, or banner."
+    },
+    "reflow": {
+      "name": "Reflow at 320px",
+      "what": "Loads each page 320 CSS pixels wide (the same as 400% zoom on a 1280px screen) and checks that the page does not scroll sideways."
+    },
+    "textSpacing": {
+      "name": "Text spacing",
+      "what": "Applies the WCAG 1.4.12 spacing (line height 1.5, paragraph spacing 2x, letter spacing 0.12em, word spacing 0.16em) and checks that no text becomes cut off."
+    },
+    "inputContrast": {
+      "name": "Form field boundaries",
+      "what": "Checks that text fields and selects have a border or background with at least 3:1 contrast against what surrounds them."
+    }
+  },
+  "criteria": [
+    {
+      "id": "1.1.1",
+      "name": "Non-text Content",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Alternative text says what each image conveys; decorative images are hidden from assistive technology."
+    },
+    {
+      "id": "1.2.1",
+      "name": "Audio-only and Video-only (Prerecorded)",
+      "level": "A",
+      "automated": [],
+      "manual": "Only if the site has audio-only or video-only media: a transcript or audio alternative is provided."
+    },
+    {
+      "id": "1.2.2",
+      "name": "Captions (Prerecorded)",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Only if the site has video with sound: accurate captions are provided."
+    },
+    {
+      "id": "1.2.3",
+      "name": "Audio Description or Media Alternative (Prerecorded)",
+      "level": "A",
+      "automated": [],
+      "manual": "Only if the site has video: an audio description or a text alternative is provided."
+    },
+    {
+      "id": "1.2.4",
+      "name": "Captions (Live)",
+      "level": "AA",
+      "automated": [],
+      "manual": "Only if the site has live audio: live captions are provided."
+    },
+    {
+      "id": "1.2.5",
+      "name": "Audio Description (Prerecorded)",
+      "level": "AA",
+      "automated": [],
+      "manual": "Only if the site has video: audio description is provided."
+    },
+    {
+      "id": "1.3.1",
+      "name": "Info and Relationships",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Headings, lists, tables, and form groups that look structured are marked up as such."
+    },
+    {
+      "id": "1.3.2",
+      "name": "Meaningful Sequence",
+      "level": "A",
+      "automated": [],
+      "manual": "Reading order in the markup (and with a screen reader) matches the visual order."
+    },
+    {
+      "id": "1.3.3",
+      "name": "Sensory Characteristics",
+      "level": "A",
+      "automated": [],
+      "manual": "Instructions do not rely only on shape, color, size, position, or sound (\"click the green button on the right\")."
+    },
+    {
+      "id": "1.3.4",
+      "name": "Orientation",
+      "level": "AA",
+      "automated": [
+        "axe"
+      ],
+      "manual": null
+    },
+    {
+      "id": "1.3.5",
+      "name": "Identify Input Purpose",
+      "level": "AA",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Fields that collect the user's own details (name, email, phone, address) have the right autocomplete value."
+    },
+    {
+      "id": "1.4.1",
+      "name": "Use of Color",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Color is never the only way to show state, errors, required fields, or links."
+    },
+    {
+      "id": "1.4.2",
+      "name": "Audio Control",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": null
+    },
+    {
+      "id": "1.4.3",
+      "name": "Contrast (Minimum)",
+      "level": "AA",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Text over images or gradients, which automated tools cannot measure, has at least 4.5:1 contrast (3:1 for large text)."
+    },
+    {
+      "id": "1.4.4",
+      "name": "Resize Text",
+      "level": "AA",
+      "automated": [
+        "axe",
+        "reflow"
+      ],
+      "manual": "At 200% browser zoom, no text is cut off and nothing overlaps."
+    },
+    {
+      "id": "1.4.5",
+      "name": "Images of Text",
+      "level": "AA",
+      "automated": [],
+      "manual": "Text is real text, not an image of text, except logos."
+    },
+    {
+      "id": "1.4.10",
+      "name": "Reflow",
+      "level": "AA",
+      "automated": [
+        "reflow"
+      ],
+      "manual": null
+    },
+    {
+      "id": "1.4.11",
+      "name": "Non-text Contrast",
+      "level": "AA",
+      "automated": [
+        "inputContrast"
+      ],
+      "manual": "Icons that carry meaning, focus indicators, and chart elements have at least 3:1 contrast with their surroundings."
+    },
+    {
+      "id": "1.4.12",
+      "name": "Text Spacing",
+      "level": "AA",
+      "automated": [
+        "axe",
+        "textSpacing"
+      ],
+      "manual": null
+    },
+    {
+      "id": "1.4.13",
+      "name": "Content on Hover or Focus",
+      "level": "AA",
+      "automated": [],
+      "manual": "Tooltips and popovers shown on hover or focus can be dismissed (Esc), can be hovered, and stay until dismissed."
+    },
+    {
+      "id": "2.1.1",
+      "name": "Keyboard",
+      "level": "A",
+      "automated": [
+        "axe",
+        "keyboard"
+      ],
+      "manual": "Every action (menus, dialogs, custom controls, form submission) works with the keyboard alone."
+    },
+    {
+      "id": "2.1.2",
+      "name": "No Keyboard Trap",
+      "level": "A",
+      "automated": [
+        "keyboard"
+      ],
+      "manual": "Focus can always leave dialogs, menus, and embedded widgets with Tab or Esc."
+    },
+    {
+      "id": "2.1.4",
+      "name": "Character Key Shortcuts",
+      "level": "A",
+      "automated": [],
+      "manual": "Only if the site has single-key shortcuts: they can be turned off or remapped."
+    },
+    {
+      "id": "2.2.1",
+      "name": "Timing Adjustable",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Any time limit (for example a session timeout) can be turned off, adjusted, or extended."
+    },
+    {
+      "id": "2.2.2",
+      "name": "Pause, Stop, Hide",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Carousels, tickers, and animations that last more than 5 seconds can be paused or stopped."
+    },
+    {
+      "id": "2.3.1",
+      "name": "Three Flashes or Below Threshold",
+      "level": "A",
+      "automated": [],
+      "manual": "Nothing flashes more than three times per second."
+    },
+    {
+      "id": "2.4.1",
+      "name": "Bypass Blocks",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "A skip link or landmarks let keyboard users skip repeated navigation."
+    },
+    {
+      "id": "2.4.2",
+      "name": "Page Titled",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Each page title says what the page is."
+    },
+    {
+      "id": "2.4.3",
+      "name": "Focus Order",
+      "level": "A",
+      "automated": [],
+      "manual": "Tabbing moves through the page in an order that matches the layout and meaning."
+    },
+    {
+      "id": "2.4.4",
+      "name": "Link Purpose (In Context)",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Link text (with its sentence) says where the link goes; no bare \"click here\"."
+    },
+    {
+      "id": "2.4.5",
+      "name": "Multiple Ways",
+      "level": "AA",
+      "automated": [],
+      "manual": "Pages can be found in more than one way (navigation, search, links, or a site map)."
+    },
+    {
+      "id": "2.4.6",
+      "name": "Headings and Labels",
+      "level": "AA",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Headings and labels describe their topic or purpose."
+    },
+    {
+      "id": "2.4.7",
+      "name": "Focus Visible",
+      "level": "AA",
+      "automated": [
+        "focusVisible"
+      ],
+      "manual": null
+    },
+    {
+      "id": "2.4.11",
+      "name": "Focus Not Obscured (Minimum)",
+      "level": "AA",
+      "automated": [
+        "focusObscured"
+      ],
+      "manual": null
+    },
+    {
+      "id": "2.5.1",
+      "name": "Pointer Gestures",
+      "level": "A",
+      "automated": [],
+      "manual": "Only if the site uses multi-finger or path gestures: a single-pointer alternative exists."
+    },
+    {
+      "id": "2.5.2",
+      "name": "Pointer Cancellation",
+      "level": "A",
+      "automated": [],
+      "manual": "Actions fire on release, not on press, or can be aborted."
+    },
+    {
+      "id": "2.5.3",
+      "name": "Label in Name",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "The accessible name of each control contains its visible label."
+    },
+    {
+      "id": "2.5.4",
+      "name": "Motion Actuation",
+      "level": "A",
+      "automated": [],
+      "manual": "Only if the site reacts to shaking or tilting: a regular control does the same."
+    },
+    {
+      "id": "2.5.7",
+      "name": "Dragging Movements",
+      "level": "AA",
+      "automated": [],
+      "manual": "Anything done by dragging (sliders, reordering, uploads) also works with single clicks or taps."
+    },
+    {
+      "id": "2.5.8",
+      "name": "Target Size (Minimum)",
+      "level": "AA",
+      "automated": [
+        "axe"
+      ],
+      "manual": null
+    },
+    {
+      "id": "3.1.1",
+      "name": "Language of Page",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": null
+    },
+    {
+      "id": "3.1.2",
+      "name": "Language of Parts",
+      "level": "AA",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Passages in another language are marked with their lang attribute."
+    },
+    {
+      "id": "3.2.1",
+      "name": "On Focus",
+      "level": "A",
+      "automated": [],
+      "manual": "Moving focus onto a control never changes the page, opens a window, or submits a form by itself."
+    },
+    {
+      "id": "3.2.2",
+      "name": "On Input",
+      "level": "A",
+      "automated": [],
+      "manual": "Changing a field or selection does not navigate or submit unexpectedly without warning."
+    },
+    {
+      "id": "3.2.3",
+      "name": "Consistent Navigation",
+      "level": "AA",
+      "automated": [],
+      "manual": "Repeated navigation appears in the same order on every page."
+    },
+    {
+      "id": "3.2.4",
+      "name": "Consistent Identification",
+      "level": "AA",
+      "automated": [],
+      "manual": "Components with the same function are labeled the same way across pages."
+    },
+    {
+      "id": "3.2.6",
+      "name": "Consistent Help",
+      "level": "A",
+      "automated": [],
+      "manual": "Help options (contact details, help links, chat) appear in the same relative place on every page."
+    },
+    {
+      "id": "3.3.1",
+      "name": "Error Identification",
+      "level": "A",
+      "automated": [],
+      "manual": "Submitting a form with mistakes shows a text error that names the field and is announced to screen readers."
+    },
+    {
+      "id": "3.3.2",
+      "name": "Labels or Instructions",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Fields that need a format (dates, phone numbers) say so."
+    },
+    {
+      "id": "3.3.3",
+      "name": "Error Suggestion",
+      "level": "AA",
+      "automated": [],
+      "manual": "Error messages say how to fix the input."
+    },
+    {
+      "id": "3.3.4",
+      "name": "Error Prevention (Legal, Financial, Data)",
+      "level": "AA",
+      "automated": [],
+      "manual": "Submissions with legal, financial, or data consequences can be reviewed, corrected, or reversed."
+    },
+    {
+      "id": "3.3.7",
+      "name": "Redundant Entry",
+      "level": "A",
+      "automated": [],
+      "manual": "Information already entered in the same process is filled in or selectable, not asked for again."
+    },
+    {
+      "id": "3.3.8",
+      "name": "Accessible Authentication (Minimum)",
+      "level": "AA",
+      "automated": [],
+      "manual": "Sign-in does not require memorizing or transcribing (for example, paste and password managers work)."
+    },
+    {
+      "id": "4.1.2",
+      "name": "Name, Role, Value",
+      "level": "A",
+      "automated": [
+        "axe"
+      ],
+      "manual": "Custom controls (tabs, menus, toggles) expose their role and state to assistive technology."
+    },
+    {
+      "id": "4.1.3",
+      "name": "Status Messages",
+      "level": "AA",
+      "automated": [],
+      "manual": "Success, error, and loading messages are announced without moving focus (live regions or roles)."
+    }
+  ]
+}

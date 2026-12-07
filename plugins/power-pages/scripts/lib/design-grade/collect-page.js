@@ -7,7 +7,7 @@
 
 const path = require('node:path');
 const { measurePage } = require('./measure-page');
-const { waitForStableLayout, freezeMotion, focusCheck, hoverCheck, readCls } = require('./interactions');
+const { waitForStableLayout, freezeMotion, focusCheck, hoverCheck, readCls, keyboardProbe, textSpacingProbe, inputBoundaryProbe } = require('./interactions');
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const FULL_PAGE_MAX = 4000;
@@ -67,6 +67,14 @@ async function measureLoadedPage(page, { record, width, viewport, shotsDir, root
   if (width === 'desktop') {
     record.focus = await focusCheck(page).catch((error) => { gap('focus', error); return null; });
     record.hover = await hoverCheck(page).catch((error) => { gap('hover', error); return null; });
+  }
+  // WCAG probes (see wcag22-aa.json). Text spacing changes styles, so it runs last and is undone.
+  record.a11y = record.a11y || {};
+  record.a11y.keyboard = record.a11y.keyboard || {};
+  record.a11y.keyboard[width] = await keyboardProbe(page).catch((error) => { gap('a11y-keyboard', error); return null; });
+  if (width === 'desktop') {
+    record.a11y.inputs = await inputBoundaryProbe(page).catch((error) => { gap('a11y-inputs', error); return null; });
+    record.a11y.textSpacing = await textSpacingProbe(page).catch((error) => { gap('a11y-text-spacing', error); return null; });
   }
 }
 

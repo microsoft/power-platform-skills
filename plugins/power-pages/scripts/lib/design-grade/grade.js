@@ -2,9 +2,11 @@
 
 // Builds grade.json from evidence.json (+ judgments.json). Pure apart from file I/O in the CLI wrapper.
 
-const { loadCatalog, judgmentIds, measuredAllowed, profileOf, maxSeverity } = require('./catalog');
+const { loadCatalog, judgmentIds, flowJudgmentIds, measuredAllowed, profileOf, maxSeverity } = require('./catalog');
 const { runChecks } = require('./checks');
 const { scoreAll, rankIssues } = require('./scoring');
+const { buildAccessibility } = require('./accessibility');
+const { platformIssues } = require('./platform-fit');
 
 const RESULTS = new Set(['pass', 'fail', 'n/a']);
 const DECISIONS = new Set(['confirm', 'dismiss']);
@@ -13,7 +15,7 @@ const MIN_DISMISS_REASON = 20;
 // Measured issues, merged across pages: the candidates the judge must confirm or dismiss.
 function profilePages(evidence, profile) {
   // The first-impression profile looks only at the start page (the first captured route).
-  return profile === 'first-impression' ? { ...evidence, pages: evidence.pages.slice(0, 1) } : evidence;
+  return profile === 'first-impression' ? { ...evidence, pages: evidence.pages.slice(0, 1), navigation: [], flows: [] } : evidence;
 }
 
 function autoIssues(evidence, profile = 'full') {
@@ -23,6 +25,12 @@ function autoIssues(evidence, profile = 'full') {
 
 function candidateIssues(evidence, profile = 'full') {
   return mergeAcrossPages(autoIssues(evidence, profile)).sort((a, b) => a.key.localeCompare(b.key));
+}
+
+// Tasks that ran far enough to judge: the user switch worked and there is at least one step screenshot.
+function flowJudgedTasks(evidence, profile = 'full') {
+  if (!flowJudgmentIds(profile).length) return [];
+  return (evidence.flows || []).filter((f) => !f.setupError && (f.steps || []).some((x) => x.shot));
 }
 
 function validateJudgments(evidence, judgments, profile = 'full') {
@@ -46,6 +54,20 @@ function validateJudgments(evidence, judgments, profile = 'full') {
     }
     for (const key of Object.keys(pj)) if (!ids.includes(key)) errors.push(`${route}: ${key} is not a judgment item of the "${profile}" review.`);
   }
+  // Tasks the collector walked are judged once each, from their step screenshots.
+  const flowIds = flowJudgmentIds(profile);
+  for (const f of flowJudgedTasks(evidence, profile)) {
+    const fj = (judgments.flows || {})[f.key];
+    if (!fj) { errors.push(`Missing judgments for task "${f.key}" (flows["${f.key}"]).`); continue; }
+    for (const id of flowIds) {
+      const j = fj[id];
+      if (!j) { errors.push(`task "${f.key}": missing result for ${id} (${cat.byId.get(id).title}).`); continue; }
+      if (!RESULTS.has(j.result)) errors.push(`task "${f.key}": ${id} result must be pass, fail, or n/a (got "${j.result}").`);
+      if ((j.result === 'fail' || j.result === 'n/a') && !(j.evidence || '').trim()) errors.push(`task "${f.key}": ${id} is "${j.result}" but has no evidence text.`);
+    }
+    for (const key of Object.keys(fj)) if (!flowIds.includes(key)) errors.push(`task "${f.key}": ${key} is not a task judgment item.`);
+  }
+  for (const key of Object.keys(judgments.flows || {})) if (!flowJudgedTasks(evidence, profile).some((f) => f.key === key)) errors.push(`flows: "${key}" is not a task in this evidence.`);
   const decisions = judgments.candidates || {};
   const keys = candidateIssues(evidence, profile).map((c) => c.key);
   for (const key of keys) {
@@ -79,6 +101,18 @@ function judgmentIssues(judgments, profile = 'full') {
       });
     }
   }
+  for (const [key, fj] of Object.entries(judgments.flows || {}).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const id of flowJudgmentIds(profile)) {
+      const j = fj[id];
+      if (!j || j.result !== 'fail') continue;
+      const c = cat.byId.get(id);
+      out.push({
+        id, variant: null, dimension: c.dimension, detection: 'judgment', gate: null, severity: c.severity, title: c.title, route: `Task: ${key}`,
+        viewports: ['desktop'], aboveFold: false, summary: j.evidence,
+        instances: (j.instances || []).slice(0, 10), instanceCount: (j.instances || []).length, metrics: {}, screenshot: j.screenshot || null,
+      });
+    }
+  }
   (judgments.extra || []).forEach((x, i) => {
     out.push({
       id: `X-${String(i + 1).padStart(2, '0')}`, variant: null, dimension: x.dimension, detection: 'judgment', uncatalogued: true,
@@ -101,7 +135,7 @@ function mergeAcrossPages(issues) {
       const c = cat.byId.get(i.id);
       m = {
         key: keyed, id: i.id, variant: i.variant, dimension: i.dimension, category: cat.dimToCategory[i.dimension], detection: i.detection,
-        uncatalogued: !!i.uncatalogued, gate: null, severity: i.severity, title: i.title, effort: c ? c.effort : 'M',
+        uncatalogued: !!i.uncatalogued, gate: null, severity: i.severity, title: i.title, impact: c ? c.impact : null, effort: c ? c.effort : 'M',
         routes: [], viewports: [], aboveFold: false, summaries: [], instances: [], instanceCount: 0, metrics: {}, screenshots: [],
         refs: c ? c.refs || [] : [],
         fix: c ? c.fix : i.extraFix,
@@ -127,6 +161,28 @@ function mergeAcrossPages(issues) {
     m.viewports.sort((a, b) => vpOrder.indexOf(a) - vpOrder.indexOf(b));
   }
   return [...map.values()];
+}
+
+// Derived items (for example DS-01) summarize a pattern across other confirmed issues on the site. They are added
+// on top of the issues they are derived from, and only in profiles that produce scores.
+function derivedIssues(issues, profile = 'full') {
+  const cat = loadCatalog();
+  if (!profileOf(profile).scores) return [];
+  const out = [];
+  for (const d of cat.issues.filter((x) => x.detection === 'derived')) {
+    const hits = issues.filter((i) => !i.uncatalogued && d.derivedFrom.includes(i.id));
+    if (hits.length < d.minCount) continue;
+    const routes = [...new Set(hits.flatMap((h) => h.routes))].sort();
+    out.push({
+      key: d.id, id: d.id, variant: null, dimension: d.dimension, category: cat.dimToCategory[d.dimension], detection: 'derived',
+      uncatalogued: false, gate: d.gate || null, severity: d.severity, title: d.title, impact: d.impact, effort: d.effort,
+      routes, viewports: [...new Set(hits.flatMap((h) => h.viewports))], aboveFold: hits.some((h) => h.aboveFold),
+      summaries: [{ route: routes[0] || '/', text: `${hits.length} consistency checks found: ${hits.map((h) => `${h.key} ${h.title.toLowerCase()}`).join('; ')}.` }],
+      instances: hits.map((h) => ({ route: h.routes[0], selector: h.key, detail: h.title })), instanceCount: hits.length,
+      metrics: {}, screenshots: [], refs: d.refs || [], fix: d.fix, trigger: d.trigger, derivedFrom: hits.map((h) => h.key),
+    });
+  }
+  return out;
 }
 
 function buildGrade(evidence, judgments, opts = {}) {
@@ -155,14 +211,19 @@ function buildGrade(evidence, judgments, opts = {}) {
   const isDismissed = (i) => i.detection === 'auto' && decisions[i.key] && decisions[i.key].decision === 'dismiss';
   const dismissed = mergedAll.filter(isDismissed).sort((a, b) => a.key.localeCompare(b.key))
     .map((i) => ({ key: i.key, title: i.title, severity: i.severity, gate: i.gate, routes: i.routes, reason: decisions[i.key].reason }));
-  const ranked = rankIssues(mergedAll.filter((i) => !isDismissed(i)));
+  const kept = mergedAll.filter((i) => !isDismissed(i));
+  const platform = profileOf(profile).scores ? platformIssues(opts.platformFit).map((i) => ({ ...i, category: cat.dimToCategory[i.dimension] })) : [];
+  const ranked = rankIssues(kept.concat(derivedIssues(kept, profile), platform));
   const graded = scoped.pages.filter((p) => p.viewports.desktop && !p.viewports.desktop.error);
   const failedPages = scoped.pages.filter((p) => !graded.includes(p)).map((p) => ({ route: p.route, error: (p.viewports.desktop || {}).error || 'not collected' }));
   const gaps = [];
   for (const p of scoped.pages) {
     for (const vp of Object.keys(evidence.viewports || {})) if (!p.viewports[vp]) gaps.push({ route: p.route, viewport: vp, step: 'measure', error: 'not collected' });
-    for (const e of p.collectionErrors || []) if (e.step !== 'screenshot') gaps.push({ route: p.route, ...e });
+    // Accessibility probe failures are reported in the accessibility result, not as design coverage gaps.
+    for (const e of p.collectionErrors || []) if (e.step !== 'screenshot' && !/^a11y/.test(e.step)) gaps.push({ route: p.route, ...e });
   }
+  for (const f of scoped.flows || []) if (f.setupError) gaps.push({ route: `Task: ${f.key}`, viewport: 'desktop', step: 'task', error: f.setupError });
+  for (const n of scoped.navigation || []) if (n.error) gaps.push({ route: n.role ? `Navigation map (${n.role})` : 'Navigation map', viewport: 'desktop', step: 'navigation', error: n.error });
   const score = scoreAll(ranked, { incomplete: gaps.length > 0, nothingGraded: graded.length === 0, profile });
   return {
     tool: 'design-grade',
@@ -193,7 +254,17 @@ function buildGrade(evidence, judgments, opts = {}) {
     issues: ranked,
     dismissed,
     merged,
+    roles: scoped.roles || [],
+    tasks: (scoped.flows || []).map((f) => ({
+      key: f.key, name: f.name, role: f.role || null, start: f.start, completed: !!f.completed, failedAt: f.failedAt, setupError: f.setupError || null,
+      clicks: f.clicks || 0, inputs: f.inputs || 0, screens: (f.pageChanges || 0) + 1, steps: (f.steps || []).length - 1,
+      failedStep: ((f.steps || []).find((x) => !x.ok) || null), back: f.back || null,
+    })),
+    navigation: (scoped.navigation || []).map((n) => ({ role: n.role || null, pages: Object.keys(n.pages || {}).length, truncated: !!n.truncated, error: n.error || null })),
+    accessibility: buildAccessibility(scoped),
+    ...(opts.platformFit ? { platformFit: opts.platformFit } : {}),
+    ...(opts.runInfo ? { runInfo: opts.runInfo } : {}),
   };
 }
 
-module.exports = { buildGrade, validateJudgments, mergeAcrossPages, judgmentIssues, candidateIssues };
+module.exports = { flowJudgedTasks, buildGrade, validateJudgments, mergeAcrossPages, judgmentIssues, candidateIssues, derivedIssues };

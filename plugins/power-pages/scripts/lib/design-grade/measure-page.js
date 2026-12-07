@@ -354,6 +354,13 @@ function measurePage() {
     };
   });
 
+  // ---------- Layout landmarks (document coordinates), compared across pages for consistency ----------
+  const boxOf = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { left: Math.round(r.left + window.scrollX), top: Math.round(r.top + window.scrollY), width: Math.round(r.width), height: Math.round(r.height) } : null; };
+  const layout = {
+    h1: boxOf(all.find((el) => el.tagName === 'H1' && isVisible(el))),
+    nav: boxOf(all.find((el) => (el.tagName === 'NAV' || el.getAttribute('role') === 'navigation') && isVisible(el))),
+  };
+
   // ---------- Links ----------
   const links = all.filter((el) => el.tagName === 'A').filter(isVisible).map((a) => ({
     selector: cssPath(a),
@@ -414,6 +421,7 @@ function measurePage() {
     backgrounds: { pageBg, bandBgs, bandCount: bands.length, bgImageEls, gradients: gradients.slice(0, 10) },
     images,
     links,
+    layout,
     fixedBars,
     emptySections,
   };

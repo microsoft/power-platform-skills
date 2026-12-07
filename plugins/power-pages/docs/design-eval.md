@@ -27,6 +27,7 @@ This file records shipped behaviour only.
 - A running dev server. The skill reuses one already running, otherwise starts `npm run dev`, and asks only if neither works.
 - The static routes from the site's router, up to 10 per run.
 - A short brief (purpose, audience, primary action), read from `docs/create-site-plan.html` when `create-site` produced one, otherwise inferred from the home page.
+- Optional `exclude` selectors for development tooling that is not part of the site, such as a local preview or persona toolbar. They are hidden before the first paint, so they affect neither screenshots, measurements, nor layout shift.
 
 **Outputs**
 
@@ -34,7 +35,7 @@ This file records shipped behaviour only.
 
   | File | Contents |
   |---|---|
-  | `report.html` | The report, opened in the default browser |
+  | `report.html` | The report, opened in the default browser. It uses the same layout as the `audit-permissions` report (shared styles in `scripts/lib/design-grade/report-shell.js`): tabs for Overview (summary, major and minor counts, verdict with a one-line reason, category scores, the major issues to fix first, the accessibility result, and how long the review took and what it cost, when known), Issues (filterable, expandable cards, including AI-summary findings), Accessibility, and Checks passed |
   | `grade.json` | Verdict, gates, scores, ranked issues with evidence, fix steps, and source hints |
   | `evidence.json` | What the browser measured, with URLs redacted |
   | `candidates.json` | Measured problems handed to the judge |
@@ -42,7 +43,14 @@ This file records shipped behaviour only.
   | `recheck.json` | On a re-run: items that failed last time and must be re-checked |
   | `shots/*.jpg` | First-screen and full-page screenshots at each width |
 
-- In chat: the verdict, the three category scores, up to four major issues (critical gates first) with why they matter, the fix, and the source file and line, then the before-and-after comparison on a re-run.
+  `grade.json` records **time and cost**, and the last line of the report's Overview shows them only when they are known: how long collection, judging, and grading
+  took, the total, and the judge's model, tokens, and credits when the host reports them (passed as `usage` to the
+  grade step; never estimated). Collection and grading run locally and use no model tokens. The report shows a review
+  time only when the judge's working time is known (reported by the host, or measured in the eval runtime); a time
+  inferred from file timestamps can include waiting, so it is kept in `grade.json` but never shown. In the eval
+  runtime, judge time is measured around the judge call and tokens come from the judge's usage events.
+
+- In chat: the verdict, the three category scores, up to four major issues (critical gates first) with what a visitor experiences, in plain words, the fix, and the source file and line, then the before-and-after comparison on a re-run.
 - Source changes, only for the issues the user selects, committed when the project uses git.
 
 ## Flow
@@ -92,12 +100,15 @@ Three scored categories cover the ten design areas the plugin's critique rubric 
 
 | Category | The visitor's question | Sub-dimensions (checklist items) |
 |---|---|---|
-| **Message & Persuasion** | Do I understand it, believe it, and want to act? | First impression & clarity (3) · Attention & hierarchy (3) · Narrative & page flow (2) · Copy & value communication (4) · Trust & proof (3) |
-| **Usability & Accessibility** | Can I use it easily, on my device, whatever my abilities? | Cognitive fluency & usability (10) · Responsive & accessible design (22) · Interaction & motion craft (4) |
-| **Visual Craft & Brand** | Does it look deliberate, polished, and like *this* organization? | Brand & visual coherence (15) · Detail & memorable finish (12) |
+| **Message & Persuasion** | Do I understand it, believe it, and want to act? | First impression & clarity (3) · Attention & hierarchy (3) · Narrative & page flow (2) · Copy & value communication (5) · Trust & proof (3) |
+| **Usability & Accessibility** | Can I use it easily, on my device, whatever my abilities? | Cognitive fluency & usability (19) · Responsive & accessible design (23) · Interaction & motion craft (4) |
+| **Visual Craft & Brand** | Does it look deliberate, polished, and like *this* organization? | Brand & visual coherence (17) · Detail & memorable finish (13) |
 
-The catalog (v2.3.1) has **78 items**: 52 **measured** items with fixed thresholds, and 26 **judgment** items
-(`J-01`…`J-26`), each with a trigger, a PASS example, and a FAIL example.
+The catalog (v2.5.0) has **92 items**: 60 **measured** items with fixed thresholds, 31 **judgment** items
+(`J-01`…`J-31`; J-30 and J-31 are answered once per task), each with a trigger, a PASS example, and a FAIL example, and 1 **derived** item (`DS-01`) that the
+grader counts from other findings. Every item also has an `impact` line: what a visitor experiences, in plain words.
+The report and the chat summary lead with it, so people who are not designers or accessibility specialists can judge
+the issue.
 
 Form pages are judged on their own terms: the first-screen call-to-action items (J-02, J-15) apply to landing, home,
 and marketing pages, while J-25 checks that a form's submit button is the single primary action, placed directly after
@@ -107,6 +118,21 @@ Mobile layout is split by severity so a borderline call cannot flip the verdict:
 concrete breakage, meaning content cut off, overlapping or unreadable, the headline pushed off the first mobile screen, or
 a navigation that cannot be used. J-26 (minor, no gate) covers layouts that are readable but cramped or out of order,
 such as stat cards whose labels wrap one word per line, or table values that break across lines.
+
+### Changes from human review (v2.4.0)
+
+Two designers reviewed the issues raised on two generated sites. Their feedback changed the checklist:
+
+| Feedback | Change |
+|---|---|
+| 14px body text is fine; 12px is the minimum for small text | TYP-03 now flags desktop body text below **14px** (was 16px). RES-05 is **minor** for mobile paragraphs of 12-14px and **major** below 12px. |
+| Color, spacing, and type-size inconsistency matters more than single minor issues suggest | **DS-01 "No consistent design system"** (major, derived): counted when 3 or more of TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10 are found. The individual items stay minor. |
+| Too much text: eyebrow labels, badges, repeated notices and descriptions | **J-27 "Content overload"** (major). |
+| Pages are monotonous; all information looks the same | **J-28 "Visually monotonous pages"** (minor). |
+| Mobile navigation should collapse into a menu | **J-29 "Mobile navigation is not compact"** (minor). |
+| Form controls must follow the design language | J-05 now covers inputs, selects, and dropdowns left in default browser styling. |
+| Some issues were too technical to judge (landmarks, layout shift) | Every item has a plain `impact` line; PRF-01's evidence says that content moves while the page loads. |
+| The preview toolbar distorted the evaluation and the review | `exclude` selectors hide development tooling before anything is measured. |
 
 ### Severity and critical gates
 
@@ -149,12 +175,95 @@ There is no overall score. The verdict comes from issues, not scores:
 
 | Condition | Verdict |
 |---|---|
-| any gate fails | **Not ready** |
-| evidence missing for some page, width, or check | **Incomplete** |
-| any major issue | **Needs revision** |
-| otherwise | **Ready** |
+| any major issue | **Not ready** |
+| no major issue, but evidence missing for some page, width, or check | **Incomplete** |
+| otherwise (minor issues only, or none) | **Ready** |
+
+Issues are only **major** or **minor**. Some major checks also belong to one of seven critical gates (see below); the
+gates rank those issues first and are used by the evaluation runtime's `failOn: ["gate"]`, but the report and the chat
+summary show them as major.
 
 Issues are ranked by gate, severity, pages affected, whether they are above the fold, effort (S, M, L), sub-dimension, and ID.
+
+## Users, tasks, and navigation
+
+Beyond single pages, a run can cover how different users move through the site.
+
+- **Users (`roles`).** Up to 4 kinds of user, for example a visitor, a customer, and an agent. Each has `setup` steps
+  that switch to it after every page load (usually the dev server's preview user selector; when the selector jumps to
+  the home page, the collector returns to the page inside the app, so the user stays switched) and the pages that user
+  uses, at most 16 pages in total. A page is keyed by its path and user, for example `/cases (Agent)`, and is judged as
+  that user sees it.
+- **Tasks (`flows`).** The 2 to 4 tasks that matter most, written as steps: `click`, `fill`, `select`, `check`,
+  `press`, `expect`, and `goto`. The collector walks each task at desktop width with a screenshot after every step and
+  records clicks, form entries, screens, and whether the browser's Back button still works afterwards. Steps are data;
+  no caller code runs in the page. Sign-in and password reset are Power Pages platform pages and are not tasks here.
+- **Navigation map.** For each user, the collector follows same-site links from the home page (up to 30 pages) and
+  records how many clicks each page is from home, its links, and which links sit in the main navigation.
+
+| Check | What it finds | Severity |
+|---|---|---|
+| FLOW-01 | A task cannot be completed: a step's link, button, or field is missing, or its confirmation never appears | major |
+| FLOW-02 | A task needs more than 6 clicks | minor |
+| FLOW-03 | After a task, the browser's Back button stays put, shows a blank page, or errors | minor |
+| J-30 | Judged per task: the next step is hard to find on some screen | minor |
+| J-31 | Judged per task: no clear confirmation (or a useless error) when the task ends | major |
+| NAV-01 | An evaluated page is not linked from any page reachable from home | major |
+| NAV-02 | A page is more than 3 clicks from home | minor |
+| NAV-03 | A detail page (for example `/cases/123`) has no link back to its parent (`/cases`) | minor |
+| NAV-04 | A page's navigation links differ from the navigation most pages share | minor |
+| LAY-04 | The page heading or main navigation sits in a different place than on most pages (desktop) | minor |
+
+The navigation checks run per user, so a staff page is not "unreachable" because visitors cannot see it. A task whose
+user switch fails is a coverage gap (the request is wrong), not a site issue. In the eval runtime, the navigation map
+and the layout check run as part of `site.design`; users and tasks are `/design-eval` only for now.
+
+## Accessibility (WCAG 2.2 AA)
+
+Every run also produces a separate accessibility result against all 55 Level A and AA success criteria of
+[WCAG 2.2](https://www.w3.org/TR/WCAG22/), listed in [`../references/wcag22-aa.json`](../references/wcag22-aa.json).
+It is built only from measurements, with no judge, so the same evidence always gives the same result. It is shown
+near the top of the report and in its own section, and it never changes the design verdict.
+
+| Test | What it checks | Success criteria |
+|---|---|---|
+| axe-core (WCAG 2.0, 2.1, 2.2 A and AA rules) at 1440px and 390px | Contrast, names and labels, language, titles, ARIA, target size, and more; grouped by the criterion each rule is tagged with | 1.1.1, 1.3.1, 1.4.3, 2.4.2, 2.5.8, 4.1.2, and others |
+| Keyboard walk (both widths) | Pressing Tab reaches the controls, does not get stuck, shows visible focus, and does not land behind a fixed or sticky header or footer | 2.1.1, 2.1.2, 2.4.7, 2.4.11 |
+| Reflow at 320px | The page does not scroll sideways at 320 CSS px (400% zoom on a 1280px screen); a data table that scrolls is reported as moderate | 1.4.10, and 1.4.4 in part |
+| Text spacing | With the 1.4.12 spacing applied, no text becomes cut off | 1.4.12 |
+| Form field boundaries | Text fields and selects have a border or fill with 3:1 contrast against their surroundings | 1.4.11 (form fields) |
+
+- **Result.** **Fails** when any finding is critical or serious (the same bar as `create-site`'s own axe-core gate);
+  **Incomplete** when a test could not run; otherwise **Passes automated checks**.
+- **Per criterion.** Fails, moderate or minor issues, no failures found by automated tests, or manual review only.
+- **Manual review.** 27 criteria cannot be tested automatically (for example 3.3.7 Redundant Entry, 3.3.8 Accessible
+  Authentication, 3.2.6 Consistent Help), and others need a person as well; the report says what to check for each.
+  Passing the automated checks is not a conformance claim.
+- **Best practice.** axe-core best-practice rules (landmarks, heading order) are listed separately and never fail the check.
+- The design checklist keeps its own accessibility items (ACC-01 to ACC-12, gate G3), which feed the design score.
+- In the eval runtime, a `site.accessibility` block adds the same check to a site grade (see `evals/README.md`).
+
+## Platform fit (AI summaries)
+
+Every run also checks whether the site uses the Power Pages platform where it was asked to. It covers the two
+generative-AI summarization APIs, which `/add-ai-webapi` integrates: **Search Summary** and **Data Summarization**.
+Both are in preview. The check reads the project's files only (the site plan, requirement documents in `docs/`, the
+source under `src/`, and `.powerpages-site/site-settings/`), with no browser and no judge. Its findings are regular
+issues: they appear in the report's Issues tab, count toward the verdict and the category scores, and sit in an
+existing design area.
+
+| Situation | Finding | Design area |
+|---|---|---|
+| No AI summary requested, and none built (ordinary search or list filtering does not count) | Nothing | — |
+| Requested, and `create-site` has finished | **Minor** if a requested summary has no reserved `POWERPAGES:AI-SLOT` marker (PF-01), or the requirements ask for it but the site plan does not (PF-02) | Cognitive fluency & usability |
+| Requested, and `/add-ai-webapi` has run | **Minor** if a requested summary does not call its API (PF-03), the calls do not send the `__RequestVerificationToken` (PF-04), or `Summarization/Data/Enable` is not `true` (PF-05) | Cognitive fluency & usability |
+| Built from scratch | **Major** if the browser calls an outside AI service (PF-10), or the page shows "AI summary" text that no AI produces (PF-11) | Trust & proof |
+
+`create-site` never integrates these APIs itself: it records the user's picks in the plan, reserves the slots, and
+recommends `/add-ai-webapi` afterwards, so an empty slot right after `create-site` is expected. Search Summary also needs
+**Enable Site search with generative AI (preview)** turned on in the Set up workspace, which is not stored in the
+project; the issues' rule text says so. In the eval runtime, a `site.platformFit` block runs the same check as its own
+grader (see `evals/README.md`).
 
 ## Keeping results consistent
 
@@ -196,6 +305,10 @@ The judge is a language model, so the design keeps its job narrow and checks its
 | `references/design-rubric-catalog.json` | The checklist: items, thresholds, severities, gates, fix steps, review profiles |
 | `references/design-rubric-checks.md` | Generated readable checklist |
 | `references/design-rubric.md` | The method |
+| `references/wcag22-aa.json` | WCAG 2.2 A and AA success criteria: how each is tested and what to check manually |
+| `scripts/lib/design-grade/accessibility.js` | Builds the WCAG 2.2 AA result from axe-core and the probes |
+| `scripts/lib/design-grade/platform-fit.js` | Platform fit: requested AI summaries planned or integrated through the Power Pages APIs |
+| `scripts/lib/design-grade/report-shell.js` | Verbatim copy of the `audit-permissions` report styles; a test fails when the two differ |
 
 The same engine powers the `site.design` check in the offline evaluation runtime (see `evals/README.md`, Design grade),
 so the skill and the evaluations grade identically. It is separate from the review rubric that `create-site` Phase 5.7

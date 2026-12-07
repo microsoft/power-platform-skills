@@ -10,11 +10,15 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const pluginRoot = fileURLToPath(new URL('../../plugins/power-pages/', import.meta.url));
 const lib = name => require(path.join(pluginRoot, 'scripts/lib/design-grade', name));
-const { waitForStableLayout, CLS_INIT_SCRIPT, reducedMotionProbe } = lib('interactions.js');
+const { waitForStableLayout, CLS_INIT_SCRIPT, reducedMotionProbe, reflowProbe } = lib('interactions.js');
+const { buildAccessibility } = lib('accessibility.js');
+const { crawlSite } = lib('navmap.js');
+const { analyzePlatformFit } = lib('platform-fit.js');
 const { measureLoadedPage, emptyRecord } = lib('collect-page.js');
 const { buildGrade, candidateIssues, validateJudgments } = lib('grade.js');
 const { loadCatalog, judgmentIds } = lib('catalog.js');
 const { render } = lib('render-report.js');
+const { buildRunInfo } = lib('run-info.js');
 const axeSourcePath = require.resolve('axe-core/axe.min.js');
 
 export const DESIGN_VIEWPORTS = Object.freeze({ desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } });
@@ -22,6 +26,7 @@ export const DESIGN_VIEWPORTS = Object.freeze({ desktop: { width: 1440, height: 
 // `newContext(options)` must return a context whose requests are already confined to the built
 // site (see inspectSite). Every probe is isolated: a failure becomes a coverage gap, not a crash.
 export async function collectDesignEvidence({ newContext, routes, evidenceDir, signal }) {
+  const startedAt = new Date().toISOString();
   const shotsDir = path.join(evidenceDir, 'design');
   await mkdir(shotsDir, { recursive: true });
   const axeSource = await readFile(axeSourcePath, 'utf8');
@@ -56,6 +61,38 @@ export async function collectDesignEvidence({ newContext, routes, evidenceDir, s
       await context.close();
     }
   }
+  // WCAG 1.4.10 Reflow: 320 CSS px wide.
+  const narrow = await newContext({ viewport: { width: 320, height: 640 } });
+  try {
+    for (const p of pages) {
+      signal?.throwIfAborted();
+      const page = await narrow.newPage();
+      page.setDefaultTimeout(15_000);
+      try {
+        await page.goto(`https://eval.invalid${p.route}`, { waitUntil: 'load' });
+        await waitForStableLayout(page);
+        p.a11y = p.a11y ?? {};
+        p.a11y.reflow = await reflowProbe(page);
+      } catch (error) {
+        gap(p, 'reflow', 'a11y-reflow', error);
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await narrow.close();
+  }
+  // Navigation map from the home page (same-site links only), for the navigation and layout checks.
+  const navigation = [];
+  const crawlCtx = await newContext({ viewport: DESIGN_VIEWPORTS.desktop });
+  try {
+    navigation.push({ role: null, ...(await crawlSite({ openPage: () => crawlCtx.newPage(), baseUrl: 'https://eval.invalid', signal })) });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    navigation.push({ role: null, error: String(error?.message ?? error).split('\n')[0].slice(0, 200), pages: {} });
+  } finally {
+    await crawlCtx.close();
+  }
   const reduced = await newContext({ viewport: DESIGN_VIEWPORTS.desktop, reducedMotion: 'reduce' });
   try {
     for (const p of pages) {
@@ -73,7 +110,8 @@ export async function collectDesignEvidence({ newContext, routes, evidenceDir, s
   } finally {
     await reduced.close();
   }
-  return { tool: 'eval-design-grade', collectedAt: new Date().toISOString(), baseUrl: 'https://eval.invalid', viewports: DESIGN_VIEWPORTS, pages };
+  const finishedAt = new Date().toISOString();
+  return { tool: 'eval-design-grade', collectedAt: finishedAt, timing: { collect: { startedAt, finishedAt } }, baseUrl: 'https://eval.invalid', viewports: DESIGN_VIEWPORTS, pages, navigation, flows: [] };
 }
 
 // ---- Visual judge ----
@@ -136,24 +174,61 @@ export async function gradeDesign({ evidence, judge, model, reasoningEffort, evi
   const images = await Promise.all(shots.map(async s => ({ name: s.file, mimeType: 'image/jpeg', data: (await readFile(path.join(evidenceDir, s.file))).toString('base64') })));
   let judgments;
   let errors = [];
+  const usage = { model, calls: 0, inputTokens: 0, outputTokens: 0, reported: 0 };
+  const judgeStartedAt = new Date().toISOString();
   for (let attempt = 0; attempt < 2; attempt++) {
     signal?.throwIfAborted();
     const retry = attempt === 0 ? '' : `\n\nYour previous submission was rejected:\n- ${errors.join('\n- ')}\nSubmit a complete, corrected set.`;
-    const { args } = await judge.judge({
+    const result = await judge.judge({
       model, reasoningEffort, systemMessage, userMessage: userMessage + retry, images, signal,
       tool: { name: 'submit_design_judgments', description: 'Submit the candidate decisions and the judgment item answers.', parameters: judgmentSchema },
     });
+    const args = result?.args;
+    usage.calls++;
+    const t = result?.tokenUsage;
+    if (Number.isSafeInteger(t?.inputTokens) && Number.isSafeInteger(t?.outputTokens)) { usage.inputTokens += t.inputTokens; usage.outputTokens += t.outputTokens; usage.reported++; }
     judgments = { candidates: args?.candidates ?? {}, pages: args?.pages ?? {}, extra: [] };
     errors = validateJudgments(evidence, judgments, profile);
     if (!errors.length) break;
   }
   if (errors.length) throw new Error(`Design judge returned invalid judgments: ${errors.slice(0, 5).join('; ')}`);
+  const judgeFinishedAt = new Date().toISOString();
+  const gradeStartedAt = judgeFinishedAt;
   const grade = buildGrade(evidence, judgments, { profile });
+  // Tokens count only when every judge call reported them; a partial sum would understate the cost.
+  const judgeUsage = { ...(model ? { model } : {}), calls: usage.calls, ...(usage.reported === usage.calls ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, totalTokens: usage.inputTokens + usage.outputTokens } : {}) };
+  grade.runInfo = buildRunInfo({ collect: evidence.timing?.collect, judge: { startedAt: judgeStartedAt, finishedAt: judgeFinishedAt, source: 'measured' }, grade: { startedAt: gradeStartedAt, finishedAt: new Date().toISOString() }, usage: judgeUsage });
   await writeFile(path.join(evidenceDir, 'design-evidence.json'), JSON.stringify(evidence, null, 2));
   await writeFile(path.join(evidenceDir, 'design-judgments.json'), JSON.stringify(judgments, null, 2));
   await writeFile(path.join(evidenceDir, 'design-grade.json'), JSON.stringify(grade, null, 2));
   await writeFile(path.join(evidenceDir, 'design-report.html'), render(grade));
   return grade;
+}
+
+// WCAG 2.2 AA from the collected evidence only (axe-core and probes); no judge is involved.
+export async function gradeAccessibility({ evidence, evidenceDir }) {
+  const result = buildAccessibility(evidence);
+  await writeFile(path.join(evidenceDir, 'accessibility.json'), JSON.stringify(result, null, 2));
+  return result;
+}
+
+// Platform fit from the project's files (plan, requirements, source, site settings); no browser and no judge.
+export async function gradePlatformFit({ projectDir, evidenceDir }) {
+  const result = analyzePlatformFit(projectDir);
+  await mkdir(evidenceDir, { recursive: true });
+  await writeFile(path.join(evidenceDir, 'platform-fit.json'), JSON.stringify(result, null, 2));
+  return result;
+}
+
+export function accessibilityFailures(result, failOn) {
+  return result.findings.filter(f => failOn.includes(f.impact));
+}
+
+export function accessibilitySummary(result, failOn) {
+  const failing = accessibilityFailures(result, failOn);
+  return failing.length
+    ? failing.map(f => `${f.criteria.join(', ') || 'WCAG'} ${f.rule} (${f.impact}) on ${f.routes.join(', ')}`).join('; ')
+    : result.summary;
 }
 
 export function designSummary(grade) {

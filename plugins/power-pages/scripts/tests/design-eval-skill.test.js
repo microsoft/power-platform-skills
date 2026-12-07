@@ -37,12 +37,54 @@ function call(fn, request, options = {}) {
 test('collect accepts only a Power Pages project, a safe URL, known fields, and at most ten routes', (t) => {
   const root = project(t);
   const parse = (req) => collect.parseArgs(['--input', '-'], { readStdin: () => JSON.stringify(req) });
-  assert.deepEqual(parse({ url: 'http://localhost:5173/?x=1', project: root }), { url: 'http://localhost:5173', routes: ['/'], project: root });
+  assert.deepEqual(parse({ url: 'http://localhost:5173/?x=1', project: root }), { url: 'http://localhost:5173', routes: ['/'], project: root, exclude: [], roles: [{ name: null, about: null, setup: [], routes: ['/'] }], flows: [] });
   assert.match(parse({ url: 'http://localhost:5173', project: os.tmpdir() }).error, /powerpages\.config\.json/);
   assert.match(parse({ url: 'file:///etc/passwd', project: root }).error, /http/i);
   assert.match(parse({ url: 'http://localhost:5173', project: root, shell: 'x' }).error, /Unknown field/);
   assert.match(parse({ url: 'http://localhost:5173', project: root, routes: Array.from({ length: 11 }, (_, i) => `/p${i}`) }).error, /at most 10/);
   assert.match(collect.parseArgs(['--url', 'http://x']).error, /Usage/);
+});
+
+test('collect accepts users with setup steps and tasks written as data, and rejects anything else', (t) => {
+  const root = project(t);
+  const parse = (req) => collect.parseArgs(['--input', '-'], { readStdin: () => JSON.stringify({ url: 'http://localhost:5173', project: root, ...req }) });
+  const roles = [
+    { name: 'Visitor', routes: ['/'] },
+    { name: 'Customer', about: 'Signed-in customer', setup: [{ select: 'Preview persona', value: 'Jules' }], routes: ['/', '/cases', '/cases/new'] },
+  ];
+  const flows = [{ name: 'Submit a case', role: 'Customer', start: '/cases', steps: [{ click: 'Submit a case' }, { fill: 'Subject', value: 'Printer offline' }, { press: 'Enter' }, { expect: 'Case submitted' }] }];
+  const ok = parse({ roles, flows });
+  assert.equal(ok.error, undefined, ok.error);
+  assert.deepEqual(ok.roles.map((r) => [r.name, r.routes.length, r.setup.length]), [['Visitor', 1, 0], ['Customer', 3, 1]]);
+  assert.deepEqual(ok.flows[0].key, 'Submit a case (Customer)');
+  assert.deepEqual(ok.flows[0].steps.map((x) => x.action), ['click', 'fill', 'press', 'expect']);
+  const bad = (req, re) => assert.match(parse(req).error || '', re, JSON.stringify(req));
+  bad({ roles: [] }, /1 to 4 users/);
+  bad({ roles: [{ name: 'A' }, { name: 'A' }] }, /duplicate role/);
+  bad({ roles: [{ name: 'A', script: 'x' }] }, /unexpected field "script"/);
+  bad({ roles: [{ name: 'A', setup: [{ eval: 'document.cookie' }] }] }, /use one of click, fill/);
+  bad({ roles: [{ name: 'A', setup: [{ click: 'x', fill: 'y' }] }] }, /unexpected field/);
+  bad({ roles: [{ name: 'A', routes: Array.from({ length: 9 }, (_, i) => `/a${i}`) }, { name: 'B', routes: Array.from({ length: 9 }, (_, i) => `/b${i}`) }] }, /At most 16 pages/);
+  bad({ roles, flows: [{ name: 'x', role: 'Nobody', start: '/', steps: [{ click: 'Go' }] }] }, /role must be one of/);
+  bad({ flows: [{ name: 'x', role: 'Customer', start: '/', steps: [{ click: 'Go' }] }] }, /role is only used together with roles/);
+  bad({ flows: [{ name: 'x', start: 'https://evil.example', steps: [{ click: 'Go' }] }] }, /start must be a path/);
+  bad({ flows: [{ name: 'x', start: '/', steps: [{ goto: '//evil.example' }] }] }, /goto takes a path/);
+  bad({ flows: [{ name: 'x', start: '/', steps: [{ press: 'Control+W' }] }] }, /press accepts/);
+  bad({ flows: [{ name: 'x', start: '/', steps: [{ fill: 'Email' }] }] }, /needs a "value"/);
+  bad({ flows: [{ name: 'x', start: '/', steps: [] }] }, /at least one step/);
+});
+
+test('collect hides excluded development tooling with one plain stylesheet rule per selector', (t) => {
+  const root = project(t);
+  const parse = (req) => collect.parseArgs(['--input', '-'], { readStdin: () => JSON.stringify(req) });
+  assert.deepEqual(parse({ url: 'http://localhost:5173', project: root, exclude: [' .preview-bar ', '', '[data-preview]', 'header > .persona'] }).exclude, ['.preview-bar', '[data-preview]', 'header > .persona']);
+  for (const bad of ['.a{color:red}', '.a;.b', '.a/*x*/', '<style>', '.a\\\\b']) assert.match(parse({ url: 'http://localhost:5173', project: root, exclude: [bad] }).error, /not a plain CSS selector/, bad);
+  assert.match(parse({ url: 'http://localhost:5173', project: root, exclude: Array.from({ length: 11 }, (_, i) => `.x${i}`) }).error, /at most 10/);
+  assert.match(parse({ url: 'http://localhost:5173', project: root, exclude: '.preview-bar' }).error, /exclude/);
+  assert.equal(collect.excludeScript([]), null);
+  const script = collect.excludeScript(['.preview-bar', '#persona']);
+  assert.match(script, /\.preview-bar\{display:none !important\}\\n#persona\{display:none !important\}/);
+  assert.doesNotThrow(() => new Function(script));
 });
 
 test('each run gets its own folder under docs/design-eval, and evidence URLs are redacted', (t) => {
@@ -73,7 +115,7 @@ test('candidates, incomplete judgments, then a graded report that opens, with to
   const root = project(t);
   const runDir = runWith(root, [syntheticPage((p) => {
     p.viewports.desktop.document.hasFavicon = false;
-    p.viewports.mobile.textBlocks[0].fontSize = 13;
+    p.viewports.mobile.textBlocks[0].fontSize = 11;
   })]);
   const cands = call(grade.main, { action: 'candidates', dir: runDir });
   assert.equal(cands.code, 0, cands.err);
@@ -95,7 +137,8 @@ test('candidates, incomplete judgments, then a graded report that opens, with to
   assert.equal(graded.code, 0, graded.err);
   const out = graded.json;
   assert.equal(out.verdict, 'Not ready');
-  assert.deepEqual(out.failingGates, ['G1 Unclear offering or primary call to action']);
+  assert.equal(out.verdict, 'Not ready');
+  assert.ok(out.topIssues.every((i) => i.severity === 'major' && !('gate' in i)), 'chat sees only major and minor');
   assert.deepEqual(out.topIssues.map((i) => i.key), ['J-02', 'RES-05'], 'gates first, then other majors; minors are not top issues');
   assert.ok(out.topIssues.find((i) => i.key === 'RES-05').source.some((s) => s.startsWith('src/styles/theme.css:')), 'source hints point into the project');
   assert.deepEqual(opened, [path.join(runDir, 'report.html')]);
@@ -189,4 +232,40 @@ test('re-runs must re-check previous judgment fails, and report resolved and new
   const out = call(grade.main, { action: 'grade', dir: second, open: false }).json;
   assert.deepEqual(out.resolvedSinceLast.sort(), ['CON-03', 'J-20']);
   assert.deepEqual(out.newSinceLast, ['RES-05']);
+});
+
+test('the grade records time per step and the judge cost reported by the host, and the report shows both', (t) => {
+  const root = project(t);
+  const runDir = runWith(root, [syntheticPage((p) => { p.viewports.desktop.document.hasFavicon = false; })]);
+  const ev = JSON.parse(fs.readFileSync(path.join(runDir, 'evidence.json'), 'utf8'));
+  ev.timing = { collect: { startedAt: '2026-01-01T10:00:00.000Z', finishedAt: '2026-01-01T10:01:30.000Z' } };
+  fs.writeFileSync(path.join(runDir, 'evidence.json'), JSON.stringify(ev));
+  assert.equal(call(grade.main, { action: 'candidates', dir: runDir }).code, 0);
+  fs.writeFileSync(path.join(runDir, 'judgments.json'), JSON.stringify({ candidates: { 'CON-03': { decision: 'confirm' } }, pages: { '/': passAll() } }));
+
+  assert.match(call(grade.main, { action: 'grade', dir: runDir, open: false, usage: { tokens: 5 } }).err, /unknown field "tokens"/);
+  assert.match(call(grade.main, { action: 'grade', dir: runDir, open: false, usage: { inputTokens: -1 } }).err, /inputTokens/);
+  assert.match(call(grade.main, { action: 'grade', dir: runDir, open: false, usage: { credits: 1 } }).err, /creditUnit/);
+
+  const reported = call(grade.main, { action: 'grade', dir: runDir, open: false, usage: { model: 'claude-opus', inputTokens: 40000, outputTokens: 5200, durationMs: 95000, credits: 1, creditUnit: 'premium requests' } });
+  assert.equal(reported.code, 0, reported.err);
+  const g = JSON.parse(fs.readFileSync(path.join(runDir, 'grade.json'), 'utf8'));
+  assert.equal(g.runInfo.timing.collect.durationMs, 90000);
+  assert.deepEqual([g.runInfo.timing.judge.durationMs, g.runInfo.timing.judge.source], [95000, 'host']);
+  assert.ok(g.runInfo.timing.grade.durationMs >= 0);
+  assert.ok(g.runInfo.timing.total.durationMs >= 90000, 'total spans collection start to report');
+  assert.equal(g.runInfo.usage.judge.totalTokens, 45200, 'total derived from input + output');
+  assert.equal(reported.json.runInfo.reviewTime, '3m 05s', 'collection + host-reported judge time + grading');
+  const html = fs.readFileSync(path.join(runDir, 'report.html'), 'utf8');
+  assert.match(html, /<p class="run-line">The review took 3 minutes and 5 seconds and used 1 premium requests\.<\/p>/, 'overview ends with the time and credits; the steps are summed');
+  assert.doesNotMatch(html, /data-tab="run"/, 'no separate time and cost tab');
+
+  const silent = call(grade.main, { action: 'grade', dir: runDir, open: false });
+  assert.equal(silent.code, 0, silent.err);
+  const g2 = JSON.parse(fs.readFileSync(path.join(runDir, 'grade.json'), 'utf8'));
+  assert.equal(g2.runInfo.timing.judge.source, 'files', 'without a host figure, judge time comes from the file times');
+  assert.equal(g2.runInfo.usage.judge, null);
+  assert.equal(silent.json.runInfo.judgeUsage, null);
+  assert.equal(silent.json.runInfo.reviewTime, null, 'a judge time inferred from file times may include waiting, so it is not reported');
+  assert.doesNotMatch(fs.readFileSync(path.join(runDir, 'report.html'), 'utf8'), /class="run-line"/, 'nothing known, nothing shown');
 });

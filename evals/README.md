@@ -104,10 +104,24 @@ It confirms or dismisses each candidate and answers every item; it never assigns
 Answers that do not cover every candidate and item are rejected, and the judge gets one correction.
 Scores are then computed from the confirmed issues: per category (Message & Persuasion, Usability & Accessibility, Visual Craft & Brand), `score = 5 - 4 * tanh(0.2 * (majors + 0.25 * minors))`.
 
+Collection also follows same-site links from the home page to map the navigation, so the design grade includes the navigation checks (unreachable pages, pages more than 3 clicks deep, detail pages without a link back, navigation that changes between pages) and the layout check (heading or navigation moving between pages).
 The site grade gains `design: evidence complete` and `design: no critical gate fails` checks, plus `design: no major issue` when `"failOn": ["gate", "major"]`.
 The judge session has no tools other than its verdict tool, and requires a vision-capable `--judge-model`; a model without image support fails the grade explicitly.
 Its token usage counts toward the trial's judge usage.
 `design-grade.json`, `design-report.html`, and the screenshots stay in the trial's private evidence; the public summary keeps only the pass/fail checks.
+
+A `site.accessibility` block adds a WCAG 2.2 Level A and AA check, with no judge model.
+It uses the same collection as `site.design` (collected once when both are set): the axe-core audit at 1440px and 390px, grouped by success criterion from axe's WCAG tags, plus probes for what axe-core cannot see in a static scan: a keyboard walk (2.1.1 keyboard access, 2.1.2 keyboard traps, 2.4.7 visible focus, 2.4.11 focus hidden behind fixed or sticky elements), reflow at 320px (1.4.10), text spacing (1.4.12), and form-field boundary contrast (1.4.11).
+axe-core best-practice rules are listed separately and never fail the check.
+The site grade gains `accessibility: all WCAG 2.2 AA checks ran` and `accessibility: no critical or serious WCAG 2.2 AA finding`; `"failOn"` lists the impacts that fail it (default `["critical", "serious"]`, matching `create-site`'s own Phase 6 gate).
+`accessibility.json` stays in the trial's private evidence.
+
+A `site.platformFit` block checks that requested Power Pages AI summaries (Search Summary and Data Summarization, both preview) are planned or integrated through the platform, from the site's files only: the plan, requirement documents, source, and site settings.
+After `create-site`, a requested summary needs a reserved `POWERPAGES:AI-SLOT` marker and a mention in the plan (minor otherwise); after `/add-ai-webapi`, it needs the platform API call, the anti-forgery token, and `Summarization/Data/Enable` (minor otherwise); an outside AI service called from the browser, or "AI summary" text with no AI behind it, is major.
+`"failOn"` lists the severities that fail the check (default `["major"]`), and `"expect"` lists summary kinds the case asked for (`search-summary`, `data-summarization`), each of which must be found.
+The site grade gains `platform fit: no … finding` and one `platform fit: <kind> requested in the plan or source` check per expected kind; `platform-fit.json` stays in the trial's private evidence.
+The `create-site/support-ai-summary-build` case exercises it with a support portal whose owner picked both summaries.
+Criteria that only a person can check (for example 3.3.7 Redundant Entry or 3.3.8 Accessible Authentication) are listed there as needing manual review; passing the automated checks is not a conformance claim.
 The create-site `repair-site-build` case gates on critical design gates.
 
 ER checks use Mermaid's parser and renderer.

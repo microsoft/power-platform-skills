@@ -23,9 +23,10 @@ function counts(issues) {
 function verdictFor(c, incomplete = false, profile = 'full') {
   const p = loadCatalog().profiles[profile];
   const v = Object.fromEntries(((p && p.verdicts) || loadCatalog().scoring.verdicts).map((x) => [x.when, x]));
+  // A known major issue already makes the site not ready, so it decides before missing evidence does.
   if (c.gates > 0) return v.gate;
-  if (incomplete) return v.incomplete;
   if (c.major > 0) return v.major;
+  if (incomplete) return v.incomplete;
   return v.otherwise;
 }
 

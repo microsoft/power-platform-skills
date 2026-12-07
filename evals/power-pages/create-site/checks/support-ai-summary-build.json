@@ -1,0 +1,47 @@
+{
+  "site": {
+    "root": "site",
+    "routes": [
+      {
+        "path": "/",
+        "requiredText": ["Contoso Support"],
+        "forbiddenPatterns": ["__[A-Z][A-Z_]+__", "lorem ipsum"]
+      },
+      {
+        "path": "/search",
+        "requiredPatterns": ["search"],
+        "forbiddenPatterns": ["__[A-Z][A-Z_]+__", "lorem ipsum"]
+      },
+      {
+        "path": "/cases/CS-1042",
+        "requiredPatterns": ["CS-1042"],
+        "forbiddenPatterns": ["__[A-Z][A-Z_]+__", "lorem ipsum"]
+      }
+    ],
+    "accessibility": { "failOn": ["critical", "serious"] },
+    "platformFit": { "failOn": ["major", "minor"], "expect": ["search-summary", "data-summarization"] }
+  },
+  "files": [
+    {
+      "path": "site/powerpages.config.json",
+      "type": "json",
+      "requiredKeys": ["siteName", "compiledPath", "defaultLandingPage"],
+      "requiredText": ["Contoso Support"]
+    },
+    {
+      "path": "site/docs/create-site-plan.html",
+      "type": "html",
+      "requiredPatterns": ["summar"]
+    }
+  ],
+  "unchanged": [
+    {
+      "path": "inputs/support-ai-summary-build.json",
+      "source": "fixtures/support-ai-summary-build.json"
+    }
+  ],
+  "absent": [
+    "site/node_modules",
+    "site/dist"
+  ]
+}

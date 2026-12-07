@@ -1,0 +1,217 @@
+'use strict';
+
+// Steps and tasks for the design evaluation. A step is one user action written as data, so the collector can sign in
+// as a preview user and walk through a task (for example "submit a case") without running any caller code:
+//   {"click": "Submit a case"}            a link, button, tab, or menu item by its accessible name, else exact text
+//   {"fill": "Subject", "value": "..."}   a form field by its label
+//   {"select": "Category", "value": "..."} a select by its label; value is an option label or value
+//   {"check": "I agree"}                  a checkbox or radio by its label
+//   {"press": "Enter"}                    one of a few keys
+//   {"expect": "Case submitted"}          wait until this text is visible (a step that fails if it never appears)
+//   {"goto": "/cases"}                    load a path on the same site (counts as a page change, not a click)
+
+const KEYS = new Set(['Enter', 'Tab', 'Escape', 'Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']);
+const ACTIONS = ['click', 'fill', 'select', 'check', 'press', 'expect', 'goto'];
+const MAX_STEPS = 25;
+const MAX_TEXT = 160;
+const MAX_VALUE = 500;
+const STEP_TIMEOUT_MS = 6000;
+
+const isText = (v, max = MAX_TEXT) => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f]/.test(v);
+
+// Validates a list of steps; returns { steps } or { error }.
+function parseSteps(steps, where) {
+  if (!Array.isArray(steps)) return { error: `${where}: steps must be a list.` };
+  if (steps.length > MAX_STEPS) return { error: `${where}: at most ${MAX_STEPS} steps.` };
+  const out = [];
+  for (const [n, s] of steps.entries()) {
+    const at = `${where} step ${n + 1}`;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return { error: `${at}: a step is an object such as {"click": "Save"}.` };
+    const keys = Object.keys(s);
+    const action = keys.find((k) => ACTIONS.includes(k));
+    if (!action) return { error: `${at}: use one of ${ACTIONS.join(', ')}.` };
+    const allowed = ['fill', 'select'].includes(action) ? [action, 'value'] : [action];
+    const extra = keys.filter((k) => !allowed.includes(k));
+    if (extra.length) return { error: `${at}: unexpected field "${extra[0]}".` };
+    const target = s[action];
+    if (action === 'press') {
+      if (!KEYS.has(target)) return { error: `${at}: press accepts ${[...KEYS].join(', ')}.` };
+    } else if (action === 'goto') {
+      if (typeof target !== 'string' || !/^\/(?!\/)[^\s]*$/.test(target) || target.length > 200) return { error: `${at}: goto takes a path on the same site, such as "/cases".` };
+    } else if (!isText(target)) {
+      return { error: `${at}: "${action}" needs a short text (at most ${MAX_TEXT} characters).` };
+    }
+    if (['fill', 'select'].includes(action) && !(typeof s.value === 'string' && s.value.length <= MAX_VALUE)) return { error: `${at}: "${action}" needs a "value" (at most ${MAX_VALUE} characters).` };
+    out.push({ action, target, ...(s.value !== undefined ? { value: s.value } : {}) });
+  }
+  return { steps: out };
+}
+
+function describe(step) {
+  const v = step.value !== undefined ? ` = "${String(step.value).slice(0, 40)}"` : '';
+  return `${step.action} ${step.action === 'goto' || step.action === 'press' ? step.target : `"${step.target}"`}${v}`;
+}
+
+// The first visible control that matches a name: links, buttons, and other clickable roles first, then exact text.
+async function clickable(page, name) {
+  const roles = ['button', 'link', 'tab', 'menuitem', 'option', 'checkbox', 'radio', 'switch'];
+  for (const role of roles) {
+    const loc = page.getByRole(role, { name, exact: true });
+    if (await loc.count()) return loc.first();
+  }
+  for (const role of roles.slice(0, 3)) {
+    const loc = page.getByRole(role, { name });
+    if (await loc.count()) return loc.first();
+  }
+  const text = page.getByText(name, { exact: true });
+  return (await text.count()) ? text.first() : null;
+}
+
+async function field(page, label) {
+  const loc = page.getByLabel(label, { exact: true });
+  if (await loc.count()) return loc.first();
+  const loose = page.getByLabel(label);
+  return (await loose.count()) ? loose.first() : null;
+}
+
+// Runs one step. Returns { ok, error? }. Never throws for a missing control: that is the finding.
+async function runStep(page, step, { baseUrl, timeout = STEP_TIMEOUT_MS } = {}) {
+  try {
+    switch (step.action) {
+      case 'click': {
+        const loc = await waitFor(() => clickable(page, step.target), timeout);
+        if (!loc) return { ok: false, error: `No link or button named "${step.target}" was found.` };
+        await loc.scrollIntoViewIfNeeded({ timeout }).catch(() => {});
+        await loc.click({ timeout });
+        return { ok: true };
+      }
+      case 'fill': case 'select': case 'check': {
+        const loc = await waitFor(() => field(page, step.target), timeout);
+        if (!loc) return { ok: false, error: `No field labelled "${step.target}" was found.` };
+        if (step.action === 'fill') await loc.fill(step.value, { timeout });
+        else if (step.action === 'check') await loc.check({ timeout });
+        else {
+          try { await loc.selectOption({ label: step.value }, { timeout }); } catch { await loc.selectOption(step.value, { timeout }); }
+        }
+        return { ok: true };
+      }
+      case 'press':
+        await page.keyboard.press(step.target);
+        return { ok: true };
+      case 'expect':
+        try {
+          await page.getByText(step.target).first().waitFor({ state: 'visible', timeout });
+          return { ok: true };
+        } catch {
+          return { ok: false, error: `"${step.target}" did not appear.` };
+        }
+      case 'goto':
+        await page.goto(`${baseUrl}${step.target}`, { waitUntil: 'load', timeout: timeout * 3 });
+        return { ok: true };
+      default:
+        return { ok: false, error: `Unknown step ${step.action}.` };
+    }
+  } catch (error) {
+    return { ok: false, error: String(error.message || error).split('\n')[0].slice(0, 200) };
+  }
+}
+
+async function waitFor(find, timeout) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const found = await find();
+    if (found || Date.now() > end) return found;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+async function settle(page, ms = 350) {
+  await page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {});
+  await page.waitForTimeout(ms);
+}
+
+// Runs a user's setup steps. Excluded elements (for example a preview bar) are hidden from the screenshots but often
+// hold the user switcher, so the exclude style is off while the steps run. Preview user switchers often keep the user
+// in memory and jump to the home page: with `returnTo`, the page then goes back to that path inside the app (no
+// reload, so the user stays switched). `landed` is where it ended up; callers compare it with `returnTo`.
+async function runSetup(page, steps, { baseUrl, ms, returnTo } = {}) {
+  if (!steps || !steps.length) return { ok: true, landed: pathOf(page.url()) };
+  const toggle = (off) => page.evaluate((o) => { const el = document.getElementById('design-eval-exclude'); if (el) el.disabled = o; }, off).catch(() => {});
+  await toggle(true);
+  try {
+    for (const s of steps) {
+      const r = await runStep(page, s, { baseUrl });
+      if (!r.ok) return r;
+      await settle(page, ms);
+    }
+  } finally {
+    await toggle(false);
+  }
+  if (returnTo && !samePath(pathOf(page.url()), returnTo)) {
+    await page.evaluate((to) => {
+      if (to.includes('#')) { window.location.hash = to.slice(to.indexOf('#') + 1); return; }
+      window.history.pushState(window.history.state, '', to);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+    }, returnTo).catch(() => {});
+    await settle(page, ms);
+  }
+  return { ok: true, landed: pathOf(page.url()) };
+}
+
+const samePath = (landed, path) => !!landed && (landed === path || landed.split('#')[0] === path || landed.startsWith(`${path}#`)
+  || landed.replace(/\/$/, '') === path.replace(/\/$/, ''));
+
+const pathOf = (u) => { try { const x = new URL(u); return `${x.pathname}${x.hash && x.hash.startsWith('#/') ? x.hash : ''}`; } catch { return null; } };
+
+// Walks one task: setup steps (sign in as the role), then the task's steps. Records each step's outcome, a first-screen
+// screenshot after it, clicks, typed fields, and page changes; then checks that the browser's Back button still works.
+async function runFlow(page, flow, { baseUrl, setup = [], shot }) {
+  const errors = [];
+  const onError = (e) => errors.push(String(e.message || e).slice(0, 200));
+  page.on('pageerror', onError);
+  const result = { key: flow.key, name: flow.name, role: flow.role || null, start: flow.start, steps: [], completed: false, failedAt: null, clicks: 0, inputs: 0, pageChanges: 0, back: null, errors };
+  try {
+    await page.goto(`${baseUrl}${flow.start}`, { waitUntil: 'load', timeout: STEP_TIMEOUT_MS * 3 });
+    await settle(page, 600);
+    const r = await runSetup(page, setup, { baseUrl, returnTo: flow.start });
+    if (!r.ok) { result.failedAt = 0; result.setupError = `Could not switch to this user: ${r.error}`; return result; }
+    if (setup.length && !samePath(r.landed, flow.start)) { result.failedAt = 0; result.setupError = `After switching to this user the site stayed on ${r.landed}, not ${flow.start}.`; return result; }
+    let last = pathOf(page.url());
+    const startShot = shot ? await shot(page, 0) : null;
+    result.steps.push({ n: 0, label: `start at ${flow.start}`, ok: true, path: last, shot: startShot });
+    for (const [i, step] of flow.steps.entries()) {
+      const t0 = Date.now();
+      const r = await runStep(page, step, { baseUrl });
+      await settle(page);
+      const now = pathOf(page.url());
+      if (step.action === 'click') result.clicks++;
+      if (['fill', 'select', 'check'].includes(step.action)) result.inputs++;
+      if (now !== last) result.pageChanges++;
+      last = now;
+      const s = { n: i + 1, label: describe(step), ok: r.ok, error: r.error || null, path: now, ms: Date.now() - t0, shot: shot ? await shot(page, i + 1) : null };
+      result.steps.push(s);
+      if (!r.ok) { result.failedAt = i + 1; return result; }
+    }
+    result.completed = true;
+    // Back: after finishing, the previous screen should come back without an error or a blank page.
+    if (result.pageChanges > 0) {
+      const before = pathOf(page.url());
+      const errorsBefore = errors.length;
+      await page.goBack({ waitUntil: 'load', timeout: STEP_TIMEOUT_MS }).catch(() => null);
+      await settle(page);
+      const after = pathOf(page.url());
+      const content = await page.evaluate(() => ({ h1: !!document.querySelector('h1'), text: (document.body.innerText || '').trim().length })).catch(() => ({ h1: false, text: 0 }));
+      const ok = after !== null && after !== before && content.text > 20 && errors.length === errorsBefore;
+      result.back = { ok, from: before, to: after, reason: ok ? null : after === before ? 'Back did not leave the last screen.' : content.text <= 20 ? 'Back showed a blank page.' : 'Back caused a script error.' };
+    }
+    return result;
+  } catch (error) {
+    if (result.failedAt === null) result.failedAt = result.steps.length;
+    result.steps.push({ n: result.steps.length, label: 'task stopped', ok: false, error: String(error.message || error).split('\n')[0].slice(0, 200), path: pathOf(page.url()), shot: null });
+    return result;
+  } finally {
+    page.off('pageerror', onError);
+  }
+}
+
+module.exports = { parseSteps, runStep, runSetup, runFlow, describe, settle, pathOf, samePath, ACTIONS, MAX_STEPS };

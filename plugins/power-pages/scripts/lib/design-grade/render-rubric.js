@@ -17,7 +17,7 @@ function render() {
     '',
     `<!-- Generated from design-rubric-catalog.json v${cat.version} by scripts/lib/design-grade/render-rubric.js. Do not edit by hand. -->`,
     '',
-    'Each row is one check. **Auto** checks are measured with fixed thresholds and become *candidates* the reviewer confirms or dismisses. **Judgment** checks are answered from screenshots using the pass/fail anchors. Severity is fixed per check unless an escalation rule is listed. See [design-rubric.md](design-rubric.md) for the method.',
+    'Each row is one check. **Auto** checks are measured with fixed thresholds and become *candidates* the reviewer confirms or dismisses. **Judgment** checks are answered from screenshots using the pass/fail anchors. **Derived** checks are counted by the grader from other confirmed checks; the reviewer does not answer them. *Visitors* says in plain words what a visitor experiences. Severity is fixed per check unless an escalation rule is listed. See [design-rubric.md](design-rubric.md) for the method.',
     '',
     '## Severities',
     '',
@@ -39,7 +39,7 @@ function render() {
       lines.push(`### ${d} — ${dim.name}`, '', `_${dim.question}_`, '', '| ID | Check | Detection | Severity | Gate | Effort | Trigger |', '|---|---|---|---|---|---|---|');
       for (const i of cat.issues.filter((x) => x.dimension === d)) {
         const sev = i.escalation ? `${i.severity} (${cell(i.escalation)})` : i.severity;
-        lines.push(`| ${i.id} | ${cell(i.title)} | ${i.detection} | ${sev} | ${i.gate ? `${i.gate}: ${cell(i.gateWhen)}` : ''} | ${i.effort} | ${cell(i.trigger)}${i.applies ? ` Applies to: ${cell(i.applies)}` : ''}${i.pass_anchor ? ` PASS example: ${cell(i.pass_anchor)}` : ''}${i.fail_example ? ` FAIL example: ${cell(i.fail_example)}` : ''}${i.coveredBy ? ` Not counted on a page where ${i.coveredBy.join(', ')} is confirmed.` : ''} |`);
+        lines.push(`| ${i.id} | ${cell(i.title)} | ${i.detection} | ${sev} | ${i.gate ? `${i.gate}: ${cell(i.gateWhen)}` : ''} | ${i.effort} | ${i.impact ? `Visitors: ${cell(i.impact)} ` : ''}Trigger: ${cell(i.trigger)}${i.applies ? ` Applies to: ${cell(i.applies)}` : ''}${i.scope === 'flow' ? ' Answered once per task, from its step screenshots.' : ''}${i.pass_anchor ? ` PASS example: ${cell(i.pass_anchor)}` : ''}${i.fail_example ? ` FAIL example: ${cell(i.fail_example)}` : ''}${i.coveredBy ? ` Not counted on a page where ${i.coveredBy.join(', ')} is confirmed.` : ''} |`);
       }
       lines.push('');
     }

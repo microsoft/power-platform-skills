@@ -60,10 +60,13 @@ No issues scores 5.00; one minor 4.80; one major (or four minors) 4.21; two majo
 
 | Condition | Verdict |
 |---|---|
-| any gate fails | **Not ready** |
-| evidence missing for some page, width, or check | **Incomplete** |
-| any major issue | **Needs revision** |
-| otherwise | **Ready** |
+| any major issue | **Not ready** |
+| no major issue, but evidence missing for some page, width, or check | **Incomplete** |
+| otherwise (minor issues only, or none) | **Ready** |
+
+Issues are only **major** or **minor**. Some major checks also belong to one of seven critical gates (see below); the
+gates rank those issues first and are used by the evaluation runtime's `failOn: ["gate"]`, but the report and the chat
+summary show them as major.
 
 Issues are ranked by gate, severity, pages affected, above the fold, effort, sub-dimension, and ID.
 
