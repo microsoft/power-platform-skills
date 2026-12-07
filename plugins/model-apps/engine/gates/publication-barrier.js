@@ -98,6 +98,9 @@
 //   defaultTransport()       the transport gateRequest wraps when it is handed none, asked at each such call and never before.
 // Each barrier makes its own create-pin screen and withhold-all screen over those ports (engine/gates/publication-pin-screen.js,
 // engine/gates/withhold-all-batch.js), so a pin's per-attempt record belongs to the barrier whose pin it is.
+// A `$batch` body is read by its slots whatever realm made it, nothing of it called (support/bytes.js anyBytesView). While anything is
+// withheld or routed, withhold-all included, one whose bytes cannot be reached or are shared memory, or (but under withhold-all, whose
+// own reading refuses it) that holds no bytes the host reads, is answered 409 `publication-withheld`, unsent, scheduling nothing.
 //
 // A port that faults does not classify the request: a parser that throws or answers no url-facts, or a byte reader that throws or
 // answers neither text nor undefined, halts the request unsent with the gate's refusal code (gate-scope-refused), the port's error
@@ -123,9 +126,13 @@ const { makePublicationPinScreen } = require('./publication-pin-screen.js');
 const { makeWithholdAllBatch } = require('./withhold-all-batch.js');
 const { describeWithheld, describeWithheldApp } = require('../support/publication-withheld-text.js');
 const { takePorts } = require('../support/required-ports.js');
-const { utf8ByteLength } = require('../support/utf8.js');
+const { utf8ByteLength, decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
+const { anyBytesView } = require('../support/bytes.js');
 // The code a request halted unsent carries (engine/gates/publication-pin-screen.js SCOPE_REFUSED, engine/errors.js).
 const SCOPE_REFUSED = 'gate-scope-refused';
+// Why a $batch the publish screen cannot screen is refused, in its refusal's words ("a batch whose body <why> was not sent: …").
+const BATCH_UNREAD = 'could not be read';
+const BATCH_SHARED = 'is in shared memory, which can change after it is read,';
 // The two readings of a byte reader's throw (see the header, "The host's part").
 const READER_FAULTS = Object.freeze({ HALT: 'halt', UNREAD: 'unread' });
 // Named by its registered key (withPendingOwner sets it) so a build takes no data from the words module, only its functions.
@@ -271,8 +278,8 @@ function makePublicationBarriers(ports, options = undefined) {
   const readerFault = asked !== undefined ? asked : READER_FAULTS.HALT;
   if (readerFault !== READER_FAULTS.HALT && readerFault !== READER_FAULTS.UNREAD) throw new TypeError('makePublicationBarriers: readerFault is \'halt\' or \'unread\'');
   // The screens read a body through this: the host's answer is text, or undefined for a value it does not hold as bytes. Any
-  // other answer has not read the body, so it throws, and the screen halts the request with this error as the cause — never
-  // a body read as unreadable, which a $batch under an ordinary hold would be sent as.
+  // other answer has not read the body, so it throws, and the screen halts the request with this error as the cause: a broken
+  // port is a fault (gate-scope-refused), never a caller's body that could not be read (refused 409 publication-withheld).
   const hostBytes = Object.freeze({
     text(body) {
       const text = taken.hostBytes.text(body);
@@ -308,6 +315,15 @@ function barrierOver(everything, host) {
     } catch {
       return null;
     }
+  };
+  // A $batch's body as the publish screen reads it while something is withheld or routed: { text }, or { unread: why it is refused }.
+  // `bytes` (support/bytes.js anyBytesView, read once by screenPublish for every kind of hold) are decoded from the slots alone, nothing
+  // of the body called, so the text screened is the bytes sent; unreachable bytes are unread, not empty; shared memory may change
+  // before the send. Only a body that holds no bytes is asked of the host's reader, whose fault halts typed (see the header).
+  const batchBody = (body, bytes) => {
+    if (bytes !== null) return bytes.invalid || bytes.shared ? { unread: bytes.shared ? BATCH_SHARED : BATCH_UNREAD } : { text: decodeUtf8(bytes.view, UTF8_MODES.REPLACE) };
+    const text = bodyText(body);
+    return text === null ? { unread: BATCH_UNREAD } : { text };
   };
   // `table:<name>` / `dashboard:<id>` -> the entry a withhold-all barrier reports and records skips on, made on first use.
   const everyEntries = new Map();
@@ -619,9 +635,10 @@ function barrierOver(everything, host) {
      * Wrap the HTTP transport (`request` of createAzHttpClient, host/sdk-http-client.js; makeRequest by
      * default) so that a publish naming a blocked table is checked at the moment it is dispatched. A
      * PublishXml is sent without the blocked tables' `entity` elements, or not at all when nothing else is
-     * left in it; a publish of everything, or a `$batch` that holds a publish of a blocked table, is not
-     * sent. Every other request, and every request while nothing is blocked, goes to the transport as it
-     * came.
+     * left in it; a publish of everything, a `$batch` that holds a publish of a blocked table, or a `$batch` whose
+     * body cannot be read, is not sent. Every other request, and every request while nothing is blocked,
+     * goes to the transport as it came. With nothing blocked an unscoped request's body is not read; a scoped
+     * `$batch` POST's may be, once, by the host's reader, to learn whether it is a publish a permit is asked about.
      */
     gateRequest(request = host.defaultTransport()) {
       if (typeof request !== 'function') throw new TypeError('gateRequest: the transport to wrap must be a function');
@@ -907,22 +924,30 @@ function barrierOver(everything, host) {
   function screenPublish(req) {
     if (String((req && req.method) || 'GET').toUpperCase() !== 'POST') return { req };
     const path = pathnameOf(req.url);
-    // Every withheld scope, recorded as skipped at send: the tables by name, the dashboards as `dashboard <id>`.
+    // Each withheld scope's name (tables, then `dashboard <id>`), read only; `all` also records each as skipped at send (a route wanted).
+    const withheldNames = () => [...new Set([...activeTables(), ...routedNow()])].concat(activeDashboards().map((d) => `dashboard ${d}`));
     const all = () => {
-      const names = [];
-      for (const t of [...new Set([...activeTables(), ...routedNow()])]) { skip(tableEntry(t), AT_SEND); names.push(t); }
-      for (const d of activeDashboards()) { skip(dashboardEntry(d), AT_SEND); names.push(`dashboard ${d}`); }
-      return names;
+      for (const t of [...new Set([...activeTables(), ...routedNow()])]) skip(tableEntry(t), AT_SEND);
+      for (const d of activeDashboards()) skip(dashboardEntry(d), AT_SEND);
+      return withheldNames();
     };
     if (PUBLISH_ALL_XML.test(path)) {
       const tables = all();
       return { answer: withheldAnswer(false, `a publish of every table was not sent: the publish of ${tables.join(', ')} is withheld in this run`) };
     }
-    // Under withhold-all, a PublishXml and a `$batch` are read by one bounded reading (host/withhold-all-batch.js).
-    if (everything !== null && (BATCH.test(path) || PUBLISH_XML.test(path))) return screenWithheldAll(req, BATCH.test(path), all, withheldAllKinds);
-    if (BATCH.test(path)) {
-      const text = bodyText(req.body);
-      if (text === null || !/Publish(?:All)?Xml/i.test(text)) return { req };
+    // Under withhold-all, a PublishXml and a `$batch` are read by one bounded reading (host/withhold-all-batch.js); a `$batch` first
+    // passes the slot check every kind of hold makes, so unreachable or shared bytes are refused before it.
+    const isBatch = BATCH.test(path), bytes = isBatch ? anyBytesView(req.body) : null;
+    const batchUnread = (why) => ({ answer: withheldAnswer(false, `a batch whose body ${why} was not sent: the publish of ${withheldNames().join(', ')} is withheld in this run`) });
+    if (everything !== null && isBatch && bytes !== null && (bytes.invalid || bytes.shared)) return batchUnread(batchBody(req.body, bytes).unread);
+    if (everything !== null && (isBatch || PUBLISH_XML.test(path))) return screenWithheldAll(req, isBatch, all, withheldAllKinds);
+    if (isBatch) {
+      const body = batchBody(req.body, bytes);
+      // Unread, so not shown not to publish a withheld table, and sent whole or not at all: not sent. No publish is shown in it, so
+      // nothing is recorded skipped and no routed table is made wanted (routedWanted).
+      if (body.unread) return batchUnread(body.unread);
+      const { text } = body;
+      if (!/Publish(?:All)?Xml/i.test(text)) return { req };
       // A change set is sent whole or not at all, so one that publishes a blocked table is not sent.
       const tables = /PublishAllXml/i.test(text) ? all() : namedBlocked(text);
       if (!tables.length) return { req };

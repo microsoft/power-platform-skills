@@ -252,7 +252,8 @@ function makePublicationPinScreen(ports) {
   // A string as it is, the host's bytes as UTF-8 (a malformed sequence replaced, a byte order mark kept: hostBytes.text), no body
   // as '', and anything else — a value the host does not hold as its byte body (on Node a plain Uint8Array) — as null, a body that
   // cannot be read. A reader that throws on a body halts the request unsent with the gate's refusal code, the reader's error its
-  // cause: reading it as null instead would pass a $batch the publish screen cannot read. Node's reader never throws here.
+  // cause: a broken port is a fault, never a body that could not be read (a $batch of which the barrier's publish screen refuses
+  // 409 publication-withheld). Node's reader never throws here.
   function bodyText(body) {
     if (typeof body === 'string') return body;
     let text;

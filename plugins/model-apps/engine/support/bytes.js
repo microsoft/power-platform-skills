@@ -38,6 +38,15 @@ const typedArrayByteOffset = intrinsicGetter('byteOffset');
 const typedArrayBuffer = intrinsicGetter('buffer');
 const typedArrayIncludes = TYPED_ARRAY_PROTOTYPE.includes;
 const typedArraySet = TYPED_ARRAY_PROTOTYPE.set;
+const typedArrayByteLength = intrinsicGetter('byteLength');
+// The slot readers of the other two kinds of value that hold bytes, a DataView and an ArrayBuffer. Each throws a TypeError for a value
+// without that kind's slots, whatever realm made it. A bare SharedArrayBuffer is not read: the engine does not name that global (shared
+// memory is outside what it may touch), so one is a value that holds no bytes it reads. A view of one is read, and said to be shared.
+const slotGetter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
+const dataViewBuffer = slotGetter(DataView.prototype, 'buffer');
+const dataViewByteOffset = slotGetter(DataView.prototype, 'byteOffset');
+const dataViewByteLength = slotGetter(DataView.prototype, 'byteLength');
+const arrayBufferByteLength = slotGetter(ArrayBuffer.prototype, 'byteLength');
 // The most items an array can hold (ECMAScript's 2^32 - 1), which bounds a list length concatBytes will walk.
 const MAX_LIST_LENGTH = 0xffffffff;
 const apply = Reflect.apply;
@@ -76,6 +85,82 @@ function bytesView(value, what = 'the value') {
     return { view: new Uint8Array(0), length: 0 };
   }
   return { view: new Uint8Array(apply(typedArrayBuffer, value, []), apply(typedArrayByteOffset, value, []), length), length };
+}
+
+// What anyBytesView answers for a value that holds bytes it cannot reach: a detached buffer, or a fixed-length view past the end of a
+// resizable buffer that shrank. Each reports a length of 0, as a genuinely empty value does, so it is told apart rather than read as
+// empty.
+const UNREACHABLE_BYTES = Object.freeze({ invalid: true });
+
+/**
+ * This realm's own plain Uint8Array over the bytes of any value that holds them, from any realm — a typed array of any element
+ * type (Buffer included), a DataView or an ArrayBuffer — how many there are, read from the internal slots as bytesView reads them,
+ * and whether they are shared memory (a view of a SharedArrayBuffer, which another thread may write while they are read);
+ * `{ invalid: true }` for a value that holds bytes which cannot be reached (a detached buffer, a view past the end of a resized one);
+ * null for any other value. Nothing of `value` is looked up: no property, method, getter or iterator of it runs, so a plain object,
+ * a Buffer with its own `toString` or a Proxy answers by its slots alone, without running any of its code. A bare SharedArrayBuffer
+ * answers null: its byteLength getter is SharedArrayBuffer's, which names a global the engine does not touch.
+ * @param {unknown} value
+ * @returns {{ view: Uint8Array, length: number, shared: boolean } | { invalid: true } | null}
+ */
+function anyBytesView(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return null;
+  let span;
+  if (apply(typedArrayName, value, []) !== undefined) {
+    span = [apply(typedArrayBuffer, value, []), apply(typedArrayByteOffset, value, []), apply(typedArrayByteLength, value, [])];
+    // An empty count is either an empty view or a detached or out-of-bounds one; ValidateTypedArray tells them apart (see above).
+    if (span[2] === 0) {
+      try {
+        apply(typedArrayIncludes, value, [0]);
+      } catch {
+        return UNREACHABLE_BYTES;
+      }
+    }
+  } else {
+    span = slotSpan(value);
+  }
+  if (span === null || span === UNREACHABLE_BYTES) return span;
+  try {
+    // A detached ArrayBuffer reports a byteLength of 0, and a view over one is refused here (a TypeError), never read as empty.
+    return { view: new Uint8Array(span[0], span[1], span[2]), length: span[2], shared: isSharedBuffer(span[0]) };
+  } catch {
+    return UNREACHABLE_BYTES;
+  }
+}
+
+// Whether the [[ViewedArrayBuffer]] of a view is a SharedArrayBuffer. A view's buffer is one of the two kinds, and ArrayBuffer's
+// byteLength getter throws a TypeError for exactly the shared kind (its first step: IsSharedArrayBuffer is false), whatever realm
+// made it, so the shared kind is known without naming the SharedArrayBuffer global.
+// See: https://tc39.es/ecma262/#sec-get-arraybuffer.prototype.bytelength
+function isSharedBuffer(buffer) {
+  try {
+    apply(arrayBufferByteLength, buffer, []);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+// [buffer, byteOffset, byteLength] of a DataView or an ArrayBuffer, UNREACHABLE_BYTES for a DataView whose bytes cannot be reached,
+// or null. A DataView's buffer getter answers for any DataView, detached included, so it names the kind; its byteLength getter then
+// throws for a detached or out-of-bounds one. ArrayBuffer's byteLength getter throws for anything but an ArrayBuffer (a
+// SharedArrayBuffer included) and answers 0 for a detached one, which anyBytesView's view of it then refuses.
+function slotSpan(value) {
+  let buffer;
+  try {
+    buffer = apply(dataViewBuffer, value, []);
+  } catch {
+    try {
+      return [value, 0, apply(arrayBufferByteLength, value, [])];
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return [buffer, apply(dataViewByteOffset, value, []), apply(dataViewByteLength, value, [])];
+  } catch {
+    return UNREACHABLE_BYTES;
+  }
 }
 
 // Copies all of `source` (a view bytesView made) into `target` from `at` with the captured `set`. A source detached since its view
@@ -171,4 +256,4 @@ function bytesEqual(a, b) {
   return true;
 }
 
-module.exports = { isBytes, bytesView, bytesPrefix, ownedCopy, concatBytes, bytesEqual };
+module.exports = { isBytes, bytesView, anyBytesView, bytesPrefix, ownedCopy, concatBytes, bytesEqual };
