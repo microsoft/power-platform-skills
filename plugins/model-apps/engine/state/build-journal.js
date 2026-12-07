@@ -17,10 +17,14 @@
 // token scrub, applied to every line before the store sees it), `clock` (the
 // time each line is stamped with) and `warn` (the one line it prints when journaling is off); scripts/host/build-journal.js binds
 // them to Node's, so every caller keeps the API it had.
+// The journal is the tool's own account of its work, not a maker's artifact: every string value of a line is also read for a token's SHAPE before the line is
+// serialised (engine/contract/token-shapes.js shapeReplacer) — a step's error can quote what pac or the service said, and a credential pac holds is one this
+// process never obtained. Read value by value, never as the serialised text, where a line break before `Bearer` is the two characters `\n`.
+const { shapeReplacer } = require('../contract/token-shapes.js');
 
 function createBuildJournal({ files, clock, warn, redact }) {
 const append = (file, obj) => {
-  files.appendSafe(file, redact.text(JSON.stringify(obj) + '\n'));
+  files.appendSafe(file, redact.text(JSON.stringify(obj, shapeReplacer) + '\n'));
 };
 const isoNow = () => new Date(clock.now()).toISOString();
 
@@ -52,7 +56,7 @@ function openJournal(dir, meta = {}) {
   const writeStatus = (snap) => {
     if (!statusFile) return;
     try {
-      files.writeSafe(statusFile, redact.text(JSON.stringify({ startedAt, ...meta, ...snap }, null, 2) + '\n'));
+      files.writeSafe(statusFile, redact.text(JSON.stringify({ startedAt, ...meta, ...snap }, shapeReplacer, 2) + '\n'));
     } catch (err) {
       if (err && err.code === 'UNSAFE_OUTPUT') warnOnce(err.message);
     }

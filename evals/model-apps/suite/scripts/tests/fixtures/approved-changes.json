@@ -62,6 +62,386 @@
       "affected": "agents and scripts that read the output of modelapps.js --describe; makers see no change, and no other command line changes",
       "changelog": null,
       "test": "scripts/tests/cli-goldens-host-tools.test.js (golden/cli-modelapps.json, contract/describe) and scripts/tests/engine-profiles.test.js (golden/engine-describe-local.json)"
+    },
+    {
+      "id": "CLI-3",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-success"
+        ],
+        "part": "stdout",
+        "change": "removed",
+        "subject": "{\"status\":200,\"data\":{\"value\":[{\"name\":\"Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg==\"}]}}"
+      },
+      "before": "{\"status\":200,\"data\":{\"value\":[{\"name\":\"Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg==\"}]}}",
+      "after": null,
+      "count": 1,
+      "why": "dataverse-request.js prints the service's answer as one line of JSON on stdout. Once it started a program, every write to stdout and stderr is read on its own for a credential's SHAPE and the credential is masked, the write passed on at once (nothing held, nothing reordered, JSON kept valid): here the storage account key in the answer's text, AccountKey=<base64> — a connection string's secret field — becomes AccountKey=<token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added: the removed entry is the old line, the added entry the new one.",
+      "affected": "agents and scripts that read the output of dataverse-request.js when the service's answer holds a credential's shape; it reads <token> in place of the credential. Every answer without one is printed byte for byte as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the shape layer of a stream; JSON keeps its structure) and scripts/tests/output-redaction-rule.test.js (the shape grammar)"
+    },
+    {
+      "id": "CLI-4",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-success"
+        ],
+        "part": "stdout",
+        "change": "added",
+        "subject": "{\"status\":200,\"data\":{\"value\":[{\"name\":\"Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>\"}]}}"
+      },
+      "before": null,
+      "after": "{\"status\":200,\"data\":{\"value\":[{\"name\":\"Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>\"}]}}",
+      "count": 1,
+      "why": "dataverse-request.js prints the service's answer as one line of JSON on stdout. Once it started a program, every write to stdout and stderr is read on its own for a credential's SHAPE and the credential is masked, the write passed on at once (nothing held, nothing reordered, JSON kept valid): here the storage account key in the answer's text, AccountKey=<base64> — a connection string's secret field — becomes AccountKey=<token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added: the removed entry is the old line, the added entry the new one.",
+      "affected": "agents and scripts that read the output of dataverse-request.js when the service's answer holds a credential's shape; it reads <token> in place of the credential. Every answer without one is printed byte for byte as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the shape layer of a stream; JSON keeps its structure) and scripts/tests/output-redaction-rule.test.js (the shape grammar)"
+    },
+    {
+      "id": "CLI-5",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-error"
+        ],
+        "part": "stdout",
+        "change": "removed",
+        "subject": "{\"status\":400,\"data\":{\"error\":{\"code\":\"0x80040203\",\"message\":\"Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg==\"}}}"
+      },
+      "before": "{\"status\":400,\"data\":{\"error\":{\"code\":\"0x80040203\",\"message\":\"Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg==\"}}}",
+      "after": null,
+      "count": 1,
+      "why": "dataverse-request.js prints the service's answer as one line of JSON on stdout. Once it started a program, every write to stdout and stderr is read on its own for a credential's SHAPE and the credential is masked, the write passed on at once (nothing held, nothing reordered, JSON kept valid): here the storage account key in the answer's text, AccountKey=<base64> — a connection string's secret field — becomes AccountKey=<token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added: the removed entry is the old line, the added entry the new one.",
+      "affected": "agents and scripts that read the output of dataverse-request.js when the service's answer holds a credential's shape; it reads <token> in place of the credential. Every answer without one is printed byte for byte as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the shape layer of a stream; JSON keeps its structure) and scripts/tests/output-redaction-rule.test.js (the shape grammar)"
+    },
+    {
+      "id": "CLI-6",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-error"
+        ],
+        "part": "stdout",
+        "change": "added",
+        "subject": "{\"status\":400,\"data\":{\"error\":{\"code\":\"0x80040203\",\"message\":\"Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>\"}}}"
+      },
+      "before": null,
+      "after": "{\"status\":400,\"data\":{\"error\":{\"code\":\"0x80040203\",\"message\":\"Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>\"}}}",
+      "count": 1,
+      "why": "dataverse-request.js prints the service's answer as one line of JSON on stdout. Once it started a program, every write to stdout and stderr is read on its own for a credential's SHAPE and the credential is masked, the write passed on at once (nothing held, nothing reordered, JSON kept valid): here the storage account key in the answer's text, AccountKey=<base64> — a connection string's secret field — becomes AccountKey=<token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added: the removed entry is the old line, the added entry the new one.",
+      "affected": "agents and scripts that read the output of dataverse-request.js when the service's answer holds a credential's shape; it reads <token> in place of the credential. Every answer without one is printed byte for byte as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the shape layer of a stream; JSON keeps its structure) and scripts/tests/output-redaction-rule.test.js (the shape grammar)"
+    },
+    {
+      "id": "CLI-7",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [1/7] ✗ solution ContosoKitchen — HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJjbGktZGlmZmVyZW50aWFsIjoibWFya2VyIn0.Y2xpLWRpZmZlcmVudGlhbC1tYXJrZXI client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg=="
+      },
+      "before": "  [1/7] ✗ solution ContosoKitchen — HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJjbGktZGlmZmVyZW50aWFsIjoibWFya2VyIn0.Y2xpLWRpZmZlcmVudGlhbC1tYXJrZXI client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg==",
+      "after": null,
+      "count": 1,
+      "why": "The build reports a step that failed with the service's error text, on stderr, twice (the step line and the closing summary). Error text the tool composes is now read for a credential's SHAPE before it is written: the JWT after Bearer and the storage account key (AccountKey=<base64>) in the service's message become <token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added.",
+      "affected": "makers and agents reading a failed build's error text when the service repeated a credential: they read <token> in place of it. Every other line, and the exit code, are as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-redaction-rule.test.js (the shape grammar; an answer's diagnostic fields) and scripts/tests/output-shape-sinks.test.js"
+    },
+    {
+      "id": "CLI-8",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "solution failed: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJjbGktZGlmZmVyZW50aWFsIjoibWFya2VyIn0.Y2xpLWRpZmZlcmVudGlhbC1tYXJrZXI client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg=="
+      },
+      "before": "solution failed: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJjbGktZGlmZmVyZW50aWFsIjoibWFya2VyIn0.Y2xpLWRpZmZlcmVudGlhbC1tYXJrZXI client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=Q2xpRGlmZmVyZW50aWFsTWFya2VyMDEyMzQ1Njc4OWFiY2RlZg==",
+      "after": null,
+      "count": 1,
+      "why": "The build reports a step that failed with the service's error text, on stderr, twice (the step line and the closing summary). Error text the tool composes is now read for a credential's SHAPE before it is written: the JWT after Bearer and the storage account key (AccountKey=<base64>) in the service's message become <token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added.",
+      "affected": "makers and agents reading a failed build's error text when the service repeated a credential: they read <token> in place of it. Every other line, and the exit code, are as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-redaction-rule.test.js (the shape grammar; an answer's diagnostic fields) and scripts/tests/output-shape-sinks.test.js"
+    },
+    {
+      "id": "CLI-9",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [1/7] ✗ solution ContosoKitchen — HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>"
+      },
+      "before": null,
+      "after": "  [1/7] ✗ solution ContosoKitchen — HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>",
+      "count": 1,
+      "why": "The build reports a step that failed with the service's error text, on stderr, twice (the step line and the closing summary). Error text the tool composes is now read for a credential's SHAPE before it is written: the JWT after Bearer and the storage account key (AccountKey=<base64>) in the service's message become <token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added.",
+      "affected": "makers and agents reading a failed build's error text when the service repeated a credential: they read <token> in place of it. Every other line, and the exit code, are as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-redaction-rule.test.js (the shape grammar; an answer's diagnostic fields) and scripts/tests/output-shape-sinks.test.js"
+    },
+    {
+      "id": "CLI-10",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "solution failed: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>"
+      },
+      "before": null,
+      "after": "solution failed: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/publishers: Invalid argument: Bearer <token> client_secret=CliDifferentialMarker~0123456789abcdefABCDEF sig=CliDifferentialMarker%2B0123456789abcdef%3D AccountKey=<token>",
+      "count": 1,
+      "why": "The build reports a step that failed with the service's error text, on stderr, twice (the step line and the closing summary). Error text the tool composes is now read for a credential's SHAPE before it is written: the JWT after Bearer and the storage account key (AccountKey=<base64>) in the service's message become <token>. client_secret= and sig= standing in prose — not in a form body, not in a URL — are not a parameter by that grammar and stay as they were; the Bearer token was masked before and still is. A text line that changes shows as the old line removed and the new line added.",
+      "affected": "makers and agents reading a failed build's error text when the service repeated a credential: they read <token> in place of it. Every other line, and the exit code, are as before.",
+      "changelog": null,
+      "test": "scripts/tests/output-redaction-rule.test.js (the shape grammar; an answer's diagnostic fields) and scripts/tests/output-shape-sinks.test.js"
+    },
+    {
+      "id": "CLI-11",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "appendFile <RUN>\\workspace\\build-log.jsonl data 4145c408740312ea -> ok"
+      },
+      "before": "appendFile <RUN>\\workspace\\build-log.jsonl data 4145c408740312ea -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-12",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data 4145c408740312ea -> ok"
+      },
+      "before": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data 4145c408740312ea -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-13",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "appendFile <RUN>\\workspace\\build-log.jsonl data 829be20f9945cccb -> ok"
+      },
+      "before": null,
+      "after": "appendFile <RUN>\\workspace\\build-log.jsonl data 829be20f9945cccb -> ok",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-14",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data 829be20f9945cccb -> ok"
+      },
+      "before": null,
+      "after": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data 829be20f9945cccb -> ok",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-15",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "appendFile <RUN>\\workspace\\build-log.jsonl data 2f43bc8122d63fb5 -> ok"
+      },
+      "before": "appendFile <RUN>\\workspace\\build-log.jsonl data 2f43bc8122d63fb5 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-16",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data 2f43bc8122d63fb5 -> ok"
+      },
+      "before": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data 2f43bc8122d63fb5 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-17",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "appendFile <RUN>\\workspace\\build-log.jsonl data ea72c435033ca975 -> ok"
+      },
+      "before": null,
+      "after": "appendFile <RUN>\\workspace\\build-log.jsonl data ea72c435033ca975 -> ok",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-18",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data ea72c435033ca975 -> ok"
+      },
+      "before": null,
+      "after": "writeFile <RUN>\\workspace\\build-log.jsonl mode 0o666 flags a data ea72c435033ca975 -> ok",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-19",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "writeFile fd:<RUN>\\workspace\\.build-status.json.<pid>.8dadaab1.tmp data 0797fde52307f770 -> ok"
+      },
+      "before": "writeFile fd:<RUN>\\workspace\\.build-status.json.<pid>.8dadaab1.tmp data 0797fde52307f770 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-20",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "writeFile fd:<RUN>\\workspace\\.build-status.json.<pid>.8dadaab1.tmp data 7e9137e95f6074d4 -> ok"
+      },
+      "before": null,
+      "after": "writeFile fd:<RUN>\\workspace\\.build-status.json.<pid>.8dadaab1.tmp data 7e9137e95f6074d4 -> ok",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-21",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "files",
+        "change": "changed",
+        "subject": "workspace/build-log.jsonl"
+      },
+      "before": "created file 666 05e7aec7920e953f",
+      "after": "created file 666 4e3944c4d4e15122",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
+    },
+    {
+      "id": "CLI-22",
+      "unit": "redact-by-shape",
+      "match": {
+        "scenarios": [
+          "markers-apply-error"
+        ],
+        "part": "files",
+        "change": "changed",
+        "subject": "workspace/build-status.json"
+      },
+      "before": "created file 666 0797fde52307f770",
+      "after": "created file 666 7e9137e95f6074d4",
+      "count": 1,
+      "why": "The build journal (workspace/build-log.jsonl) and the status file (workspace/build-status.json) record a failed step's error. Each value is now read for a credential's SHAPE before the line is serialised, so the JWT after Bearer and the storage account key in the service's message are recorded as <token>; the file's other bytes are as before. The differential records a written file by digest, so each write shows as the old digest removed and the new digest added, and the file itself as changed.",
+      "affected": "agents and scripts that read a failed build's journal or status file when the service repeated a credential: they read <token> in place of it.",
+      "changelog": null,
+      "test": "scripts/tests/output-shape-sinks.test.js (the build journal is read value by value before each line is serialised)"
     }
   ]
 }

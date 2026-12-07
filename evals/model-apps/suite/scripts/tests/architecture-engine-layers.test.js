@@ -376,8 +376,8 @@ const probeMaker = (root, rel, name, options = 'none', wraps = []) => {
 const LEASE_HELPER_LOADS = [
   'scripts/host/apply-snapshot-store.js', 'scripts/host/apply-snapshot.js', 'engine/state/apply-snapshot.js', 'scripts/host/node/ports.js',
   'scripts/host/node/ports/entropy.js', 'scripts/host/process-owner.js', 'scripts/host/rename-retry.js', 'scripts/host/output-redaction.js',
-  'engine/contract/output-redaction.js', 'engine/contract/token-spellings.js', 'engine/contract/token-bytes.js', 'engine/transport/stored-text-scrub.js',
-  'engine/support/token-scrub.js', 'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js', 'engine/support/base64.js',
+  'engine/contract/output-redaction.js', 'engine/contract/token-shapes.js', 'engine/contract/token-spellings.js', 'engine/contract/token-bytes.js', 'engine/transport/stored-text-scrub.js',
+  'engine/support/url-query.js', 'engine/support/token-scrub.js', 'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js', 'engine/support/base64.js',
 ];
 const LOADS_WHEN_MADE = {
   'scripts/host/node/ports/locks.js#locksPort lease': LEASE_HELPER_LOADS,

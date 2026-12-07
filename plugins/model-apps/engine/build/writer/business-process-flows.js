@@ -21,6 +21,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { bpfDef, bpfFilter } = require('../../features/process-flows/bpf-def.js');
 const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------
 // engine/features/process-flows/stages.js decides WHICH edits a rebuild applies and which it refuses, and why (it is pure,
@@ -47,7 +48,7 @@ async function inspectBpfStages(provision, flow, flowId) {
   try {
     artifact = await provision.fetchArtifact('bpf', flowId, { overwrite: true });
   } catch (e) {
-    return { kind: 'unchecked', reason: String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300) };
+    return { kind: 'unchecked', reason: diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300) };
   }
   if (!artifact || !Array.isArray(artifact.stages)) return { kind: 'unavailable' };
   if (!artifact.stages.length) return { kind: 'unchecked', reason: 'the SDK read the flow with no stages' };
@@ -323,7 +324,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             // flow and halts the build.
             skipIf: (err) => {
               if (!BPF_EDIT_NOT_WRITTEN.has(err && err.code) || mayHaveWritten(err)) return false; // a typed error whose edit may stand
-              warnFlow(`${flowLabel}: its stage edits were NOT applied — ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}. No stage or step edits were applied; the requested Active/Draft state is handled independently. Make the change in Maker (the SDK cannot make this edit to a flow with branches or other advanced constructs), or put the spec back in line with the flow.`);
+              warnFlow(`${flowLabel}: its stage edits were NOT applied — ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}. No stage or step edits were applied; the requested Active/Draft state is handled independently. Make the change in Maker (the SDK cannot make this edit to a flow with branches or other advanced constructs), or put the spec back in line with the flow.`);
               return 'NOT applied: the SDK cannot edit this flow — see the warning';
             },
           });

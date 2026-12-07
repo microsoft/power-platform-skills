@@ -7,6 +7,7 @@
 // Every run goes through host/process-runner.js — an absolute executable from PATH, never the working directory, no shell — so a script
 // that falls back to pac starts nothing the rest of the plugin would not.
 const { spawnResultTree } = require('./process-runner.js');
+const { installStreamGuard, composedText } = require('./output-redaction.js');
 
 // How long ONE pac call may take, as fixed constants — the way check-auth.js bounds its `pac org who` probe with PAC_PROBE_TIMEOUT_MS — so there is
 // nothing to tune and nothing to document beyond these lines. A call that outlasts its budget is stopped and reported as that, never as "pac is not
@@ -28,6 +29,10 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 function pacBudgetMs(kind) {
   return kind === 'import' ? PAC_IMPORT_TIMEOUT_MS : PAC_READ_TIMEOUT_MS;
 }
+
+// pac's own text as a diagnostic of this tool quotes it (host/output-redaction.js composedText): no token this process obtained, no token SHAPE, and no query
+// string on a URL. Applied to the WHOLE text, before it is split into lines or cut (shortened): a shape cut in half is no longer a shape.
+const scrubbed = composedText;
 
 // What pac wrote, cut to what a message can carry: its own diagnostic is the one thing that says why it failed, and it can be long.
 function shortened(text, max = 2000) {
@@ -103,12 +108,18 @@ const LEFTOVER_ADVICE = ' End any leftover pac process (`Get-Process pac` on Win
  * @param {object} options
  * @param {string} options.label - the command as a message names it, e.g. `pac solution import`
  * @param {'read'|'import'} [options.kind='read'] - which budget applies
- * @param {(text: string) => string} [options.redact] - applied to pac's own text before it is put in a message
+ * @param {(text: string) => string} [options.redact] - applied to pac's own ORIGINAL text, first, before it is put in a message; whatever it is, the message also carries no token shape and no query string on a URL (scrubbed, after it)
  * @param {Function} [options.spawn] - test seam: the process runner's `spawnResultTree` (a function that returns spawnSync's result, or a promise of it)
  * @returns {Promise<{ ok: true, stdout: string, stderr: string } | { ok: false, failure: 'missing'|'timeout'|'failed'|'refused', message: string }>}
  */
 async function runPac(args, { label, kind = 'read', redact = (text) => text, spawn = spawnResultTree } = {}) {
   const budget = pacBudgetMs(kind);
+  // pac signs in on its own and keeps its own token, which this process never obtains and so cannot know: a diagnostic pac prints may repeat it, or a signed URL
+  // (`?sv=…&sig=…`) it was given. So what pac said is read for a token's SHAPE (a JWT, an Authorization header, a connection-string secret) and loses the query of
+  // every URL — the WHOLE text, before its header is dropped and before it is cut (scrubbed): a JWT cut short before its second dot no longer has a JWT's shape. The
+  // streams are guarded from here on (the process runner also does this before it starts anything; a test's stand-in for it
+  // does not): a caller that prints pac's output prints it through them. The streams only: the error that ends the process is Node's to print, as it always was.
+  installStreamGuard();
   const result = await spawn('pac', args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -136,17 +147,20 @@ async function runPac(args, { label, kind = 'read', redact = (text) => text, spa
     // pac IS installed, so the "ensure it is installed" advice below would mislead; the way through is the launcher's.
     //   cannot pass "https://contoso.sharepoint.com/sites/My%20Site" to pac.cmd: a Windows batch file cannot receive a double quote, %, a control character unchanged
     if (result.error.code === 'EARGUMENT') {
-      return { ok: false, failure: 'refused', message: `\`${label}\` was not run, and nothing was sent to pac: ${redact(String(result.error.message))}. ${LAUNCHER_ADVICE}` };
+      return { ok: false, failure: 'refused', message: `\`${label}\` was not run, and nothing was sent to pac: ${scrubbed(redact(String(result.error.message)))}. ${LAUNCHER_ADVICE}` };
     }
     return {
       ok: false,
       failure: 'missing',
-      message: `\`${label}\` could not run: ${redact(String(result.error.message))}. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).`,
+      message: `\`${label}\` could not run: ${scrubbed(redact(String(result.error.message)))}. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).`,
     };
   }
   if (result.status !== 0) {
-    // pac's header (the signed-in account, the version, links) is not part of why it failed, and the redaction runs before the text is cut, so a value cannot be cut in half.
-    const detail = shortened(redact(pacErrorText(String(result.stderr || result.stdout || ''))));
+    // pac's header (the signed-in account, the version, links) is not part of why it failed. The text is cleaned in one order, each step on the WHOLE text the step
+    // before left: the caller's redaction of the values it knows first, on pac's original words (a known value — a settings value that is a signed URL — is found
+    // only where it is whole, before its query is taken out); then shapes and queries (scrubbed); then the header is dropped and the text cut, so a value cannot be
+    // cut in half.
+    const detail = shortened(pacErrorText(scrubbed(redact(String(result.stderr || result.stdout || '')))));
     // A process ended by a signal has no exit status: `status` is null and `signal` names it.
     const how = result.status === null ? `ended by ${result.signal || 'a signal'}` : `exit ${result.status}${result.signal ? `, signal ${result.signal}` : ''}`;
     return { ok: false, failure: 'failed', message: `\`${label}\` failed (${how})${detail ? `: ${detail}` : ''}` };
@@ -167,8 +181,9 @@ async function runPac(args, { label, kind = 'read', redact = (text) => text, spa
 function pacPayload(stdout, label) {
   const lines = String(stdout == null ? '' : stdout).split(LINE_BREAK);
   const first = lines.findIndex((line) => line.trim() && !isPacHeaderLine(line));
+  // A line is cleaned whole before it is cut: no token shape and no URL's query crosses a line break (engine/contract/token-shapes.js), so one line is a whole text.
   const unreadable = (why, line) => new Error(
-    `\`${label}\` printed output this script could not read — ${why}${line === undefined ? '' : ` (line: "${shortened(line, 200)}")`}.`
+    `\`${label}\` printed output this script could not read — ${why}${line === undefined ? '' : ` (line: "${shortened(scrubbed(line), 200)}")`}.`
   );
   if (first === -1) throw unreadable('it printed no JSON');
   if (!/^[[{]/.test(lines[first].trim())) throw unreadable('a line before the JSON is not pac\'s sign-in banner', lines[first]);

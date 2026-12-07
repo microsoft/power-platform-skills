@@ -38,7 +38,7 @@
       "@app/app-spec.json"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"op\":\"app.verify\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"OPERATION_FAILED\",\"message\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stdout": "{\"ok\":false,\"op\":\"app.verify\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"OPERATION_FAILED\",\"message\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
     "stderr": "",
     "files": {}
   },

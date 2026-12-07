@@ -208,7 +208,7 @@ function readWebResourceDependents(client) {
   return async (id) => {
     const guid = normalizeGuid(id);
     if (!guid) throw readError('WEB_RESOURCE_DEPENDENTS_UNREADABLE', 'the web resource id is not a GUID');
-    const rows = await collectionRows(client, `/RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=${guid}&@p2=${WEB_RESOURCE_COMPONENT_TYPE}`, 'web resource dependents', { code: 'WEB_RESOURCE_DEPENDENTS_UNREADABLE' });
+    const rows = await collectionRows(client, `/RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=${guid}&@p2=${WEB_RESOURCE_COMPONENT_TYPE}`, 'web resource dependents', { code: 'WEB_RESOURCE_DEPENDENTS_UNREADABLE', of: `web resource ${guid}` });
     const seen = new Map();
     for (const r of rows) {
       const type = r && r.dependentcomponenttype;

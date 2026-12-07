@@ -361,8 +361,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // is two files of the walk since. 737 with engine/managed/later-pages.js, the pager the app's role read now follows a continuation
 // link with — no stable-identity module. 739 with engine/operations/dataverse-read.js, the read-only Web API request the operation
 // catalogue now lists, and engine/transport/web-api-request.js, the request rules it shares with dataverse.request (this static walk
-// reaches it through the request operations' on-demand require, which only a request runs) — no stable-identity module.
-const TODAYS_ROUTE = { modules: 739, sha256: '4e111086fb1710da01a9cad891052319e784b89d0a7eb43af20606107a2e8638' };
+// reaches it through the request operations' on-demand require, which only a request runs) — no stable-identity module. 741 with
+// engine/contract/token-shapes.js, the rule output-redaction.js reads a token by its shape and a URL's query string in error text with,
+// and engine/support/url-query.js (a URL's query, which error text quotes a URL without) — no stable-identity module.
+const TODAYS_ROUTE = { modules: 741, sha256: '48884af74afe605b7e468214791e4558e4985dacb766cf8062631887353771d6' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

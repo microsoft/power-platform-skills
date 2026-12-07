@@ -6,6 +6,7 @@ const { withDescription } = require('../features/app/hydrate-spec.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { compareText } = require('../contract/compare-text.js');
 const { rowsByIds } = require('./download-basics.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 // webresourcetype (int) -> app-spec web-resource type.
 const WR_TYPE = { 1: 'html', 2: 'css', 3: 'js', 4: 'xml', 5: 'png', 6: 'jpg', 7: 'gif', 8: 'xap', 9: 'xsl', 10: 'ico', 11: 'svg', 12: 'resx' };
@@ -210,7 +211,7 @@ async function recoverAppSolution(sdk, appId) {
       .filter((s) => s && s.ismanaged === false && !isRestrictedSolution(s.uniquename))
       .sort((a, b) => compareText(a.uniquename, b.uniquename));
   } catch (e) {
-    return { unreadable: (e && e.message) ? String(e.message).slice(0, 200) : 'read failed' };
+    return { unreadable: (e && e.message) ? diagnosticText(e.message).slice(0, 200) : 'read failed' };
   }
   if (!real.length) return null;
   // Resolves to the prefix, to null when there is none to use, or to { failed: reason } when the read
@@ -223,7 +224,7 @@ async function recoverAppSolution(sdk, appId) {
       const info = await sdk.getSolution(s.uniquename);
       return info && info.publisherPrefix ? String(info.publisherPrefix).toLowerCase() : null;
     } catch (e) {
-      return { failed: (e && e.message) ? String(e.message).slice(0, 200) : 'read failed' };
+      return { failed: (e && e.message) ? diagnosticText(e.message).slice(0, 200) : 'read failed' };
     }
   };
   if (real.length === 1) {

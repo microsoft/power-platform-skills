@@ -100,6 +100,7 @@ const { restoreStockMainForm } = require('./stock-main-form.js');
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
 const { odataLit } = require('../contract/odata.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 const odataStr = odataLit;
 
 
@@ -1119,7 +1120,7 @@ function createTeardownApply(ports) {
           const status = (err && (err.statusCode || err.status)) || 0;
           return { items: [], skipReason: status === 404
             ? 'grid-visualization preview is not provisioned on this environment — nothing to clear'
-            : `could not read the current visualization (${String((err && err.message) || err).slice(0, 120)}) — left alone rather than risk clearing another app's setting` };
+            : `could not read the current visualization (${diagnosticText((err && err.message) || err).slice(0, 120)}) — left alone rather than risk clearing another app's setting` };
         }
         if (current === 'None') return { items: [] };
         if (current !== target.authored) {

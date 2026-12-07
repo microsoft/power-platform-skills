@@ -75,7 +75,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lostUnknownWrite, markLostWriteStopped } = require('../../transport/write-outcome.js');
-const { readBackLostTable, lostTableStopNote } = require('./lost-table-read-back.js');
+const { readBackLostTable, lostTableStopNote } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -779,7 +779,7 @@ function briefReason(err) {
   if (platform) {
     try { reason = `${status ? `HTTP ${status[1]}: ` : ''}${JSON.parse(platform[1])}`; } catch { /* keep the whole text */ }
   }
-  reason = reason.replace(/\s+/g, ' ').trim();
+  reason = diagnosticText(reason).replace(/\s+/g, ' ').trim();
   return reason.length > 300 ? `${reason.slice(0, 297)}...` : reason;
 }
 

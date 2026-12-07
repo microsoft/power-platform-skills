@@ -11,8 +11,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
-| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,600 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 697 | ~171,600 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,800 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 699 | ~172,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -23,7 +23,7 @@ orchestration still lives in entry scripts rather than in the engine.
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 185 | ~16,900 |
+| `scripts/host/` | 185 | ~17,200 |
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,300 |
 | `scripts/host/node/ports/` | 15 | ~290 |
@@ -46,6 +46,7 @@ its source, so a change here is copied there in the same change.
 - `engine/contract/odata.js`
 - `engine/contract/output-redaction.js`
 - `engine/contract/token-bytes.js`
+- `engine/contract/token-shapes.js`
 - `engine/contract/token-spellings.js`
 - `engine/contract/utf8-stream.js`
 - `engine/features/pages/source-literals.js`
@@ -57,6 +58,7 @@ its source, so a change here is copied there in the same change.
 - `engine/support/required-ports.js`
 - `engine/support/token-scrub.js`
 - `engine/support/url-facts.js`
+- `engine/support/url-query.js`
 - `engine/support/utf8.js`
 - `engine/transport/answer-evidence.js`
 - `engine/transport/http-client.js`
@@ -124,9 +126,9 @@ else, tracked or new, whatever this doc says.
 | `engine/transport/` | 2 | 37 | ~8,800 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 96 | ~16,500 |
+| `engine/contract/` | 0 | 97 | ~16,800 |
 | `engine/ports/` | 0 | 29 | ~4,900 |
-| `engine/support/` | 0 | 44 | ~4,200 |
+| `engine/support/` | 0 | 45 | ~4,500 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~30 |
 
@@ -145,12 +147,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1003
+- Modules whose require closure reaches the SDK: 58 of 1005
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 782 of 1003.
+- Modules whose require closure reaches no hard I/O built-in: 784 of 1005.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

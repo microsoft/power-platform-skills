@@ -25,6 +25,7 @@ const { BuildHalt } = require('./common.js');
 const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -94,7 +95,7 @@ function setupPublishAndApp(run) {
           await ensureInSolution(id, componentType);
         } catch (err) {
           membershipError = err;
-          r.unknown.push({ key: label, code: 'managed-membership-failed', message: `${id} is saved but could not be added to solution '${sol.uniqueName}' (${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 200)})` });
+          r.unknown.push({ key: label, code: 'managed-membership-failed', message: `${id} is saved but could not be added to solution '${sol.uniqueName}' (${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 200)})` });
           r.managedBindings = [];
           break;
         }

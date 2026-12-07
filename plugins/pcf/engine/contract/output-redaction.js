@@ -11,6 +11,8 @@
 // came before; and the module holds no state, so two readers can never share it.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
 const { MIN_TOKEN_LENGTH, spellingsOf } = require('./token-spellings.js');
+// A token known only by its SHAPE, and the query string of a URL in error text: a rule of its own (token-shapes.js), re-exported here with the rest of how output is read.
+const { shapeSpans, redactShapes, shapeReplacer, resultReplacer, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('./token-shapes.js');
 
 // ---- Reading a text as it spells a token ----------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -585,4 +587,11 @@ module.exports = {
   finishEscape,
   redactWith,
   redactTokens,
+  shapeSpans,
+  redactShapes,
+  shapeReplacer,
+  resultReplacer,
+  urlWithoutQuery,
+  requestErrorText,
+  withoutQueryStrings,
 };

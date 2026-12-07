@@ -20,6 +20,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule
 // designer itself uses. Named here for the warning text so the operator can search for it, and so a
@@ -247,7 +248,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           select: ['workflowid'], filter: businessRuleFilter(name, entityLogical), paginate: true,
         });
       } catch (e) {
-        return { nothing: false, why: `${prefix}, and the read that would show whether the platform saved the rule anyway failed (${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)}), so the build stops instead of calling business rules unavailable here.` };
+        return { nothing: false, why: `${prefix}, and the read that would show whether the platform saved the rule anyway failed (${diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)}), so the build stops instead of calling business rules unavailable here.` };
       }
       if (!Array.isArray(after) || after.some((w) => !w || typeof w.workflowid !== 'string' || !w.workflowid.trim())) {
         return { nothing: false, why: `${prefix}, and the read that would show whether the platform saved the rule anyway returned an unreadable id set, so the build stops instead of calling business rules unavailable here.` };
@@ -363,7 +364,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
           if (businessRulesCreated > 0) {
             throw halt('business-rules', label, 'business-rule-unavailable-after-create', {
-              cause: refusal(`${label}: the create was refused as if this environment could not host business rules, but this build already created ${businessRulesCreated === 1 ? 'a rule' : `${businessRulesCreated} rules`} here, so the refusal is a failure, not a platform limit: ${String((out.cause && out.cause.message) || out.cause || '').replace(/\s+/g, ' ').slice(0, 300)}`, { code: 'business-rule-unavailable-after-create' }),
+              cause: refusal(`${label}: the create was refused as if this environment could not host business rules, but this build already created ${businessRulesCreated === 1 ? 'a rule' : `${businessRulesCreated} rules`} here, so the refusal is a failure, not a platform limit: ${diagnosticText((out.cause && out.cause.message) || out.cause || '').replace(/\s+/g, ' ').slice(0, 300)}`, { code: 'business-rule-unavailable-after-create' }),
             });
           }
           unavailable = out.cause || refusal('business rules are unavailable in this environment');
@@ -381,7 +382,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
-            opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
+            opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
           }
           return 'unsupported in this environment';
         },
@@ -587,7 +588,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
-            opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
+            opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
           }
           return reason;
         },

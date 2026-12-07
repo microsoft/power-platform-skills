@@ -10,10 +10,14 @@ const { postPublishXml } = require('../codec/publish-xml.js');
 const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../contract/app-spec.js');
 const { isMainForm } = require('../contract/form-order.js');
 const { compareText } = require('../contract/compare-text.js');
+const { urlWithoutQuery, diagnosticText, shapeReplacer } = require('../contract/token-shapes.js');
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
-const reasonOf = (error) => String((error && error.message) || error || 'read failed');
+const reasonOf = (error) => diagnosticText((error && error.message) || error || 'read failed');
 const listOf = (value) => (Array.isArray(value) ? value : []);
+// A value a service answered that is not what it should be, as a message quotes it: read for shapes WHOLE, then cut to 40 characters — a credential-named member
+// cut before its closing quote, or a JWT cut before its second dot, is no longer a shape.
+const quotedField = (value) => diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40);
 const APP_COMPONENT_ENTITY_SOURCES = [
   { componentType: 26, set: 'savedquery', collection: 'savedqueries', idField: 'savedqueryid', entityField: 'returnedtypecode' },
   { componentType: 59, set: 'savedqueryvisualization', collection: 'savedqueryvisualizations', idField: 'savedqueryvisualizationid', entityField: 'primaryentitytypecode' },
@@ -42,9 +46,11 @@ function requireGuid(id, label) {
 //   path     below the API root, e.g. `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid`
 //   label    what is being read, for a message
 //   options.code  the `code` of the error thrown (default APP_COMPONENTS_UNVERIFIED), for a caller whose own callers know another vocabulary
+//   options.of    what the read is about (`web resource <guid>`), named after the URL of a refusal: a request that passes its parameters as aliases
+//                 (`/RetrieveDependentComponents(ObjectId=@p1,…)?@p1=<guid>`) names the object only in its query, and the query is not quoted
 //   A client that offers `chain()` (a read-only session's facade, transport/read-only-session.js) is asked for one reader per
 //   collection: its pages are one logical call, the identity the session lets a link be followed by. Any other client is read as it is.
-async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERIFIED' } = {}) {
+async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERIFIED', of = '' } = {}) {
   const client = typeof from.chain === 'function' ? from.chain() : from;
   const rows = [];
   const seen = new Set();
@@ -62,8 +68,9 @@ async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERI
       // The platform's own words, as the SDK reports its reads: { "error": { "code": "0x80040220", "message": "The user is not a member of the organization." } }
       const errorBody = response && response.body;
       const reason = errorBody && errorBody.error && typeof errorBody.error.message === 'string' ? errorBody.error.message : '';
-      const url = !absolute && typeof client.apiUrl === 'function' ? client.apiUrl(path) : path;
-      throw componentError(code, `${label}: HTTP ${response && response.status} from ${url}${reason ? `: ${reason}` : ''}`, response && response.status);
+      // The URL is quoted without its query (a filter naming a record, a continuation's skip token), taken off the URL BEFORE the message is composed; the platform's words stay apart.
+      const url = urlWithoutQuery(!absolute && typeof client.apiUrl === 'function' ? client.apiUrl(path) : path);
+      throw componentError(code, `${label}: HTTP ${response && response.status} from ${url}${of ? ` for ${of}` : ''}${reason ? `: ${reason}` : ''}`, response && response.status);
     }
     // Dataverse collections are { value: [...], "@odata.nextLink": "<API URL>" }; an absent/malformed
     // value or continuation is not an empty collection, and cannot prove a complete membership read.
@@ -153,7 +160,6 @@ async function publishedAppLayer(sdk, { appId, appUnique } = {}) {
 // every row, because a row it cannot place is silently left out below, by the filter or by the normalising of the ids, and the component it stood for then reads as "the app
 // holds no such component": an incomplete list that looks complete. One reason a row, the first that applies.
 function unplaceableRows(rows, componentType) {
-  const shown = (value) => String(JSON.stringify(value)).slice(0, 40);
   const bad = [];
   rows.forEach((row, index) => {
     const at = `row ${index + 1}`;
@@ -163,13 +169,13 @@ function unplaceableRows(rows, componentType) {
     } else if (row.objectid === undefined || row.objectid === null || row.objectid === '') {
       why = `${at} has no objectid`;
     } else if (typeof row.objectid !== 'string' || !FORM_GUID_RE.test(guidKey(row.objectid))) {
-      why = `${at} has an objectid that is no GUID (${shown(row.objectid)})`;
+      why = `${at} has an objectid that is no GUID (${quotedField(row.objectid)})`;
     } else if (row.componenttype === undefined || row.componenttype === null) {
       why = `${at} says no component type`;
     } else {
       // A number, or text that is only a number, as the filter below reads it; `true` and '' are not a type, though Number() would make them 1 and 0.
       const type = typeof row.componenttype === 'number' ? row.componenttype : typeof row.componenttype === 'string' && /^\s*\d+\s*$/.test(row.componenttype) ? Number(row.componenttype) : NaN;
-      if (type !== componentType) why = `${at} has component type ${shown(row.componenttype)}, not ${componentType}`;
+      if (type !== componentType) why = `${at} has component type ${quotedField(row.componenttype)}, not ${componentType}`;
     }
     if (why) bad.push(why);
   });
@@ -612,7 +618,7 @@ function strictAssetAnswers(askedAbout, source) {
       const missing = [...asked].filter((id) => !answered.has(id) && !unusable.has(id));
       const reasons = [];
       if (missing.length) reasons.push(`no ${source.set} record answered for ${list(missing)}`);
-      if (unusable.size) reasons.push(`the ${source.set} answer for ${list([...unusable.keys()])} names no usable table (${String(JSON.stringify([...unusable.values()][0])).slice(0, 40)})`);
+      if (unusable.size) reasons.push(`the ${source.set} answer for ${list([...unusable.keys()])} names no usable table (${quotedField([...unusable.values()][0])})`);
       if (conflicting.size) reasons.push(`the ${source.set} answer for ${list([...conflicting])} names more than one table`);
       return { tables, problem: reasons.length ? reasons.join('; ') : undefined };
     },

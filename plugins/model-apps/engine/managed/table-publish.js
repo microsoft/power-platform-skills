@@ -16,6 +16,7 @@ const { sitemapEntityTables } = require('../contract/app-spec.js');
 const { odataLit } = require('../contract/odata.js');
 const { postPublishXml } = require('../codec/publish-xml.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText, shapeReplacer } = require('../contract/token-shapes.js');
 
 // Lower-case logical names, each once, in the order given; a name that cannot be a table's is left out. `add` and `list` of one collection.
 function namesCollector() {
@@ -174,7 +175,7 @@ const MAX_REASON = 300;
 const reasonWithoutUrl = (message) => message.replace(/ from (?:https?:\/\/[^?\s]*|\/[^?\s]*)(?:\?[^:]*)?(?=: |$)/, '');
 // What a warning shows of a failure: without the request's URL, and cut where the platform's own text runs to a page.
 const clipReason = (message) => {
-  const reason = reasonWithoutUrl(String(message));
+  const reason = reasonWithoutUrl(diagnosticText(message));
   return reason.length > MAX_REASON ? `${reason.slice(0, MAX_REASON)}\u2026` : reason;
 };
 
@@ -186,7 +187,8 @@ function stateOf(value) {
   if (typeof value === 'string' && /^\s*[0-3]\s*$/.test(value)) return Number(value);
   return null;
 }
-const shown = (value) => (typeof value === 'string' ? `'${value.slice(0, 40)}'` : String(JSON.stringify(value)).slice(0, 40));
+// A malformed field is read for shapes WHOLE, then cut to 40 characters: a credential-named member cut before its closing quote is no longer a shape.
+const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).slice(0, 40)}'` : diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40));
 
 // Which forms, views and charts on `tables` are saved but not published: the SAVED layer of each collection, which the platform answers with a
 // `componentstate` for every record:

@@ -1192,7 +1192,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\n",
+    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): The user is not a member of the organization.\n",
     "files": {},
     "requests": [
       {
@@ -1313,7 +1313,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: socket hang up\n",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): socket hang up\n",
     "files": {},
     "requests": [
       {

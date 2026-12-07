@@ -16,7 +16,7 @@ const { runNodeScript, runNpm } = require('./lib/node-tool.js');
 const { runPac } = require('./lib/pac-exec.js');
 const { validateControlName, validatePublisherPrefix } = require('./lib/pcf-names.js');
 const { parseXml, findAll, attr } = require('./lib/xml-lite.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-ci-build.js [--all | --templates | --template <id> | --recipe <id>] [--latest] [--keep] [--package] [--npm-cli <path>]
@@ -282,8 +282,9 @@ function gateDiagnostic(stdout, stderr) {
   return `stdout: ${truncateDiagnostic(stdout)}\nstderr: ${truncateDiagnostic(stderr)}`;
 }
 
+// What a gate printed is read for tokens and shapes WHOLE before it is cut: a JWT cut before its second dot is no longer a shape.
 function truncateDiagnostic(text) {
-  const value = String(text || '');
+  const value = composedText(String(text || ''));
   if (value.length <= DIAGNOSTIC_LIMIT) return value;
   return `${value.slice(0, DIAGNOSTIC_LIMIT)}...[truncated]`;
 }

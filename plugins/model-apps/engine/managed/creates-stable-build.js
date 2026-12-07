@@ -72,7 +72,7 @@ const {
 } = require('./stable-create-facts.js');
 const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../contract/declared-reconcile.js');
 const { proverFor } = require('./stable-create-prove.js');
-const { portsOnUse } = require('../support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js'); const { diagnosticText } = require('../contract/token-shapes.js');
 
 // What the stable creates read through the host that makes them (createStableBuild below), each a function:
 //   compositePortForSpec, markPreSend  the composite create port and the pre-send certification (creates-port.js);
@@ -258,7 +258,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     try {
       expected = await expectedCreateBody(sdk, { kind, collection: FAMILY[kind].collection, idField: FAMILY[kind].idField, load: 'create' }, id, artifact);
     } catch (err) {
-      refuse(`the create request the draft makes could not be worked out (${String((err && err.message) || err).slice(0, 200)})`);
+      refuse(`the create request the draft makes could not be worked out (${diagnosticText((err && err.message) || err).slice(0, 200)})`);
     }
     if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one the service protection limits refused');
     // The pin belongs to the create running this push (the scope port.runScoped hands). Outside one there is no lifetime to tie it to, and a
@@ -568,7 +568,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       } catch (err) {
         if (!err || !err[stopped] || (runFeature && err.recoveryCode === 'not-composed')) throw err;
         const cause = err.recoveryCause;
-        const why = String((cause && cause.message) || err.recoveryCode || err.message).replace(/\s+/g, ' ').slice(0, 400);
+        const why = diagnosticText((cause && cause.message) || err.recoveryCode || err.message).replace(/\s+/g, ' ').slice(0, 400);
         if (typeof warn === 'function') warn(`${label}: ${err.recoveryCode} — ${why}. Its earlier change stays pending and table ${table || '(unknown)'} stays unpublished; restore its declaration and build again (or give the adoption approval it names).`);
       }
     }

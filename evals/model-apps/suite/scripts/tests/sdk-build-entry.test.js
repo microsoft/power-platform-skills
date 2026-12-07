@@ -482,12 +482,18 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // read requires): the continuation-link rules that pager requires now load when the verify reader loads the roles, before the gates
   // that loaded them first. A module of pure functions, so its place changes nothing; every other module keeps its place.
   const LOADED_BY_THE_ROLE_PAGER = new Set(['engine/support/continuation-link.js']);
+  // Exempt too, by name, since the build journal and the app's component reads take a token's shape and a URL's query out of what they
+  // record and quote (engine/contract/token-shapes.js): the token spellings and the base64 helper that rule requires now load when the
+  // first of those loads, before output redaction's binding that loaded them first. Modules of pure functions, so their place changes
+  // nothing; every other module keeps its place.
+  const LOADED_BY_THE_SHAPE_RULE = new Set(['engine/contract/token-spellings.js', 'engine/support/base64.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
-      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name));
+      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name)
+      && !LOADED_BY_THE_SHAPE_RULE.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

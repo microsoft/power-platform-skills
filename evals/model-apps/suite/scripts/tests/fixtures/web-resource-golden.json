@@ -4147,7 +4147,7 @@
     "threw": {
      "code": "WEB_RESOURCE_DEPENDENTS_UNREADABLE",
      "reason": null,
-     "message": "web resource dependents: HTTP 403 from /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=11111111-1111-1111-1111-111111111111&@p2=61: not allowed"
+     "message": "web resource dependents: HTTP 403 from /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2) for web resource 11111111-1111-1111-1111-111111111111: not allowed"
     }
    },
    "requests": [

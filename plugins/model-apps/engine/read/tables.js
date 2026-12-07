@@ -12,6 +12,7 @@ const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata }
 const { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TABLE_IMAGE_COLUMNS, TYPES_NEEDING_COMPANION_DATA, attributeLogicalName, choiceTypeFromTypeName, localizedSpecLabel, mediaColumnFields, mediaCompanionNames, mediaTypeFromTypeName, missingMediaDetail, readMediaColumns, readOptionSets } = require('./table-columns.js');
 const { columnDisplayName, labelFromDataverse, metadataEntityPath, validatedDownloadConcurrency } = require('./download-basics.js');
 const { laterPages, pagedReader } = require('../managed/later-pages.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOmissions = [], languageCode, languageLost, labelClashes } = {}) {
   const primary = meta && (meta.primaryNameAttribute || meta.primaryNameLogicalName);
@@ -337,7 +338,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
         }
         return { kind: 'entityLabels', failed: `HTTP ${res && res.status}` };
       } catch (err) {
-        return { kind: 'entityLabels', failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+        return { kind: 'entityLabels', failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
       }
     },
     async () => {
@@ -353,7 +354,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
         const later = await laterPages(client, path, res.body, 'the column rows');
         return { kind: 'attributeLabels', rows: res.body.value.concat(later.rows), ...(later.incomplete ? { partial: later.incomplete } : {}) };
       } catch (err) {
-        return { kind: 'attributeLabels', failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+        return { kind: 'attributeLabels', failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
       }
     },
     async () => {
@@ -379,7 +380,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
         return {
           kind: 'optionSets',
           byLogical: new Map(),
-          failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed',
+          failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed',
         };
       }
     },

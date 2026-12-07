@@ -57,6 +57,7 @@ const { readXmlElements, XML_PREDEFINED } = require('../codec/strict-xml.js');
 const { readZipEntry } = require('../codec/zip-read.js');
 const { decodeBase64 } = require('../support/base64.js');
 const { takePorts } = require('../support/required-ports.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 const WORKBOOK_ENTRY = 'CrmTranslations.xml';
 const LABELS_SHEET = 'Localized Labels';
@@ -363,7 +364,7 @@ function settleCaption(exported, { entity, id, lcid, text, what = 'the tab or se
 }
 
 // A message is what an error says, and only its first 300 characters: a platform answer can be a page of text.
-const said = (err) => String((err && err.message) || err).slice(0, 300);
+const said = (err) => diagnosticText((err && err.message) || err).slice(0, 300);
 
 /**
  * Asks the platform for the translation export of a solution and reads the workbook out of it. Never throws: whatever goes wrong — no client, a request that fails, an
@@ -390,7 +391,7 @@ async function readTranslationLabels({ codec, utf8 }, client, solutionUniqueName
     if (!answer || typeof answer !== 'object') return { ok: false, reason: 'the platform gave no answer' };
     if (!(answer.status >= 200 && answer.status < 300)) {
       const message = answer.body && answer.body.error && answer.body.error.message;
-      return { ok: false, reason: `HTTP ${answer.status}${typeof message === 'string' && message ? `: ${message.slice(0, 300)}` : ''}` };
+      return { ok: false, reason: `HTTP ${answer.status}${typeof message === 'string' && message ? `: ${diagnosticText(message).slice(0, 300)}` : ''}` };
     }
     const file = answer.body && answer.body.ExportTranslationFile;
     if (typeof file !== 'string' || file === '') return { ok: false, reason: 'the answer holds no ExportTranslationFile' };

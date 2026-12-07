@@ -6,12 +6,8 @@
 // stays saved.
 const { unsettledEnrichmentOf } = require('../support/push-facts.js');
 
-// Extract a readable error message from an SDK error or exception.
-function errMsg(err) {
-  if (err && err.message) return err.message;
-  if (typeof err === 'string') return err;
-  return String(err);
-}
+// A readable error message from an SDK error or exception (engine/support/err-msg.js: a URL it quotes is quoted without its query).
+const { errMsg } = require('../support/err-msg.js');
 
 function canBatchResetDefaultViewPublishes(sdk) {
   return typeof (sdk && sdk.publishArtifacts) === 'function'

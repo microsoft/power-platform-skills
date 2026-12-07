@@ -317,7 +317,7 @@ async function preflightAuth(envUrl, deps = {}) {
     if (/insufficient_claims|claims=/i.test(authenticate)) {
       return {
         ok: false,
-        error: `Dataverse returned a CLAIMS CHALLENGE for ${origin} (401 with \`${authenticate.slice(0, 160)}\`). This is a `
+        error: `Dataverse returned a CLAIMS CHALLENGE for ${origin} (401 with \`${outputRedaction.composedText(authenticate).slice(0, 160)}\`). This is a `
           + 'Conditional Access / CAE requirement, not a wrong-tenant problem — re-authenticate so the requested claims '
           + 'are satisfied (for example an interactive `az login`); switching tenant will not help.',
       };
@@ -848,10 +848,10 @@ function readJsonArg(raw) {
  * parser, but bytes a console code page cannot garble. Windows PowerShell 5.1 decodes a child's stdout with the OEM
  * code page, so a raw U+2014 em dash reaches the reader as "ΓÇö" (UTF-8 bytes E2 80 94 read as code page 437).
  * Each UTF-16 unit is escaped on its own, which is how JSON writes a character outside the BMP too
- * (https://www.rfc-editor.org/rfc/rfc8259#section-7: a surrogate pair of two escapes).
+ * (https://www.rfc-editor.org/rfc/rfc8259#section-7: a surrogate pair of two escapes). `replacer` is JSON.stringify's.
  */
-function asciiJson(value) {
-  return JSON.stringify(value).replace(/[^\x00-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+function asciiJson(value, replacer) {
+  return JSON.stringify(value, replacer).replace(/[^\x00-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 /**
@@ -864,25 +864,25 @@ function asciiJson(value) {
  * `options.ascii` writes the stdout JSON through `asciiJson`, for a script whose output an agent reads off a console.
  * `options.failureExitCode` (an integer above 1) is the exit status of a failure instead of 1, for a script whose caller must tell one kind of refusal from the rest.
  * (stderr is for people and is never escaped.)
- * Every text it writes has the access tokens the process obtained taken out (host/output-redaction.js). The streams are guarded the moment the first token is obtained, so this is the same guard once more; the result is
- * the one thing every script prints, and it is clean where a caller has replaced `process.stdout.write` (a host that runs a script in its own process, a test that captures it) and so replaced the guard too.
+ * Every text it writes is printed as the tool prints a text it composed (host/output-redaction.js composedJson, composedText: no token the process obtained, no token SHAPE, no query
+ * on a URL in a diagnostic), also where a caller has replaced `process.stdout.write` (a host that runs a script in its own process, a test that captures it) and so replaced the guard too.
  * Both streams are made blocking before the first write (makeWritesBlocking): the process exits right after the writes, and on Linux and macOS a pipe's writes are otherwise queued, so `process.exit` cut a large
  * result short. It still never returns: the exit follows the writes at once.
  */
 function emitResult(ok, payload, options = {}) {
-  const toJson = options && options.ascii ? asciiJson : JSON.stringify;
-  const redact = outputRedaction.redactOutput;
+  const toJson = (value) => outputRedaction.composedJson(value, options && options.ascii ? asciiJson : JSON.stringify);
+  const errorText = outputRedaction.composedText;
   outputRedaction.makeWritesBlocking(process.stdout, process.stderr);
   if (ok) {
-    process.stdout.write(redact(toJson(payload)) + '\n');
+    process.stdout.write(toJson(payload) + '\n');
     process.exit(0);
   }
   if (payload instanceof Error) {
-    process.stderr.write(redact(payload.message) + '\n');
+    process.stderr.write(errorText(payload.message) + '\n');
   } else if (payload !== null && typeof payload === 'object') {
     // Structured failure. Emit the payload to stdout so callers can parse it, and exit 1 so shells
     // still treat it as a failure.
-    process.stdout.write(redact(toJson(payload)) + '\n');
+    process.stdout.write(toJson(payload) + '\n');
     if (Array.isArray(payload.errors)) {
       // A genuine PARTIAL failure (bulk insert with some rows rejected): the count is the useful
       // summary and the detail is per-row on stdout.
@@ -893,12 +893,12 @@ function emitResult(ok, payload, options = {}) {
       // The old branch printed "completed with unknown error(s)" for every one of them, burying the
       // diagnostic under boilerplate that is both less informative and actively misleading: nothing
       // "completed", and the error is not unknown.
-      process.stderr.write(redact(payload.error.trim()) + '\n');
+      process.stderr.write(errorText(payload.error.trim()) + '\n');
     } else {
       process.stderr.write('Operation failed with an unstructured error; see stdout JSON\n');
     }
   } else {
-    process.stderr.write(redact(String(payload)) + '\n');
+    process.stderr.write(errorText(String(payload)) + '\n');
   }
   process.exit(options && Number.isInteger(options.failureExitCode) && options.failureExitCode > 1 ? options.failureExitCode : 1);
 }

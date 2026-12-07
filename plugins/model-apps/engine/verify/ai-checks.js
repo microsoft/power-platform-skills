@@ -4,6 +4,7 @@
 // report lists them, and answer what later families read.
 
 const { odataLit } = require('../contract/odata.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../contract/ai-app-settings.js');
 const { resolveAppModuleId } = require('../features/app/ai-app-settings.js');
@@ -110,7 +111,8 @@ function registerAi(ctx) {
       error = (e && e.message) || String(e);
     }
     const present = !error && got === wantAiDescription;
-    const shown = (s) => JSON.stringify(s.length > 80 ? `${s.slice(0, 77)}...` : s);
+    // The description the service answered is read for shapes whole before it is cut: a JWT cut before its second dot is no longer one.
+    const shown = (raw) => { const s = diagnosticText(raw); return JSON.stringify(s.length > 80 ? `${s.slice(0, 77)}...` : s); };
     add('app-ai-description', 'app.aiDescription', present, present ? ''
       : error ? `could not read the app's routing description: ${error}`
         : got ? `the deployed routing description ${shown(got)} differs from the spec's`

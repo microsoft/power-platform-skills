@@ -17,6 +17,7 @@ const { appComponentRows, currentAppLayer, collectionRows, currentLayerRows } = 
 const { subAreaTargetKey } = require('./sitemap-merge.js');
 const { readXmlElements, XML_PREDEFINED } = require('../../codec/strict-xml.js');
 const { withCause } = require('../../support/with-cause.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // Match a <SubArea …> START TAG carrying a GenPageId, capturing the id and (optionally) the Title.
@@ -104,7 +105,8 @@ function navigationGenPageIds(xml) {
     const id = raw.length === 38 && raw.startsWith('{') && raw.endsWith('}') ? raw.slice(1, -1) : raw;
     return GUID_36.test(id) ? id.toLowerCase() : null;
   };
-  const notGuid = (raw) => ({ ok: false, reason: 'malformed', detail: `a page id in the sitemap is not a GUID (${JSON.stringify(raw.slice(0, 80))}), so which pages its navigation holds cannot be told` });
+  // The id is read for shapes whole before it is cut: a JWT cut before its second dot is no longer one.
+  const notGuid = (raw) => ({ ok: false, reason: 'malformed', detail: `a page id in the sitemap is not a GUID (${JSON.stringify(diagnosticText(raw).slice(0, 80))}), so which pages its navigation holds cannot be told` });
   const ids = new Set();
   for (const attrs of read.entries) {
     if (!attrs.GenPageId) continue;

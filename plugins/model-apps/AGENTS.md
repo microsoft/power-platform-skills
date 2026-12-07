@@ -4435,8 +4435,9 @@ engine/                        ← the engine: the modules that run without Node
   contract/interaction-mode.js ← the interaction-mode rule with no Node in it: the environment and the terminal facts it decides from are handed in (`host/interaction-mode.js` hands Node's)
   contract/managed-restore-report.js ← pure: the managed download's fixed omission reasons, `omission` and `subtractRestored` (the store fingerprint stays in `host/managed-restore-report.js`; the membership check is `engine/managed/managed-restore-report.js`)
   contract/odata-guid.js       ← `odataGuid`: an id's braces dropped before it goes into a request (`host/ai-app-settings.js` re-exports it)
-  contract/output-redaction.js ← the redaction rule: how a text is read for a token, across chunks; `contract/token-spellings.js` says what a token is spelled as and `contract/token-bytes.js` how bytes are masked (`host/output-redaction.js` is the Node binding)
+  contract/output-redaction.js ← the redaction rule: how a text is read for a token, across chunks; `contract/token-spellings.js` says what a token is spelled as, `contract/token-shapes.js` what one it never obtained looks like, and `contract/token-bytes.js` how bytes are masked (`host/output-redaction.js` is the Node binding)
   contract/token-bytes.js      ← masking a token in bytes, with no Buffer
+  contract/token-shapes.js     ← a token known only by its shape (a JWT, `Bearer <x>`, a secret in a connection string or form) and the query string of a URL in error text
   contract/token-spellings.js  ← every spelling of a token the redaction looks for (its text, UTF-8 and base64 at each alignment)
   contract/utf8-stream.js      ← reads a hook's stdin as UTF-8 without splitting a multibyte character across pipe chunks
   contract/nearest-name.js     ← pure single-edit "did you mean" matcher for closed vocabularies (CLI flags, FetchXML operators, `fieldOptions` keys)

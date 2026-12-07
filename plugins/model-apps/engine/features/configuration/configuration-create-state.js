@@ -75,6 +75,7 @@
  */
 const { sha256 } = require('../../support/hash.js');
 const { GUID_RE } = require('../../contract/creates-identity.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8, utf8ByteLength } = require('../../support/utf8.js');
 const { isBytes, bytesEqual } = require('../../support/bytes.js');
@@ -185,6 +186,8 @@ const CONFIGURATION_CREATE_STOP_CODES = Object.freeze(Object.keys(STOPS));
 
 const TEXT_LIMIT = 600;
 const bounded = (s) => (s.length > TEXT_LIMIT ? `${s.slice(0, TEXT_LIMIT - 3)}...` : s);
+// A halt's reason can repeat what a service answered (an acknowledgement's reason): read for shapes and queries whole, before it is cut.
+const boundedReason = (s) => bounded(diagnosticText(s));
 const isCanonicalGuid = (v) => typeof v === 'string' && GUID_RE.test(v) && v === v.toLowerCase();
 const isSha = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -200,7 +203,7 @@ function configurationCreateHalt(code, details = {}) {
   const unitId = isCanonicalGuid(d.unitId) ? d.unitId : null;
   const rootId = isCanonicalGuid(d.rootId) ? d.rootId : null;
   const rootKind = ROW_KINDS.includes(d.rootKind) ? d.rootKind : null;
-  const reason = typeof d.reason === 'string' && d.reason.trim() ? bounded(d.reason.trim()) : null;
+  const reason = typeof d.reason === 'string' && d.reason.trim() ? boundedReason(d.reason.trim()) : null;
   const nextStep = typeof d.nextStep === 'string' && d.nextStep.trim() ? bounded(d.nextStep.trim()) : entry.next;
   const transition = TRANSITIONS.includes(d.transition) ? d.transition : null;
   const dispatched = typeof d.dispatched === 'boolean' ? d.dispatched : null;

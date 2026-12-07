@@ -3,6 +3,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const { labelsByLcid } = require('./lookup-labels.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // StatusOptionMetadata carries the State as well as Value, Label and Color. The SDK's choices
 // projection drops State, so it cannot tell an inactive reason from an active one.
@@ -22,7 +23,7 @@ async function readStatusOptions(client, logical) {
     if (!status || !status.OptionSet || !Array.isArray(status.OptionSet.Options)) throw new Error('the response carried no statuscode options');
     return { options: status.OptionSet.Options };
   } catch (err) {
-    return { failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+    return { failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
   }
 }
 

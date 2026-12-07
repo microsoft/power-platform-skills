@@ -31,9 +31,10 @@ const { compareText } = require('../../contract/compare-text.js');
 const { collectionRows } = require('../../managed/app-components.js');
 const { laterPages, pagedReader } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
-const reasonOf = (err) => ((err && err.message) ? String(err.message).slice(0, 200) : 'read failed');
+const reasonOf = (err) => ((err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed');
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // The association rows of an app, with the role columns in `select` (the navigation property answers role rows).

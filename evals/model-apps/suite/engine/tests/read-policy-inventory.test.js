@@ -61,6 +61,7 @@ const NOT_A_READ = Object.freeze([
   { where: /session-root\.js$/, text: /^\$\{transport\.origin\}\/api\/data\/v9\.2\/\$\{query\}$/, why: 'the URL of a prepared read: the Web API root before a query the run names' },
   { where: /theme-read\.js$/, text: /retrieveunpublishedmultiple\(\)$/, why: 'the theme gate compares the SDK\'s paths in lower case; it sends none' },
   { where: /theme-read\.js$/, text: /^\/solutioncomponentdefinitions$/, why: 'the theme gate names the theme WRITE\'s component-type lookup; the download never sends it' },
+  { where: /token-shapes\.js$/, text: /^\$\{START\}/, why: 'regular-expression sources of the credential shapes a read\'s error text is masked by; no request' },
 ]);
 const notARead = (candidate) => NOT_A_READ.find((n) => n.where.test(candidate.where) && n.text.test(candidate.text)) || null;
 

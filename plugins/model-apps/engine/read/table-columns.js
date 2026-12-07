@@ -11,6 +11,7 @@ const { readExistingDateBehaviors } = require('../features/tables/date-behavior.
 const { labelFromDataverse, metadataEntityPath } = require('./download-basics.js');
 const { laterPages, pagedReader } = require('../managed/later-pages.js');
 const { compareText } = require('../contract/compare-text.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 // Minimal entity spec (schemaName + primary name column). The build reuses existing tables/columns
 // idempotently, so column fidelity isn't required to re-apply an edit.
@@ -263,7 +264,7 @@ async function readOptionSets(sdk, logical) {
       // Per-cast, NOT fatal. The two casts are independent reads; throwing here discarded an
       // already-valid Picklist map whenever the multi-select cast failed, so a single transient 503
       // stripped the type off every Choice column on the table. Keep what was read, report the rest.
-      if (!failed) failed = (err && err.message) ? String(err.message).slice(0, 200) : 'read failed';
+      if (!failed) failed = (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed';
     }
   }
   return { byLogical, failed, partial };
@@ -458,7 +459,7 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
       const later = await laterPages(client, path, res.body, 'the file and image column rows');
       return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
     } catch (err) {
-      return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+      return { type, failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
     }
   }, { firstInOrder: true });
   const out = { rows: { File: new Map(), Image: new Map() }, answered: {}, failed: {}, partial: {} };

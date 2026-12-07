@@ -231,14 +231,14 @@ function withOptions(inv, options = {}) {
   return merged;
 }
 
-function runSync(name, args, options = {}, deps = {}) {
+function runSync(name, args, options = {}, deps = {}) { guardOutput();
   if (deps.tree) return runTreeSync(name, args, options, deps);
   const inv = invocation(name, args, deps);
   return childProcess.execFileSync(inv.file, inv.args, withOptions(inv, options));
 }
 
 // spawnSync-shaped: never throws, reports a launch failure through `error` as spawnSync does.
-function spawnResultSync(name, args, options = {}, deps = {}) {
+function spawnResultSync(name, args, options = {}, deps = {}) { guardOutput();
   let inv;
   try { inv = invocation(name, args, deps); } catch (error) {
     return { status: null, signal: null, stdout: '', stderr: '', error };
@@ -311,7 +311,7 @@ const TREE_CLOSE_GRACE_MS = 5000;
  * aborted signal starts nothing. It is not handed to Node's spawn, whose own abort would end only the launcher, as its `timeout` would.
  * `deps` are the seams of `invocation`, plus `killTree` and `clock` ({ setTimeout, clearTimeout }) for a test.
  */
-function spawnResultTree(name, args, options = {}, deps = {}) {
+function spawnResultTree(name, args, options = {}, deps = {}) { guardOutput();
   const { timeout = 0, maxBuffer = 1024 * 1024, encoding = 'utf8', ...spawnOptions } = options;
   // Through the export, so a test's wrapper of killProcessTree (tests/helpers/route-oracle-recorder.js) sees this kill.
   const killTree = deps.killTree || ((child) => module.exports.killProcessTree(child));
@@ -400,7 +400,7 @@ const END_CALL = Symbol('endCall');
 // the status and `signal` the signal, as execFile gives them, worded `Command failed: <name> <args>` (execFile words it with the resolved file). The child is started with stdin
 // ignored (execFile pipes it), which suits a CLI that is asked, not fed. The callback runs inside a promise's handler, so one that throws is an unhandled rejection, not an
 // uncaught exception.
-function execFileAsync(name, args, options, callback, deps = {}) {
+function execFileAsync(name, args, options, callback, deps = {}) { guardOutput();
   if (deps.tree) {
     const controller = new AbortController();
     spawnResultTree(name, args, options, { ...deps, signal: controller.signal }).then((r) => {
@@ -418,7 +418,7 @@ function execFileAsync(name, args, options, callback, deps = {}) {
   return childProcess.execFile(inv.file, inv.args, withOptions(inv, options), callback);
 }
 
-function spawnProcess(name, args, options = {}, deps = {}) {
+function spawnProcess(name, args, options = {}, deps = {}) { guardOutput();
   const inv = invocation(name, args, deps);
   return childProcess.spawn(inv.file, inv.args, withOptions(inv, options));
 }
@@ -572,4 +572,17 @@ if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) {
       process.stdout.write(JSON.stringify({ ...result, ...(carried ? { error: carried } : {}) }), () => process.exit(0));
     });
   });
+}
+
+// A process that starts a CLI can print what that CLI said — pac's or az's diagnostic, which can repeat the CLI's OWN token or a signed URL, credentials this
+// process never obtained and so cannot know by value. So before anything is started, the process's streams are guarded (host/output-redaction.js
+// installStreamGuard): each write to stdout and stderr loses a token by its SHAPE from then on, read on its own and passed on at once — nothing is held, so what
+// the process prints, and when, and in what order, is what it was (a shape split between two writes is not seen: guardShapes says why). The error that ends the
+// process is NOT guarded here: Node prints it, with the line of source it quotes, as it always has (it is guarded once a token is noted). It is
+// installed once (the guard is idempotent), loaded only here so a process that starts nothing never loads it, and NOT in the tree-call helper above: the
+// helper's stdout is the call's result as JSON, the child's own output included, which its parent reads as data and guards itself. It is defined last, and called
+// on the line that opens each function that starts a process, so every line of this file keeps the number and column a stack trace quotes.
+function guardOutput() {
+  if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) return;
+  require('./output-redaction.js').installStreamGuard();
 }

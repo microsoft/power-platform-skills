@@ -284,7 +284,7 @@ async function preflightAuth(envUrl, deps = {}) {
     if (/insufficient_claims|claims=/i.test(authenticate)) {
       return {
         ok: false,
-        error: `Dataverse returned a CLAIMS CHALLENGE for ${origin} (401 with \`${authenticate.slice(0, 160)}\`). This is a `
+        error: `Dataverse returned a CLAIMS CHALLENGE for ${origin} (401 with \`${outputRedaction.composedText(authenticate).slice(0, 160)}\`). This is a `
           + 'Conditional Access / CAE requirement, not a wrong-tenant problem — re-authenticate so the requested claims '
           + 'are satisfied (for example an interactive `az login`); switching tenant will not help.',
       };
@@ -672,21 +672,24 @@ function readJsonArg(raw) {
  *   ok=false + string → string to stderr, exit 1
  * Both streams are made blocking before the first write (makeWritesBlocking, host/output-redaction.js): the process exits right after the writes, and on Linux and macOS a pipe's
  * writes are otherwise queued, so `process.exit` cut a large result short. It still never returns: the exit follows the writes at once.
+ * A payload is printed as the tool prints a result it composed (composedJson) and a failure's text as composedText: no token SHAPE either (a diagnostic can repeat a
+ * token pac or az holds, which this process never obtained), and no query on a URL a diagnostic quotes; the rest of a payload is data, a URL there kept as it is.
  */
 function emitResult(ok, payload) {
+  const { composedJson: toJson, composedText: errorText } = outputRedaction;
   outputRedaction.makeWritesBlocking(process.stdout, process.stderr);
   if (ok) {
-    process.stdout.write(JSON.stringify(payload) + '\n');
+    process.stdout.write(toJson(payload) + '\n');
     process.exit(0);
   }
   if (payload instanceof Error) {
     const errorPayload = { ok: false, error: payload.message || String(payload) };
-    process.stdout.write(JSON.stringify(errorPayload) + '\n');
-    process.stderr.write(errorPayload.error + '\n');
+    process.stdout.write(toJson(errorPayload) + '\n');
+    process.stderr.write(errorText(errorPayload.error) + '\n');
   } else if (payload !== null && typeof payload === 'object') {
     // Structured failure. Emit the payload to stdout so callers can parse it, and exit 1 so shells
     // still treat it as a failure.
-    process.stdout.write(JSON.stringify(payload) + '\n');
+    process.stdout.write(toJson(payload) + '\n');
     if (Array.isArray(payload.errors)) {
       // A genuine PARTIAL failure (bulk insert with some rows rejected): the count is the useful
       // summary and the detail is per-row on stdout.
@@ -697,12 +700,12 @@ function emitResult(ok, payload) {
       // The old branch printed "completed with unknown error(s)" for every one of them, burying the
       // diagnostic under boilerplate that is both less informative and actively misleading: nothing
       // "completed", and the error is not unknown.
-      process.stderr.write(payload.error.trim() + '\n');
+      process.stderr.write(errorText(payload.error.trim()) + '\n');
     } else {
       process.stderr.write('Operation failed with an unstructured error; see stdout JSON\n');
     }
   } else {
-    process.stderr.write(String(payload) + '\n');
+    process.stderr.write(errorText(String(payload)) + '\n');
   }
   process.exit(1);
 }

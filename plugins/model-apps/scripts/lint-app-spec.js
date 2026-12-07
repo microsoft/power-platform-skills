@@ -39,8 +39,8 @@ const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./host/da
 const { VALIDATION_PROFILES, facts } = require('./host/app-spec.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../engine/features/app/lint-report.js'));
 const { appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
-// The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
-const { createNodeEngine, heldRequest, rethrow } = require('./host/engine-node-core.js');
+// The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report — as text the tool composes (composedJson, composedText: a spec's value quoted in a message loses a credential's shape, a member named as a credential its value).
+const { createNodeEngine, heldRequest, rethrow } = require('./host/engine-node-core.js'); const { composedJson, composedText } = require('./host/output-redaction.js');
 
 const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]';
 
@@ -64,8 +64,8 @@ async function main() {
   const wantsJson = flags.json === true || flags.json === 'true';
   const usageError = (message) => {
     if (wantsJson) {
-      process.stdout.write(JSON.stringify({ ok: false, profile: null, errors: [`usage: ${message}`], warnings: [] }) + '\n');
-      process.stderr.write(message + '\n');
+      process.stdout.write(composedJson({ ok: false, profile: null, errors: [`usage: ${message}`], warnings: [] }) + '\n');
+      process.stderr.write(composedText(message) + '\n');
       process.exitCode = 1;
       return undefined;
     }
@@ -143,7 +143,7 @@ async function main() {
     // "Operation completed with N error(s)" off `payload.errors`, which for a warnings-only
     // `--strict` failure prints "0 error(s)" next to a non-zero exit — and the payload's own `ok`
     // must describe the COMMAND's outcome, not just whether errors were found.
-    process.stdout.write(JSON.stringify({ ...report, ok: !failed }) + '\n');
+    process.stdout.write(composedJson({ ...report, ok: !failed }) + '\n');
     if (failed) {
       process.stderr.write(
         report.errors.length > 0
@@ -163,8 +163,8 @@ async function main() {
     return;
   }
 
-  for (const e of report.errors) process.stderr.write(`ERROR  ${e}\n`);
-  for (const w of report.warnings) process.stderr.write(`WARN   ${w}\n`);
+  for (const e of report.errors) process.stderr.write(`ERROR  ${composedText(e)}\n`);
+  for (const w of report.warnings) process.stderr.write(`WARN   ${composedText(w)}\n`);
   process.stdout.write(
     `${failed ? 'FAIL' : 'OK'} [profile: ${report.profile}] — ${report.errors.length} error(s), ${report.warnings.length} warning(s)` +
       `${strict && report.errors.length === 0 && report.warnings.length > 0 ? ' (failed by --strict)' : ''}\n`

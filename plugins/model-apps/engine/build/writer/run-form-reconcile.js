@@ -15,6 +15,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { viewReconcileEdits } = require('./view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -290,7 +291,7 @@ function setupFormReconcile(run) {
       // default form it had not actually promoted, and report success — the exact silent-partial
       // class `--verify` exists to catch. Verification now proves `systemform.isdefault`
       // independently, so this warning is the signal that explains the failure it will report.
-      const reason = (err && err.message) ? String(err.message).slice(0, 200) : 'unknown error';
+      const reason = (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'unknown error';
       if (typeof opts.warn === 'function') opts.warn(`could not make form the default for '${entityLogical}': ${reason} — the table keeps its previous default form`);
     }
     if (!promoted) return promoted;
@@ -308,7 +309,7 @@ function setupFormReconcile(run) {
             await provision.updateRecord('systemform', String(sibling.formid || siblingId), { isdefault: false });
           }
         } catch (err) {
-          const reason = (err && err.message) ? String(err.message).slice(0, 200) : 'unknown error';
+          const reason = (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'unknown error';
           if (typeof opts.warn === 'function') opts.warn(`could not clear the previous default Main form for '${entityLogical}': ${reason}`);
         }
       }

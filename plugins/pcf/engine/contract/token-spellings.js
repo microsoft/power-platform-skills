@@ -3,7 +3,10 @@
 // escaped — for the redaction rule of host/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
 // that rule as its own responsibility; like it, nothing of Node: UTF-8 and base64 come from engine/support, which give Buffer's exact bytes.
 const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
-const { encodeUtf8 } = require('../support/utf8.js');
+// The UTF-8 encoder loads at the first spelling, not with this module: the shape rule (contract/token-shapes.js) requires this module, an
+// operation's descriptor quotes a diagnostic through that rule, and creating the engine must load no module of an operation's
+// implementation, which engine/support/utf8.js is (scripts/tests/engine-lazy-operations.test.js). The require stays a literal.
+const encodeUtf8 = (text) => require('../support/utf8.js').encodeUtf8(text);
 const { encodeBase64 } = require('../support/base64.js');
 
 // What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.

@@ -28,7 +28,7 @@ const { lazyExport } = require('../engine/support/lazy-functions.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('../engine/features/app/app-roles.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { createNodeStateFiles } = require('./host/node/state-files.js');
 
@@ -55,13 +55,13 @@ async function discoverAppAccess(env, spec, { getToken } = {}) {
   try {
     origin = requireDataverseOrigin(env);
   } catch (err) {
-    return { state: 'unreadable', appUnique, reason: String(err.message).slice(0, 200) };
+    return { state: 'unreadable', appUnique, reason: composedText(err.message).slice(0, 200) };
   }
   try {
     return await withThrowawaySdk({ env: origin, prefix: 'app-doc-', clientDeps: { ...nodeTransport(origin), ...(getToken ? { getToken } : {}) } }, (make) => appRolesOf(make(), appUnique));
   } catch (err) {
     // The HTTP client could not be made, or the SDK would not start: appRolesOf answers its own failures, so this is what is left.
-    return { state: 'unreadable', appUnique, reason: (err && err.message ? String(err.message) : 'read failed').slice(0, 200) };
+    return { state: 'unreadable', appUnique, reason: (err && err.message ? composedText(err.message) : 'read failed').slice(0, 200) };
   }
 }
 

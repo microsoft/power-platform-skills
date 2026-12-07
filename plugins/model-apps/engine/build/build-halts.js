@@ -10,6 +10,7 @@ const { RETRY, judgeFailure } = require('../transport/retry-policy.js');
 const { SQL_DEADLOCK_VICTIM } = require('../transport/http-client.js');
 const { authorizeFlag } = require('../contract/cli-failure.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 const { publicationRiskApproval } = lazyFunctions(() => require('../managed/binding-facts.js'));
 const { specDeclaresAttribute } = lazyFunctions(() => require('../contract/app-spec.js'));
 
@@ -59,7 +60,7 @@ function offerPublicationRisk(err, { say } = {}) {
 // nor say the scope stayed blocked, so it ends the invocation with a halt that sends nothing more and is never retried.
 // The next build reads the store afresh and finds the dispatch either accepted or still blocked.
 function recordPublicationRisk(store, blocked, say) {
-  const detail = (e) => String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
+  const detail = (e) => diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
   try {
     const out = store.acceptUncertainPublication({ scope: blocked.scope, dispatchToken: blocked.dispatchToken, approval: blocked.approval });
     say(`accepted the risk of dispatch ${blocked.dispatchToken} (${blocked.approval}); ${(out && out.released ? out.released.length : 0)} managed group(s) owe their publish again. This run stays stopped: run the build again to publish it after the usual checks`);

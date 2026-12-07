@@ -139,7 +139,11 @@ async function todays() {
 // parts the larger modules were cut into; reads, turns and requests are unchanged.
 // Modules 3a0d0aadeff4d78b since the app's role associations are read to their last page: engine/managed/later-pages.js, the pager the
 // role read shares with the download's column reads, joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '3a0d0aadeff4d78b' });
+// Modules aed9df9838893d60 since engine/contract/token-shapes.js, the rule output redaction reads a token by its shape with, joined the
+// loaded set; reads, turns and requests are unchanged.
+// Modules 50c124b976588b7e since engine/support/url-query.js, the part of that rule a URL's query is read with, joined it; reads, turns
+// and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '50c124b976588b7e' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

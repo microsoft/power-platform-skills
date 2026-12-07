@@ -12,6 +12,7 @@ const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer } = requ
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
 const { compareArtifacts, rowsByIds } = require('./download-basics.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 // The distinct entity logical names + icon web-resource NAMES referenced by the app's sitemap. Returns
 // TWO name sets:
@@ -174,7 +175,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
   // `securedColumns` are the { table, column } logical names the download emits with isSecured, whose field security profiles are
   // named (readFieldSecurityProfiles); a caller that names none looks for profiles in the app's solution only.
   const inventory = { views: [], charts: [], forms: [], businessRules: [], globalChoices: [], commands: [], roleRestrictedForms: [], fieldSecurityProfiles: [], incomplete: [] };
-  const fail = (kind, err) => inventory.incomplete.push({ kind, reason: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' });
+  const fail = (kind, err) => inventory.incomplete.push({ kind, reason: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' });
   try {
     const layer = componentInventory ? componentInventory.layer : await currentAppLayer(requestClientOf(sdk), appId);
     const parent = layer.ok ? layer.appModuleIdUnique : null;

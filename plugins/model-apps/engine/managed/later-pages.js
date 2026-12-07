@@ -18,13 +18,14 @@
 // chain also answers its read policy's rules for a URL (refusalOf), asked here too, so a link the session would refuse is never sent.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api#page-results
 const { collectionOf, sameCollection } = require('../support/continuation-link.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 // How many pages one read may take, the first included — the limit the theme read's pager has (engine/gates/theme-read.js MAX_PAGES).
 // At the service's default of 5,000 rows a page that is far beyond any app's role list or a table's columns; it is here so a service
 // that answered a new link on every page could not keep a read going for ever.
 const MAX_PAGES = 40;
 
-const reasonOf = (error) => String((error && error.message) || error || 'read failed').slice(0, 200);
+const reasonOf = (error) => diagnosticText((error && error.message) || error || 'read failed').slice(0, 200);
 
 // The first page's URL and the origin it is under: `https://contoso.crm.dynamics.com/api/data/v9.0/<path>` ->
 // { origin: 'https://contoso.crm.dynamics.com', url } (the origin is the URL up to the first '/' after `//`; collectionOf then requires
@@ -85,7 +86,7 @@ async function laterPages(reader, path, firstBody, label) {
     // repeated option name; a character no read's URL carries) by faulting the whole session, which the rows already read could not
     // outlive. Its chain answers the same rules as a pure check (refusalOf), so such a link ends the read here, nothing sent.
     const refusal = typeof reader.refusalOf === 'function' ? reader.refusalOf(url) : null;
-    if (refusal) return stop(`@odata.nextLink is not a read this session sends (${refusal})`.slice(0, 200));
+    if (refusal) return stop(diagnosticText(`@odata.nextLink is not a read this session sends (${refusal})`).slice(0, 200));
     seen.add(url);
     let response;
     try {
@@ -97,7 +98,7 @@ async function laterPages(reader, path, firstBody, label) {
       // The platform's own words, as the SDK reports its reads: { "error": { "code": "0x80040220", "message": "The user is not a member of the organization." } }
       const errorBody = response && response.body;
       const reason = errorBody && errorBody.error && typeof errorBody.error.message === 'string' ? `: ${errorBody.error.message}` : '';
-      return stop(`HTTP ${response && response.status}${reason}`.slice(0, 200));
+      return stop(diagnosticText(`HTTP ${response && response.status}${reason}`).slice(0, 200));
     }
     const pageBody = response.body;
     if (!pageBody || !Array.isArray(pageBody.value)) return stop('no readable result set');

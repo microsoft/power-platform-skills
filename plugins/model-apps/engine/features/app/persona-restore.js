@@ -38,6 +38,7 @@ const { hasMoreOf } = require('../../support/query-completeness.js');
 const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../security/role-lookup.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // The one job a persona read from a role carries: the role says what it may do, not which job each privilege serves.
 const JOB_NAME = 'Privileges read from the environment';
@@ -53,7 +54,7 @@ const TABLES_PATH = '/EntityDefinitions?$select=LogicalName,Privileges';
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
 const bare = (v) => lc(v).replace(/[{}]/g, '');
-const messageOf = (e) => String((e && e.message) || e).slice(0, 200);
+const messageOf = (e) => diagnosticText((e && e.message) || e).slice(0, 200);
 const listed = (items) => (items.length > 3 ? `${items.slice(0, 3).join(', ')} and ${items.length - 3} more` : items.join(', '));
 const rank = (depth) => DEPTH_RANK[lc(depth)] || 0;
 // Dataverse depth name -> App Spec scope, and PrivilegeType -> App Spec access token (the SDK's spelling, `appendTo`).

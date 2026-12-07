@@ -7,6 +7,7 @@ const { distinctRows } = require('../support/query-completeness.js');
 const { businessRuleFilter } = require('../features/process-flows/business-rule-filter.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 // The definition rows of a `top: 50` duplicate read, counted by DISTINCT `workflowid` (a paginating server can
 // repeat a row, which is still one rule), and whether the read said more rows exist than it carries
@@ -31,7 +32,7 @@ async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, un
   try {
     rows = await read.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${bound.id}`, top: 1 });
   } catch (e) {
-    unverified.push(`${kind}:${name} (its bound row ${bound.id} could not be read: ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)})`);
+    unverified.push(`${kind}:${name} (its bound row ${bound.id} could not be read: ${diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)})`);
     return;
   }
   const list = Array.from(rows || []);

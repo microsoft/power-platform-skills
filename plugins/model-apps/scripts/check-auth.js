@@ -46,7 +46,7 @@
 const { execFileAsync } = require('./host/process-runner.js');
 const { dataverseRequest, getAuthTokenAsync, parseArgs, validateFlags, tokenFailureKind, tokenFailureMessage } = require('./host/dataverse-auth');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./host/cli-failure.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedJson, requestErrorText } = require('./host/output-redaction.js');
 
 // `pac org who` cold-starts the PAC CLI's .NET runtime (~7 s measured on Windows), and longer on a busy
 // machine; a probe that runs out of time is reported as that, never as "not logged in".
@@ -115,12 +115,12 @@ function runQuietAsync(cmd, args, timeoutMs) {
   };
 }
 
-// The result is a fixed shape whose strings are not bounded: a refused WhoAmI's whole diagnostic is its `message`, and a
-// mistyped flag is quoted in a usage blocker. The process exits right after this one write, so the write is made blocking
-// first (host/output-redaction.js makeWritesBlocking): on Linux and macOS a pipe would otherwise take only what fits at once.
+// The result is a fixed shape whose strings are not bounded: a refused WhoAmI's whole diagnostic is its `message` (which can repeat what az or the service said, so it
+// is printed as every result is: composedJson), and a mistyped flag is quoted in a usage blocker. The process exits right after this one write, so the write is made
+// blocking first (host/output-redaction.js makeWritesBlocking): on Linux and macOS a pipe would otherwise take only what fits at once.
 function emit(payload) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stdout.write(JSON.stringify(payload) + '\n');
+  process.stdout.write(composedJson(payload) + '\n');
   process.exit(0);
 }
 
@@ -326,7 +326,7 @@ async function main() {
         identitiesMatch,
         warnings,
         blocker: slow ? 'az_timeout' : 'whoami_error',
-        message: slow ? e.message : `WhoAmI probe failed: ${e.message}`,
+        message: slow ? e.message : `WhoAmI probe failed: ${requestErrorText(e)}`,
       })
     );
   }
@@ -392,7 +392,7 @@ async function main() {
   try {
     probe = await dataverseRequest(envUrl, 'GET', 'solutions?$select=solutionid&$top=1', null, { timeout: 30000 });
   } catch (e) {
-    warnings.push(`Could not confirm the identity can read customizations (${e.message}). WhoAmI passed, so this is not taken as a missing role.`);
+    warnings.push(`Could not confirm the identity can read customizations (${requestErrorText(e)}). WhoAmI passed, so this is not taken as a missing role.`);
   }
   if (probe) {
     const probeCode = probe.data && probe.data.error && probe.data.error.code;

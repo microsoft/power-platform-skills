@@ -41,7 +41,7 @@ const {
 } = require('./host/dataverse-auth');
 const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { PAC_READ_TIMEOUT_MS, PAC_BANNER, LINE_BREAK, LEFTOVER_ADVICE, pacErrorText, stopClaim } = require('./host/pac-fallback.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const {
   normalizeHeader, mapConnectionRow, extractConnectorId, connectionRowFromSdk, sameConnectionId, refsForConnection, sortReadyToBindFirst: sortRows,
@@ -252,7 +252,7 @@ function unreadableListing(raw, why, line, label = line === undefined ? 'first l
   const shown = line !== undefined
     ? line
     : String(raw).split(LINE_BREAK).map((l) => l.trim()).find((l) => l && !PAC_BANNER.test(l)) || '(no output)';
-  return `pac connection list printed output this script could not read — ${why} (${label}: "${shown.slice(0, 200)}"). `
+  return `pac connection list printed output this script could not read — ${why} (${label}: "${composedText(shown).slice(0, 200)}"). `
     + 'It is not reported as "no connections", which would lead connection setup to create a duplicate; run `pac connection list` to see what it printed.';
 }
 
@@ -317,9 +317,9 @@ function pacFailureMessage(pac) {
     return `pac connection list did not finish within ${PAC_READ_TIMEOUT_MS / 1000} s; ${claim}.${stopped ? '' : LEFTOVER_ADVICE} A stalled call is usually transient, or pac is waiting for a sign-in (\`pac auth list\` shows the profile it uses): run it again.`;
   }
   if (pac.error) {
-    return `pac connection list could not run: ${pac.error.message}. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).`;
+    return `pac connection list could not run: ${composedText(pac.error.message)}. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).`;
   }
-  const detail = pacErrorText(String(pac.stderr || pac.stdout || ''));
+  const detail = pacErrorText(composedText(pac.stderr || pac.stdout || ''));
   const signal = pac.signal ? `, signal ${pac.signal}` : '';
   return `pac connection list failed (exit ${pac.status}${signal})${detail ? `: ${detail}` : ''}`;
 }

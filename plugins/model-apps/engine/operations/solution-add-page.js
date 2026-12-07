@@ -23,6 +23,7 @@
 const { R } = require('../contract/result-schema.js');
 const { FORM_GUID_RE } = require('../contract/app-spec-data.js');
 const { odataLit } = require('../contract/odata.js');
+const { diagnosticText, shapeReplacer } = require('../contract/token-shapes.js');
 const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS } = require('../contract/operation-inputs.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { componentTypePath, componentTypeOf } = lazyFunctions(() => require('../features/pages/solution.js'));
 
@@ -59,7 +60,8 @@ async function readConnectionReferences(environment, refs) {
     // The id becomes the ComponentId of a write, so it is held to the same GUID rule as the ids the caller named, and before anything
     // is written. A damaged or unexpected reply can carry a number, an object or a braced or padded string, so the type is checked too.
     if (typeof id !== 'string' || !FORM_GUID_RE.test(id)) {
-      throw new Error(`Connection reference '${logicalName}' has a connectionreferenceid that is not a GUID (${JSON.stringify(id).slice(0, 80)}).`);
+      // The id is a service's answer: read for shapes whole before it is cut, as a JWT cut before its second dot is no longer one.
+      throw new Error(`Connection reference '${logicalName}' has a connectionreferenceid that is not a GUID (${diagnosticText(String(JSON.stringify(id, shapeReplacer))).slice(0, 80)}).`);
     }
     resolved.push({ logicalName, id });
   }

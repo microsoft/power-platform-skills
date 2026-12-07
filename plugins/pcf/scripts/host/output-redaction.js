@@ -35,7 +35,7 @@
 //     not read together with the file it extends. tests/output-token-writers.test.js lists every other write in the plugin and says why none of them can carry a token.
 //   - in the pcf plugin (which carries a copy of this module): its streams and its fatal errors as above (its scripts note their tokens through the same host/dataverse-auth.js), the receipt `pcf-push.js` writes
 //     (`pcf-receipt.json`) — its SDK reads open no workspace (`makePcfSdk`); pcf's tests/pcf-push-token.test.js lists every other write of pcf and says why none of them can carry a token.
-//   - not covered, by design: a token another process obtained (`pac` has its own); a piece of a token SHORTER than MIN_TOKEN_PART_LENGTH at the edge of a write or before a cut (it would be taken out of ordinary words — a
+//   - not covered, by design: a token another process obtained (`pac` has its own) — beyond its SHAPE, below; a piece of a token SHORTER than MIN_TOKEN_PART_LENGTH at the edge of a write or before a cut (it would be taken out of ordinary words — a
 //     token written in two pieces leaves the shorter piece when it is under 24 characters; the first one is written before the second exists); a piece from the MIDDLE of a token that neither begins nor ends a needle (a
 //     token written in three pieces or more, or cut at both ends); the start of a write read through an escape's letters (it is read on the first reading only: a literal backslash before its first letter leaves that letter);
 //     the piece of a token that an escape cut between two writes leaves on its far side when that piece is shorter than 24 characters (the escape stays whole, so its characters count for neither piece);
@@ -46,6 +46,26 @@
 //     plugin does not list (tests/output-token-writers.test.js), the files listed there as data handed on as it is (the settings a person gave, the package pac is given), and a file the SDK writes other than
 //     through `writeTextAtomic`; the cuts and edges of a token searched for literally (one with white space, a backslash or an ESC of its own — no token a service issues); a raw control character other than
 //     white space and ESC between two of its characters.
+//
+// A TOKEN KNOWN BY ITS SHAPE. A token this process never obtained — the one `pac` or the Azure CLI keeps, printed in a diagnostic the plugin passes on — cannot be searched
+// for, so what has a token's SHAPE is taken out too (engine/contract/token-shapes.js: a JWT, an Authorization header's credentials, a connection string's secret field,
+// a form's secret parameter — each read by its own grammar, never a bare `key = value`), and only from TEXT THE TOOL COMPOSES — never from a maker's artifact:
+//   - (A) composed text: stdout and stderr, each write read on its own and passed on at once (guardShapes, below — on from before the first program the plugin starts,
+//     host/process-runner.js, and from the first token it notes; JSON stays the same JSON), a result `emitResult` prints (host/dataverse-auth.js composedJson: every
+//     string VALUE read before it is serialised; in the tool's own members and diagnostics a member NAMED as a credential masked whatever its value, in the DATA a
+//     caller asked for no name read: resultReplacer), the error that ends a process that noted a token, and the diagnostics the tool writes about its own work
+//     (composedText, read WHOLE before it is split or cut: pac's and the connection listing's; the build journal, named members and all).
+//   - (B) a maker's artifact — a page's source, a solution's or web resource's content, a download, bytes whose hash is reported: written by writeFileSafe,
+//     appendFileSafe, writeFileAtomic and the SDK's workspace storage, which take out only the tokens this process OBTAINED, as they always have
+//     (redactFileData). A shape rule would rewrite code that merely looks like one (`const password = getSetting();` is a page's source, not a credential), and the
+//     maker's bytes must be the bytes the maker wrote. This is a deliberate exception to "every sink": a credential the maker put in their own artifact is theirs.
+// The text of a DIAGNOSTIC also carries no query string on a URL it quotes: where the tool composes one from a URL it holds, the query is taken out of the URL first
+// (urlWithoutQuery), and every declared diagnostic field of a result — `error`, each entry of `errors` and `warnings`, a fallback's `message` — is read as a
+// backstop for text the tool did not compose (diagnosticsWithoutQueryStrings, withoutQueryStrings); a URL in a RESULT is data, and keeps its query.
+// Not covered: a credential the tool itself writes in two separate writes (each write is read on its own, and nothing is held: guardShapes says why); a child process
+// that writes straight to the terminal (`stdio: 'inherit'`: the Playwright MCP launcher); the error that ends a process that noted no token, which Node prints itself,
+// unmasked, as it always has; in a write the tool did not compose (a child it does not collect, a raw write), a `"…"`-quoted connection-string secret and a JSON
+// member known only by its name (in JSON they are a string's quote and a caller's column: guardShapes); and the developer scripts that are not part of a skill.
 //
 // A TOKEN AS A TEXT SPELLS IT. A token is looked for as the text spells it, one character at a time: a character is itself, or an escape of it (`\u0073` for `s`, in either case of hex; `\x73`; `\/` for `/`), and between
 // two characters of the token there may be a fold — any white space, a line break and its indentation (the obsolete line folding of https://www.rfc-editor.org/rfc/rfc9112#section-5.2, a column a gateway wrapped), spelled as
@@ -82,7 +102,7 @@ const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
 // The pure rule — how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js,
 // re-exported by the rule) and how bytes are masked (engine/contract/token-bytes.js).
-const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens } = require('../../engine/contract/output-redaction.js');
+const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, shapeSpans, redactShapes, shapeReplacer, resultReplacer, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
 const bytesRule = require('../../engine/contract/token-bytes.js');
 
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
@@ -224,6 +244,66 @@ const GUARDED = Symbol.for('power-platform-skills.output-redaction.guarded');
 const WITHHELD = '[output withheld: it could not be checked for an access token]\n';
 // A string given with one of these encodings is not text (`write('6162', 'hex')`): the stream decodes it into the bytes it writes, so those bytes are what is read.
 const BINARY_ENCODINGS = /^(?:hex|base64|base64url)$/i;
+// Put on the function that wraps a stream's `write` for the shape layer (guardShapes), apart from the token guard's mark.
+const SHAPED = Symbol.for('power-platform-skills.output-redaction.shaped');
+
+// Where a shape is in BYTES: in the UTF-8 text they spell, read as that text is (a no-break space ends a value in both). Bytes that are not whole UTF-8 (a write
+// that ends inside a character) are read as latin1 (every shape is ASCII), and a value that ends inside a character takes the rest of it (`à` is 0xC3 0xA0; 0xA0 is a
+// no-break space to latin1), so the masked bytes stay UTF-8.
+function byteSpans(bytes) {
+  const text = bytes.toString('utf8');
+  if (Buffer.from(text).equals(bytes)) return shapeSpans(text, 'stream').map((span) => span.map((at) => Buffer.byteLength(text.slice(0, at))));
+  return shapeSpans(bytes.toString('latin1'), 'stream').map(([from, to]) => {
+    while (to < bytes.length && (bytes[to] & 0xc0) === 0x80) to += 1;
+    return [from, to];
+  });
+}
+
+/**
+ * Makes `stream.write` take a token's SHAPE out of each write, READ ON ITS OWN. Nothing is held: every write is handed to the stream's own `write` before this
+ * returns, at the same moment and in the same order as without this layer, with the stream's own callback and answer — a prompt with no line break
+ * (`Password: `) is on the terminal at once, and stderr never overtakes stdout. A write that holds no shape is passed on as the very chunk. A text is read as
+ * text (`<token>` takes a shape's place); bytes — a Buffer, a Uint8Array, a string in a binary encoding — as byteSpans reads them, a shape's bytes masked with as
+ * many `*` in a copy, so the length stays. A write that could not be read writes WITHHELD instead.
+ * Each write is read by the grammar's `stream` form (engine/contract/token-shapes.js): it may be serialised JSON, and that form reads no member by its NAME (a
+ * column a query aliased `sig` is the caller's) and never reaches across a string's quote or into an escape, so JSON stays the same JSON, with the same members
+ * (`{"message":"Server=S;Password=","ok":true}` holds no quoted password). What the tool composes was read whole, value by value, before it was serialised.
+ * NOT COVERED, by design: a shape split between two writes (`write('Authorization: Bearer ')`, then `write(value)`) is two texts, neither of which is a shape.
+ * Holding the end of a write would close that gap, but it delays what a person must see (a prompt), lets one stream overtake the other on a terminal they share,
+ * and cannot be bounded — a regression that outweighs the gap. Text the tool composes is cleaned whole BEFORE it is written (composedText, composedJson), and a
+ * child's output the process runner collects before it is passed on; what remains is a credential the tool itself writes in two writes, and a child that writes
+ * straight to the terminal (`stdio: 'inherit'`). Returns false for a stream that already has the layer or has no `write`.
+ * @param {{ write: Function }} stream
+ * @returns {boolean}
+ */
+function guardShapes(stream) {
+  if (!stream || typeof stream.write !== 'function' || stream.write[SHAPED]) return false;
+  const write = stream.write;
+  const guarded = function writeWithoutShapes(chunk, ...rest) {
+    let given = chunk;
+    try {
+      let bytes = null;
+      if (typeof chunk === 'string' && typeof rest[0] === 'string' && BINARY_ENCODINGS.test(rest[0])) bytes = Buffer.from(chunk, rest[0]);
+      else if (isUint8Array(chunk)) bytes = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+      if (bytes !== null) {
+        const spans = byteSpans(bytes);
+        if (spans.length > 0) {
+          const masked = Buffer.from(bytes);
+          for (const [from, to] of spans) masked.fill(0x2a, from, to);
+          given = masked;
+        }
+      } else if (typeof chunk === 'string') {
+        given = redactShapes(chunk, 'stream');
+      }
+    } catch {
+      return write.call(this, WITHHELD, ...rest.filter((arg) => typeof arg === 'function'));
+    }
+    return write.call(this, given, ...rest);
+  };
+  guarded[SHAPED] = true;
+  stream.write = guarded;
+  return true;
+}
 
 /**
  * Makes `stream.write` take the tokens out of everything it is given. The wrapper is the stream's own `write` property, put where the original was: whatever replaces it later replaces it whole, and a caller that wraps it
@@ -361,7 +441,7 @@ function guardFatalErrors() {
       // process must still end with status 1, as an error nothing caught always does — a throw out of this handler would end it with 7 instead
       // ("Internal Exception Handler Run-Time Failure": https://nodejs.org/api/process.html#exit-codes).
       makeWritesBlocking(process.stderr);
-      process.stderr.write(`${redactOutput(`${origin === 'unhandledRejection' ? 'Uncaught (in promise) ' : 'Uncaught '}${text}`)}\n`);
+      process.stderr.write(`${composedText(`${origin === 'unhandledRejection' ? 'Uncaught (in promise) ' : 'Uncaught '}${text}`)}\n`);
     } catch {
       // The stream is gone: there is nobody to tell.
     }
@@ -370,21 +450,115 @@ function guardFatalErrors() {
   return true;
 }
 
-let installed = false;
+let streamsGuarded = false;
 /**
- * Puts the guards on this process: stdout, stderr and the error that ends the process. Called by `noteToken` the first time a token is noted — not at load, so that a process that never has a token is untouched —
- * and harmless to call again. It never throws: a token has already been obtained, and failing here would fail the read that obtained it.
+ * Puts the stream guards on this process: on stdout and on stderr the shape layer (guardShapes) and the token guard around it (guardStream), so a write is read for
+ * the tokens obtained, then for shapes — each write on its own, passed on at once. Called by host/process-runner.js before the first program the plugin starts (pac
+ * and the Azure CLI keep tokens of their own, and print what they may be in), and by installOutputGuard. NOT the error that ends the process: Node prints that
+ * itself, with the line of source it quotes, and a process that noted no token prints it as it always has. Harmless to call again; never throws.
  */
-function installOutputGuard() {
-  if (installed) return;
-  installed = true;
-  for (const attempt of [() => guardStream(process.stdout), () => guardStream(process.stderr), guardFatalErrors]) {
+function installStreamGuard() {
+  if (streamsGuarded) return;
+  streamsGuarded = true;
+  for (const attempt of [() => guardShapes(process.stdout), () => guardShapes(process.stderr), () => guardStream(process.stdout), () => guardStream(process.stderr)]) {
     try {
       attempt();
     } catch {
       // A host with no usable stream: the rest is still guarded.
     }
   }
+}
+
+let installed = false;
+/**
+ * Puts the guards on this process: stdout, stderr (installStreamGuard) and the error that ends the process (guardFatalErrors). Called by `noteToken` the first time
+ * a token is noted — not at load, so that a process that never has a token is untouched — and harmless to call again. It never throws: a token has already been
+ * obtained, and failing here would fail the read that obtained it.
+ */
+function installOutputGuard() {
+  if (installed) return;
+  installed = true;
+  for (const attempt of [installStreamGuard, guardFatalErrors]) {
+    try {
+      attempt();
+    } catch {
+      // A host with no usable stream: the rest is still guarded.
+    }
+  }
+}
+
+// ---- A token known by its shape: the text the tool composes ----------------------------------------------------------------------------------------------------------------------------------------
+
+// A JSON.stringify replacer for a record that is all the tool's own account of its work (pcf's push receipt): each string VALUE read for shapes, and a member named
+// as a credential masked whatever its value (shapeReplacer), before it is serialised. A RESULT, which also holds data a caller asked for, is read by composedJson.
+const composedValue = shapeReplacer;
+
+// The fields of a result that are DIAGNOSTICS — a sentence about what failed or was skipped — as every script and the engine print them:
+//   { "ok": false, "error": "HTTP 404 from https://…/appmodules?$select=name: not found" }             error: a string
+//   { "ok": false, "error": { "code": "OPERATION_FAILED", "message": "…" } }                             error: an object with a message
+//   { "errors": [{ "step": "pages", "message": "…" }, "…"], "warnings": ["…", { "message": "…" }] }     each entry: a string or an object with a message
+//   { "fallback": { "code": "…", "message": "…" }, "connectionsFallback": { "code": "…", "message": "…" } }
+// Everything else in a result is data (a URL there keeps its query: `main.aspx?appid=…` is what the maker opens).
+const DIAGNOSTIC_LISTS = ['errors', 'warnings'];
+const DIAGNOSTIC_NOTES = ['error', 'fallback', 'connectionsFallback'];
+const isPlainObject = (value) => value !== null && typeof value === 'object' && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+
+// A diagnostic without the query of a URL it quotes: a string, or a plain object's `message` (an Error is left as it is: JSON prints none of its message).
+function diagnosticWithoutQuery(entry) {
+  if (typeof entry === 'string') return withoutQueryStrings(entry);
+  if (!isPlainObject(entry) || typeof entry.message !== 'string') return entry;
+  const message = withoutQueryStrings(entry.message);
+  return message === entry.message ? entry : { ...entry, message };
+}
+
+/**
+ * `payload` with every declared diagnostic field (above) read for the query string of a URL it quotes (withoutQueryStrings) — the backstop for a diagnostic the tool
+ * did not compose (the SDK's `HTTP 404 from <url>: …`); the rest of the payload as it is. The very payload when nothing changed; anything that is not a plain object
+ * as it is.
+ * @template T
+ * @param {T} payload
+ * @returns {T}
+ */
+function diagnosticsWithoutQueryStrings(payload) {
+  if (!isPlainObject(payload)) return payload;
+  let out = payload;
+  const put = (key, value) => {
+    if (value === payload[key]) return;
+    if (out === payload) out = { ...payload };
+    out[key] = value;
+  };
+  for (const key of DIAGNOSTIC_NOTES) if (key in payload) put(key, diagnosticWithoutQuery(payload[key]));
+  for (const key of DIAGNOSTIC_LISTS) {
+    const list = payload[key];
+    if (!Array.isArray(list)) continue;
+    const read = list.map(diagnosticWithoutQuery);
+    if (read.some((entry, i) => entry !== list[i])) put(key, read);
+  }
+  return out;
+}
+
+/**
+ * A result as the tool prints it: its diagnostics without the query of a URL they quote (diagnosticsWithoutQueryStrings), each string VALUE read for a token's shape
+ * BEFORE it is serialised (in the serialised text a line break before `Bearer` is `\n`), a credential's NAME read only in the tool's own members and diagnostics
+ * (resultReplacer), and the tokens this process obtained taken out of the serialised text (redactOutput). `serialise` is JSON.stringify's signature.
+ * @param {*} payload
+ * @param {(value: *, replacer: Function) => string} [serialise]
+ * @returns {string}
+ */
+function composedJson(payload, serialise = JSON.stringify) {
+  return redactOutput(serialise(diagnosticsWithoutQueryStrings(payload), resultReplacer([...DIAGNOSTIC_NOTES, ...DIAGNOSTIC_LISTS])));
+}
+
+/**
+ * A diagnostic the tool composes from another program's or a service's words (pac's, az's, an error's message), cleaned in this order: the tokens this process
+ * obtained, read in the ORIGINAL text (a known value is found only where it is whole — taking a URL's query out first would leave a token that was in it as a piece
+ * the search no longer sees); then the query of every URL it quotes; then every token shape. Applied to the WHOLE text, before it is split into lines or cut: a
+ * shape cut in half is no longer a shape. A caller that knows secret values of its own (a redaction it was given) applies it before this.
+ * @param {*} text
+ * @returns {string}
+ */
+function composedText(text) {
+  return redactShapes(withoutQueryStrings(redactOutput(String(text))));
 }
 
 /**
@@ -408,6 +582,15 @@ module.exports = {
   redactTokens,
   maskTokenBytes,
   redactOutput,
+  composedValue,
+  redactShapes,
+  withoutQueryStrings,
+  requestErrorText,
+  diagnosticsWithoutQueryStrings,
+  composedJson,
+  composedText,
+  guardShapes,
+  installStreamGuard,
   redactFileData,
   guardStream,
   makeWritesBlocking,

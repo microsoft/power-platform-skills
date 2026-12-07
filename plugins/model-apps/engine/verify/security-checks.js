@@ -9,6 +9,7 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../features/security/
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 const { declaredPrivileges, compareRolePrivileges } = require('../features/security/role-privileges.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 /**
  * Personas, role grants and business process flow role grants.
@@ -211,7 +212,7 @@ function registerSecurity(ctx) {
       try {
         list = Array.from((await read.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${boundFlow.id}`, top: 1 })) || []);
       } catch (e) {
-        unverified.push(`bpf-roles:${f.name} (its bound row ${boundFlow.id} could not be read: ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)})`);
+        unverified.push(`bpf-roles:${f.name} (its bound row ${boundFlow.id} could not be read: ${diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)})`);
         continue;
       }
       const row = list.find((w) => w && String(w.workflowid || '').toLowerCase().replace(/^\{|\}$/g, '') === want);

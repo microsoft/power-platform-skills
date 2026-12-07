@@ -5,6 +5,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { INTEGER_FORMATS } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { laterPages, pagedReader } = require('../../managed/later-pages.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // These are the vendored SDK's create defaults, not Maker's defaults. A download leaves them
 // implicit so an ordinary column does not acquire options its author never needed to write.
@@ -74,7 +75,7 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
       const later = await laterPages(client, path, res.body, 'the column rows');
       return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
     } catch (err) {
-      return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+      return { type, failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
     }
   }, { firstInOrder: true });
   const rows = new Map();
