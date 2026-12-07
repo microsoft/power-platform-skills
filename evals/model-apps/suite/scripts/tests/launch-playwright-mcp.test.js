@@ -23,6 +23,30 @@ test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
   assert.equal(args[configIndex + 1], expectedConfigPath, 'the path is passed as-is; the process runner quotes it where needed');
 });
 
+// An exact version is MAJOR.MINOR.PATCH with an optional pre-release part (https://semver.org); a dist-tag ("latest",
+// "next") and every range form npm accepts ("^1.2.3", "~1.2.3", ">=1.2.3", "1.x", "*", "1.2.3 - 1.2.5", "1.2.3 || 1.2.4")
+// fail it, so the version is only ever changed on purpose.
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/;
+
+test('the browser tool runs at an exact, reviewed version held in one constant', () => {
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'launch-playwright-mcp.js'), 'utf8');
+  const declarations = [...source.matchAll(/const PLAYWRIGHT_MCP_VERSION = '([^']*)';/g)];
+  assert.equal(declarations.length, 1, 'one constant holds the version');
+  const version = declarations[0][1];
+  assert.match(version, EXACT_VERSION, `"${version}" is a tag or a range, not an exact version`);
+
+  assert.equal(buildMcpArgs('chrome')[1], `@playwright/mcp@${version}`);
+});
+
+test('the exact-version rule refuses a tag and a range and accepts an exact version', () => {
+  for (const bad of ['latest', 'next', '', '^0.0.86', '~0.0.86', '>=0.0.86', '0.0.x', '0.x', '*', 'v0.0.86', '0.0', '0.0.85 - 0.0.86', '0.0.85 || 0.0.86', ' 0.0.86']) {
+    assert.doesNotMatch(bad, EXACT_VERSION, JSON.stringify(bad));
+  }
+  for (const good of ['0.0.86', '1.12.3', '0.0.79-alpha-1787869812000', '2.0.0-rc.1']) {
+    assert.match(good, EXACT_VERSION, good);
+  }
+});
+
 test('a Windows config path containing spaces reaches the npx shim as one quoted argument', () => {
   const configPath = 'C:\\Users\\Power User\\.claude\\plugins\\model-apps\\scripts\\playwright-mcp-fullscreen.config.json';
   const inv = invocation('npx', buildMcpArgs('msedge', { configPath }), {
