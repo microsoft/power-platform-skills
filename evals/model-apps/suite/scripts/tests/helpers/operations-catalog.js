@@ -57,6 +57,8 @@ const HOSTING_NOT_OFF = Object.freeze({
   // Reads, 'later' until each is proved through a host's own native ports.
   'app.read': 'later', 'solution.inspect': 'later', 'app.list': 'later', 'table.list': 'later', 'language.list': 'later',
   'ai.preflight': 'later', 'table.lookupMetadata': 'later', 'app.commandStates': 'later',
+  // The read-only Web API request (GET only), 'later' with the reads.
+  'dataverse.read': 'later',
 });
 // An id and a module name are written into generated JavaScript (a quoted string and a require path), so both are held to a plain
 // shape: an id of dotted lower-case words, a module a file name directly in engine/operations (no folder, no '..', no quote).

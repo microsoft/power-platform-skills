@@ -34,7 +34,11 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
 So a hosted engine today validates, lints and renders, and nothing else. Every other hosting cell is
-`later` or `off`, the general Web API request (`dataverse.request`) and the reads included. Each reason of an
+`later` or `off`, the general Web API request (`dataverse.request`) and the reads included. The read-only
+Web API request (`dataverse.read`: one GET, sent once, of a target the model-app download reads, never a
+`$batch`, under the bound environment) is `later`, and the two App Spec facets that put a maker's code into the
+app, web resources a browser can run as code (`webResources.script`: every type but a style sheet or a raster
+image) and form event handlers (`forms.events`), are `later` while `webResources` and `forms` keep their own cells. Each reason of an
 operation, variant or App Spec feature cell that is not `on` starts with its class, so a refusal says whether
 the gap is planned or deliberate: `[later]` (offered once what the reason names exists; a `later` cell always
 has this tag), `[admin]` (an administrator's task), `[pro-dev]` (a developer's tool), `[not-hosted]`

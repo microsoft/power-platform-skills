@@ -10,9 +10,9 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
-| Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~2,400 |
+| Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,500 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 695 | ~171,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 697 | ~171,500 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -27,7 +27,7 @@ orchestration still lives in entry scripts rather than in the engine.
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,300 |
 | `scripts/host/node/ports/` | 15 | ~290 |
-| `scripts/lib/telemetry/` | 19 | ~2,300 |
+| `scripts/lib/telemetry/` | 19 | ~3,000 |
 | Kept for released commands and references (re-exports, no logic; helpers/released-paths.js) | 4 | ~50 |
 
 The folder decides the row, so no module is left unclassified; a file kept at a released path is counted on its own row.
@@ -98,7 +98,7 @@ else, tracked or new, whatever this doc says.
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,800 |
-| `engine/operations/` | 7 | 39 | ~4,300 |
+| `engine/operations/` | 7 | 40 | ~4,200 |
 | `engine/build/` | 6 | 86 | ~21,100 |
 | `engine/data/` | 6 | 2 | ~710 |
 | `engine/read/` | 6 | 23 | ~5,500 |
@@ -121,14 +121,14 @@ else, tracked or new, whatever this doc says.
 | `engine/managed/` | 4 | 54 | ~16,400 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
 | `engine/state/` | 3 | 14 | ~2,500 |
-| `engine/transport/` | 2 | 36 | ~8,500 |
+| `engine/transport/` | 2 | 37 | ~8,800 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 96 | ~16,500 |
 | `engine/ports/` | 0 | 29 | ~4,900 |
 | `engine/support/` | 0 | 44 | ~4,200 |
 | `engine/pages/` | side | 2 | ~70 |
-| `engine/profiles/` | side | 1 | ~20 |
+| `engine/profiles/` | side | 1 | ~30 |
 
 The folder decides the row: a module is counted where it lives, and its tier is the one ENGINE_GRAPH_RULES gives the
 folder (see guardrails.md).
@@ -145,12 +145,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1001
+- Modules whose require closure reaches the SDK: 58 of 1003
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 780 of 1001.
+- Modules whose require closure reaches no hard I/O built-in: 782 of 1003.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

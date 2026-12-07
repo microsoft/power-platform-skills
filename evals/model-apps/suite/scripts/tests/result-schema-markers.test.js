@@ -329,12 +329,12 @@ function cases() {
       },
       planted: () => true,
     },
-    {
-      // dataverse.request answers the data and the headers the caller asked for (the `requested` text class): they are its answer, not
-      // a diagnostic, so a safe answer hands them back. What must not reach it is the token the run obtained, which the environment
-      // repeats here in both: under 'safe' the run is given a token source, so the engine knows the token and takes it out; under
-      // 'full' (a command line, which has no token source) the port answers the same text and nothing knows it is a token.
-      op: 'dataverse.request',
+    // dataverse.request and dataverse.read answer the data and the headers the caller asked for (the `requested` text class): they are
+    // the answer, not a diagnostic, so a safe answer hands them back. What must not reach it is the token the run obtained, which the
+    // environment repeats here in both: under 'safe' the run is given a token source, so the engine knows the token and takes it out;
+    // under 'full' (a command line, which has no token source) the port answers the same text and nothing knows it is a token.
+    ...[['dataverse.request', { method: 'GET' }], ['dataverse.read', {}]].map(([op, method]) => ({
+      op,
       label: 'the token the run obtained, repeated in the data and the headers',
       sources: ['data', 'headers'],
       run: (diagnostics) => {
@@ -350,10 +350,10 @@ function cases() {
         };
         if (diagnostics !== 'full') ports.tokens = { read: () => ({ token, expiresOn: null }), now: () => 0, identity: () => 'maker' };
         return createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
-          .run({ op: 'dataverse.request', input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true } });
+          .run({ op, input: { env: ENV, ...method, path: op === 'dataverse.read' ? 'appmodules?$select=name' : 'WhoAmI', includeHeaders: true } });
       },
       planted: () => true,
-    },
+    })),
     {
       // solution.addPage answers the components it added. Each id is a GUID the operation refuses otherwise (a reference's id read from
       // the environment too), so no run can carry a marker in one: the id is planted in a fixture of the answer's shape and projected by

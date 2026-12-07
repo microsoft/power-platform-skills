@@ -99,9 +99,9 @@
     },
     "Tooling & internals": {
       "status": "✅ verified live",
-      "servedBy": ["op:spec.render", "script:preview-form.js", "script:preview-app.js", "script:write-app-spec-doc.js"],
-      "profile": ["operations.spec.render"],
-      "tests": ["scripts/tests/preview-form.test.js", "scripts/tests/preview-app.test.js"]
+      "servedBy": ["op:spec.render", "script:preview-form.js", "script:preview-app.js", "script:write-app-spec-doc.js", "op:dataverse.read"],
+      "profile": ["operations.spec.render", "operations.dataverse.read"],
+      "tests": ["scripts/tests/preview-form.test.js", "scripts/tests/preview-app.test.js", "engine/tests/hosted-boundary.test.js"]
     },
     "Configuration creates and recovery": {
       "status": "🧪 tested",
@@ -243,6 +243,11 @@
       "profile": ["features.forms.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-declared-forms.test.js", "scripts/tests/app-main-forms.test.js"]
     },
+    "forms.events": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.forms.events", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/engine-profiles.test.js", "engine/tests/hosted-scope.test.js"]
+    },
     "globalChoices": {
       "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
       "profile": ["features.globalChoices", "operations.app.plan", "operations.app.build", "operations.app.verify"],
@@ -312,6 +317,11 @@
       "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
       "profile": ["features.webResources.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/web-resource-declared.test.js", "scripts/tests/sdk-teardown.test.js"]
+    },
+    "webResources.script": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.webResources.script", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/engine-profiles.test.js", "scripts/tests/writer-web-resources-bare-v8.test.js"]
     }
   },
   "featureFlags": {

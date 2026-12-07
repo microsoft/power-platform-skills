@@ -35,6 +35,7 @@
     "promotion.plan": "off",
     "solution.addPage": "off",
     "dataverse.request": "off",
+    "dataverse.read": "later",
     "solution.settings": "off",
     "dataverseOperation.list": "off",
     "connectionReference.create": "off",
@@ -83,7 +84,9 @@
     "views.declared": "later",
     "charts.declared": "later",
     "webResources.declared": "later",
-    "commands.managed": "later"
+    "commands.managed": "later",
+    "webResources.script": "later",
+    "forms.events": "later"
   },
   "rules": {
     "solutionRequired": "on",
@@ -116,6 +119,8 @@
     "charts.declared": "[later] needs durable ownership records (the binding store that proves which components this app owns), which the service does not have yet",
     "webResources.declared": "[later] needs durable ownership records (the binding store that proves which components this app owns), which the service does not have yet",
     "commands.managed": "[later] needs durable ownership records (the binding store that proves which command bar buttons this app owns), which the service does not have yet",
+    "webResources.script": "[later] a web resource a browser can run as code (a script, an HTML page, an XSL transform, an SVG or XML) runs in the maker's app as written, and a hosted build cannot yet show that code for review before it is approved, limit its size, or check it",
+    "forms.events": "[later] a form event handler runs a script web resource's code on the form, and scripts wait for review of their code before approval, a size limit and a script check",
     "app.build": "[later] a hosted build writes to an environment, and hosted writes are not offered yet. Policy only: the engine registers no build operation under this profile, so a call to the engine is refused OPERATION_NOT_CALLABLE; docs/architecture/hosted-operations.md lists what a host needs first, durable hold state included",
     "data.plan": "[later] the sample-data preview reads its rows from the host's own object (environment.sampleRows), which no hosted host supplies yet, and it has not been verified through a hosted host",
     "data.add": "[later] the sample-data insert writes rows in the environment through the host's own connection, data model and rows (environment.withSampleRun, environment.sampleRows), which no hosted host supplies yet, and the inserts have not been verified against a live environment through a hosted transport. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists",
@@ -154,6 +159,7 @@
     "promotion.plan": "[admin] planning a promotion between environments is an administrator's task, not a maker's in the service",
     "solution.addPage": "[later] it adds a generative page to a solution, a write; generative pages need the page backend on host ports and a pinned page compiler, which the service does not have yet",
     "dataverse.request": "[pro-dev] the general Web API request sends any method a caller names, so it is a developer's tool and stays on the command line; a hosted read-only request is a separate operation, not offered yet",
+    "dataverse.read": "[later] the read-only Web API request sends one GET, once, of a target the model-app download reads, and is offered to a hosted caller once it runs through the host's own read path with its own proof",
     "solutionRequired": "the solution is the boundary of what a hosted engine owns and may later delete, so every request names one",
     "existingTableUnchanged": "an existing table belongs to someone else: a hosted engine may add to it, never restyle it",
     "inlineContent": "a sandboxed engine has no disk to read a file from, so web resource content comes inline",

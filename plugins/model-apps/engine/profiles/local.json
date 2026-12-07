@@ -35,6 +35,7 @@
     "promotion.plan": "on",
     "solution.addPage": "on",
     "dataverse.request": "on",
+    "dataverse.read": "on",
     "solution.settings": "on",
     "dataverseOperation.list": "on",
     "connectionReference.create": "on",
@@ -83,7 +84,9 @@
     "views.declared": "on",
     "charts.declared": "on",
     "webResources.declared": "on",
-    "commands.managed": "on"
+    "commands.managed": "on",
+    "webResources.script": "on",
+    "forms.events": "on"
   },
   "rules": {
     "solutionRequired": "off",

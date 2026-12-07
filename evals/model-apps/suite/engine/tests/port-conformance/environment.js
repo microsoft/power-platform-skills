@@ -112,6 +112,50 @@ function registerEnvironmentConformance(label, makeFixture) {
     assert.equal(wire().length, 3);
   });
 
+  // `once`: the caller wants one physical attempt (dataverse.read: one port call is one GET on the wire). Every re-send above is off
+  // for it — a 401 is answered with no token read afresh, a 429 or a 5xx is answered with no wait, a failure is thrown — and nothing
+  // else changes: the URL, the headers, the answer and the scrubbing are as without it.
+  run('with once, a 401 is answered after one attempt and no token is read afresh', [
+    { method: 'GET', status: 401, body: { error: { message: 'expired' } }, once: true },
+    { method: 'GET', status: 200, body: { ok: 1 } },
+  ], async ({ port, wire, waits }) => {
+    const asked = [];
+    const tokens = { get: (resource, { fresh = false } = {}) => { asked.push([resource, fresh]); return 'source-token-0123456789abcdef'; } };
+    const answer = await port.request({ method: 'GET', path: 'WhoAmI', body: null }, { tokens, once: true });
+    assert.deepEqual(answer, { status: 401, data: { error: { message: 'expired' } } });
+    assert.deepEqual(wire(), [{ method: 'GET', url: `${ROOT}WhoAmI`, headers: READ_HEADERS('source-token-0123456789abcdef'), body: null }]);
+    assert.deepEqual(asked, [[ORIGIN, false]]);
+    assert.deepEqual(waits(), []);
+  });
+
+  run('with once, a 503 and a 429 are answered after one attempt, with no wait', [
+    { method: 'GET', pathIncludes: 'busy', status: 503, body: null },
+    { method: 'GET', pathIncludes: 'throttled', status: 429, body: null },
+  ], async ({ port, wire, waits }) => {
+    assert.equal((await port.request({ method: 'GET', path: 'busy', body: null }, { once: true })).status, 503);
+    assert.equal((await port.request({ method: 'GET', path: 'throttled', body: null }, { once: true })).status, 429);
+    assert.equal(wire().length, 2);
+    assert.deepEqual(waits(), []);
+  });
+
+  run('with once, a read with no answer is thrown after one attempt', [{ method: 'GET', error: 'socket hang up' }], async ({ port, wire }) => {
+    await assert.rejects(port.request({ method: 'GET', path: 'WhoAmI', body: null }, { once: true }), { message: 'Request failed: socket hang up' });
+    assert.equal(wire().length, 1);
+  });
+
+  // No port follows a redirect, with `once` or without: an answer pointing elsewhere — off the origin here — is handed back as it came,
+  // its Location included, after the one request that drew it.
+  run('a redirect off the origin is answered as it came, never followed', [
+    { method: 'GET', status: 302, body: null, headers: { location: 'https://other.example/api/data/v9.2/WhoAmI' } },
+  ], async ({ port, wire }) => {
+    for (const options of [{ once: true }, {}]) {
+      const answer = await port.request({ method: 'GET', url: `${ROOT}WhoAmI`, body: null, includeHeaders: true }, options);
+      assert.equal(answer.status, 302);
+      assert.equal(answer.headers.location, 'https://other.example/api/data/v9.2/WhoAmI');
+    }
+    assert.deepEqual(wire().map((r) => r.url), [`${ROOT}WhoAmI`, `${ROOT}WhoAmI`]);
+  });
+
   run('a POST whose answer was cut off after its status is sent once, never again', [
     { method: 'POST', error: 'Connection closed before the response completed', incompleteResponse: true, statusCode: 201 },
   ], async ({ port, wire }) => {

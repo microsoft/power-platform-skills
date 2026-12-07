@@ -22,6 +22,7 @@
 // then 4 s, and sends again; the body is JSON when it parses and the text when not; each token sent is taken out of an answer that
 // is not a success, and out of a failure's text. When the caller hands a token source (`{ tokens }`, the engine's
 // tokens.js tokensForCall), the bearer is read from it for the origin, so the engine notes it and scrubs it out of what the run answers.
+// `{ once: true }` (dataverse.read's) sends one attempt: the first answer or failure is handed back as it came, with no re-send.
 //
 // One function with no outer reference, so its source can be evaluated in a bare V8 realm (engine/tests/page-write-ops-bare-v8.test.js):
 // nothing in it may be a Node global, and nothing is required.
@@ -60,7 +61,7 @@ function createMemoryEnvironment({ origin, answers = [], token = 'memory-environ
     };
   }
 
-  async function request({ method, path, url: given, body = null, includeHeaders = false } = {}, { tokens } = {}) {
+  async function request({ method, path, url: given, body = null, includeHeaders = false } = {}, { tokens, once } = {}) {
     if (!isOrigin(origin)) throw new Error(`'${origin}' is not a Dataverse environment URL.`);
     const verb = String(method).toUpperCase();
     // A `url` is sent exactly as given, and only under this environment's Web API root; a `path` is joined to that root as text.
@@ -71,7 +72,7 @@ function createMemoryEnvironment({ origin, answers = [], token = 'memory-environ
     let bearer = read(false);
     if (!bearer) throw new Error(`Failed to get a token for ${origin}.`);
     const tokensSent = [];
-    const maxRetries = 2;
+    const maxRetries = once === true ? 0 : 2;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       if (bearer.length >= MIN_SCRUBBED && !tokensSent.includes(bearer)) tokensSent.push(bearer);
       const headers = { Authorization: `Bearer ${bearer}`, Accept: 'application/json', 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' };

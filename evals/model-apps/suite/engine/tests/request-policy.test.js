@@ -184,7 +184,9 @@ const RULE_CASES = [
   ['existingTableUnchanged', 'HOSTED_EXISTING_TABLE_MUTATION', spec({ entities: [{ schemaName: 'account', existing: true, vectorIcon: 'contoso_/icons/account.svg' }] })],
   ['existingTableUnchanged', 'HOSTED_EXISTING_TABLE_MUTATION', spec({ entities: [{ schemaName: 'account', existing: true, enrichDefaultViews: true }] })],
   ['existingTableUnchanged', 'HOSTED_EXISTING_TABLE_MUTATION', spec({ entities: [{ schemaName: 'account', existing: true, columns: [{ schemaName: 'contoso_score', visualization: 'Rating' }] }] })],
-  ['inlineContent', 'HOSTED_INLINE_CONTENT_REQUIRED', spec({ webResources: [{ name: 'contoso_/scripts/task.js', contentPath: 'task.js' }] })],
+  // A style sheet: a type whose content no browser runs, so the case uses no webResources.script (a type a browser can run is that
+  // feature, which hosting has `later`; the test below shows such a case is refused twice).
+  ['inlineContent', 'HOSTED_INLINE_CONTENT_REQUIRED', spec({ webResources: [{ name: 'contoso_/styles/task.css', type: 'css', contentPath: 'task.css' }] })],
   ['sampleDataKeyed', 'HOSTED_SAMPLE_DATA_UNKEYED', spec({ sampleData: { contoso_task: [{ contoso_name: 'A' }, { contoso_notes: 'no name' }] } })],
   ['sampleDataBounded', 'HOSTED_SAMPLE_DATA_TOO_LARGE', spec({ sampleData: { contoso_task: Array.from({ length: 201 }, (_, i) => ({ contoso_name: `Task ${i}` })) } })],
   ['noAssignment', 'HOSTED_ASSIGNMENT_UNSUPPORTED', spec({ personas: [{ name: 'Coordinator', assignTo: { teams: [], users: [] } }] })],
@@ -200,6 +202,20 @@ test('each finer rule refuses with its own code under hosting, and local refuses
     assert.deepEqual(decision.refusals.map((r) => r.rule), [rule]);
     assert.ok(decision.refusals.every((r) => typeof r.message === 'string' && r.message.length > 0));
     assert.ok(!codes(decide('local', 'app.build', s)).includes(code), `local must not refuse ${code}`);
+  }
+});
+
+test('a web resource a browser can run, given by its path, is refused twice under hosting: the inline-content rule first, then its feature', () => {
+  // ruleRefusals run before the feature cells are read (request-policy.js decideRequest), so the order is fixed. A web resource with
+  // no type is a script (the build reads a missing type as `js`); an SVG can carry a script too.
+  for (const resource of [{ name: 'contoso_/scripts/task.js', contentPath: 'task.js' }, { name: 'contoso_/icons/task.svg', type: 'svg', contentPath: 'task.svg' }]) {
+    const decision = deploy('hosting', 'app.build', spec({ webResources: [resource] }));
+    assert.equal(decision.allowed, false);
+    assert.deepEqual(decision.refusals.map((r) => [r.code, r.rule || r.details.feature]), [
+      ['HOSTED_INLINE_CONTENT_REQUIRED', 'inlineContent'],
+      ['NOT_ENABLED_IN_PROFILE', 'webResources.script'],
+    ], JSON.stringify(resource));
+    assert.deepEqual(codes(decide('local', 'app.build', spec({ webResources: [resource] }))), [], 'local refuses neither');
   }
 });
 

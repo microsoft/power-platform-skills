@@ -148,7 +148,32 @@ const MANAGED_FACETS = Object.freeze([
   present: (spec) => isObject(spec) && sectionState(spec, section) === USED && test(spec),
 })));
 
-const SPEC_FEATURES = Object.freeze([...TOP_LEVEL, ...MANAGED_FACETS]);
+// The facets that put the maker's own code into the app, switched apart from their section so a profile can allow web resources
+// and forms while it holds back the code they would run. Each is detected the way the build reads it:
+//   webResources.script — a web resource whose content a browser can run as code in the app's session. Read conservatively, as an
+//                         allow-list of the types that are certainly inert: a style sheet (css) and the raster images (png, jpg,
+//                         gif, ico). Every other entry counts — a script (js), a page (html), a transform (xsl, xslt), an svg (it
+//                         can hold script), xml and resx (served as XML, which can carry an XHTML script), and a type that is absent,
+//                         empty, unknown or not text: the build and the validators read `String(wr.type || 'js').toLowerCase()`
+//                         (web-resource-content.js, app-spec.js), so an entry with no type is a script, and `["js"]` reads as one;
+//   forms.events        — a form with event handlers: the build wires `f.events || []` (build/writer/plan.js, forms.js), so any
+//                         present value that is not an empty list counts; a malformed one is the validator's to refuse, and a
+//                         profile that does not allow handlers refuses it by name rather than letting it reach that check.
+// Neither converts a value (no String() of a caller's object), so detection still never throws.
+const INERT_WEB_RESOURCE_TYPES = Object.freeze(['css', 'png', 'jpg', 'gif', 'ico']);
+const isScriptWebResource = (wr) => isObject(wr) && !(typeof wr.type === 'string' && INERT_WEB_RESOURCE_TYPES.includes(wr.type.toLowerCase()));
+const hasFormEvents = (form) => isObject(form) && (Array.isArray(form.events) ? form.events.length > 0 : !!form.events);
+
+/** @type {readonly SpecFeature[]} */
+const SCRIPT_FACETS = Object.freeze([
+  ['webResources.script', 'webResources', 'web resources a browser can run as code (script, HTML, XSL, SVG, XML)', isScriptWebResource],
+  ['forms.events', 'forms', 'form event handlers', hasFormEvents],
+].map(([key, section, summary, test]) => Object.freeze({
+  key, summary,
+  present: (spec) => isObject(spec) && sectionState(spec, section) === USED && someEntry(section, test)(spec),
+})));
+
+const SPEC_FEATURES = Object.freeze([...TOP_LEVEL, ...MANAGED_FACETS, ...SCRIPT_FACETS]);
 const TOP_LEVEL_KEYS = Object.freeze(TOP_LEVEL.map((f) => f.key));
 
 /**

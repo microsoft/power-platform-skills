@@ -33,6 +33,7 @@ const OPERATIONS = Object.freeze([
   require('./promotion-plan.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
+  require('./dataverse-read.js'),
   require('./solution-settings.js'),
   require('./dataverse-operation-list.js'),
   require('./connection-reference-create.js'),
@@ -170,7 +171,10 @@ const IMPLEMENTATIONS = Object.freeze({
     require('../features/pages/solution.js');
   },
   'dataverse.request': () => {
-    require('../support/token-scrub.js');
+    require('../transport/web-api-request.js');
+  },
+  'dataverse.read': () => {
+    require('../transport/web-api-request.js');
   },
   'solution.settings': () => {
     require('../features/solution/settings-run.js');

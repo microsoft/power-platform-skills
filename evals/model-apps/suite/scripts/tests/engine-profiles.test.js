@@ -107,10 +107,48 @@ test('a declared view, chart or web resource is a feature use, decided by the pr
     for (const spec of [{}, { [key]: [] }, { [key]: [{ name: 'plain' }] }, { [key]: { reconcile: 'declared' } }, { [key]: 'declared' }, null, [], 'x']) {
       assert.ok(!used(spec).includes(facet), `${facet} is not used by ${JSON.stringify(spec)}`);
     }
-    // A use of the collection's managed facet is still a use of the collection, as for forms and the other declared facets.
-    assert.deepStrictEqual(used({ [key]: [{ reconcile: 'declared' }] }).filter((f) => f.startsWith(key)).sort(), [key, facet]);
+    // A use of the collection's managed facet is still a use of the collection, as for forms and the other declared facets. An entry
+    // with no type is a script web resource too (its own facet, below).
+    const script = key === 'webResources' ? ['webResources.script'] : [];
+    assert.deepStrictEqual(used({ [key]: [{ reconcile: 'declared' }] }).filter((f) => f.startsWith(key)).sort(), [key, facet, ...script].sort());
     assert.strictEqual(PROFILES.local.features[facet], 'on');
     assert.strictEqual(PROFILES.hosting.features[facet], 'later');
+  }
+});
+
+test('a web resource a browser can run and a form event handler are feature uses, read as the build reads them', () => {
+  const used = (spec) => featuresUsedBy(spec).map((f) => f.key);
+  // [web resource entry, counts as code]: every type whose content a browser can run in the app's session counts — a script, an HTML
+  // page (it holds scripts), an XSL / XSLT sheet (its output is a page), an SVG and an XML document (each can carry a script that
+  // runs when it is opened) — and so do a missing type (the build reads `String(wr.type || 'js').toLowerCase()`), an empty one, a
+  // type that is not text, and a kind this code does not know (RESX, a future one). Only the types known to be inert, in any case,
+  // do not: a style sheet and the image formats.
+  const resources = [
+    [{ name: 'a' }, true], [{ name: 'a', type: 'js' }, true], [{ name: 'a', type: 'JS' }, true], [{ name: 'a', type: '' }, true],
+    [{ name: 'a', type: ['js'] }, true], [{ name: 'a', type: 'html' }, true], [{ name: 'a', type: 'HTML' }, true],
+    [{ name: 'a', type: 'xsl' }, true], [{ name: 'a', type: 'xslt' }, true], [{ name: 'a', type: 'svg' }, true],
+    [{ name: 'a', type: 'xml' }, true], [{ name: 'a', type: 'resx' }, true], [{ name: 'a', type: 'exe' }, true], [{ name: 'a', type: 7 }, true],
+    [{ name: 'a', type: 'css' }, false], [{ name: 'a', type: 'CSS' }, false], [{ name: 'a', type: 'png' }, false],
+    [{ name: 'a', type: 'jpg' }, false], [{ name: 'a', type: 'gif' }, false], [{ name: 'a', type: 'ico' }, false],
+    [null, false], ['contoso_/x.js', false],
+  ];
+  for (const [entry, script] of resources) {
+    assert.strictEqual(used({ webResources: [{ name: 'p', type: 'css' }, entry] }).includes('webResources.script'), script, JSON.stringify(entry));
+  }
+  // [form entry, has handlers]: the build wires `f.events || []`, so any present value but an empty list counts.
+  const forms = [
+    [{ entity: 'x' }, false], [{ entity: 'x', events: [] }, false], [{ entity: 'x', events: null }, false],
+    [{ entity: 'x', events: [{ event: 'onload' }] }, true], [{ entity: 'x', events: { onload: 'f' } }, true], [null, false],
+  ];
+  for (const [entry, events] of forms) {
+    assert.strictEqual(used({ forms: [{ entity: 'p' }, entry] }).includes('forms.events'), events, JSON.stringify(entry));
+  }
+  for (const spec of [{}, { webResources: [] }, { forms: [] }, { webResources: { type: 'js' } }, { forms: { events: [1] } }, null, [], 'x']) {
+    assert.deepStrictEqual(used(spec).filter((f) => f === 'webResources.script' || f === 'forms.events'), [], JSON.stringify(spec));
+  }
+  for (const key of ['webResources.script', 'forms.events']) {
+    assert.strictEqual(PROFILES.local.features[key], 'on');
+    assert.strictEqual(PROFILES.hosting.features[key], 'later');
   }
 });
 

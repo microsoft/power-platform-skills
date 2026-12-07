@@ -59,6 +59,7 @@ const OPERATION_ROWS = [
   ['table.lookupMetadata', 'later', 'later'],
   ['app.commandStates', 'later', 'later'],
   ['dataverse.request', 'off', 'pro-dev'],
+  ['dataverse.read', 'later', 'later'],
   ['solution.provision', 'off', 'service'],
   ['page.sharedCheck', 'off', 'later'],
   ['solution.addPage', 'off', 'later'],
@@ -112,6 +113,8 @@ const FEATURE_ROWS = [
   ['charts.declared', 'later', 'later'],
   ['webResources.declared', 'later', 'later'],
   ['commands.managed', 'later', 'later'],
+  ['webResources.script', 'later', 'later'],
+  ['forms.events', 'later', 'later'],
   ['duplicateDetectionRules', 'off', 'admin'],
   ['environmentVariables', 'off', 'admin'],
   ['connectionReferences', 'off', 'admin'],
@@ -197,6 +200,8 @@ test('every App Spec feature that is not on refuses a hosted plan that uses it, 
   const uses = [
     ['pages', 'later', { pages: [{ name: 'Overview' }] }],
     ['dashboards', 'later', { dashboards: [{ name: 'Overview' }] }],
+    ['webResources.script', 'later', { webResources: [{ name: 'contoso_/scripts/task.js', content: 'function onLoad() {}' }] }],
+    ['forms.events', 'later', { forms: [{ entity: 'contoso_task', events: [{ event: 'onload', library: 'contoso_/scripts/task.js', function: 'onLoad' }] }] }],
     ['environmentVariables', 'off', { environmentVariables: [{ schemaName: 'contoso_Setting' }] }],
     ['customApis', 'off', { customApis: [{ uniqueName: 'contoso_Do' }] }],
   ];
@@ -254,6 +259,6 @@ test('the command line catalogue is unchanged by the hosting profile', () => {
   });
   assert.equal(run.status, 0, String(run.stderr));
   assert.equal(JSON.parse(run.stdout.toString('utf8')).profile.name, 'local');
-  assert.equal(run.stdout.length, 33907);
-  assert.equal(crypto.createHash('sha256').update(run.stdout).digest('hex'), '5b775ffff5a64676b94fc28e88c6724d07ce997c0a7738363b8df4db1c5c4fd4');
+  assert.equal(run.stdout.length, 34874);
+  assert.equal(crypto.createHash('sha256').update(run.stdout).digest('hex'), '2205ab9655f527bee02c267cf2cef35147cf496a289fcdf8b24fa0677f92bf40');
 });

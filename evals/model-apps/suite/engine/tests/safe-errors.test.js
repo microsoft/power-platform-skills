@@ -243,7 +243,8 @@ test("under 'safe', a refusal never echoes a caller's value in its message: unkn
   assertNoPrivate(unknownKey, 'unknown input key');
   assert.deepEqual(unknownKey.error.details.findings, [{ code: 'unknown-property', path: ['*'] }]);
 
-  const s = { solution: { uniqueName: 'ContosoTasks' }, webResources: [{ name: PRIVATE, contentPath: 'x.js' }],
+  // A style sheet, not a script: hosting has script web resources 'later', and that feature refusal is not what this case is about.
+  const s = { solution: { uniqueName: 'ContosoTasks' }, webResources: [{ name: PRIVATE, type: 'css', contentPath: 'x.css' }],
     entities: [{ schemaName: PRIVATE, existing: true, icon: 'x.svg', primaryAttribute: { schemaName: 'name' } }] };
   const refused = await engine.run({ op: 'app.plan', input: { spec: s, env: 'https://contoso.example', workspaceDir: 'w', options: {} } });
   assert.equal(refused.error.code, CODES.POLICY_REFUSED);

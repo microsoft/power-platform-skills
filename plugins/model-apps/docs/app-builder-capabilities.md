@@ -364,4 +364,5 @@ apart deliberately.
 ### Tooling & internals — ✅ verified live
 - ASCII **form wireframe** preview (`preview-form.js`); phase-grouped build log with per-step status glyphs (`✓`/`⊘`/`✗`) + a closing summary.
 - **SDK consolidation** — the SDK owns the Dataverse mechanics (`seedRecordGraph`, `enrichDefaultViews`, AI settings/row-summaries, artifact `resolveArtifact`/`findArtifact`/`deleteAppCascade`); the plugin keeps the judgment (spec validation, choice/status resolution, `$parent`→bind translation, candidate selection).
+- 🧪 **Read-only Web API request** (engine operation `dataverse.read`, no command line runs it yet) — one GET, sent once, of a target the model-app download reads (`engine/transport/read-policy.js`); a `$batch`, a Web API function that changes data and any other target are refused before anything is sent. `dataverse-request.js` keeps the general request.
 

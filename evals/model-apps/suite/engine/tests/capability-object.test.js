@@ -57,6 +57,7 @@ const INPUTS = {
   'promotion.plan': [{ package: 'pkg.zip', app: 'contoso_Tickets' }],
   'solution.addPage': [{ solutionUniqueName: 'ContosoCore', pageIds: [PAGE], connectionRefs: [] }],
   'dataverse.request': [{ env: ENV, method: 'GET', path: 'accounts' }],
+  'dataverse.read': [{ env: ENV, path: 'accounts' }],
   'data.plan': [{ spec: SPEC }],
   'data.add': [{ spec: SPEC }],
   'data.fix': [{ verb: 'plan', appDir: 'app' }],

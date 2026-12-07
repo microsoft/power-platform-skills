@@ -236,9 +236,9 @@ BRANCHES.push(
     shows: (r) => r.search === 'alp' && r.count === 1 && r.apps[0].published === false,
   },
 );
-// solution.addPage and dataverse.request have one answer each, made in the operation over the environment port's `request`: an app, a
-// page and a connection reference added; a request answered with its headers. dataverse.request reads the URL with the engine's url
-// service, so its run is handed the facts the engine hands it (engine/services.js).
+// solution.addPage, dataverse.request and dataverse.read have one answer each, made in the operation over the environment port's
+// `request`: an app, a page and a connection reference added; a request answered with its headers. The raw requests read the URL with
+// the engine's url service, so their run is handed the facts the engine hands it (engine/services.js).
 const PAGE_ENV = {
   request: async ({ method, path }) => {
     if (method === 'POST') return { status: 204, data: null };
@@ -262,6 +262,14 @@ BRANCHES.push(
     ports: () => ({ environment: { origin: () => ENV, request: async () => ({ status: 200, data: { UserId: 'u1' }, headers: { 'odata-version': '4.0' } }) } }),
     facts: readServices(services).facts,
     shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.headers['odata-version'] === '4.0',
+  },
+  {
+    op: 'dataverse.read',
+    label: 'a GET answered with its headers',
+    input: { env: ENV, path: 'appmodules?$select=name', includeHeaders: true },
+    ports: () => ({ environment: { origin: () => ENV, request: async ({ method }) => ({ status: 200, data: { UserId: 'u1', method }, headers: { 'odata-version': '4.0' } }) } }),
+    facts: readServices(services).facts,
+    shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.data.method === 'GET' && r.headers['odata-version'] === '4.0',
   },
 );
 // The read operations answer through the engine's own features (engine/features/…) over in-memory ports in the shapes the command

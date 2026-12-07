@@ -415,7 +415,7 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
   const cleanUrl = requireDataverseOrigin(envUrl);
   const url = webApiUrl(cleanUrl, apiPath);
   const bodyStr = body == null ? null : typeof body === 'string' ? body : JSON.stringify(body);
-  const { includeHeaders = false, extraHeaders = {}, timeout = 60000, token: presetToken = null, refreshOn401 = true } = opts;
+  const { includeHeaders = false, extraHeaders = {}, timeout = 60000, token: presetToken = null, refreshOn401 = true, once = false } = opts;
   // Test seams, matching `preflightAuth`'s injection style. Without them the token-reuse behaviour
   // below could only be exercised against a live Azure CLI and a real org.
   const acquireToken = opts.getToken || getAuthToken;
@@ -442,7 +442,7 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
   const scrubText = (text) => [...tokensSent].reduce((out, sent) => scrub(out, sent), String(text));
   const scrubValue = (value) => [...tokensSent].reduce((out, sent) => scrubAnswer(out, sent), value);
 
-  const maxRetries = 2;
+  const maxRetries = once === true ? 0 : 2; // opts.once (dataverse.read's): one attempt, as every retry is gated on it
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (token.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(token);
     outputRedaction.noteToken(token);
