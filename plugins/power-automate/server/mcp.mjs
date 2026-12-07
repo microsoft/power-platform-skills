@@ -1073,12 +1073,13 @@ function partitionValidation(results) {
     info: results.filter((r) => r.severity === "info")
   };
 }
-function findIntroducedValidation(before, after) {
+function findIntroducedValidation(before, after, bindingSchemas) {
   const key = (r) => `${r.rule}\0${r.path ?? ""}`;
   const remaining = /* @__PURE__ */ new Map();
-  for (const r of validateDefinition(before))
+  for (const r of validateDefinition(before, void 0, { bindingSchemas }))
     remaining.set(key(r), (remaining.get(key(r)) ?? 0) + 1);
-  const introduced = validateDefinition(after).filter((r) => {
+  const afterResults = validateDefinition(after, void 0, { bindingSchemas });
+  const introduced = afterResults.filter((r) => {
     const left = remaining.get(key(r)) ?? 0;
     if (left > 0) {
       remaining.set(key(r), left - 1);
@@ -1087,7 +1088,7 @@ function findIntroducedValidation(before, after) {
     return true;
   });
   const { errors, warnings } = partitionValidation(introduced);
-  return { errors, warnings };
+  return { errors, warnings, unverifiedBindings: afterResults.filter((r) => r.rule === "odata-bind-unverified") };
 }
 function triggerBodyReferences(text) {
   const names = /* @__PURE__ */ new Set();
@@ -1132,6 +1133,92 @@ function collectPlaceholders(value, path7, out, depth = 0) {
       collectPlaceholders(v, `${path7}.${k}`, out, depth + 1);
     }
   }
+}
+function validateDataverseBindings(parameters, host, connector, actionPath, schemas, errors) {
+  const entry = schemas && Object.hasOwn(schemas, actionPath) ? schemas[actionPath] : void 0;
+  const table = parameters.entityName;
+  const organization = parameters.organization;
+  const schemaMatches = entry && entry.complete === true &&
+    entry.connector === connector && entry.operation === host?.operationId &&
+    typeof table === "string" && table.length > 0 && !table.startsWith("@") &&
+    entry.entityName === table &&
+    (organization === void 0 ? entry.organization === void 0 :
+      typeof organization === "string" && !organization.startsWith("@") && entry.organization === organization);
+
+  // `item/lookup@odata.bind` is flattened, but designer-authored activity parties
+  // are arrays such as `item/activitypointer_activity_parties: [{ "partyid@odata.bind": ... }]`.
+  // The supplied schema describes the resolved `item` object, not the value.
+  const schemaStatus = (parts) => {
+    if (!schemaMatches || parts[0] !== "item")
+      return "unverified";
+    const unresolved = (node) => !node || typeof node !== "object" || Array.isArray(node) ||
+      node.$ref || node.allOf || node.anyOf || node.oneOf ||
+      node["x-ms-dynamic-schema"] || node["x-ms-dynamic-properties"];
+    let node = entry.schema;
+    for (let i = 1; i < parts.length; i++) {
+      if (unresolved(node))
+        return "unverified";
+      if (node.type === "array") {
+        node = node.items;
+        if (/^(0|[1-9]\d*)$/.test(parts[i]))
+          continue;
+      }
+      if (unresolved(node) ||
+          node.additionalProperties === true || typeof node.additionalProperties === "object" ||
+          !node.properties || typeof node.properties !== "object" || Array.isArray(node.properties))
+        return "unverified";
+      if (!Object.hasOwn(node.properties, parts[i]))
+        return "unknown";
+      node = node.properties[parts[i]];
+    }
+    return !unresolved(node) && typeof node.type === "string" ? "verified" : "unverified";
+  };
+  const visit = (value, parts, path7, depth = 0) => {
+    if (!value || typeof value !== "object" || depth > 40)
+      return;
+    if (Array.isArray(value)) {
+      value.forEach((child, i) => visit(child, [...parts, String(i)], `${path7}[${i}]`, depth + 1));
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      const keyParts = key.split("/");
+      const childParts = [...parts, ...keyParts];
+      const childPath = `${path7}.${key}`;
+      if (key.includes("@odata.bind")) {
+        const suffix = "@odata.bind";
+        const leaf = keyParts[keyParts.length - 1];
+        const lookupName = leaf.endsWith(suffix) ? leaf.slice(0, -suffix.length) : "";
+        const malformed = keyParts.some((part) => !part || part.trim() !== part) ||
+          !lookupName || /[\s@]/.test(lookupName) ||
+          key.indexOf(suffix) !== key.lastIndexOf(suffix);
+        if (malformed) {
+          errors.push({
+            rule: "odata-bind-param",
+            message: `Malformed Dataverse binding "${key}": @odata.bind must end a nonempty lookup name and cannot have trailing path segments.`,
+            path: childPath
+          });
+        } else {
+          const status = schemaStatus(childParts);
+          if (status === "unknown") {
+            errors.push({
+              rule: "odata-bind-unknown",
+              message: `Binding "${key}" is not present in the complete resolved schema for this Dataverse operation and table. Use the exact field name returned by the dynamic schema.`,
+              path: childPath
+            });
+          } else if (status === "unverified") {
+            errors.push({
+              rule: "odata-bind-unverified",
+              severity: "warning",
+              message: `Binding "${key}" is unverified: supply a complete resolved item schema for this action's connector, operation, table and organization to validate its name. Do not treat this warning as a verified lookup.`,
+              path: childPath
+            });
+          }
+        }
+      }
+      visit(child, childParts, childPath, depth + 1);
+    }
+  };
+  visit(parameters, [], `${actionPath}.inputs.parameters`);
 }
 function isDataverseRowTrigger(host) {
   if (host.operationId !== "SubscribeWebhookTrigger")
@@ -1543,6 +1630,8 @@ function validateDefinition(definition, connectionReferences, opts) {
         const isConnectorAction = CONNECTOR_TYPE.test(String(action.type ?? ""));
         const connector = String(inputs?.host?.apiId ?? "").split("/").pop()?.toLowerCase();
         const isDataverseAction = isConnectorAction && ["shared_commondataserviceforapps", "shared_commondataservice"].includes(connector ?? "");
+        if (isDataverseAction)
+          validateDataverseBindings(actionParams, inputs?.host, connector, ap, opts?.bindingSchemas, errors);
         for (const [paramKey, paramValue] of Object.entries(actionParams)) {
           if (paramKey.includes("@odata.bind") && !isDataverseAction) {
             errors.push({
@@ -54048,8 +54137,8 @@ var FlowClient = class _FlowClient {
         note: "The operations leave the definition unchanged, so nothing was saved."
       };
     }
-    const found = findIntroducedValidation(currentDef, newDef);
-    const validation = { introducedErrors: found.errors, introducedWarnings: found.warnings };
+    const found = findIntroducedValidation(currentDef, newDef, opts.bindingSchemas);
+    const validation = { introducedErrors: found.errors, introducedWarnings: found.warnings, unverifiedBindings: found.unverifiedBindings };
     if (!opts.dryRun && found.errors.length) {
       throw new EditIntroducesValidationErrorsError(envId, flowId, found.errors);
     }
@@ -55077,9 +55166,9 @@ var FlowClient = class _FlowClient {
    */
   async preflightFlow(envId, definition, opts = {}) {
     const { validateDefinition: validateDefinition2, partitionValidation: partitionValidation2 } = await Promise.resolve().then(() => (init_flow_definition(), flow_definition_exports));
-    const validationResults = validateDefinition2(definition, opts.connectionReferences, { inSolution: opts.inSolution, warnMissingConnectionReferences: true });
+    const validationResults = validateDefinition2(definition, opts.connectionReferences, { inSolution: opts.inSolution, bindingSchemas: opts.bindingSchemas, warnMissingConnectionReferences: true });
     const { errors, warnings: ruleWarnings, info: ruleInfo } = partitionValidation2(validationResults);
-    const warnings = ruleWarnings.map((w) => ({ rule: w.rule, message: w.message }));
+    const warnings = ruleWarnings.map((w) => ({ rule: w.rule, message: w.message, ...w.path ? { path: w.path } : {} }));
     const info = ruleInfo.map((n) => ({ rule: n.rule, message: n.message }));
     const refs = opts.connectionReferences ?? {};
     const refStatus = [];
@@ -70415,12 +70504,19 @@ function localFindingsOnSuccess(definition, connectionRefs) {
   try {
     if (!definition || typeof definition !== "object")
       return {};
-    const { errors } = partitionValidation(validateDefinition(definition, connectionRefs));
-    if (!errors.length)
+    const { errors, warnings } = partitionValidation(validateDefinition(definition, connectionRefs));
+    const unverifiedBindings = warnings.filter((w) => w.rule === "odata-bind-unverified");
+    if (!errors.length && !unverifiedBindings.length)
       return {};
     return {
-      localFindings: errors.slice(0, MAX_LOCAL_FINDINGS).map((f) => ({ rule: f.rule, message: f.message, ...f.path ? { path: f.path } : {} })),
-      localFindingsNote: "Saved, but local validation found errors that will likely fail on publish_flow or at run time. Fix them with edit_flow or update_flow."
+      ...errors.length ? {
+        localFindings: errors.slice(0, MAX_LOCAL_FINDINGS).map((f) => ({ rule: f.rule, message: f.message, ...f.path ? { path: f.path } : {} })),
+        localFindingsNote: "Saved, but local validation found errors that will likely fail on publish_flow or at run time. Fix them with edit_flow or update_flow."
+      } : {},
+      ...unverifiedBindings.length ? {
+        validationWarnings: unverifiedBindings.slice(0, MAX_LOCAL_FINDINGS),
+        ...unverifiedBindings.length > MAX_LOCAL_FINDINGS ? { validationWarningCount: unverifiedBindings.length } : {}
+      } : {}
     };
   } catch {
     return {};
@@ -71087,15 +71183,17 @@ async function createMcpServer(authProvider, deps = {}) {
     previewToken: external_exports.string().optional().describe("Single-use token from a prior dryRun for these exact operations. A preview timestamp is compared if available, but that check is not atomic; on a solution flow the token also pins the workflow row version. Without a timestamp no version comparison is made."),
     forceManaged: external_exports.boolean().optional().describe("Override the managed-solution read-only guard. Default false."),
     autoResolveConnectionRefs: external_exports.boolean().optional().describe("Auto-resolve missing connection refs for new connectors in the definition. Default true."),
-    allowMixedConnectionMode: external_exports.boolean().optional().describe("Solution flows only: allow an edit that moves connectors off connection references (MixedConnectionMode). Default false.")
-  }, { readOnlyHint: false, destructiveHint: true, title: "Edit Flow (surgical)" }, async ({ env, flow, operations, dryRun, previewToken, forceManaged, autoResolveConnectionRefs, allowMixedConnectionMode }) => {
+    allowMixedConnectionMode: external_exports.boolean().optional().describe("Solution flows only: allow an edit that moves connectors off connection references (MixedConnectionMode). Default false."),
+    bindingSchemas: jsonRecord.optional().describe("Resolved Dataverse item schemas keyed by action path, as accepted by validate_flow. Use the same schemas for preview and apply.")
+  }, { readOnlyHint: false, destructiveHint: true, title: "Edit Flow (surgical)" }, async ({ env, flow, operations, dryRun, previewToken, forceManaged, autoResolveConnectionRefs, allowMixedConnectionMode, bindingSchemas }) => {
     try {
       const envId = ctx.resolveEnv(env);
       ctx.rememberEnv(envId);
-      const result = await ctx.getClient().editFlow(envId, flow, operations, { dryRun, previewToken, forceManaged, autoResolveConnectionRefs, allowMixedConnectionMode });
+      const result = await ctx.getClient().editFlow(envId, flow, operations, { dryRun, previewToken, forceManaged, autoResolveConnectionRefs, allowMixedConnectionMode, bindingSchemas });
       const validation = result.mode === "no-op" ? void 0 : {
         introducedErrors: result.validation.introducedErrors,
-        ...result.validation.introducedWarnings.length ? { introducedWarnings: result.validation.introducedWarnings } : {}
+        ...result.validation.introducedWarnings.length ? { introducedWarnings: result.validation.introducedWarnings } : {},
+        ...result.validation.unverifiedBindings.length ? { unverifiedBindings: result.validation.unverifiedBindings } : {}
       };
       if (result.mode === "preview") {
         const approvalRequired = removalApproval(result.diff, operations);
@@ -71110,7 +71208,10 @@ async function createMcpServer(authProvider, deps = {}) {
         name: result.flow.name,
         displayName: result.flow.properties?.displayName,
         lastModifiedTime: result.flow.properties?.lastModifiedTime,
-        ...validation?.introducedWarnings ? { validation: { introducedWarnings: validation.introducedWarnings } } : {},
+        ...validation?.introducedWarnings || validation?.unverifiedBindings ? { validation: {
+          ...validation.introducedWarnings ? { introducedWarnings: validation.introducedWarnings } : {},
+          ...validation.unverifiedBindings ? { unverifiedBindings: validation.unverifiedBindings } : {}
+        } } : {},
         ...result.flow._warnings?.length ? { warnings: result.flow._warnings } : {}
       });
     } catch (e) {
@@ -71427,13 +71528,15 @@ async function createMcpServer(authProvider, deps = {}) {
     env: external_exports.string().optional().describe("Environment ID"),
     definition: requiredJsonRecord.describe(`The flow definition to check. ${DEFINITION_ARG}`),
     connectionReferences: jsonRecord.optional().describe(`Connection refs in flow body (same shape as create_flow's connectionRefs). ${CONNECTION_REFS_ARG}`),
-    inSolution: external_exports.boolean().optional().describe("Flow is (or will be) in a solution: also warn when connections are not bound through connection references")
-  }, { readOnlyHint: true, title: "Preflight Flow" }, async ({ env, definition, connectionReferences, inSolution }) => {
+    inSolution: external_exports.boolean().optional().describe("Flow is (or will be) in a solution: also warn when connections are not bound through connection references"),
+    bindingSchemas: jsonRecord.optional().describe("Resolved Dataverse item schemas keyed by action path, as accepted by validate_flow.")
+  }, { readOnlyHint: true, title: "Preflight Flow" }, async ({ env, definition, connectionReferences, inSolution, bindingSchemas }) => {
     try {
       const envId = ctx.resolveEnv(env);
       const result = await ctx.getClient().preflightFlow(envId, definition, {
         connectionReferences,
-        inSolution
+        inSolution,
+        bindingSchemas
       });
       return safeResult(result);
     } catch (e) {
@@ -71797,9 +71900,9 @@ async function createMcpServer(authProvider, deps = {}) {
       return safeError(e);
     }
   });
-  server2.tool("validate_flow", "Pre-validate a flow definition against PA rules. Pass the complete definition as a JSON object with its connectionRefs. Returns {valid, errors?, warnings?, info?}: errors block a save; each warning names the fix and should be resolved or reported, not ignored; info notes are checks to make against the request, not defects. Set inSolution=true to also check that a solution flow binds every connection through connection references (reported as warnings).", { definition: requiredJsonRecord.describe(DEFINITION_ARG), connectionRefs: jsonRecord.optional().describe(CONNECTION_REFS_ARG), inSolution: external_exports.boolean().optional().describe("Flow is (or will be) in a solution") }, { readOnlyHint: true, title: "Validate Flow" }, async ({ definition, connectionRefs, inSolution }) => {
+  server2.tool("validate_flow", "Pre-validate a flow definition against PA rules offline. Returns {valid, errors?, warnings?, info?}: errors block a save; warnings must be resolved or reported even when valid is true. Dataverse lookup names are unverified unless a complete matching resolved dynamic schema is supplied. Set inSolution=true to also check solution connection bindings.", { definition: requiredJsonRecord.describe(DEFINITION_ARG), connectionRefs: jsonRecord.optional().describe(CONNECTION_REFS_ARG), inSolution: external_exports.boolean().optional().describe("Flow is (or will be) in a solution"), bindingSchemas: jsonRecord.optional().describe("Per-action resolved item schemas keyed by full action path (e.g. actions.Add_row). Each entry is {connector, operation, entityName, organization?, complete, schema}; schema is the resolved JSON Schema for item, and complete is true only for a complete schema. Match the action's exact connector, operation, table and organization. Missing, mismatched or incomplete schemas leave bindings unverified.") }, { readOnlyHint: true, title: "Validate Flow" }, async ({ definition, connectionRefs, inSolution, bindingSchemas }) => {
     try {
-      const { errors, warnings, info } = partitionValidation(validateDefinition(definition, connectionRefs, { inSolution, warnMissingConnectionReferences: true }));
+      const { errors, warnings, info } = partitionValidation(validateDefinition(definition, connectionRefs, { inSolution, bindingSchemas, warnMissingConnectionReferences: true }));
       return safeResult({ valid: errors.length === 0, ...errors.length ? { errors } : {}, ...warnings.length ? { warnings } : {}, ...info.length ? { info } : {} });
     } catch (e) {
       return safeError(e);

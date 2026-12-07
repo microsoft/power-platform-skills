@@ -263,7 +263,8 @@ Alternative pattern where the prompt text is defined inline in the flow (not sav
 4. `host.connectionName` must match a key in connection references
 5. `runAfter` must reference existing sibling action names
 6. No `@odata.bind` parameter names outside Dataverse connector actions
-   (`shared_commondataserviceforapps` or `shared_commondataservice`, identified by `host.apiId`)
+   (`shared_commondataserviceforapps` or `shared_commondataservice`, identified by `host.apiId`);
+   Dataverse binding keys must have a nonempty name and no path after the suffix
 7. `Initialize variable` only at the top level (`initialize-variable-nested`)
 8. Every expression function exists (`expression-unknown-function`)
 9. `body()`/`outputs()`/`actions()`/`result()` name an existing action or the
@@ -278,11 +279,53 @@ Parameters may have annotations from the connector swagger:
 
 Use `get-connector`, then `invoke-operation` or `resolve-params` to resolve these.
 
-Dataverse create/update row operations can expose lookup parameters such as
-`item/parentcustomerid_account@odata.bind`. Preserve the exact parameter name
-returned by `get_operation_details`, including the `@odata.bind` suffix; do not
-replace it with a plain field name. The value identifies the related row, for
-example `/accounts(00000000-0000-0000-0000-000000000001)`, and can also be a workflow
-expression. These parameter names are accepted by validation only for the two
-Dataverse connectors listed above; the restriction remains unchanged for other
-connectors, unknown connector IDs and non-connector actions.
+### Dataverse lookup bindings
+
+Dataverse create/update row actions can expose lookup parameters such as
+`item/parentcustomerid_account@odata.bind`. Values can be expressions; validation
+does not rewrite them. Activity-party arrays can also contain bindings, for
+example `item/activitypointer_activity_parties` with objects containing
+`partyid@odata.bind` and `participationtypemask`. Use the names and
+structure from the resolved schema for the action and table.
+
+`validate_flow` is offline. For schema validation, use `get_operation_details`
+to find the `item` dynamic resolver and its dependency mappings, then call
+`invoke_operation` with the selected table and other required dependencies.
+Extract the resolved JSON Schema for the `item` object from the resolver result;
+do not use the boolean `dynamicSchema` flag or the unresolved resolver metadata.
+Pass it to `validate_flow` as `bindingSchemas`, keyed by the full action path:
+
+```json
+{
+  "actions.Add_row": {
+    "connector": "shared_commondataserviceforapps",
+    "operation": "CreateRecord",
+    "entityName": "contacts",
+    "complete": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "parentcustomerid_account@odata.bind": { "type": "string" }
+      }
+    }
+  }
+}
+```
+
+This is an illustrative schema, not evidence that a specific table exposes that
+field. Include `organization` when the action has that parameter. Set `complete`
+to `true` only when the resolved schema is complete for this connector,
+operation, table and organization in the target environment and connection;
+the offline validator cannot independently check its provenance. Use `false`
+when the response is partial or its completeness is unknown. A missing, incomplete, mismatched, unresolved or
+unsupported schema produces an `odata-bind-unverified` warning, not proof the
+binding is correct. A name absent from a complete, matching schema produces
+`odata-bind-unknown`. A `valid: true` result can still contain warnings: resolve
+or explicitly report them.
+
+`preflight_flow` and `edit_flow` also accept `bindingSchemas`; pass the same
+schemas for an edit preview and apply. Edit results report unverified bindings
+even when they already existed. `create_flow` and `update_flow` have no supplied
+schema and report their own unverified bindings in `validationWarnings` after
+saving; a separate schema-backed validation is still required. Validation does
+not check that a related row exists or that the flow will run successfully.
