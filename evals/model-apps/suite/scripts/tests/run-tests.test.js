@@ -659,15 +659,21 @@ const BUNDLED_SHARED_SOURCES = new Set([
 // pcf ships copies of model-apps and shared files, and scripts/validate-plugin-copies.js is the one list of them. A PR that edits
 // only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
 // from the list, never written again here: a second list was how six copies came to be checked but not watched.
+// The list also holds copy sets between OTHER plugins (a test helper mobile-apps and power-pages share). Those are not
+// this plugin's copies: watching them here would run the model-apps suite for a PR that touched neither model-apps nor
+// pcf, which is exactly what this test forbids. Only the copies kept under plugins/pcf/ are read.
+const PCF_COPY_PREFIX = 'plugins/pcf/';
 function pcfCopySyncPaths() {
   const { COPY_SETS, copySetPaths } = require(path.resolve(MODEL_APPS_REPO_ROOT, 'scripts', 'validate-plugin-copies.js'));
-  return new Set(['scripts/validate-plugin-copies.js', ...COPY_SETS.flatMap((set) => copySetPaths(set).copies)]);
+  const pcfCopies = COPY_SETS.flatMap((set) => copySetPaths(set).copies).filter((file) => file.startsWith(PCF_COPY_PREFIX));
+  return new Set(['scripts/validate-plugin-copies.js', ...pcfCopies]);
 }
 
 test('the model-apps CI workflow triggers ONLY on model-apps paths and the shared sources it bundles', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   const PCF_COPY_SYNC_PATHS = pcfCopySyncPaths();
-  assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith('plugins/pcf/')), 'the copy list names pcf files');
+  assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith(PCF_COPY_PREFIX)), 'the copy list names pcf files');
+  // The filter must not name a copy another plugin keeps (see pcfCopySyncPaths): none is allowed below, so one would fail there.
   // The `paths:` block ends at the first non-list line (the blank line before `jobs:`).
   //   paths:
   //       - "plugins/model-apps/**"

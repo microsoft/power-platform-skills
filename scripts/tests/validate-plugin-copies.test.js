@@ -394,6 +394,10 @@ test('pcf emitResult must not match the source and must keep JSON error contract
 // unrelated PR instead of the one that broke it. A new copy set adds its row here.
 const COPY_SET_WORKFLOWS = {
   'pcf-from-model-apps': ['model-apps-script-tests.yml', 'pcf-script-tests.yml'],
+  // No plugin workflow: neither the mobile-apps nor the power-pages suite runs this validator, so widening their path
+  // filters would run them for the other plugin's edit and check nothing. This set is enforced only by the repository
+  // metadata workflow, which has no path filter and runs the validator on every pull request.
+  'telemetry-test-dispatchers': [],
 };
 
 // The pull-request path filter of a workflow, as its globs:
