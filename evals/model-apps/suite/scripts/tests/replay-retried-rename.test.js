@@ -1,98 +1,136 @@
 'use strict'; // @test area=support layer=unit kind=behaviour
 // SCHEDULE REPLAY, A RENAME WAITED OUT: on Windows the product repeats a rename refused with a lock code (host/rename-retry.js) until a
-// brief hold by another process ends, and the replay's trace records the refused attempt too. The comparison every recorded replay goes
-// through (helpers/seeded-names.js isRecordedTrace) counts such attempts and the rename that followed them as that one rename
-// (helpers/replay-trace.js foldRetriedRenames). These cases plant the trace text a waited-out rename prints, so they run the same on every
-// system: the platform the comparison folds for is passed in, not taken from the machine. Each case of what must still differ is one
-// way a real change could hide behind the fold.
+// brief hold by another process ends, and the replay's spies record the refused attempt too. A lifecycle replay's text counts such
+// attempts and the rename that followed them as that one rename (helpers/replay-trace.js foldRetriedRenames, applied to the replay's
+// events before they are rendered, helpers/replay-lifecycle.js), and is then compared as every recorded replay is
+// (helpers/seeded-names.js isRecordedTrace). These cases plant the events a waited-out rename leaves, so they run the same on every
+// system: the platform the fold is for is passed in, not taken from the machine. Each case of what must still differ is one way a real
+// change could hide behind the fold. Nothing here touches the file system.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { renderTrace, foldRetriedRenames, renameRefusalLimit } = require('./helpers/replay-trace.js');
 const { isRecordedTrace } = require('./helpers/seeded-names.js');
-const { foldRetriedRenames } = require('./helpers/replay-trace.js');
-const { RENAME_LOCK_CODES } = require('../../../../../plugins/model-apps/scripts/host/rename-retry.js');
+const retry = require('../../../../../plugins/model-apps/scripts/host/rename-retry.js');
 
-const WIN = { platform: 'win32' };
-const FROM = 'download/.pages-replace.<pid>.75c91629.tmp/new';
+const { RENAME_LOCK_CODES } = retry;
+const CODES = [...RENAME_LOCK_CODES];
+const swapFolder = (hex) => `download/.pages-replace.${process.pid}.${hex}.tmp`;
+const FROM = `${swapFolder('75c91629')}/new`;
 const TO = 'download/pages';
-const SWAP = `file rename ${FROM} -> ${TO}`;
-const refused = (code, from = FROM, to = TO) => `file rename FAILED ${code} ${from} -> ${to}`;
-// A trace as renderTrace prints one (header, requests, records, outcome), the page tree swapped into place by a rename. `around`
-// replaces the swap's line with the lines given; the header counts every `file` line, as renderTrace counts record operations.
-function trace(around = [SWAP], { count } = {}) {
-  const body = [
-    's1 GET /appmodules(<new1>) #1a2b3c4d5e6f',
-    '  <- s1 200 #0f1e2d3c4b5a',
-    `file write ${FROM}/<page>/page.tsx #c0ffee00aa11`,
-    ...around,
-    'file remove download/.pages-replace.<pid>.75c91629.tmp/',
-    'settled: answered',
-    'end value #aa11bb22cc33',
+// The file events the replay's spy records (helpers/schedule-replay.js moved()): `rel` is the destination, `failed` the error's code.
+const move = (from = FROM, to = TO, extra = {}) => ({ type: 'file', op: 'rename', from, rel: to, ...extra });
+const refused = (code, from = FROM, to = TO) => ({ type: 'file', op: 'rename', from, rel: to, failed: code });
+const SWAP = move();
+const LOG = { type: 'line', kind: 'log', text: 'waiting for the page folder' };
+
+// One download's events, the page tree swapped into place by a rename; `around` stands where the swap is.
+function events(around = [SWAP], hex = '75c91629') {
+  const at = (e) => (e.from === FROM ? { ...e, from: e.from.replace('75c91629', hex) } : e);
+  return [
+    { type: 'file', op: 'write', rel: `${swapFolder(hex)}/new/home/page.tsx`, content: Buffer.from('export default 1;\n') },
+    ...around.map(at),
+    { type: 'file', op: 'remove', rel: `${swapFolder(hex)}/` },
+    { type: 'settled', how: 'answered' },
   ];
-  const records = count === undefined ? body.filter((l) => l.startsWith('file ')).length : count;
-  return `# download: 1 sends, 1 releases, ${records} record operations\n${body.join('\n')}\n`;
 }
-const RECORDED = trace();
-const NOT_WAITED_OUT = ['ENOENT', 'EXDEV', 'EEXIST', 'ENOSPC', 'error'].filter((code) => !RENAME_LOCK_CODES.has(code));
+const render = (list) => renderTrace({ events: list, sends: 0, releases: 0, value: { ok: true } }, { title: 'download' });
+// A recording is the text of a replay that met no lock; a replay is folded for the platform given, as replay-lifecycle.js folds it.
+const recorded = (around, hex) => render(events(around, hex));
+const replayed = (around, { platform = 'win32', hex } = {}) => render(foldRetriedRenames(events(around, hex), { platform }));
+const RECORDED = recorded([SWAP]);
+const refusals = (n) => Array.from({ length: n }, (_, i) => refused(CODES[i % CODES.length]));
+
+test('the bound is the product\'s: renameWithRetry succeeds after that many refusals and gives up after one more', () => {
+  const limit = renameRefusalLimit();
+  assert.ok(limit >= 1, 'the product waits out at least one refusal');
+  // A rename refused `n` times, then done, through the product itself (Windows' path, a pause that returns at once). The process-wide
+  // wait total is put back, so this spends nothing of it.
+  const attempt = (n) => {
+    let calls = 0;
+    const fsImpl = { renameSync() { calls += 1; if (calls <= n) throw Object.assign(new Error('held'), { code: CODES[0] }); } };
+    const waited = retry.setProcessWaitedMs(0);
+    try {
+      retry.renameWithRetry(fsImpl, 'from', 'to', { platform: 'win32', pause: () => {} });
+      return 'done';
+    } catch {
+      return 'refused';
+    } finally {
+      retry.setProcessWaitedMs(waited);
+    }
+  };
+  assert.equal(attempt(limit), 'done', `${limit} refusals are waited out`);
+  assert.equal(attempt(limit + 1), 'refused', `${limit + 1} refusals are more than the product waits out`);
+});
 
 test('a rename refused with a lock code the product waits out, then repeated, compares as the one rename', () => {
-  assert.ok(RENAME_LOCK_CODES.size > 0);
-  for (const code of RENAME_LOCK_CODES) {
-    const replayed = trace([refused(code), SWAP]);
-    assert.equal(isRecordedTrace(RECORDED, replayed, WIN), true, code);
-    assert.equal(foldRetriedRenames(replayed, WIN), RECORDED, `${code}: only the refused attempt is gone, and the header counts what is left`);
+  assert.ok(CODES.length > 0);
+  for (const code of CODES) {
+    assert.equal(replayed([refused(code), SWAP]), RECORDED, `${code}: only the refused attempt is gone, and the header counts what is left`);
+    assert.equal(isRecordedTrace(RECORDED, replayed([refused(code), SWAP])), true, code);
   }
-  const [first, second = first] = [...RENAME_LOCK_CODES];
-  assert.equal(isRecordedTrace(RECORDED, trace([refused(first), refused(second), refused(first), SWAP]), WIN), true, 'refused three times, then done');
-  // A rename of a file that is not temporary prints its destination's content after it.
-  const file = 'file rename .maker-workspace/a.json -> .maker-workspace/b.json #0a1b2c3d4e5f';
-  assert.equal(isRecordedTrace(trace([file]), trace([refused(first, '.maker-workspace/a.json', '.maker-workspace/b.json'), file]), WIN), true);
-  // A recording that itself holds a waited-out rename reads the same way.
-  assert.equal(isRecordedTrace(trace([refused(first), SWAP]), RECORDED, WIN), true);
+  assert.equal(replayed([...refusals(renameRefusalLimit()), SWAP]), RECORDED, 'as many refusals as the product waits out, codes mixed');
+  // A rename of a file that is not temporary prints its destination's content after it (` #<digest>`).
+  const file = move('.maker-workspace/a.json', '.maker-workspace/b.json', { content: Buffer.from('{"v":1}') });
+  assert.equal(replayed([refused(CODES[0], '.maker-workspace/a.json', '.maker-workspace/b.json'), file]), recorded([file]));
   // With the seeded names moved as well (seeded-names.js): both rules apply together.
-  const moved = (text) => text.split('75c91629').join('2259de75');
-  assert.equal(isRecordedTrace(RECORDED, moved(trace([refused(first), SWAP])), WIN), true);
+  assert.notEqual(replayed([refused(CODES[0]), SWAP], { hex: '2259de75' }), RECORDED);
+  assert.equal(isRecordedTrace(RECORDED, replayed([refused(CODES[0]), SWAP], { hex: '2259de75' })), true);
+  // A recording checked out with CRLF line ends.
+  assert.equal(isRecordedTrace(RECORDED.replace(/\n/g, '\r\n'), replayed([refused(CODES[0]), SWAP])), true, 'CRLF recording');
+  assert.equal(isRecordedTrace(RECORDED.replace(/\n/g, '\r\n'), replayed([refused(CODES[0])])), false, 'CRLF recording, refused for good');
 });
 
 test('what a waited-out rename does not explain still differs', () => {
-  const [code] = [...RENAME_LOCK_CODES];
-  const LINK = `file link ${FROM} -> ${TO}`;
-  const TMP_WRITE = 'file write .maker-workspace/a.json #0a1b2c3d4e5f';
-  const LOG = 'log ⟳ waiting for the page folder';
-  const ELSEWHERE = `file rename ${FROM} -> download/pages-old`;
-  // [recorded, replayed]. Where the case is about the rule alone, the replayed trace is its recording plus refused attempts.
+  const [code] = CODES;
+  const LINK = move(FROM, TO, { op: 'link' });
+  const TMP_WRITE = { type: 'file', op: 'write', rel: '.maker-workspace/a.json', content: Buffer.from('{}') };
+  const ELSEWHERE = move(FROM, 'download/pages-old');
+  const BACKUP = move('a', 'dest #backup');
+  // [recorded around, replayed around]. Each replayed list is what a fold that wrongly dropped its refusals would turn into the
+  // recorded one, so only a fold that keeps them makes the case differ.
   const differs = {
     // (a) the rename is refused for good: no repeat follows (the product gives up and the caller handles the error).
-    'refused for good': [RECORDED, trace([refused(code)])],
-    'refused, then refused for good': [RECORDED, trace([refused(code), refused(code)])],
+    'refused for good': [[], [refused(code)]],
+    'refused twice, then for good': [[], [refused(code), refused(code)]],
+    'done, then refused for good': [[SWAP], [SWAP, refused(code)]],
     // (b) another or an extra operation.
-    'an extra record after the repeat': [RECORDED, trace([refused(code), SWAP, `file write ${TO}/extra.tsx #0a1b2c3d4e5f`])],
-    'a line between the refusal and the repeat': [trace([LOG, SWAP]), trace([refused(code), LOG, SWAP])],
-    'an extra rename, not refused': [RECORDED, trace([SWAP, SWAP])],
-    'a link refused and made again (the product never repeats one)': [trace([LINK]), trace([`file link FAILED ${code} ${FROM} -> ${TO}`, LINK])],
+    'a line between the refusal and the repeat': [[LOG, SWAP], [refused(code), LOG, SWAP]],
+    'a refused rename, then a link': [[LINK], [refused(code), LINK]],
+    'a link refused and made again (the product never repeats one)': [[LINK], [{ ...refused(code), op: 'link' }, LINK]],
     'a temporary file renamed into place prints a write, which a write made instead would print too':
-      [trace([TMP_WRITE, SWAP]), trace([refused(code, '.maker-workspace/a.json.tmp.<pid>.1', '.maker-workspace/a.json'), TMP_WRITE, SWAP])],
+      [[TMP_WRITE], [refused(code, `.maker-workspace/a.json.tmp.${process.pid}.1`, '.maker-workspace/a.json'), TMP_WRITE]],
     // (c) the repeat is not the rename that was refused.
-    'refused into another destination': [RECORDED, trace([refused(code, FROM, 'download/pages-old'), SWAP])],
-    'refused from another source': [RECORDED, trace([refused(code, 'download/.pages-replace.<pid>.0f2259de.tmp/new'), SWAP])],
-    'repeated into another destination': [trace([ELSEWHERE]), trace([refused(code), ELSEWHERE])],
-    // The header must count what the trace holds once the refusal is gone.
-    'a header that does not count the refused attempt': [RECORDED, trace([refused(code), SWAP], { count: 3 })],
+    'refused into another destination': [[SWAP], [refused(code, FROM, 'download/pages-old'), SWAP]],
+    'refused from another source': [[SWAP], [refused(code, `${swapFolder('0f2259de')}/new`), SWAP]],
+    'repeated into another destination': [[ELSEWHERE], [refused(code), ELSEWHERE]],
+    'refused with no source recorded': [[SWAP], [{ ...refused(code), from: undefined }, SWAP]],
+    // A path may read like trace syntax: paths are printed unquoted, so only the event's own fields tell these apart.
+    'refused into `dest`, then a move into `dest #backup`': [[BACKUP], [refused(code, 'a', 'dest'), BACKUP]],
+    'refused into `dest`, then a move into `dest #`': [[move('a', 'dest #')], [refused(code, 'a', 'dest'), move('a', 'dest #')]],
+    'a successful move FROM a path that reads `FAILED EPERM a`': [[BACKUP], [move(`FAILED ${code} a`, 'dest'), BACKUP]],
+    // More refusals than the product waits out before it gives up: that run cannot have ended in this rename.
+    'one refusal more than the product waits out': [[SWAP], [...refusals(renameRefusalLimit() + 1), SWAP]],
   };
   // (d) a refusal the product does not wait out: one attempt, so a repeat is a change of the code under test.
-  assert.ok(NOT_WAITED_OUT.length >= 3, 'the codes below are ones rename-retry.js does not wait out');
-  for (const other of NOT_WAITED_OUT) differs[`refused with ${other}`] = [RECORDED, trace([refused(other), SWAP])];
-  for (const [name, [recorded, replayed]] of Object.entries(differs)) {
-    assert.notEqual(replayed, recorded, name);
-    assert.equal(isRecordedTrace(recorded, replayed, WIN), false, name);
+  const notWaitedOut = ['ENOENT', 'EXDEV', 'EEXIST', 'ENOSPC', 'error'].filter((c) => !RENAME_LOCK_CODES.has(c));
+  assert.ok(notWaitedOut.length >= 3, 'the codes below are ones rename-retry.js does not wait out');
+  for (const other of notWaitedOut) differs[`refused with ${other}`] = [[SWAP], [refused(other), SWAP]];
+  for (const [name, [before, after]] of Object.entries(differs)) {
+    const recordedText = recorded(before);
+    const replayedText = replayed(after);
+    assert.notEqual(replayedText, recordedText, name);
+    assert.equal(isRecordedTrace(recordedText, replayedText), false, name);
   }
+  // The ambiguity the fold avoids: that successful move prints exactly the line a refusal prints.
+  assert.equal(render([move(`FAILED ${code} a`, 'dest')]), render([refused(code, 'a', 'dest')]));
 });
 
 test('off Windows a refused rename is never repeated by the product, so it is never folded', () => {
-  const replayed = trace([refused([...RENAME_LOCK_CODES][0]), SWAP]);
+  const list = events([refused(CODES[0]), SWAP]);
   for (const platform of ['linux', 'darwin']) {
-    assert.equal(isRecordedTrace(RECORDED, replayed, { platform }), false, platform);
-    assert.equal(foldRetriedRenames(replayed, { platform }), replayed, platform);
+    assert.equal(foldRetriedRenames(list, { platform }), list, platform);
+    assert.equal(isRecordedTrace(RECORDED, replayed([refused(CODES[0]), SWAP], { platform })), false, platform);
   }
-  // Without the option, the comparison folds as the machine it runs on.
-  assert.equal(isRecordedTrace(RECORDED, replayed), process.platform === 'win32');
+  // Without the option, the fold is for the machine it runs on.
+  assert.equal(foldRetriedRenames(list).length, process.platform === 'win32' ? list.length - 1 : list.length);
 });

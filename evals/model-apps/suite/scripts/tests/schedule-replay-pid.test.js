@@ -57,12 +57,12 @@ for (const pid of PLANTED) {
   test(`every recorded replay gives its recorded trace when the run's process id is ${pid}`, { timeout: 10 * 60 * 1000, skip }, () => {
     const plugin = path.join(PLUGIN_ROOT);
     const tmp = makeTempDir(`planted-pid-${pid}-`);
-    // The mark is kept out of `tmp`, which the product's own temporary-folder sweep works through.
-    const mark = path.join(makeTempDir(`planted-lock-${pid}-`), 'planted.txt');
+    // The mark is kept out of `tmp`, which the product's own temporary-folder sweep works through. Off Windows nothing is planted.
+    const mark = PLANT_LOCK ? path.join(makeTempDir(`planted-lock-${pid}-`), 'planted.txt') : null;
     const lock = PLANT_LOCK ? ['--require', path.join(__dirname, 'helpers', 'planted-rename-lock-preload.js')] : [];
     const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'planted-pid-preload.js'), ...lock, path.join(__dirname, 'record-schedule-replays.js'), '--check'], {
       cwd: plugin,
-      env: { ...process.env, PLANTED_PID: String(pid), PLANTED_RENAME_LOCK_MARK: mark, TEMP: tmp, TMP: tmp, TMPDIR: tmp },
+      env: { ...process.env, PLANTED_PID: String(pid), ...(mark ? { PLANTED_RENAME_LOCK_MARK: mark } : {}), TEMP: tmp, TMP: tmp, TMPDIR: tmp },
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     });
@@ -71,6 +71,6 @@ for (const pid of PLANTED) {
     const differing = verdicts.filter((line) => !/: (identical|sequential)\b/.test(line));
     assert.deepEqual(differing, [], `with process id ${pid}:\n${r.stdout.slice(0, 8000)}\n${r.stderr.slice(0, 2000)}`);
     assert.equal(r.status, 0, `record-schedule-replays --check exited ${r.status}:\n${r.stdout.slice(0, 8000)}\n${r.stderr.slice(0, 2000)}`);
-    if (PLANT_LOCK) assert.ok(fs.existsSync(mark), 'the planted lock refused no rename: no page tree was swapped into place, so the check did not hold the rule');
+    if (mark) assert.ok(fs.existsSync(mark), 'the planted lock refused no rename: no page tree was swapped into place, so the check did not hold the rule');
   });
 }

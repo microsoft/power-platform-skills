@@ -6,7 +6,7 @@
 // renameWithRetry, Windows only), so the download is unchanged, but the replay's trace also records the refused attempt:
 //   file rename FAILED EPERM download/.pages-replace.<pid>.75c91629.tmp/new -> download/pages
 //   file rename download/.pages-replace.<pid>.75c91629.tmp/new -> download/pages
-// A test cannot wait for a scanner to take the lock, so this plants it on every run: the comparison must count the refused attempt
+// A test cannot wait for a scanner to take the lock, so this plants it on every run: the replay's text must count the refused attempt
 // and its retry as the one rename it is (helpers/replay-trace.js foldRetriedRenames).
 //
 // The raw call it refuses, with the swap folder's name as host/node/page-tree-swap.js makes it (`.<prefix>.<pid>.<8 hex>.tmp`):
