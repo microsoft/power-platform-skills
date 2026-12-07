@@ -470,6 +470,58 @@ function classifyChange(before, after, { limit = 12 } = {}) {
   return { kind: reordered ? 'reordered' : 'other', lines };
 }
 
+// ---- a rename waited out ----------------------------------------------------------------------------------------------------------------
+// On Windows the product repeats a rename refused with one of the lock codes in host/rename-retry.js (RENAME_LOCK_CODES) until the brief
+// hold ends — another process (an antivirus or indexer scan, other I/O on the same volume) holding the folder just written. Which run
+// meets such a hold is the machine's, not the code's, but the trace records every attempt (renderTrace), so a loaded machine made a
+// replay differ from its recording by the refused attempt alone, e.g. the page-tree swap (host/node/page-tree-swap.js step 5):
+//   # replay: 61 sends, 61 releases, 22 record operations                                     (23 with the refused attempt)
+//   file rename FAILED EPERM download/.pages-replace.<pid>.75c91629.tmp/new -> download/pages   the refused attempt
+//   file rename download/.pages-replace.<pid>.75c91629.tmp/new -> download/pages                the same rename, repeated, done
+// foldRetriedRenames counts such attempts and the rename that followed them as that one rename: it removes each refused attempt that
+// the very next line repeats successfully (or refuses again, then repeats), and lowers the header's count of record operations to
+// match. Everything else is compared as before, so a trace still differs when the rename is refused for good (no successful line
+// follows), when any other line comes between the refusal and the repeat, when the repeat names another source or destination, when
+// the refusal's code is one the product does not wait out (ENOENT, EXDEV …), when the operation is not a rename (a link or a copy is
+// never repeated), or off Windows, where the product makes one attempt only.
+// Only a `file rename <from> -> <to>` repeat is folded. A temporary file renamed into place prints its success as a `write` or `replace`
+// of the destination (renderTrace), which a write made in the rename's place would print too, so that form is left as it is.
+const { RENAME_LOCK_CODES } = require('../../../../../../plugins/model-apps/scripts/host/rename-retry.js');
+
+const REFUSED_RENAME = /^file rename FAILED (\S+) (.+)$/;
+const RECORD_COUNT = /^(# .*, )(\d+)( record operations)$/;
+function foldRetriedRenames(text, { platform = process.platform } = {}) {
+  if (platform !== 'win32') return text;
+  const lines = String(text).split('\n');
+  const kept = [];
+  let folded = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const refused = REFUSED_RENAME.exec(lines[i]);
+    if (refused && RENAME_LOCK_CODES.has(refused[1])) {
+      const move = refused[2];
+      let next = i + 1;
+      while (next < lines.length) {
+        const again = REFUSED_RENAME.exec(lines[next]);
+        if (!again || again[2] !== move || !RENAME_LOCK_CODES.has(again[1])) break;
+        next += 1;
+      }
+      // A rename of a file that is not temporary also prints its destination's content digest after the success (` #<digest>`).
+      const done = lines[next];
+      if (done !== undefined && (done === `file rename ${move}` || (done.startsWith(`file rename ${move} #`) && !/\s/.test(done.slice(`file rename ${move} #`.length))))) {
+        folded += next - i;
+        i = next - 1;
+        continue;
+      }
+    }
+    kept.push(lines[i]);
+  }
+  if (folded) {
+    const header = RECORD_COUNT.exec(kept[0] || '');
+    if (header) kept[0] = `${header[1]}${Number(header[2]) - folded}${header[3]}`;
+  }
+  return kept.join('\n');
+}
+
 const INVARIANTS = { markBeforeSend, nothingAfterRelease, publishAfterWrites, leasesReleased, resendAllowed, noImpersonation };
 function checkInvariants(events, options) {
   const out = {};
@@ -480,4 +532,4 @@ function checkInvariants(events, options) {
   return out;
 }
 
-module.exports = { renderTrace, outcomeText, canonical, masker, checkInvariants, classifyChange, traceItems, INVARIANTS, publishOf, isPublish, isWrite, parseJson, LOCK, PENDING_PAGE };
+module.exports = { renderTrace, outcomeText, canonical, masker, checkInvariants, classifyChange, traceItems, foldRetriedRenames, INVARIANTS, publishOf, isPublish, isWrite, parseJson, LOCK, PENDING_PAGE };

@@ -18,6 +18,11 @@
 // So each such hex is named by the order it first appears in (<seeded1>, <seeded2>, …), on every system: a name made again, or two
 // names that are one, still differ, and so does every other byte of the trace; only the stream position — how many bytes the machine's
 // temp folder took before the name was drawn — is not compared.
+// The machine also decides whether a rename meets a brief Windows lock that the product waits out: both texts are first read with each
+// such wait counted as the one rename it is (replay-trace.js foldRetriedRenames, which says what still differs). `options.platform` is
+// for that fold's tests; every caller compares as the platform it runs on.
+const { foldRetriedRenames } = require('./replay-trace.js');
+
 const SEEDED_NAME = /(?<=\.<pid>\.)[0-9a-f]{8}(?=\.tmp(?![0-9A-Za-z]))/g;
 
 function seededNamesInOrder(text) {
@@ -28,8 +33,11 @@ function seededNamesInOrder(text) {
   });
 }
 
-function isRecordedTrace(recorded, replayed) {
-  return recorded === replayed || seededNamesInOrder(recorded) === seededNamesInOrder(replayed);
+function isRecordedTrace(recorded, replayed, options) {
+  if (recorded === replayed) return true;
+  const a = foldRetriedRenames(recorded, options);
+  const b = foldRetriedRenames(replayed, options);
+  return a === b || seededNamesInOrder(a) === seededNamesInOrder(b);
 }
 
 module.exports = { isRecordedTrace, seededNamesInOrder };
