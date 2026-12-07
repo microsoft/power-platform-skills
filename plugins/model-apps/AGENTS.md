@@ -7626,6 +7626,74 @@ a shorter name — the digest cut to 12 characters — and its test writes it un
 `scripts/tests/helpers/digest-fixture-names.js` (`copyFixture`, `storedName`, `storedPath`); the real names come from the
 fixture's provenance or the test. The bytes stay the fixture's.
 
+### Command-line differential
+
+`evals/model-apps/suite/scripts/tests/helpers/cli-differential.js` records what the command lines do on the plugin
+folder of any **commit** (written out from git's object store), against the suite's fake Dataverse: each request's raw
+line, header lines and body in the order the client dispatched them, with every wait armed before it (any length, by
+the delay asked), each token the fake `az` issued (a new generation per call, so a resend after a refresh must carry the
+new one), retries with their token and waits, stdout and stderr byte for byte (a CR and a byte-order mark stay), the exit
+code, every file-system call with its mode and flags (bytes written to a file later deleted, through a stream too, deletes
+and renames included) and the end state of the workspace / home / temp folders. It runs 134 scenarios: the entry and
+`--help` path of every command line, lint, plan, apply (cold, again, changed-only, three pages), verify, download
+(multi-page and interrupted reads), teardown plan and apply, raw requests (500 / 502 / POST 500), 401 / 429 / 503 /
+deadlock faults (a 401 on the verify pass's last read, and one on a read sent while sibling reads are open), a 429 whose `Retry-After` (3 s) is longer than the client's own backoff, the publish busy error (`0x80071151`) and secret-shaped markers in success output,
+error output and persisted files. Every scheduled fault must fire.
+
+Rules, so that a PASS means nothing changed and a FAIL means something did:
+
+- **Compare raw, normalise narrowly.** A value is replaced only at a named position (a JSON field, a header, the file
+  name of one named artifact) or as an exact match of a long value the run itself issued, and only after it is validated
+  (a derived value recomputed from ITS source: a digest field from its own document and recipe, an owner stamp's start
+  ticks from the process that listed them). No time is replaced: `Date` in the recorded process reads the recorder's
+  clock (`helpers/cli-differential-preload.js`: it starts at 2025-01-01 and moves only when one of the command's own
+  waits ends), and every child process it starts gets one from the time of its spawn (`helpers/cli-differential-clock.js`,
+  through `NODE_OPTIONS`), so a time one second off is a difference. Each rule is in the `VOLATILE` table near the top
+  of `cli-differential.js` with its position and its check; each recording counts what every rule replaced, and a rule no committed baseline applies is
+  deleted. Short values (a pid, a port, the user or host name, a 3-character random draw) are never searched for: the
+  preload makes `crypto.randomBytes` and `Math.random` deterministic per scenario instead. There is no global GUID,
+  digest, number or CRLF rule.
+- **Order.** Requests are compared in dispatch order, in `diff` and in `check` alike; nothing is sorted. The fake
+  answers the measured run's requests one at a time, in dispatch order (`answerSequencer`): the next is answered once
+  the process has done all it does in reply to the last (the preload's `settled`: no tape write, no short timer, no
+  child it waits for and no I/O in flight for three turns of its event loop). So a fan-out whose follow-ups go out as
+  their own answers come (`engine/verify/check-plan.js` runs a verify pass's checks four at a time;
+  `engine/build/apply-discovery.js` looks the solution and the app up side by side) dispatches in one order on every
+  run, however loaded the machine. A fault marked `resend: true` holds every other answer until its resend arrives. If
+  nothing can be answered for 20 s, or a request reached the fake off the tape, the recording is unusable (exit 2).
+- **Observe, and make deterministic only what must be.** The recorder neither handles a product error nor changes a
+  header; it seeds `Math.random`, derives `crypto.randomBytes`, and runs `Date` on its clock (above). A request to
+  another host, or one never completed, is recorded, and the client's tape is reconciled with what the fake received.
+  A request the fake received that is not on the client's tape makes the recording unusable (exit 2).
+- **Approvals.** A change that alters the command line on purpose adds an entry to
+  `scripts/tests/fixtures/approved-changes.json` (its `about` is the schema): the scenarios, the part, the change kind
+  (`added`, `removed`, `changed`, `moved`), the exact subject (or a pattern without open-ended runs), the old and new
+  values and how many differences it covers in EACH scenario it lists (never pooled across them). It explains nothing
+  else; a stale, ambiguous or over-broad entry fails, per scenario.
+  `approved-changes.pins.json` pins each entry once it is in a base commit, so it cannot be edited or deleted silently.
+
+From `evals/model-apps/suite` (exit 0 PASS, 1 FAIL, 2 cannot compare):
+
+```bash
+node scripts/tests/helpers/cli-differential.js diff --base HEAD~1     # this commit against its parent: RESULT: PASS|FAIL
+node scripts/tests/helpers/cli-differential.js check --baseline engine # the committed baseline still reproduces
+node scripts/tests/helpers/cli-differential.js check --baseline engine --out rec.json   # and keeps the full recording to compare
+node scripts/tests/helpers/cli-differential.js measure --trees <commit>,<commit>   # time, memory, modules, requests
+```
+
+`fixtures/cli-baselines/` holds per-scenario digests of the build engine as merged to `main` (`engine.json`, commit
+91e5124e7) and of the released 2.28.0 (`released-2.28.0.json`, commit 8bbba80a6, the performance floor; the scenarios of
+command lines it does not have are recorded as absent). The digest keeps every part in the order the recording has it.
+Baselines are recorded on Windows and reproduce idle, beside a running test area, and with `TEMP` moved; on another
+platform `check` prints `SKIPPED, NOT PASSED` and exits 2, while `diff` (both sides recorded on the same machine)
+works anywhere. `scripts/tests/cli-differential.test.js` proves the recorder on planted trees (about 20 s); a full
+recording takes 20-35 s idle and up to about 100 s on a loaded machine (`diff` records two trees).
+
+Not covered yet — the unit that changes one of these paths adds its scenario first (`NOT_COVERED` in the helper): a
+connection reset or a cut-off answer body mid-request; a command line killed mid-write and run again; the genpage
+page-turn workflow end to end; the data-fix workflow; the solution settings workflow; publishing beyond one refused
+PublishXml.
+
 ## Eval Suite
 
 The plugin has a 3-layer eval suite under `evals/model-apps/genpage/`. Two

@@ -21,8 +21,9 @@
 // line leaves out: { line, n?, mode?, flags?, data?, result }. `mode` is a permission argument (chmod, mkdir, open, writeFile) as octal
 // text, `flags` an open flag (or copyFile's, rm's options), `data` the bytes a write handed over (base64: what was written, even to a file
 // deleted before the run ended), and `result` how the call ended — `ok` or the error's code — as its throw, callback or promise reported
-// it. Repeats are collapsed only when the whole object is the same. A write stream's bytes are not in `data` (Node writes them from its
-// own code, which is not logged): what such a stream left is in the file itself. Without the variable, the format above is unchanged.
+// it. Repeats are collapsed only when the whole object is the same. A write stream's bytes (createWriteStream, of `node:fs` or of a handle)
+// are its entry's `data` too: what was handed to its write() and end(), in order, joined at exit — Node writes them to the descriptor
+// from its own code, which is not logged, so the stream itself is spied on. Without the variable, the format above is unchanged.
 const fs = require('node:fs');
 
 const log = process.env.FS_EFFECTS_LOG;
@@ -140,6 +141,29 @@ function settled(entry, args, callbackForm, call) {
   return answer;
 }
 
+// The bytes handed to a write stream, joined at exit into its entry's `data`. A chunk is a Buffer/typed array, or a string in the
+// encoding given with it, else in the stream's default encoding (`setDefaultEncoding`, held in `_writableState.defaultEncoding`).
+const streamed = [];
+function captureStream(entry, stream) {
+  if (!entry || !stream || typeof stream.write !== 'function') return stream;
+  const chunks = [];
+  streamed.push({ entry, chunks });
+  const add = (chunk, encoding) => {
+    if (chunk === undefined || chunk === null || typeof chunk === 'function') return;
+    const as = typeof encoding === 'string' ? encoding : (stream._writableState && stream._writableState.defaultEncoding) || 'utf8';
+    if (typeof chunk === 'string') chunks.push(Buffer.from(chunk, as));
+    // Copied now: a stream holds the caller's buffer until it is written, and a caller may reuse or clear it once the write's callback
+    // ran; what was written is what the buffer held at write() / end(), not at exit.
+    else if (ArrayBuffer.isView(chunk)) chunks.push(Buffer.from(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)));
+    else chunks.push(Buffer.from(`<${typeof chunk}>`));
+  };
+  const write = stream.write;
+  stream.write = function spiedWrite(chunk, encoding, ...rest) { add(chunk, encoding); return write.call(this, chunk, encoding, ...rest); };
+  const end = stream.end;
+  stream.end = function spiedEnd(chunk, encoding, ...rest) { add(chunk, encoding); return end.call(this, chunk, encoding, ...rest); };
+  return stream;
+}
+
 function wrap(target, name, lineOf, after, op) {
   const original = target[name];
   if (typeof original !== 'function') return;
@@ -148,7 +172,7 @@ function wrap(target, name, lineOf, after, op) {
   target[name] = function spied(...args) {
     const entry = record(lineOf(args), detail && op ? infoOf(op, args) : null);
     const answer = settled(entry, args, callbackForm, (a) => original.apply(this, a));
-    return after ? after(args, answer) : answer;
+    return after ? after(args, answer, entry) : answer;
   };
 }
 
@@ -209,7 +233,8 @@ function spyOnHandles(handle) {
       // A handle's own methods take what the descriptor forms take after the descriptor: (data, …) for write and writeFile, (mode) for chmod.
       const as = op === 'chmod' ? 'fchmod' : op === 'truncate' ? 'ftruncate' : op;
       const entry = record(`handle.${op} ${handlePaths.has(this) ? handlePaths.get(this) : '<not opened here>'}`, detail ? infoOf(as, [this, ...args]) : null);
-      return settled(entry, args, false, (a) => spied.apply(this, a));
+      const answer = settled(entry, args, false, (a) => spied.apply(this, a));
+      return op === 'createWriteStream' ? captureStream(entry, answer) : answer;
     };
   }
 }
@@ -219,10 +244,11 @@ wrap(fs.promises, 'open', (args) => (isWritable(args[1]) ? `open ${text(args[0])
   spyOnHandles(handle);
   return handle;
 }), 'open');
-wrap(fs, 'createWriteStream', (args) => `createWriteStream ${text(args[0])}`, null, 'stream');
+wrap(fs, 'createWriteStream', (args) => `createWriteStream ${text(args[0])}`, (args, stream, entry) => captureStream(entry, stream), 'stream');
 
 if (log && detail) {
   process.on('exit', () => {
+    for (const { entry, chunks } of streamed) if (chunks.length > 0) entry.data = Buffer.concat(chunks).toString('base64');
     const out = [];
     for (const entry of entries) {
       const last = out[out.length - 1];

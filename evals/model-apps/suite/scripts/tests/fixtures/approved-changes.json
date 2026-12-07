@@ -1,0 +1,28 @@
+{
+  "about": [
+    "The approved changes to what the model-apps command lines do, as the command-line differential observes it (scripts/tests/helpers/cli-differential.js).",
+    "A change that is meant to keep the command line as it was adds no entry here; a change that alters it on purpose adds one entry per kind of difference, in the same commit, and its pin in approved-changes.pins.json.",
+    "A comparison of two commits applies the entries in the newer commit's list and not in the older one's: against a change's parent, the change's own entries; against a baseline, every entry added since.",
+    "An entry explains a difference only when the scenario, part, change, subject, before and after are all the entry's, and it must explain exactly `count` differences: fewer is stale, more is over-broad, and both fail, as does a difference no entry explains or two entries explain.",
+    "Entries are never edited or deleted after they are merged (the pins file holds each entry's sha256, and a comparison fails when an entry of the older commit changed): a later change that undoes one adds its own."
+  ],
+  "entrySchema": {
+    "id": "CLI-<n>: the next free number; never reused",
+    "unit": "the change that made it, a lower-case slug",
+    "match": {
+      "scenarios": "a list of scenario ids from cli-differential.js SCENARIOS (no wildcard; an unknown id is refused)",
+      "part": "one of scenario, exit, requests, unmatched, tokens, retries, spawns, waits, stdout, stderr, fileOps, files, problems",
+      "change": "one of added, removed, changed, moved",
+      "subject": "the exact subject of the difference as `diff` prints it (a request's `METHOD /path?query`, with ` headers`, ` body`, ` status` … for a changed field; an output line; a file's path; `exit`)",
+      "subjectPattern": "instead of subject: an anchored (^…$) pattern with no open-ended wildcard (.*, .+, \\S+, [^x]* …) that matches no generic subject"
+    },
+    "before": "the old value exactly as `diff --out` records it (null when that side has none)",
+    "after": "the new value exactly as `diff --out` records it (null when that side has none)",
+    "count": "how many differences the entry explains, over every scenario it names",
+    "why": "the reason, in public wording",
+    "affected": "who notices: makers, agents, scripts that read the output, or none",
+    "changelog": "the CHANGELOG line, or null when the change is not user-visible",
+    "test": "the test that pins the new behaviour"
+  },
+  "entries": []
+}
