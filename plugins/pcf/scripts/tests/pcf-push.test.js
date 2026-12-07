@@ -785,3 +785,13 @@ test('pushCompletion maps each push result to its outcome, error class and regis
   assert.deepEqual(pushCompletion({ stage: 'push' }),
     { outcome: 'failure', errorClass: 'deploy-failed', eventInfo: info({ registration: 'not-verified', steps: { push: { error: 1 } }, haltPhase: 'push' }) });
 });
+test('a publish that fails is reported with the error and the platform message read for shapes whole, before the cut to 300 characters', async () => {
+  const { retryPublishAll } = require('../lib/pcf-publish-retry.js');
+  // Each cut falls eight characters into the JWT's second part: what is left of it is no shape.
+  const jwt = 'eyJhbGciOiJub25lIn0.c2Vjb25kUGFydFNlY3JldA.c2lnbmF0dXJl';
+  const options = { sleep: async () => {}, delays: [0] };
+  const thrown = await retryPublishAll({ post: async () => { throw new Error(`${'x'.repeat(271)} ${jwt}`); } }, options);
+  const answered = await retryPublishAll({ post: async () => ({ status: 400, body: { error: { message: `${'x'.repeat(271)} ${jwt}` } } }) }, options);
+  assert.deepEqual([thrown.outcome, answered.outcome], ['indeterminate', 'error']);
+  assert.deepEqual([thrown.reason.includes('c2Vjb25k'), answered.reason.includes('c2Vjb25k')], [false, false], `${thrown.reason}\n${answered.reason}`);
+});

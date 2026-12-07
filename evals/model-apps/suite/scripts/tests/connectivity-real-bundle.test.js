@@ -553,6 +553,23 @@ test('PROCESS: with no Azure CLI token list-connections.js asks pac and sends no
   assert.deepStrictEqual(run.tokenReads, { dataverse: 1, powerApps: 1 }, 'a Public org reads both tokens first — the preflight that found the Power Apps one missing');
 });
 
+test('PROCESS: when pac, asked with no Azure CLI token, fails and prints a token by its shape and a URL with a query, list-connections.js says why with neither — on stdout, parsed, and on stderr', () => {
+  const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS } = require('./helpers/synthetic-token.js');
+  const said = `Error: https://contoso.blob.core.windows.net/p/c.json?sv=2024&sig=abc refused Bearer ${SHAPED_OPAQUE}\n{"token":"${SHAPED_JWT}"}\nAccountKey=${SHAPED_KEY};`;
+  const run = runScript('list-connections.js', [ORG], {
+    platform: { connections: CONNECTIONS, references: REFERENCES, noPowerAppsToken: true },
+    pac: { responses: [{ match: ['connection', 'list'], status: 1, stdout: '', stderr: said }] },
+  });
+  assert.strictEqual(run.status, 1, run.stderr);
+  const out = JSON.parse(run.lines[0]);
+  assert.strictEqual(out.ok, false);
+  assert.ok(out.error.includes('Error: https://contoso.blob.core.windows.net/p/c.json refused Bearer <token>\n{"token":"<token>"}\nAccountKey=<token>;'), out.error);
+  for (const text of [run.stdout, run.stderr]) {
+    for (const secret of SHAPED_SECRETS) assert.ok(!text.includes(secret), text);
+    assert.ok(!text.includes('sig=abc'), text);
+  }
+});
+
 test('PROCESS: a failure of a route that serves fails list-connections.js — exit 1, an ok:false line with the SDK\'s code, its words on stderr — and pac is never run', () => {
   const run = runScript('list-connections.js', [ORG], {
     platform: { connections: CONNECTIONS, failures: [{ host: 'api.bap.microsoft.com', status: 500, body: { error: { message: 'The gateway failed' } } }] },

@@ -458,6 +458,9 @@ function recordDifferences(record, golden, { before, platform = process.platform
 //                page manifest is moved after the last step (engine/teardown/run-guard.js planFor), so it is deleted only by a run no
 //                survivor stopped: its label leaves the web-resources section, a section of its own is printed after the last one, and
 //                the steps are numbered again. The older plan deleted it among the web resources.
+//   query        (every case whose golden quotes a failed request) a diagnostic quotes the request it failed on WITHOUT its query: the
+//                SDK's `HTTP <status> from <url>?<query>: <words>` is said `HTTP <status> from <url>: <words>` (engine/support/err-msg.js
+//                rebuilds it from the error's own url). Only the query goes, in both streams; the words around it stay.
 const PAGES_STEP = 'generative pages proven for this app';
 const WORKSPACE_PREFIX = '<work>/app/.maker-workspace/';
 const ALIAS = /^app\/\.maker-workspace\/(PAGE-OWNERSHIP\.created\.[0-9a-f]{64}\.json)$/;
@@ -465,7 +468,14 @@ const MANIFEST_LABEL = /^web resource \S+ \(page manifest\)$/;
 const APPROVED = Object.freeze(Object.fromEntries(Object.keys(CASES).map((name) => [name, Object.freeze(['scratch',
   ...(['malformed-receipt', 'misnamed-receipt'].includes(name) ? ['record-name'] : []),
   ...(name === 'alias-receipt' ? ['refused'] : []),
-  ...(name === 'invalid-spec' ? [] : ['manifest-last'])])])));
+  ...(name === 'invalid-spec' ? [] : ['manifest-last']),
+  ...(name === 'unauthorized' ? ['query'] : [])])])));
+
+// A failed request as a golden quotes it, e.g.
+//   HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName: The user is …
+// The query is what follows the path's `?` up to the `: ` that opens the service's words (a query these goldens quote holds no `: `).
+const QUOTED_QUERY = /(HTTP \d{3} from https:\/\/[^\s?"]+)\?[^\s"]*?(?=: )/g;
+const withoutQuotedQuery = (text) => text.replace(QUOTED_QUERY, '$1');
 
 // The page manifest moved after the last step, in both streams. The progress stream prints each step under its phase's section,
 // a blank line before every section but the first:
@@ -514,6 +524,11 @@ function approvedRecord(name, golden) {
     record.stdout = golden.stdout.split(WORKSPACE_PREFIX).join('');
     record.stderr = golden.stderr.split(WORKSPACE_PREFIX).join('');
   }
+  if (differences.includes('query')) {
+    assert.ok(golden.stdout.search(QUOTED_QUERY) >= 0 && golden.stderr.search(QUOTED_QUERY) >= 0, `${name}: the golden quotes a failed request's query`);
+    record.stdout = withoutQuotedQuery(record.stdout);
+    record.stderr = withoutQuotedQuery(record.stderr);
+  }
   if (differences.includes('manifest-last')) {
     const moved = manifestLast(record.stdout, record.stderr);
     assert.ok(moved, `${name}: the golden's plan deletes the page manifest`);
@@ -551,5 +566,5 @@ function approvedPin(approved) {
 
 module.exports = {
   CASES, runCase, goldenFile, recordText, GOLDEN_DIR, ORG, TOKEN, TEARDOWN, FILE_FIELDS, neutralOf, fileEffectProblems, recordDifferences,
-  PAGES_STEP, APPROVED, approvedRecord, approvedFile, approvedPin,
+  PAGES_STEP, APPROVED, approvedRecord, approvedFile, approvedPin, withoutQuotedQuery,
 };

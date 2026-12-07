@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1190 stamped files.
+1191 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
-| hosts | 117 | 4 | 6 | 8 | 0 | 135 |
+| hosts | 118 | 4 | 6 | 8 | 0 | 136 |
 | support | 48 | 4 | 4 | 1 | 0 | 57 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -1141,6 +1141,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/lcid-cultures.test.js`
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
+    - `scripts/tests/output-shape-sinks.test.js`
     - `scripts/tests/page-operations-node.test.js`
     - `scripts/tests/page-upload-ports-conformance.test.js`
     - `scripts/tests/plan-ports-conformance.test.js`

@@ -125,6 +125,16 @@ test('the dependents reader follows every page, deduplicates and refuses a malfo
   await assert.rejects(readWebResourceDependents(client({ value: [{ dependentcomponenttype: 60 }] }))(WID), { code: 'WEB_RESOURCE_DEPENDENTS_UNREADABLE' });
 });
 
+test('a refused dependents read names the web resource it was about, from the request the tool made — the URL it quotes has lost its query, and with it the parameter values', async () => {
+  const refused = { get: async () => ({ status: 403, body: { error: { message: 'not allowed' } } }) };
+  await assert.rejects(readWebResourceDependents(refused)(WID.toUpperCase()), {
+    code: 'WEB_RESOURCE_DEPENDENTS_UNREADABLE',
+    message: `web resource dependents: HTTP 403 from /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2) for web resource ${WID}: not allowed`,
+  });
+  // Every other message of the reader is as it was.
+  await assert.rejects(readWebResourceDependents({ get: async () => ({ status: 200, body: {} }) })(WID), { message: 'web resource dependents: no readable result set' });
+});
+
 test('a receipt wins over equal bytes: the recorded row is written again by its id, and the receipt clears only after settlement', async () => {
   const srv = server('var v = 2;');
   const cleared = [];

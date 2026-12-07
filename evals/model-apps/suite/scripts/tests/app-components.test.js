@@ -198,20 +198,22 @@ test('collectionRows hands an absolute link to get as it is when the client has 
 });
 
 test('collectionRows reports a refused page with the label, the status, the URL and the platform\'s own words — and the code it was asked for', async () => {
+  const bare = (url) => url.split('?')[0];
   const refused = { status: 403, body: { error: { code: '0x80040220', message: 'The user is not a member of the organization.' } } };
   const client = { get: async () => refused, apiUrl: (p) => `${ORIGIN}/api/data/v9.0${p}` };
   await assert.rejects(collectionRows(client, FIRST, 'the apps'), (error) => {
     assert.equal(error.code, 'APP_COMPONENTS_UNVERIFIED', 'the default');
     assert.equal(error.statusCode, 403);
-    assert.equal(error.message, `the apps: HTTP 403 from ${ORIGIN}/api/data/v9.0${FIRST}: The user is not a member of the organization.`);
+    // The URL is quoted without its query: the old text with only `?$select=…` (or a skip token) taken out.
+    assert.equal(error.message, `the apps: HTTP 403 from ${ORIGIN}/api/data/v9.0${bare(FIRST)}: The user is not a member of the organization.`);
     return true;
   });
   await assert.rejects(collectionRows(client, FIRST, 'the apps', { code: 'CONNECTION_ERROR' }), (error) => error.code === 'CONNECTION_ERROR' && error.statusCode === 403);
   // No platform message and no apiUrl on the client: the status and the path, and nothing invented.
-  await assert.rejects(collectionRows({ get: async () => ({ status: 500, body: null }) }, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 500 from ${FIRST}` && error.statusCode === 500);
+  await assert.rejects(collectionRows({ get: async () => ({ status: 500, body: null }) }, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 500 from ${bare(FIRST)}` && error.statusCode === 500);
   // A refused ABSOLUTE page names that link, as it is.
   const later = { get: async () => response([], 200, { '@odata.nextLink': NEXT }), getAbsolute: async () => refused, apiUrl: () => { throw new Error('an absolute link has no API root to add'); } };
-  await assert.rejects(collectionRows(later, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 403 from ${NEXT}: The user is not a member of the organization.`);
+  await assert.rejects(collectionRows(later, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 403 from ${bare(NEXT)}: The user is not a member of the organization.`);
 });
 
 test('collectionRows fails closed, with the code it was asked for: an answer that is no list, a link that is no link, a page that repeats', async () => {
