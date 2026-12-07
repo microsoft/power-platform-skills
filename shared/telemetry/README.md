@@ -61,23 +61,32 @@ the next pass starts again from the top. Each sweep checks up to 2,000 directori
 whatever it does not reach is saved to `.prune-queue`, so the next sweep resumes there
 without reading the folder again. The queue holds folder names only (about 4 MB for
 100,000 typical session ids), is written only when a pass needs more than one sweep, and is
-deleted when the pass finishes. Everything one sweep does, listing and skipping
-included, stops after about 250 ms; the budget is checked between file operations, so
-one slow operation (for example removing a large folder) can overrun it. When no sweep
-is due, retention adds one small file read to a new session. On a machine with more
-session directories than one sweep covers, an expired directory can therefore remain
-past 14 days until a pass reaches it; with a stable listing order every directory is
-reached within one trip through the listing. A sessions folder so large or slow that a
-sweep cannot even skip to where the last pass stopped within its budget is cleaned only
-as far as one sweep can read. Besides the queue, the sweep keeps `.prune-state.json`
-(time of the last sweep and where to continue) and `.prune.lock` (held only while a
-sweep runs, so concurrent runs do not sweep twice; a run releases only its own lock).
-A lock left by a run that stopped, a state file or lock dated in the future after a clock
-change, or a state file that cannot be parsed does not hold clean-up off. These files
-are replaced by renaming a new file into place and are never followed through a link;
-if something other than a regular file (a folder, a link) is at one of their names,
-clean-up is skipped and that object is left alone. A session entry that is a link or
-junction is never followed or removed.
+deleted when the pass finishes; a queue that could not be deleted is removed by the
+next sweep. Everything one sweep does, listing and skipping included, stops after
+about 250 ms; the budget is checked between file operations, so one slow operation
+(for example removing a large folder) can overrun it. When no sweep is due, retention
+adds one small file read to a new session. A session directory is removed only when
+its `events.jsonl` is older than 14 days, or, if it has none, the directory itself is;
+a directory whose `events.jsonl` is a link, a folder or anything else that is not a
+regular file is kept. On a machine with more session directories than one sweep
+covers, an expired directory can remain past 14 days until a pass reaches it. Every
+directory is reached within one trip through the listing only if the listing order
+stays the same between passes; if the order changes, coverage is best-effort. A
+sessions folder so large or slow that a sweep cannot even skip to where the last pass
+stopped within its budget is cleaned only as far as one sweep reads. Besides the queue,
+the sweep keeps `.prune-state.json` (time of the last sweep and where to continue) and
+`.prune.lock`. The lock only avoids duplicate work: a run releases only its own lock,
+though a run paused for more than five minutes between checking and removing it can
+remove a newer run's lock. Two sweeps that overlap are harmless; neither removes
+anything a single sweep would keep. A lock left by a run that stopped, a state file or
+lock dated in the future after a clock change, or a state file that cannot be parsed
+does not hold clean-up off. These files are written complete under a temporary name
+and then renamed (the lock: linked) into place, and are checked without following links
+just before each use (a check another process could race; this clean-up does not
+defend against that). If something other
+than a regular file (a folder, a link) is at one of their names, clean-up is skipped
+and that object is left alone. A session entry that is a link or junction is never
+followed or removed.
 An individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
 
 ### Current adopters
