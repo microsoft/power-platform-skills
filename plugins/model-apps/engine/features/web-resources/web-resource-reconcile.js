@@ -45,7 +45,7 @@ const { sha256 } = require('../../support/hash.js');
 const { decodeBase64 } = require('../../support/base64.js');
 const { encodeUtf8 } = require('../../support/utf8.js');
 const { bytesView, bytesEqual } = require('../../support/bytes.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataFilterLiteral, sameODataString } = require('../../contract/odata.js');
 const { collectionRows } = require('../../managed/app-components.js');
 const { runManagedCreate } = require('../../managed/create.js');
 const {
@@ -180,15 +180,19 @@ function webResourceReads(client) {
     async byName(name) {
       let rows;
       try {
-        rows = await collectionRows(client, `/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '${odataLit(name)}'`, 'web resource lookup', { code: 'WEB_RESOURCE_LOOKUP_UNREADABLE' });
+        // The name goes into the $filter as one encoded literal (odataFilterLiteral): a reserved character in it cannot change the query.
+        rows = await collectionRows(client, `/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq ${odataFilterLiteral(name)}`, 'web resource lookup', { code: 'WEB_RESOURCE_LOOKUP_UNREADABLE' });
       } catch {
         return { state: 'unreadable' };
       }
       const out = [];
       for (const r of rows) {
         if (!r || typeof r.name !== 'string' || !normalizeGuid(r.webresourceid)) return { state: 'unreadable' };
-        // `eq` on a string column is case-insensitive; the name is unique ignoring case.
-        if (r.name.toLowerCase() === String(name).toLowerCase()) out.push({ id: normalizeGuid(r.webresourceid), name: r.name, type: Number(r.webresourcetype), etag: r['@odata.etag'] });
+        // `eq` on a string column is case-insensitive; the name is unique ignoring case. A row of another name answers a question
+        // that was not asked: the lookup cannot be read, never "absent" — an answer read as absent would have the run create a
+        // second resource of the name.
+        if (!sameODataString(r.name, String(name))) return { state: 'unreadable' };
+        out.push({ id: normalizeGuid(r.webresourceid), name: r.name, type: Number(r.webresourcetype), etag: r['@odata.etag'] });
       }
       return { state: 'ok', rows: out };
     },

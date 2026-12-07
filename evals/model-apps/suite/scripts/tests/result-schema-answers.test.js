@@ -240,9 +240,10 @@ BRANCHES.push(
 // `request`: an app, a page and a connection reference added; a request answered with its headers. The raw requests read the URL with
 // the engine's url service, so their run is handed the facts the engine hands it (engine/services.js).
 const PAGE_ENV = {
+  origin: () => ENV,
   request: async ({ method, path }) => {
     if (method === 'POST') return { status: 204, data: null };
-    if (path.startsWith('connectionreferences')) return { status: 200, data: { value: [{ connectionreferenceid: '33333333-3333-4333-8333-333333333333' }] } };
+    if (path.startsWith('connectionreferences')) return { status: 200, data: { value: [{ connectionreferenceid: '33333333-3333-4333-8333-333333333333', connectionreferencelogicalname: 'cto_sharepoint' }] } };
     return { status: 200, data: { ObjectTypeCode: 10123 } };
   },
   ensureOk: () => {},

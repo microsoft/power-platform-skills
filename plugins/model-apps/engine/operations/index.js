@@ -169,6 +169,7 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'solution.addPage': () => {
     require('../features/pages/solution.js');
+    require('../support/shown-text.js');
   },
   'dataverse.request': () => {
     require('../transport/web-api-request.js');

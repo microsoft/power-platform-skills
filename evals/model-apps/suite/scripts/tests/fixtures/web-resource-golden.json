@@ -4073,21 +4073,7 @@
    "name": "by name",
    "member": "byName",
    "answer": {
-    "state": "ok",
-    "rows": [
-     {
-      "id": "11111111-1111-1111-1111-111111111111",
-      "name": "contoso_/scripts/form.js",
-      "type": 3,
-      "etag": "W/\"5197\""
-     },
-     {
-      "id": "33333333-3333-3333-3333-333333333333",
-      "name": "CONTOSO_/SCRIPTS/FORM.JS",
-      "type": 3,
-      "etag": "W/\"5197\""
-     }
-    ]
+    "state": "unreadable"
    },
    "requests": [
     "GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq 'contoso_/scripts/form.js'"
@@ -7390,91 +7376,35 @@
     "key": "contoso_/scripts/form.js",
     "name": "contoso_/scripts/form.js",
     "id": null,
-    "action": "create",
-    "operations": [
+    "action": null,
+    "operations": [],
+    "refused": [],
+    "unknown": [
      {
       "key": "contoso_/scripts/form.js",
-      "kind": "web-resource",
-      "target": null,
-      "action": "create",
-      "destructive": false,
-      "publicationScopes": [],
-      "preconditions": []
+      "code": "web-resource-lookup-unreadable",
+      "message": "the web resource lookup by name could not be read completely, so nothing was created or written"
      }
     ],
-    "refused": [],
-    "unknown": [],
-    "receipt": null,
-    "options": {
-     "name": "contoso_/scripts/form.js",
-     "displayName": "contoso_/scripts/form.js",
-     "type": "js",
-     "content": "alert(1);\n"
-    },
-    "desiredSha": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa"
+    "receipt": null
    },
    "result": {
-    "saved": [
-     {
-      "key": "contoso_/scripts/form.js",
-      "kind": "web-resource",
-      "id": "33333333-3333-3333-3333-333333333333",
-      "created": true,
-      "published": true
-     }
-    ],
+    "saved": [],
     "unchanged": [],
     "pendingPublish": [],
     "refused": [],
-    "unknown": [],
-    "managedBindings": [
+    "unknown": [
      {
-      "formatVersion": 1,
-      "appUniqueName": "contoso_app",
-      "environmentFingerprint": "env-1",
-      "kind": "web-resource",
       "key": "contoso_/scripts/form.js",
-      "id": "33333333-3333-3333-3333-333333333333",
-      "intentSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
-      "origin": "created"
+      "code": "web-resource-lookup-unreadable",
+      "message": "the web resource lookup by name could not be read completely, so nothing was created or written"
      }
-    ]
+    ],
+    "managedBindings": []
    },
    "requests": [
     "GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq 'contoso_/scripts/form.js'",
-    "-- apply",
-    {
-     "creates": {
-      "kind": "web-resource",
-      "key": "contoso_/scripts/form.js",
-      "identity": {
-       "name": "contoso_/scripts/form.js",
-       "uniqueName": true
-      },
-      "childKeys": []
-     }
-    },
-    {
-     "call": "createWebResource",
-     "args": [
-      {
-       "name": "contoso_/scripts/form.js",
-       "displayName": "contoso_/scripts/form.js",
-       "type": "js",
-       "content": "alert(1);\n"
-      }
-     ]
-    },
-    {
-     "pushed": {
-      "outcome": "saved",
-      "code": "",
-      "sdkResult": {
-       "id": "33333333-3333-3333-3333-333333333333",
-       "name": "contoso_/scripts/form.js"
-      }
-     }
-    }
+    "-- apply"
    ]
   },
   {

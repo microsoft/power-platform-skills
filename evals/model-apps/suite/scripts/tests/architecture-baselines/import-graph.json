@@ -620,6 +620,7 @@
       "engine/support/sdk-errors.js": 0,
       "engine/support/sha1.js": 0,
       "engine/support/sha256.js": 0,
+      "engine/support/shown-text.js": 0,
       "engine/support/spec-without-sample-rows.js": 0,
       "engine/support/stages.js": 0,
       "engine/support/teardown.js": 0,

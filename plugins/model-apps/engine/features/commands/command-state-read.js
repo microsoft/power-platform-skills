@@ -20,7 +20,7 @@
 // https://learn.microsoft.com/power-apps/maker/model-driven-apps/commanding-scopes
 
 const { collectionRows, currentAppLayer, appComponentRows, tableRefs, TABLE_NAME } = require('../../managed/app-components.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral, sameODataString } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const {
   BAR_BY_LOCATION, UNSUPPORTED_BAR, ROW_VERSION, ROW_SELECT, REASONS, CommandStateError, guidOf, normalizeCommandStates, SPEC_FLAG, serviceAnswerText,
@@ -127,14 +127,25 @@ async function as(code, what, reader, run) {
  */
 async function resolveCommandStateContext(reader, { appUniqueName, entities } = {}) {
   if (typeof appUniqueName !== 'string' || !appUniqueName.trim()) throw new CommandStateError(CONTEXT_UNVERIFIED, 'an app unique name is required');
+  // The name goes into the $filter as one encoded literal (odataFilterLiteral): for a name of letters, digits and `_` the path is the one
+  // always sent; a reserved character (`&`, `#`, `+`, `%`, a space) is sent encoded, so it cannot end the query or the option.
   const apps = await as(CONTEXT_UNVERIFIED, `app '${appUniqueName}'`, reader, (r) => collectionRows(r,
-    `/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq '${odataLit(appUniqueName)}'`, `app '${appUniqueName}'`, { code: CONTEXT_UNVERIFIED }));
+    `/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq ${odataFilterLiteral(appUniqueName)}`, `app '${appUniqueName}'`, { code: CONTEXT_UNVERIFIED }));
   const appIds = apps.map((row) => (isObject(row) ? guidOf(row.appmoduleid) : null));
   if (appIds.some((id) => !id)) throw new CommandStateError(CONTEXT_UNVERIFIED, `app '${appUniqueName}': a row has no readable app id`);
   if (apps.length !== 1) {
     throw new CommandStateError(CONTEXT_UNVERIFIED, apps.length
       ? `app '${appUniqueName}': ${apps.length} published apps answer to this unique name`
       : `app '${appUniqueName}': no published app has this unique name`);
+  }
+  // The app's id scopes every row the run then edits, so the row must be the app asked for: one of another unique name (or of none) is
+  // refused before its id is used. Dataverse matches the name without regard to letter case, and so does the comparison. The name the
+  // row answered is the service's text, which this feature's halts never carry (command-state-taint.test.js), so it is said by what it
+  // is — another name, or a value of another type — never quoted.
+  if (!sameODataString(apps[0].uniquename, appUniqueName)) {
+    const { shownText, shownValue } = require('../../support/shown-text.js');
+    const answered = apps[0].uniquename;
+    throw new CommandStateError(CONTEXT_UNVERIFIED, `app '${shownText(appUniqueName)}': the lookup answered ${typeof answered === 'string' ? 'an app of another unique name' : `an app whose unique name is ${shownValue(answered)}`}`);
   }
   const appId = appIds[0];
   // currentAppLayer answers a failed read with the shared reader's message (layer.reason), which can quote the service: the watched reader says

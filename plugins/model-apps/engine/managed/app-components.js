@@ -5,7 +5,7 @@
 // The SDK exposes the Main-form write directive, but not component/layer inventory or table
 // references; its cached fetchEntityMetadata projection cannot supply these membership reads.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodulecomponent
-const { odataLit } = require('../contract/odata.js');
+const { odataLit, odataFilterLiteral, sameODataString } = require('../contract/odata.js');
 const { postPublishXml } = require('../codec/publish-xml.js');
 const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../contract/app-spec.js');
 const { isMainForm } = require('../contract/form-order.js');
@@ -448,13 +448,28 @@ async function explainAppPushWarnings(client, pushed, appName) {
   return { ...pushed, warnings };
 }
 
-async function mainFormCatalog(client, table) {
+// `objecttypecode` is selected when the catalog feeds a write (resolveMainForms: the ids it answers go into the app's Main-form list),
+// so each row can be checked to be of the table asked for; the download's own read of it (downloadAppMainForms) writes nothing, and keeps
+// the path it always sent. The table name goes into the $filter as one encoded literal (odataFilterLiteral), the same text for a
+// name of letters, digits and `_`.
+async function mainFormCatalog(client, table, { identity = false } = {}) {
   // Keep inactive Main forms in the catalog to distinguish "inactive" from "missing" and detect
   // ambiguous names. Main=2, active=1; dashboards are type 0 and never Main members.
   // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform
-  return collectionRows(client,
-    `/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq '${odataLit(table)}' and type eq 2`,
+  const rows = await collectionRows(client,
+    `/systemforms?$select=formid,name,formactivationstate${identity ? ',objecttypecode' : ''}&$filter=objecttypecode eq ${odataFilterLiteral(table)} and type eq 2`,
     `Main forms of '${table}'`);
+  if (identity) {
+    // Answered as { "formid": "<guid>", "name": "Information", "formactivationstate": 1, "objecttypecode": "contoso_item" }: the
+    // table by its logical name. A row of another table (or of none) is refused before any id of the catalog is used.
+    const other = rows.find((row) => !row || !sameODataString(row.objecttypecode, table));
+    if (other !== undefined) {
+      const { shownText, shownValue } = require('../support/shown-text.js');
+      throw componentError('APP_MAIN_FORM_CATALOG_MISMATCH',
+        `the Main forms of '${shownText(table)}' were answered with a form of table ${shownValue(other && other.objecttypecode)}; no Main-form id of it is used`);
+    }
+  }
+  return rows;
 }
 
 async function resolveMainForms(client, spec, createdFormIds = {}) {
@@ -471,7 +486,7 @@ async function resolveMainForms(client, spec, createdFormIds = {}) {
       if (matches.length > 1) throw componentError('APP_MAIN_FORM_AMBIGUOUS', `Main form '${name}' of ${table} is ambiguous among the declared Main forms`);
       const created = matches.length === 1 && createdFormIds[formIdentityKey(matches[0])];
       const knownId = created ? requireGuid(created, `Main form '${name}' of ${table}`) : null;
-      if (!catalog) catalog = await mainFormCatalog(client, table);
+      if (!catalog) catalog = await mainFormCatalog(client, table, { identity: true });
       const named = catalog.filter((form) => dashboardNameKey(form.name) === dashboardNameKey(name));
       const active = named.filter((form) => Number(form.formactivationstate) === 1);
       const activeIds = new Set(active.map((form) => requireGuid(form.formid, `Main form '${name}' of ${table}`)));

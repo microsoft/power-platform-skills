@@ -95,7 +95,7 @@ async function main() {
   // An omitted app id is undefined, which the engine's request encoding leaves out.
   const answer = await engine.run({
     op: 'solution.addPage',
-    input: { solutionUniqueName, appId, pageIds: listOf(flags['page-ids']), connectionRefs: listOf(flags['connection-refs']) },
+    input: { solutionUniqueName, appId, pageIds: listOf(flags['page-ids']), connectionRefs: addPage.connectionReferenceList(flags['connection-refs']) },
   });
   if (answer.ok) {
     emitResult(true, { ok: true, added: answer.result.added });
