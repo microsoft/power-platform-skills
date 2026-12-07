@@ -1,10 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const { spawnSync } = require('child_process');
 const path = require('path');
 
 const { createTempProject, writeProjectFile } = require('./test-utils');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./power-pages-telemetry-dispatchers');
 
 const VALIDATOR_PATH = path.join(
   __dirname,
@@ -26,6 +28,25 @@ const TELEMETRY_SCRIPT_PATH = path.join(
   '..',
   'emit-audit-permissions-telemetry.js'
 );
+
+// A validator run that records its completion hands the event to a detached
+// dispatcher writing under the project's config folder. node:test runs a test's
+// `after` hooks in registration order, so call this BEFORE createTempProject: the
+// wait then runs before the project is removed, and a timeout fails the test and
+// leaves the folder in place rather than racing it.
+function trackDispatchers(t) {
+  const acks = fs.mkdtempSync(path.join(os.tmpdir(), 'powerpages-dispatchers-'));
+  const tracked = {
+    env: ackEnv(acks),
+    configDir: null,
+    options: () => (tracked.configDir
+      ? { sessionsDir: path.join(tracked.configDir, 'telemetry', 'power-pages', 'sessions') }
+      : {}),
+    wait: () => waitForDispatchers(acks, tracked.options()),
+  };
+  t.after(() => removeAfterDispatchers(acks, [acks], tracked.options()));
+  return tracked;
+}
 
 function validFindings() {
   return [
@@ -210,8 +231,10 @@ test('hook mode never blocks, even with an invalid earlier report', (t) => {
 });
 
 test('validated report and source data record successful lifecycle completion together', (t) => {
+  const dispatchers = trackDispatchers(t);
   const projectRoot = createTempProject(t);
   const configDir = path.join(projectRoot, '.telemetry-test');
+  dispatchers.configDir = configDir;
   const ikeyPath = writeProjectFile(
     projectRoot,
     '.telemetry-test/ikey.json',
@@ -219,6 +242,7 @@ test('validated report and source data record successful lifecycle completion to
   );
   const env = {
     ...process.env,
+    ...dispatchers.env,
     PATH: '',
     POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
@@ -263,11 +287,14 @@ test('validated report and source data record successful lifecycle completion to
     'audit-runs',
     `${auditRunId}.completed`
   )));
+  assert.equal(dispatchers.wait(), 1);
 });
 
 test('valid report with unreconcilable source data is recorded as a failed run', (t) => {
+  const dispatchers = trackDispatchers(t);
   const projectRoot = createTempProject(t);
   const configDir = path.join(projectRoot, '.telemetry-test');
+  dispatchers.configDir = configDir;
   const ikeyPath = writeProjectFile(
     projectRoot,
     '.telemetry-test/ikey.json',
@@ -275,6 +302,7 @@ test('valid report with unreconcilable source data is recorded as a failed run',
   );
   const env = {
     ...process.env,
+    ...dispatchers.env,
     PATH: '',
     POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
@@ -308,6 +336,7 @@ test('valid report with unreconcilable source data is recorded as a failed run',
   const result = JSON.parse(outcome.stdout);
   assert.equal(result.valid, true, 'the report itself remains valid');
   assert.equal(result.telemetryStatus, 'recorded_failure');
+  assert.equal(dispatchers.wait(), 1);
 });
 
 test('a telemetry module that cannot load never breaks report validation or the hook', (t) => {

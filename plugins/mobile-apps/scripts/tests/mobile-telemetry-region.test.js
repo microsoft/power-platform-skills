@@ -11,6 +11,7 @@ const { resolve: resolveDestination } = require('../lib/telemetry/resolver');
 const { deriveRegion, resolve, resolveClusterEnvironment } = require('../lib/telemetry/region/region-resolver');
 const { urlFor } = require('../lib/telemetry/region/artemis-service');
 const { readTelemetryCluster, writeTelemetryCluster } = require('../lib/app-identity');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./helpers/mobile-telemetry-dispatchers');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const REAL_IKEY_PATH = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry', 'ikey.json');
@@ -215,9 +216,16 @@ function waitForJson(filePath) {
 // are the ones that reach the wire.
 test('end to end: a connector start initializes a null cluster before app prerequisites', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-region-e2e-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const projectRoot = path.join(root, 'project');
   const configDir = path.join(root, 'config');
+  const acks = path.join(root, 'dispatcher-acks');
+  const sessionsDir = path.join(configDir, 'telemetry', 'mobile-app', 'sessions');
+  fs.mkdirSync(acks);
+  t.after(() => {
+    // The hook's detached dispatcher must have exited; a timeout fails the test
+    // and leaves the folder in place rather than racing it.
+    removeAfterDispatchers(acks, [root], { sessionsDir });
+  });
   fs.mkdirSync(projectRoot, { recursive: true });
   fs.mkdirSync(configDir, { recursive: true });
   fs.writeFileSync(
@@ -245,6 +253,7 @@ test('end to end: a connector start initializes a null cluster before app prereq
       timeout: 20_000,
       env: {
         ...process.env,
+        ...ackEnv(acks),
         POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: REAL_IKEY_PATH,
         // The probe keeps this off the network while still proving which key won.
@@ -267,9 +276,16 @@ test('end to end: a connector start initializes a null cluster before app prereq
 
 test('end to end: an unresolvable cluster transmits nothing', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-region-local-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const projectRoot = path.join(root, 'project');
   const configDir = path.join(root, 'config');
+  const acks = path.join(root, 'dispatcher-acks');
+  const sessionsDir = path.join(configDir, 'telemetry', 'mobile-app', 'sessions');
+  fs.mkdirSync(acks);
+  t.after(() => {
+    // The hook's detached dispatcher must have exited; a timeout fails the test
+    // and leaves the folder in place rather than racing it.
+    removeAfterDispatchers(acks, [root], { sessionsDir });
+  });
   fs.mkdirSync(projectRoot, { recursive: true });
   fs.mkdirSync(configDir, { recursive: true });
   fs.writeFileSync(
@@ -288,6 +304,7 @@ test('end to end: an unresolvable cluster transmits nothing', (t) => {
       timeout: 20_000,
       env: {
         ...process.env,
+        ...ackEnv(acks),
         POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: REAL_IKEY_PATH,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -299,6 +316,7 @@ test('end to end: an unresolvable cluster transmits nothing', (t) => {
   );
 
   assert.equal(result.status, 0);
-  sleep(1500);
+  // Once the dispatcher has exited, a probe it did not write can no longer appear.
+  assert.equal(waitForDispatchers(acks, { sessionsDir }), 1);
   assert.equal(fs.existsSync(probePath), false, 'nothing may be transmitted without a cluster');
 });

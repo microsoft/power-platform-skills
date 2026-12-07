@@ -53,7 +53,7 @@ module.exports = { ${exports.join(', ')}, shared, emitResult };
     /function emitResult\(result\) \{[\s\S]*?\n\}/,
     "function emitResult(error) {\n  console.log(JSON.stringify({ ok: false, error }));\n}",
   );
-  for (const pair of COPY_SETS[0].verbatim) {
+  for (const pair of COPY_SETS.flatMap((set) => set.verbatim || [])) {
     writeText(root, pair.source, `source for ${pair.source}\n`);
     writeText(root, pair.copy, `source for ${pair.source}\n`);
   }
@@ -82,7 +82,9 @@ test('in sync copies pass', () => withTempRepo((root) => {
   const result = runCheck(root);
   assert.equal(result.ok, true);
   assert.equal(result.findings.length, 0);
-  assert.equal(result.checked, COPY_SETS[0].verbatim.length + COPY_SETS[0].wrappers.length + 1);
+  const expected = COPY_SETS.reduce((sum, set) =>
+    sum + (set.verbatim || []).length + (set.wrappers || []).length + (set.subset ? 1 : 0), 0);
+  assert.equal(result.checked, expected);
 }));
 
 test('CRLF-only differences pass', () => withTempRepo((root) => {

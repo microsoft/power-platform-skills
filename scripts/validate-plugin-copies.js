@@ -6,7 +6,8 @@
 // WHY THIS EXISTS
 // Marketplace installs copy one plugin directory, not the whole repository. The pcf plugin therefore
 // carries local copies of model-apps helpers, the model-apps vendored SDK bundle, and a shared
-// report-issue workflow. A PR can touch only the source side or only the copy side, and plugin CI is
+// report-issue workflow. The mobile-apps and power-pages test suites share one test helper, which
+// each keeps in its own tree. A PR can touch only the source side or only the copy side, and plugin CI is
 // path-filtered by design, so a plugin-local drift test is not enough. This root validator is the
 // single source of truth for those copy sets; it runs on every PR and is invoked by both plugin test
 // suites so whichever side changes must refresh the other in the same PR.
@@ -119,6 +120,18 @@ const COPY_SETS = [
         'authTokenMemo',
       ],
     },
+  },
+  {
+    // Test-only: waits for the detached telemetry dispatchers a test starts. Byte-identical:
+    // it has no plugin-specific part (each plugin binds its dispatcher in a small wrapper).
+    name: 'telemetry-test-dispatchers',
+    verbatim: [
+      {
+        source: 'plugins/mobile-apps/scripts/tests/helpers/telemetry-dispatchers.js',
+        copy: 'plugins/power-pages/scripts/tests/telemetry-dispatchers.js',
+        byteIdentical: true,
+      },
+    ],
   },
 ];
 

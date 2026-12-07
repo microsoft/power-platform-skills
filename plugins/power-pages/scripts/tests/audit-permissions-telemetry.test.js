@@ -15,6 +15,11 @@ const {
   beginRun,
   completeRun,
 } = require("../emit-audit-permissions-telemetry");
+const {
+  ackEnv,
+  removeAfterDispatchers,
+  waitForDispatchers,
+} = require("./power-pages-telemetry-dispatchers");
 
 const RUN_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "22222222-2222-4222-8222-222222222222";
@@ -29,7 +34,14 @@ const PRIVATE_SENTINELS = [
 
 function makeTempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-telemetry-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Beside the config folder, not in it, so the tests see only what telemetry wrote.
+  const acks = `${dir}.dispatchers`;
+  fs.mkdirSync(acks);
+  t.after(() => {
+    // Every detached dispatcher the test started must have exited first; a timeout
+    // fails the test and leaves the folder in place rather than racing it.
+    removeAfterDispatchers(acks, [dir, acks], { sessionsDir: sessionsDir(dir) });
+  });
   const ikeyPath = path.join(dir, "ikey.json");
   fs.writeFileSync(
     ikeyPath,
@@ -43,6 +55,9 @@ function makeTempDir(t) {
   );
   return {
     dir,
+    acks,
+    // For a process the test starts: its dispatchers acknowledge their exit.
+    spawnEnv: ackEnv(acks),
     env: {
       POWER_PLATFORM_SKILLS_CONFIG_DIR: dir,
       POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
@@ -125,35 +140,23 @@ function uuidSequence(...values) {
   return () => values[index++];
 }
 
-function sleep(ms) {
-  const wait = new Int32Array(new SharedArrayBuffer(4));
-  Atomics.wait(wait, 0, 0, ms);
+function sessionsDir(configDir) {
+  return path.join(configDir, "telemetry", "power-pages", "sessions");
 }
 
 function latestMirror(configDir) {
-  const sessionsDir = path.join(configDir, "telemetry", "power-pages", "sessions");
   let entries;
   try {
-    entries = fs.readdirSync(sessionsDir, { withFileTypes: true });
+    entries = fs.readdirSync(sessionsDir(configDir), { withFileTypes: true });
   } catch {
     return null;
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const candidate = path.join(sessionsDir, entry.name, "events.jsonl");
+    const candidate = path.join(sessionsDir(configDir), entry.name, "events.jsonl");
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;
-}
-
-function waitForMirror(configDir, timeoutMs = 5000) {
-  const deadline = Date.now() + timeoutMs;
-  let mirror = latestMirror(configDir);
-  while (!mirror && Date.now() < deadline) {
-    sleep(25);
-    mirror = latestMirror(configDir);
-  }
-  return mirror;
 }
 
 test("derives a closed aggregate metric shape without private report values", () => {
@@ -387,13 +390,14 @@ test("kill switch flipped mid-run discards state without a marker or event", (t)
 });
 
 test("start emits nothing and opt-out keeps completion local", (t) => {
-  const { dir, env } = makeTempDir(t);
+  const { dir, env, acks, spawnEnv } = makeTempDir(t);
   const probePath = path.join(dir, "probe.json");
   const result = spawnSync(process.execPath, [SCRIPT_PATH, "--action", "start"], {
     encoding: "utf8",
     env: {
       ...process.env,
       ...env,
+      ...spawnEnv,
       PATH: "",
       POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
       POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "1",
@@ -421,6 +425,7 @@ test("start emits nothing and opt-out keeps completion local", (t) => {
     env: {
       ...process.env,
       ...env,
+      ...spawnEnv,
       PATH: "",
       POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
       POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "1",
@@ -428,7 +433,10 @@ test("start emits nothing and opt-out keeps completion local", (t) => {
   });
   assert.equal(completionResult.status, 0, completionResult.stderr);
 
-  const mirror = waitForMirror(dir);
+  // The completion's detached dispatcher writes the mirror, then decides whether to
+  // POST. Only once it has exited are the mirror complete and a late POST ruled out.
+  assert.equal(waitForDispatchers(acks, { sessionsDir: sessionsDir(dir) }), 1);
+  const mirror = latestMirror(dir);
   assert.ok(mirror, "opted-out lifecycle event should remain in the local mirror");
   const record = JSON.parse(fs.readFileSync(mirror, "utf8").trim());
   assert.equal(record.data.eventName, "audit_permissions_run_completed");

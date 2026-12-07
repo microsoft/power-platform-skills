@@ -62,11 +62,16 @@ whatever it does not reach is saved to `.prune-queue`, so the next sweep resumes
 without reading the folder again. The queue holds folder names only (about 4 MB for
 100,000 typical session ids), is written only when a pass needs more than one sweep, and is
 deleted when the pass finishes; a queue that could not be deleted is removed by the
-next sweep. Everything one sweep does, listing and skipping included, stops after
-about 250 ms; the budget is checked between file operations, so one slow operation
-(for example removing a large folder) can overrun it. When no sweep is due, retention
-adds one small file read to a new session. A session directory is removed only when
-its `events.jsonl` is older than 14 days, or, if it has none, the directory itself is;
+next sweep. Everything one sweep does, listing, skipping and removing its own leftover
+temporary files included, stops starting new work after about 250 ms: the budget is
+checked before the sweep starts on another entry or file, not inside that work, so the
+one in progress (for example removing a large folder, or a leftover file's two metadata
+reads and removal) can overrun it. In a folder so large that every sweep spends its
+budget listing, a leftover temporary file can stay until a sweep has budget left; such
+files are never read, but they take disk space until then.
+When no sweep is due, retention adds one small file read to a new session. A session
+directory is removed only when its `events.jsonl` is older than 14 days, or, if it has
+none, the directory itself is;
 a directory whose `events.jsonl` is a link, a folder or anything else that is not a
 regular file is kept. On a machine with more session directories than one sweep
 covers, an expired directory can remain past 14 days until a pass reaches it. Every
