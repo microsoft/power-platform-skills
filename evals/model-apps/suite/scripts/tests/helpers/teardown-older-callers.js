@@ -106,10 +106,11 @@ const IMPORTED = {
   'helpers/replay-lifecycle.js': [
     'download-theme-route.test.js', 'helpers/read-recording.js', 'helpers/replay-plant-child.js',
     'helpers/replay-set-tests.js', 'helpers/replay-witness-scenarios.js', 'read-policy-download-wire.test.js',
-    'record-schedule-replays.js', 'schedule-replay.test.js',
+    'record-schedule-replays.js', 'replay-trace-comparisons.test.js', 'schedule-replay.test.js',
   ],
   'helpers/replay-trace.js': [
-    'gate-replay.test.js', 'schedule-replay-host.test.js', 'schedule-replay-pid.test.js', 'schedule-replay-witnesses.test.js',
+    'gate-replay.test.js', 'replay-retried-rename.test.js', 'schedule-replay-host.test.js', 'schedule-replay-pid.test.js',
+    'schedule-replay-witnesses.test.js',
   ],
   'helpers/op-closure.js': [
     'architecture-engine-layers.test.js', 'helpers/als-census.js', 'helpers/op-closure-coverage.js', 'helpers/op-closure-preload.js',
