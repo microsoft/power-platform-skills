@@ -21,7 +21,9 @@
 // The machine also decides whether a rename meets a brief Windows lock that the product waits out. That is settled before the text is
 // made, from the replay's structured events (replay-trace.js foldRetriedRenames, applied by replay-lifecycle.js), not here: a path in
 // the text is unquoted, so the text cannot tell a refused attempt from a move whose path reads like one.
-// A recording checked out with CRLF line ends (git's autocrlf) reads as the LF text every replay renders.
+// The comparison is exact about every other byte, a carriage return included: a recording checked out with CRLF line ends (git's
+// autocrlf) is made LF where it is read from disk (replay-lifecycle.js readRecording and readSidecar, record-schedule-replays.js norm),
+// not here, so two traces that differ only in a CR still differ.
 
 const SEEDED_NAME = /(?<=\.<pid>\.)[0-9a-f]{8}(?=\.tmp(?![0-9A-Za-z]))/g;
 
@@ -34,11 +36,7 @@ function seededNamesInOrder(text) {
 }
 
 function isRecordedTrace(recorded, replayed) {
-  if (recorded === replayed) return true;
-  if (typeof recorded !== 'string' || typeof replayed !== 'string') return false;
-  const a = recorded.replace(/\r\n/g, '\n');
-  const b = replayed.replace(/\r\n/g, '\n');
-  return a === b || seededNamesInOrder(a) === seededNamesInOrder(b);
+  return recorded === replayed || seededNamesInOrder(recorded) === seededNamesInOrder(replayed);
 }
 
 module.exports = { isRecordedTrace, seededNamesInOrder };

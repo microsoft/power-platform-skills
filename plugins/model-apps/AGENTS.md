@@ -6286,9 +6286,11 @@ Four more files watch the SDK boundary at every re-vendor:
   its refused attempts in the replay's events (printed `file rename FAILED EPERM <from> -> <to>`, then `file rename <from> -> <to>`);
   whether a run meets such a lock is the machine's, so a lifecycle replay's text (`helpers/replay-lifecycle.js`) is rendered with
   them and the repeat counted as the one rename (`replay-trace.js` `foldRetriedRenames`). It reads the events' own fields (op, code,
-  source, destination), never the printed line, whose paths are unquoted, and folds no more refusals than `renameWithRetry` waits
-  out (`renameRefusalLimit`, read by running it); `replay-retried-rename.test.js` lists what still differs. Every trace comparison
-  goes through `seeded-names.js` `isRecordedTrace` (`replay-trace-comparisons.test.js` fails on a raw `===`). On Windows
+  source, destination), never the printed line, whose paths are unquoted, folds only exact paths (never `(outside)`), and folds a
+  run whole or not at all: never more refusals than `renameWithRetry` waits out (`renameRefusalLimit`, read by running it);
+  `replay-retried-rename.test.js` lists what still differs. Every trace comparison goes through `seeded-names.js` `isRecordedTrace`,
+  exact about every other byte (CRLF is made LF where a recording is read); `replay-trace-comparisons.test.js` fails on a raw `===`,
+  on one line or split across lines, and on any stored recording that holds a refused rename. On Windows
   `schedule-replay-pid.test.js` also refuses the first page-tree swap once (`helpers/planted-rename-lock-preload.js`), so that rule is
   held on every run.
   A replay can also hold a store's mark (`replay.mark(name)`: a completion `a<n> MARK <name> o<k>`, printed `mark` / `<- marked`), so a

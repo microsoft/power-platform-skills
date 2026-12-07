@@ -485,10 +485,12 @@ function classifyChange(before, after, { limit = 12 } = {}) {
 // A run of refusals is dropped only when ALL of these hold, so anything else still shows as a difference:
 //   - the platform is Windows (elsewhere the product makes one attempt, so a repeat is a change of the code under test);
 //   - each is a refused `rename` (a link or a copy is never repeated) with a code in RENAME_LOCK_CODES (ENOENT, EXDEV … are not waited
-//     out), of the same source and destination;
+//     out), of the same source and destination, both known exactly: the spy records a path outside the app as `(outside)`, so two
+//     different outside paths read as one and a refusal of one could not be told from a success of the other;
 //   - the very next event is the successful rename of that same source to that same destination (nothing in between; a rename refused
 //     for good has none);
-//   - there are no more of them than the product can make before its budget runs out (renameRefusalLimit).
+//   - there are no more of them than the product can make before its budget runs out (renameRefusalLimit). A longer run is kept
+//     whole: dropping all but its first refusals would make it read as a rename waited out once.
 // A temporary file renamed into place prints its success as a `write` or `replace` of the destination (no `rename` event), which a
 // write made in the rename's place would print too, so a refusal before that form is never dropped. The structured events themselves
 // are not changed: the invariants (checkInvariants) still see every attempt.
@@ -520,7 +522,10 @@ function renameRefusalLimit() {
 
 const isRefusedRename = (e) => !!e && e.type === 'file' && e.op === 'rename' && typeof e.failed === 'string' && RENAME_RETRY.RENAME_LOCK_CODES.has(e.failed);
 const isRename = (e) => !!e && e.type === 'file' && e.op === 'rename' && !e.failed;
-const sameMove = (a, b) => typeof a.from === 'string' && a.from === b.from && a.rel === b.rel;
+// schedule-replay.js moved() records a path outside the app's folder as this placeholder, which names no one path.
+const OUTSIDE = '(outside)';
+const isKnownPath = (p) => typeof p === 'string' && p !== OUTSIDE;
+const sameMove = (a, b) => isKnownPath(a.from) && isKnownPath(a.rel) && a.from === b.from && a.rel === b.rel;
 
 function foldRetriedRenames(events, { platform = process.platform } = {}) {
   if (platform !== 'win32') return events;
@@ -535,6 +540,11 @@ function foldRetriedRenames(events, { platform = process.platform } = {}) {
         i = next - 1;
         continue;
       }
+      // Not waited out (too many, refused for good, or followed by something else): the whole run stays, so no tail of it is
+      // folded on the next pass of this loop either.
+      kept.push(...events.slice(i, next));
+      i = next - 1;
+      continue;
     }
     kept.push(e);
   }

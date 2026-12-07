@@ -75,9 +75,19 @@ test('a rename refused with a lock code the product waits out, then repeated, co
   // With the seeded names moved as well (seeded-names.js): both rules apply together.
   assert.notEqual(replayed([refused(CODES[0]), SWAP], { hex: '2259de75' }), RECORDED);
   assert.equal(isRecordedTrace(RECORDED, replayed([refused(CODES[0]), SWAP], { hex: '2259de75' })), true);
-  // A recording checked out with CRLF line ends.
-  assert.equal(isRecordedTrace(RECORDED.replace(/\n/g, '\r\n'), replayed([refused(CODES[0]), SWAP])), true, 'CRLF recording');
-  assert.equal(isRecordedTrace(RECORDED.replace(/\n/g, '\r\n'), replayed([refused(CODES[0])])), false, 'CRLF recording, refused for good');
+  // A run longer than the product waits out is kept whole, so it still equals a recording of that same run.
+  const tooMany = [...refusals(renameRefusalLimit() + 1), SWAP];
+  assert.equal(replayed(tooMany), recorded(tooMany), 'a run that is not folded is not folded in part either');
+});
+
+test('with no refusal in it, a trace is compared exactly as before the fold: a carriage return still differs', () => {
+  // Line ends are made LF where a recording is read from disk (replay-lifecycle.js readRecording), never in the comparison.
+  const crlf = RECORDED.replace(/\n/g, '\r\n');
+  assert.notEqual(crlf, RECORDED);
+  assert.equal(isRecordedTrace(crlf, RECORDED), false, 'recorded CRLF, replayed LF');
+  assert.equal(isRecordedTrace(RECORDED, crlf), false, 'recorded LF, replayed CRLF');
+  assert.equal(isRecordedTrace(crlf, replayed([refused(CODES[0]), SWAP])), false, 'recorded CRLF, a refusal waited out');
+  assert.equal(isRecordedTrace(RECORDED, RECORDED), true);
 });
 
 test('what a waited-out rename does not explain still differs', () => {
@@ -108,8 +118,14 @@ test('what a waited-out rename does not explain still differs', () => {
     'refused into `dest`, then a move into `dest #backup`': [[BACKUP], [refused(code, 'a', 'dest'), BACKUP]],
     'refused into `dest`, then a move into `dest #`': [[move('a', 'dest #')], [refused(code, 'a', 'dest'), move('a', 'dest #')]],
     'a successful move FROM a path that reads `FAILED EPERM a`': [[BACKUP], [move(`FAILED ${code} a`, 'dest'), BACKUP]],
-    // More refusals than the product waits out before it gives up: that run cannot have ended in this rename.
+    // More refusals than the product waits out before it gives up: that run cannot have ended in this rename, and none of it is
+    // folded, so it reads neither as the rename alone nor as the rename after one refusal.
     'one refusal more than the product waits out': [[SWAP], [...refusals(renameRefusalLimit() + 1), SWAP]],
+    'one refusal more than the product waits out, against a recording of one refusal':
+      [[refused(CODES[0]), SWAP], [...refusals(renameRefusalLimit() + 1), SWAP]],
+    // A path outside the app's folder is recorded as `(outside)` whatever it was, so two outside paths read as one.
+    'refused from one outside path, then a move from another': [[move('(outside)', TO)], [refused(code, '(outside)', TO), move('(outside)', TO)]],
+    'refused into one outside path, then a move into another': [[move(FROM, '(outside)')], [refused(code, FROM, '(outside)'), move(FROM, '(outside)')]],
   };
   // (d) a refusal the product does not wait out: one attempt, so a repeat is a change of the code under test.
   const notWaitedOut = ['ENOENT', 'EXDEV', 'EEXIST', 'ENOSPC', 'error'].filter((c) => !RENAME_LOCK_CODES.has(c));
