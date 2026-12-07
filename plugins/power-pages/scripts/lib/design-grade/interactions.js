@@ -160,4 +160,148 @@ async function reducedMotionProbe(page) {
   });
 }
 
-module.exports = { waitForStableLayout, freezeMotion, CLS_INIT_SCRIPT, readCls, focusCheck, hoverCheck, hoverExempt, reducedMotionProbe };
+
+// ---- WCAG probes: what axe-core cannot check in a static scan ----
+
+// Short, stable description of an element, evaluated in the page.
+const DESCRIBE = `(el) => {
+  if (!el || !el.tagName) return '';
+  const tag = el.tagName.toLowerCase();
+  const id = el.id ? '#' + el.id : '';
+  const cls = [...el.classList].slice(0, 2).map((c) => '.' + c).join('');
+  const text = (el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 40);
+  return tag + id + cls + (text ? ' "' + text + '"' : '');
+}`;
+
+// WCAG 2.1.1 / 2.1.2 / 2.4.11: Tab through the page. Records how many elements focus reached, whether it reached the
+// end, a keyboard trap (focus cycling among a few elements before the end), and focused elements entirely hidden
+// behind a fixed or sticky element.
+async function keyboardProbe(page, { maxTabs = 60 } = {}) {
+  const focusable = await page.evaluate(() => {
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    window.scrollTo(0, 0);
+    const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+    return [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; }).length;
+  });
+  const seq = [];
+  const obscured = [];
+  let reachedEnd = false;
+  for (let i = 0; i < maxTabs; i++) {
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(30);
+    const r = await page.evaluate(`(() => {
+      const describe = ${DESCRIBE};
+      const el = document.activeElement;
+      if (!el || el === document.body || el === document.documentElement) return { key: null };
+      if (!el.__dgKey) { window.__dgKeyN = (window.__dgKeyN || 0) + 1; el.__dgKey = window.__dgKeyN; }
+      const rect = el.getBoundingClientRect();
+      let coveredBy = null;
+      const pts = [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].map(([fx, fy]) => [rect.left + rect.width * fx, rect.top + rect.height * fy]);
+      let inView = 0, hidden = 0, by = null;
+      for (const [x, y] of pts) {
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        inView++;
+        const top = document.elementFromPoint(x, y);
+        if (!top || el.contains(top) || top.contains(el)) continue;
+        let n = top, fixed = null;
+        while (n && n !== document.body) { const p = getComputedStyle(n).position; if (p === 'fixed' || p === 'sticky') { fixed = n; break; } n = n.parentElement; }
+        if (fixed && !fixed.contains(el)) { hidden++; by = fixed; }
+      }
+      if (inView > 0 && hidden === inView) coveredBy = describe(by);
+      return { key: el.__dgKey, selector: describe(el), coveredBy };
+    })()`);
+    if (r.key === null) { if (seq.length) { reachedEnd = true; break; } continue; }
+    seq.push(r.key);
+    if (r.coveredBy && !obscured.some((o) => o.selector === r.selector)) obscured.push({ selector: r.selector, coveredBy: r.coveredBy });
+    if (seq.length > 1 && r.key === seq[0] && new Set(seq).size >= Math.min(focusable, 3)) { reachedEnd = true; break; }
+  }
+  const distinct = new Set(seq).size;
+  // A trap: focus never got back out, and the last dozen presses cycled among at most three elements
+  // while the page has more focusable elements than that.
+  const tail = seq.slice(-12);
+  const trap = !reachedEnd && seq.length >= 12 && new Set(tail).size <= 3 && focusable > new Set(tail).size
+    ? { cycle: new Set(tail).size, focusable }
+    : null;
+  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+  return { tabs: seq.length, distinct, focusable, reachedEnd, trap, obscured: obscured.slice(0, 10) };
+}
+
+// WCAG 1.4.12: apply the success criterion's text spacing and list text that becomes clipped.
+const TEXT_SPACING_CSS = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }';
+async function textSpacingProbe(page) {
+  const clipped = () => page.evaluate(`(() => {
+    const describe = ${DESCRIBE};
+    const out = {};
+    for (const el of [...document.querySelectorAll('body *')].slice(0, 4000)) {
+      const s = getComputedStyle(el);
+      const clipsX = /hidden|clip/.test(s.overflowX), clipsY = /hidden|clip/.test(s.overflowY);
+      if (!clipsX && !clipsY) continue;
+      if (!(el.innerText || '').trim()) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || s.visibility === 'hidden') continue;
+      if ((clipsY && el.scrollHeight > el.clientHeight + 2) || (clipsX && el.scrollWidth > el.clientWidth + 2)) {
+        if (!el.__dgClipKey) { window.__dgClipN = (window.__dgClipN || 0) + 1; el.__dgClipKey = 'c' + window.__dgClipN; }
+        out[el.__dgClipKey] = describe(el);
+      }
+    }
+    return out;
+  })()`);
+  const before = await clipped();
+  await page.evaluate((css) => { const st = document.createElement('style'); st.id = 'dg-text-spacing'; st.textContent = css; document.head.appendChild(st); }, TEXT_SPACING_CSS);
+  await page.waitForTimeout(150);
+  const after = await clipped();
+  await page.evaluate(() => { const st = document.getElementById('dg-text-spacing'); if (st) st.remove(); });
+  await page.waitForTimeout(100);
+  const newly = Object.keys(after).filter((k) => !before[k]).map((k) => after[k]);
+  return { clipped: newly.slice(0, 10), clippedCount: newly.length };
+}
+
+// WCAG 1.4.11 (form fields): the colors that make each text field or select visible, against what surrounds it.
+async function inputBoundaryProbe(page) {
+  return page.evaluate(`(() => {
+    const describe = ${DESCRIBE};
+    const bgOf = (el) => { for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c)) return c; } return 'rgb(255, 255, 255)'; };
+    const fields = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=range]):not([type=color]):not([type=file]), select, textarea')];
+    return fields.filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; }).slice(0, 30).map((el) => {
+      // The visible box may be drawn by a wrapper (for example a search box with an icon and a borderless input),
+      // so the field and up to three ancestors that tightly enclose it are all candidate boundaries.
+      const frame = (node) => {
+        const s = getComputedStyle(node);
+        const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((d) => parseFloat(s['border' + d + 'Width']) > 0 && s['border' + d + 'Style'] !== 'none');
+        return { borders: sides.map((d) => s['border' + d + 'Color']), fill: s.backgroundColor, outerBg: bgOf(node.parentElement) };
+      };
+      const frames = [frame(el)];
+      const fr = el.getBoundingClientRect();
+      for (let n = el.parentElement, i = 0; n && n !== document.body && i < 3; n = n.parentElement, i++) {
+        const r = n.getBoundingClientRect();
+        if (r.height > fr.height + 32) break;
+        frames.push(frame(n));
+      }
+      return { selector: describe(el), frames };
+    });
+  })()`);
+}
+
+// WCAG 1.4.10: at 320 CSS px wide the page must not scroll sideways (data tables may scroll inside their own container).
+async function reflowProbe(page) {
+  return page.evaluate(`(() => {
+    const describe = ${DESCRIBE};
+    const vw = document.documentElement.clientWidth;
+    const sw = document.documentElement.scrollWidth;
+    const scrollsInside = (el) => { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowX; if (/auto|scroll|hidden|clip/.test(o)) return true; } return false; };
+    const culprits = [];
+    if (sw > vw + 1) {
+      for (const el of document.querySelectorAll('body *')) {
+        const r = el.getBoundingClientRect();
+        if (r.right > vw + 1 && r.width > 0 && !scrollsInside(el)) {
+          if (culprits.some((c) => c.el.contains(el))) continue;
+          culprits.push({ el, selector: describe(el), right: Math.round(r.right), inTable: !!el.closest('table') });
+          if (culprits.length >= 8) break;
+        }
+      }
+    }
+    return { width: vw, scrollWidth: sw, overflow: sw > vw + 1, culprits: culprits.map(({ el, ...c }) => c) };
+  })()`);
+}
+
+module.exports = { waitForStableLayout, freezeMotion, CLS_INIT_SCRIPT, readCls, focusCheck, hoverCheck, hoverExempt, reducedMotionProbe, keyboardProbe, textSpacingProbe, inputBoundaryProbe, reflowProbe, TEXT_SPACING_CSS };

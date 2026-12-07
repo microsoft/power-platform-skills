@@ -21,9 +21,12 @@ const { buildGrade, validateJudgments, candidateIssues } = require('../../../scr
 const { loadCatalog } = require('../../../scripts/lib/design-grade/catalog');
 const { locate } = require('../../../scripts/lib/design-grade/locate-source');
 const { render } = require('../../../scripts/lib/design-grade/render-report');
+const { validateUsage, buildRunInfo, activeDurationMs, formatDuration } = require('../../../scripts/lib/design-grade/run-info');
+const { analyzePlatformFit } = require('../../../scripts/lib/design-grade/platform-fit');
 
-const REQUEST_FIELDS = { action: isString, dir: isString, open: isBoolean };
-const USAGE = 'Usage: node grade.js --input -   (JSON request on stdin: action "candidates" | "grade", dir, open)';
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const REQUEST_FIELDS = { action: isString, dir: isString, open: isBoolean, usage: isObject };
+const USAGE = 'Usage: node grade.js --input -   (JSON request on stdin: action "candidates" | "grade", dir, open, optional usage)';
 const TOP_ISSUES = 4;
 
 // A run folder is <project>/docs/design-eval/<run> with evidence.json, inside a Power Pages code site.
@@ -45,7 +48,9 @@ function parseArgs(argv, { readStdin = () => fs.readFileSync(0, 'utf8') } = {}) 
   if (!['candidates', 'grade'].includes(request.action) || !request.dir) return { error: USAGE };
   const run = resolveRun(request.dir);
   if (run.error) return run;
-  return { action: request.action, open: request.open !== false, ...run };
+  const usage = validateUsage(request.usage);
+  if (usage.error) return { error: usage.error };
+  return { action: request.action, open: request.open !== false, usage: usage.usage, ...run };
 }
 
 // The issues shown in chat: gates first, then other major issues, in the grade's rank order.
@@ -95,7 +100,7 @@ function previousRun(runDir) {
 
 function brief(i, cat) {
   return {
-    rank: i.rank, key: i.key, title: i.title, gate: i.gate ? `${i.gate} ${cat.gates[i.gate].title}` : null,
+    rank: i.rank, key: i.key, title: i.title, severity: i.severity, impact: i.impact || null,
     subDimension: cat.dimensions[i.dimension].name, effort: i.effort, pages: i.routes, viewports: i.viewports,
     evidence: i.summaries.map((s) => `${s.route}: ${s.text}`),
     where: i.instances.slice(0, 3).map((x) => `${x.route} ${x.selector} - ${x.detail}`),
@@ -103,7 +108,20 @@ function brief(i, cat) {
   };
 }
 
-function run(args, { open = openInDefaultBrowser } = {}) {
+// Judge time: as reported by the host, otherwise from when the candidate list was written to when the answers were saved.
+function judgeTiming(runDir, usage) {
+  if (usage && usage.durationMs != null) return { durationMs: usage.durationMs, source: 'host' };
+  try {
+    const startedAt = fs.statSync(path.join(runDir, 'candidates.json')).mtime.toISOString();
+    const finishedAt = fs.statSync(path.join(runDir, 'judgments.json')).mtime.toISOString();
+    return Date.parse(finishedAt) >= Date.parse(startedAt) ? { startedAt, finishedAt, source: 'files' } : null;
+  } catch {
+    return null;
+  }
+}
+
+function run(args, { open = openInDefaultBrowser, now = () => new Date() } = {}) {
+  const gradeStartedAt = now().toISOString();
   const evidence = JSON.parse(fs.readFileSync(path.join(args.runDir, 'evidence.json'), 'utf8'));
   if (args.action === 'candidates') {
     const list = candidateIssues(evidence).map((i) => ({
@@ -121,8 +139,13 @@ function run(args, { open = openInDefaultBrowser } = {}) {
   try { judgments = JSON.parse(fs.readFileSync(judgmentsFile, 'utf8')); } catch (error) { return { code: 1, err: `judgments.json is not valid JSON: ${error.message}\n` }; }
   const errors = validateJudgments(evidence, judgments).concat(recheckErrors(previousFails(args.runDir, evidence.pages.map((p) => p.route)), judgments));
   if (errors.length) return { code: 1, err: `Judgments are incomplete or invalid:\n- ${errors.join('\n- ')}\n` };
-  const grade = buildGrade(evidence, judgments, {});
+  const grade = buildGrade(evidence, judgments, { platformFit: analyzePlatformFit(args.project) });
   locate(grade, args.project);
+  try {
+    const siteName = JSON.parse(fs.readFileSync(path.join(args.project, 'powerpages.config.json'), 'utf8')).siteName;
+    if (typeof siteName === 'string' && siteName.trim()) grade.siteName = siteName.trim().slice(0, 120);
+  } catch { /* the report falls back to the site URL */ }
+  grade.runInfo = buildRunInfo({ collect: (evidence.timing || {}).collect, judge: judgeTiming(args.runDir, args.usage), grade: { startedAt: gradeStartedAt, finishedAt: now().toISOString() }, usage: args.usage });
   fs.writeFileSync(path.join(args.runDir, 'grade.json'), JSON.stringify(grade, null, 2));
   const report = path.join(args.runDir, 'report.html');
   fs.writeFileSync(report, render(grade));
@@ -136,7 +159,6 @@ function run(args, { open = openInDefaultBrowser } = {}) {
     code: 0,
     out: {
       verdict: grade.verdict.verdict, meaning: grade.verdict.meaning,
-      failingGates: grade.failingGates.map((g) => `${g.id} ${g.title}`),
       categories: grade.categories.map((c) => ({ name: c.name, score: c.score, major: c.counts.major, minor: c.counts.minor })),
       counts: grade.counts,
       topIssues: top.map((i) => brief(i, cat)),
@@ -152,6 +174,24 @@ function run(args, { open = openInDefaultBrowser } = {}) {
         const now = [...new Set(grade.issues.map((i) => i.key).concat((grade.merged || []).map((m) => m.key)))];
         return { resolvedSinceLast: prev.keys.filter((k) => !now.includes(k)), newSinceLast: now.filter((k) => !prev.keys.includes(k)) };
       })(),
+      accessibility: {
+        standard: grade.accessibility.standard,
+        result: grade.accessibility.result,
+        summary: grade.accessibility.summary,
+        counts: grade.accessibility.counts,
+        failing: grade.accessibility.findings.filter((f) => grade.accessibility.failOn.includes(f.impact)).map((f) => ({
+          criteria: f.criteria, title: f.title, impact: f.impact, rule: f.rule, pages: f.routes, viewports: f.viewports,
+          where: f.instances.slice(0, 3).map((x) => `${x.route} ${x.target} - ${x.detail}`), helpUrl: f.helpUrl,
+        })),
+        notChecked: grade.accessibility.coverage.missing,
+        manualReview: grade.accessibility.criteria.filter((c) => c.status === 'manual' || c.status === 'passed-automated-review-manually').map((c) => `${c.id} ${c.name}`),
+      },
+      platformFit: { result: grade.platformFit.result, summary: grade.platformFit.summary, notes: grade.platformFit.notes },
+      runInfo: {
+        // Working time only; null when the judge's time is known only from file times, which can include waiting.
+        reviewTime: activeDurationMs(grade.runInfo) == null ? null : formatDuration(activeDurationMs(grade.runInfo)),
+        judgeUsage: grade.runInfo.usage.judge || null,
+      },
       report, opened,
     },
   };

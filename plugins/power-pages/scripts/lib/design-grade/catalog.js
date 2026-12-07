@@ -26,10 +26,17 @@ function profileOf(name = 'full') {
   return p;
 }
 
+// Judgment items answered for every page. Items with "scope": "flow" are answered once per task instead.
 function judgmentIds(profile = 'full') {
   const p = profileOf(profile);
-  const all = loadCatalog().issues.filter((i) => i.detection === 'judgment').map((i) => i.id);
+  const all = loadCatalog().issues.filter((i) => i.detection === 'judgment' && i.scope !== 'flow').map((i) => i.id);
   return p.judgments === 'all' ? all : all.filter((id) => p.judgments.includes(id));
+}
+
+function flowJudgmentIds(profile = 'full') {
+  const p = profileOf(profile);
+  if (p.judgments !== 'all') return [];
+  return loadCatalog().issues.filter((i) => i.detection === 'judgment' && i.scope === 'flow').map((i) => i.id);
 }
 
 function measuredAllowed(profile = 'full') {
@@ -46,4 +53,4 @@ function maxSeverity(a, b) {
   return severityRank(a) <= severityRank(b) ? a : b;
 }
 
-module.exports = { loadCatalog, judgmentIds, profileOf, measuredAllowed, severityRank, maxSeverity, SEVERITY_ORDER, EFFORT_ORDER };
+module.exports = { loadCatalog, judgmentIds, flowJudgmentIds, profileOf, measuredAllowed, severityRank, maxSeverity, SEVERITY_ORDER, EFFORT_ORDER };

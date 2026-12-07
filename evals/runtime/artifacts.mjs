@@ -4,7 +4,7 @@ import { parseDocument } from 'yaml';
 import { lstat, readFile } from 'node:fs/promises';
 import { assertKeys, assertObject, confinedPath, relativePath } from './paths.mjs';
 import { inspectDocument, inspectSite, siteContext } from './browser-checks.mjs';
-import { collectDesignEvidence, designSummary, gradeDesign } from './design-checks.mjs';
+import { accessibilityFailures, accessibilitySummary, collectDesignEvidence, designSummary, gradeAccessibility, gradeDesign, gradePlatformFit } from './design-checks.mjs';
 import { buildSite } from './site-build.mjs';
 
 const textFields = ['requiredText', 'forbiddenText', 'requiredPatterns', 'forbiddenPatterns', 'minTextLength'];
@@ -84,7 +84,7 @@ export function validateContract(contract) {
     }
   }
   if (contract.site !== undefined) {
-    assertKeys(contract.site, ['root', 'routes', 'design'], 'site');
+    assertKeys(contract.site, ['root', 'routes', 'design', 'accessibility', 'platformFit'], 'site');
     relativePath(contract.site.root);
     if (contract.site.design !== undefined) {
       // Opt-in design grade: measured candidates plus a screenshot-seeing judge, scored by formula.
@@ -92,6 +92,27 @@ export function validateContract(contract) {
       const failOn = contract.site.design.failOn ?? ['gate'];
       if (!Array.isArray(failOn) || !failOn.length || failOn.some(item => !['gate', 'major'].includes(item)) || new Set(failOn).size !== failOn.length) {
         throw new Error('site.design.failOn must list "gate" and/or "major"');
+      }
+    }
+    if (contract.site.accessibility !== undefined) {
+      // Opt-in WCAG 2.2 AA check: axe-core plus keyboard, reflow, text-spacing, and field-contrast probes; no judge.
+      assertKeys(contract.site.accessibility, ['failOn'], 'site accessibility');
+      const failOn = contract.site.accessibility.failOn ?? ['critical', 'serious'];
+      const impacts = ['critical', 'serious', 'moderate', 'minor'];
+      if (!Array.isArray(failOn) || !failOn.length || failOn.some(item => !impacts.includes(item)) || new Set(failOn).size !== failOn.length) {
+        throw new Error('site.accessibility.failOn must list impacts from critical, serious, moderate, minor');
+      }
+    }
+    if (contract.site.platformFit !== undefined) {
+      // Opt-in platform-fit check: requested AI summaries are planned or integrated through the Power Pages APIs.
+      assertKeys(contract.site.platformFit, ['failOn', 'expect'], 'site platform fit');
+      const failOn = contract.site.platformFit.failOn ?? ['major'];
+      if (!Array.isArray(failOn) || !failOn.length || failOn.some(item => !['major', 'minor'].includes(item)) || new Set(failOn).size !== failOn.length) {
+        throw new Error('site.platformFit.failOn must list "major" and/or "minor"');
+      }
+      const expect = contract.site.platformFit.expect;
+      if (expect !== undefined && (!Array.isArray(expect) || expect.some(item => !['search-summary', 'data-summarization'].includes(item)))) {
+        throw new Error('site.platformFit.expect may list only "search-summary" and "data-summarization"');
       }
     }
     if (!Array.isArray(contract.site.routes) || contract.site.routes.length === 0) {
@@ -269,6 +290,7 @@ export async function gradeArtifacts({ contract, workDir, suiteDir, output = '',
   if (contract.site) {
     signal?.throwIfAborted();
     const { root, routes } = contract.site;
+    if (contract.site.platformFit) await platformFitChecks({ contract, workDir, evidenceDir, add, checks, root });
     if (!browser) throw new Error('Site grading requires the offline Chromium checks');
     let built;
     try { built = await buildSite({ workDir, root, signal }); }
@@ -283,7 +305,14 @@ export async function gradeArtifacts({ contract, workDir, suiteDir, output = '',
         const inspected = await inspectSite({ distDir: built.distDir, routes, evidenceDir, signal });
         for (const check of inspected.checks) add(`${root} ${check.name}`, check.passed);
         for (const route of routes) textChecks(inspected.texts[route.path] ?? '', route, add, `${root} route ${route.path}`);
-        if (contract.site.design) await designChecks({ contract, built, routes, evidenceDir, signal, design, add, checks, root });
+        if (contract.site.design || contract.site.accessibility) {
+          // One collection serves both the design grade and the accessibility check.
+          const evidence = await collectDesignEvidence({
+            newContext: options => siteContext({ distDir: built.distDir, ...options }), routes, evidenceDir, signal,
+          });
+          if (contract.site.accessibility) await accessibilityChecks({ contract, evidence, evidenceDir, add, checks, root });
+          if (contract.site.design) await designChecks({ contract, evidence, evidenceDir, signal, design, add, checks, root });
+        }
       } finally {
         await built.cleanup();
       }
@@ -319,13 +348,32 @@ export async function gradeArtifacts({ contract, workDir, suiteDir, output = '',
   };
 }
 
-async function designChecks({ contract, built, routes, evidenceDir, signal, design, add, checks, root }) {
+async function platformFitChecks({ contract, workDir, evidenceDir, add, checks, root }) {
+  const failOn = contract.site.platformFit.failOn ?? ['major'];
+  const result = await gradePlatformFit({ projectDir: await confinedPath(workDir, root), evidenceDir });
+  // An expected request that the analysis did not find is itself a failure: the plan lost the user's AI picks.
+  for (const kind of contract.site.platformFit.expect ?? []) {
+    add(`${root} platform fit: ${kind} requested in the plan or source`, result.requested.some(r => r.kind === kind));
+    if (!result.requested.some(r => r.kind === kind)) checks.at(-1).evidence = result.summary;
+  }
+  const failing = result.findings.filter(f => failOn.includes(f.severity));
+  add(`${root} platform fit: no ${failOn.join(' or ')} finding`, failing.length === 0);
+  checks.at(-1).evidence = failing.length ? failing.map(f => `${f.id} ${f.title} (${f.severity})`).join('; ') : result.summary;
+}
+
+async function accessibilityChecks({ contract, evidence, evidenceDir, add, checks, root }) {
+  const failOn = contract.site.accessibility.failOn ?? ['critical', 'serious'];
+  const result = await gradeAccessibility({ evidence, evidenceDir });
+  add(`${root} accessibility: all WCAG 2.2 AA checks ran`, result.coverage.complete);
+  if (!result.coverage.complete) checks.at(-1).evidence = result.coverage.missing.join('; ');
+  add(`${root} accessibility: no ${failOn.join(' or ')} WCAG 2.2 AA finding`, accessibilityFailures(result, failOn).length === 0);
+  checks.at(-1).evidence = accessibilitySummary(result, failOn);
+}
+
+async function designChecks({ contract, evidence, evidenceDir, signal, design, add, checks, root }) {
   // A missing judge or an unusable judge answer is a grading error, never a silent pass.
   if (!design.judge || !design.model) throw new Error('Design grading needs a vision-capable judge model');
   const failOn = contract.site.design.failOn ?? ['gate'];
-  const evidence = await collectDesignEvidence({
-    newContext: options => siteContext({ distDir: built.distDir, ...options }), routes, evidenceDir, signal,
-  });
   const grade = await gradeDesign({ evidence, judge: design.judge, model: design.model, reasoningEffort: design.reasoningEffort, evidenceDir, signal });
   const summary = designSummary(grade);
   add(`${root} design: evidence complete`, grade.coverage.complete);

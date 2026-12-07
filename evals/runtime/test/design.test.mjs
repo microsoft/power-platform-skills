@@ -66,7 +66,7 @@ test('judge prompts carry the closed checklist, measured candidates, and screens
   const evidence = { pages: [{ route: '/', screenshots: { desktop: { fold: 'design/home-desktop-fold.jpg', full: 'design/home-desktop-full.jpg' } } }] };
   const { systemMessage, userMessage } = judgeMessages({ evidence, candidates: [] });
   const body = JSON.parse(userMessage);
-  assert.equal(body.judgmentItems.length, 26);
+  assert.equal(body.judgmentItems.length, 29);
   assert.ok(body.judgmentItems.every(i => i.failOnlyIf && i.passExample && i.failExample));
   assert.deepEqual(body.screenshots.map(s => s.file), ['design/home-desktop-fold.jpg', 'design/home-desktop-full.jpg']);
   assert.match(systemMessage, /never assign scores or severities/);
@@ -107,4 +107,185 @@ test('a judged critical gate fails the site grade; failOn major also gates major
 test('design grading without a judge is an error, never a silent pass', { timeout: 120_000 }, async t => {
   const workDir = await reactSite(t, good);
   await assert.rejects(gradeArtifacts({ contract: contract(), workDir, suiteDir: workDir, evidenceDir: path.join(workDir, 'e') }), /vision-capable judge/);
+});
+
+const a11yContract = failOn => ({ site: { root: 'site', routes: [{ path: '/', requiredText: ['Contoso Repairs'] }], accessibility: failOn ? { failOn } : {} } });
+
+// One deliberate failure per probe, in tab order: the link under the fixed bar comes before the keyboard trap.
+const inaccessible = `<main style={{ fontFamily: 'Georgia, serif', padding: 24 }}>
+  <h1>Contoso Repairs</h1>
+  <a href="/book">Book a repair</a>
+  <a href="/hidden" style={{ position: 'absolute', top: 'calc(100vh - 40px)', left: 24 }}>Hidden link</a>
+  <div style={{ width: 600 }}>A fixed-width promotion strip that is wider than a narrow phone.</div>
+  <p style={{ width: 280, height: 40, overflow: 'hidden', fontSize: 16, lineHeight: '20px', margin: 0 }}>Two short lines of text in a box that is exactly tall enough.</p>
+  <input aria-label="Name" style={{ border: '1px solid #f2f2f2', background: '#fff' }} onKeyDown={e => { if (e.key === 'Tab') e.preventDefault(); }} />
+  <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, height: 90, background: '#0b4f6c', color: '#fff' }}>Call us today</div>
+</main>`;
+
+test('site.accessibility contracts accept only axe impact levels', () => {
+  validateContract(a11yContract());
+  validateContract(a11yContract(['critical']));
+  assert.throws(() => validateContract(a11yContract(['blocker'])), /failOn/);
+});
+
+test('a clean page passes the WCAG 2.2 AA checks without a judge', { timeout: 240_000 }, async t => {
+  const workDir = await reactSite(t, good);
+  const evidenceDir = path.join(workDir, 'evidence');
+  const result = await gradeArtifacts({ contract: a11yContract(), workDir, suiteDir: workDir, evidenceDir });
+  const a11y = JSON.parse(await readFile(path.join(evidenceDir, 'accessibility.json'), 'utf8'));
+  assert.equal(a11y.coverage.complete, true, a11y.coverage.missing.join('; '));
+  assert.equal(a11y.result, 'pass', JSON.stringify(a11y.findings.map(f => [f.rule, f.impact])));
+  assert.equal(a11y.criteria.length, 55);
+  assert.ok(a11y.criteria.some(c => c.status === 'manual' && c.id === '3.3.8'), 'manual-only criteria are listed, not passed');
+  assert.ok(result.details.some(d => d.name === 'site accessibility: no critical or serious WCAG 2.2 AA finding' && d.passed));
+});
+
+test('the keyboard, reflow, text-spacing, and field-contrast probes catch what axe-core cannot', { timeout: 240_000 }, async t => {
+  const workDir = await reactSite(t, inaccessible);
+  const evidenceDir = path.join(workDir, 'evidence');
+  const result = await gradeArtifacts({ contract: a11yContract(), workDir, suiteDir: workDir, evidenceDir });
+  const a11y = JSON.parse(await readFile(path.join(evidenceDir, 'accessibility.json'), 'utf8'));
+  const byRule = Object.fromEntries(a11y.findings.map(f => [f.rule, f]));
+  assert.deepEqual(byRule['keyboard-trap']?.criteria, ['2.1.2']);
+  assert.equal(byRule['keyboard-trap'].impact, 'critical');
+  assert.deepEqual(byRule['focus-obscured']?.criteria, ['2.4.11'], JSON.stringify(Object.keys(byRule)));
+  assert.match(byRule['focus-obscured'].instances[0].target, /Hidden link/);
+  assert.deepEqual(byRule.reflow?.criteria, ['1.4.10']);
+  assert.deepEqual(byRule['text-spacing']?.criteria, ['1.4.12']);
+  assert.deepEqual(byRule['field-boundary-contrast']?.criteria, ['1.4.11']);
+  assert.equal(a11y.result, 'fail');
+  for (const sc of ['1.4.10', '1.4.11', '1.4.12', '2.1.2', '2.4.11']) assert.equal(a11y.criteria.find(c => c.id === sc).status, 'fail', sc);
+  assert.equal(result.passed, false);
+  assert.match(result.evidence, /accessibility: no critical or serious WCAG 2\.2 AA finding: .*2\.1\.2 keyboard-trap \(critical\)/);
+});
+
+const fitContract = (platformFit) => ({ site: { root: 'site', routes: [{ path: '/', requiredText: ['Contoso Repairs'] }], platformFit } });
+const caseSlot = `<main><h1>Contoso Repairs</h1>{/* POWERPAGES:AI-SLOT kind=data-summarization */}<p>Track your repair.</p></main>`;
+const planWithPick = '<!doctype html><html lang="en"><head><title>Plan</title></head><body><h1>Plan</h1><p>Repair detail page. Reserved slot for an AI summary card; populated later by /add-ai-webapi.</p></body></html>';
+
+test('site.platformFit contracts accept major/minor and the two summary kinds only', () => {
+  validateContract(fitContract({}));
+  validateContract(fitContract({ failOn: ['major', 'minor'], expect: ['data-summarization'] }));
+  assert.throws(() => validateContract(fitContract({ failOn: ['critical'] })), /failOn/);
+  assert.throws(() => validateContract(fitContract({ expect: ['chat'] })), /expect/);
+});
+
+test('platform fit passes a site that reserves the slot for a picked AI summary, and fails one that lost the pick', { timeout: 240_000 }, async t => {
+  const good = await reactSite(t, caseSlot);
+  await mkdir(path.join(good, 'site/docs'), { recursive: true });
+  await writeFile(path.join(good, 'site/docs/create-site-plan.html'), planWithPick);
+  const ok = await gradeArtifacts({ contract: fitContract({ failOn: ['major', 'minor'], expect: ['data-summarization'] }), workDir: good, suiteDir: good, evidenceDir: path.join(good, 'e') });
+  const fit = JSON.parse(await readFile(path.join(good, 'e/platform-fit.json'), 'utf8'));
+  assert.equal(fit.result, 'pass', JSON.stringify(fit.findings));
+  assert.ok(ok.details.some(d => d.name === 'site platform fit: data-summarization requested in the plan or source' && d.passed));
+  assert.ok(ok.details.some(d => d.name === 'site platform fit: no major or minor finding' && d.passed));
+
+  const lost = await reactSite(t, '<main><h1>Contoso Repairs</h1><p>Track your repair.</p></main>');
+  const bad = await gradeArtifacts({ contract: fitContract({ failOn: ['major', 'minor'], expect: ['data-summarization'] }), workDir: lost, suiteDir: lost, evidenceDir: path.join(lost, 'e') });
+  assert.equal(bad.passed, false);
+  assert.match(bad.evidence, /platform fit: data-summarization requested in the plan or source/);
+});
+
+// A small multi-page site: a working task, a task whose button is missing, an orphan page, a detail page without a way
+// back, a case list that loads late, and a preview user switcher (kept in memory, jumps home) that a staff-only task needs.
+async function supportSite(t) {
+  const root = await mkdtemp(path.join(tmpdir(), 'pp-design-flow-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const site = path.join(root, 'site');
+  await mkdir(path.join(site, 'src'), { recursive: true });
+  await writeFile(path.join(site, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Contoso Support</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
+  await writeFile(path.join(site, 'src/main.jsx'), `import { createContext, useContext, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Routes, Route, Link, useNavigate } from 'react-router-dom';
+const User = createContext(null);
+const Nav = () => { const [user] = useContext(User); return <nav aria-label="Main"><Link to="/">Home</Link> <Link to="/cases">Cases</Link>{user === 'staff' && <> <Link to="/queue">Staff queue</Link></>}</nav>; };
+const PreviewBar = () => { const [user, setUser] = useContext(User); const go = useNavigate(); return <div className="preview-bar"><label>Preview user <select value={user} onChange={e => { setUser(e.target.value); go('/'); }}><option value="visitor">Visitor</option><option value="staff">Staff</option></select></label></div>; };
+const Shell = ({ children }) => <><PreviewBar /><header><Nav /></header><main>{children}</main></>;
+const Home = () => <Shell><h1>Contoso Support</h1><Link to="/cases/new">Submit a case</Link></Shell>;
+function Cases() {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { const id = setTimeout(() => setRows(['CS-1']), 900); return () => clearTimeout(id); }, []);
+  return <Shell><h1>Cases</h1>{rows ? rows.map(r => <Link key={r} to={'/cases/' + r}>{r} Printer offline</Link>) : <p>Loading cases</p>}</Shell>;
+}
+const Detail = () => <main><h1>CS-1</h1><p>Printer offline. Waiting on the customer.</p></main>;
+function NewCase() {
+  const [done, setDone] = useState(false);
+  if (done) return <Shell><h1>Case submitted</h1><p>We will reply within a day.</p></Shell>;
+  return <Shell><h1>Submit a case</h1><form onSubmit={e => { e.preventDefault(); setDone(true); }}><label>Subject <input name="subject" required /></label><button type="submit">Send case</button></form></Shell>;
+}
+const Orphan = () => <Shell><h1>Old page</h1></Shell>;
+const Queue = () => <Shell><h1>Queue</h1></Shell>;
+const App = () => <User.Provider value={useState('visitor')}><BrowserRouter><Routes>
+  <Route path="/" element={<Home />} /><Route path="/cases" element={<Cases />} /><Route path="/cases/new" element={<NewCase />} />
+  <Route path="/cases/CS-1" element={<Detail />} /><Route path="/orphan" element={<Orphan />} /><Route path="/queue" element={<Queue />} />
+</Routes></BrowserRouter></User.Provider>;
+createRoot(document.getElementById('root')).render(<App />);`);
+  return root;
+}
+
+test('tasks are walked step by step in a real browser: a working task completes, a missing button stops it', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const { runFlow, parseSteps } = require('../../../plugins/power-pages/scripts/lib/design-grade/flows.js');
+  const { crawlSite } = require('../../../plugins/power-pages/scripts/lib/design-grade/navmap.js');
+  const workDir = await supportSite(t);
+  const built = await buildSite({ workDir, root: 'site' });
+  assert.ok(built.ok, built.error);
+  t.after(() => built.cleanup());
+  const ctx = await siteContext({ distDir: built.distDir });
+  t.after(() => ctx.close());
+  const flow = (name, steps) => ({ key: name, name, start: '/', steps: parseSteps(steps, name).steps });
+  const shots = [];
+  const shot = async (_page, n) => { shots.push(n); return `shots/task-${n}.jpg`; };
+  const ok = await runFlow(await ctx.newPage(), flow('Submit a case', [{ click: 'Submit a case' }, { fill: 'Subject', value: 'Printer offline' }, { click: 'Send case' }, { expect: 'Case submitted' }]), { baseUrl: 'https://eval.invalid', shot });
+  assert.equal(ok.completed, true, JSON.stringify(ok.steps));
+  assert.deepEqual([ok.clicks, ok.inputs, ok.pageChanges], [2, 1, 1]);
+  assert.deepEqual(shots, [0, 1, 2, 3, 4], 'a screenshot after every step');
+  assert.equal(ok.back.ok, true, JSON.stringify(ok.back));
+  const stuck = await runFlow(await ctx.newPage(), flow('Track a case', [{ click: 'Cases' }, { click: 'Track case' }]), { baseUrl: 'https://eval.invalid' });
+  assert.equal(stuck.completed, false);
+  assert.equal(stuck.failedAt, 2);
+  assert.match(stuck.steps[2].error, /No link or button named "Track case"/);
+
+  const map = await crawlSite({ openPage: () => ctx.newPage(), baseUrl: 'https://eval.invalid' });
+  assert.deepEqual(Object.keys(map.pages).sort(), ['/', '/cases', '/cases/CS-1', '/cases/new']);
+  assert.deepEqual(map.pages['/cases'].nav, ['/']);
+  assert.equal(map.pages['/cases/CS-1'].depth, 2);
+  assert.deepEqual(map.pages['/cases/CS-1'].links, [], 'the late case list was read once it loaded');
+
+  // The user switcher sits in an excluded preview bar; setup steps still reach it.
+  await ctx.addInitScript(() => { const s = document.createElement('style'); s.id = 'design-eval-exclude'; s.textContent = '.preview-bar{display:none !important}'; document.addEventListener('DOMContentLoaded', () => document.head.appendChild(s)); });
+  const setup = parseSteps([{ select: 'Preview user', value: 'Staff' }], 'Staff').steps;
+  const staff = await runFlow(await ctx.newPage(), flow('Open the queue', [{ click: 'Staff queue' }, { expect: 'Queue' }]), { baseUrl: 'https://eval.invalid', setup });
+  assert.equal(staff.completed, true, JSON.stringify(staff));
+  const staffMap = await crawlSite({ openPage: () => ctx.newPage(), baseUrl: 'https://eval.invalid', setup });
+  assert.ok(staffMap.pages['/queue'], 'the staff crawl finds staff-only pages');
+  assert.equal(staffMap.pages['/cases'].redirectedTo, undefined, 'after the switch jumps home, the crawl returns to the page');
+  const { runSetup } = require('../../../plugins/power-pages/scripts/lib/design-grade/flows.js');
+  const back = await ctx.newPage();
+  await back.goto('https://eval.invalid/cases');
+  const landed = await runSetup(back, setup, { baseUrl: 'https://eval.invalid', returnTo: '/cases' });
+  assert.equal(landed.landed, '/cases');
+  assert.equal(await back.getByRole('link', { name: 'Staff queue' }).count(), 1, 'the user stays switched');
+  const queueTask = await runFlow(await ctx.newPage(), { ...flow('Queue from cases', [{ click: 'Staff queue' }, { expect: 'Queue' }]), start: '/cases' }, { baseUrl: 'https://eval.invalid', setup });
+  assert.equal(queueTask.steps[0].path, '/cases', 'a task starts where it says, even when the switch jumps home');
+  assert.equal(queueTask.completed, true);
+  const hidden = await ctx.newPage();
+  await hidden.goto('https://eval.invalid/');
+  assert.equal(await hidden.locator('.preview-bar').isVisible(), false, 'the preview bar stays hidden outside setup');
+});
+
+test('the design grade maps navigation: an unlinked page and a detail page without a way back are found', { timeout: 300_000 }, async t => {
+  const workDir = await supportSite(t);
+  const evidenceDir = path.join(workDir, 'evidence');
+  const routes = ['/', '/cases', '/cases/CS-1', '/orphan'].map(p => ({ path: p, requiredText: [] }));
+  await gradeArtifacts({ contract: { site: { root: 'site', routes, design: {} } }, workDir, suiteDir: workDir, evidenceDir, design: { judge: fakeJudge(), model: 'm', reasoningEffort: 'medium' } });
+  const evidence = JSON.parse(await readFile(path.join(evidenceDir, 'design-evidence.json'), 'utf8'));
+  assert.ok(evidence.navigation[0].pages['/cases'], 'navigation map collected');
+  const grade = JSON.parse(await readFile(path.join(evidenceDir, 'design-grade.json'), 'utf8'));
+  const found = grade.issues.map(i => `${i.key} ${i.routes.join(',')}`);
+  assert.ok(found.includes('NAV-01 /orphan'), found.join('\n'));
+  assert.ok(found.includes('NAV-03 /cases/CS-1'), found.join('\n'));
 });

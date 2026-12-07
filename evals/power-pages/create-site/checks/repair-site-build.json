@@ -19,7 +19,8 @@
         "forbiddenPatterns": ["__[A-Z][A-Z_]+__", "lorem ipsum"]
       }
     ],
-    "design": { "failOn": ["gate"] }
+    "design": { "failOn": ["gate"] },
+    "accessibility": { "failOn": ["critical", "serious"] }
   },
   "files": [
     {

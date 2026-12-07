@@ -84,6 +84,7 @@ function makeIssue(id, route, fields) {
     instances: (fields.instances || []).slice(0, 10),
     instanceCount: fields.instanceCount != null ? fields.instanceCount : (fields.instances || []).length,
     metrics: fields.metrics || {},
+    screenshot: fields.screenshot || null,
   };
 }
 
@@ -258,14 +259,16 @@ function checkPage(page, ctx) {
     });
   }
 
-  // RES-05 small text on mobile
+  // RES-05 small text on mobile: below 14px is small; below 12px (the floor for any text) is major.
   if (m) {
     const small = paragraphBlocks(m).filter((b) => b.fontSize < 14 && !b.inFooter);
     if (small.length) {
+      const smallest = Math.min(...small.map((b) => b.fontSize));
       add('RES-05', {
+        severity: smallest < 12 ? 'major' : 'minor',
         viewports: ['mobile'],
         aboveFold: small.some((b) => b.aboveFold),
-        summary: `${small.length} paragraph(s) render below 14px on mobile (smallest ${Math.min(...small.map((b) => b.fontSize))}px).`,
+        summary: `${small.length} paragraph(s) render below 14px on mobile (smallest ${smallest}px${smallest < 12 ? ', below the 12px minimum for any text' : ''}).`,
         instances: small.map((b) => ({ selector: b.selector, detail: `${b.fontSize}px: "${b.text.slice(0, 40)}"` })),
       });
     }
@@ -340,7 +343,7 @@ function checkPage(page, ctx) {
   }
 
   // TYP-03 body size desktop
-  if (profile.bodySize && profile.bodySize < 16) {
+  if (profile.bodySize && profile.bodySize < 14) {
     add('TYP-03', { viewports: ['desktop'], summary: `Dominant body text size is ${profile.bodySize}px.`, metrics: { bodySize: profile.bodySize } });
   }
 
@@ -475,7 +478,7 @@ function checkPage(page, ctx) {
   if (oversized.length) add('IMG-05', { viewports: [...new Set(oversized.flatMap((g) => g.vps))], summary: `${oversized.length} image(s) are far larger than displayed.`, instances: oversized.map((g) => ({ selector: g.selector, detail: `source ${g.naturalWidth}px wide, rendered at most ${g.maxRendered}px` })) });
 
   // PRF-01 CLS
-  if (typeof page.cls === 'number' && page.cls > 0.1) add('PRF-01', { severity: page.cls > 0.25 ? 'major' : 'minor', viewports: ['desktop'], summary: `Cumulative Layout Shift is ${page.cls}.`, metrics: { cls: page.cls } });
+  if (typeof page.cls === 'number' && page.cls > 0.1) add('PRF-01', { severity: page.cls > 0.25 ? 'major' : 'minor', viewports: ['desktop'], summary: `Content moves while the page loads (layout shift score ${page.cls}; above 0.1 is noticeable, above 0.25 is poor).`, metrics: { cls: page.cls } });
 
   // PRF-02 font-display
   // A link is a URL string, or { href, hasDisplay } when display= was resolved before the URL was redacted.
@@ -524,6 +527,116 @@ function checkPage(page, ctx) {
   return issues;
 }
 
+// ---------- Site-level checks: navigation map, layout across pages, and tasks ----------
+
+const NAV_DEPTH = 3;
+const LAYOUT_TOLERANCE = 24;
+const LONG_TASK_CLICKS = 6;
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+const ancestors = (p) => { const parts = p.split('/').filter(Boolean); return parts.slice(0, -1).map((_, i) => `/${parts.slice(0, i + 1).join('/')}`); };
+const taskRoute = (f) => `Task: ${f.key}`;
+
+function siteChecks(evidence) {
+  const issues = [];
+  const add = (id, route, f) => issues.push(makeIssue(id, route, f));
+  const roleKey = (r) => r || null;
+  for (const nav of evidence.navigation || []) {
+    if (!nav || nav.error || !nav.pages) continue;
+    const crawled = nav.pages;
+    const listed = (evidence.pages || []).filter((p) => roleKey(p.role) === roleKey(nav.role));
+    const known = new Set([...Object.keys(crawled), ...listed.map((p) => p.path || p.route)]);
+    const inbound = {};
+    for (const rec of Object.values(crawled)) for (const l of rec.links || []) (inbound[l] = inbound[l] || []).push(rec.path);
+    // Main navigation used on most pages, to compare each page against.
+    const navSets = Object.values(crawled).filter((r) => !r.error && !r.redirectedTo && (r.nav || []).length).map((r) => r.nav);
+    const counts = {};
+    for (const set of navSets) counts[set.join('|')] = (counts[set.join('|')] || 0) + 1;
+    const usual = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    const usualNav = usual && usual[1] >= 2 ? usual[0].split('|') : null;
+    for (const p of listed) {
+      const path = p.path || p.route;
+      if (path === '/' || path === nav.start) continue;
+      const rec = crawled[path];
+      if (!rec) {
+        if (!nav.truncated && !(inbound[path] || []).length) {
+          add('NAV-01', p.route, { summary: `No link on the ${Object.keys(crawled).length} pages reachable from the home page leads to ${path}.`, instances: [{ selector: path, detail: 'not linked from any page reachable from home' }] });
+        }
+        continue;
+      }
+      if (rec.depth > NAV_DEPTH) {
+        add('NAV-02', p.route, { summary: `${path} is ${rec.depth} clicks from the home page.`, metrics: { depth: rec.depth } });
+      }
+      const parents = ancestors(path).filter((a) => known.has(a));
+      if (parents.length && !parents.some((a) => (rec.links || []).includes(a))) {
+        add('NAV-03', p.route, { summary: `${path} has no link back to ${parents[parents.length - 1]}.`, instances: [{ selector: path, detail: `no link to ${parents.join(' or ')}` }] });
+      }
+      if (usualNav && !rec.error && !rec.redirectedTo) {
+        const mine = new Set(rec.nav || []);
+        const missing = usualNav.filter((l) => l !== path && !mine.has(l));
+        const extra = [...mine].filter((l) => !usualNav.includes(l));
+        if (missing.length || extra.length) {
+          add('NAV-04', p.route, {
+            summary: `The navigation on ${path} differs from the other pages${missing.length ? `: missing ${missing.join(', ')}` : ''}${extra.length ? `${missing.length ? ';' : ':'} extra ${extra.join(', ')}` : ''}.`,
+            instances: [...missing.map((l) => ({ selector: l, detail: 'missing from this page\'s navigation' })), ...extra.map((l) => ({ selector: l, detail: 'only on this page\'s navigation' }))],
+          });
+        }
+      }
+    }
+  }
+
+  // Layout across pages of the same role at desktop: the page heading and the main navigation stay in place.
+  const byRole = {};
+  for (const p of evidence.pages || []) {
+    const d = p.viewports && p.viewports.desktop;
+    if (!d || d.error || !d.layout) continue;
+    (byRole[roleKey(p.role)] = byRole[roleKey(p.role)] || []).push({ p, layout: d.layout });
+  }
+  for (const list of Object.values(byRole)) {
+    if (list.length < 3) continue;
+    const inner = list.filter((x) => (x.p.path || x.p.route) !== '/' && x.layout.h1);
+    const h1Left = median(inner.map((x) => x.layout.h1.left));
+    const withNav = list.filter((x) => x.layout.nav);
+    const navKey = (b) => ({ left: b.left, top: b.top, width: b.width });
+    const nav = withNav.length >= 2 ? { left: median(withNav.map((x) => x.layout.nav.left)), top: median(withNav.map((x) => x.layout.nav.top)), width: median(withNav.map((x) => x.layout.nav.width)) } : null;
+    for (const { p, layout } of list) {
+      const path = p.path || p.route;
+      const diffs = [];
+      if (path !== '/' && inner.length >= 3 && layout.h1 && Math.abs(layout.h1.left - h1Left) > LAYOUT_TOLERANCE) diffs.push(`the page heading starts at ${layout.h1.left}px instead of about ${h1Left}px`);
+      if (nav && withNav.length >= Math.ceil(list.length / 2)) {
+        if (!layout.nav) diffs.push('the main navigation is missing');
+        else {
+          const b = navKey(layout.nav);
+          if (Math.abs(b.left - nav.left) > LAYOUT_TOLERANCE || Math.abs(b.top - nav.top) > LAYOUT_TOLERANCE || Math.abs(b.width - nav.width) > LAYOUT_TOLERANCE * 2) diffs.push(`the main navigation sits at ${b.left},${b.top} (${b.width}px wide) instead of about ${nav.left},${nav.top} (${nav.width}px)`);
+        }
+      }
+      if (diffs.length) add('LAY-04', p.route, { viewports: ['desktop'], summary: `On ${path}, ${diffs.join('; ')}.`, instances: diffs.map((x) => ({ selector: path, detail: x })) });
+    }
+  }
+
+  // Tasks.
+  for (const f of evidence.flows || []) {
+    if (f.setupError) continue;
+    const route = taskRoute(f);
+    const failed = (f.steps || []).find((x) => !x.ok);
+    const lastShot = [...(f.steps || [])].reverse().find((x) => x.shot);
+    if (!f.completed) {
+      add('FLOW-01', route, {
+        summary: failed ? `Stopped at step ${failed.n} (${failed.label}): ${failed.error}` : (f.error || 'The task did not finish.'),
+        instances: (f.steps || []).map((x) => ({ selector: `step ${x.n}`, detail: `${x.label}${x.ok ? '' : ` — failed: ${x.error}`}` })),
+        screenshot: (failed && failed.shot) || (lastShot && lastShot.shot) || null,
+      });
+      continue;
+    }
+    if (f.clicks > LONG_TASK_CLICKS) {
+      add('FLOW-02', route, { summary: `The task takes ${f.clicks} clicks and ${f.inputs} form entries across ${f.pageChanges + 1} screens.`, metrics: { clicks: f.clicks }, screenshot: lastShot && lastShot.shot });
+    }
+    if (f.back && !f.back.ok) {
+      add('FLOW-03', route, { summary: `After finishing, the browser's Back button: ${f.back.reason}`, instances: [{ selector: f.back.from || '', detail: `went to ${f.back.to || 'nowhere'}` }], screenshot: lastShot && lastShot.shot });
+    }
+  }
+  return issues;
+}
+
 function runChecks(evidence) {
   const issues = [];
   const profiles = {};
@@ -531,7 +644,8 @@ function runChecks(evidence) {
     issues.push(...checkPage(page, { evidence }));
     profiles[page.route] = profileFor(page);
   }
+  issues.push(...siteChecks(evidence));
   return { issues, profiles };
 }
 
-module.exports = { runChecks, checkPage, profileFor, AXE_MAP };
+module.exports = { runChecks, checkPage, siteChecks, profileFor, AXE_MAP };

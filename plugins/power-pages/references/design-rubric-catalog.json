@@ -1,5 +1,5 @@
 {
-  "version": "2.3.1",
+  "version": "2.5.0",
   "severities": {
     "major": {
       "load": 1.0,
@@ -22,22 +22,22 @@
       {
         "when": "gate",
         "verdict": "Not ready",
-        "meaning": "At least one critical gate fails. These are the problems that most damage a first visit and must be fixed."
+        "meaning": "At least one major issue must be fixed before the site ships."
+      },
+      {
+        "when": "major",
+        "verdict": "Not ready",
+        "meaning": "At least one major issue must be fixed before the site ships."
       },
       {
         "when": "incomplete",
         "verdict": "Incomplete",
-        "meaning": "No gate fails, but some pages, viewports, or checks could not be evaluated (see Coverage), so the site cannot be called ready."
-      },
-      {
-        "when": "major",
-        "verdict": "Needs revision",
-        "meaning": "No gate fails, but one or more major issues should be fixed before shipping."
+        "meaning": "No major issue was found, but some pages, viewports, or checks could not be evaluated (see Coverage), so the site cannot be called ready."
       },
       {
         "when": "otherwise",
         "verdict": "Ready",
-        "meaning": "No gates fail and no major issues were found. Minor issues are left to judgement."
+        "meaning": "No major issues were found. Minor issues are optional polish."
       }
     ]
   },
@@ -171,6 +171,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Text contrast below WCAG AA",
+      "impact": "Some text is too faint against its background, so many visitors, especially on phones in daylight or with low vision, struggle to read it.",
       "trigger": "axe rule color-contrast reports at least one node.",
       "fix": [
         "Darken the text color or lighten the background until normal text is at least 4.5:1 and large text (24px, or 18.66px bold) is at least 3:1.",
@@ -190,6 +191,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Images or icons without a text alternative",
+      "impact": "People using a screen reader hear nothing (or a file name) for some images and icons, so they miss what those images say.",
       "trigger": "axe rules image-alt, role-img-alt, svg-img-alt, input-image-alt, area-alt, or object-alt report at least one node.",
       "fix": [
         "Add meaningful alt text that describes the image's purpose in context.",
@@ -207,6 +209,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Form controls without labels",
+      "impact": "Some form fields have no label a screen reader can announce, so those visitors cannot tell what to type where.",
       "trigger": "axe rules label, select-name, aria-input-field-name, aria-toggle-field-name, or label-title-only report at least one node.",
       "fix": [
         "Associate a visible <label for> with every input, select, and textarea.",
@@ -227,6 +230,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Links or buttons without an accessible name",
+      "impact": "Some links or buttons have no name, so screen-reader and voice-control users cannot tell what they do or ask for them.",
       "trigger": "axe rules link-name, button-name, or aria-command-name report at least one node.",
       "fix": [
         "Give icon-only links and buttons an aria-label that names the action (for example aria-label=\"Open menu\").",
@@ -244,6 +248,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Heading levels skipped or empty",
+      "impact": "The page outline jumps heading levels or has empty headings, so people who skim by headings (including screen-reader users) lose their place.",
       "trigger": "axe rules heading-order or empty-heading report at least one node.",
       "fix": [
         "Use heading levels in order (h1 → h2 → h3) and never skip a level for visual size; style with classes instead.",
@@ -260,6 +265,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Missing or misused landmarks",
+      "impact": "The page does not mark its main regions (header, navigation, main content, footer), so screen-reader users cannot jump straight to the content and must listen through everything.",
       "trigger": "axe rules region, landmark-one-main, landmark-no-duplicate-main, landmark-unique, landmark-banner-is-top-level, landmark-contentinfo-is-top-level, landmark-main-is-top-level, or landmark-complementary-is-top-level report at least one node.",
       "fix": [
         "Wrap the page in semantic landmarks: <header>, <nav>, exactly one <main>, and <footer>.",
@@ -276,6 +282,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Document language or title missing",
+      "impact": "The page does not declare its language or has no title, so screen readers may mispronounce it and the browser tab and bookmarks show no useful name.",
       "trigger": "axe rules html-has-lang, html-lang-valid, valid-lang, or document-title report a violation.",
       "fix": [
         "Set <html lang=\"en\"> (or the site's language).",
@@ -293,6 +300,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Keyboard focus is not visible",
+      "impact": "When people move through the page with the keyboard, they cannot see which link or button is selected.",
       "trigger": "At least one of the first 20 keyboard tab stops shows no visible change (outline, box-shadow, border, background, color, underline, or transform) when focused.",
       "fix": [
         "Add a global rule such as :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }.",
@@ -313,6 +321,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Animations ignore prefers-reduced-motion",
+      "impact": "Animations keep playing even for visitors who asked their device to reduce motion, which can cause discomfort or dizziness.",
       "trigger": "With prefers-reduced-motion: reduce emulated, at least one element still has a CSS animation longer than 10ms, or a script-driven Web Animation is still running.",
       "escalation": "major when at least one of those animations loops infinitely.",
       "fix": [
@@ -331,6 +340,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Touch targets too small",
+      "impact": "Some buttons or links are too small to tap reliably on a phone, so visitors mis-tap or have to zoom.",
       "trigger": "axe rule target-size reports at least one node (targets smaller than 24×24 CSS px without sufficient spacing).",
       "escalation": "major when 5 or more targets fail.",
       "fix": [
@@ -348,6 +358,7 @@
       "severity": "major",
       "effort": "M",
       "title": "Other WCAG violations",
+      "impact": "An accessibility check found other problems that make parts of the page hard or impossible to use with assistive technology.",
       "trigger": "Any other WCAG 2.2 A/AA axe rule reports a violation. All such rules form one issue, listed rule by rule as instances.",
       "escalation": "major when any of those rules has axe impact critical or serious; otherwise minor.",
       "fix": [
@@ -365,6 +376,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Pinch-zoom disabled",
+      "impact": "Visitors cannot pinch to zoom on phones, so people who need larger text are stuck.",
       "trigger": "axe rule meta-viewport reports a violation (user-scalable=no or maximum-scale below 2).",
       "fix": [
         "Use <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> and remove user-scalable=no and maximum-scale."
@@ -380,6 +392,7 @@
       "severity": "major",
       "effort": "M",
       "title": "Horizontal scrolling on narrow screens",
+      "impact": "On a phone the page scrolls sideways, so content slides out of view and the layout feels broken.",
       "trigger": "At a mobile (390px) or tablet width, the page is wider than the screen, so it scrolls sideways.",
       "fix": [
         "Find the offending elements listed in the evidence (they extend past the right edge).",
@@ -401,6 +414,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Missing responsive viewport meta tag",
+      "impact": "Phones show a shrunken desktop page that visitors have to pinch and zoom to read.",
       "trigger": "No <meta name=\"viewport\"> containing width=device-width.",
       "fix": [
         "Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> to the HTML entry point."
@@ -418,6 +432,7 @@
       "severity": "major",
       "effort": "M",
       "title": "Text elements overlap",
+      "impact": "Some text sits on top of other text, so neither can be read.",
       "trigger": "Two visible, unrelated text elements overlap by at least 30% of the smaller element's area (at least 50px²) at any viewport. Elements under 0.5 opacity or aria-hidden are ignored.",
       "fix": [
         "Remove fixed heights and negative margins from text containers so they can grow with content.",
@@ -434,6 +449,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Text clipped by its container",
+      "impact": "Some text is cut off by the box it sits in, so visitors see only part of a word or sentence.",
       "trigger": "A text element with overflow: hidden has content larger than its box, and no intentional truncation (text-overflow: ellipsis or line-clamp) is set.",
       "fix": [
         "If a wide table, row, or card grid is cut off by a wrapper with overflow: hidden, let the wrapper scroll sideways (overflow-x: auto) or stack the columns on small screens, so no content becomes unreachable. A wrapper that scrolls must be reachable by keyboard: give it tabindex=\"0\", role=\"region\", and an aria-label that names its content.",
@@ -448,14 +464,16 @@
       "id": "RES-05",
       "dimension": "RA",
       "detection": "auto",
-      "severity": "major",
+      "severity": "minor",
       "effort": "S",
       "title": "Body text too small on mobile",
+      "impact": "On phones some paragraphs are printed so small that most visitors have to zoom or squint to read them.",
       "trigger": "At the mobile viewport, at least one paragraph-like text block (at least 40 characters) is rendered below 14px.",
       "fix": [
         "Set the base body size to at least 16px and do not scale it down at small breakpoints.",
         "Use clamp() for fluid sizes with a readable minimum, for example font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem)."
-      ]
+      ],
+      "escalation": "major when any such paragraph is below 12px."
     },
     {
       "id": "RES-06",
@@ -464,6 +482,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Fixed header takes too much of the mobile screen",
+      "impact": "On phones a header that stays fixed on screen takes a large share of the screen, leaving little room for the content.",
       "trigger": "At the mobile viewport, a fixed or sticky full-width element at the top of the screen is taller than 20% of the viewport height.",
       "fix": [
         "Collapse navigation into a menu button on small screens.",
@@ -477,6 +496,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Buttons show no hover feedback",
+      "impact": "Buttons do not react when the mouse moves over them, so the page feels unresponsive and it is less obvious what can be clicked.",
       "trigger": "At the desktop viewport, at least half of the sampled buttons and button-styled links (up to 8) show no visual change on hover. The link for the current page (aria-current or an active class) and skip links or other controls kept off-screen until focused are not sampled.",
       "fix": [
         "Add a hover state to buttons and CTA links: a background or color shift, underline, shadow, or a small translate.",
@@ -490,6 +510,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Dead links",
+      "impact": "Some links go nowhere when clicked.",
       "trigger": "A visible link has an empty href, href=\"#\", or a javascript: URL.",
       "escalation": "major when the dead link is inside the header or navigation.",
       "fix": [
@@ -505,6 +526,7 @@
       "severity": "major",
       "effort": "M",
       "title": "JavaScript errors at runtime",
+      "impact": "The page has script errors, so some features may silently not work.",
       "trigger": "An uncaught exception or console.error occurs while the page loads.",
       "fix": [
         "Open the browser console, reproduce the error, and fix the failing component.",
@@ -518,11 +540,111 @@
       "severity": "major",
       "effort": "S",
       "title": "Failed resource requests",
+      "impact": "Some files the page needs (images, styles, data) fail to load, so parts of the page may be missing or broken.",
       "trigger": "A stylesheet, script, font, or data request returns HTTP 400 or higher or fails to load (images are covered by IMG-01).",
       "fix": [
         "Correct the asset path (check the build base path and the public folder).",
         "Remove references to assets that no longer exist.",
         "For API calls, handle the error and show a user-facing message."
+      ]
+    },
+    {
+      "id": "NAV-01",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "major",
+      "effort": "S",
+      "title": "Page cannot be reached from the site",
+      "impact": "Visitors cannot get to this page by clicking around the site; only someone with the exact address can open it.",
+      "trigger": "An evaluated page is not linked from any page reachable from the home page (following same-site links as the same user, up to 30 pages).",
+      "fix": [
+        "Link the page from the main navigation, or from the page that lists it (for example a list linking to its detail pages).",
+        "If the page is meant to be hidden, remove it from the pages the evaluation covers."
+      ]
+    },
+    {
+      "id": "NAV-02",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Page is buried deep in the site",
+      "impact": "Visitors need more than three clicks from the home page to reach this page, so it is hard to find.",
+      "trigger": "An evaluated page is more than 3 clicks from the home page along the shortest path of links.",
+      "fix": [
+        "Add a link to the page from the main navigation or from the home page.",
+        "Flatten the path: link the page from a page closer to the home page."
+      ]
+    },
+    {
+      "id": "NAV-03",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "S",
+      "title": "No way back from a detail page",
+      "impact": "On this page there is no link back to the list or section it belongs to, so visitors must use the browser's Back button.",
+      "trigger": "A page whose path sits under another page of the site (for example /cases/123 under /cases) has no link to that parent page.",
+      "fix": [
+        "Add a back link or breadcrumb to the parent page, for example \"All cases\".",
+        "Keep the section highlighted in the main navigation so the parent is one click away."
+      ]
+    },
+    {
+      "id": "NAV-04",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Navigation changes between pages",
+      "impact": "The menu offers different links on different pages, so visitors cannot rely on it to move around the site.",
+      "trigger": "The links in a page's header or navigation differ from the navigation that most pages of the site share (as the same user).",
+      "fix": [
+        "Use one shared navigation component on every page.",
+        "Show the same links in the same order everywhere; mark the current page instead of removing it."
+      ]
+    },
+    {
+      "id": "FLOW-01",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "major",
+      "effort": "M",
+      "title": "Task could not be completed",
+      "impact": "A visitor trying this task gets stuck: a link, button, field, or confirmation they need does not appear.",
+      "trigger": "Walking through the task step by step, a step's link, button, or field cannot be found, or an expected message never appears.",
+      "fix": [
+        "Make the control the task needs visible and named clearly (a visible label or button text).",
+        "Show a visible confirmation when the task finishes.",
+        "If the task is not meant to be possible for this user, say so and offer the next step instead of a dead end."
+      ]
+    },
+    {
+      "id": "FLOW-02",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "M",
+      "title": "Task takes too many clicks",
+      "impact": "Finishing this task needs many clicks, which makes a routine job feel slow.",
+      "trigger": "The task needs more than 6 clicks from its starting page to finish.",
+      "fix": [
+        "Put the task's main action where the visitor starts, for example a button on the home page or list.",
+        "Combine steps and fill in what the site already knows."
+      ]
+    },
+    {
+      "id": "FLOW-03",
+      "dimension": "UX",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Back button breaks after a task",
+      "impact": "After finishing the task, pressing the browser's Back button does not return to the previous screen, or shows a blank or broken page.",
+      "trigger": "After the last step of the task, the browser's Back button stays on the same screen, shows a blank page, or causes a script error.",
+      "fix": [
+        "Use the router's navigation for each screen change so every screen has its own history entry.",
+        "After a form submits, replace the form's history entry instead of pushing a duplicate."
       ]
     },
     {
@@ -532,6 +654,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Page has no H1, or more than one",
+      "impact": "The page has no single main heading, so visitors (and search engines) cannot tell at a glance what the page is about.",
       "trigger": "The page has no visible h1 (major), or more than one visible h1 (minor, variant=multiple).",
       "fix": [
         "Give each page exactly one h1 that states the page's main topic. It is usually the hero headline.",
@@ -545,6 +668,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Weak typographic scale",
+      "impact": "Headings are barely bigger than body text, so the page reads as one flat block and nothing stands out.",
       "trigger": "At the desktop viewport, h1 font size divided by body text size is below 1.6.",
       "escalation": "minor when the ratio is between 1.6 and 2.0.",
       "fix": [
@@ -558,8 +682,9 @@
       "detection": "auto",
       "severity": "minor",
       "effort": "S",
-      "title": "Body text below 16px on desktop",
-      "trigger": "At the desktop viewport, the dominant paragraph text size is below 16px.",
+      "title": "Body text below 14px on desktop",
+      "impact": "The main reading text on desktop is smaller than comfortable, so reading longer passages is tiring.",
+      "trigger": "At the desktop viewport, the dominant paragraph text size is below 14px.",
       "fix": [
         "Set body text to 16–18px (1rem–1.125rem). Use smaller sizes only for captions and metadata."
       ]
@@ -571,6 +696,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Cramped or loose line height",
+      "impact": "Lines of text are packed too tightly or spread too far apart, which makes paragraphs harder to read.",
       "trigger": "Multi-line paragraph text (at least 80 characters and 2 or more rendered lines, excluding headings and navigation) with line-height/font-size below 1.3 (major) or above 2.0 (minor, variant=loose).",
       "fix": [
         "Use line-height 1.5–1.7 for body text and 1.05–1.25 for large headings.",
@@ -584,6 +710,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Lines too long to read comfortably",
+      "impact": "Lines of text run so wide that the eye loses its place when moving to the next line.",
       "trigger": "At the desktop viewport, a paragraph of at least 150 characters wraps onto 2 or more lines at more than about 90 characters per line.",
       "fix": [
         "Constrain prose with max-width: 65ch–75ch on paragraphs or their container."
@@ -596,6 +723,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Too many font families",
+      "impact": "The page mixes too many typefaces, so it looks unplanned rather than designed.",
       "trigger": "More than 3 distinct primary font families render visible text.",
       "fix": [
         "Limit the design to a display font, a body font, and optionally a monospace font, declared as --font-heading, --font-body, and --font-mono.",
@@ -609,6 +737,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Declared web font did not load",
+      "impact": "A chosen font failed to load, so visitors see a plain fallback font instead of the intended look.",
       "trigger": "A font face fails to load, or visible text declares a non-system primary family that is not available, so text silently falls back.",
       "fix": [
         "Check the Google Fonts <link> (family names, weights, display=swap) or the @font-face src URLs.",
@@ -625,6 +754,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Font-size sprawl",
+      "impact": "Text comes in many slightly different sizes, so the page looks inconsistent and the hierarchy is unclear.",
       "trigger": "At the desktop viewport, more than 10 distinct font sizes render visible text.",
       "fix": [
         "Define a type scale of 6–8 sizes as tokens and map every text style onto it.",
@@ -638,6 +768,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Color palette sprawl",
+      "impact": "The page uses many slightly different colors, so it looks inconsistent rather than following one palette.",
       "trigger": "More than 10 visually distinct chromatic colors (saturation 0.15 or higher, perceptually clustered) are used for text, backgrounds, or borders.",
       "fix": [
         "Consolidate to a palette of primary, secondary, accent, plus neutrals, defined as CSS variables.",
@@ -651,6 +782,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "No color design tokens",
+      "impact": "Colors are not defined in one shared place, which is why they drift from page to page and are hard to keep consistent.",
       "trigger": "No CSS custom properties with color values are defined on :root or html, and no utility-class color system is in use (fewer than 10 classes such as bg-blue-500).",
       "fix": [
         "Define --color-primary, --color-accent, --color-bg, --color-surface, --color-text, --color-text-muted, and --color-border on :root.",
@@ -664,6 +796,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Spacing does not follow a scale",
+      "impact": "Gaps between elements follow no consistent scale, so spacing looks uneven and slightly random.",
       "trigger": "At the desktop viewport, more than 30% of distinct margin/padding/gap values up to 160px are not multiples of 4px, or more than 24 distinct values are used. Larger values are treated as layout, not spacing.",
       "fix": [
         "Adopt a spacing scale (4, 8, 12, 16, 24, 32, 48, 64, 96) as --space-* tokens.",
@@ -677,6 +810,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Inconsistent corner radii",
+      "impact": "Corners are rounded by different amounts on similar elements, so the design looks inconsistent.",
       "trigger": "More than 6 distinct non-zero border-radius values are used (999px+ pill values count as one).",
       "fix": [
         "Define 2–3 radius tokens (--radius-sm, --radius-md, --radius-pill) and apply them consistently by component type."
@@ -689,9 +823,24 @@
       "severity": "minor",
       "effort": "S",
       "title": "Inconsistent shadows",
+      "impact": "Similar elements use different shadows, so the design looks inconsistent.",
       "trigger": "More than 6 distinct box-shadow values are used.",
       "fix": [
         "Define 2–3 elevation tokens (--shadow-sm, --shadow-md, --shadow-lg) and use only those."
+      ]
+    },
+    {
+      "id": "LAY-04",
+      "dimension": "BC",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "M",
+      "title": "Page layout moves between pages",
+      "impact": "The page heading or the main navigation sits in a different place on some pages, so moving between pages feels jumpy and inconsistent.",
+      "trigger": "At desktop width, a page's main heading starts more than 24px away from where it starts on most other pages (the home page excepted), or its main navigation is missing, moved, or resized compared with most pages. Needs at least 3 pages.",
+      "fix": [
+        "Use one page layout component that places the navigation and the page heading for every page.",
+        "Keep the same content width and padding on every page."
       ]
     },
     {
@@ -701,6 +850,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Placeholder or garbage text visible",
+      "impact": "Visitors see placeholder or nonsense text, which makes the site look unfinished.",
       "trigger": "Visible text or the title contains lorem ipsum, undefined, NaN, null, [object Object], unrendered template syntax ({{ }}, ${ }), or __UPPER_CASE__ tokens.",
       "fix": [
         "Replace placeholder copy with real content.",
@@ -715,6 +865,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Scaffold or template leftovers",
+      "impact": "Leftovers from the starter template are visible, which makes the site look unfinished.",
       "trigger": "Visible text or the title contains known scaffold strings (create-site placeholder screens such as \"Waiting for your input\" or \"Initializing...\", framework defaults such as \"Vite + React\" or \"React App\", or generic text such as \"Your Company\" or \"Welcome to your site\").",
       "fix": [
         "Replace the scaffold page or component with the real implementation.",
@@ -728,6 +879,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Missing meta description or favicon",
+      "impact": "The page has no description or icon, so search results and browser tabs look bare and untrustworthy.",
       "trigger": "No non-empty <meta name=\"description\">, or no <link rel=\"icon\">.",
       "fix": [
         "Add a 120–160 character meta description per page.",
@@ -741,6 +893,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Empty visible section",
+      "impact": "An area of the page shows nothing, so visitors see a gap and wonder whether something failed to load.",
       "trigger": "A visible section or main-level block at least 200px tall contains no text, media, or background image.",
       "fix": [
         "Remove the empty container, or fill it with the intended content.",
@@ -754,6 +907,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Broken images",
+      "impact": "Some images are broken, so visitors see empty boxes or broken-image icons.",
       "trigger": "A visible <img> finished loading with naturalWidth 0, or its request failed.",
       "fix": [
         "Fix the image path. Assets in the public folder are referenced from the site root.",
@@ -768,6 +922,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Distorted (stretched or squashed) images",
+      "impact": "Some images are stretched or squashed, which looks careless.",
       "trigger": "A visible image uses object-fit: fill and its rendered aspect ratio differs from its natural aspect ratio by more than 5%.",
       "fix": [
         "Add object-fit: cover (or contain) and set an explicit aspect-ratio on the image box.",
@@ -781,6 +936,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Upscaled, blurry images",
+      "impact": "Some images are blown up beyond their size and look blurry.",
       "trigger": "A visible image at least 150px wide is rendered wider than its natural pixel width.",
       "fix": [
         "Use a source at least 2× the rendered width for high-DPI screens, served via srcset/sizes.",
@@ -794,6 +950,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Placeholder image services",
+      "impact": "Images come from a placeholder service, so visitors see stock filler instead of real content.",
       "trigger": "An image is served from a placeholder service (placehold.co, via.placeholder.com, picsum.photos, dummyimage.com, placekitten.com, fakeimg.pl, loremflickr.com, placeimg.com).",
       "fix": [
         "Replace with real, relevant imagery: brand photography or properly licensed stock images.",
@@ -807,6 +964,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Oversized image files",
+      "impact": "Some images are much larger files than needed, so the page loads slowly, especially on mobile data.",
       "trigger": "An image rendered at least 50px wide has a natural width more than 4× its largest rendered width (more than 2× even on a 2× display).",
       "fix": [
         "Resize to about 2× the largest rendered width, and serve responsive sizes with srcset.",
@@ -820,6 +978,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Layout shifts during load",
+      "impact": "While the page loads, content jumps around as late items appear, so visitors can lose their place or click the wrong thing. It happens during loading, so it is not visible on the finished page.",
       "trigger": "Cumulative Layout Shift (no recent input) is above 0.1.",
       "escalation": "major when CLS is above 0.25.",
       "fix": [
@@ -835,6 +994,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Web fonts block text rendering",
+      "impact": "Text stays invisible until the web font downloads, so on slow connections visitors briefly see a blank page.",
       "trigger": "A Google Fonts stylesheet without display=swap/optional/fallback, or an @font-face with font-display auto or block.",
       "fix": [
         "Append &display=swap to the Google Fonts URL, or set font-display: swap in @font-face rules.",
@@ -848,6 +1008,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Heavy page weight",
+      "impact": "The page downloads a lot of data, so it loads slowly on phones and weak connections.",
       "trigger": "Images, fonts, stylesheets, and documents downloaded by the page exceed 4 MB in total. Scripts are excluded so dev-server builds are not penalized.",
       "fix": [
         "Compress and resize images (usually the main cause).",
@@ -861,6 +1022,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Default or overused typefaces",
+      "impact": "The page uses very common default typefaces, so it looks generic rather than specific to this organization.",
       "trigger": "The primary heading or body font is one of Inter, Roboto, Open Sans, Lato, Arial, Helvetica, Segoe UI, system-ui, or a generic family.",
       "escalation": "major when both the heading and body fonts are on the list (no typographic choice was made).",
       "fix": [
@@ -875,6 +1037,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Cliché purple gradient on white",
+      "impact": "The page uses the purple-gradient-on-white look common to generated sites, so it feels generic.",
       "trigger": "A gradient covering at least 15% of the first viewport uses two or more purple/violet stops (hue 245–295°, saturation 0.3 or higher) on a near-white page background.",
       "fix": [
         "Pick a brand-driven palette with one dominant color and a sharp accent instead of the stock AI purple gradient.",
@@ -888,6 +1051,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Flat, atmosphere-free backgrounds",
+      "impact": "Every section sits on the same plain background, so the page feels flat and monotonous, with nothing to separate or highlight sections.",
       "trigger": "At the desktop viewport, every large section (200px or taller) shares one solid background color and no element uses a background image or gradient.",
       "fix": [
         "Create depth: alternate tinted surface sections, layer subtle gradients, or add a pattern or texture to the hero.",
@@ -901,6 +1065,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "No motion or micro-interaction at all",
+      "impact": "Nothing on the page moves or responds with motion, so it feels static.",
       "trigger": "No element defines a CSS transition or animation with non-zero duration.",
       "fix": [
         "Add one orchestrated page-load reveal (staggered fade-up), plus hover transitions on buttons and cards.",
@@ -914,6 +1079,7 @@
       "severity": "major",
       "effort": "M",
       "title": "No clear focal point in the first viewport",
+      "impact": "On the first screen several things compete for attention, so the eye does not know where to look first.",
       "trigger": "FAIL only if, in the desktop fold screenshot, you cannot name a single dominant element (headline or hero) within 2 seconds: several elements compete at similar size and weight, or the headline is visually weaker than secondary content.",
       "pass_anchor": "One headline is clearly the largest, highest-contrast text, and the eye lands on it first.",
       "fix": [
@@ -931,6 +1097,7 @@
       "severity": "major",
       "effort": "S",
       "title": "No dominant primary call to action",
+      "impact": "Visitors cannot spot the one main thing to do, because no button stands out or several look equally important.",
       "applies": "Landing, home, and marketing pages whose job is to move a visitor to act. Mark n/a for pages whose main content is a form (the visitor already chose to act, and the form is the next step; see J-25) and for pages with no single primary action.",
       "trigger": "FAIL only if the desktop or mobile fold screenshot has no visually primary action (a filled, high-contrast button), or several actions have equal visual weight so no primary is distinguishable.",
       "pass_anchor": "Exactly one filled, accent-colored button stands out, and any secondary actions are visibly quieter (outline or text style).",
@@ -949,6 +1116,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Misaligned content edges",
+      "impact": "Edges of text and blocks do not line up, so the layout looks slightly messy.",
       "trigger": "FAIL only if, in the desktop full-page screenshot, section content visibly starts at different left edges or container widths with no apparent intent (for example one section is flush-left while the others are inset).",
       "pass_anchor": "Content snaps to a consistent container and grid. Intentional full-bleed sections are fine.",
       "fix": [
@@ -964,6 +1132,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Inconsistent vertical rhythm",
+      "impact": "Gaps between sections are uneven, so some parts feel cramped and others loose.",
       "trigger": "FAIL only if, in the full-page screenshot, the space between sections or between a heading and its content is visibly inconsistent (for example one section is cramped while the others breathe, or there is a large accidental gap).",
       "pass_anchor": "Sections have consistent padding, and heading-to-content spacing repeats predictably.",
       "fix": [
@@ -979,7 +1148,8 @@
       "severity": "major",
       "effort": "M",
       "title": "Same component styled inconsistently",
-      "trigger": "FAIL only if components that play the same role look different without a reason: buttons of the same priority with different shapes, sizes, or colors, or cards in the same list with different padding, radius, or heading styles.",
+      "impact": "Elements that do the same job look different on different pages, so the site feels inconsistent and less trustworthy.",
+      "trigger": "FAIL only if components that play the same role look different without a reason: buttons of the same priority with different shapes, sizes, or colors; cards in the same list with different padding, radius, or heading styles; or form controls (inputs, selects, dropdowns, checkboxes) where some are styled to the design and others are left in default browser styling or a different style.",
       "pass_anchor": "Every button of a given priority, and every card in a set, is visually identical apart from content.",
       "fix": [
         "Extract shared Button and Card components with variants (primary, secondary, ghost) and use them everywhere.",
@@ -994,6 +1164,7 @@
       "severity": "major",
       "effort": "M",
       "title": "Mobile layout visibly broken",
+      "impact": "On a phone the layout is visibly broken: content is cut off, overlapping, or the navigation cannot be used.",
       "trigger": "FAIL only for concrete breakage in the mobile screenshots that auto checks did not already report: content cut off or pushed off-screen; text or elements overlapping; columns so narrow that words break mid-word or run one or two characters per line; the page headline missing from the first mobile screen because of the stacking order; or a navigation that cannot be opened or used. Cramped but readable layouts (cards side by side whose labels wrap, table values that wrap onto two lines, a less-than-ideal section order) are not breakage; judge them with J-26. When in doubt, pass.",
       "coveredBy": [
         "RES-01",
@@ -1017,6 +1188,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Imagery mismatched or poorly cropped",
+      "impact": "Images do not fit the content or are badly cropped, which undermines the message.",
       "trigger": "FAIL only if an image clearly does not relate to the adjacent content, or its crop cuts off the important subject (for example faces or product).",
       "pass_anchor": "Images support the message and their subjects are framed well.",
       "fix": [
@@ -1032,6 +1204,7 @@
       "severity": "major",
       "effort": "L",
       "title": "Generic template look",
+      "impact": "The page looks like a generic template that could belong to any organization.",
       "trigger": "FAIL only if the page is the stock pattern (centered hero with a gradient, a row of 3–4 identical icon cards, a CTA band, then the footer) and has NO distinctive element: no custom layout, imagery, typographic moment, or brand motif.",
       "pass_anchor": "At least one deliberate, memorable design move (an editorial layout, a strong typographic treatment, custom illustration, or a distinctive color story).",
       "fix": [
@@ -1049,6 +1222,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Accent color not reserved for emphasis",
+      "impact": "The accent color is used everywhere, so it no longer highlights what matters.",
       "trigger": "FAIL only if the accent or CTA color is used on so many non-interactive elements that actions no longer stand out, or several saturated colors compete with no clear accent.",
       "pass_anchor": "One accent color marks actions and key highlights, and the rest of the palette is quieter.",
       "fix": [
@@ -1064,6 +1238,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Mixed visual language",
+      "impact": "The pages mix different visual styles, so the site does not feel like one product.",
       "trigger": "FAIL only if styles visibly clash: mixed icon sets (outline mixed with filled, or emoji used as UI icons), playful rounded elements next to sharp corporate ones, or illustrations in conflicting styles.",
       "pass_anchor": "Icons, corners, illustrations, and imagery feel like one family.",
       "fix": [
@@ -1080,6 +1255,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Copy quality problems",
+      "impact": "The copy has typos, repetition, cut-off sentences, or empty marketing filler.",
       "trigger": "FAIL only for visible copy defects: obvious typos, the same blurb repeated across cards, sentences cut off mid-way, or filler marketing text that says nothing specific about the organization.",
       "pass_anchor": "Copy is specific to the site's purpose, varied, and error-free.",
       "fix": [
@@ -1095,6 +1271,7 @@
       "severity": "major",
       "effort": "S",
       "title": "Text over imagery is hard to read",
+      "impact": "Text placed over images is hard to read.",
       "trigger": "FAIL only if text placed over a photo, video, or busy gradient is visibly hard to read in some area (axe cannot measure contrast over images).",
       "pass_anchor": "Overlay text sits on a scrim, solid panel, or calm image area and reads clearly.",
       "fix": [
@@ -1110,14 +1287,15 @@
       "severity": "minor",
       "effort": "S",
       "title": "Navigation gives no sense of place",
+      "impact": "The navigation does not show where you are, so visitors lose their bearings.",
       "applies": "Sites with two or more routes. Mark n/a for single-page sites.",
-      "trigger": "FAIL only if the navigation does not indicate the current page, or the navigation items or order differ between pages.",
-      "pass_anchor": "The current page is highlighted (for example aria-current with a visual style), and the navigation is identical on every page.",
+      "trigger": "FAIL only if the navigation does not show which page the visitor is on (no highlighted or marked current item). Differences in the navigation between pages are measured separately (NAV-04).",
+      "pass_anchor": "The current page is highlighted in the navigation (for example aria-current with a visual style).",
       "fix": [
         "Style the active link (underline, weight, or accent) and set aria-current=\"page\".",
         "Render navigation from one shared component."
       ],
-      "fail_example": "The navigation does not highlight the current page, and the About page shows a different menu order."
+      "fail_example": "On the Cases page, the navigation shows \"Cases\" styled exactly like every other link, so nothing marks where the visitor is."
     },
     {
       "id": "TYP-09",
@@ -1128,6 +1306,7 @@
       "gate": "G6",
       "gateWhen": "Gate G6 always.",
       "title": "Headings drawn in a faked weight",
+      "impact": "Headings use a bold the font does not really have, so the browser fakes it and the headings look smeared or clumsy.",
       "trigger": "A visible heading is rendered at a font weight its loaded font family does not include, so the browser synthesizes (fakes) the bold.",
       "fix": [
         "Load the weight the heading uses (add it to the Google Fonts URL or @font-face), or set the heading to a weight the family ships.",
@@ -1143,6 +1322,7 @@
       "gate": "G1",
       "gateWhen": "Gate G1 always.",
       "title": "Fails the five-second test",
+      "impact": "In the first five seconds a visitor cannot tell what the site is, who it is for, or what to do next.",
       "trigger": "FAIL only if, from the desktop or mobile first-screen screenshot alone, you cannot write down at least three of: what the site offers, who it is for, why to trust it, and what to do next.",
       "pass_anchor": "Headline plus one supporting line state the offering and audience, and a visible button says what to do next.",
       "fail_example": "A large 'Welcome to our site' over a stock photo, with no description and no button on the first screen.",
@@ -1161,6 +1341,7 @@
       "gate": "G5",
       "gateWhen": "Gate G5 always.",
       "title": "Primary action not visible on the mobile first screen",
+      "impact": "On a phone the main action is not visible without scrolling, even though it is on desktop.",
       "applies": "Landing, home, and marketing pages with a primary call to action. Mark n/a for pages whose main content is a form (their submit button belongs after the fields; see J-25) and for pages without a primary call to action.",
       "trigger": "FAIL only if the page's primary call to action is visible on the desktop first screen but not on the mobile first screen.",
       "pass_anchor": "On the mobile first screen the headline and the primary button are both visible without scrolling.",
@@ -1177,6 +1358,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Sections are in an illogical order",
+      "impact": "Sections come in an order that does not follow how a visitor thinks, so the page is harder to follow.",
       "applies": "Pages with three or more content sections. Mark n/a otherwise.",
       "trigger": "FAIL only if, in the desktop full-page screenshot, the section order clearly breaks the visitor's logic, for example proof or pricing before the offering is explained, or a form in the middle of unrelated content.",
       "pass_anchor": "Sections build an argument: what it is, why it matters, proof, how it works, then a call to act.",
@@ -1193,6 +1375,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Page ends without a next step",
+      "impact": "The page ends without telling visitors what to do next.",
       "applies": "Marketing, landing, and content pages. Mark n/a for tools, dashboards, and forms.",
       "trigger": "FAIL only if the desktop full-page screenshot ends with no closing call to action or next step before the footer.",
       "pass_anchor": "The last section before the footer repeats the primary action or points to the next logical page.",
@@ -1209,6 +1392,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Inconsistent call-to-action labels",
+      "impact": "The same destination is labeled differently in different places, which makes visitors wonder whether they lead to the same place.",
       "trigger": "FAIL only if the same destination or action is labeled differently across buttons or pages (for example 'Get started', 'Sign up now', and 'Join' all going to the same form).",
       "pass_anchor": "Each action has one label used everywhere it appears.",
       "fail_example": "The hero says 'Book a session', the header says 'Register', and the footer says 'Get started', all opening the same booking form.",
@@ -1223,6 +1407,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "No proof where visitors hesitate",
+      "impact": "Where visitors might hesitate, there is nothing to reassure them (examples, numbers, reassurance).",
       "applies": "Pages that ask the visitor to commit (sign up, buy, contact, apply). Mark n/a otherwise.",
       "trigger": "FAIL only if the page asks for a commitment but shows no supporting proof (testimonial, rating, member or customer count, logos, credentials, real photos) anywhere near the primary action or the form.",
       "pass_anchor": "Relevant proof sits next to, or just before, the primary action or form.",
@@ -1241,6 +1426,7 @@
       "gate": "G4",
       "gateWhen": "Gate G4 always.",
       "title": "Proof looks invented, or the interface misrepresents the site",
+      "impact": "The page shows proof that looks invented, or promises something the site does not do, which damages trust.",
       "trigger": "FAIL only if proof is presented as fact but is clearly generic or fabricated (for example 'Great service! - John D.', '10,000+ happy customers' on a brand-new site, fake partner logos), or the interface promises something the site does not do (a 'Live chat' button that does nothing).",
       "pass_anchor": "Every claim is specific and plausible for this organization, and every control does what it says.",
       "fail_example": "Three testimonials with stock headshots and first-name-only quotes like 'Amazing!', on a site launched this week.",
@@ -1257,6 +1443,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Navigation or forms demand unnecessary effort",
+      "impact": "Navigation or forms ask more effort of visitors than necessary.",
       "trigger": "FAIL only for a visible usability burden: more than about 7 top-level navigation items, vague navigation labels ('Solutions', 'Resources Hub'), forms asking for clearly unnecessary information, or error messages that do not say how to fix the input.",
       "pass_anchor": "A short navigation with plain labels, forms that ask only what is needed, and errors that explain the fix.",
       "fail_example": "A 12-item top menu and a contact form that requires a fax number.",
@@ -1272,6 +1459,7 @@
       "severity": "minor",
       "effort": "M",
       "title": "Data views lack loading, empty, or error states",
+      "impact": "Lists and data views give no feedback while loading, when empty, or when something fails, so visitors are left guessing.",
       "applies": "Pages that show data loaded at runtime (lists, tables, dashboards, search). Mark n/a otherwise.",
       "trigger": "FAIL only if a data-driven view shows a blank area, a raw error, or nothing at all instead of a designed loading, empty, or error state (from the screenshots, or from the source when available).",
       "pass_anchor": "Loading shows a skeleton or spinner, empty lists show a helpful message and an action, and errors explain what to do.",
@@ -1289,6 +1477,7 @@
       "severity": "minor",
       "effort": "L",
       "title": "No memorable signature moment",
+      "impact": "Nothing on the site is memorable; it blends in with every other site.",
       "trigger": "FAIL only if, across the full-page screenshots, there is no single distinctive design moment: no striking typographic treatment, custom illustration, brand pattern, notable photography, or unusual layout that a visitor would remember.",
       "pass_anchor": "At least one deliberate, memorable element that is specific to this organization.",
       "fail_example": "Every section is a centered heading over a three-card grid; nothing stands out.",
@@ -1304,6 +1493,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Motion distracts from reading",
+      "impact": "Motion on the page pulls attention away from reading.",
       "trigger": "FAIL only if motion visibly competes with content: constantly looping or bouncing elements, auto-advancing carousels, or reveal animations that hide content until it is scrolled past (visible as blank areas in the full-page screenshot).",
       "pass_anchor": "Motion is brief and purposeful (an entrance, a hover, a state change) and content is readable at all times.",
       "fail_example": "Hero text cycles every two seconds and feature cards stay invisible in the full-page screenshot because they only fade in on scroll.",
@@ -1319,6 +1509,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Form's main action is unclear or misplaced",
+      "impact": "On a form page it is unclear which button submits the form, or it is not where visitors expect it.",
       "applies": "Pages whose main content is a form (submit a case, contact, apply, sign up). Mark n/a otherwise.",
       "trigger": "FAIL only if, in the full-page screenshots, the page heading does not say what the form is for; or the submit button is not styled as the single primary action (a filled, high-contrast button); or it is not placed directly after the fields it submits; or several buttons at the end of the form look equally important. A submit button below the first screen is not a failure.",
       "pass_anchor": "The heading names the task, the fields follow in order, and one filled accent button directly after the last field submits the form, with any cancel or back action visibly quieter.",
@@ -1336,6 +1527,7 @@
       "severity": "minor",
       "effort": "S",
       "title": "Cramped or awkwardly ordered mobile layout",
+      "impact": "On a phone the layout is readable but cramped or out of order, so visitors have to work to scan it.",
       "trigger": "FAIL only if, in the mobile screenshots, content is readable but visibly cramped or out of order: cards or stats stay side by side so short labels wrap one word per line or their values misalign; short table values (dates, scores, amounts) break across lines; or the page's key summary or outcome appears only after long secondary content such as a message thread. Pass when J-06 already fails for the same element on the same page.",
       "pass_anchor": "On mobile, cards and stats collapse to one or two comfortable columns, short table values stay on one line or rows stack as labeled blocks, and the key summary comes before secondary detail.",
       "fail_example": "On mobile, three summary cards stay side by side at about 115px wide, so 'Recorded assessments' wraps one word per line, and the scores in the grades table break onto two lines.",
@@ -1343,6 +1535,119 @@
         "Collapse card and stat grids to one or two columns below about 640px.",
         "Keep short values such as dates and scores on one line (white-space: nowrap), or stack table rows as labeled blocks on mobile.",
         "Reorder with flex order or grid areas so the key summary comes before long secondary content."
+      ]
+    },
+    {
+      "id": "J-27",
+      "dimension": "CV",
+      "detection": "judgment",
+      "severity": "major",
+      "effort": "M",
+      "title": "Content overload",
+      "impact": "Pages say too much: extra labels, badges, notices and repeated descriptions bury the content that matters, so visitors have to read more to find it.",
+      "trigger": "FAIL only if, on this page, supporting text crowds out the content: a small eyebrow label above most section headings, decorative badges or pills that carry no information, the same notice, disclaimer, or description repeated in several places, or a paragraph under nearly every heading that restates the heading. Judge from the full-page screenshots; one eyebrow on the hero or one notice is not a failure.",
+      "pass_anchor": "Each section has a heading and only the text it needs; labels and badges appear only where they carry information (a status, a count), and no notice or description is repeated on the page.",
+      "fail_example": "Every section has an uppercase eyebrow (\"OUR COMMUNITY\", \"YOUR WORKSPACE\") over its heading, a sentence under the heading that restates it, and the same \"Fictional preview\" notice appears in the header, the hero, and the footer.",
+      "fix": [
+        "Remove eyebrow labels except where they add information the heading does not (for example a step number).",
+        "Cut subtitles that restate their heading, and keep one instance of each notice or disclaimer.",
+        "Replace decorative badges with plain text, or remove them when they carry no information."
+      ]
+    },
+    {
+      "id": "J-28",
+      "dimension": "DF",
+      "detection": "judgment",
+      "severity": "minor",
+      "effort": "M",
+      "title": "Visually monotonous pages",
+      "impact": "Every section and every kind of information looks the same, so the page feels monotonous and nothing helps visitors tell parts apart.",
+      "trigger": "FAIL only if the full-page screenshots show every section built the same way (the same card or list, the same background, no image, illustration, chart, or other visual element) so that different kinds of information (a summary, a list, a timeline, key numbers) cannot be told apart at a glance. Mark n/a for a short page with a single content block.",
+      "pass_anchor": "Different kinds of information get different treatments: key numbers stand out, a timeline reads as a timeline, and at least one visual element (image, illustration, chart, or color band) gives the page rhythm.",
+      "fail_example": "A student record page shows the profile, the summary numbers, the classes, the grades, and the attendance all as identical white cards with small text, with no visual change from top to bottom.",
+      "fix": [
+        "Give each kind of information a form that fits it: highlight key numbers, show progress or history as a timeline or chart, use a table only for tabular data.",
+        "Add an image, illustration, or color band where the subject invites it, and alternate section backgrounds to create rhythm."
+      ],
+      "applies": "Pages with two or more content sections. Mark n/a otherwise."
+    },
+    {
+      "id": "J-29",
+      "dimension": "RA",
+      "detection": "judgment",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Mobile navigation is not compact",
+      "impact": "On a phone the full navigation is spread across the top of every page, pushing the content down instead of tucking into a compact menu.",
+      "applies": "Sites with three or more navigation links. Mark n/a otherwise.",
+      "trigger": "FAIL only if, in the mobile first-screen screenshot, the full site navigation is laid out in the page (wrapping onto two or more lines, or taking more than about a quarter of the first screen) instead of a compact menu, so the page content starts low on the screen. Ignore anything the brief says is a development or preview toolbar.",
+      "pass_anchor": "On mobile the navigation collapses into a menu button (or a single short row), and the page heading starts in the top third of the first screen.",
+      "fail_example": "On mobile, six navigation links wrap onto three lines under the logo, so the page's heading starts halfway down the first screen.",
+      "fix": [
+        "Collapse the navigation into a menu button (disclosure or drawer) below about 640px.",
+        "Keep at most one short row of key links visible on mobile, and move the rest into the menu."
+      ]
+    },
+    {
+      "id": "J-30",
+      "dimension": "UX",
+      "detection": "judgment",
+      "scope": "flow",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Next step unclear during a task",
+      "impact": "Partway through the task, it is not obvious what to do next, so visitors hesitate or take a wrong turn.",
+      "trigger": "FAIL only if, in a task's step screenshots, the control for the next step is hard to find on that screen: below the first screen with no cue, visually weaker than unrelated actions, or labelled differently from what the previous screen promised.",
+      "pass_anchor": "On every step screenshot, the control used next is visible without searching and looks like the main action on that screen.",
+      "fail_example": "After \"Submit a case\", the form's submit button sits below the first screen while a \"Back to help center\" button is the most prominent action.",
+      "fix": [
+        "Make the next step the main, most visible action on each screen of the task.",
+        "Use the same words for the action on every screen (\"Submit a case\" leads to a \"Submit case\" button)."
+      ]
+    },
+    {
+      "id": "J-31",
+      "dimension": "UX",
+      "detection": "judgment",
+      "scope": "flow",
+      "severity": "major",
+      "effort": "S",
+      "title": "No clear confirmation when a task finishes",
+      "impact": "When the task ends, visitors cannot tell whether it worked, so they repeat it or give up.",
+      "trigger": "FAIL only if the screenshot after a task's last step shows no visible confirmation of the outcome (a success message, the new record, or an updated status), or shows an error that does not say how to fix it.",
+      "pass_anchor": "The final screenshot shows a clear success message or the created item, with a next step.",
+      "fail_example": "After submitting the form, the page simply returns to an empty form with no message.",
+      "fix": [
+        "Show a success message that names what happened and offers the next step.",
+        "For errors, say what went wrong and how to fix it, next to the field."
+      ]
+    },
+    {
+      "id": "DS-01",
+      "dimension": "BC",
+      "detection": "derived",
+      "severity": "major",
+      "effort": "L",
+      "title": "No consistent design system",
+      "impact": "Colors, spacing, type sizes and components do not follow one consistent system, so the site looks assembled rather than designed.",
+      "trigger": "Counted when at least 3 of these consistency checks are found on the site (confirmed measured issues or failed judgment items): TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10. The individual checks are still reported as well.",
+      "derivedFrom": [
+        "TYP-06",
+        "TYP-08",
+        "CLR-01",
+        "CLR-02",
+        "LAY-01",
+        "LAY-02",
+        "LAY-03",
+        "J-04",
+        "J-05",
+        "J-10"
+      ],
+      "minCount": 3,
+      "fix": [
+        "Define the design tokens once in the theme: a color palette, a type scale (about 5 to 7 sizes with line heights), a spacing scale (multiples of 4px), and one corner radius and shadow family.",
+        "Replace one-off values in components with those tokens.",
+        "Build shared components (button, card, input, select) and use them on every page."
       ]
     }
   ],

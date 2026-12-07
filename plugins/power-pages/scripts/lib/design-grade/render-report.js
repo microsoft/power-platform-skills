@@ -1,110 +1,410 @@
 'use strict';
 
 // Renders a grade into an HTML report placed next to its screenshots (referenced relatively).
+// Layout and styling follow the audit-permissions report (top bar, sidebar tabs, stat cards, expandable issue cards)
+// through the shared SHELL_CSS; the design-specific additions are in EXTRA_CSS.
 
 const fs = require('fs');
 const path = require('path');
-const { loadCatalog, measuredAllowed, judgmentIds } = require('./catalog');
+const { loadCatalog, measuredAllowed, judgmentIds, profileOf } = require('./catalog');
+const { formatTokens, activeDurationMs } = require('./run-info');
+const { SHELL_CSS } = require('./report-shell');
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SEV_LABEL = { major: 'Major', minor: 'Minor' };
-const VERDICT_CLASS = { 'Not ready': 'v-bad', 'Needs revision': 'v-warn', Incomplete: 'v-warn', Ready: 'v-good' };
+const VERDICT_COLOR = { 'Not ready': 'var(--critical)', Incomplete: 'var(--warning)', Ready: 'var(--pass)', 'First impression fails': 'var(--critical)', 'First impression passes': 'var(--pass)' };
+const A11Y_RESULT = { fail: ['var(--critical)', 'Fails'], incomplete: ['var(--warning)', 'Incomplete'], pass: ['var(--pass)', 'Passes automated checks'] };
+const A11Y_STATUS = {
+  fail: ['severity-major', 'Fails'],
+  issues: ['severity-minor', 'Lesser issues'],
+  'passed-automated': ['severity-pass', 'No failures found'],
+  'passed-automated-review-manually': ['severity-pass', 'No automated failures'],
+  manual: ['severity-info', 'Manual review'],
+};
+const FAIL_IMPACT = new Set(['critical', 'serious']);
 
-function fmt(s) { return s == null ? '—' : s.toFixed(2); }
-function scoreClass(s) { if (s == null) return ''; return s >= 4.5 ? 'good' : s >= 3.5 ? 'ok' : s >= 2.5 ? 'warn' : 'bad'; }
-
-function issueCard(i) {
-  const instances = i.instances.length
-    ? `<details${i.gate ? ' open' : ''}><summary>Where (${i.instanceCount} instance${i.instanceCount === 1 ? '' : 's'}${i.instanceCount > i.instances.length ? `, showing ${i.instances.length}` : ''})</summary><table class="inst"><tbody>${i.instances.map((x) => `<tr><td class="route">${esc(x.route)}</td><td><code>${esc(x.selector)}</code></td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table></details>`
-    : '';
-  const hints = i.sourceHints && i.sourceHints.length
-    ? `<div class="hints"><strong>Likely source:</strong><ul>${i.sourceHints.map((h) => `<li><code>${esc(h.file)}:${h.line}</code> <span class="muted">${esc(h.reason)}</span><br><code class="snip">${esc(h.match)}</code></li>`).join('')}</ul></div>`
-    : '';
-  const shots = (i.screenshots || []).map((s) => `<a href="${esc(s.path)}" target="_blank" rel="noopener">screenshot (${esc(s.route)})</a>`).join(' · ');
-  return `<article class="issue sev-${i.severity}${i.gate ? ' gate' : ''}" id="${esc(i.key)}">
-  <header><span class="rank">#${i.rank}</span><span class="pill ${i.severity}">${SEV_LABEL[i.severity]}</span>${i.gate ? `<span class="pill gate" title="${esc(loadCatalog().gates[i.gate].definition)}">Gate ${esc(i.gate)}</span>` : ''}<span class="id">${esc(i.key)}</span><h3>${esc(i.title)}</h3>
-  <span class="meta">${esc(loadCatalog().dimensions[i.dimension].name)} · effort ${esc(i.effort)}${i.quickWin ? ' · <b>quick win</b>' : ''}${i.uncatalogued ? ' · <i>uncatalogued</i>' : ''} · ${i.detection === 'auto' ? 'measured' : 'visual review'}</span></header>
-  <p class="where">Pages: ${i.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')}${i.viewports.length ? ` · Viewports: ${esc(i.viewports.join(', '))}` : ''}${i.aboveFold ? ' · above the fold' : ''}</p>
-  <ul class="summ">${i.summaries.map((s) => `<li>${i.routes.length > 1 ? `<code>${esc(s.route)}</code> ` : ''}${esc(s.text)}</li>`).join('')}</ul>
-  ${shots ? `<p>${shots}</p>` : ''}
-  ${instances}
-  <div class="fix"><strong>Path to fix</strong><ol>${(i.fix || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ol></div>
-  ${hints}
-  ${i.refs && i.refs.length ? `<p class="muted">Refs: ${esc(i.refs.join(', '))}</p>` : ''}
-</article>`;
+const ICON_PATH = path.join(__dirname, '..', '..', '..', 'skills', 'create-site', 'assets', 'shared', 'power-pages-icon.png');
+let iconCache;
+// The logo is embedded so the report also displays correctly when copied or opened away from the plugin.
+function iconDataUri() {
+  if (iconCache === undefined) {
+    try { iconCache = `data:image/png;base64,${fs.readFileSync(ICON_PATH).toString('base64')}`; } catch { iconCache = null; }
+  }
+  return iconCache;
 }
 
-function render(grade) {
+const fmt = (s) => (s == null ? '—' : s.toFixed(2));
+const scoreColor = (s) => (s == null ? 'var(--text-dim)' : s >= 4.5 ? 'var(--pass)' : s >= 3.5 ? 'var(--accent)' : s >= 2.5 ? 'var(--warning)' : 'var(--critical)');
+const sevBadge = (i) => `<span class="severity severity-${i.severity === 'major' ? 'major' : 'minor'}">${esc(i.severity)}</span>`;
+const VERDICT_TEXT = {
+  'Not ready': 'At least one major issue must be fixed before the site ships.',
+  Incomplete: 'No major issue was found, but some pages, screen sizes, or checks could not be evaluated, so the site cannot be called ready.',
+  Ready: 'No major issues; the minor issues are optional polish.',
+  'First impression fails': 'A major problem on the start page\'s first screens.',
+  'First impression passes': 'No major problem on the start page\'s first screens. This is not a full review.',
+};
+const lowerFirst = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+function listPhrase(items, max = 3) {
+  const names = items.slice(0, max).map((i) => `${lowerFirst(i.title)}${i.routes.length === 1 ? ` (${i.routes[0]})` : ''}`);
+  if (items.length > max) names.push(`${items.length - max} more`);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+}
+// One line saying why the verdict is what it is, naming the issues behind it.
+function verdictReason(grade) {
+  const major = grade.issues.filter((i) => i.severity === 'major');
+  const minor = grade.issues.filter((i) => i.severity === 'minor');
+  const v = grade.verdict.verdict;
+  if (major.length) return `${v} because of ${major.length === 1 ? 'a major issue' : 'major issues'}: ${listPhrase(major)}.`;
+  if (v === 'Incomplete') return `Incomplete because ${(grade.coverage.gaps || []).length || grade.coverage.pagesFailed.length} part(s) of the evaluation could not run.`;
+  return minor.length ? `${v}: only minor issues remain, such as ${listPhrase(minor, 2)}.` : `${v}: no issues found.`;
+}
+function spokenDuration(ms) {
+  if (ms == null) return null;
+  const total = Math.round(ms / 1000);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  const part = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const parts = [h ? part(h, 'hour') : null, m ? part(m, 'minute') : null, sec || (!h && !m) ? part(sec, 'second') : null].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+}
+// Shows only what is known: the review's working time (never time spent waiting) and the credits or tokens the host reported.
+function runLine(info) {
+  if (!info) return '';
+  const took = spokenDuration(activeDurationMs(info));
+  const u = (info.usage || {}).judge;
+  const used = u && u.credits != null ? `used ${esc(String(u.credits))} ${esc(u.creditUnit)}`
+    : u && u.totalTokens != null ? `used ${esc(formatTokens(u.totalTokens))} tokens` : null;
+  if (!took && !used) return '';
+  return `The review ${took ? `took ${took}` : ''}${took && used ? ' and ' : ''}${used || ''}.`;
+}
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const EXTRA_CSS = `
+.content{max-width:1100px;padding-bottom:72px;}
+.stats-grid.three{grid-template-columns:repeat(3,1fr);}
+.verdict-big{font-size:30px;font-weight:800;line-height:1.2;}
+.verdict-reason{font-size:13px;color:var(--text);margin-top:2px;}
+.run-line{margin-top:28px;font-size:12px;color:var(--text-dim);border-top:1px solid var(--border);padding-top:12px;}
+.cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.cat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-4);}
+.cat-score{font-size:28px;font-weight:800;font-family:var(--mono);line-height:1.1;margin:4px 0;}
+.cat-score small{font-size:13px;color:var(--text-dim);font-weight:600;}
+.cat-q{font-size:12px;color:var(--text-dim);margin-bottom:8px;}
+.dims{list-style:none;font-size:12px;}
+.dims li{display:flex;justify-content:space-between;border-top:1px dashed var(--border);padding:4px 0;}
+.c-major{color:var(--critical);font-weight:700;}.c-minor{color:var(--warning);}
+.finding-meta{font-size:12px;color:var(--text-dim);margin-top:12px;}
+.finding-body .field-label{margin-top:14px;}
+.finding-body ul,.finding-body ol{padding-left:20px;font-size:13px;}
+.finding-body li{margin:2px 0;}
+.impact-block{background:var(--surface2);border-left:2px solid var(--purple);border-radius:var(--radius-sm);padding:10px 14px;margin-top:6px;font-size:13px;color:var(--text);line-height:1.7;}
+.shots-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+.shots-row img{display:block;max-height:220px;max-width:280px;border:1px solid var(--border);border-radius:var(--radius-sm);}
+.shots-row figcaption{font-size:11px;color:var(--text-dim);}
+.shots-row figure{margin:0;}
+code{font-family:var(--mono);font-size:12px;background:var(--surface2);padding:1px 5px;border-radius:3px;}
+.snip{display:inline-block;margin-top:2px;white-space:pre-wrap;}
+.muted{color:var(--text-dim);}
+.top-list{padding-left:20px;}.top-list li{margin:6px 0;}
+.page-card .shots-row img{max-height:300px;}
+.passed-grid{columns:2;font-size:13px;}.passed-grid div{break-inside:avoid;margin-bottom:12px;}
+.passed-grid ul{list-style:none;}.passed-grid li{padding:2px 0;}
+.inv-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.criteria-row.hidden{display:none;}
+.finding-card:target{box-shadow:var(--shadow-8);}
+@media(max-width:900px){.cat-grid,.stats-grid.three{grid-template-columns:1fr;}.passed-grid{columns:1;}}
+@media print{.sidebar,.filter-bar,#expandAllBtn,footer{display:none!important;}.section{display:block!important;}.finding-body{display:block!important;}}
+`;
+
+function instancesTable(rows) {
+  if (!rows.length) return '';
+  return `<table class="inv-table"><thead><tr><th>Page</th><th>Element</th><th>Detail</th></tr></thead><tbody>${rows.map((x) => `<tr><td style="white-space:nowrap">${esc(x.page)}</td><td><code>${esc(x.element)}</code></td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function sourceTable(rows) {
+  if (!rows.length) return '';
+  return `<table class="inv-table"><thead><tr><th>File</th><th>Detail</th></tr></thead><tbody>${rows.map((x) => `<tr><td style="white-space:nowrap"><code>${esc(x.selector)}</code></td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function issueCard(i, cat) {
+  const dim = cat.dimensions[i.dimension];
+  const category = cat.categories.find((c) => c.dimensions.includes(i.dimension));
+  const how = i.detection === 'auto' ? 'measured' : i.detection === 'derived' ? 'combined from other checks' : i.detection === 'source' ? 'found in the site files' : 'visual review';
+  const fromSource = i.detection === 'source';
+  const shots = (i.screenshots || []).map((s) => `<figure><a href="${esc(s.path)}" target="_blank" rel="noopener"><img src="${esc(s.path)}" alt="Screenshot of ${esc(s.route)}" loading="lazy"></a><figcaption>${esc(s.route)}</figcaption></figure>`).join('');
+  const filters = ['all', i.severity, category ? `cat-${category.id}` : null].filter(Boolean).join(' ');
+  return `<div class="finding-card" id="issue-${esc(i.key)}" data-filters="${esc(filters)}">
+  <div class="finding-header">
+    ${sevBadge(i)}
+    <span class="finding-title">${esc(i.title)}</span>
+    <span class="rc rc-upstream">${esc(category ? category.name : dim.name)}</span>
+    <span class="finding-table">${esc(i.key)}</span>
+    <span class="finding-chevron">&#9654;</span>
+  </div>
+  <div class="finding-body">
+    ${i.impact ? `<div class="field-label">What visitors experience</div><div class="impact-block">${esc(i.impact)}</div>` : ''}
+    <div class="finding-meta">${i.routes.length ? `Pages: ${i.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')}` : 'Site files'}${i.viewports.length ? ` · ${esc(i.viewports.join(', '))}` : ''}${i.aboveFold ? ' · above the fold' : ''} · ${esc(dim.name)} · effort ${esc(i.effort)}${i.quickWin ? ' · <b>quick win</b>' : ''}${i.uncatalogued ? ' · <i>uncatalogued</i>' : ''} · ${how} · rank #${i.rank}</div>
+    <div class="field-label">What the evaluation found</div>
+    <div class="reasoning-block"><ul>${i.summaries.map((s) => `<li>${i.routes.length > 1 ? `<code>${esc(s.route)}</code> ` : ''}${esc(s.text)}</li>`).join('')}</ul></div>
+    ${shots ? `<div class="field-label">Screenshots</div><div class="shots-row">${shots}</div>` : ''}
+    ${i.instances.length ? `<div class="field-label">Where (${plural(i.instanceCount, 'instance')}${i.instanceCount > i.instances.length ? `, showing ${i.instances.length}` : ''})</div>${fromSource ? sourceTable(i.instances) : instancesTable(i.instances.map((x) => ({ page: x.route, element: x.selector, detail: x.detail })))}` : ''}
+    <div class="field-label">Suggested fix</div>
+    <div class="fix-block"><ol>${(i.fix || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ol></div>
+    ${i.sourceHints && i.sourceHints.length ? `<div class="field-label">Likely source</div><ul>${i.sourceHints.map((h) => `<li><code>${esc(h.file)}:${h.line}</code> <span class="muted">${esc(h.reason)}</span><br><code class="snip">${esc(h.match)}</code></li>`).join('')}</ul>` : ''}
+    ${i.trigger ? `<div class="field-label">Checklist rule</div><div style="font-size:12px;color:var(--text-dim)">${esc(i.trigger)}</div>` : ''}
+    ${i.refs && i.refs.length ? `<div class="finding-meta">Refs: ${esc(i.refs.join(', '))}</div>` : ''}
+  </div>
+</div>`;
+}
+
+function a11yCard(f) {
+  const fail = FAIL_IMPACT.has(f.impact);
+  return `<div class="finding-card" data-filters="all ${fail ? 'fail' : 'lesser'}">
+  <div class="finding-header">
+    <span class="severity severity-${fail ? 'major' : 'minor'}">${esc(f.impact)}</span>
+    <span class="finding-title">${esc(f.title)}</span>
+    <span class="finding-table">${esc(f.criteria.join(', ') || 'WCAG')}</span>
+    <span class="finding-chevron">&#9654;</span>
+  </div>
+  <div class="finding-body">
+    <div class="finding-meta">Tested by ${esc(f.source)}${f.rule ? ` · rule <code>${esc(f.rule)}</code>` : ''} · pages ${f.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')} · ${esc(f.viewports.join(', '))} · ${plural(f.count, 'instance')}</div>
+    <div class="field-label">Where</div>
+    ${instancesTable(f.instances.map((x) => ({ page: `${x.route} ${x.viewport || ''}`, element: x.target, detail: x.detail || '' })))}
+    ${f.helpUrl ? `<div class="fix-block"><strong>How to fix:</strong> <a href="${esc(f.helpUrl)}" target="_blank" rel="noopener">${esc(f.helpUrl)}</a></div>` : ''}
+  </div>
+</div>`;
+}
+
+function filterBar(id, entries) {
+  return `<div class="filter-bar" id="${id}" style="margin-bottom:0;">${entries.filter((e) => e.count > 0 || e.key === 'all').map((e, n) => `<button class="filter-btn${n === 0 ? ' active' : ''}" data-filter="${esc(e.key)}">${esc(e.label)}<span class="filter-count">${e.count}</span></button>`).join('')}</div>`;
+}
+
+function overviewTab(grade, cat, siteName) {
+  const a = grade.accessibility;
+  const major = grade.counts.major;
+  const minor = grade.counts.minor;
+  const fixFirst = grade.issues.filter((i) => i.severity === 'major');
+  const summary = `${VERDICT_TEXT[grade.verdict.verdict] || ''} The evaluation found ${plural(major, 'major issue')} and ${plural(minor, 'minor issue')} across ${plural(grade.coverage.pagesGraded.length, 'page')}.`;
+  const [aColor, aLabel] = a ? A11Y_RESULT[a.result] : [];
+  const run = runLine(grade.runInfo);
+  return `<div class="section active" id="tab-overview">
+  <h2>Design Overview</h2>
+  <p class="section-desc">Design evaluation of ${esc(siteName)} · ${plural(grade.coverage.pagesGraded.length, 'page')} at desktop and mobile widths · ${(grade.roles || []).length ? `as ${(grade.roles || []).map((r) => esc(r.name)).join(', ')} · ` : ''}${(grade.tasks || []).length ? `${plural(grade.tasks.length, 'task')} walked through · ` : ''}checklist v${esc(grade.catalogVersion)}${grade.judgmentMode === 'auto-only' ? ' · <b>automated checks only — visual review not performed</b>' : ''}</p>
+  <h3>Summary</h3>
+  <div class="card" style="line-height:1.75;">${esc(summary)}</div>
+  <h3 style="margin-top:18px;">Issues</h3>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num" style="color:var(--critical)">${major}</div><div class="stat-label">Major</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${minor}</div><div class="stat-label">Minor</div></div>
+  </div>
+  <div class="sev-legend">
+    <div><b style="color:var(--critical)">Major</b> &mdash; ${esc(cat.severities.major.definition)} Any major issue makes the site Not ready.</div>
+    <div><b style="color:var(--warning)">Minor</b> &mdash; ${esc(cat.severities.minor.definition)}</div>
+  </div>
+  <h3>Verdict</h3>
+  <div style="margin:4px 0 2px;"><span class="verdict-big" style="color:${VERDICT_COLOR[grade.verdict.verdict] || 'var(--text-bright)'}">${esc(grade.verdict.verdict)}</span></div>
+  <div class="verdict-reason">${esc(verdictReason(grade))}</div>
+  ${grade.categories.some((c) => c.score != null) ? `<h3 style="margin-top:18px;">Category Scores</h3>
+  <div class="cat-grid">${grade.categories.map((c) => `<div class="cat-card"><div class="field-label">${esc(c.name)}</div><div class="cat-score" style="color:${scoreColor(c.score)}">${fmt(c.score)}<small> / 5</small></div><div class="cat-q">${esc(c.question)}</div>
+  <ul class="dims">${c.dimensions.map((d) => `<li><span>${esc(d.name)}</span><span>${d.counts.major ? `<span class="c-major">${d.counts.major}M</span> ` : ''}${d.counts.minor ? `<span class="c-minor">${d.counts.minor}m</span>` : ''}${!d.counts.major && !d.counts.minor ? '<span class="muted">✓</span>' : ''}</span></li>`).join('')}</ul></div>`).join('')}</div>
+  <div class="sev-legend">M = major, m = minor issues in that area.</div>` : ''}
+  ${fixFirst.length ? `<h3>Fix these major issues first</h3>
+  <div class="card"><ol class="top-list">${fixFirst.map((i) => `<li><a href="#issue-${esc(i.key)}"><b>${esc(i.title)}</b></a> — ${sevBadge(i)} effort ${esc(i.effort)}${i.quickWin ? ' (quick win)' : ''}<br><span class="muted">${esc(i.impact || '')}</span></li>`).join('')}</ol></div>` : ''}
+  ${(grade.tasks || []).length ? `<h3>Tasks</h3>
+  <div class="card" style="padding:0"><table class="inv-table" style="margin:0"><thead><tr><th>Task</th><th>Result</th><th>Effort</th></tr></thead><tbody>${grade.tasks.map((t) => `<tr><td><b>${esc(t.name)}</b>${t.role ? ` <span class="muted">as ${esc(t.role)}</span>` : ''}</td><td>${t.setupError ? '<span class="severity severity-info">not run</span> <span class="muted">could not switch to this user</span>' : t.completed ? `<span class="severity severity-pass">completed</span>${t.back && !t.back.ok ? ' <span class="muted">Back button breaks afterwards</span>' : ''}` : `<span class="severity severity-major">stopped</span> <span class="muted">at step ${t.failedAt}${t.failedStep ? `: ${esc(t.failedStep.label)}` : ''}</span>`}</td><td class="muted">${t.setupError ? '' : `${plural(t.clicks, 'click')}, ${t.inputs} form ${t.inputs === 1 ? 'entry' : 'entries'}, ${plural(t.screens, 'screen')}`}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${a ? `<h3>Accessibility · ${esc(a.standard)}</h3>
+  <div class="card" style="line-height:1.7;"><span style="font-size:18px;font-weight:800;color:${aColor}">${aLabel}</span><br>${esc(a.summary)}<br><span class="muted">${a.counts.critical} critical · ${a.counts.serious} serious · ${a.counts.moderate} moderate · ${a.counts.minor} minor finding(s). <a href="#tab-accessibility">Details by success criterion</a>. This result does not change the design verdict.</span></div>` : ''}
+  ${grade.coverage.pagesFailed.length || (grade.coverage.gaps || []).length || (grade.coverage.notes || []).length ? `<h3>Coverage</h3>
+  <div class="card" style="line-height:1.7;">
+    ${grade.coverage.pagesFailed.length ? `<div style="color:var(--critical)">Could not grade: ${grade.coverage.pagesFailed.map((p) => `<code>${esc(p.route)}</code> (${esc(p.error)})`).join(', ')}</div>` : ''}
+    ${(grade.coverage.gaps || []).length ? `<div>Some evidence could not be collected, so issues in these areas may be missing:</div><ul style="padding-left:20px">${grade.coverage.gaps.map((g) => `<li><code>${esc(g.route)}</code> · ${esc(g.viewport)} · ${esc(g.step)}: ${esc(g.error)}</li>`).join('')}</ul>` : ''}
+    ${(grade.coverage.notes || []).length ? `<div class="muted">Not measured: ${grade.coverage.notes.map((n) => `<code>${esc(n.route)}</code> ${esc(n.note)}`).join('; ')}</div>` : ''}
+  </div>` : ''}
+  ${run ? `<p class="run-line">${run}</p>` : ''}
+</div>`;
+}
+
+function issuesTab(grade, cat) {
+  const count = (f) => grade.issues.filter(f).length;
+  const entries = [
+    { key: 'all', label: 'All', count: grade.issues.length },
+    { key: 'major', label: 'Major', count: count((i) => i.severity === 'major') },
+    { key: 'minor', label: 'Minor', count: count((i) => i.severity === 'minor') },
+    ...cat.categories.map((c) => ({ key: `cat-${c.id}`, label: c.name, count: count((i) => c.dimensions.includes(i.dimension)) })),
+  ];
+  return `<div class="section" id="tab-issues">
+  <h2>Issues</h2>
+  <p class="section-desc">${plural(grade.issues.length, 'issue')} — ${grade.counts.major} major, ${grade.counts.minor} minor. Most important first. Click an issue to see the evidence and the fix.</p>
+  <div class="sev-legend" style="margin-bottom:14px;">
+    <div><b style="color:var(--critical)">Major</b> &mdash; ${esc(cat.severities.major.definition)}</div>
+    <div><b style="color:var(--warning)">Minor</b> &mdash; ${esc(cat.severities.minor.definition)}</div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    ${filterBar('issueFilter', entries)}
+    <button class="filter-btn" id="expandAllBtn" style="white-space:nowrap;">Expand All</button>
+  </div>
+  <div id="issuesContainer" style="margin-top:16px;">${grade.issues.map((i) => issueCard(i, cat)).join('\n') || '<div class="card">No issues found.</div>'}</div>
+  ${(grade.merged || []).length ? `<h3>Counted once (${grade.merged.length})</h3>
+  <p class="section-desc">Findings that describe the same problem as a measured issue on the same page; they are not scored twice.</p>
+  <table class="inv-table"><thead><tr><th>Check</th><th>Page</th><th>Same problem as</th><th>Evidence</th></tr></thead><tbody>${grade.merged.map((m) => `<tr><td><code>${esc(m.key)}</code></td><td><code>${esc(m.route)}</code></td><td><a href="#issue-${esc(m.coveredBy)}">${esc(m.coveredBy)}</a></td><td>${esc(m.evidence)}</td></tr>`).join('')}</tbody></table>` : ''}
+</div>`;
+}
+
+function accessibilityTab(a) {
+  if (!a) return '';
+  const [aColor, aLabel] = A11Y_RESULT[a.result];
+  const byKey = Object.fromEntries(a.findings.map((f) => [f.key, f]));
+  const fails = a.findings.filter((f) => FAIL_IMPACT.has(f.impact)).length;
+  const rows = a.criteria.map((c) => {
+    const [cls, label] = A11Y_STATUS[c.status];
+    const group = c.status === 'fail' ? 'fail' : c.status === 'issues' ? 'issues' : c.status === 'manual' ? 'manual' : 'passed';
+    const methods = c.automated.map((m) => (m === 'axe' ? 'axe-core' : (a.probes[m] || {}).name || m)).join(', ');
+    return `<tr class="criteria-row" data-filters="all ${group}${c.manual ? ' needs-manual' : ''}"><td><b>${esc(c.id)}</b> ${esc(c.name)}</td><td>${esc(c.level)}</td><td><span class="severity ${cls}">${label}</span>${c.findings.length ? `<div class="muted" style="font-size:11px;margin-top:3px">${c.findings.map((k) => esc((byKey[k] || {}).rule || k)).join(', ')}</div>` : ''}</td><td class="muted">${esc(methods || '—')}</td><td class="muted">${esc(c.manual || '')}</td></tr>`;
+  }).join('');
+  const group = (g) => a.criteria.filter((c) => (g === 'passed' ? c.status.startsWith('passed') : c.status === g)).length;
+  return `<div class="section" id="tab-accessibility">
+  <h2 id="accessibility">Accessibility — ${esc(a.standard)}</h2>
+  <p class="section-desc">Measured with axe-core and keyboard, reflow, text-spacing, and form-field probes against every WCAG 2.2 Level A and AA success criterion. No judge is involved. This result does not change the design verdict.</p>
+  <h3>Result</h3>
+  <div style="margin:4px 0 2px;"><span class="verdict-big" style="color:${aColor}">${aLabel}</span></div>
+  <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">${esc(a.summary)} Fails on any ${esc(a.failOn.join(' or '))} finding. Automated checks find many but not all failures, so passing them is not a conformance claim.</div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num" style="color:var(--critical)">${a.counts.critical}</div><div class="stat-label">Critical</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--critical)">${a.counts.serious}</div><div class="stat-label">Serious</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${a.counts.moderate}</div><div class="stat-label">Moderate</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${a.counts.minor}</div><div class="stat-label">Minor</div></div>
+  </div>
+  ${a.coverage.missing.length ? `<div class="card" style="color:var(--warning)">Not checked: ${a.coverage.missing.map(esc).join('; ')}</div>` : ''}
+  <h3>Findings (${a.findings.length})</h3>
+  ${a.findings.length ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">${filterBar('a11yFilter', [
+    { key: 'all', label: 'All', count: a.findings.length },
+    { key: 'fail', label: 'Critical or serious', count: fails },
+    { key: 'lesser', label: 'Moderate or minor', count: a.findings.length - fails },
+  ])}</div><div style="margin-top:12px;">${a.findings.map(a11yCard).join('\n')}</div>` : '<div class="card">No WCAG findings from axe-core or the probes.</div>'}
+  <h3>By success criterion (${a.criteriaCounts.total})</h3>
+  <p class="section-desc" style="margin-bottom:8px;">${a.criteriaCounts.fail} fail · ${a.criteriaCounts.issues} with lesser issues · ${a.criteriaCounts.passedAutomated} with no automated failure · ${a.criteriaCounts.manualOnly} manual only. Criteria marked for manual review need a person to check them.</p>
+  ${filterBar('criteriaFilter', [
+    { key: 'all', label: 'All', count: a.criteria.length },
+    { key: 'fail', label: 'Fails', count: group('fail') },
+    { key: 'issues', label: 'Lesser issues', count: group('issues') },
+    { key: 'passed', label: 'No automated failures', count: group('passed') },
+    { key: 'needs-manual', label: 'Needs manual review', count: a.criteria.filter((c) => c.manual).length },
+  ])}
+  <div class="card" style="padding:0;margin-top:12px;"><table class="inv-table" id="criteriaTable" style="margin:0"><thead><tr><th>Success criterion</th><th>Level</th><th>Result</th><th>Tested by</th><th>Check manually</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${a.bestPractice.length ? `<h3>axe-core best practice (${a.bestPractice.length})</h3><p class="section-desc">Recommendations that are not WCAG requirements; they never fail the check.</p><div class="card"><ul style="padding-left:20px;font-size:13px">${a.bestPractice.map((b) => `<li><code>${esc(b.rule)}</code> ${esc(b.title)} — ${esc(b.impact)}, ${plural(b.count, 'instance')} on ${b.routes.map(esc).join(', ')}</li>`).join('')}</ul></div>` : ''}
+  <h3>How the probes work</h3>
+  <div class="card"><ul style="padding-left:20px;font-size:13px">${Object.values(a.probes).map((p) => `<li><b>${esc(p.name)}:</b> ${esc(p.what)}</li>`).join('')}</ul></div>
+</div>`;
+}
+
+function checksTab(passed, cat) {
+  const byDim = cat.categories.map((c) => ({ c, dims: c.dimensions.map((d) => ({ d, items: passed.filter((p) => p.dimension === d) })).filter((x) => x.items.length) })).filter((x) => x.dims.length);
+  return `<div class="section" id="tab-checks">
+  <h2>Checks passed</h2>
+  <p class="section-desc">${plural(passed.length, 'checklist item')} found no problem on any page.</p>
+  ${byDim.map(({ c, dims }) => `<h3>${esc(c.name)}</h3><div class="card passed-grid">${dims.map(({ d, items }) => `<div><div class="field-label">${esc(cat.dimensions[d].name)}</div><ul>${items.map((i) => `<li><code>${esc(i.id)}</code> ${esc(i.title)}</li>`).join('')}</ul></div>`).join('')}</div>`).join('')}
+</div>`;
+}
+
+
+const SCRIPT = `
+(function () {
+  function show(tab) {
+    document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
+    document.querySelectorAll('.section').forEach(function (s) { s.classList.toggle('active', s.id === 'tab-' + tab); });
+  }
+  document.querySelectorAll('.nav-btn').forEach(function (b) {
+    b.addEventListener('click', function () { show(b.dataset.tab); history.replaceState(null, '', '#tab-' + b.dataset.tab); window.scrollTo(0, 0); });
+  });
+  document.addEventListener('click', function (e) {
+    var head = e.target.closest('.finding-header');
+    if (head) { head.parentElement.classList.toggle('expanded'); return; }
+    var link = e.target.closest('a[href^="#"]');
+    if (link && go(link.getAttribute('href').slice(1))) e.preventDefault();
+  });
+  function go(id) {
+    var el = id && document.getElementById(id);
+    if (!el) return false;
+    var section = el.classList.contains('section') ? el : el.closest('.section');
+    if (section) show(section.id.replace(/^tab-/, ''));
+    if (el.classList.contains('finding-card')) el.classList.add('expanded');
+    if (el.classList.contains('section')) window.scrollTo(0, 0); else el.scrollIntoView({ block: 'start' });
+    history.replaceState(null, '', '#' + id);
+    return true;
+  }
+  function filters(barId, items) {
+    var bar = document.getElementById(barId);
+    if (!bar) return;
+    bar.addEventListener('click', function (e) {
+      var btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      bar.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      document.querySelectorAll(items).forEach(function (el) {
+        var on = (el.dataset.filters || '').split(' ').indexOf(btn.dataset.filter) >= 0;
+        el.style.display = on ? '' : 'none';
+      });
+    });
+  }
+  filters('issueFilter', '#issuesContainer .finding-card');
+  filters('a11yFilter', '#tab-accessibility .finding-card');
+  filters('criteriaFilter', '#criteriaTable .criteria-row');
+  var expand = document.getElementById('expandAllBtn');
+  if (expand) expand.addEventListener('click', function () {
+    var cards = document.querySelectorAll('#issuesContainer .finding-card');
+    var open = expand.textContent === 'Expand All';
+    cards.forEach(function (c) { c.classList.toggle('expanded', open); });
+    expand.textContent = open ? 'Collapse All' : 'Expand All';
+  });
+  window.addEventListener('hashchange', function () { go(location.hash.slice(1)); });
+  if (location.hash) go(location.hash.slice(1));
+})();
+`;
+
+function render(grade, { siteName } = {}) {
   const cat = loadCatalog();
   const triggered = new Set(grade.issues.map((i) => i.id));
   const profile = grade.profile || 'full';
-  const inProfile = (c) => (c.detection === 'auto' ? measuredAllowed(profile)(c.id) : grade.judgmentMode === 'full' && judgmentIds(profile).includes(c.id));
+  const inProfile = (c) => (c.detection === 'auto' ? measuredAllowed(profile)(c.id) : c.detection === 'derived' ? profileOf(profile).scores : grade.judgmentMode === 'full' && judgmentIds(profile).includes(c.id));
   const passed = cat.issues.filter((c) => !triggered.has(c.id) && inProfile(c));
-  const top = grade.issues.filter((i) => i.severity === 'major').slice(0, 5);
-  const pagesHtml = grade.pages.map((p) => {
-    const s = p.screenshots || {};
-    const shot = (vp) => (s[vp] ? `<figure><a href="${esc(s[vp].full)}" target="_blank" rel="noopener"><img src="${esc(s[vp].fold)}" alt="${esc(p.route)} ${vp} first viewport" loading="lazy"></a><figcaption>${vp}</figcaption></figure>` : '');
-    const prof = grade.profiles[p.route];
-    return `<div class="page"><h3><code>${esc(p.route)}</code> <span class="muted">${esc(p.url)}</span></h3>
-      <div class="shots">${shot('desktop')}${shot('tablet')}${shot('mobile')}</div>
-      ${prof ? `<p class="muted">Heading font <b>${esc(prof.headingFont)}</b> · body font <b>${esc(prof.bodyFont)}</b> · body ${esc(prof.bodySize)}px · h1 ${esc(prof.h1Size)}px · scale ratio ${esc(prof.typeRatio)}</p>` : ''}</div>`;
-  }).join('');
-
+  const name = siteName || grade.siteName || grade.baseUrl;
+  const a = grade.accessibility;
+  const a11yFails = a ? a.findings.filter((f) => FAIL_IMPACT.has(f.impact)).length : 0;
+  const icon = iconDataUri();
+  const nav = [
+    ['overview', '&#9673;', 'Overview', ''],
+    ['issues', '&#9888;', 'Issues', grade.issues.length ? `<span class="nav-badge" style="background:var(--critical-bg);color:var(--critical);">${grade.issues.length}</span>` : ''],
+    ...(a ? [['accessibility', '&#9672;', 'Accessibility', a11yFails ? `<span class="nav-badge" style="background:var(--critical-bg);color:var(--critical);">${a11yFails}</span>` : `<span class="nav-badge" style="background:var(--pass-bg);color:var(--pass);">${a.result === 'pass' ? '✓' : '!'}</span>`]] : []),
+    ['checks', '&#10003;', 'Checks passed', ''],
+  ];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Design grade — ${esc(grade.baseUrl)}</title>
-<style>
-:root{--bg:#f6f5f2;--surface:#fff;--text:#1c1b19;--muted:#6b675f;--border:#e2ded6;--crit:#b42318;--major:#b54708;--minor:#475467;--good:#067647;--ok:#4e7d0f;--warn:#b54708;--bad:#b42318;font-family:"IBM Plex Sans",system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
-h1{font-size:2.2rem;margin:0 0 4px;letter-spacing:-.02em}h2{margin:48px 0 16px;font-size:1.35rem}h3{margin:0;font-size:1.05rem}
-.muted{color:var(--muted);font-size:.9rem}code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.82em;background:#efece6;padding:1px 5px;border-radius:4px}
-.hero{display:grid;grid-template-columns:1fr;gap:28px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px;margin-top:20px}
-.cat .score small{font-size:1rem;color:var(--muted);font-weight:500}.cat .q{margin:2px 0 6px}.gates{margin:10px 0 0;padding-left:18px}
-.verdict{display:inline-block;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:6px}.v-bad{background:#fee4e2;color:var(--bad)}.v-warn{background:#fef0c7;color:var(--warn)}.v-good{background:#dcfae6;color:var(--good)}
-.counts span{margin-right:14px;font-weight:600}.c-critical{color:var(--crit)}.c-major{color:var(--major)}.c-minor{color:var(--minor)}
-.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
-.cat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px}.cat .score{font-size:2rem;font-weight:800}
-.score.good{color:var(--good)}.score.ok{color:var(--ok)}.score.warn{color:var(--warn)}.score.bad{color:var(--bad)}
-.dims{list-style:none;padding:0;margin:10px 0 0;font-size:.9rem}.dims li{display:flex;justify-content:space-between;border-top:1px dashed var(--border);padding:4px 0}
-.issue{background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--minor);border-radius:10px;padding:16px 20px;margin:12px 0}
-.issue.gate{border-left-color:var(--crit)}.issue.sev-major{border-left-color:var(--major)}
-.issue header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}.issue .meta{flex-basis:100%;color:var(--muted);font-size:.85rem}
-.rank{font-weight:700;color:var(--muted)}.id{font-family:ui-monospace,monospace;font-size:.85rem;color:var(--muted)}
-.pill{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:999px;color:#fff}.pill.gate{background:var(--crit)}.pill.major{background:var(--major)}.pill.minor{background:var(--minor)}
-.where{margin:8px 0 4px;font-size:.9rem}.summ{margin:4px 0 8px;padding-left:18px}
-.fix{background:#f3f8f4;border-radius:8px;padding:10px 14px;margin-top:10px}.fix ol{margin:6px 0 0;padding-left:20px}
-.hints ul{margin:6px 0 0;padding-left:18px;font-size:.88rem}.snip{display:inline-block;margin-top:2px;white-space:pre-wrap}
-table.inst{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}table.inst td{border-top:1px solid var(--border);padding:4px 6px;vertical-align:top}td.route{white-space:nowrap;color:var(--muted)}
-details summary{cursor:pointer;font-size:.9rem;font-weight:600}
-.top li{margin:6px 0}
-.page{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0}
-.shots{display:flex;gap:12px;align-items:flex-start;margin-top:10px;overflow-x:auto}.shots figure{margin:0}.shots img{display:block;max-height:260px;border:1px solid var(--border);border-radius:6px}figcaption{font-size:.8rem;color:var(--muted)}
-.passed{columns:2;font-size:.88rem}@media (max-width:720px){.hero{grid-template-columns:1fr}.passed{columns:1}}
-</style></head><body><main>
-<h1>${profile === 'first-impression' ? 'First-impression check' : 'Design review'}</h1>
-<p class="muted">${esc(grade.baseUrl)} · ${grade.coverage.pagesGraded.length} page(s) · collected ${esc(grade.collectedAt)} · catalog v${esc(grade.catalogVersion)}${grade.judgmentMode === 'auto-only' ? ' · <b>automated checks only — visual review not performed</b>' : ''}</p>
-<section class="hero">
-  <div><span class="verdict ${VERDICT_CLASS[grade.verdict.verdict]}">${esc(grade.verdict.verdict)}</span><p style="margin:4px 0 8px">${esc(grade.verdict.meaning)}</p>
-  <div class="counts"><span class="c-critical">${grade.counts.gates} gate${grade.counts.gates === 1 ? '' : 's'} failing</span><span class="c-major">${grade.counts.major} major</span><span class="c-minor">${grade.counts.minor} minor</span></div>
-  ${grade.failingGates.length ? `<ul class="gates">${grade.failingGates.map((g) => `<li><b>${esc(g.id)} ${esc(g.title)}</b> — ${g.issues.map((k) => `<a href="#${esc(k)}">${esc(k)}</a>`).join(', ')}</li>`).join('')}</ul>` : ''}</div>
-</section>
-<div class="cats">${grade.categories.map((c) => `<div class="cat"><div class="muted">${esc(c.name)}</div><div class="score ${scoreClass(c.score)}">${fmt(c.score)}<small> / 5</small></div><div class="muted q">${esc(c.question)}</div>
-<ul class="dims">${c.dimensions.map((d) => `<li><span>${esc(d.name)}</span><span>${d.counts.gates ? `<b class="c-critical">${d.counts.gates}G</b> ` : ''}${d.counts.major ? `<b class="c-major">${d.counts.major}M</b> ` : ''}${d.counts.minor ? `<span class="c-minor">${d.counts.minor}m</span>` : ''}${!d.counts.major && !d.counts.minor ? '<span class="muted">✓</span>' : ''}</span></li>`).join('')}</ul></div>`).join('')}</div>
-<p class="muted">Score per category = 5 − 4 × tanh(0.2 × (majors + 0.25 × minors)). G = gate failing, M = major, m = minor.</p>
-${grade.coverage.pagesFailed.length ? `<p class="c-critical">Could not grade: ${grade.coverage.pagesFailed.map((p) => `<code>${esc(p.route)}</code> (${esc(p.error)})`).join(', ')}</p>` : ''}
-${(grade.coverage.notes || []).length ? `<p class="muted">Not measured: ${grade.coverage.notes.map((n) => `<code>${esc(n.route)}</code> ${esc(n.note)}`).join('; ')}</p>` : ''}
-${(grade.coverage.gaps || []).length ? `<h2>Coverage gaps</h2><p class="muted">Some evidence could not be collected, so issues in these areas may be missing.</p><ul>${grade.coverage.gaps.map((g) => `<li><code>${esc(g.route)}</code> · ${esc(g.viewport)} · ${esc(g.step)}: ${esc(g.error)}</li>`).join('')}</ul>` : ''}
-${top.length ? `<h2>Fix these first</h2><ol class="top">${top.map((i) => `<li><a href="#${esc(i.key)}"><b>${esc(i.title)}</b></a> — <span class="c-${i.severity}">${i.severity}</span>, effort ${i.effort}${i.quickWin ? ' (quick win)' : ''}: ${esc(i.fix[0] || '')}</li>`).join('')}</ol>` : ''}
-<h2>All issues (${grade.issues.length})</h2>
-${grade.issues.map(issueCard).join('\n') || '<p>No issues found.</p>'}
-${(grade.dismissed || []).length ? `<h2>Dismissed by reviewer (${grade.dismissed.length})</h2><p class="muted">Measured candidates the reviewer judged to be false positives. They do not affect scores.</p><ul>${grade.dismissed.map((d) => `<li><span class="id">${esc(d.key)}</span> ${esc(d.title)} <span class="muted">(${esc(d.severity)}${d.gate ? `, gate ${esc(d.gate)}` : ''}; ${esc(d.routes.join(', '))})</span> — ${esc(d.reason)}</li>`).join('')}</ul>` : ''}
-${(grade.merged || []).length ? `<h2>Counted once (${grade.merged.length})</h2><p class="muted">Reviewer findings that describe the same problem as a measured issue on the same page; they are shown here and not scored twice.</p><ul>${grade.merged.map((m) => `<li><span class="id">${esc(m.key)}</span> on <code>${esc(m.route)}</code> - same problem as <a href="#${esc(m.coveredBy)}">${esc(m.coveredBy)}</a>: ${esc(m.evidence)}</li>`).join('')}</ul>` : ''}
-<h2>Pages</h2>${pagesHtml}
-<h2>Checks passed (${passed.length})</h2>
-<ul class="passed">${passed.map((c) => `<li><span class="id">${esc(c.id)}</span> ${esc(c.title)}</li>`).join('')}</ul>
-</main></body></html>`;
+<title>${profile === 'first-impression' ? 'First-impression check' : 'Design Evaluation Report'} — ${esc(name)}</title>
+<style>${SHELL_CSS}${EXTRA_CSS}</style>
+<noscript><style>.section{display:block!important}.finding-body{display:block!important}</style></noscript>
+</head><body>
+<div id="mainApp">
+  <div class="topbar">
+    <div class="topbar-left">
+      ${icon ? `<img class="logo" src="${icon}" alt="Power Pages" />` : ''}
+      <div>
+        <div class="topbar-title">${profile === 'first-impression' ? 'First-impression Check' : 'Design Evaluation Report'}</div>
+        <div class="topbar-sub">${esc(name)}</div>
+      </div>
+    </div>
+  </div>
+  <div class="layout">
+    <div class="sidebar">
+      ${nav.map(([id, glyph, label, badge], n) => `<button class="nav-btn${n === 0 ? ' active' : ''}" data-tab="${id}"><span class="nav-icon">${glyph}</span> ${label}${badge}</button>`).join('\n      ')}
+    </div>
+    <div class="content">
+${overviewTab(grade, cat, name)}
+${issuesTab(grade, cat)}
+${accessibilityTab(a)}
+${checksTab(passed, cat)}
+    </div>
+  </div>
+</div>
+<footer style="position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;font-size:12px;color:#605e5c;border-top:1px solid #c8c6c4;background:#ffffff;z-index:100;">AI-generated content may be incorrect</footer>
+<script>${SCRIPT}</script>
+</body></html>`;
 }
 
-
-module.exports = { render };
+module.exports = { render, EXTRA_CSS };

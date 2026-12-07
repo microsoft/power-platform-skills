@@ -22,13 +22,95 @@ const {
   gotoSettled, isString, isStringList, normalizeSiteUrl, parseRequest, parseRouteList, redactUrl, redactUrlsInMarkup,
 } = require('../../../scripts/lib/review-navigation');
 const { measureLoadedPage, emptyRecord } = require('../../../scripts/lib/design-grade/collect-page');
-const { CLS_INIT_SCRIPT, waitForStableLayout, reducedMotionProbe } = require('../../../scripts/lib/design-grade/interactions');
+const { CLS_INIT_SCRIPT, waitForStableLayout, reducedMotionProbe, reflowProbe } = require('../../../scripts/lib/design-grade/interactions');
+const { parseSteps, runSetup, runFlow, samePath } = require('../../../scripts/lib/design-grade/flows');
+const { crawlSite } = require('../../../scripts/lib/design-grade/navmap');
 
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
+// WCAG 1.4.10 Reflow: 320 CSS px is 400% zoom on a 1280px-wide screen.
+const REFLOW_VIEWPORT = { width: 320, height: 640 };
 const MAX_ROUTES = 10;
+const MAX_ROLES = 4;
+const MAX_PAGES = 16;
+const MAX_FLOWS = 6;
+const MAX_EXCLUDE = 10;
 const SETTLE_MS = 800;
-const REQUEST_FIELDS = { url: isString, routes: isStringList, project: isString };
-const USAGE = 'Usage: node collect.js --input -   (JSON request on stdin: url, routes, project)';
+const isList = (v) => Array.isArray(v);
+const REQUEST_FIELDS = { url: isString, routes: isStringList, project: isString, exclude: isStringList, roles: isList, flows: isList };
+const USAGE = 'Usage: node collect.js --input -   (JSON request on stdin: url, routes, project, optional exclude, roles, flows)';
+
+// Users to evaluate as: [{ name, about?, setup?: steps that switch to the user after each page load, routes }].
+// Without roles the site is evaluated once, as whoever the dev server shows by default.
+function parseRoles(list, defaultRoutes) {
+  if (list === undefined) return { roles: [{ name: null, about: null, setup: [], routes: defaultRoutes }] };
+  if (!list.length || list.length > MAX_ROLES) return { error: `roles: give 1 to ${MAX_ROLES} users.` };
+  const roles = [];
+  for (const [n, r] of list.entries()) {
+    const at = `roles[${n}]`;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return { error: `${at}: a role is an object with name, setup, and routes.` };
+    const extra = Object.keys(r).filter((k) => !['name', 'about', 'setup', 'routes'].includes(k));
+    if (extra.length) return { error: `${at}: unexpected field "${extra[0]}".` };
+    if (typeof r.name !== 'string' || !/^[\p{L}\p{N} ._'-]{1,40}$/u.test(r.name.trim())) return { error: `${at}: name must be 1 to 40 letters, digits, or spaces.` };
+    if (roles.some((x) => x.name === r.name.trim())) return { error: `${at}: duplicate role "${r.name}".` };
+    if (r.about !== undefined && (typeof r.about !== 'string' || r.about.length > 300)) return { error: `${at}: about must be a short text.` };
+    const setup = parseSteps(r.setup || [], `${at} setup`);
+    if (setup.error) return { error: setup.error };
+    if (r.routes !== undefined && !isStringList(r.routes)) return { error: `${at}: routes must be a list of paths.` };
+    const routes = parseRouteList(r.routes && r.routes.length ? r.routes : defaultRoutes);
+    if (routes.length > MAX_ROUTES) return { error: `${at}: at most ${MAX_ROUTES} routes per role.` };
+    roles.push({ name: r.name.trim(), about: r.about || null, setup: setup.steps, routes });
+  }
+  const total = roles.reduce((n, r) => n + r.routes.length, 0);
+  if (total > MAX_PAGES) return { error: `At most ${MAX_PAGES} pages across all roles (got ${total}).` };
+  return { roles };
+}
+
+// Tasks to walk through: [{ name, role?, start, steps }]. A role is required when roles are given.
+function parseFlows(list, roles) {
+  if (list === undefined) return { flows: [] };
+  if (list.length > MAX_FLOWS) return { error: `flows: at most ${MAX_FLOWS} tasks.` };
+  const named = roles.filter((r) => r.name);
+  const flows = [];
+  for (const [n, f] of list.entries()) {
+    const at = `flows[${n}]`;
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return { error: `${at}: a task is an object with name, start, and steps.` };
+    const extra = Object.keys(f).filter((k) => !['name', 'role', 'start', 'steps'].includes(k));
+    if (extra.length) return { error: `${at}: unexpected field "${extra[0]}".` };
+    if (typeof f.name !== 'string' || !f.name.trim() || f.name.length > 80) return { error: `${at}: name is required (at most 80 characters).` };
+    if (named.length && !named.some((r) => r.name === f.role)) return { error: `${at}: role must be one of ${named.map((r) => `"${r.name}"`).join(', ')}.` };
+    if (!named.length && f.role !== undefined) return { error: `${at}: role is only used together with roles.` };
+    if (typeof f.start !== 'string' || !/^\/(?!\/)[^\s]*$/.test(f.start)) return { error: `${at}: start must be a path such as "/".` };
+    const steps = parseSteps(f.steps, at);
+    if (steps.error) return { error: steps.error };
+    if (!steps.steps.length) return { error: `${at}: a task needs at least one step.` };
+    const key = f.role ? `${f.name.trim()} (${f.role})` : f.name.trim();
+    if (flows.some((x) => x.key === key)) return { error: `${at}: duplicate task "${key}".` };
+    flows.push({ key, name: f.name.trim(), role: f.role || null, start: f.start, steps: steps.steps });
+  }
+  return { flows };
+}
+
+// Selectors for elements that are not part of the product (for example a local preview or persona toolbar).
+// They become one stylesheet rule, so braces, semicolons, comments, and markup are rejected.
+function parseExclude(list) {
+  const out = [];
+  for (const raw of list || []) {
+    const sel = raw.trim();
+    if (!sel) continue;
+    if (sel.length > 200 || /[{};<\\]|\/\*/.test(sel)) return { error: `exclude: "${sel.slice(0, 60)}" is not a plain CSS selector.` };
+    out.push(sel);
+  }
+  if (out.length > MAX_EXCLUDE) return { error: `exclude: at most ${MAX_EXCLUDE} selectors.` };
+  return { exclude: out };
+}
+
+// Hides excluded elements from the first paint on, so they affect neither screenshots, measurements, nor layout shift.
+function excludeScript(selectors) {
+  if (!selectors.length) return null;
+  // One rule per selector: an invalid selector inside a selector list would drop the whole rule.
+  const css = selectors.map((sel) => `${sel}{display:none !important}`).join('\n');
+  return `(() => { const css = ${JSON.stringify(css)}; const add = () => { if (document.getElementById('design-eval-exclude')) return; const s = document.createElement('style'); s.id = 'design-eval-exclude'; s.textContent = css; (document.head || document.documentElement).appendChild(s); }; if (document.documentElement) add(); document.addEventListener('DOMContentLoaded', add); })();`;
+}
 
 function parseArgs(argv, { readStdin = () => fs.readFileSync(0, 'utf8') } = {}) {
   if (!(argv[0] === '--input' && argv[1] === '-')) return { error: USAGE };
@@ -39,12 +121,18 @@ function parseArgs(argv, { readStdin = () => fs.readFileSync(0, 'utf8') } = {}) 
   if (site.error) return { error: site.error };
   const routes = parseRouteList(request.routes && request.routes.length ? request.routes : ['/']);
   if (routes.length > MAX_ROUTES) return { error: `Evaluate at most ${MAX_ROUTES} routes per run.` };
+  const ex = parseExclude(request.exclude);
+  if (ex.error) return { error: ex.error };
+  const rl = parseRoles(request.roles, routes);
+  if (rl.error) return { error: rl.error };
+  const fl = parseFlows(request.flows, rl.roles);
+  if (fl.error) return { error: fl.error };
   let stat = null;
   try { stat = fs.statSync(request.project); } catch { /* reported below */ }
   if (!stat || !stat.isDirectory() || !fs.existsSync(path.join(request.project, 'powerpages.config.json'))) {
     return { error: 'project must be a Power Pages code site folder (it contains powerpages.config.json).' };
   }
-  return { url: site.url, routes, project: path.resolve(request.project) };
+  return { url: site.url, routes, project: path.resolve(request.project), exclude: ex.exclude, roles: rl.roles, flows: fl.flows };
 }
 
 // Each run gets its own folder, so earlier reports stay available for comparison.
@@ -77,15 +165,59 @@ function sanitizeDeep(value) {
   return value;
 }
 
-async function collect({ playwright, channel, url, routes, runDir, axeSource }) {
+// How many elements each excluded selector hid on this page. An invalid selector is a warning, not a coverage gap:
+// the page is still measured in full.
+async function countExcluded(page, selectors, onError) {
+  const counts = {};
+  for (const sel of selectors) {
+    try { counts[sel] = await page.evaluate((x) => document.querySelectorAll(x).length, sel); } catch (error) { onError(`selector "${sel}": ${String(error.message).split('\n')[0]}`); }
+  }
+  return counts;
+}
+
+// Loads a page as a role: the path, then the role's setup steps (for example choosing a preview user). Layout shift
+// from switching users is not the site's own, so the shift counter starts again once the setup has run.
+async function openAs(page, url, p) {
+  await gotoSettled(page, `${url}${p.path}`, { settleMs: SETTLE_MS });
+  const r = await runSetup(page, p.setup, { baseUrl: url, returnTo: p.path });
+  if (!r.ok) throw new Error(`role setup failed: ${r.error}`);
+  // Never measure another page under this page's name.
+  if ((p.setup || []).length && !samePath(r.landed, p.path)) throw new Error(`as ${p.role}, ${p.path} could not be opened (the site stayed on ${r.landed})`);
+  if ((p.setup || []).length) await page.evaluate(() => { window.__dgCLS = 0; }).catch(() => {});
+}
+
+const flowSlug = (key) => key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60) || 'task';
+
+async function collect({ playwright, channel, url, routes, runDir, axeSource, exclude = [], roles = [{ name: null, setup: [], routes }], flows = [] }) {
+  const startedAt = new Date().toISOString();
   const browser = await playwright.chromium.launch({ channel, headless: true });
   const shotsDir = path.join(runDir, 'shots');
-  const pages = routes.map((route) => ({ ...emptyRecord(route), url: redactUrl(`${url}${route}`) }));
+  // A page is a path seen as one role; with roles, its key names the role, for example "/cases (Agent)".
+  const pages = roles.flatMap((role) => role.routes.map((route) => ({
+    ...emptyRecord(role.name ? `${route} (${role.name})` : route), path: route, role: role.name, setup: role.setup, url: redactUrl(`${url}${route}`),
+  })));
+  const hide = excludeScript(exclude);
+  const collected = {};
   const gap = (p, viewport, step, error) => p.collectionErrors.push({ viewport, step, error: String((error && error.message) || error).split('\n')[0].slice(0, 300) });
   try {
+    // Each user's setup is tried once first: a wrong label is a mistake in the request, and would otherwise time out on
+    // every page.
+    for (const role of roles.filter((r) => (r.setup || []).length)) {
+      const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, serviceWorkers: 'block' });
+      if (hide) await ctx.addInitScript(hide);
+      try {
+        const page = await ctx.newPage();
+        await gotoSettled(page, `${url}${role.routes[0]}`, { settleMs: SETTLE_MS });
+        const r = await runSetup(page, role.setup, { baseUrl: url, returnTo: role.routes[0] });
+        if (!r.ok) throw new Error(`Could not switch to the user "${role.name}": ${r.error} Fix that user's setup steps and collect again.`);
+      } finally {
+        await ctx.close().catch(() => {});
+      }
+    }
     for (const [width, viewport] of Object.entries(VIEWPORTS)) {
       const context = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
       await context.addInitScript(CLS_INIT_SCRIPT);
+      if (hide) await context.addInitScript(hide);
       try {
         for (const p of pages) {
           const page = await context.newPage();
@@ -100,7 +232,8 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource }) 
             });
           }
           try {
-            await gotoSettled(page, `${url}${p.route}`, { settleMs: SETTLE_MS });
+            await openAs(page, url, p);
+            if (exclude.length && width === 'desktop') p.excluded = await countExcluded(page, exclude, (e) => { p.excludeWarnings = (p.excludeWarnings || []).concat(e); });
             await measureLoadedPage(page, { record: p, width, viewport, shotsDir, rootDir: runDir, axeSource });
           } catch (error) {
             if (!p.viewports[width]) p.viewports[width] = { error: String(error.message).split('\n')[0] };
@@ -116,12 +249,32 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource }) 
         await context.close();
       }
     }
+    const narrow = await browser.newContext({ viewport: REFLOW_VIEWPORT, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    if (hide) await narrow.addInitScript(hide);
+    try {
+      for (const p of pages) {
+        const page = await narrow.newPage();
+        try {
+          await openAs(page, url, p);
+          await waitForStableLayout(page);
+          p.a11y = p.a11y || {};
+          p.a11y.reflow = await reflowProbe(page);
+        } catch (error) {
+          gap(p, 'reflow', 'a11y-reflow', error);
+        } finally {
+          await page.close();
+        }
+      }
+    } finally {
+      await narrow.close();
+    }
     const reduced = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    if (hide) await reduced.addInitScript(hide);
     try {
       for (const p of pages) {
         const page = await reduced.newPage();
         try {
-          await gotoSettled(page, `${url}${p.route}`, { settleMs: SETTLE_MS });
+          await openAs(page, url, p);
           await waitForStableLayout(page);
           p.reducedMotion = await reducedMotionProbe(page);
         } catch (error) {
@@ -133,10 +286,51 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource }) 
     } finally {
       await reduced.close();
     }
+    // Navigation map, once per role, from the home page.
+    const navigation = [];
+    for (const role of roles) {
+      const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
+      if (hide) await ctx.addInitScript(hide);
+      try {
+        navigation.push({ role: role.name, ...(await crawlSite({ openPage: () => ctx.newPage(), baseUrl: url, setup: role.setup })) });
+      } catch (error) {
+        navigation.push({ role: role.name, error: String(error.message || error).split('\n')[0].slice(0, 200), pages: {} });
+      } finally {
+        await ctx.close();
+      }
+    }
+    // Tasks: each walked once at desktop width, with a first-screen screenshot after every step.
+    const tasks = [];
+    for (const flow of flows) {
+      const role = roles.find((r) => r.name === flow.role) || roles[0];
+      const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
+      if (hide) await ctx.addInitScript(hide);
+      try {
+        const page = await ctx.newPage();
+        const slug = flowSlug(flow.key);
+        const shot = async (pg, n) => {
+          const file = path.join(shotsDir, `task-${slug}-${n}.jpg`);
+          try { await pg.screenshot({ path: file, type: 'jpeg', quality: 70 }); return path.relative(runDir, file).split(path.sep).join('/'); } catch { return null; }
+        };
+        tasks.push(await runFlow(page, flow, { baseUrl: url, setup: role.setup, shot }));
+      } catch (error) {
+        tasks.push({ key: flow.key, name: flow.name, role: flow.role, start: flow.start, steps: [], completed: false, failedAt: 0, error: String(error.message || error).split('\n')[0].slice(0, 200) });
+      } finally {
+        await ctx.close();
+      }
+    }
+    collected.navigation = navigation;
+    collected.flows = tasks;
   } finally {
     await browser.close();
   }
-  return sanitizeDeep(resolveBeforeRedaction({ tool: 'design-eval', collectedAt: new Date().toISOString(), baseUrl: redactUrl(url), viewports: VIEWPORTS, pages }));
+  const finishedAt = new Date().toISOString();
+  for (const p of pages) delete p.setup;
+  return sanitizeDeep(resolveBeforeRedaction({
+    tool: 'design-eval', collectedAt: finishedAt, timing: { collect: { startedAt, finishedAt } }, baseUrl: redactUrl(url), viewports: VIEWPORTS, excluded: exclude,
+    roles: roles.filter((r) => r.name).map((r) => ({ name: r.name, about: r.about, routes: r.routes })),
+    pages, navigation: collected.navigation || [], flows: collected.flows || [],
+  }));
 }
 
 async function main(argv = process.argv.slice(2), {
@@ -162,7 +356,7 @@ async function main(argv = process.argv.slice(2), {
   try { axeSource = await loadAxeSourceFn(); } catch { /* recorded as a coverage gap per page */ }
   const runDir = createRunDir(args.project, now);
   try {
-    const evidence = await collect({ playwright, channel: channel(), url: args.url, routes: args.routes, runDir, axeSource });
+    const evidence = await collect({ playwright, channel: channel(), url: args.url, routes: args.routes, runDir, axeSource, exclude: args.exclude, roles: args.roles, flows: args.flows });
     fs.writeFileSync(path.join(runDir, 'evidence.json'), JSON.stringify(evidence, null, 2));
     const loaded = evidence.pages.filter((p) => p.viewports.desktop && !p.viewports.desktop.error);
     write(`${JSON.stringify({
@@ -170,6 +364,12 @@ async function main(argv = process.argv.slice(2), {
       routes: evidence.pages.map((p) => ({ route: p.route, loaded: loaded.includes(p), error: (p.viewports.desktop || {}).error || null })),
       screenshots: evidence.pages.flatMap((p) => Object.values(p.screenshots).flatMap((s) => [s.fold, s.full]).map((f) => path.join(runDir, f))),
       gaps: evidence.pages.flatMap((p) => p.collectionErrors.map((g) => `${p.route} ${g.viewport} ${g.step}: ${g.error}`)),
+      navigation: evidence.navigation.map((n) => ({ role: n.role, pages: Object.keys(n.pages || {}).length, truncated: !!n.truncated, error: n.error || null })),
+      tasks: evidence.flows.map((f) => ({ task: f.key, completed: f.completed, failedAt: f.failedAt, setupError: f.setupError || null, error: f.error || (f.steps.find((x) => !x.ok) || {}).error || null })),
+      ...(args.exclude.length ? {
+        excluded: Object.fromEntries(args.exclude.map((sel) => [sel, evidence.pages.reduce((n, p) => n + ((p.excluded || {})[sel] || 0), 0)])),
+        excludeWarnings: evidence.pages.flatMap((p) => (p.excludeWarnings || []).map((w) => `${p.route} ${w}`)),
+      } : {}),
     }, null, 1)}\n`);
     return 0;
   } catch (error) {
@@ -182,4 +382,4 @@ if (require.main === module) {
   main().then((code) => process.exit(code));
 }
 
-module.exports = { main, parseArgs, createRunDir, sanitizeDeep, resolveBeforeRedaction, VIEWPORTS, MAX_ROUTES };
+module.exports = { main, parseArgs, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, VIEWPORTS, MAX_ROUTES };

@@ -49,10 +49,13 @@ test('score formula: load = majors + 0.25 * minors; score = 5 - 4 * tanh(0.2 * l
   assert.equal(scoreFromIssues(Array.from({ length: 5 }, () => iss('major'))), 1.95);
 });
 
-test('verdict: gate → Not ready; incomplete → Incomplete; major → Needs revision; else Ready', () => {
+test('verdict: any major → Not ready; otherwise missing evidence → Incomplete; else Ready', () => {
   assert.equal(verdictFor({ major: 1, minor: 0, gates: 1 }).verdict, 'Not ready');
-  assert.equal(verdictFor({ major: 2, minor: 9, gates: 0 }).verdict, 'Needs revision');
+  assert.equal(verdictFor({ major: 2, minor: 9, gates: 0 }).verdict, 'Not ready');
+  assert.equal(verdictFor({ major: 1, minor: 0, gates: 0 }, true).verdict, 'Not ready', 'a known major issue decides before missing evidence');
+  assert.equal(verdictFor({ major: 0, minor: 3, gates: 0 }, true).verdict, 'Incomplete');
   assert.equal(verdictFor({ major: 0, minor: 9, gates: 0 }).verdict, 'Ready');
+  assert.ok(!loadCatalog().scoring.verdicts.some((v) => v.verdict === 'Needs revision'));
 });
 
 test('scores are per category with no overall score', () => {
@@ -205,4 +208,155 @@ test('cramped mobile layouts are a minor item; only concrete breakage fails gate
   assert.equal(j26.gate, undefined, 'a cramped layout never fails a critical gate');
   assert.equal(j26.dimension, 'RA');
   assert.ok(judgmentIds().includes('J-26'));
+});
+
+test('every checklist item says in plain words what a visitor experiences', () => {
+  const cat = loadCatalog();
+  for (const i of cat.issues) {
+    assert.ok(typeof i.impact === 'string' && i.impact.length >= 30, `${i.id} needs an impact sentence`);
+    assert.doesNotMatch(i.impact, /\b(axe|CLS|landmark-|aria-)\b/, `${i.id} impact should avoid technical terms`);
+  }
+});
+
+test('human-review items: content overload is major, monotony and mobile navigation are minor, none is a gate', () => {
+  const cat = loadCatalog();
+  const item = (id) => cat.issues.find((i) => i.id === id);
+  assert.equal(item('J-27').severity, 'major');
+  assert.equal(item('J-28').severity, 'minor');
+  assert.equal(item('J-29').severity, 'minor');
+  for (const id of ['J-27', 'J-28', 'J-29']) {
+    assert.equal(item(id).gate, undefined, `${id} is not a gate`);
+    assert.ok(judgmentIds().includes(id));
+  }
+  assert.match(item('J-05').trigger, /form controls/);
+});
+
+test('DS-01 is derived from three or more confirmed consistency issues and adds one major on top of them', () => {
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade, derivedIssues } = require('../lib/design-grade/grade');
+  const cat = loadCatalog();
+  const ds = cat.issues.find((i) => i.id === 'DS-01');
+  assert.equal(ds.detection, 'derived');
+  for (const id of ds.derivedFrom) assert.ok(cat.issues.some((i) => i.id === id), `${id} exists`);
+  assert.ok(!judgmentIds().includes('DS-01'), 'the judge never answers derived items');
+
+  const mk = (key) => ({ key, id: key, title: cat.issues.find((i) => i.id === key).title, routes: ['/'], viewports: ['desktop'], aboveFold: false });
+  assert.deepEqual(derivedIssues([mk('LAY-01'), mk('TYP-08')]), []);
+  const three = derivedIssues([mk('LAY-01'), mk('TYP-08'), mk('J-04'), mk('ACC-01')]);
+  assert.equal(three.length, 1);
+  assert.deepEqual(three[0].derivedFrom, ['LAY-01', 'TYP-08', 'J-04']);
+  assert.equal(three[0].severity, 'major');
+  assert.deepEqual(derivedIssues([mk('LAY-01'), mk('TYP-08'), mk('J-04')], 'first-impression'), [], 'profiles without scores skip derived items');
+
+  const evidence = { baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [page()] };
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const fail = (t) => ({ result: 'fail', evidence: t, screenshot: 'shots/home-desktop-full.jpg' });
+  const judged = { candidates: {}, pages: { '/': { ...pass, 'J-04': fail('Uneven gaps.'), 'J-05': fail('Two button styles.'), 'J-10': fail('Mixed icon styles.') } } };
+  const g = buildGrade(evidence, judged, {});
+  const d = g.issues.find((i) => i.key === 'DS-01');
+  assert.ok(d, 'derived issue is reported');
+  assert.ok(d.impact);
+  assert.ok(['J-04', 'J-05', 'J-10'].every((k) => g.issues.some((i) => i.key === k)), 'the individual issues are still reported');
+  assert.equal(g.categories.find((c) => c.id === 'craft').score, 3.15, 'craft: DS-01 and J-05 majors + J-04 and J-10 minors = load 2.5');
+  const { render } = require('../lib/design-grade/render-report');
+  assert.match(render(g), /What visitors experience<\/div><div class="impact-block">/);
+  assert.match(render(g), /combined from other checks/);
+});
+
+test('accessibility: axe findings are grouped by WCAG 2.2 success criterion; best practice never fails the check', () => {
+  const { buildAccessibility, criteriaFromTags, fieldBoundary, loadWcag } = require('../lib/design-grade/accessibility');
+  const ref = loadWcag();
+  assert.equal(ref.criteria.length, 55);
+  assert.equal(ref.criteria.filter((c) => c.level === 'A').length, 31);
+  assert.ok(!ref.criteria.some((c) => c.id === '4.1.1'), '4.1.1 Parsing is obsolete in WCAG 2.2');
+  for (const c of ref.criteria) for (const m of c.automated) assert.ok(m === 'axe' || ref.probes[m], `${c.id} uses unknown test ${m}`);
+  assert.deepEqual(criteriaFromTags(['wcag2aa', 'wcag143', 'wcag1410', 'wcag2411', 'wcag258', 'best-practice']), ['1.4.3', '1.4.10', '2.4.11', '2.5.8']);
+  assert.ok(fieldBoundary({ outerBg: 'rgb(255, 255, 255)', fieldBg: 'rgb(255, 255, 255)', borders: ['rgb(242, 242, 242)'] }).best < 3);
+  assert.ok(fieldBoundary({ outerBg: 'rgb(255, 255, 255)', fieldBg: 'rgba(0, 0, 0, 0)', borders: ['rgb(118, 118, 118)'] }).best >= 3);
+  const wrapped = { frames: [{ borders: [], fill: 'rgba(0, 0, 0, 0)', outerBg: 'rgb(255, 255, 255)' }, { borders: ['rgb(118, 118, 118)'], fill: 'rgba(0, 0, 0, 0)', outerBg: 'rgb(255, 255, 255)' }] };
+  assert.deepEqual([fieldBoundary(wrapped).via, fieldBoundary(wrapped).best >= 3], ['wrapper border', true], 'a borderless input inside a bordered search box passes');
+
+  const probes = { keyboard: { desktop: { tabs: 3, distinct: 3, focusable: 3, reachedEnd: true, trap: null, obscured: [] }, mobile: { tabs: 3, distinct: 3, focusable: 3, reachedEnd: true, trap: null, obscured: [] } }, reflow: { width: 320, scrollWidth: 320, overflow: false, culprits: [] }, textSpacing: { clipped: [], clippedCount: 0 }, inputs: [] };
+  const page = (axe, a11y = probes) => ({ route: '/', axe: { desktop: axe, mobile: axe }, focus: { sampled: 3, invisible: [] }, a11y, collectionErrors: [] });
+  const contrast = { id: 'color-contrast', impact: 'serious', tags: ['wcag2aa', 'wcag143'], help: 'Elements must meet minimum color contrast ratio thresholds', nodes: [{ target: ['p.note'], contrastRatio: 2.9, fgColor: '#999', bgColor: '#fff' }] };
+  const region = { id: 'region', impact: 'moderate', tags: ['cat.keyboard', 'best-practice'], help: 'All page content should be contained by landmarks', nodes: [{ target: ['div.x'] }] };
+
+  const clean = buildAccessibility({ pages: [page([region])] });
+  assert.equal(clean.result, 'pass');
+  assert.equal(clean.findings.length, 0);
+  assert.equal(clean.bestPractice[0].rule, 'region', 'best-practice rules are listed separately');
+  assert.equal(clean.criteria.find((c) => c.id === '3.3.7').status, 'manual');
+
+  const failing = buildAccessibility({ pages: [page([contrast, region])] });
+  assert.equal(failing.result, 'fail');
+  assert.equal(failing.criteria.find((c) => c.id === '1.4.3').status, 'fail');
+  assert.equal(failing.findings[0].instances[0].detail, 'contrast 2.9:1 (#999 on #fff)');
+
+  const old = buildAccessibility({ pages: [{ route: '/', axe: { desktop: [], mobile: [] }, collectionErrors: [] }] });
+  assert.equal(old.result, 'incomplete', 'evidence without the probes cannot pass');
+  assert.ok(old.coverage.missing.some((m) => /reflow/.test(m)));
+
+  const trapped = buildAccessibility({ pages: [page([], { ...probes, keyboard: { ...probes.keyboard, mobile: { ...probes.keyboard.mobile, trap: { cycle: 1, focusable: 5 }, reachedEnd: false } } })] });
+  assert.equal(trapped.findings[0].rule, 'keyboard-trap');
+  assert.equal(trapped.criteria.find((c) => c.id === '2.1.2').status, 'fail');
+  const tableOnly = buildAccessibility({ pages: [page([], { ...probes, reflow: { width: 320, scrollWidth: 500, overflow: true, culprits: [{ selector: 'table', right: 500, inTable: true }] } })] });
+  assert.equal(tableOnly.findings[0].impact, 'moderate', 'a data table that scrolls is reported but does not fail');
+  assert.equal(tableOnly.result, 'pass');
+});
+
+test('the accessibility result is reported next to the design verdict and never changes it', () => {
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade } = require('../lib/design-grade/grade');
+  const p = page();
+  p.collectionErrors = [{ viewport: 'reflow', step: 'a11y-reflow', error: 'timeout' }];
+  const evidence = { baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [p] };
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const g = buildGrade(evidence, { candidates: {}, pages: { '/': pass } }, {});
+  assert.ok(g.accessibility, 'grade carries the accessibility result');
+  assert.equal(g.coverage.complete, true, 'an accessibility probe failure is not a design coverage gap');
+  assert.ok(g.accessibility.coverage.missing.some((m) => /a11y-reflow failed/.test(m)));
+  assert.equal(g.accessibility.result, 'incomplete');
+  const { render } = require('../lib/design-grade/render-report');
+  const html = render(g);
+  assert.match(html, /Accessibility · WCAG 2\.2 Level AA/);
+  assert.match(html, /<h2 id="accessibility">/);
+  assert.match(html, /This result does not change the design verdict/);
+});
+
+test('the report uses the same shell as the audit-permissions report: tabs, stat cards, expandable issues', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { SHELL_CSS } = require('../lib/design-grade/report-shell');
+  const tpl = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'audit-permissions', 'assets', 'audit-report.html'), 'utf8');
+  assert.equal(SHELL_CSS, tpl.slice(tpl.indexOf('<style>') + 7, tpl.indexOf('</style>')), 'copy the audit-report.html <style> block into report-shell.js');
+
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade } = require('../lib/design-grade/grade');
+  const { render } = require('../lib/design-grade/render-report');
+  const p = page((x) => { x.viewports.desktop.document.hasFavicon = false; });
+  const evidence = { baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [p] };
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const g = buildGrade(evidence, { candidates: { 'CON-03': { decision: 'confirm' } }, pages: { '/': { ...pass, 'J-02': { result: 'fail', evidence: 'No primary button.', screenshot: 'shots/home-desktop-fold.jpg' } } } }, {});
+  const html = render(g, { siteName: 'Contoso <Repairs>' });
+  for (const tab of ['overview', 'issues', 'accessibility', 'checks']) {
+    assert.match(html, new RegExp(`<button class="nav-btn[^"]*" data-tab="${tab}">`), `${tab} nav button`);
+    assert.match(html, new RegExp(`<div class="section[^"]*" id="tab-${tab}">`), `${tab} section`);
+  }
+  assert.equal((html.match(/class="section active"/g) || []).length, 1, 'one tab is open at a time');
+  assert.match(html, /<div class="topbar-sub">Contoso &lt;Repairs&gt;<\/div>/, 'site name is escaped');
+  assert.match(html, /<img class="logo" src="data:image\/png;base64,/);
+  assert.match(html, /AI-generated content may be incorrect/);
+  assert.match(html, /<div class="finding-card" id="issue-J-02" data-filters="all major cat-message">/);
+  assert.match(html, /<div class="finding-card" id="issue-CON-03"/);
+  assert.match(html, /href="#issue-J-02"/, 'the overview links to the gate issue');
+  const design = html.slice(html.indexOf('id="tab-overview"'), html.indexOf('id="tab-accessibility"'));
+  assert.doesNotMatch(design, /data-filter="critical"|stat-label">Critical|critical (issue|gate)|>Critical</i, 'design issues are only major and minor');
+  assert.match(html, /<div class="stat-label">Major<\/div>/);
+  for (const gone of ['pages', 'run']) assert.doesNotMatch(html, new RegExp(`data-tab="${gone}"`), `no ${gone} tab`);
+  assert.doesNotMatch(html, /tanh|Dismissed/, 'no score formula and no dismissed-findings section');
+  const visible = html.replace(/<style>[^]*?<\/style>|<script>[^]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(visible, /\bgates?\b/i, 'the report says critical, never gate');
+  assert.match(visible, /Not ready because of a major issue: no dominant primary call to action \(\/\)\./, 'the verdict line names the issue behind it');
+  assert.match(visible, /Fix these major issues first/);
+  assert.doesNotMatch(html, /<script>[^]*<\/script>[^]*<script>/, 'one inline script');
 });

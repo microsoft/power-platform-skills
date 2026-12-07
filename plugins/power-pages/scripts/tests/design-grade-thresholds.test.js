@@ -23,15 +23,18 @@ test('TYP-02 type scale: <1.6 major, 1.6–2.0 minor, ≥2.0 none', () => {
   assert.equal(find(h1(18 * 2.0), 'TYP-02'), undefined);
 });
 
-test('TYP-03 desktop body text below 16px', () => {
+test('TYP-03 desktop body text below 14px (14-16px body text is acceptable)', () => {
   const body = (fs) => page((p) => { D(p).textBlocks = [para({ fontSize: fs })]; D(p).headings[0].fontSize = 60; });
-  assert.ok(find(body(15.5), 'TYP-03'));
-  assert.equal(find(body(16), 'TYP-03'), undefined);
+  assert.ok(find(body(13.5), 'TYP-03'));
+  assert.equal(find(body(14), 'TYP-03'), undefined);
+  assert.equal(find(body(15), 'TYP-03'), undefined);
 });
 
 test('RES-05 mobile paragraphs below 14px (footer excluded)', () => {
   const mob = (blocks) => page((p) => { p.viewports.mobile.textBlocks = blocks; });
-  assert.ok(find(mob([para({ fontSize: 13.9 })]), 'RES-05'));
+  assert.equal(find(mob([para({ fontSize: 13.9 })]), 'RES-05').severity, 'minor', '12-14px is small');
+  assert.equal(find(mob([para({ fontSize: 12 })]), 'RES-05').severity, 'minor');
+  assert.equal(find(mob([para({ fontSize: 11.5 })]), 'RES-05').severity, 'major', 'below the 12px floor');
   assert.equal(find(mob([para({ fontSize: 14 })]), 'RES-05'), undefined);
   assert.equal(find(mob([para({ fontSize: 12, inFooter: true })]), 'RES-05'), undefined);
 });
