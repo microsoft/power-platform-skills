@@ -1,0 +1,29 @@
+{
+  "description": "Product modules under scripts/, engine/ and hooks/ (1 = uses) that load node:async_hooks in any form or name AsyncLocalStorage; scripts/lib modules that read process.* or require node:fs directly. The lists may only shrink.",
+  "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "groups": {
+    "async_hooks": {},
+    "process": {
+      "scripts/lib/telemetry/lib/agent-info.js": 1,
+      "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
+      "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,
+      "scripts/lib/telemetry/lib/emit-spawn.js": 1,
+      "scripts/lib/telemetry/lib/native-exec.js": 1,
+      "scripts/lib/telemetry/lib/telemetry-config.js": 1,
+      "scripts/lib/telemetry/lib/user-config.js": 1,
+      "scripts/lib/telemetry/region/region-cache.js": 1,
+      "scripts/lib/telemetry/skill-completed.js": 1
+    },
+    "fs": {
+      "scripts/lib/telemetry/lib/agent-info.js": 1,
+      "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
+      "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,
+      "scripts/lib/telemetry/lib/local-log.js": 1,
+      "scripts/lib/telemetry/lib/native-exec.js": 1,
+      "scripts/lib/telemetry/lib/telemetry-config.js": 1,
+      "scripts/lib/telemetry/lib/user-config.js": 1,
+      "scripts/lib/telemetry/region/region-cache.js": 1,
+      "scripts/lib/telemetry/skill-completed.js": 1
+    }
+  }
+}

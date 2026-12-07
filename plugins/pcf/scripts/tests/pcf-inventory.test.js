@@ -5,10 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
 
 const scriptPath = path.join(__dirname, '..', 'pcf-inventory.js');
-const bundlePath = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
 const workspaceDirs = [];
 
 async function run(argv, stubs) {
@@ -50,7 +50,7 @@ test('pcf-inventory excludes managed and first-party controls by default, and --
     },
   };
 
-  const defaultCli = await run(['--env', 'https://contoso.crm.dynamics.com', '--workspace', 'D:\\scratch\\inventory'], stubs);
+  const defaultCli = await run(['--env', 'https://contoso.crm.dynamics.com'], stubs);
   assert.equal(defaultCli.exitCode, 0);
   assert.deepEqual(JSON.parse(defaultCli.stdoutText()).controls.map((row) => row.name), ['new_Contoso.Controls.StarRating']);
   assert.deepEqual(calls.find((call) => call[0] === 'listCustomControls')[2], { includeManaged: false });
@@ -60,6 +60,23 @@ test('pcf-inventory excludes managed and first-party controls by default, and --
   assert.equal(managedCli.exitCode, 0);
   assert.deepEqual(JSON.parse(managedCli.stdoutText()).controls.map((row) => row.name), rows.map((row) => row.name));
   assert.deepEqual(calls.find((call) => call[0] === 'listCustomControls')[2], { includeManaged: true });
+});
+
+// --workspace once named the folder for the SDK's metadata cache. pcf opens no SDK workspace any more, so the flag is accepted (an
+// existing call must not break) and ignored. Run as a real process over the real SDK (helpers/fake-org-client-preload.js answers its
+// reads), so nothing between the flag and the disk is stubbed: the call succeeds, and neither the named folder nor `.maker-workspace`
+// in the working folder exists afterwards.
+test('pcf-inventory accepts --workspace and writes nothing', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-inventory-cwd-'));
+  workspaceDirs.push(cwd);
+  const workspace = path.join(cwd, 'ws');
+  const ran = spawnSync(process.execPath, [
+    '--require', path.join(__dirname, 'helpers', 'fake-org-client-preload.js'),
+    scriptPath, '--env', 'https://contoso.crm.dynamics.com', '--workspace', workspace,
+  ], { cwd, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' }, timeout: 60000 });
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.deepEqual(JSON.parse(ran.stdout).controls.map((row) => row.name), ['new_Contoso.StarRating']);
+  assert.deepEqual(fs.readdirSync(cwd), [], 'no --workspace folder and no .maker-workspace');
 });
 
 test('pcf-inventory reports where-used read failures as unknown and emits the shared caveat once', async () => {
@@ -169,7 +186,6 @@ test('pcf-inventory rejects values on boolean flags before creating an SDK', asy
 });
 
 test('pcf-inventory output includes controls from every SDK-paginated customcontrol page', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(bundlePath);
   // Under os.tmpdir(), not the plugin tree: tests run in parallel, and pcf-matrix.test.js walks the
   // whole plugin root, so a workspace created and deleted here could vanish mid-walk (ENOENT).
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-inventory-workspace-'));
@@ -224,11 +240,8 @@ test('pcf-inventory output includes controls from every SDK-paginated customcont
   const stubs = {
     './lib/pcf-dataverse': {
       ...require('../lib/pcf-dataverse.js'),
-      makePcfSdk: async (env) => {
-        const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspace), instanceUrl: env, httpClient });
-        await sdk.initWorkspace();
-        return sdk;
-      },
+      // The real factory, on the fake client: the pages are read through the shipped SDK's own pagination.
+      makePcfSdk: (env) => require('../lib/pcf-dataverse.js').makePcfSdk(env, workspace, httpClient),
     },
   };
 

@@ -1,0 +1,130 @@
+'use strict';
+// The web resources phase. Moved from host/sdk-build.js unchanged.
+
+const { odataLit } = require('../../contract/odata.js');
+const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../../features/web-resources/web-resource-reconcile.js');
+// Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
+// its own, so those callers read them without loading this file.
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
+const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+
+// The web-resources phase.
+async function webResourcesPhase(callInputs, attemptState) {
+  const { spec, opts, provision } = callInputs;
+  // The spec's contentPath is confined and read through the captured files port (appSource, then readText as fs.readFileSync(file,
+  // 'utf8') answers it), the two calls the library binding (host/web-resource-content.js) makes over the same Node helpers.
+  const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
+  const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
+
+  // 3b. Web resources (opt-in via spec.webResources) — JS/HTML/CSS shipped for form logic.
+  //     Idempotent: an existing web resource of the same name is reused (and assumed already
+  //     in the solution). Built before forms so a form event handler can bind its library.
+  //     One that an earlier run of this build created or wrote and could not confirm was published (WEB_RESOURCE_UNVERIFIED,
+  //     recorded in the workspace) is not reused: its content is written again by id (writeOwnedWebResource).
+  //     The reuse writes nothing — the phase is discover-then-skip, like charts, command bars and dashboards, whose lines say their
+  //     edits are not applied — but it is not silent about the content: the row's deployed (published) content is read with its id and
+  //     compared with what the spec would write (webResourceContentState), and a difference is said in the skip line and as a warning.
+  //     An `external` web resource is a shared one the build reuses as it finds it, so its content is not the spec's to compare.
+  {
+    for (const wr of spec.webResources || []) {
+      if (isDeclaredWebResource(wr)) {
+        // `web resource <name>` is the label cliApproval reads to print the approval flag (--authorize adopt:webresource:<name>).
+        const wrLabel = `web resource ${wr.name}`;
+        await runner.run('web-resources', `${wrLabel} (${wr.type || 'js'}) (declared)`, async () => {
+          // The receipt store rides on a copy: featureCtx itself carries no `unconfirmed`. So do the web resource's own approvals
+          // (--authorize adopt:/overwrite:webresource:<name>), in place of the view and chart ones: a view keyed contoso_case/script
+          // and a web resource named contoso_case/script are different artifacts, and the approval of one must never write the other.
+          const wrCtx = { ...featureCtx, unconfirmed: unconfirmedWebResources, authorizedAdoption: opts.authorizedWebResourceAdoption, authorizedOverwrite: opts.authorizedWebResourceOverwrite };
+          // webResourceOpts throws when the spec's content cannot be read (a contentPath that is not there); the helper
+          // answers a null options as unknown 'web-resource-source-unreadable' and writes nothing.
+          let options = null;
+          try { options = webResourceOpts(wr, opts.appDir); } catch { options = null; }
+          const reads = webResourceReads(requestClientOf(provision));
+          const plan = await planWebResourceUpdate({
+            webResource: wr,
+            options,
+            reads,
+            readDependents: readWebResourceDependents(requestClientOf(provision)),
+            recordedId: unconfirmedWebResources.idOf(wr.name),
+          }, wrCtx);
+          // The same reads confirm a write the SDK could not, once its publish completed (an emptied row reads back as `content: null`).
+          const r = await applyWebResourceUpdate(plan, { sdk: provision, reads }, wrCtx);
+          // An adoption is asked with what it would take over: the row's id and the components the platform reports as
+          // depending on it (plan.approvalFacts). Only direct, platform-tracked dependents exist there; the note says so.
+          const facts = plan.approvalFacts;
+          if (facts && facts.dependents) {
+            const types = Object.entries(facts.dependents.byComponentType).map(([t, n]) => `${n} of component type ${t}`).join(', ');
+            const said = `row ${facts.id}; ${facts.dependents.count} dependent component(s)${types ? ` (${types})` : ''}; ${facts.dependents.note}`;
+            r.refused = r.refused.map((x) => (x.code === 'web-resource-adoption-not-authorized' ? { ...x, message: `${x.message} [${said}]` } : x));
+          }
+          // Membership, then the binding, then the halt (settleManagedResult): every row the result holds joins the solution before
+          // anything is recorded; a failed add records nothing, and a result that is not clean stops the build.
+          const memberIds = r.saved.concat(r.unchanged).map((s) => s.id).filter(Boolean);
+          await settleManagedResult('web-resources', wrLabel, r, { componentType: COMPONENT_TYPE.webResource, memberIds });
+          // Only after a clean settlement: the receipt of an unconfirmed publication is cleared, and the id is handed on.
+          settleWebResourceReceipt(wrCtx, plan, r);
+          for (const s of r.saved.concat(r.unchanged)) if (s.id) result.created.webResources[wr.name] = s.id;
+        });
+        continue;
+      }
+      const recordedId = unconfirmedWebResources.idOf(wr.name);
+      if (recordedId) {
+        await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'}) (written again: its publication was not confirmed)`, async () => {
+          await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, webResourceOpts(wr, opts.appDir), recordedId), (id) => { result.created.webResources[wr.name] = id; });
+        });
+        continue;
+      }
+      // The row as a plain read answers it (its published layer):
+      //   GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_/scripts/form.js'&$top=1
+      //   { "value": [ { "webresourceid": "…", "content": "dmFyIEZvcm0gPSB7…" } ] }
+      const existing = await provision.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(wr.name)}'`, top: 1 });
+      if (existing && existing[0] && existing[0].webresourceid) {
+        result.created.webResources[wr.name] = existing[0].webresourceid;
+        const compared = wr.external === true ? null : webResourceContentState(wr, opts.appDir, existing[0].content);
+        if (compared && compared.state === 'differs') {
+          runner.skip('web-resources', `web resource ${wr.name} (exists — reuse; its deployed content differs from the spec's: content edits aren't applied on rebuild, recreate to change)`);
+          if (typeof opts.warn === 'function') {
+            opts.warn(`web resource ${wr.name}: its deployed content differs from the spec's and is left as it is — a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy the spec's content`);
+          }
+        } else if (compared && compared.state === 'unknown') {
+          runner.skip('web-resources', `web resource ${wr.name} (exists — reuse; its content was not compared: ${compared.reason})`);
+        } else {
+          runner.skip('web-resources', `web resource ${wr.name} (exists — reuse)`);
+        }
+        continue;
+      }
+      await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'})`, async () => {
+        await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, webResourceOpts(wr, opts.appDir)), (id) => { result.created.webResources[wr.name] = id; });
+      });
+    }
+    // 3c. Table icons — set each entity's OWN icon to a declared web resource (SVG -> IconVectorName
+    //     for the modern designer/nav; raster -> IconMediumName). Runs here (after web resources
+    //     exist) so the referenced web resource is present + published before we point the table at
+    //     it. Skipped for a table not built/reused this run, or an icon whose web resource wasn't
+    //     created/reused (e.g. its phase was skipped) — with a clear message rather than a hard fail.
+    const builtWrNames = new Set(Object.keys(result.created.webResources).map((n) => n.toLowerCase()));
+    for (const e of spec.entities || []) {
+      if (!e.icon && !e.vectorIcon) continue;
+      const logical = e.schemaName.toLowerCase();
+      if (!result.created.entities[logical] && !result.created.entities[e.schemaName]) {
+        runner.skip('web-resources', `table icon for ${logical} (table not built this run)`);
+        continue;
+      }
+      const missing = [e.vectorIcon, e.icon].filter((n) => n && !builtWrNames.has(String(n).toLowerCase()));
+      if (missing.length) {
+        runner.skip('web-resources', `table icon for ${logical} (web resource ${missing.join(', ')} not built this run)`);
+        continue;
+      }
+      // A failed publish can leave this name in saved metadata already. Keep the SDK's
+      // specific-table publish on rerun; metadata equality is not publication proof.
+      await runner.run('web-resources', `table icon for ${logical}`, async () => {
+        await provision.setEntityIcon(logical, { vector: e.vectorIcon || undefined, medium: e.icon || undefined });
+        return `${[e.vectorIcon && `vector=${e.vectorIcon}`, e.icon && `raster=${e.icon}`].filter(Boolean).join(', ')}`;
+      });
+    }
+  }
+}
+
+module.exports = { webResourcesPhase };

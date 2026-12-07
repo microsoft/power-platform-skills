@@ -3,13 +3,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { resolvePackageBin, runNodeScript } = require('./lib/node-tool.js');
 const { loadMatrix } = require('./lib/pcf-matrix.js');
 const { findControlProject, buildControl, bundleFindings, pcfScriptsFailed, resolveOutRoot } = require('./lib/pcf-build.js');
 const { parseManifest, lintManifest } = require('./lib/pcf-manifest.js');
 const { gateSources } = require('./lib/pcf-code-gate.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-gates.js --project <dir> [--hosts model,pages] [--skip lint,test,build]`;

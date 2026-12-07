@@ -1,0 +1,572 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-type": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--type",
+      "virtual"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --type must be custom, standard or all (got 'virtual')\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/search-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--search"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --search requires a value\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/list-tables.js --env <envUrl> [--search \"<term>[,<term>...]\"] [--exact] [--type custom|standard|all]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/all": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"count\":5,\"tables\":[{\"logicalName\":\"account\",\"displayName\":\"Account\",\"schemaName\":\"Account\",\"isCustom\":false},{\"logicalName\":\"contact\",\"displayName\":\"Contact\",\"schemaName\":\"Contact\",\"isCustom\":false},{\"logicalName\":\"cr_ticket\",\"displayName\":\"Support Ticket\",\"schemaName\":\"cr_Ticket\",\"isCustom\":true},{\"logicalName\":\"cr_widget\",\"displayName\":\"Widget\",\"schemaName\":\"cr_Widget\",\"isCustom\":true},{\"logicalName\":\"new_note\",\"displayName\":\"Caf\\u00e9 notes\",\"schemaName\":\"new_Note\",\"isCustom\":true}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/custom": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--type",
+      "custom"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"type\":\"custom\",\"count\":3,\"tables\":[{\"logicalName\":\"cr_ticket\",\"displayName\":\"Support Ticket\",\"schemaName\":\"cr_Ticket\",\"isCustom\":true},{\"logicalName\":\"cr_widget\",\"displayName\":\"Widget\",\"schemaName\":\"cr_Widget\",\"isCustom\":true},{\"logicalName\":\"new_note\",\"displayName\":\"Caf\\u00e9 notes\",\"schemaName\":\"new_Note\",\"isCustom\":true}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/refused-401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: The user is not a member of the organization.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: The user is not a member of the organization.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/refused-404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Resource not found.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Resource not found.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/refused-429": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Number of requests exceeded the limit.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Number of requests exceeded the limit.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/refused-500": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Internal error.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Internal error.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/search": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--search",
+      "note, cr_ticket,widget"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"search\":[\"note\",\"cr_ticket\",\"widget\"],\"count\":3,\"tables\":[{\"logicalName\":\"new_note\",\"displayName\":\"Caf\\u00e9 notes\",\"schemaName\":\"new_Note\",\"isCustom\":true},{\"logicalName\":\"cr_ticket\",\"displayName\":\"Support Ticket\",\"schemaName\":\"cr_Ticket\",\"isCustom\":true},{\"logicalName\":\"cr_widget\",\"displayName\":\"Widget\",\"schemaName\":\"cr_Widget\",\"isCustom\":true}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/search-exact": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--search",
+      "note, cr_ticket,cr_widget",
+      "--exact"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"search\":[\"note\",\"cr_ticket\",\"cr_widget\"],\"exact\":true,\"count\":2,\"tables\":[{\"logicalName\":\"cr_ticket\",\"displayName\":\"Support Ticket\",\"schemaName\":\"cr_Ticket\",\"isCustom\":true},{\"logicalName\":\"cr_widget\",\"displayName\":\"Widget\",\"schemaName\":\"cr_Widget\",\"isCustom\":true}],\"missing\":[\"note\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/search-none": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--search",
+      "zzz"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"search\":[\"zzz\"],\"count\":0,\"tables\":[]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/standard": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--type",
+      "standard"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"type\":\"standard\",\"count\":2,\"tables\":[{\"logicalName\":\"account\",\"displayName\":\"Account\",\"schemaName\":\"Account\",\"isCustom\":false},{\"logicalName\":\"contact\",\"displayName\":\"Contact\",\"schemaName\":\"Contact\",\"isCustom\":false}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

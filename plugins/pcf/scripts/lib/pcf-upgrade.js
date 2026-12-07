@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnResultSync: defaultSpawnResultSync } = require('./process-runner.js');
+const { spawnResultSync: defaultSpawnResultSync } = require('../host/process-runner.js');
 const { checkProject, collectProject, dependencyFamily, hasErrors, pcfprojBuildMode } = require('./pcf-doctor.js');
 const { findControlProject } = require('./pcf-build.js');
 const { dependencySet, loadMatrix } = require('./pcf-matrix.js');

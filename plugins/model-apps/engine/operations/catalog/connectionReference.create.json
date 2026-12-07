@@ -1,0 +1,19 @@
+{
+  "id": "connectionReference.create",
+  "order": 340,
+  "module": "connection-reference-create.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "connectionReference.create": "on"
+  },
+  "hosting": {
+    "connectionReference.create": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "connectionReference.create": "its environment port is an az token and a maker SDK workspace on the local disk, which no host binds; offering the create of a connection reference to a hosted author is its own reviewed change"
+    }
+  }
+}

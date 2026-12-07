@@ -1,0 +1,238 @@
+{
+  "contract/apply-no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {}
+  },
+  "contract/bad-language-code": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--language-code",
+      "en"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'en')\n",
+    "files": {}
+  },
+  "contract/bad-stage": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--stage",
+      "everything"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "unknown stage 'everything' (valid: data, ui, app, publish)\n",
+    "files": {}
+  },
+  "contract/bom-spec": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "<JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n",
+    "files": {}
+  },
+  "contract/missing-spec": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {}
+  },
+  "contract/only-and-skip": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--only",
+      "tables",
+      "--skip",
+      "views"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "unknown phase(s): tables (valid: solution, data-model, sample-data, web-resources, views, charts, forms, business-rules, business-process-flows, commands, dashboards, app-shell, pages, ai-features, security, publish)\n",
+    "files": {}
+  },
+  "contract/plan-no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "83fce24677c840a12dd44419cb879f1322abce7306a03664d0ca01135b42bef5",
+      "bytes": 6659,
+      "head": "{\"ok\":true,\"dryRun\":true,\"livePlan\":true,\"plan\":[\"solution ContosoSupportDesk (publisher new)\",\"table new_customer (\\\"Customer\\\") [unknown]\",\"column new_customer.new_segment (Choice) [unknown]\",\"colum"
+    },
+    "stderr": {
+      "sha256": "a6923d26d0634f56baa29a706177bdc0960d12e9f7bdc5c075d762af3905c299",
+      "bytes": 4246,
+      "head": ""
+    },
+    "files": {}
+  },
+  "contract/publish-without-apply": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--publish"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "b8afd9ca8c9940f9835f88b2fe360bdb6016e7752f50dd84a6c8d485288ef389",
+      "bytes": 6737,
+      "head": "{\"ok\":true,\"dryRun\":true,\"livePlan\":true,\"plan\":[\"solution ContosoSupportDesk (publisher new)\",\"table new_customer (\\\"Customer\\\") [unknown]\",\"column new_customer.new_segment (Choice) [unknown]\",\"colum"
+    },
+    "stderr": {
+      "sha256": "c58d3f842d6d37467549ec43fee1471740f142512ef5a36cbaa32ccc73ee4a6e",
+      "bytes": 4297,
+      "head": ""
+    },
+    "files": {}
+  },
+  "contract/spec-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --spec requires a value\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n",
+    "files": {}
+  },
+  "contract/unknown-phase": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--only",
+      "nothing"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "unknown phase(s): nothing (valid: solution, data-model, sample-data, web-resources, views, charts, forms, business-rules, business-process-flows, commands, dashboards, app-shell, pages, ai-features, security, publish)\n",
+    "files": {}
+  },
+  "contract/unparseable-spec": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "<JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/without-env": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "aea64a77c17bd56a356d7925a27e3d13b2349d218ad95fda520fd957602a278c",
+      "bytes": 6131,
+      "head": "{\"ok\":true,\"dryRun\":true,\"livePlan\":true,\"plan\":[\"solution ContosoSupportDesk (publisher new)\",\"table new_customer (\\\"Customer\\\") [unknown]\",\"column new_customer.new_segment (Choice) [unknown]\",\"colum"
+    },
+    "stderr": "\n▶ solution\n  [1/32] ▢ solution ContosoSupportDesk (publisher new)\n\n▶ data-model\n  [2/32] ? unknown table new_customer (\"Customer\") — HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: The user is not a member of the organization.\n  [3/32] ? unknown column new_customer.new_segment (Choice) — the table existence probe was inconclusive\n  [4/32] ? unknown column new_customer.new_accountmanager (Text) — the table existence probe was inconclusive\n  [5/32] ? unknown table new_ticket (\"Ticket\") — HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: The user is not a member of the organization.\n  [6/32] ? unknown column new_ticket.new_priority (Choice) — the table existence probe was inconclusive\n  [7/32] ? unknown column new_ticket.new_status (Choice) — the table existence probe was inconclusive\n  [8/32] ? unknown column new_ticket.new_duedate (DateTime) — the table existence probe was inconclusive\n  [9/32] ? unknown column new_ticket.new_description (Memo) — the table existence probe was inconclusive\n  [10/32] ? unknown table new_comment (\"Comment\") — HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: The user is not a member of the organization.\n  [11/32] ? unknown column new_comment.new_body (Memo) — the table existence probe was inconclusive\n  [12/32] ? unknown column new_comment.new_author (Text) — the table existence probe was inconclusive\n  [13/32] ? unknown column new_comment.new_postedon (DateTime) — the table existence probe was inconclusive\n  [14/32] ? unknown relationship 1:N new_customer->new_ticket — the relationship metadata read was inconclusive\n  [15/32] ? unknown relationship 1:N new_ticket->new_comment — the relationship metadata read was inconclusive\n\n▶ views\n  [16/32] ? unknown view \"Active Customers\" for new_customer — the table existence probe was inconclusive\n  [17/32] ? unknown view \"Active Tickets\" for new_ticket — the table existence probe was inconclusive\n  [18/32] ? unknown view \"Active Comments\" for new_comment — the table existence probe was inconclusive\n  [19/32] ▢ enrich default views for new_customer\n  [20/32] ▢ enrich default views for new_ticket\n  [21/32] ▢ enrich default views for new_comment\n\n▶ charts\n  [22/32] ? unknown chart \"Tickets by Priority\" (Pie) for new_ticket — the table existence probe was inconclusive\n  [23/32] ? unknown chart \"Tickets by Status\" (Column) for new_ticket — the table existence probe was inconclusive\n\n▶ forms\n  [24/32] ? unknown form for new_customer (sub-grids: new_ticket) — the table existence probe was inconclusive\n  [25/32] ? unknown form for new_ticket (sub-grids: new_comment) — the table existence probe was inconclusive\n  [26/32] ? unknown form for new_comment — the table existence probe was inconclusive\n  [27/32] ▢ form order for new_customer\n  [28/32] ▢ form order for new_ticket\n  [29/32] ▢ form order for new_comment\n\n▶ app-shell\n  [30/32] ? unknown app module \"Support Desk\" + sitemap — HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName: The user is not a member of the organization.\n  [31/32] ▢ app icon (generated) new_supportdesk_icon\n\n▶ pages\n  [32/32] ▢ finalize sitemap (genpage subareas)\n\n▢ dry run — 0 to create, 0 already present, 23 could not be read, 9 not probed (32 steps). Re-run with --apply to execute.\n",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "0f99fb1d7660955cddd24360af3aad9bdb887d6b8900d394f218f9c8e1734d18",
+      "bytes": 4346,
+      "head": "{\"ok\":true,\"dryRun\":true,\"livePlan\":true,\"plan\":[\"solution ContosoSupportDesk (publisher new)\",\"table new_customer (\\\"Customer\\\") [create]\",\"column new_customer.new_segment (Choice) [create]\",\"column "
+    },
+    "stderr": "\n▶ solution\n  [1/32] ▢ solution ContosoSupportDesk (publisher new)\n\n▶ data-model\n  [2/32] + create table new_customer (\"Customer\")\n  [3/32] + create column new_customer.new_segment (Choice)\n  [4/32] + create column new_customer.new_accountmanager (Text)\n  [5/32] + create table new_ticket (\"Ticket\")\n  [6/32] + create column new_ticket.new_priority (Choice)\n  [7/32] + create column new_ticket.new_status (Choice)\n  [8/32] + create column new_ticket.new_duedate (DateTime)\n  [9/32] + create column new_ticket.new_description (Memo)\n  [10/32] + create table new_comment (\"Comment\")\n  [11/32] + create column new_comment.new_body (Memo)\n  [12/32] + create column new_comment.new_author (Text)\n  [13/32] + create column new_comment.new_postedon (DateTime)\n  [14/32] + create relationship 1:N new_customer->new_ticket\n  [15/32] + create relationship 1:N new_ticket->new_comment\n\n▶ views\n  [16/32] + create view \"Active Customers\" for new_customer\n  [17/32] + create view \"Active Tickets\" for new_ticket\n  [18/32] + create view \"Active Comments\" for new_comment\n  [19/32] ▢ enrich default views for new_customer\n  [20/32] ▢ enrich default views for new_ticket\n  [21/32] ▢ enrich default views for new_comment\n\n▶ charts\n  [22/32] + create chart \"Tickets by Priority\" (Pie) for new_ticket\n  [23/32] + create chart \"Tickets by Status\" (Column) for new_ticket\n\n▶ forms\n  [24/32] + create form for new_customer (sub-grids: new_ticket)\n  [25/32] + create form for new_ticket (sub-grids: new_comment)\n  [26/32] + create form for new_comment\n  [27/32] ▢ form order for new_customer\n  [28/32] ▢ form order for new_ticket\n  [29/32] ▢ form order for new_comment\n\n▶ app-shell\n  [30/32] ? unknown app module \"Support Desk\" + sitemap — HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName: Resource not found for the segment.\n  [31/32] ▢ app icon (generated) new_supportdesk_icon\n\n▶ pages\n  [32/32] ▢ finalize sitemap (genpage subareas)\n\n▢ dry run — 22 to create, 0 already present, 1 could not be read, 9 not probed (32 steps). Re-run with --apply to execute.\n",
+    "files": {}
+  }
+}

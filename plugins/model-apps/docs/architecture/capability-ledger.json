@@ -1,0 +1,1574 @@
+{
+  "about": "Every capability the local CLI has today. See docs/architecture/guardrails.md, \"The capability ledger\".",
+  "documented": {
+    "Authoring & build framework": {
+      "status": "✅ verified live",
+      "servedBy": ["op:spec.validate", "op:spec.lint", "op:app.plan", "op:app.build", "script:build-model-app.js", "script:lint-app-spec.js"],
+      "profile": [
+        "operations.spec.validate",
+        "operations.spec.lint",
+        "operations.app.plan",
+        "operations.app.build",
+        "features.schemaVersion",
+        "features.minimumPluginVersion",
+        "features.solution"
+      ],
+      "tests": ["scripts/tests/build-model-app.test.js", "scripts/tests/lint-app-spec.test.js", "scripts/tests/app-spec.test.js"]
+    },
+    "Data model (Tier 1)": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:provision-entities.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.entities", "features.globalChoices", "features.relationships", "features.sampleData"],
+      "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/provision-entities.test.js", "scripts/tests/download-relationships.test.js"]
+    },
+    "Business rules": {
+      "status": "⚠️ environment-gated",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.businessRules", "features.businessRules.declared"],
+      "tests": ["scripts/tests/business-rules.test.js", "scripts/tests/sdk-build-declared-rules.test.js"]
+    },
+    "Forms, views & charts": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "op:spec.render", "script:preview-form.js"],
+      "profile": [
+        "operations.app.plan",
+        "operations.app.build",
+        "operations.spec.render",
+        "features.forms",
+        "features.forms.declared",
+        "features.views",
+        "features.charts",
+        "features.dashboards",
+        "features.dashboards.declared"
+      ],
+      "tests": ["scripts/tests/form-order.test.js", "scripts/tests/preview-form.test.js", "scripts/tests/sdk-build-declared-dashboards.test.js"]
+    },
+    "Custom grid rendering (preview)": {
+      "status": "✅ SDK live-verified, environment-gated",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.entities"],
+      "tests": ["scripts/tests/column-visualization.test.js"]
+    },
+    "App shell & navigation": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.app", "features.appShell"],
+      "tests": ["scripts/tests/sitemap-merge.test.js", "scripts/tests/app-navigation.test.js"]
+    },
+    "Existing command button state (`commandStates[]`)": {
+      "status": "✅ verified live (grid and form bars)",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:list-command-states.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.commandStates"],
+      "tests": ["scripts/tests/command-state-build.test.js", "scripts/tests/list-command-states.test.js"]
+    },
+    "App theme and header logo (Preview)": {
+      "status": "🧪 tested",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.app"],
+      "tests": ["scripts/tests/app-theme.test.js"]
+    },
+    "Generative-page management — three-authority, id-based": {
+      "status": "🧪 tested",
+      "servedBy": ["op:app.plan", "op:app.build", "op:page.upload", "op:page.command", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "operations.page.upload", "operations.page.command", "features.pages"],
+      "tests": ["scripts/tests/page-ownership.test.js", "scripts/tests/genpage.test.js", "scripts/tests/genpage-upload.test.js"]
+    },
+    "AI-first features": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:ai-preflight.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.ai"],
+      "tests": ["scripts/tests/ai-preflight.test.js", "scripts/tests/ai-candidates.test.js"]
+    },
+    "Business process flows": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.businessProcessFlows", "features.businessProcessFlows.declared"],
+      "tests": ["scripts/tests/business-process-flows.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
+    },
+    "Edit flow (download → edit → rebuild)": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "op:app.verify", "script:download-model-app.js", "script:verify-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/verify-model-app.test.js"]
+    },
+    "Teardown": {
+      "status": "✅ verified live",
+      "servedBy": ["op:app.teardown.plan", "op:app.teardown", "script:teardown-model-app.js"],
+      "profile": ["operations.app.teardown.plan", "operations.app.teardown"],
+      "tests": ["scripts/tests/teardown-model-app.test.js", "scripts/tests/sdk-teardown.test.js"]
+    },
+    "Tooling & internals": {
+      "status": "✅ verified live",
+      "servedBy": ["op:spec.render", "script:preview-form.js", "script:preview-app.js", "script:write-app-spec-doc.js"],
+      "profile": ["operations.spec.render"],
+      "tests": ["scripts/tests/preview-form.test.js", "scripts/tests/preview-app.test.js"]
+    },
+    "Configuration creates and recovery": {
+      "status": "🧪 tested",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:configuration-recovery.js"],
+      "profile": [
+        "operations.app.plan",
+        "operations.app.build",
+        "features.environmentVariables",
+        "features.connectionReferences",
+        "features.customApis",
+        "features.duplicateDetectionRules"
+      ],
+      "tests": ["scripts/tests/configuration-create-build-integration.test.js", "scripts/tests/configuration-recovery-cli.test.js"]
+    }
+  },
+  "specFeatures": {
+    "ai": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.ai", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/app-ai-description-real-bundle.test.js", "scripts/tests/ai-candidates.test.js"]
+    },
+    "app": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.app", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/app-navigation-build.test.js", "scripts/tests/app-header-text-real-bundle.test.js"]
+    },
+    "appShell": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.appShell", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/verify-spec.test.js", "scripts/tests/sdk-build.test.js"]
+    },
+    "businessProcessFlows": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessProcessFlows", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/business-process-flows.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
+    },
+    "businessProcessFlows.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessProcessFlows.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/business-process-flows.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
+    },
+    "businessRules": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessRules", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/business-rules.test.js", "scripts/tests/sdk-teardown.test.js"]
+    },
+    "businessRules.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessRules.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/business-rules.test.js", "scripts/tests/sdk-teardown.test.js"]
+    },
+    "charts": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.charts", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/download-managed-views-charts.test.js", "scripts/tests/sdk-build.test.js"]
+    },
+    "charts.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.charts.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/chart-reconcile-real-bundle.test.js", "scripts/tests/download-managed-views-charts.test.js"]
+    },
+    "commandStates": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.commandStates", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/command-state-publication-build.test.js", "scripts/tests/command-state-wiring.test.js"]
+    },
+    "commands": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.commands", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/pac-fallback-commands.test.js", "scripts/tests/sdk-build.test.js"]
+    },
+    "commands.managed": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.commands.managed", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/command-reconcile-real-bundle.test.js", "engine/tests/request-policy.test.js"]
+    },
+    "configurationIdentity": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.configurationIdentity", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/configuration-build-real-bundle.test.js", "scripts/tests/configuration-protected.test.js"]
+    },
+    "connectionReferences": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.connectionReferences", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/configuration-artifacts.test.js", "scripts/tests/solution-settings.test.js"]
+    },
+    "createIdentity": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.createIdentity", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/create-stable-identities.test.js", "scripts/tests/creates-identity.test.js"]
+    },
+    "customApis": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.customApis", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/configuration-protected.test.js", "scripts/tests/configuration-build-real-bundle.test.js"]
+    },
+    "dashboards": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.dashboards", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/sdk-build-declared-dashboards.test.js", "scripts/tests/sdk-build.test.js"]
+    },
+    "dashboards.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.dashboards.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/sdk-build-declared-dashboards.test.js", "scripts/tests/sdk-build.test.js"]
+    },
+    "design": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.design", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/app-spec-keys.test.js", "scripts/tests/page-manifest.test.js"]
+    },
+    "duplicateDetectionRules": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.duplicateDetectionRules", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/configuration-artifacts.test.js", "scripts/tests/configuration-protected.test.js"]
+    },
+    "entities": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.entities", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/create-stable-identities.test.js", "scripts/tests/provision-entities.test.js"]
+    },
+    "environmentVariables": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.environmentVariables", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/configuration-artifacts.test.js", "scripts/tests/configuration-protected.test.js"]
+    },
+    "fieldSecurityProfiles": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.fieldSecurityProfiles", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/field-security.test.js", "scripts/tests/schema-feature-contract.test.js"]
+    },
+    "forms": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.forms", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/sdk-build-declared-forms.test.js", "scripts/tests/app-main-forms.test.js"]
+    },
+    "forms.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.forms.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/sdk-build-declared-forms.test.js", "scripts/tests/app-main-forms.test.js"]
+    },
+    "globalChoices": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.globalChoices", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/provision-input.test.js"]
+    },
+    "languageCode": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.languageCode", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/verify-spec.test.js", "scripts/tests/build-model-app.test.js"]
+    },
+    "minimumPluginVersion": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.minimumPluginVersion", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/configuration-artifacts-real-bundle.test.js", "scripts/tests/app-membership-download.test.js"]
+    },
+    "pages": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.pages", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/sdk-build-pages-deploy.test.js", "scripts/tests/promote-intent-pages.test.js"]
+    },
+    "personas": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.personas", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/form-security-roles.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
+    },
+    "relationships": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.relationships", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/provision-input.test.js"]
+    },
+    "roleGrants": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.roleGrants", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/role-grants.test.js", "scripts/tests/app-spec-doc-access.test.js"]
+    },
+    "sampleData": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "op:data.add", "op:data.plan", "script:build-model-app.js"],
+      "profile": ["features.sampleData", "operations.app.plan", "operations.app.build", "operations.app.verify", "operations.data.add", "operations.data.plan"],
+      "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/sdk-build.test.js", "scripts/tests/sample-data-memory.test.js"]
+    },
+    "schemaVersion": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.schemaVersion", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/sdk-build-pages-deploy.test.js", "scripts/tests/page-manifest.test.js"]
+    },
+    "solution": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.solution", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/solution-settings-real-bundle.test.js", "scripts/tests/solution-settings-tokens.test.js"]
+    },
+    "views": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.views", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/download-managed-views-charts.test.js", "scripts/tests/sdk-build-declared.test.js"]
+    },
+    "views.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.views.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/download-managed-views-charts.test.js", "scripts/tests/sdk-build-declared.test.js"]
+    },
+    "webResources": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.webResources", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/web-resource-declared.test.js", "scripts/tests/sdk-teardown.test.js"]
+    },
+    "webResources.declared": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.webResources.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/web-resource-declared.test.js", "scripts/tests/sdk-teardown.test.js"]
+    }
+  },
+  "featureFlags": {
+    "custom-telemetry": {
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/feature-flags.test.js"]
+    },
+    "dataverse-operations": {
+      "servedBy": ["script:list-dataverse-operations.js"],
+      "profile": [],
+      "tests": ["scripts/tests/list-dataverse-operations.test.js", "scripts/tests/feature-flags.test.js"]
+    }
+  },
+  "scripts": {
+    "add-page-to-solution.js": {
+      "servedBy": ["op:solution.addPage", "script:add-page-to-solution.js"],
+      "profile": ["operations.solution.addPage"],
+      "flags": ["page-ids", "connection-refs"],
+      "tests": ["scripts/tests/add-page-to-solution.test.js", "scripts/tests/golden/cli-add-page-to-solution.json"],
+      "passedBy": {
+        "--page-ids": "scripts/tests/add-page-to-solution.test.js",
+        "--connection-refs": "scripts/tests/add-page-to-solution.test.js"
+      },
+      "untestedFlags": []
+    },
+    "ai-preflight.js": {
+      "servedBy": ["op:ai.preflight", "script:ai-preflight.js"],
+      "profile": ["operations.ai.preflight"],
+      "flags": ["env", "app"],
+      "tests": ["scripts/tests/ai-preflight.test.js", "scripts/tests/golden/cli-ai-preflight.json"],
+      "passedBy": {
+        "--env": "scripts/tests/golden/cli-ai-preflight.json",
+        "--app": "scripts/tests/ai-preflight.test.js"
+      },
+      "untestedFlags": []
+    },
+    "apps.js": {
+      "servedBy": ["op:app.list", "op:app.create", "script:apps.js"],
+      "profile": ["operations.app.list", "operations.app.create"],
+      "commands": {
+        "create": ["env", "name", "solution", "page-id", "unique-name", "description", "publish"],
+        "list": ["env", "search"]
+      },
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/golden/cli-apps.json"],
+      "passedBy": {
+        "create": "scripts/tests/apps.test.js",
+        "create --env": "scripts/tests/apps.test.js",
+        "create --name": "scripts/tests/apps.test.js",
+        "create --solution": "scripts/tests/apps.test.js",
+        "create --page-id": "scripts/tests/apps.test.js",
+        "create --unique-name": "scripts/tests/apps.test.js",
+        "create --description": "scripts/tests/apps.test.js",
+        "create --publish": "scripts/tests/apps.test.js",
+        "list": "scripts/tests/apps.test.js",
+        "list --env": "scripts/tests/apps.test.js",
+        "list --search": "scripts/tests/apps.test.js"
+      },
+      "untestedFlags": []
+    },
+    "build-model-app.js": {
+      "servedBy": ["op:app.plan", "script:build-model-app.js"],
+      "profile": ["operations.app.plan"],
+      "flags": [
+        "env",
+        "spec",
+        "apply",
+        "sample-data",
+        "publish",
+        "verify",
+        "changed-only",
+        "no-live-plan",
+        "preview-push",
+        "stage",
+        "only",
+        "skip",
+        "from",
+        "to",
+        "language-code",
+        "languageCode",
+        "non-interactive",
+        "allow-destructive",
+        "authorize",
+        "deployment-settings",
+        "workspace",
+        "acknowledge-quarantined-configuration"
+      ],
+      "tests": ["scripts/tests/build-model-app.test.js", "scripts/tests/golden/cli-build-model-app.json"],
+      "passedBy": {
+        "--env": "scripts/tests/build-model-app.test.js",
+        "--spec": "scripts/tests/build-model-app.test.js",
+        "--apply": "scripts/tests/build-model-app.test.js",
+        "--sample-data": "scripts/tests/configuration-build-real-bundle.test.js",
+        "--publish": "scripts/tests/golden/cli-build-model-app.json",
+        "--verify": "scripts/tests/build-model-app.test.js",
+        "--changed-only": "scripts/tests/build-model-app.test.js",
+        "--no-live-plan": "scripts/tests/golden/facade-build-model-app-dry-run.json",
+        "--preview-push": "scripts/tests/golden/facade-build-model-app-dry-run.json",
+        "--stage": "scripts/tests/golden/cli-build-model-app.json",
+        "--only": "scripts/tests/golden/cli-build-model-app.json",
+        "--skip": "scripts/tests/golden/cli-build-model-app.json",
+        "--from": "scripts/tests/configuration-build-real-bundle.test.js",
+        "--language-code": "scripts/tests/build-model-app.test.js",
+        "--languageCode": "scripts/tests/form-label-language-real-bundle.test.js",
+        "--non-interactive": "scripts/tests/unattended-skill-contract.test.js",
+        "--allow-destructive": "scripts/tests/build-model-app.test.js",
+        "--authorize": "scripts/tests/build-model-app.test.js",
+        "--deployment-settings": "scripts/tests/build-model-app.test.js",
+        "--workspace": "scripts/tests/output-write-hardening.test.js"
+      },
+      "untestedFlags": ["--acknowledge-quarantined-configuration", "--to"]
+    },
+    "capture-fixture.js": {
+      "servedBy": ["script:capture-fixture.js"],
+      "profile": [],
+      "sourceFlags": ["working-dir", "eval", "slug", "force", "skip-verify", "help"],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/capture-fixture.test.js", "scripts/tests/golden/cli-capture-fixture.json"],
+      "passedBy": {
+        "--working-dir": "scripts/tests/capture-fixture.test.js",
+        "--eval": "scripts/tests/capture-fixture.test.js",
+        "--slug": "scripts/tests/capture-fixture.test.js",
+        "--force": "scripts/tests/capture-fixture.test.js",
+        "--skip-verify": "scripts/tests/capture-fixture.test.js",
+        "--help": "scripts/tests/golden/cli-capture-fixture.json"
+      },
+      "untestedFlags": []
+    },
+    "check-auth.js": {
+      "servedBy": ["script:check-auth.js"],
+      "profile": [],
+      "flags": ["env", "require-pac"],
+      "tests": ["scripts/tests/check-auth.test.js", "scripts/tests/golden/cli-check-auth.json"],
+      "passedBy": {
+        "--env": "scripts/tests/check-auth.test.js",
+        "--require-pac": "scripts/tests/check-auth.test.js"
+      },
+      "untestedFlags": []
+    },
+    "check-griffel-styles.js": {
+      "servedBy": ["script:check-griffel-styles.js"],
+      "profile": [],
+      "sourceFlags": ["file", "existing"],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js", "scripts/tests/golden/cli-check-griffel-styles.json"],
+      "passedBy": {
+        "--file": "scripts/tests/golden/cli-check-griffel-styles.json",
+        "--existing": "scripts/tests/golden/cli-check-griffel-styles.json"
+      },
+      "untestedFlags": []
+    },
+    "check-page-files.js": {
+      "servedBy": ["script:check-page-files.js"],
+      "profile": [],
+      "sourceFlags": ["plan", "working-dir"],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/page-file-targets.test.js", "scripts/tests/golden/cli-check-page-files.json"],
+      "passedBy": {
+        "--plan": "scripts/tests/golden/cli-check-page-files.json",
+        "--working-dir": "scripts/tests/golden/cli-check-page-files.json"
+      },
+      "untestedFlags": []
+    },
+    "check-version.js": {
+      "servedBy": ["script:check-version.js"],
+      "profile": [],
+      "sourceFlags": [],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/check-version.test.js", "scripts/tests/golden/cli-check-version.json"],
+      "passedBy": {},
+      "untestedFlags": [],
+      "note": "Takes no flags; the --show-* in its source are git's."
+    },
+    "configuration-recovery.js": {
+      "servedBy": ["script:configuration-recovery.js"],
+      "profile": [],
+      "flags": [
+        "app-dir",
+        "spec",
+        "workspace",
+        "env",
+        "unit",
+        "resolution",
+        "approval-token",
+        "accept-current-private-state",
+        "acknowledge-unknown-dispatch",
+        "quarantine-id",
+        "deployment-settings",
+        "language-code"
+      ],
+      "tests": ["scripts/tests/configuration-recovery-cli.test.js"],
+      "passedBy": {
+        "--app-dir": "scripts/tests/configuration-create-guard.test.js",
+        "--spec": "scripts/tests/golden/cli-configuration-recovery.json",
+        "--env": "scripts/tests/configuration-create-guard.test.js",
+        "--unit": "scripts/tests/configuration-create-guard.test.js",
+        "--resolution": "scripts/tests/configuration-create-guard.test.js",
+        "--approval-token": "scripts/tests/configuration-create-guard.test.js",
+        "--accept-current-private-state": "scripts/tests/configuration-recovery-cli.test.js",
+        "--acknowledge-unknown-dispatch": "scripts/tests/configuration-recovery-cli.test.js",
+        "--quarantine-id": "scripts/tests/golden/cli-configuration-recovery.json",
+        "--deployment-settings": "scripts/tests/golden/cli-configuration-recovery.json",
+        "--language-code": "scripts/tests/golden/cli-configuration-recovery.json"
+      },
+      "untestedFlags": ["--workspace"]
+    },
+    "connector.js": {
+      "servedBy": ["op:connector.describe", "script:connector.js"],
+      "profile": ["operations.connector.describe"],
+      "commands": {
+        "operations": ["env", "connector-id", "connection-id", "operation", "dataset", "table"],
+        "schema": ["env", "connector-id", "connection-id", "operation", "dataset", "table"]
+      },
+      "tests": ["scripts/tests/connector.test.js", "scripts/tests/golden/cli-connector.json"],
+      "passedBy": {
+        "operations": "scripts/tests/connector.test.js",
+        "operations --env": "scripts/tests/connector.test.js",
+        "operations --connector-id": "scripts/tests/connector.test.js",
+        "operations --connection-id": "scripts/tests/connector.test.js",
+        "operations --operation": "scripts/tests/connector.test.js",
+        "operations --dataset": "scripts/tests/connector.test.js",
+        "operations --table": "scripts/tests/connector.test.js",
+        "schema": "scripts/tests/connector.test.js",
+        "schema --env": "scripts/tests/connector.test.js",
+        "schema --connector-id": "scripts/tests/connector.test.js",
+        "schema --connection-id": "scripts/tests/connector.test.js",
+        "schema --operation": "scripts/tests/golden/cli-connector.json",
+        "schema --dataset": "scripts/tests/connectivity-real-bundle.test.js",
+        "schema --table": "scripts/tests/connectivity-real-bundle.test.js"
+      },
+      "untestedFlags": []
+    },
+    "create-connection-reference.js": {
+      "servedBy": ["op:connectionReference.create", "script:create-connection-reference.js"],
+      "profile": ["operations.connectionReference.create"],
+      "flags": ["connection-id", "display-name", "solution", "authorize"],
+      "tests": ["scripts/tests/create-connection-reference.test.js", "scripts/tests/golden/cli-create-connection-reference.json"],
+      "passedBy": {
+        "--connection-id": "scripts/tests/create-connection-reference.test.js",
+        "--display-name": "scripts/tests/create-connection-reference.test.js",
+        "--solution": "scripts/tests/create-connection-reference.test.js",
+        "--authorize": "scripts/tests/create-connection-reference.test.js"
+      },
+      "untestedFlags": []
+    },
+    "data-fix.js": {
+      "servedBy": ["script:data-fix.js"],
+      "profile": [],
+      "commands": {
+        "apply": ["env", "app-dir", "plan-id", "approve", "app", "workspace", "batch-size", "max-throttle-wait-ms"],
+        "plan": ["env", "app-dir", "request", "table", "filter", "set", "max-rows"],
+        "revert": ["env", "app-dir", "plan-id", "approve", "app", "workspace", "batch-size", "max-throttle-wait-ms"]
+      },
+      "tests": ["scripts/tests/data-fix-runner.test.js", "scripts/tests/golden/cli-data-fix.json"],
+      "passedBy": {
+        "apply": "scripts/tests/golden/cli-data-fix.json",
+        "apply --env": "scripts/tests/golden/cli-data-fix.json",
+        "apply --app-dir": "scripts/tests/golden/cli-data-fix.json",
+        "apply --plan-id": "scripts/tests/golden/cli-data-fix.json",
+        "apply --approve": "scripts/tests/golden/cli-data-fix.json",
+        "apply --workspace": "scripts/tests/data-fix-runner.test.js",
+        "apply --batch-size": "scripts/tests/golden/cli-data-fix.json",
+        "plan": "scripts/tests/golden/cli-data-fix.json",
+        "plan --env": "scripts/tests/golden/cli-data-fix.json",
+        "plan --app-dir": "scripts/tests/golden/cli-data-fix.json",
+        "plan --request": "scripts/tests/golden/cli-data-fix.json",
+        "plan --table": "scripts/tests/golden/cli-data-fix.json",
+        "plan --filter": "scripts/tests/golden/cli-data-fix.json",
+        "plan --set": "scripts/tests/golden/cli-data-fix.json",
+        "plan --max-rows": "scripts/tests/golden/cli-data-fix.json",
+        "revert": "scripts/tests/golden/cli-data-fix.json",
+        "revert --env": "scripts/tests/golden/cli-data-fix.json",
+        "revert --app-dir": "scripts/tests/golden/cli-data-fix.json",
+        "revert --plan-id": "scripts/tests/golden/cli-data-fix.json",
+        "revert --approve": "scripts/tests/data-fix-runner.test.js",
+        "revert --batch-size": "scripts/tests/data-fix-runner.test.js"
+      },
+      "untestedFlags": ["apply --app", "apply --max-throttle-wait-ms", "revert --app", "revert --max-throttle-wait-ms", "revert --workspace"]
+    },
+    "dataverse-request.js": {
+      "servedBy": ["op:dataverse.request", "script:dataverse-request.js"],
+      "profile": ["operations.dataverse.request"],
+      "flags": ["body", "include-headers", "timeout"],
+      "tests": ["scripts/tests/dataverse-request.test.js", "scripts/tests/golden/cli-dataverse-request.json"],
+      "passedBy": {
+        "--body": "scripts/tests/dataverse-request.test.js",
+        "--include-headers": "scripts/tests/dataverse-request.test.js",
+        "--timeout": "scripts/tests/dataverse-request.test.js"
+      },
+      "untestedFlags": []
+    },
+    "download-model-app.js": {
+      "servedBy": ["script:download-model-app.js"],
+      "profile": [],
+      "flags": [
+        "env",
+        "app",
+        "out",
+        "output",
+        "allow-lossy-download",
+        "reset-page-keys",
+        "language-code",
+        "languageCode",
+        "include-capabilities",
+        "include-managed",
+        "managed-manifest"
+      ],
+      "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/golden/cli-download-model-app.json"],
+      "passedBy": {
+        "--env": "scripts/tests/download-model-app.test.js",
+        "--app": "scripts/tests/download-model-app.test.js",
+        "--out": "scripts/tests/download-model-app.test.js",
+        "--output": "scripts/tests/golden/cli-download-model-app.json",
+        "--allow-lossy-download": "scripts/tests/download-workspace-isolation.test.js",
+        "--reset-page-keys": "scripts/tests/download-page-keys.test.js",
+        "--language-code": "scripts/tests/golden/cli-download-model-app.json",
+        "--languageCode": "scripts/tests/download-navigation-language.test.js",
+        "--include-capabilities": "scripts/tests/download-page-keys.test.js",
+        "--include-managed": "scripts/tests/golden/cli-download-model-app.json",
+        "--managed-manifest": "scripts/tests/golden/cli-download-model-app.json"
+      },
+      "untestedFlags": []
+    },
+    "feature-flags.js": {
+      "servedBy": ["script:feature-flags.js"],
+      "profile": [],
+      "sourceFlags": ["list"],
+      "notFlags": [],
+      "tests": ["scripts/tests/feature-flags.test.js"],
+      "passedBy": {
+        "--list": "scripts/tests/feature-flags.test.js"
+      },
+      "untestedFlags": []
+    },
+    "generate-page-manifest.js": {
+      "servedBy": ["script:generate-page-manifest.js"],
+      "profile": [],
+      "sourceFlags": ["features", "help", "force"],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/generate-page-manifest.test.js", "scripts/tests/golden/cli-generate-page-manifest.json"],
+      "passedBy": {
+        "--features": "scripts/tests/generate-page-manifest.test.js",
+        "--help": "scripts/tests/golden/cli-generate-page-manifest.json",
+        "--force": "scripts/tests/generate-page-manifest.test.js"
+      },
+      "untestedFlags": []
+    },
+    "genpage-base.js": {
+      "servedBy": ["op:page.baseCheck", "script:genpage-base.js"],
+      "profile": ["operations.page.baseCheck"],
+      "commands": {
+        "check": ["env", "app-id", "page-id", "file"],
+        "record": ["app-id", "page-id", "file", "deployed-sha256"]
+      },
+      "tests": ["scripts/tests/genpage-base.test.js", "scripts/tests/golden/cli-genpage-base.json"],
+      "passedBy": {
+        "check": "scripts/tests/genpage-base.test.js",
+        "check --env": "scripts/tests/genpage-base.test.js",
+        "check --app-id": "scripts/tests/genpage-base.test.js",
+        "check --page-id": "scripts/tests/genpage-base.test.js",
+        "check --file": "scripts/tests/genpage-base.test.js",
+        "record": "scripts/tests/genpage-base.test.js",
+        "record --app-id": "scripts/tests/genpage-base.test.js",
+        "record --page-id": "scripts/tests/genpage-base.test.js",
+        "record --file": "scripts/tests/genpage-base.test.js",
+        "record --deployed-sha256": "scripts/tests/golden/cli-genpage-base.json"
+      },
+      "untestedFlags": []
+    },
+    "genpage-plan-provenance.js": {
+      "servedBy": ["script:genpage-plan-provenance.js"],
+      "profile": [],
+      "sourceFlags": ["plan", "require-assumptions", "approved", "lookup-metadata", "require-observed-lookups"],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/genpage-plan-provenance.test.js", "scripts/tests/golden/cli-genpage-plan-provenance.json"],
+      "passedBy": {
+        "--plan": "scripts/tests/genpage-plan-provenance.test.js",
+        "--require-assumptions": "scripts/tests/genpage-plan-provenance.test.js",
+        "--approved": "scripts/tests/genpage-plan-provenance.test.js",
+        "--lookup-metadata": "scripts/tests/genpage-plan-provenance.test.js",
+        "--require-observed-lookups": "scripts/tests/genpage-plan-provenance.test.js"
+      },
+      "untestedFlags": [],
+      "note": "Subcommands prepare and verify are parsed by hand and not tracked as tokens."
+    },
+    "genpage-shared-check.js": {
+      "servedBy": ["op:page.sharedCheck", "script:genpage-shared-check.js"],
+      "profile": ["operations.page.sharedCheck"],
+      "flags": ["env", "app-id", "page-id", "confirmed-apps"],
+      "tests": ["scripts/tests/genpage-shared-check.test.js"],
+      "passedBy": {
+        "--env": "scripts/tests/genpage-shared-check.test.js",
+        "--app-id": "scripts/tests/genpage-shared-check.test.js",
+        "--page-id": "scripts/tests/genpage-shared-check.test.js",
+        "--confirmed-apps": "scripts/tests/genpage-shared-check.test.js"
+      },
+      "untestedFlags": []
+    },
+    "genpage-upload.js": {
+      "servedBy": ["script:genpage-upload.js"],
+      "profile": [],
+      "flags": [
+        "env",
+        "app-id",
+        "code-file",
+        "compiled-code-file",
+        "page-id",
+        "name",
+        "name-file",
+        "data-sources",
+        "clear-data-sources",
+        "prompt",
+        "prompt-file",
+        "agent-message",
+        "agent-message-file",
+        "model",
+        "connectors",
+        "actions",
+        "add-to-sitemap",
+        "overwrite-deployed",
+        "solution",
+        "app-dir",
+        "draft",
+        "turn-id"
+      ],
+      "tests": ["scripts/tests/genpage-upload.test.js", "scripts/tests/golden/cli-genpage-upload.json"],
+      "passedBy": {
+        "--env": "scripts/tests/genpage-upload.test.js",
+        "--app-id": "scripts/tests/genpage-upload.test.js",
+        "--code-file": "scripts/tests/genpage-upload.test.js",
+        "--compiled-code-file": "scripts/tests/genpage-upload.test.js",
+        "--page-id": "scripts/tests/genpage-upload.test.js",
+        "--name": "scripts/tests/genpage-upload.test.js",
+        "--name-file": "scripts/tests/genpage-upload.test.js",
+        "--data-sources": "scripts/tests/genpage-upload.test.js",
+        "--clear-data-sources": "scripts/tests/genpage-upload.test.js",
+        "--prompt": "scripts/tests/genpage-upload.test.js",
+        "--prompt-file": "scripts/tests/genpage-upload.test.js",
+        "--agent-message": "scripts/tests/genpage-upload.test.js",
+        "--agent-message-file": "scripts/tests/genpage-upload.test.js",
+        "--model": "scripts/tests/genpage-upload.test.js",
+        "--connectors": "scripts/tests/genpage-upload.test.js",
+        "--actions": "scripts/tests/genpage-upload.test.js",
+        "--add-to-sitemap": "scripts/tests/genpage-upload.test.js",
+        "--overwrite-deployed": "scripts/tests/genpage-upload.test.js",
+        "--solution": "scripts/tests/genpage-upload.test.js",
+        "--app-dir": "scripts/tests/genpage-app-edit-real-bundle.test.js",
+        "--draft": "scripts/tests/golden/cli-genpage-upload.json",
+        "--turn-id": "scripts/tests/genpage-upload-turn-real-bundle.test.js"
+      },
+      "untestedFlags": []
+    },
+    "genpage-worker-output.js": {
+      "servedBy": ["script:genpage-worker-output.js"],
+      "profile": [],
+      "sourceFlags": ["file", "stamp"],
+      "notFlags": ["bogus"],
+      "tests": ["scripts/tests/genpage-worker-output.test.js", "scripts/tests/golden/cli-genpage-worker-output.json"],
+      "passedBy": {
+        "--file": "scripts/tests/genpage-worker-output.test.js",
+        "--stamp": "scripts/tests/genpage-worker-output.test.js"
+      },
+      "untestedFlags": []
+    },
+    "genpage.js": {
+      "servedBy": ["script:genpage.js"],
+      "profile": [],
+      "commands": {
+        "add-to-app": ["env", "app-id", "page-id", "title", "draft", "app-dir"],
+        "delete": ["env", "page-id", "allow-destructive"],
+        "download": ["env", "page-id", "output-directory", "app-id"],
+        "list": ["env", "app-id", "include-unpublished"],
+        "prepare-compiler-refresh": ["env", "page-id", "file", "expected-base-sha256", "output-file"],
+        "remove-from-app": ["env", "app-id", "page-id", "allow-empty-navigation", "draft", "app-dir"],
+        "types": ["env", "data-sources", "output-file", "detail"]
+      },
+      "tests": ["scripts/tests/genpage.test.js", "scripts/tests/golden/cli-genpage.json"],
+      "passedBy": {
+        "add-to-app": "scripts/tests/genpage.test.js",
+        "add-to-app --env": "scripts/tests/genpage.test.js",
+        "add-to-app --app-id": "scripts/tests/genpage.test.js",
+        "add-to-app --page-id": "scripts/tests/genpage.test.js",
+        "add-to-app --title": "scripts/tests/genpage.test.js",
+        "add-to-app --draft": "scripts/tests/golden/cli-genpage.json",
+        "add-to-app --app-dir": "scripts/tests/genpage-draft-lease-real-bundle.test.js",
+        "delete": "scripts/tests/genpage.test.js",
+        "delete --env": "scripts/tests/genpage.test.js",
+        "delete --page-id": "scripts/tests/genpage.test.js",
+        "delete --allow-destructive": "scripts/tests/genpage.test.js",
+        "download": "scripts/tests/genpage.test.js",
+        "download --env": "scripts/tests/genpage.test.js",
+        "download --page-id": "scripts/tests/genpage.test.js",
+        "download --output-directory": "scripts/tests/genpage.test.js",
+        "download --app-id": "scripts/tests/genpage.test.js",
+        "list": "scripts/tests/genpage.test.js",
+        "list --env": "scripts/tests/genpage.test.js",
+        "list --app-id": "scripts/tests/genpage.test.js",
+        "list --include-unpublished": "scripts/tests/genpage.test.js",
+        "prepare-compiler-refresh": "scripts/tests/genpage.test.js",
+        "prepare-compiler-refresh --env": "scripts/tests/genpage.test.js",
+        "prepare-compiler-refresh --page-id": "scripts/tests/genpage.test.js",
+        "prepare-compiler-refresh --file": "scripts/tests/golden/cli-genpage.json",
+        "prepare-compiler-refresh --output-file": "scripts/tests/genpage.test.js",
+        "remove-from-app": "scripts/tests/genpage.test.js",
+        "remove-from-app --env": "scripts/tests/genpage.test.js",
+        "remove-from-app --app-id": "scripts/tests/genpage.test.js",
+        "remove-from-app --page-id": "scripts/tests/genpage.test.js",
+        "remove-from-app --allow-empty-navigation": "scripts/tests/genpage.test.js",
+        "remove-from-app --draft": "scripts/tests/genpage-draft-lease-real-bundle.test.js",
+        "types": "scripts/tests/genpage.test.js",
+        "types --env": "scripts/tests/genpage.test.js",
+        "types --data-sources": "scripts/tests/genpage.test.js",
+        "types --output-file": "scripts/tests/genpage.test.js",
+        "types --detail": "scripts/tests/genpage.test.js"
+      },
+      "untestedFlags": ["prepare-compiler-refresh --expected-base-sha256", "remove-from-app --app-dir"]
+    },
+    "get-lookup-metadata.js": {
+      "servedBy": ["op:table.lookupMetadata", "script:get-lookup-metadata.js"],
+      "profile": ["operations.table.lookupMetadata"],
+      "flags": ["env", "tables"],
+      "tests": ["scripts/tests/genpage-plan-semantics.test.js", "scripts/tests/golden/cli-get-lookup-metadata.json"],
+      "passedBy": {
+        "--env": "scripts/tests/golden/cli-get-lookup-metadata.json",
+        "--tables": "scripts/tests/golden/cli-get-lookup-metadata.json"
+      },
+      "untestedFlags": []
+    },
+    "launch-playwright-mcp.js": {
+      "servedBy": ["script:launch-playwright-mcp.js"],
+      "profile": [],
+      "sourceFlags": [],
+      "notFlags": [],
+      "tests": ["scripts/tests/launch-playwright-mcp.test.js"],
+      "passedBy": {},
+      "untestedFlags": [],
+      "note": "Takes no flags of its own; --browser and --config in its source are passed to npx."
+    },
+    "lint-app-spec.js": {
+      "servedBy": ["op:spec.lint", "script:lint-app-spec.js"],
+      "profile": ["operations.spec.lint"],
+      "flags": ["spec", "profile", "strict", "json", "help", "h"],
+      "tests": ["scripts/tests/lint-app-spec.test.js", "scripts/tests/golden/cli-lint-app-spec.json"],
+      "passedBy": {
+        "--spec": "scripts/tests/lint-app-spec.test.js",
+        "--profile": "scripts/tests/lint-app-spec.test.js",
+        "--strict": "scripts/tests/lint-app-spec.test.js",
+        "--json": "scripts/tests/lint-app-spec.test.js",
+        "--help": "scripts/tests/lint-app-spec.test.js"
+      },
+      "untestedFlags": ["--h"]
+    },
+    "list-command-states.js": {
+      "servedBy": ["op:app.commandStates", "script:list-command-states.js"],
+      "profile": ["operations.app.commandStates"],
+      "flags": ["env", "app", "entity", "location"],
+      "tests": ["scripts/tests/list-command-states.test.js", "scripts/tests/golden/cli-list-command-states.json"],
+      "passedBy": {
+        "--env": "scripts/tests/list-command-states.test.js",
+        "--app": "scripts/tests/list-command-states.test.js",
+        "--entity": "scripts/tests/list-command-states.test.js",
+        "--location": "scripts/tests/list-command-states.test.js"
+      },
+      "untestedFlags": []
+    },
+    "list-connections.js": {
+      "servedBy": ["op:connection.list", "script:list-connections.js"],
+      "profile": ["operations.connection.list"],
+      "flags": [],
+      "tests": ["scripts/tests/list-connections.test.js", "scripts/tests/golden/cli-list-connections.json"],
+      "passedBy": {},
+      "untestedFlags": []
+    },
+    "list-custom-apis.js": {
+      "servedBy": ["op:customApi.list", "script:list-custom-apis.js"],
+      "profile": ["operations.customApi.list"],
+      "flags": ["entities"],
+      "tests": ["scripts/tests/list-custom-apis.test.js", "scripts/tests/golden/cli-list-custom-apis.json"],
+      "passedBy": {
+        "--entities": "scripts/tests/list-custom-apis.test.js"
+      },
+      "untestedFlags": []
+    },
+    "list-dataverse-operations.js": {
+      "servedBy": ["op:dataverseOperation.list", "script:list-dataverse-operations.js"],
+      "profile": ["operations.dataverseOperation.list"],
+      "sourceFlags": [],
+      "notFlags": ["help", "bogus"],
+      "tests": ["scripts/tests/list-dataverse-operations.test.js", "scripts/tests/golden/cli-list-dataverse-operations.json"],
+      "passedBy": {},
+      "untestedFlags": [],
+      "note": "Refuses every argument."
+    },
+    "list-languages.js": {
+      "servedBy": ["op:language.list", "script:list-languages.js"],
+      "profile": ["operations.language.list"],
+      "flags": ["env"],
+      "tests": ["scripts/tests/list-languages.test.js", "scripts/tests/golden/cli-list-languages.json"],
+      "passedBy": {
+        "--env": "scripts/tests/list-languages.test.js"
+      },
+      "untestedFlags": []
+    },
+    "list-tables.js": {
+      "servedBy": ["op:table.list", "script:list-tables.js"],
+      "profile": ["operations.table.list"],
+      "flags": ["env", "search", "exact", "type"],
+      "tests": ["scripts/tests/list-tables.test.js", "scripts/tests/golden/cli-list-tables.json"],
+      "passedBy": {
+        "--env": "scripts/tests/list-tables.test.js",
+        "--search": "scripts/tests/list-tables.test.js",
+        "--exact": "scripts/tests/list-tables.test.js",
+        "--type": "scripts/tests/list-tables.test.js"
+      },
+      "untestedFlags": []
+    },
+    "modelapps.js": {
+      "servedBy": [
+        "op:spec.validate",
+        "op:spec.lint",
+        "op:spec.render",
+        "op:app.plan",
+        "op:app.verify",
+        "op:app.read",
+        "op:app.teardown.plan",
+        "op:page.upload",
+        "op:page.command",
+        "op:configuration.recover",
+        "script:modelapps.js"
+      ],
+      "profile": [
+        "operations.spec.validate",
+        "operations.spec.lint",
+        "operations.spec.render",
+        "operations.app.plan",
+        "operations.app.verify",
+        "operations.app.read",
+        "operations.app.teardown.plan",
+        "operations.page.upload",
+        "operations.page.command",
+        "operations.configuration.recover"
+      ],
+      "commands": {
+        "app.plan": ["spec", "input", "env", "workspace", "no-live-plan", "stage", "only", "skip", "from", "to", "language-code", "languageCode", "authorize"],
+        "app.verify": ["spec", "input", "env", "workspace", "language-code", "languageCode", "inspect-components"],
+        "spec.lint": ["spec", "input", "profile", "app-dir"],
+        "spec.render": ["spec", "input", "view", "entity", "env"],
+        "spec.validate": ["spec", "input", "profile"]
+      },
+      "sourceFlags": ["describe", "batch"],
+      "notFlags": ["help"],
+      "tests": ["scripts/tests/engine-dispatcher.test.js", "scripts/tests/golden/cli-modelapps.json"],
+      "passedBy": {
+        "app.plan": "scripts/tests/golden/cli-modelapps.json",
+        "app.plan --spec": "scripts/tests/golden/cli-modelapps.json",
+        "app.plan --input": "scripts/tests/engine-dispatcher.test.js",
+        "app.plan --env": "scripts/tests/golden/cli-modelapps.json",
+        "app.plan --workspace": "scripts/tests/engine-dispatcher.test.js",
+        "app.plan --no-live-plan": "scripts/tests/golden/cli-modelapps.json",
+        "app.plan --language-code": "scripts/tests/golden/cli-modelapps.json",
+        "app.verify": "scripts/tests/golden/cli-modelapps.json",
+        "app.verify --spec": "scripts/tests/golden/cli-modelapps.json",
+        "app.verify --input": "scripts/tests/engine-dispatcher.test.js",
+        "app.verify --env": "scripts/tests/golden/cli-modelapps.json",
+        "app.verify --workspace": "scripts/tests/engine-dispatcher.test.js",
+        "app.verify --language-code": "scripts/tests/engine-dispatcher.test.js",
+        "spec.lint": "scripts/tests/golden/cli-modelapps.json",
+        "spec.lint --spec": "scripts/tests/golden/cli-modelapps.json",
+        "spec.lint --profile": "scripts/tests/golden/cli-modelapps.json",
+        "spec.render": "scripts/tests/golden/cli-modelapps.json",
+        "spec.render --spec": "scripts/tests/golden/cli-modelapps.json",
+        "spec.render --view": "scripts/tests/golden/cli-modelapps.json",
+        "spec.render --entity": "scripts/tests/golden/cli-modelapps.json",
+        "spec.render --env": "scripts/tests/engine-dispatcher.test.js",
+        "spec.validate": "scripts/tests/golden/cli-modelapps.json",
+        "spec.validate --spec": "scripts/tests/golden/cli-modelapps.json",
+        "spec.validate --profile": "scripts/tests/golden/cli-modelapps.json",
+        "--describe": "scripts/tests/golden/cli-modelapps.json",
+        "--batch": "scripts/tests/golden/cli-modelapps.json"
+      },
+      "untestedFlags": [
+        "app.plan --authorize",
+        "app.plan --from",
+        "app.plan --languageCode",
+        "app.plan --only",
+        "app.plan --skip",
+        "app.plan --stage",
+        "app.plan --to",
+        "app.verify --inspect-components",
+        "app.verify --languageCode",
+        "spec.lint --app-dir",
+        "spec.lint --input",
+        "spec.render --input",
+        "spec.validate --input"
+      ]
+    },
+    "plan-app-promotion.js": {
+      "servedBy": ["op:promotion.plan", "script:plan-app-promotion.js"],
+      "profile": ["operations.promotion.plan"],
+      "flags": [
+        "source-env",
+        "target-env",
+        "package",
+        "app",
+        "settings",
+        "requirements",
+        "mode",
+        "acknowledge-non-atomic-import",
+        "overwrite-unmanaged-customizations",
+        "publish-workflows",
+        "publish-app"
+      ],
+      "tests": ["scripts/tests/promotion-plan.test.js", "scripts/tests/golden/cli-plan-app-promotion.json"],
+      "passedBy": {
+        "--source-env": "scripts/tests/golden/cli-plan-app-promotion.json",
+        "--target-env": "scripts/tests/golden/cli-plan-app-promotion.json",
+        "--package": "scripts/tests/golden/cli-plan-app-promotion.json",
+        "--app": "scripts/tests/golden/cli-plan-app-promotion.json",
+        "--settings": "scripts/tests/golden/cli-plan-app-promotion.json",
+        "--mode": "scripts/tests/golden/cli-plan-app-promotion.json",
+        "--acknowledge-non-atomic-import": "scripts/tests/golden/cli-plan-app-promotion.json"
+      },
+      "untestedFlags": ["--overwrite-unmanaged-customizations", "--publish-app", "--publish-workflows", "--requirements"]
+    },
+    "preview-app.js": {
+      "servedBy": ["op:spec.render", "script:preview-app.js"],
+      "profile": ["operations.spec.render"],
+      "flags": ["spec"],
+      "tests": ["scripts/tests/preview-app.test.js", "scripts/tests/golden/cli-preview-app.json"],
+      "passedBy": {
+        "--spec": "scripts/tests/preview-app.test.js"
+      },
+      "untestedFlags": []
+    },
+    "preview-form.js": {
+      "servedBy": ["op:spec.render", "script:preview-form.js"],
+      "profile": ["operations.spec.render"],
+      "flags": ["spec", "entity"],
+      "tests": ["scripts/tests/preview-form.test.js", "scripts/tests/golden/cli-preview-form.json"],
+      "passedBy": {
+        "--spec": "scripts/tests/preview-form.test.js",
+        "--entity": "scripts/tests/preview-form.test.js"
+      },
+      "untestedFlags": []
+    },
+    "promote-intent-pages.js": {
+      "servedBy": ["script:promote-intent-pages.js"],
+      "profile": [],
+      "flags": ["spec", "working-dir"],
+      "tests": ["scripts/tests/promote-intent-pages.test.js", "scripts/tests/golden/cli-promote-intent-pages.json"],
+      "passedBy": {
+        "--spec": "scripts/tests/promote-intent-pages.test.js",
+        "--working-dir": "scripts/tests/promote-intent-pages.test.js"
+      },
+      "untestedFlags": []
+    },
+    "provision-entities.js": {
+      "servedBy": ["op:entities.provision", "script:provision-entities.js"],
+      "profile": ["operations.entities.provision"],
+      "flags": ["env", "input", "apply", "sample-data", "language-code", "languageCode"],
+      "tests": ["scripts/tests/provision-entities.test.js", "scripts/tests/golden/cli-provision-entities.json"],
+      "passedBy": {
+        "--env": "scripts/tests/provision-entities.test.js",
+        "--input": "scripts/tests/provision-entities.test.js",
+        "--apply": "scripts/tests/provision-entities.test.js",
+        "--sample-data": "scripts/tests/provision-entities.test.js",
+        "--language-code": "scripts/tests/provision-entities.test.js",
+        "--languageCode": "scripts/tests/provision-entities.test.js"
+      },
+      "untestedFlags": []
+    },
+    "provision-solution.js": {
+      "servedBy": ["op:solution.provision", "script:provision-solution.js"],
+      "profile": ["operations.solution.provision"],
+      "flags": ["description", "version", "publisher"],
+      "tests": ["scripts/tests/provision-solution.test.js", "scripts/tests/golden/cli-provision-solution.json"],
+      "passedBy": {
+        "--description": "scripts/tests/provision-solution.test.js",
+        "--version": "scripts/tests/provision-solution.test.js",
+        "--publisher": "scripts/tests/provision-solution.test.js"
+      },
+      "untestedFlags": []
+    },
+    "regenerate-verified-icons.js": {
+      "servedBy": ["script:regenerate-verified-icons.js"],
+      "profile": [],
+      "sourceFlags": [],
+      "notFlags": [],
+      "tests": ["scripts/tests/output-token-writers.test.js"],
+      "passedBy": {},
+      "untestedFlags": [],
+      "note": "Takes no flags; the flags in its source are npm's."
+    },
+    "resolve-interaction-mode.js": {
+      "servedBy": ["script:resolve-interaction-mode.js"],
+      "profile": [],
+      "sourceFlags": ["non-interactive"],
+      "flagSource": ["scripts/host/interaction-mode.js"],
+      "notFlags": ["help", "bogus"],
+      "tests": ["scripts/tests/exit-writes-inventory.test.js", "scripts/tests/golden/cli-resolve-interaction-mode.json"],
+      "passedBy": {
+        "--non-interactive": "scripts/tests/golden/cli-resolve-interaction-mode.json"
+      },
+      "untestedFlags": []
+    },
+    "smoke-eval.js": {
+      "servedBy": ["script:smoke-eval.js"],
+      "profile": [],
+      "sourceFlags": ["env", "prefix"],
+      "notFlags": ["help"],
+      "tests": ["scripts/tests/smoke-eval.test.js", "scripts/tests/golden/cli-smoke-eval.json"],
+      "passedBy": {
+        "--env": "scripts/tests/golden/cli-smoke-eval.json",
+        "--prefix": "scripts/tests/golden/cli-smoke-eval.json"
+      },
+      "untestedFlags": [],
+      "note": "Passes --spec, --workspace, --apply and --allow-destructive to the scripts it runs; they are not its own."
+    },
+    "solution-settings.js": {
+      "servedBy": ["op:solution.settings", "script:solution-settings.js"],
+      "profile": ["operations.solution.settings"],
+      "commands": {
+        "import": ["env", "package", "settings"],
+        "template": ["env", "solution", "package", "out", "force"]
+      },
+      "tests": ["scripts/tests/solution-settings.test.js", "scripts/tests/golden/cli-solution-settings.json"],
+      "passedBy": {
+        "import": "scripts/tests/solution-settings.test.js",
+        "import --env": "scripts/tests/solution-settings.test.js",
+        "import --package": "scripts/tests/solution-settings.test.js",
+        "import --settings": "scripts/tests/solution-settings.test.js",
+        "template": "scripts/tests/solution-settings.test.js",
+        "template --env": "scripts/tests/solution-settings.test.js",
+        "template --solution": "scripts/tests/solution-settings.test.js",
+        "template --package": "scripts/tests/solution-settings.test.js",
+        "template --out": "scripts/tests/solution-settings.test.js",
+        "template --force": "scripts/tests/solution-settings.test.js"
+      },
+      "untestedFlags": []
+    },
+    "solutions.js": {
+      "servedBy": ["op:solution.inspect", "script:solutions.js"],
+      "profile": ["operations.solution.inspect"],
+      "flags": ["env", "solution", "include-artifacts"],
+      "tests": ["scripts/tests/solution-inventory.test.js", "scripts/tests/golden/cli-solutions.json"],
+      "passedBy": {
+        "--env": "scripts/tests/golden/cli-solutions.json",
+        "--solution": "scripts/tests/golden/cli-solutions.json",
+        "--include-artifacts": "scripts/tests/golden/cli-solutions.json"
+      },
+      "untestedFlags": []
+    },
+    "teardown-model-app.js": {
+      "servedBy": ["script:teardown-model-app.js"],
+      "profile": [],
+      "flags": ["env", "spec", "apply", "allow-destructive", "clear-workspace", "workspace"],
+      "tests": ["scripts/tests/teardown-model-app.test.js", "scripts/tests/golden/cli-teardown-model-app.json"],
+      "passedBy": {
+        "--env": "scripts/tests/golden/cli-teardown-model-app.json",
+        "--spec": "scripts/tests/golden/cli-teardown-model-app.json",
+        "--apply": "scripts/tests/teardown-apply-routes.test.js",
+        "--allow-destructive": "scripts/tests/golden/cli-teardown-model-app.json",
+        "--clear-workspace": "scripts/tests/teardown-apply-routes.test.js",
+        "--workspace": "scripts/tests/teardown-model-app.test.js"
+      },
+      "untestedFlags": []
+    },
+    "verify-model-app.js": {
+      "servedBy": ["op:app.verify", "script:verify-model-app.js"],
+      "profile": ["operations.app.verify"],
+      "flags": ["env", "spec", "workspace", "language-code", "languageCode", "inspect-components"],
+      "tests": ["scripts/tests/verify-model-app.test.js", "scripts/tests/golden/cli-verify-model-app.json"],
+      "passedBy": {
+        "--env": "scripts/tests/verify-model-app.test.js",
+        "--spec": "scripts/tests/verify-model-app.test.js",
+        "--workspace": "scripts/tests/verify-model-app.test.js",
+        "--language-code": "scripts/tests/verify-model-app.test.js",
+        "--languageCode": "scripts/tests/golden/cli-verify-model-app.json"
+      },
+      "untestedFlags": ["--inspect-components"]
+    },
+    "write-app-spec-doc.js": {
+      "servedBy": ["op:spec.writeDoc", "script:write-app-spec-doc.js"],
+      "profile": ["operations.spec.writeDoc"],
+      "flags": ["spec", "env", "out"],
+      "tests": ["scripts/tests/app-spec-doc.test.js", "scripts/tests/golden/cli-write-app-spec-doc.json"],
+      "passedBy": {
+        "--spec": "scripts/tests/golden/cli-write-app-spec-doc.json",
+        "--env": "scripts/tests/golden/cli-write-app-spec-doc.json",
+        "--out": "scripts/tests/golden/cli-write-app-spec-doc.json"
+      },
+      "untestedFlags": []
+    },
+    "write-page-plan.js": {
+      "servedBy": ["script:write-page-plan.js"],
+      "profile": [],
+      "flags": ["spec", "working-dir", "env", "app", "languages"],
+      "tests": ["scripts/tests/page-plan.test.js", "scripts/tests/golden/cli-write-page-plan.json"],
+      "passedBy": {
+        "--spec": "scripts/tests/golden/cli-write-page-plan.json",
+        "--working-dir": "scripts/tests/golden/cli-write-page-plan.json",
+        "--env": "scripts/tests/golden/cli-write-page-plan.json",
+        "--app": "scripts/tests/golden/cli-write-page-plan.json",
+        "--languages": "scripts/tests/golden/cli-write-page-plan.json"
+      },
+      "untestedFlags": []
+    }
+  },
+  "hooks": {
+    "PostToolUse Skill|skill › hooks/run-skill-posttool-validation.js": {
+      "servedBy": ["hook:hooks/run-skill-posttool-validation.js"],
+      "profile": [],
+      "tests": ["scripts/tests/skill-posttool-validation.test.js", "scripts/tests/exit-writes-inventory.test.js"]
+    },
+    "PostToolUse Write|Edit|MultiEdit › hooks/validate-icon-imports.js": {
+      "servedBy": ["hook:hooks/validate-icon-imports.js"],
+      "profile": [],
+      "tests": ["scripts/tests/validate-icon-imports.test.js", "scripts/tests/printers-whole-before-exit.test.js"]
+    },
+    "PreToolUse Skill|skill › hooks/run-skill-pretool-telemetry.js": {
+      "servedBy": ["hook:hooks/run-skill-pretool-telemetry.js"],
+      "profile": [],
+      "tests": ["scripts/tests/exit-writes-inventory.test.js", "scripts/tests/telemetry-hook-pretool.test.js"]
+    },
+    "PreToolUse Write|Edit|MultiEdit › hooks/validate-write-safety.js": {
+      "servedBy": ["hook:hooks/validate-write-safety.js"],
+      "profile": [],
+      "tests": ["scripts/tests/validate-write-safety.test.js", "scripts/tests/printers-whole-before-exit.test.js"]
+    },
+    "UserPromptSubmit › hooks/run-user-prompt-telemetry.js": {
+      "servedBy": ["hook:hooks/run-user-prompt-telemetry.js"],
+      "profile": [],
+      "tests": ["scripts/tests/exit-writes-inventory.test.js", "scripts/tests/telemetry-hook-userprompt.test.js"]
+    }
+  },
+  "journeys": {
+    "app-builder/SKILL.md › CRITICAL — run the interactive flow in THIS conversation (the main loop)": {
+      "kind": "guidance"
+    },
+    "app-builder/SKILL.md › CRITICAL — the user sees your chat message, NOT tool output": {
+      "kind": "guidance"
+    },
+    "app-builder/SKILL.md › Capabilities — the full toolbox (pick best-fit per requirement)": {
+      "kind": "guidance"
+    },
+    "app-builder/SKILL.md › Genpage-first policy (surface classification)": {
+      "kind": "guidance"
+    },
+    "app-builder/SKILL.md › Workflow": {
+      "kind": "guidance"
+    },
+    "app-builder/SKILL.md › Phase 0 — Working directory": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/authoring-flow-offers-docs.test.js", "scripts/tests/unattended-skill-contract.test.js"]
+    },
+    "app-builder/SKILL.md › Phase 1 — Author the App Spec (interactive, main loop)": {
+      "kind": "journey",
+      "servedBy": [
+        "script:apps.js",
+        "script:build-model-app.js",
+        "script:lint-app-spec.js",
+        "script:list-tables.js",
+        "script:preview-app.js",
+        "script:preview-form.js",
+        "script:resolve-interaction-mode.js",
+        "script:write-app-spec-doc.js"
+      ],
+      "profile": ["operations.app.plan", "operations.spec.lint", "operations.spec.render"],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/build-model-app.test.js", "scripts/tests/lint-app-spec.test.js"]
+    },
+    "app-builder/SKILL.md › Phase 1.5 — Generate pages (main loop, headless workers)": {
+      "kind": "journey",
+      "servedBy": ["script:build-model-app.js", "script:check-griffel-styles.js", "script:genpage.js", "script:promote-intent-pages.js", "script:write-page-plan.js"],
+      "profile": ["operations.app.plan", "features.pages"],
+      "tests": ["scripts/tests/build-model-app.test.js", "scripts/tests/genpage-dispatch-contract.test.js", "scripts/tests/genpage.test.js"]
+    },
+    "app-builder/SKILL.md › Phase 2 — Build (narrated, main loop)": {
+      "kind": "journey",
+      "servedBy": ["script:apps.js", "script:build-model-app.js", "script:dataverse-request.js"],
+      "profile": ["operations.app.plan"],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/build-model-app.test.js", "scripts/tests/dataverse-request.test.js"]
+    },
+    "app-builder/SKILL.md › Phase 3 — Verify & iterate": {
+      "kind": "journey",
+      "servedBy": ["script:apps.js", "script:genpage-upload.js", "script:genpage.js", "script:preview-app.js", "script:teardown-model-app.js", "script:verify-model-app.js"],
+      "profile": ["operations.spec.render", "operations.app.verify"],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/genpage-upload.test.js", "scripts/tests/genpage.test.js"]
+    },
+    "app-builder/SKILL.md › AI-first features": {
+      "kind": "journey",
+      "servedBy": ["op:ai.preflight", "script:ai-preflight.js"],
+      "profile": ["operations.ai.preflight"],
+      "tests": ["scripts/tests/ai-preflight.test.js"]
+    },
+    "app-builder/SKILL.md › Editing a deployed app (download → edit → rebuild)": {
+      "kind": "journey",
+      "servedBy": [
+        "script:check-griffel-styles.js",
+        "script:download-model-app.js",
+        "script:promote-intent-pages.js",
+        "script:write-app-spec-doc.js",
+        "script:write-page-plan.js"
+      ],
+      "profile": ["operations.spec.render"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js", "scripts/tests/download-model-app.test.js", "scripts/tests/promote-intent-pages.test.js"]
+    },
+    "app-builder/SKILL.md › Fixing rows, listing a solution, moving an app": {
+      "kind": "journey",
+      "servedBy": ["op:data.fix", "script:data-fix.js", "script:plan-app-promotion.js", "script:solutions.js"],
+      "profile": ["operations.data.fix"],
+      "tests": ["scripts/tests/data-fix-runner.test.js", "scripts/tests/promotion-plan.test.js", "scripts/tests/solution-inventory.test.js"]
+    },
+    "app-builder/SKILL.md › What the builder does (in order)": {
+      "kind": "journey",
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build"],
+      "tests": ["scripts/tests/build-model-app.test.js"]
+    },
+    "app-builder/SKILL.md › Notes & limits": {
+      "kind": "guidance"
+    },
+    "genpage/SKILL.md › Overview": {
+      "kind": "guidance"
+    },
+    "genpage/SKILL.md › References": {
+      "kind": "guidance"
+    },
+    "genpage/SKILL.md › Development Standards": {
+      "kind": "guidance"
+    },
+    "genpage/SKILL.md › Instructions": {
+      "kind": "guidance"
+    },
+    "genpage/SKILL.md › Phase 0: Create Working Directory": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 0.5: Initialize Local-Dev Manifest": {
+      "kind": "journey",
+      "servedBy": ["script:generate-page-manifest.js"],
+      "profile": [],
+      "tests": ["scripts/tests/generate-page-manifest.test.js"]
+    },
+    "genpage/SKILL.md › Phase 1: Plan": {
+      "kind": "journey",
+      "servedBy": ["script:apps.js", "script:genpage-plan-provenance.js", "script:list-languages.js", "script:list-tables.js", "script:resolve-interaction-mode.js"],
+      "profile": [],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/genpage-plan-provenance.test.js", "scripts/tests/list-languages.test.js"]
+    },
+    "genpage/SKILL.md › Phase 2: Create Entities (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["script:check-auth.js", "script:genpage-plan-provenance.js", "script:genpage.js", "script:get-lookup-metadata.js", "script:provision-entities.js"],
+      "profile": ["features.entities"],
+      "tests": ["scripts/tests/check-auth.test.js", "scripts/tests/genpage-plan-provenance.test.js", "scripts/tests/genpage.test.js"]
+    },
+    "genpage/SKILL.md › Phase 3: App Creation/Selection": {
+      "kind": "journey",
+      "servedBy": ["op:app.list", "script:apps.js"],
+      "profile": ["operations.app.list"],
+      "tests": ["scripts/tests/apps.test.js"]
+    },
+    "genpage/SKILL.md › Phase 4: Generate RuntimeTypes (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["script:genpage.js"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage.test.js"]
+    },
+    "genpage/SKILL.md › Phase 4.5: Connector Bindings (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": ["features.connectionReferences"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 4.6: Custom API Bindings (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": ["features.customApis"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 4.6b: Built-in Dataverse Operations (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 4.6c: The actions file, decided once (both partitions)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 4.7: Page Telemetry (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 5: Build Pages (Parallel)": {
+      "kind": "journey",
+      "servedBy": ["script:check-griffel-styles.js", "script:check-page-files.js", "script:genpage-plan-provenance.js", "script:genpage-worker-output.js"],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js", "scripts/tests/page-file-targets.test.js", "scripts/tests/genpage-plan-provenance.test.js"]
+    },
+    "genpage/SKILL.md › Phase 6: Deploy": {
+      "kind": "journey",
+      "servedBy": [
+        "script:add-page-to-solution.js",
+        "script:apps.js",
+        "script:check-griffel-styles.js",
+        "script:genpage-base.js",
+        "script:genpage-upload.js",
+        "script:genpage.js"
+      ],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/add-page-to-solution.test.js", "scripts/tests/apps.test.js", "scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 6.5: Navigation Fix-Up (Multi-Page Only)": {
+      "kind": "journey",
+      "servedBy": ["script:genpage-base.js", "script:genpage-upload.js"],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/genpage-base.test.js", "scripts/tests/genpage-upload.test.js"]
+    },
+    "genpage/SKILL.md › Phase 6.7: Solution Packaging (ALM, optional)": {
+      "kind": "journey",
+      "servedBy": ["script:add-page-to-solution.js", "script:provision-solution.js", "script:solution-settings.js"],
+      "profile": [],
+      "tests": ["scripts/tests/add-page-to-solution.test.js", "scripts/tests/provision-solution.test.js", "scripts/tests/solution-settings.test.js"]
+    },
+    "genpage/SKILL.md › Phase 7: Verify in Browser (Optional)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/SKILL.md › Phase 8: Summary": {
+      "kind": "journey",
+      "servedBy": ["script:check-auth.js"],
+      "profile": [],
+      "tests": ["scripts/tests/check-auth.test.js"]
+    },
+    "genpage/SKILL.md › Edit Flow": {
+      "kind": "journey",
+      "servedBy": ["script:apps.js", "script:genpage.js"],
+      "profile": [],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/genpage.test.js"]
+    },
+    "genpage/SKILL.md › Pulling existing pages into the project": {
+      "kind": "journey",
+      "servedBy": ["script:apps.js", "script:check-auth.js", "script:genpage-base.js", "script:genpage.js", "script:resolve-interaction-mode.js"],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/check-auth.test.js", "scripts/tests/genpage-base.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 1: Discover and Select Target App + Page": {
+      "kind": "journey",
+      "servedBy": ["script:check-auth.js"],
+      "profile": [],
+      "tests": ["scripts/tests/check-auth.test.js"]
+    },
+    "genpage/edit-flow.md › 1a. Discover available apps": {
+      "kind": "journey",
+      "servedBy": ["script:apps.js", "script:check-auth.js"],
+      "profile": [],
+      "tests": ["scripts/tests/apps.test.js", "scripts/tests/check-auth.test.js"]
+    },
+    "genpage/edit-flow.md › 1b. Discover existing pages in the selected app": {
+      "kind": "journey",
+      "servedBy": ["script:genpage.js"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage.test.js"]
+    },
+    "genpage/edit-flow.md › 1c. Confirm selection": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-edit-contract.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 2: Download Existing Page": {
+      "kind": "journey",
+      "servedBy": ["script:genpage-base.js", "script:genpage-upload.js", "script:genpage.js"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-base.test.js", "scripts/tests/genpage-upload.test.js", "scripts/tests/genpage.test.js"]
+    },
+    "genpage/edit-flow.md › Starting from a local copy": {
+      "kind": "journey",
+      "servedBy": ["op:page.baseCheck", "script:genpage-base.js"],
+      "profile": ["operations.page.baseCheck"],
+      "tests": ["scripts/tests/genpage-base.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 3: Generate RuntimeTypes (Conditional)": {
+      "kind": "journey",
+      "servedBy": ["script:genpage.js"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 4: Plan the Edit": {
+      "kind": "journey",
+      "servedBy": ["script:genpage-plan-provenance.js"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-plan-provenance.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 5: Apply the Edit": {
+      "kind": "journey",
+      "servedBy": ["script:check-griffel-styles.js", "script:genpage-upload.js"],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js", "scripts/tests/genpage-upload.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 6: Deploy Updated Page": {
+      "kind": "journey",
+      "servedBy": ["script:genpage-upload.js"],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/genpage-upload.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 7: Verify (Optional)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-edit-contract.test.js"]
+    },
+    "genpage/edit-flow.md › Edit Phase 8: Summary": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-edit-contract.test.js"]
+    },
+    "genpage/verify-flow.md › 7.1 Navigate and Authenticate": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/verify-flow.md › 7.2 Structural Verification (Including Below-the-Fold Content)": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/verify-flow.md › 7.3 Interactive Testing": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/verify-flow.md › 7.4 Visual Confirmation": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "profile": [],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js"]
+    },
+    "genpage/verify-flow.md › 7.5 Fix and Re-deploy": {
+      "kind": "journey",
+      "servedBy": ["script:check-griffel-styles.js", "script:genpage-base.js", "script:genpage-upload.js"],
+      "profile": ["features.pages"],
+      "tests": ["scripts/tests/genpage-dispatch-contract.test.js", "scripts/tests/genpage-base.test.js", "scripts/tests/genpage-upload.test.js"]
+    }
+  }
+}

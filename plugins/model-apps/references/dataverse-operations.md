@@ -14,7 +14,7 @@ messages the platform defines, not rows of the `customapi` table, so Custom API 
 
 ## The catalogue
 
-The offer is a fixed, reviewed catalogue (`scripts/lib/dataverse-operations.js`, revision 1),
+The offer is a fixed, reviewed catalogue (`engine/contract/dataverse-operations.js`, revision 1),
 not a check of the environment. Growing it is a reviewed code change, never a setting.
 
 | Name | Kind | Parameters | Response | Display name |

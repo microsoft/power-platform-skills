@@ -1,0 +1,296 @@
+{
+  "contract/app-plan-bad-language-code": {
+    "argv": [
+      "app.plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--no-live-plan",
+      "--language-code",
+      "fr"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"app.plan\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'fr')\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/app-plan-no-live-plan": {
+    "argv": [
+      "app.plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json",
+      "--no-live-plan"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"op\":\"app.plan\",\"result\":{\"ok\":true,\"payload\":{\"ok\":true,\"dryRun\":true,\"livePlan\":false,\"plan\":[\"solution ContosoSupportDesk (publisher new)\",\"table new_customer (\\\"Customer\\\")\",\"column new_customer.new_segment (Choice)\",\"column new_customer.new_accountmanager (Text)\",\"table new_ticket (\\\"Ticket\\\")\",\"column new_ticket.new_priority (Choice)\",\"column new_ticket.new_status (Choice)\",\"column new_ticket.new_duedate (DateTime)\",\"column new_ticket.new_description (Memo)\",\"table new_comment (\\\"Comment\\\")\",\"column new_comment.new_body (Memo)\",\"column new_comment.new_author (Text)\",\"column new_comment.new_postedon (DateTime)\",\"relationship 1:N new_customer->new_ticket\",\"relationship 1:N new_ticket->new_comment\",\"view \\\"Active Customers\\\" for new_customer\",\"view \\\"Active Tickets\\\" for new_ticket\",\"view \\\"Active Comments\\\" for new_comment\",\"enrich default views for new_customer\",\"enrich default views for new_ticket\",\"enrich default views for new_comment\",\"chart \\\"Tickets by Priority\\\" (Pie) for new_ticket\",\"chart \\\"Tickets by Status\\\" (Column) for new_ticket\",\"form for new_customer (sub-grids: new_ticket)\",\"form for new_ticket (sub-grids: new_comment)\",\"form for new_comment\",\"form order for new_customer\",\"form order for new_ticket\",\"form order for new_comment\",\"app module \\\"Support Desk\\\" + sitemap\",\"app icon (generated) new_supportdesk_icon\",\"finalize sitemap (genpage subareas)\"],\"planItems\":[{\"phase\":\"solution\",\"label\":\"solution ContosoSupportDesk (publisher new)\"},{\"phase\":\"data-model\",\"label\":\"table new_customer (\\\"Customer\\\")\"},{\"phase\":\"data-model\",\"label\":\"column new_customer.new_segment (Choice)\"},{\"phase\":\"data-model\",\"label\":\"column new_customer.new_accountmanager (Text)\"},{\"phase\":\"data-model\",\"label\":\"table new_ticket (\\\"Ticket\\\")\"},{\"phase\":\"data-model\",\"label\":\"column new_ticket.new_priority (Choice)\"},{\"phase\":\"data-model\",\"label\":\"column new_ticket.new_status (Choice)\"},{\"phase\":\"data-model\",\"label\":\"column new_ticket.new_duedate (DateTime)\"},{\"phase\":\"data-model\",\"label\":\"column new_ticket.new_description (Memo)\"},{\"phase\":\"data-model\",\"label\":\"table new_comment (\\\"Comment\\\")\"},{\"phase\":\"data-model\",\"label\":\"column new_comment.new_body (Memo)\"},{\"phase\":\"data-model\",\"label\":\"column new_comment.new_author (Text)\"},{\"phase\":\"data-model\",\"label\":\"column new_comment.new_postedon (DateTime)\"},{\"phase\":\"data-model\",\"label\":\"relationship 1:N new_customer->new_ticket\"},{\"phase\":\"data-model\",\"label\":\"relationship 1:N new_ticket->new_comment\"},{\"phase\":\"views\",\"label\":\"view \\\"Active Customers\\\" for new_customer\"},{\"phase\":\"views\",\"label\":\"view \\\"Active Tickets\\\" for new_ticket\"},{\"phase\":\"views\",\"label\":\"view \\\"Active Comments\\\" for new_comment\"},{\"phase\":\"views\",\"label\":\"enrich default views for new_customer\"},{\"phase\":\"views\",\"label\":\"enrich default views for new_ticket\"},{\"phase\":\"views\",\"label\":\"enrich default views for new_comment\"},{\"phase\":\"charts\",\"label\":\"chart \\\"Tickets by Priority\\\" (Pie) for new_ticket\"},{\"phase\":\"charts\",\"label\":\"chart \\\"Tickets by Status\\\" (Column) for new_ticket\"},{\"phase\":\"forms\",\"label\":\"form for new_customer (sub-grids: new_ticket)\"},{\"phase\":\"forms\",\"label\":\"form for new_ticket (sub-grids: new_comment)\"},{\"phase\":\"forms\",\"label\":\"form for new_comment\"},{\"phase\":\"forms\",\"label\":\"form order for new_customer\"},{\"phase\":\"forms\",\"label\":\"form order for new_ticket\"},{\"phase\":\"forms\",\"label\":\"form order for new_comment\"},{\"phase\":\"app-shell\",\"label\":\"app module \\\"Support Desk\\\" + sitemap\"},{\"phase\":\"app-shell\",\"label\":\"app icon (generated) new_supportdesk_icon\"},{\"phase\":\"pages\",\"label\":\"finalize sitemap (genpage subareas)\"}]}},\"warnings\":[]}\n",
+    "stderr": "\n▶ solution\n  [1/32] ▢ solution ContosoSupportDesk (publisher new)\n\n▶ data-model\n  [2/32] ▢ table new_customer (\"Customer\")\n  [3/32] ▢ column new_customer.new_segment (Choice)\n  [4/32] ▢ column new_customer.new_accountmanager (Text)\n  [5/32] ▢ table new_ticket (\"Ticket\")\n  [6/32] ▢ column new_ticket.new_priority (Choice)\n  [7/32] ▢ column new_ticket.new_status (Choice)\n  [8/32] ▢ column new_ticket.new_duedate (DateTime)\n  [9/32] ▢ column new_ticket.new_description (Memo)\n  [10/32] ▢ table new_comment (\"Comment\")\n  [11/32] ▢ column new_comment.new_body (Memo)\n  [12/32] ▢ column new_comment.new_author (Text)\n  [13/32] ▢ column new_comment.new_postedon (DateTime)\n  [14/32] ▢ relationship 1:N new_customer->new_ticket\n  [15/32] ▢ relationship 1:N new_ticket->new_comment\n\n▶ views\n  [16/32] ▢ view \"Active Customers\" for new_customer\n  [17/32] ▢ view \"Active Tickets\" for new_ticket\n  [18/32] ▢ view \"Active Comments\" for new_comment\n  [19/32] ▢ enrich default views for new_customer\n  [20/32] ▢ enrich default views for new_ticket\n  [21/32] ▢ enrich default views for new_comment\n\n▶ charts\n  [22/32] ▢ chart \"Tickets by Priority\" (Pie) for new_ticket\n  [23/32] ▢ chart \"Tickets by Status\" (Column) for new_ticket\n\n▶ forms\n  [24/32] ▢ form for new_customer (sub-grids: new_ticket)\n  [25/32] ▢ form for new_ticket (sub-grids: new_comment)\n  [26/32] ▢ form for new_comment\n  [27/32] ▢ form order for new_customer\n  [28/32] ▢ form order for new_ticket\n  [29/32] ▢ form order for new_comment\n\n▶ app-shell\n  [30/32] ▢ app module \"Support Desk\" + sitemap\n  [31/32] ▢ app icon (generated) new_supportdesk_icon\n\n▶ pages\n  [32/32] ▢ finalize sitemap (genpage subareas)\n\n▢ dry run — 32 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute.\n",
+    "files": {}
+  },
+  "contract/app-verify-no-az": {
+    "argv": [
+      "app.verify",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"app.verify\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"OPERATION_FAILED\",\"message\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/batch": {
+    "argv": [
+      "--batch",
+      "@batch.json"
+    ],
+    "exit": 1,
+    "stdout": {
+      "sha256": "59ca19acbf63eedab85aa3f8153b2b19b3cf7d401911c8dd4f7d2ac2fe1dea71",
+      "bytes": 6031,
+      "head": "{\"ok\":true,\"op\":\"spec.validate\",\"result\":{\"ok\":true,\"profile\":\"plan\",\"errors\":[],\"warnings\":[]},\"warnings\":[]}"
+    },
+    "stderr": "\n▶ solution\n  [1/32] ▢ solution ContosoSupportDesk (publisher new)\n\n▶ data-model\n  [2/32] ▢ table new_customer (\"Customer\")\n  [3/32] ▢ column new_customer.new_segment (Choice)\n  [4/32] ▢ column new_customer.new_accountmanager (Text)\n  [5/32] ▢ table new_ticket (\"Ticket\")\n  [6/32] ▢ column new_ticket.new_priority (Choice)\n  [7/32] ▢ column new_ticket.new_status (Choice)\n  [8/32] ▢ column new_ticket.new_duedate (DateTime)\n  [9/32] ▢ column new_ticket.new_description (Memo)\n  [10/32] ▢ table new_comment (\"Comment\")\n  [11/32] ▢ column new_comment.new_body (Memo)\n  [12/32] ▢ column new_comment.new_author (Text)\n  [13/32] ▢ column new_comment.new_postedon (DateTime)\n  [14/32] ▢ relationship 1:N new_customer->new_ticket\n  [15/32] ▢ relationship 1:N new_ticket->new_comment\n\n▶ views\n  [16/32] ▢ view \"Active Customers\" for new_customer\n  [17/32] ▢ view \"Active Tickets\" for new_ticket\n  [18/32] ▢ view \"Active Comments\" for new_comment\n  [19/32] ▢ enrich default views for new_customer\n  [20/32] ▢ enrich default views for new_ticket\n  [21/32] ▢ enrich default views for new_comment\n\n▶ charts\n  [22/32] ▢ chart \"Tickets by Priority\" (Pie) for new_ticket\n  [23/32] ▢ chart \"Tickets by Status\" (Column) for new_ticket\n\n▶ forms\n  [24/32] ▢ form for new_customer (sub-grids: new_ticket)\n  [25/32] ▢ form for new_ticket (sub-grids: new_comment)\n  [26/32] ▢ form for new_comment\n  [27/32] ▢ form order for new_customer\n  [28/32] ▢ form order for new_ticket\n  [29/32] ▢ form order for new_comment\n\n▶ app-shell\n  [30/32] ▢ app module \"Support Desk\" + sitemap\n  [31/32] ▢ app icon (generated) new_supportdesk_icon\n\n▶ pages\n  [32/32] ▢ finalize sitemap (genpage subareas)\n\n▢ dry run — 32 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute.\n",
+    "files": {}
+  },
+  "contract/batch-bom": {
+    "argv": [
+      "--batch",
+      "@batch.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"op\":\"spec.validate\",\"result\":{\"ok\":true,\"profile\":\"plan\",\"errors\":[],\"warnings\":[]},\"warnings\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/batch-missing-file": {
+    "argv": [
+      "--batch",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {}
+  },
+  "contract/batch-not-lines": {
+    "argv": [
+      "--batch",
+      "@batch.json"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "✗ a batch file is a JSON array of command lines, each an array of strings: [[\"spec.lint\", \"--spec\", \"@app-spec.json\"]]\n",
+    "files": {}
+  },
+  "contract/batch-unparseable": {
+    "argv": [
+      "--batch",
+      "@batch.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/batch-without-file": {
+    "argv": [
+      "--batch"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "✗ --batch needs a file: --batch @<requests.json>\n",
+    "files": {}
+  },
+  "contract/bom-spec": {
+    "argv": [
+      "spec.validate",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"<JSON.parse error>\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/describe": {
+    "argv": [
+      "--describe"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "5b775ffff5a64676b94fc28e88c6724d07ce997c0a7738363b8df4db1c5c4fd4",
+      "bytes": 33907,
+      "head": "{\"profile\":{\"name\":\"local\",\"summary\":\"A maker or developer on their own machine with the plugin, pac and az: everything the CLIs do today.\"},\"capabilities\":[\"files\",\"environment\",\"external\",\"browser\","
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "✗ Usage: node modelapps.js --describe | <operation-id> [flags] | --batch @<requests.json>\n",
+    "files": {}
+  },
+  "contract/missing-spec": {
+    "argv": [
+      "spec.validate",
+      "--spec",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"ENOENT: no such file or directory, open '<RUN>/nowhere.json'\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "✗ Usage: node modelapps.js --describe | <operation-id> [flags] | --batch @<requests.json>\n",
+    "files": {}
+  },
+  "contract/positional": {
+    "argv": [
+      "spec.validate",
+      "app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unexpected argument 'app/app-spec.json'\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-lint-deploy": {
+    "argv": [
+      "spec.lint",
+      "--spec",
+      "@app/app-spec.json",
+      "--profile",
+      "deploy"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"op\":\"spec.lint\",\"result\":{\"ok\":true,\"profile\":\"deploy\",\"errors\":[],\"warnings\":[\"lint: View 'Active Customers' has the same name as new_customer's stock default view — it will MERGE onto that default (columns are unioned and the stock \\\"Created On\\\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\",\"lint: View 'Active Tickets' has the same name as new_ticket's stock default view — it will MERGE onto that default (columns are unioned and the stock \\\"Created On\\\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\",\"lint: View 'Active Comments' has the same name as new_comment's stock default view — it will MERGE onto that default (columns are unioned and the stock \\\"Created On\\\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\",\"lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\",\"lint: 3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\",\"lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\"],\"schemaVersion\":2},\"warnings\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-render-app": {
+    "argv": [
+      "spec.render",
+      "--spec",
+      "@app/app-spec.json",
+      "--view",
+      "app"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "f463b89f86c8e143d3c3bfc01d44e2911a21315c306ff7199e24d0f073f48efa",
+      "bytes": 4676,
+      "head": "{\"ok\":true,\"op\":\"spec.render\",\"result\":{\"view\":\"app\",\"text\":\"APP: Support Desk\\nManage customers, their support tickets, and ticket comments\\n\\n=== Data model ===\\n  • Customer [new_customer]\\n      p"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-render-bad-view": {
+    "argv": [
+      "spec.render",
+      "--spec",
+      "@app/app-spec.json",
+      "--view",
+      "table"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.render\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"invalid input for 'spec.render': 'view' must be one of: app, form, doc\",\"retry\":false,\"outcome\":\"nothing\",\"details\":{\"problems\":[\"'view' must be one of: app, form, doc\"]}}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-render-form-unknown-entity": {
+    "argv": [
+      "spec.render",
+      "--spec",
+      "@app/app-spec.json",
+      "--view",
+      "form",
+      "--entity",
+      "nope"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"op\":\"spec.render\",\"result\":{\"view\":\"form\",\"text\":\"(no forms in spec for 'nope')\"},\"warnings\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-validate": {
+    "argv": [
+      "spec.validate",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"op\":\"spec.validate\",\"result\":{\"ok\":true,\"profile\":\"plan\",\"errors\":[],\"warnings\":[]},\"warnings\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-validate-bad-profile": {
+    "argv": [
+      "spec.validate",
+      "--spec",
+      "@app/app-spec.json",
+      "--profile",
+      "nope"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"invalid input for 'spec.validate': 'profile' must be one of: design, plan, deploy, structural\",\"retry\":false,\"outcome\":\"nothing\",\"details\":{\"problems\":[\"'profile' must be one of: design, plan, deploy, structural\"]}}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-without-value": {
+    "argv": [
+      "spec.validate",
+      "--spec"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"--spec requires a value\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "spec.validate",
+      "--spec",
+      "@app/app-spec.json",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown flag(s): --bogus\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-operation": {
+    "argv": [
+      "app.deploy",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"app.deploy\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"unknown operation 'app.deploy' (run with --describe for the list)\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unparseable-spec": {
+    "argv": [
+      "spec.validate",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"op\":\"spec.validate\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"<JSON.parse error>\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

@@ -1,0 +1,97 @@
+'use strict'; // @test area=teardown layer=root kind=guard
+// No test reaches the teardown's shared body silently. The command line's --apply runs on the engine route only; the body under it
+// stays exported for callers that hand their own SDK, and a test that drives it measures the body, not the route a maker runs. Each
+// test file that reaches it in process — naming it, or importing a helper that reaches it, under whatever name it is then called — is in
+// helpers/teardown-older-callers.js with its kind and why. This file fails for one that is not, and for a listed file that no
+// longer reaches it (the list never outlives what it describes).
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { OLDER_CALLERS, IMPORTERS, markersOf, importsHelper, reachers, audit } = require('./helpers/teardown-older-callers.js');
+
+const TESTS = __dirname;
+// This file and the list name every marker on purpose.
+const SELF = new Set([path.basename(__filename), 'helpers/teardown-older-callers.js']);
+
+// Every script under scripts/tests, as a path relative to it with '/' separators. The recordings and other fixtures are data.
+function scripts(dir = TESTS) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'fixtures' || entry.name === 'node_modules' ? [] : scripts(file);
+    return /\.(c|m)?js$/.test(entry.name) ? [path.relative(TESTS, file).split(path.sep).join('/')] : [];
+  });
+}
+
+const tree = () => Object.fromEntries(scripts().filter((file) => !SELF.has(file)).map((file) => [file, fs.readFileSync(path.join(TESTS, file), 'utf8')]));
+const clean = { unlisted: [], twice: [], stale: [], misplaced: [] };
+
+// An in-memory tree: a harness that runs the older body, and the files a test adds beside it.
+const HARNESS = "const { teardownModelApp } = require('../../teardown-model-app.js');\nmodule.exports = { createLifecycleHarness };\n";
+const fakeTree = (extra) => ({ 'helpers/lifecycle-harness.js': HARNESS, 'harness.test.js': "require('./helpers/lifecycle-harness.js');\n", ...extra });
+const fakeLists = {
+  callers: { 'helpers/lifecycle-harness.js': { kind: 'older', reason: 'x' } },
+  importers: { 'helpers/lifecycle-harness.js': { kind: 'imports', reason: 'x', files: ['harness.test.js'] } },
+};
+
+test('the markers are found in code and not in comments', () => {
+  assert.deepEqual(markersOf("const { teardownModelApp } = require('../teardown-model-app.js');\n"), ['teardownModelApp']);
+  assert.deepEqual(markersOf('  run: (exported) => exported.teardownModelApp(spec),\n'), ['teardownModelApp']);
+  assert.deepEqual(markersOf('// teardownModelApp named in a comment\n * teardownModelApp(spec)\n'), []);
+});
+
+test('a helper is imported by require, resolve or its file named to run it, not by a message that mentions it', () => {
+  const imports = (code) => importsHelper(code, 'helpers/lifecycle-harness.js');
+  assert.ok(imports("const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');"));
+  assert.ok(imports("const h = require('./lifecycle-harness');"));
+  assert.ok(imports("const file = require.resolve('./helpers/lifecycle-harness.js');"));
+  assert.ok(imports("spawn(process.execPath, [path.join(__dirname, 'helpers', 'lifecycle-harness.js')]);"));
+  assert.ok(!imports("throw new Error('see helpers/lifecycle-harness.js for the commands');"));
+  assert.ok(!imports("require('./helpers/old-lifecycle-harness.js');"));
+});
+
+test('a file that calls the harness teardown under another name is still caught', () => {
+  const texts = fakeTree({ 'alias.test.js': "const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');\nconst { teardown: exec } = createLifecycleHarness(org, root);\nawait exec(spec);\n" });
+  assert.deepEqual(audit(reachers(texts, fakeLists.callers), fakeLists.callers, fakeLists.importers), { ...clean, unlisted: ['alias.test.js'] });
+});
+
+test('a helper that re-exports the harness under its own name is caught, and so is every file that imports it', () => {
+  const texts = fakeTree({
+    'helpers/kit.js': "const { createLifecycleHarness: makeWorld } = require('./lifecycle-harness.js');\nmodule.exports = { makeWorld };\n",
+    'kit.test.js': "const { makeWorld } = require('./helpers/kit.js');\nawait makeWorld(org).teardown(spec);\n",
+  });
+  const reached = reachers(texts, fakeLists.callers);
+  assert.deepEqual(reached.get('kit.test.js'), { via: ['helpers/kit.js'] });
+  assert.deepEqual(audit(reached, fakeLists.callers, fakeLists.importers), { ...clean, unlisted: ['helpers/kit.js', 'kit.test.js'] });
+});
+
+test('a relative require is resolved from the file that makes it: a product module with the base name of a helper is not that helper', () => {
+  const texts = fakeTree({
+    'helpers/host.js': "const { announce } = require('../../host/node/lifecycle-harness.js');\nconst file = '../../host/node/lifecycle-harness.js';\nmodule.exports = { announce, file };\n",
+    'host.test.js': "require('./helpers/host.js');\n",
+  });
+  assert.deepEqual(audit(reachers(texts, fakeLists.callers), fakeLists.callers, fakeLists.importers), clean);
+});
+
+test('a file that only names the body in a spawned case passes nothing on; a stale or misplaced entry is reported', () => {
+  const callers = { ...fakeLists.callers, 'helpers/cases.js': { kind: 'shipped', reason: 'x' }, 'gone.test.js': { kind: 'older', reason: 'x' } };
+  const texts = fakeTree({ 'helpers/cases.js': "module.exports = [{ name: 'teardownModelApp' }];\nconst teardownModelApp = 1;\n", 'cases.test.js': "require('./helpers/cases.js');\n" });
+  const importers = { 'helpers/lifecycle-harness.js': { kind: 'imports', reason: 'x', files: ['harness.test.js', 'helpers/cases.js'] } };
+  assert.deepEqual(audit(reachers(texts, callers), callers, importers), {
+    unlisted: [], twice: ['helpers/cases.js'], stale: ['gone.test.js'], misplaced: ['helpers/cases.js (under helpers/lifecycle-harness.js)'],
+  });
+});
+
+test('every test file that reaches the shared teardown body is listed with its kind and why, and every listed file still reaches it', () => {
+  const reached = reachers(tree());
+  assert.deepEqual(audit(reached), clean, 'a test reaches the shared teardown body without saying so — list it in helpers/teardown-older-callers.js (OLDER_CALLERS if it names the route, IMPORTERS under the helper it imports), or move it to the shipped route; remove what no longer reaches it');
+  for (const [file, { kind, reason }] of Object.entries(OLDER_CALLERS)) {
+    assert.ok(['older', 'both', 'shipped'].includes(kind), `${file}: kind ${kind}`);
+    assert.ok(typeof reason === 'string' && reason.length > 20, `${file}: a reason`);
+  }
+  for (const [helper, { kind, reason, files }] of Object.entries(IMPORTERS)) {
+    assert.ok(kind === 'imports' && typeof reason === 'string' && reason.length > 20 && files.length > 0, `${helper}: a reason and its files`);
+    assert.ok(reached.has(helper), `${helper} no longer reaches the older route`);
+  }
+});

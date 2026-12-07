@@ -1,0 +1,474 @@
+{
+  "contract/app-dir-and-spec": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"pass --app-dir or --spec, not both\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "pass --app-dir or --spec, not both\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/app-dir-without-value": {
+    "argv": [
+      "inspect",
+      "--app-dir"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--app-dir requires a value\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--app-dir requires a value\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-env": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app",
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--env is not a Dataverse environment URL; pass its https origin only, for example https://contoso.crm.dynamics.com\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--env is not a Dataverse environment URL; pass its https origin only, for example https://contoso.crm.dynamics.com\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-language-code": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app",
+      "--language-code",
+      "en"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--language-code is not a language code (an integer such as 1033)\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--language-code is not a language code (an integer such as 1033)\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bom-spec": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"cannot read the App Spec <RUN>/app/app-spec.json (not valid JSON)\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "cannot read the App Spec <RUN>/app/app-spec.json (not valid JSON)\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"unknown flag(s): --help\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "unknown flag(s): --help\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/inspect-env-no-receipt": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"command\":\"inspect\",\"workspaceDir\":\"<RUN>/app/.maker-workspace\",\"receipt\":\"absent\",\"quarantines\":[],\"orphanArchives\":[],\"unknownEntries\":0,\"units\":[],\"serviceReads\":0,\"clear\":true,\"nextSteps\":[\"Nothing to recover: no configuration create is recorded in this workspace.\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "contract/inspect-no-receipt": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"command\":\"inspect\",\"workspaceDir\":\"<RUN>/app/.maker-workspace\",\"receipt\":\"absent\",\"quarantines\":[],\"orphanArchives\":[],\"unknownEntries\":0,\"units\":[],\"serviceReads\":0,\"clear\":true,\"nextSteps\":[\"Nothing to recover: no configuration create is recorded in this workspace.\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "contract/inspect-spec-no-receipt": {
+    "argv": [
+      "inspect",
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"command\":\"inspect\",\"workspaceDir\":\"<RUN>/app/.maker-workspace\",\"receipt\":\"absent\",\"quarantines\":[],\"orphanArchives\":[],\"unknownEntries\":0,\"units\":[],\"serviceReads\":0,\"clear\":true,\"nextSteps\":[\"Nothing to recover: no configuration create is recorded in this workspace.\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "contract/inspect-with-unit": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app",
+      "--unit",
+      "unit-1"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--unit is not an inspect option\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--unit is not an inspect option\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/missing-deployment-settings": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer",
+      "--deployment-settings",
+      "nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"command\":\"prepare\",\"code\":\"configuration-create-approval-stale\",\"retry\":\"never\",\"error\":\"configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the workspace holds no saved unit. Next step: Inspect and prepare again. No service write occurred.\",\"reason\":\"the workspace holds no saved unit\",\"nextStep\":\"Inspect and prepare again. No service write occurred.\"}\n",
+    "stderr": "configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the workspace holds no saved unit. Next step: Inspect and prepare again. No service write occurred.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/missing-spec": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "nowhere"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"cannot read the App Spec <RUN>/nowhere/app-spec.json (ENOENT)\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "cannot read the App Spec <RUN>/nowhere/app-spec.json (ENOENT)\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"name one command: inspect, prepare or resolve\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "name one command: inspect, prepare or resolve\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-bad-resolution": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "retry"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--resolution must be accept-current, defer, cancel-unsent or quarantine-unreadable\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--resolution must be accept-current, defer, cancel-unsent or quarantine-unreadable\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-no-receipt": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"command\":\"prepare\",\"code\":\"configuration-create-approval-stale\",\"retry\":\"never\",\"error\":\"configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the workspace holds no saved unit. Next step: Inspect and prepare again. No service write occurred.\",\"reason\":\"the workspace holds no saved unit\",\"nextStep\":\"Inspect and prepare again. No service write occurred.\"}\n",
+    "stderr": "configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the workspace holds no saved unit. Next step: Inspect and prepare again. No service write occurred.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-quarantine": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--resolution",
+      "quarantine-unreadable",
+      "--acknowledge-unknown-dispatch"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"quarantine-unreadable is a resolve, with no prepare step\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "quarantine-unreadable is a resolve, with no prepare step\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-with-approval-token": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer",
+      "--approval-token",
+      "token"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--approval-token and --accept-current-private-state belong to resolve\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--approval-token and --accept-current-private-state belong to resolve\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-with-quarantine-id": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer",
+      "--quarantine-id",
+      "q1"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--quarantine-id applies only to quarantine-unreadable\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--quarantine-id applies only to quarantine-unreadable\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-without-env": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--env is required: a resolution is checked against the environment it is meant for before anything is read or changed\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--env is required: a resolution is checked against the environment it is meant for before anything is read or changed\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-without-resolution": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--resolution must be accept-current, defer, cancel-unsent or quarantine-unreadable\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--resolution must be accept-current, defer, cancel-unsent or quarantine-unreadable\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-without-unit": {
+    "argv": [
+      "prepare",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--resolution",
+      "defer"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--unit <unitId> is required (inspect lists the unit ids)\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--unit <unitId> is required (inspect lists the unit ids)\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/quarantine-no-receipt": {
+    "argv": [
+      "resolve",
+      "--app-dir",
+      "app",
+      "--resolution",
+      "quarantine-unreadable",
+      "--acknowledge-unknown-dispatch"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"command\":\"resolve\",\"code\":\"configuration-create-approval-stale\",\"retry\":\"never\",\"error\":\"configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: there is no saved state to quarantine. Next step: Inspect and prepare again. No service write occurred.\",\"reason\":\"there is no saved state to quarantine\",\"nextStep\":\"Inspect and prepare again. No service write occurred.\",\"transition\":\"quarantine\"}\n",
+    "stderr": "configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: there is no saved state to quarantine. Next step: Inspect and prepare again. No service write occurred.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/quarantine-with-unit": {
+    "argv": [
+      "resolve",
+      "--app-dir",
+      "app",
+      "--resolution",
+      "quarantine-unreadable",
+      "--acknowledge-unknown-dispatch",
+      "--unit",
+      "unit-1"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--unit does not apply to quarantine-unreadable\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--unit does not apply to quarantine-unreadable\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/quarantine-without-acknowledge": {
+    "argv": [
+      "resolve",
+      "--app-dir",
+      "app",
+      "--resolution",
+      "quarantine-unreadable"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"quarantine-unreadable needs --acknowledge-unknown-dispatch: the receipt cannot say what was sent, and a later configuration build may send those rows again at the same ids\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "quarantine-unreadable needs --acknowledge-unknown-dispatch: the receipt cannot say what was sent, and a later configuration build may send those rows again at the same ids\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/resolve-no-receipt": {
+    "argv": [
+      "resolve",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "cancel-unsent",
+      "--approval-token",
+      "token"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"command\":\"resolve\",\"code\":\"configuration-create-approval-stale\",\"retry\":\"never\",\"error\":\"configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the workspace holds no saved unit. Next step: Inspect and prepare again. No service write occurred.\",\"reason\":\"the workspace holds no saved unit\",\"nextStep\":\"Inspect and prepare again. No service write occurred.\"}\n",
+    "stderr": "configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the workspace holds no saved unit. Next step: Inspect and prepare again. No service write occurred.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/resolve-private-state-on-defer": {
+    "argv": [
+      "resolve",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer",
+      "--approval-token",
+      "token",
+      "--accept-current-private-state"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--accept-current-private-state applies only to accept-current\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--accept-current-private-state applies only to accept-current\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/resolve-without-approval-token": {
+    "argv": [
+      "resolve",
+      "--app-dir",
+      "app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--unit",
+      "unit-1",
+      "--resolution",
+      "defer"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--approval-token is required (prepare prints it)\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--approval-token is required (prepare prints it)\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/two-commands": {
+    "argv": [
+      "inspect",
+      "prepare",
+      "--app-dir",
+      "app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"name one command: inspect, prepare or resolve\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "name one command: inspect, prepare or resolve\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "repair",
+      "--app-dir",
+      "app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"name one command: inspect, prepare or resolve\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "name one command: inspect, prepare or resolve\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"unknown flag(s): --bogus\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "unknown flag(s): --bogus\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unparseable-spec": {
+    "argv": [
+      "inspect",
+      "--app-dir",
+      "app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"cannot read the App Spec <RUN>/app/app-spec.json (not valid JSON)\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "cannot read the App Spec <RUN>/app/app-spec.json (not valid JSON)\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-app-dir": {
+    "argv": [
+      "inspect"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--app-dir is required\\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\"}\n",
+    "stderr": "--app-dir is required\nUsage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] [--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] [--accept-current-private-state] [--acknowledge-unknown-dispatch] [--quarantine-id <id>] [--deployment-settings <file>] [--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]\n",
+    "files": {},
+    "requests": []
+  }
+}

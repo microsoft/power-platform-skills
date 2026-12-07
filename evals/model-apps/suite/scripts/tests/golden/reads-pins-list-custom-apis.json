@@ -1,0 +1,303 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "not-a-url"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "'not-a-url' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "not-a-url|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/entities-without-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "--entities"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --entities requires a value\nUsage: node list-custom-apis.js <envUrl> [--entities <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node list-custom-apis.js <envUrl> [--entities <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node list-custom-apis.js <envUrl> [--entities <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node list-custom-apis.js <envUrl> [--entities <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/continuation": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Custom API metadata is incomplete; the API query returned a continuation.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/duplicate-parameter": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Custom API 'contoso_Echo' request parameter 2 'A' has a duplicate uniquename.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/entities": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "--entities",
+      "account,contact"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"customApis\":[{\"name\":\"contoso_Bound\",\"displayName\":\"contoso_Bound\",\"isFunction\":false,\"bindingType\":\"Entity\",\"parameterKinds\":{\"Input\":\"String\"},\"boundEntityLogicalName\":\"account\"},{\"name\":\"contoso_Echo\",\"displayName\":\"contoso_Echo\",\"isFunction\":false,\"bindingType\":\"Global\",\"parameterKinds\":{\"Input\":\"String\"}},{\"name\":\"contoso_Function\",\"displayName\":\"contoso_Function\",\"isFunction\":true,\"bindingType\":\"Global\",\"parameterKinds\":{}}]}\n",
+    "stderr": "",
+    "files": {
+      "requests.json": "2412131f80f7c94554eaa7153c088fba5b54e786b6606e1f2b0a2f4d41e508b4"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200%20or%20(boundentitylogicalname%20eq%20'account'%20or%20boundentitylogicalname%20eq%20'contact'))&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/expansion-missing": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Custom API request/response type metadata is unreadable or unsupported.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/lookup-unreadable": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Custom API 'contoso_Echo' request parameter 1 'Ref' metadata is unreadable: lookup isoptional must be boolean.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/lookups-and-kinds": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "--entities",
+      " account , ,contact"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"customApis\":[{\"name\":\"constructor\",\"displayName\":\"constructor\",\"isFunction\":false,\"bindingType\":\"Global\",\"parameterKinds\":{\"constructor\":\"Boolean\"}},{\"name\":\"contoso_alpha\",\"displayName\":\"contoso_alpha\",\"isFunction\":true,\"bindingType\":\"Entity\",\"parameterKinds\":{},\"boundEntityLogicalName\":\"contact\",\"lookupParameters\":{\"Any\":{\"isOptional\":false}}},{\"name\":\"contoso_Zeta\",\"displayName\":\"contoso_Zeta\",\"isFunction\":false,\"bindingType\":\"Global\",\"parameterKinds\":{\"Count\":\"Integer\",\"Odd\":\"Guid\"},\"lookupParameters\":{\"Target\":{\"isOptional\":true,\"logicalEntityName\":\"account\"}}}]}\n",
+    "stderr": "",
+    "files": {
+      "requests.json": "2412131f80f7c94554eaa7153c088fba5b54e786b6606e1f2b0a2f4d41e508b4"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200%20or%20(boundentitylogicalname%20eq%20'account'%20or%20boundentitylogicalname%20eq%20'contact'))&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/no-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Custom API metadata is unreadable: expected an API value array.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/none": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"customApis\":[]}\n",
+    "stderr": "",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/privacy-unreadable": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Custom API privacy metadata is unreadable.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/refused-404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "List custom APIs failed: HTTP 404 — Resource not found.\n",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/unbound": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"customApis\":[{\"name\":\"contoso_Echo\",\"displayName\":\"contoso_Echo\",\"isFunction\":false,\"bindingType\":\"Global\",\"parameterKinds\":{\"Input\":\"String\"}},{\"name\":\"contoso_Function\",\"displayName\":\"contoso_Function\",\"isFunction\":true,\"bindingType\":\"Global\",\"parameterKinds\":{}}]}\n",
+    "stderr": "",
+    "files": {
+      "requests.json": "d94143812e15c0725bcd3a9143ac98e85a800c60e80d32a9c9598ce215528d11"
+    },
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate&$filter=isprivate%20eq%20false%20and%20(bindingtype%20eq%200)&$expand=CustomAPIRequestParameters(%24select%3Duniquename%2Ctype%2Cisoptional%2Clogicalentityname)%2CCustomAPIResponseProperties(%24select%3Dtype)",
+        "headers": {},
+        "body": null
+      }
+    ]
+  }
+}

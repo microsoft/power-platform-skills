@@ -1,0 +1,5531 @@
+{
+  "catalog": {
+    "kinds": [
+      "form",
+      "dashboard",
+      "businessRule",
+      "bpf",
+      "view",
+      "chart"
+    ],
+    "hostSlots": {
+      "subgrid": [
+        "formHostSection",
+        "formHostCell",
+        "formHostControl"
+      ],
+      "quickView": [
+        "formHostCell",
+        "formHostControl"
+      ],
+      "timeline": [
+        "formHostSection",
+        "formHostCell"
+      ]
+    },
+    "capabilities": [
+      [
+        "form",
+        {
+          "value": {
+            "catalogKind": "form",
+            "family": "form",
+            "bindingKind": "form",
+            "helper": "form-layout",
+            "sdkRow": "systemform",
+            "rootKind": "form",
+            "scope": "table",
+            "native": "main-only",
+            "childKinds": [
+              "formTab",
+              "formSection",
+              "formCell",
+              "formControl",
+              "formHostSection",
+              "formHostCell",
+              "formHostControl",
+              "formSpacer"
+            ]
+          }
+        }
+      ],
+      [
+        "dashboard",
+        {
+          "value": {
+            "catalogKind": "dashboard",
+            "family": "dashboard",
+            "bindingKind": "dashboard",
+            "helper": "dashboard",
+            "sdkRow": "systemform",
+            "rootKind": "dashboard",
+            "scope": "solution",
+            "native": false,
+            "childKinds": [
+              "dashboardSeedTab",
+              "dashboardSeedSection",
+              "dashboardCell",
+              "dashboardControl"
+            ]
+          }
+        }
+      ],
+      [
+        "businessRule",
+        {
+          "value": {
+            "catalogKind": "businessRule",
+            "family": "rule",
+            "bindingKind": "business-rule",
+            "helper": "business-rule",
+            "sdkRow": "workflow",
+            "rootKind": "businessRule",
+            "scope": "table",
+            "native": false,
+            "childKinds": []
+          }
+        }
+      ],
+      [
+        "bpf",
+        {
+          "value": {
+            "catalogKind": "bpf",
+            "family": "bpf",
+            "bindingKind": "bpf",
+            "helper": "business-process-flow",
+            "sdkRow": "workflow",
+            "rootKind": "bpf",
+            "scope": "table",
+            "native": false,
+            "childKinds": [
+              "bpfStage",
+              "bpfStep"
+            ]
+          }
+        }
+      ],
+      [
+        "view",
+        {
+          "value": {
+            "catalogKind": "view",
+            "family": "view",
+            "bindingKind": "view",
+            "helper": "view-reconcile",
+            "sdkRow": "savedquery",
+            "rootKind": "view",
+            "scope": "table",
+            "native": true,
+            "childKinds": []
+          }
+        }
+      ],
+      [
+        "chart",
+        {
+          "value": {
+            "catalogKind": "chart",
+            "family": "chart",
+            "bindingKind": "chart",
+            "helper": "chart-reconcile",
+            "sdkRow": "savedqueryvisualization",
+            "rootKind": "chart",
+            "scope": "table",
+            "native": false,
+            "childKinds": []
+          }
+        }
+      ],
+      [
+        "formPageEmbed",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "form-layout",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'form-layout' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "dashboard-tile",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'dashboard-tile' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "web-resource",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'web-resource' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "business-rule",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-rule' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "business-process-flow",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-process-flow' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "command",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'command' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "appaction",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'appaction' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "fieldSecurityProfile",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'fieldSecurityProfile' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "genPage",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'genPage' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "table",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'table' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "formTab",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formTab' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "toString",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'toString' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "__proto__",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '__proto__' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "constructor",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'constructor' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "hasOwnProperty",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'hasOwnProperty' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "Form",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'Form' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "undefined",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "null",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'null' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "7",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '7' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ]
+    ],
+    "admitted": {
+      "size": 12,
+      "frozen": true,
+      "entries": [
+        {
+          "catalogKind": "form",
+          "key": "contoso_item|main|item main",
+          "bindingKind": "form",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "main",
+            "item main"
+          ],
+          "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "incarnation": {
+            "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "form",
+          "key": "contoso_item|quick|quick",
+          "bindingKind": "form",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            7,
+            "item-quick"
+          ],
+          "derivedId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "stableId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "incarnation": {
+            "identity": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "dashboard",
+          "key": "sales board",
+          "bindingKind": "dashboard",
+          "scope": {
+            "kind": "solution",
+            "solution": "contoso_core"
+          },
+          "keyParts": [
+            "Standard",
+            "",
+            "sales board"
+          ],
+          "derivedId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "stableId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "incarnation": {
+            "identity": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "dashboard",
+          "key": "ops",
+          "bindingKind": "dashboard",
+          "scope": {
+            "kind": "solution",
+            "solution": "contoso_core"
+          },
+          "keyParts": [
+            "Standard",
+            "contoso_item",
+            "ops-board"
+          ],
+          "derivedId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "stableId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "incarnation": {
+            "identity": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "businessRule",
+          "key": "require-phone",
+          "bindingKind": "business-rule",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "require phone"
+          ],
+          "derivedId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "stableId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "incarnation": {
+            "identity": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "businessRule",
+          "key": "rule-x",
+          "bindingKind": "business-rule",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_order"
+          },
+          "keyParts": [
+            "rule-x"
+          ],
+          "derivedId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "stableId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "incarnation": {
+            "identity": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "bpf",
+          "key": "lead-flow",
+          "bindingKind": "bpf",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_lead"
+          },
+          "keyParts": [
+            "lead flow"
+          ],
+          "derivedId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "stableId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "incarnation": {
+            "identity": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "bpf",
+          "key": "order-flow",
+          "bindingKind": "bpf",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_order"
+          },
+          "keyParts": [
+            "order-flow"
+          ],
+          "derivedId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "stableId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "incarnation": {
+            "identity": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "view",
+          "key": "contoso_item|0|active items",
+          "bindingKind": "view",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            0,
+            "active items"
+          ],
+          "derivedId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "stableId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "incarnation": {
+            "identity": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "view",
+          "key": "contoso_item|64|lookup",
+          "bindingKind": "view",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            64,
+            "item-lookup"
+          ],
+          "derivedId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "stableId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "incarnation": {
+            "identity": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "chart",
+          "key": "contoso_item|by owner",
+          "bindingKind": "chart",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "items by owner"
+          ],
+          "derivedId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "stableId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "incarnation": {
+            "identity": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "chart",
+          "key": "contoso_item|by-state",
+          "bindingKind": "chart",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "by-state"
+          ],
+          "derivedId": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "stableId": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "incarnation": {
+            "identity": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "epoch": 0,
+            "rootId": null
+          }
+        }
+      ],
+      "entriesFrozen": true,
+      "entriesFresh": true,
+      "isCatalog": true
+    },
+    "lookups": [
+      {
+        "kind": "form",
+        "key": "contoso_item|main|item main",
+        "has": true,
+        "get": {
+          "catalogKind": "form",
+          "key": "contoso_item|main|item main",
+          "bindingKind": "form",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "main",
+            "item main"
+          ],
+          "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "incarnation": {
+            "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "source": "derived",
+            "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "bindingKind": "form"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "bindingKind": "form"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of form 'contoso_item|main|item main' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "source": "derived",
+            "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "bindingKind": "form"
+          }
+        },
+        "incarnation": {
+          "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "form",
+        "key": "contoso_item|quick|quick",
+        "has": true,
+        "get": {
+          "catalogKind": "form",
+          "key": "contoso_item|quick|quick",
+          "bindingKind": "form",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            7,
+            "item-quick"
+          ],
+          "derivedId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "stableId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "incarnation": {
+            "identity": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "source": "derived",
+            "derivedId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "bindingKind": "form"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "bindingKind": "form"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of form 'contoso_item|quick|quick' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "source": "derived",
+            "derivedId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "bindingKind": "form"
+          }
+        },
+        "incarnation": {
+          "identity": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "dashboard",
+        "key": "sales board",
+        "has": true,
+        "get": {
+          "catalogKind": "dashboard",
+          "key": "sales board",
+          "bindingKind": "dashboard",
+          "scope": {
+            "kind": "solution",
+            "solution": "contoso_core"
+          },
+          "keyParts": [
+            "Standard",
+            "",
+            "sales board"
+          ],
+          "derivedId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "stableId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "incarnation": {
+            "identity": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "source": "derived",
+            "derivedId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "bindingKind": "dashboard"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "bindingKind": "dashboard"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of dashboard 'sales board' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "source": "derived",
+            "derivedId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "bindingKind": "dashboard"
+          }
+        },
+        "incarnation": {
+          "identity": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "dashboard",
+        "key": "ops",
+        "has": true,
+        "get": {
+          "catalogKind": "dashboard",
+          "key": "ops",
+          "bindingKind": "dashboard",
+          "scope": {
+            "kind": "solution",
+            "solution": "contoso_core"
+          },
+          "keyParts": [
+            "Standard",
+            "contoso_item",
+            "ops-board"
+          ],
+          "derivedId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "stableId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "incarnation": {
+            "identity": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "source": "derived",
+            "derivedId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "bindingKind": "dashboard"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "bindingKind": "dashboard"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of dashboard 'ops' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "source": "derived",
+            "derivedId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "bindingKind": "dashboard"
+          }
+        },
+        "incarnation": {
+          "identity": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "businessRule",
+        "key": "require-phone",
+        "has": true,
+        "get": {
+          "catalogKind": "businessRule",
+          "key": "require-phone",
+          "bindingKind": "business-rule",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "require phone"
+          ],
+          "derivedId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "stableId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "incarnation": {
+            "identity": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "source": "derived",
+            "derivedId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "bindingKind": "business-rule"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "bindingKind": "business-rule"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of businessRule 'require-phone' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "source": "derived",
+            "derivedId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "bindingKind": "business-rule"
+          }
+        },
+        "incarnation": {
+          "identity": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "businessRule",
+        "key": "rule-x",
+        "has": true,
+        "get": {
+          "catalogKind": "businessRule",
+          "key": "rule-x",
+          "bindingKind": "business-rule",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_order"
+          },
+          "keyParts": [
+            "rule-x"
+          ],
+          "derivedId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "stableId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "incarnation": {
+            "identity": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "source": "derived",
+            "derivedId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "bindingKind": "business-rule"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "bindingKind": "business-rule"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of businessRule 'rule-x' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "source": "derived",
+            "derivedId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "bindingKind": "business-rule"
+          }
+        },
+        "incarnation": {
+          "identity": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "bpf",
+        "key": "lead-flow",
+        "has": true,
+        "get": {
+          "catalogKind": "bpf",
+          "key": "lead-flow",
+          "bindingKind": "bpf",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_lead"
+          },
+          "keyParts": [
+            "lead flow"
+          ],
+          "derivedId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "stableId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "incarnation": {
+            "identity": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "source": "derived",
+            "derivedId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "bindingKind": "bpf"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "bindingKind": "bpf"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of bpf 'lead-flow' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "source": "derived",
+            "derivedId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "bindingKind": "bpf"
+          }
+        },
+        "incarnation": {
+          "identity": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "bpf",
+        "key": "order-flow",
+        "has": true,
+        "get": {
+          "catalogKind": "bpf",
+          "key": "order-flow",
+          "bindingKind": "bpf",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_order"
+          },
+          "keyParts": [
+            "order-flow"
+          ],
+          "derivedId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "stableId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "incarnation": {
+            "identity": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "source": "derived",
+            "derivedId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "bindingKind": "bpf"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "bindingKind": "bpf"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of bpf 'order-flow' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "source": "derived",
+            "derivedId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "bindingKind": "bpf"
+          }
+        },
+        "incarnation": {
+          "identity": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "view",
+        "key": "contoso_item|0|active items",
+        "has": true,
+        "get": {
+          "catalogKind": "view",
+          "key": "contoso_item|0|active items",
+          "bindingKind": "view",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            0,
+            "active items"
+          ],
+          "derivedId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "stableId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "incarnation": {
+            "identity": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "source": "derived",
+            "derivedId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "bindingKind": "view"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "bindingKind": "view"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of view 'contoso_item|0|active items' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "source": "derived",
+            "derivedId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "bindingKind": "view"
+          }
+        },
+        "incarnation": {
+          "identity": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "view",
+        "key": "contoso_item|64|lookup",
+        "has": true,
+        "get": {
+          "catalogKind": "view",
+          "key": "contoso_item|64|lookup",
+          "bindingKind": "view",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            64,
+            "item-lookup"
+          ],
+          "derivedId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "stableId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "incarnation": {
+            "identity": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "source": "derived",
+            "derivedId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "bindingKind": "view"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "bindingKind": "view"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of view 'contoso_item|64|lookup' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "source": "derived",
+            "derivedId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "bindingKind": "view"
+          }
+        },
+        "incarnation": {
+          "identity": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "chart",
+        "key": "contoso_item|by owner",
+        "has": true,
+        "get": {
+          "catalogKind": "chart",
+          "key": "contoso_item|by owner",
+          "bindingKind": "chart",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "items by owner"
+          ],
+          "derivedId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "stableId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "incarnation": {
+            "identity": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "source": "derived",
+            "derivedId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "bindingKind": "chart"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "bindingKind": "chart"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of chart 'contoso_item|by owner' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "source": "derived",
+            "derivedId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "bindingKind": "chart"
+          }
+        },
+        "incarnation": {
+          "identity": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "chart",
+        "key": "contoso_item|by-state",
+        "has": true,
+        "get": {
+          "catalogKind": "chart",
+          "key": "contoso_item|by-state",
+          "bindingKind": "chart",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "by-state"
+          ],
+          "derivedId": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "stableId": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "incarnation": {
+            "identity": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        "getIsEntry": true,
+        "identity": {
+          "value": {
+            "id": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "source": "derived",
+            "derivedId": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "bindingKind": "chart"
+          }
+        },
+        "identityActual": {
+          "value": {
+            "id": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "source": "actual",
+            "derivedId": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "bindingKind": "chart"
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual id of chart 'contoso_item|by-state' is not a GUID",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "value": {
+            "id": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "source": "derived",
+            "derivedId": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "bindingKind": "chart"
+          }
+        },
+        "incarnation": {
+          "identity": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "epoch": 0,
+          "rootId": null
+        },
+        "route": "composite",
+        "routeCatalogKind": "composite"
+      },
+      {
+        "kind": "form",
+        "key": "contoso_item|main|other",
+        "has": false,
+        "get": null,
+        "getIsEntry": false,
+        "identity": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'contoso_item|main|other' is not declared in the plan",
+            "create": {
+              "kind": "form",
+              "key": "contoso_item|main|other"
+            },
+            "transient": false
+          }
+        },
+        "identityActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'contoso_item|main|other' is not declared in the plan",
+            "create": {
+              "kind": "form",
+              "key": "contoso_item|main|other"
+            },
+            "transient": false
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'contoso_item|main|other' is not declared in the plan",
+            "create": {
+              "kind": "form",
+              "key": "contoso_item|main|other"
+            },
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'contoso_item|main|other' is not declared in the plan",
+            "create": {
+              "kind": "form",
+              "key": "contoso_item|main|other"
+            },
+            "transient": false
+          }
+        },
+        "incarnation": null,
+        "route": "legacy",
+        "routeCatalogKind": "legacy"
+      },
+      {
+        "kind": "dashboard",
+        "key": "contoso_item|main|item main",
+        "has": false,
+        "get": null,
+        "getIsEntry": false,
+        "identity": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: dashboard 'contoso_item|main|item main' is not declared in the plan",
+            "create": {
+              "kind": "dashboard",
+              "key": "contoso_item|main|item main"
+            },
+            "transient": false
+          }
+        },
+        "identityActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: dashboard 'contoso_item|main|item main' is not declared in the plan",
+            "create": {
+              "kind": "dashboard",
+              "key": "contoso_item|main|item main"
+            },
+            "transient": false
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: dashboard 'contoso_item|main|item main' is not declared in the plan",
+            "create": {
+              "kind": "dashboard",
+              "key": "contoso_item|main|item main"
+            },
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: dashboard 'contoso_item|main|item main' is not declared in the plan",
+            "create": {
+              "kind": "dashboard",
+              "key": "contoso_item|main|item main"
+            },
+            "transient": false
+          }
+        },
+        "incarnation": null,
+        "route": "legacy",
+        "routeCatalogKind": "legacy"
+      },
+      {
+        "kind": "formPageEmbed",
+        "key": "contoso_item|main|item main",
+        "has": false,
+        "get": null,
+        "getIsEntry": false,
+        "identity": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "identityActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "incarnation": null,
+        "route": "legacy",
+        "routeCatalogKind": "legacy"
+      },
+      {
+        "kind": "form",
+        "key": "undefined",
+        "has": false,
+        "get": null,
+        "getIsEntry": false,
+        "identity": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'undefined' is not declared in the plan",
+            "create": {
+              "kind": "form"
+            },
+            "transient": false
+          }
+        },
+        "identityActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'undefined' is not declared in the plan",
+            "create": {
+              "kind": "form"
+            },
+            "transient": false
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'undefined' is not declared in the plan",
+            "create": {
+              "kind": "form"
+            },
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'undefined' is not declared in the plan",
+            "create": {
+              "kind": "form"
+            },
+            "transient": false
+          }
+        },
+        "incarnation": null,
+        "route": "legacy",
+        "routeCatalogKind": "legacy"
+      },
+      {
+        "kind": "undefined",
+        "key": "k",
+        "has": false,
+        "get": null,
+        "getIsEntry": false,
+        "identity": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "identityActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "identityBadActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "identityNullActual": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind the composite create port protects",
+            "transient": false
+          }
+        },
+        "incarnation": null,
+        "route": "legacy",
+        "routeCatalogKind": "legacy"
+      }
+    ],
+    "children": [
+      [
+        "form",
+        "contoso_item|main|item main",
+        {
+          "value": {
+            "rootId": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "childIds": {
+              "tab:general": "b427ec9b-1cd4-5169-a2a5-3ee06fe2655c",
+              "section:general/details": "3769ead1-0098-52bc-ad0d-669f0253b4b0",
+              "cell:name": "235da6b3-8607-5324-89a6-eedebf7ca735",
+              "control:name": "b6adab88-3270-5e45-9557-4732006a990a",
+              "section:subgrid:rel": "a386a65b-b877-521a-89a6-edaffdf683df",
+              "cell:subgrid:rel": "0fbba06d-907d-51cb-8954-d36db780bfe0",
+              "control:subgrid:rel": "87537ba0-59ad-5d82-ad55-4b8182c8b7d9",
+              "cell:quickview:parent": "3c02e470-4fd5-5396-987a-c8047a5cfea7",
+              "control:quickview:parent": "51d0bfd4-67da-5393-90fe-990a1a00ef4f",
+              "section:timeline": "e8d50a5c-82ae-50e1-8dfe-c1b65616bf48",
+              "cell:timeline": "33128126-d654-5a05-bf15-283fc7d3d03d",
+              "spacer:1": "b8a9ca65-c141-583e-b425-149d1e461433"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "childIds": {
+              "tab:general": "c7b9fa0a-e9ac-5a81-8b63-4d5c19ae3f32",
+              "section:general/details": "fdd5163b-dd49-5920-b1b8-817da219710a",
+              "cell:name": "747ebef3-da8c-5173-8718-87916bcf9ca2",
+              "control:name": "1cb1100e-359e-51ef-992c-c9ae98921982",
+              "section:subgrid:rel": "392e92e0-9361-5d76-b769-add13cf2151b",
+              "cell:subgrid:rel": "4d035469-d50b-54f8-9f90-f4289c409a70",
+              "control:subgrid:rel": "a32c2927-4aec-535d-8203-f926a310c41d",
+              "cell:quickview:parent": "9eefb280-1371-52ed-908e-e5d7868a778d",
+              "control:quickview:parent": "fa1eb0a2-5a71-5994-9df4-9a9ad91c7cf5",
+              "section:timeline": "bbc223b4-d8ac-5da6-b9a6-e5f19b7fe135",
+              "cell:timeline": "3c167e0a-6f4b-597c-8f2d-7da88d417461",
+              "spacer:1": "60aeaaba-b5a7-5336-b4a9-32ca60b62530"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "childIds": {
+              "tab:general": "b427ec9b-1cd4-5169-a2a5-3ee06fe2655c",
+              "section:general/details": "3769ead1-0098-52bc-ad0d-669f0253b4b0",
+              "cell:name": "235da6b3-8607-5324-89a6-eedebf7ca735",
+              "control:name": "b6adab88-3270-5e45-9557-4732006a990a",
+              "section:subgrid:rel": "a386a65b-b877-521a-89a6-edaffdf683df",
+              "cell:subgrid:rel": "0fbba06d-907d-51cb-8954-d36db780bfe0",
+              "control:subgrid:rel": "87537ba0-59ad-5d82-ad55-4b8182c8b7d9",
+              "cell:quickview:parent": "3c02e470-4fd5-5396-987a-c8047a5cfea7",
+              "control:quickview:parent": "51d0bfd4-67da-5393-90fe-990a1a00ef4f",
+              "section:timeline": "e8d50a5c-82ae-50e1-8dfe-c1b65616bf48",
+              "cell:timeline": "33128126-d654-5a05-bf15-283fc7d3d03d",
+              "spacer:1": "b8a9ca65-c141-583e-b425-149d1e461433"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "childIds": {}
+          }
+        }
+      ],
+      [
+        "dashboard",
+        "sales board",
+        {
+          "value": {
+            "rootId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "childIds": {
+              "seed-tab": "4efacda7-6280-5222-9902-0c6f7fa0f520",
+              "seed-section": "55e07961-666b-52b3-9a40-6e9b393e5380",
+              "tile:a:cell": "858794f8-6d9f-5efe-92dc-8423d49a30f2",
+              "tile:a:control": "c1412ffa-36bf-52fd-b7a8-e5c84ca36c10"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "childIds": {
+              "seed-tab": "5cfc1399-8df9-5ed3-a5d5-1cf5796df936",
+              "seed-section": "83068bca-4643-5013-a10e-28196bbc5158",
+              "tile:a:cell": "db298214-d817-5269-92bf-24be3abc0af1",
+              "tile:a:control": "d93e6463-d5a3-56e0-a3c2-10d9bafde4db"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "childIds": {
+              "seed-tab": "4efacda7-6280-5222-9902-0c6f7fa0f520",
+              "seed-section": "55e07961-666b-52b3-9a40-6e9b393e5380",
+              "tile:a:cell": "858794f8-6d9f-5efe-92dc-8423d49a30f2",
+              "tile:a:control": "c1412ffa-36bf-52fd-b7a8-e5c84ca36c10"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "childIds": {}
+          }
+        }
+      ],
+      [
+        "bpf",
+        "lead-flow",
+        {
+          "value": {
+            "rootId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "childIds": {
+              "stage:qualify": "9f4b5ebd-2835-5897-a56e-bb3a22ccd7bc",
+              "step:qualify/phone": "49fcf9c9-aac0-50d9-9168-e0e68bf7f601",
+              "step:close/won": "e7ad60dd-433f-562e-816a-1d3c4f944990"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "childIds": {
+              "stage:qualify": "75512e00-9249-5cd7-9478-c87e89824c4d",
+              "step:qualify/phone": "bc3eb2fb-eef4-5c3a-a7be-f8baff56cc94",
+              "step:close/won": "e7ad60dd-433f-562e-816a-1d3c4f944990"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "childIds": {
+              "stage:qualify": "9f4b5ebd-2835-5897-a56e-bb3a22ccd7bc",
+              "step:qualify/phone": "49fcf9c9-aac0-50d9-9168-e0e68bf7f601",
+              "step:close/won": "e7ad60dd-433f-562e-816a-1d3c4f944990"
+            }
+          }
+        },
+        {
+          "value": {
+            "rootId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "childIds": {}
+          }
+        }
+      ],
+      [
+        "businessRule",
+        "require-phone",
+        {
+          "value": {
+            "rootId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "childIds": {}
+          }
+        }
+      ],
+      [
+        "view",
+        "contoso_item|0|active items",
+        {
+          "value": {
+            "rootId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "childIds": {}
+          }
+        }
+      ],
+      [
+        "chart",
+        "contoso_item|by owner",
+        {
+          "value": {
+            "rootId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "a1b2c3d4-0000-4000-8000-0000000000aa",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "childIds": {}
+          }
+        },
+        {
+          "value": {
+            "rootId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "childIds": {}
+          }
+        }
+      ]
+    ],
+    "refusedChildren": [
+      [
+        "children not an array",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the children of form must be an array",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a child with no locator",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a child of form has no locator",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a null child",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a child of form has no locator",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "one locator twice",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form names the child 'x' twice",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a child kind of another root",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: form has no child kind 'dashboardSeedTab'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an unknown child kind",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: form has no child kind 'formRow'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a business rule child",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: businessRule has no child kind 'formTab'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "key parts not an array",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: the key of formTab must be an array",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "too few parts",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: the key of formSection has 1 part(s); expected 2",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "too many parts",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: the key of formTab has 2 part(s); expected 1",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a one-part step",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: the key of bpfStep has 1 part(s); expected 2",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an empty tab key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: tab key must be a non-empty string",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a malformed field",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: field 'bad field' is not a valid logical name",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a host the form keeps no ids for",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "create identity: 'chart' is not a form host this build keeps ids for",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a quick view section slot",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "create identity: a quickView host has no formHostSection slot",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a timeline control slot",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "create identity: a timeline host has no formHostControl slot",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a timeline host key that is not the literal",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: a timeline host key must be 'timeline'; got \"notes\"",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a seed tab slot that is not the literal",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: the dashboard seed tab key must be 'seed-tab'; got \"tab\"",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a dashboard cell slot that is not the literal",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: a dashboard cell slot must be 'cell'; got \"control\"",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "two children that are one row",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form has two children that are one row ('a' and 'b')",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a step with no parent",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the step 'x' needs exactly one parent: a stage it reserves with (parentLocator) or an actual stage id (actualParentId)",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a step with both parents",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the step 'x' needs exactly one parent: a stage it reserves with (parentLocator) or an actual stage id (actualParentId)",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a stage with a parent",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a bpfStage is derived under the bpf itself and takes no other parent",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a step under a step",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the step 'y' names 'x', which is not a stage of this flow",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a step under a missing stage",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the step 'x' names 'nowhere', which is not a stage of this flow",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a step whose stage key is not its stage",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the step 'x' carries the stage key 'other' but sits under the stage 's'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an actual stage id that is no GUID",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the actual stage id of the step 'x' is not a GUID",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a key the plan does not declare",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'contoso_item|main|undeclared' is not declared in the plan",
+            "create": {
+              "kind": "form",
+              "key": "contoso_item|main|undeclared"
+            },
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a kind the composite port does not protect",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ]
+    ],
+    "free": {
+      "identityOfEntry": {
+        "value": {
+          "id": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "source": "derived",
+          "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "bindingKind": "form"
+        }
+      },
+      "identityOfEntryAsAnotherKind": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: the entry is a form, not a dashboard",
+          "transient": false
+        }
+      },
+      "identityOfEntryAsAnAlias": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-unsupported",
+          "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+          "transient": false
+        }
+      },
+      "identityOfKeyWithoutCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+          "transient": false
+        }
+      },
+      "identityOfKeyWithCatalog": {
+        "value": {
+          "id": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "source": "derived",
+          "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "bindingKind": "form"
+        }
+      },
+      "identityOfKeyWithNoOptions": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+          "transient": false
+        }
+      },
+      "reserveOfEntryWithoutCatalog": {
+        "value": {
+          "rootId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "childIds": {
+            "tab:x": "9d15b5e7-d67c-5236-ad5d-1754bcaa7c48"
+          }
+        }
+      },
+      "reserveOfKeyWithoutCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+          "transient": false
+        }
+      },
+      "routeOfEntry": "composite",
+      "routeOfEntryWithItsCatalog": "composite",
+      "routeOfEntryWithNoCatalog": "composite",
+      "routeOfEntryWithNull": "legacy",
+      "routeOfKeyWithoutCatalog": "legacy",
+      "routeMalformed": [
+        "legacy",
+        "legacy",
+        "legacy",
+        "legacy",
+        "legacy",
+        "legacy",
+        "legacy",
+        "legacy",
+        "legacy"
+      ],
+      "routeOfThrowingGetter": "legacy",
+      "routeWithNullOptions": {
+        "threw": {
+          "name": "TypeError",
+          "code": null
+        }
+      },
+      "isCatalog": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    "forged": {
+      "entryIdentityWithoutCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' needs its catalog",
+          "transient": false
+        }
+      },
+      "entryIdentityWithCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' is not declared in the plan",
+          "create": {
+            "kind": "form",
+            "key": {
+              "catalogKind": "form",
+              "key": "contoso_item|main|item main",
+              "bindingKind": "form",
+              "scope": {
+                "kind": "table",
+                "solution": "contoso_core",
+                "table": "contoso_item"
+              },
+              "keyParts": [
+                "main",
+                "item main"
+              ],
+              "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "incarnation": {
+                "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+                "epoch": 0,
+                "rootId": null
+              }
+            }
+          },
+          "transient": false
+        }
+      },
+      "entryIdentityThroughCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' is not declared in the plan",
+          "create": {
+            "kind": "form",
+            "key": {
+              "catalogKind": "form",
+              "key": "contoso_item|main|item main",
+              "bindingKind": "form",
+              "scope": {
+                "kind": "table",
+                "solution": "contoso_core",
+                "table": "contoso_item"
+              },
+              "keyParts": [
+                "main",
+                "item main"
+              ],
+              "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "incarnation": {
+                "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+                "epoch": 0,
+                "rootId": null
+              }
+            }
+          },
+          "transient": false
+        }
+      },
+      "hostileIdentityThroughCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' is not declared in the plan",
+          "create": {
+            "kind": "form",
+            "key": {
+              "catalogKind": "form",
+              "key": "contoso_item|main|item main",
+              "bindingKind": "form",
+              "scope": {
+                "kind": "table",
+                "solution": "contoso_core",
+                "table": "contoso_item"
+              },
+              "keyParts": [
+                "main",
+                "item main"
+              ],
+              "derivedId": "f0000000-0000-4000-8000-0000000000ff",
+              "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "incarnation": {
+                "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+                "epoch": 0,
+                "rootId": null
+              }
+            }
+          },
+          "transient": false
+        }
+      },
+      "hostileIdentityWithoutCatalog": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' needs its catalog",
+          "transient": false
+        }
+      },
+      "inheritedIdentity": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' needs its catalog",
+          "transient": false
+        }
+      },
+      "entryReserve": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: form '[object Object]' is not declared in the plan",
+          "create": {
+            "kind": "form",
+            "key": {
+              "catalogKind": "form",
+              "key": "contoso_item|main|item main",
+              "bindingKind": "form",
+              "scope": {
+                "kind": "table",
+                "solution": "contoso_core",
+                "table": "contoso_item"
+              },
+              "keyParts": [
+                "main",
+                "item main"
+              ],
+              "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+              "incarnation": {
+                "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+                "epoch": 0,
+                "rootId": null
+              }
+            }
+          },
+          "transient": false
+        }
+      },
+      "entryRoute": "legacy",
+      "entryRouteWithCatalog": "composite",
+      "entryRouteThroughCatalog": "composite",
+      "hostileRouteThroughCatalog": "composite",
+      "inheritedRoute": "legacy",
+      "inheritedRouteThroughCatalog": "composite",
+      "catalogs": [
+        {
+          "isCatalog": false,
+          "identity": {
+            "threw": {
+              "name": "CreateIdentityError",
+              "code": "create-identity-invalid",
+              "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+              "transient": false
+            }
+          },
+          "reserve": {
+            "threw": {
+              "name": "CreateIdentityError",
+              "code": "create-identity-invalid",
+              "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+              "transient": false
+            }
+          },
+          "route": "legacy",
+          "routeEntry": "legacy"
+        },
+        {
+          "isCatalog": false,
+          "identity": {
+            "threw": {
+              "name": "CreateIdentityError",
+              "code": "create-identity-invalid",
+              "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+              "transient": false
+            }
+          },
+          "reserve": {
+            "threw": {
+              "name": "CreateIdentityError",
+              "code": "create-identity-invalid",
+              "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+              "transient": false
+            }
+          },
+          "route": "legacy",
+          "routeEntry": "legacy"
+        },
+        {
+          "isCatalog": false,
+          "identity": {
+            "threw": {
+              "name": "CreateIdentityError",
+              "code": "create-identity-invalid",
+              "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+              "transient": false
+            }
+          },
+          "reserve": {
+            "threw": {
+              "name": "CreateIdentityError",
+              "code": "create-identity-invalid",
+              "message": "creates: form 'contoso_item|main|item main' needs its catalog",
+              "transient": false
+            }
+          },
+          "route": "legacy",
+          "routeEntry": "legacy"
+        }
+      ],
+      "madeCatalogOwnMethod": {
+        "value": {
+          "id": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "source": "derived",
+          "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "bindingKind": "form"
+        }
+      }
+    },
+    "twoCatalogs": {
+      "equalEntries": true,
+      "sameEntryObject": false,
+      "entryOfOneThroughTheOther": {
+        "value": {
+          "id": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "source": "derived",
+          "derivedId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "bindingKind": "form"
+        }
+      },
+      "routeOfOneThroughTheOther": "legacy",
+      "routeOfOneWithTheOther": "legacy",
+      "routeOfTheOtherWithItsOwn": "composite",
+      "reserveOfOneThroughTheOther": {
+        "value": {
+          "rootId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "childIds": {
+            "tab:x": "9d15b5e7-d67c-5236-ad5d-1754bcaa7c48"
+          }
+        }
+      },
+      "empty": {
+        "size": 0,
+        "entries": [],
+        "isCatalog": true
+      },
+      "emptyWithOptions": {
+        "size": 0,
+        "isCatalog": true
+      }
+    },
+    "refusedIntents": [
+      [
+        "not an array (a string)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the catalog intents must be an array",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "not an array (an object)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the catalog intents must be an array",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a null intent",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a catalog intent must be an object",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a string intent",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a catalog intent must be an object",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an unknown kind",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'chrat' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an alias kind (formPageEmbed)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an alias kind (form-layout)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'form-layout' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an alias kind (business-rule)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-rule' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an alias kind (web-resource)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'web-resource' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a descriptor the composite port does not protect (appaction)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'appaction' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a gated descriptor (fieldSecurityProfile)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'fieldSecurityProfile' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an inherited name (toString)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'toString' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an inherited name (__proto__)",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '__proto__' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no kind",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind the composite create port protects",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form needs a plan key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an empty key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form needs a plan key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a number key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form needs a plan key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no scope",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'k' needs a table scope",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a solution scope for a form",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'k' needs a table scope",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a table scope for a dashboard",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: dashboard 'd' needs a solution scope",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a scope with no solution",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: table scope solution 'undefined' is not a valid logical name",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a scope with no table",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: table scope table 'undefined' is not a valid logical name",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a malformed table name",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: table scope table 'contoso item' is not a valid logical name",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a form type that is no subtype",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: formType 'main form' is not a subtype",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a form with no name and no key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: name must be a non-empty string",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a form with no declaration",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: formType 'undefined' is not a subtype",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a form named only spaces",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: name '   ' has no characters that identify it",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a form with an empty explicit key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: key must be a non-empty string",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a dashboard with a malformed entity",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: table 'bad table' is not a valid logical name",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a view with a negative query type",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: queryType '-1' is not a subtype",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "the same kind and key twice",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'k' is declared twice",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "two names Dataverse treats as one form",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'b' and form 'a' are one artifact (identity f1efe855-1182-5237-afe2-954d86e793e4); give them distinct keys",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "two rules whose name and key agree",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: businessRule 'r2' and businessRule 'r1' are one artifact (identity 64af1de1-a742-5f1f-8ac7-bd44e81dc1a5); give them distinct keys",
+            "transient": false
+          }
+        }
+      ]
+    ],
+    "refusedOptions": [
+      [
+        "options null",
+        {
+          "threw": {
+            "name": "TypeError",
+            "code": null
+          }
+        }
+      ],
+      [
+        "options a string",
+        {
+          "value": 0
+        }
+      ]
+    ],
+    "refusedIncarnations": [
+      [
+        "not an array",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnations must be an array",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an object",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnations must be an array",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a null entry",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: an incarnation needs a family and a key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no family",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: an incarnation needs a family and a key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: an incarnation needs a family and a key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a root id that is no GUID",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnation of form 'contoso_item|main|item main' has no GUID root id and identity",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an identity that is no GUID",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnation of form 'contoso_item|main|item main' has no GUID root id and identity",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "epoch 0",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnation of form 'contoso_item|main|item main' has no epoch",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a fractional epoch",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnation of form 'contoso_item|main|item main' has no epoch",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an epoch as text",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: the incarnation of form 'contoso_item|main|item main' has no epoch",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "one key twice",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: form 'contoso_item|main|item main' has two incarnations",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "one identity twice",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: two incarnations of form share the identity f1efe855-1182-5237-afe2-954d86e793e4",
+            "transient": false
+          }
+        }
+      ]
+    ],
+    "incarnations": {
+      "entries": [
+        {
+          "catalogKind": "form",
+          "key": "contoso_item|main|item main",
+          "bindingKind": "form",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "main",
+            "item main"
+          ],
+          "derivedId": "c1b2c3d4-0000-4000-8000-0000000000cc",
+          "stableId": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "incarnation": {
+            "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+            "epoch": 2,
+            "rootId": "c1b2c3d4-0000-4000-8000-0000000000cc"
+          }
+        },
+        {
+          "catalogKind": "form",
+          "key": "contoso_item|quick|quick",
+          "bindingKind": "form",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            7,
+            "item-quick"
+          ],
+          "derivedId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "stableId": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+          "incarnation": {
+            "identity": "f0b8b70d-7d39-5038-9979-2b610696fe62",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "dashboard",
+          "key": "sales board",
+          "bindingKind": "dashboard",
+          "scope": {
+            "kind": "solution",
+            "solution": "contoso_core"
+          },
+          "keyParts": [
+            "Standard",
+            "",
+            "sales board"
+          ],
+          "derivedId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "stableId": "a93ab440-b3c2-5d1d-93ea-006255931140",
+          "incarnation": {
+            "identity": "a93ab440-b3c2-5d1d-93ea-006255931140",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "dashboard",
+          "key": "ops",
+          "bindingKind": "dashboard",
+          "scope": {
+            "kind": "solution",
+            "solution": "contoso_core"
+          },
+          "keyParts": [
+            "Standard",
+            "contoso_item",
+            "ops-board"
+          ],
+          "derivedId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "stableId": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+          "incarnation": {
+            "identity": "6bfb1ee3-9904-57a5-b989-6855894aaaef",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "businessRule",
+          "key": "require-phone",
+          "bindingKind": "business-rule",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "require phone"
+          ],
+          "derivedId": "d1b2c3d4-0000-4000-8000-0000000000dd",
+          "stableId": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "incarnation": {
+            "identity": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+            "epoch": 1,
+            "rootId": "d1b2c3d4-0000-4000-8000-0000000000dd"
+          }
+        },
+        {
+          "catalogKind": "businessRule",
+          "key": "rule-x",
+          "bindingKind": "business-rule",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_order"
+          },
+          "keyParts": [
+            "rule-x"
+          ],
+          "derivedId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "stableId": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+          "incarnation": {
+            "identity": "f4181720-5fe2-57cd-838b-b70d13bd5a2f",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "bpf",
+          "key": "lead-flow",
+          "bindingKind": "bpf",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_lead"
+          },
+          "keyParts": [
+            "lead flow"
+          ],
+          "derivedId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "stableId": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+          "incarnation": {
+            "identity": "d6a8dbab-d06d-589e-bc21-5b9e34b02e5e",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "bpf",
+          "key": "order-flow",
+          "bindingKind": "bpf",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_order"
+          },
+          "keyParts": [
+            "order-flow"
+          ],
+          "derivedId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "stableId": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+          "incarnation": {
+            "identity": "d2f46e75-c341-5f3c-9aad-ea6f8e5341e8",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "view",
+          "key": "contoso_item|0|active items",
+          "bindingKind": "view",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            0,
+            "active items"
+          ],
+          "derivedId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "stableId": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "incarnation": {
+            "identity": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "view",
+          "key": "contoso_item|64|lookup",
+          "bindingKind": "view",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            64,
+            "item-lookup"
+          ],
+          "derivedId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "stableId": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+          "incarnation": {
+            "identity": "b7aba1b3-a885-5c64-ba9c-a39dea54c333",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "chart",
+          "key": "contoso_item|by owner",
+          "bindingKind": "chart",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "items by owner"
+          ],
+          "derivedId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "stableId": "e12765a8-84a4-5f0d-85db-979d47b72022",
+          "incarnation": {
+            "identity": "e12765a8-84a4-5f0d-85db-979d47b72022",
+            "epoch": 0,
+            "rootId": null
+          }
+        },
+        {
+          "catalogKind": "chart",
+          "key": "contoso_item|by-state",
+          "bindingKind": "chart",
+          "scope": {
+            "kind": "table",
+            "solution": "contoso_core",
+            "table": "contoso_item"
+          },
+          "keyParts": [
+            "by-state"
+          ],
+          "derivedId": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "stableId": "1456a866-8b85-569d-9419-ba5d326894bd",
+          "incarnation": {
+            "identity": "1456a866-8b85-569d-9419-ba5d326894bd",
+            "epoch": 0,
+            "rootId": null
+          }
+        }
+      ],
+      "incarnationOf": [
+        {
+          "identity": "f1efe855-1182-5237-afe2-954d86e793e4",
+          "epoch": 2,
+          "rootId": "c1b2c3d4-0000-4000-8000-0000000000cc"
+        },
+        {
+          "identity": "05069311-8840-5c8a-bb3f-ff0671d0d2c2",
+          "epoch": 1,
+          "rootId": "d1b2c3d4-0000-4000-8000-0000000000dd"
+        },
+        null,
+        {
+          "identity": "c437d2a5-4125-5a50-8573-e862b76aeea9",
+          "epoch": 0,
+          "rootId": null
+        }
+      ],
+      "identity": {
+        "value": {
+          "id": "c1b2c3d4-0000-4000-8000-0000000000cc",
+          "source": "derived",
+          "derivedId": "c1b2c3d4-0000-4000-8000-0000000000cc",
+          "bindingKind": "form"
+        }
+      },
+      "children": {
+        "value": {
+          "rootId": "c1b2c3d4-0000-4000-8000-0000000000cc",
+          "childIds": {
+            "tab:general": "76c3fe36-cc5f-58db-b947-8b549e1f2aad"
+          }
+        }
+      },
+      "collision": {
+        "threw": {
+          "name": "CreateIdentityError",
+          "code": "create-identity-invalid",
+          "message": "creates: view 'contoso_item|0|active items' and form 'contoso_item|main|item main' are one artifact (identity c437d2a5-4125-5a50-8573-e862b76aeea9); give them distinct keys",
+          "transient": false
+        }
+      }
+    }
+  },
+  "capabilities": {
+    "descriptors": {
+      "view": {
+        "class": "C",
+        "aggregate": false,
+        "rootKind": "view",
+        "scope": "table",
+        "idCarrier": "savedqueryid (the artifact id)",
+        "reader": "view",
+        "native": true,
+        "residual": "A row created without protection keeps the name-based lookup."
+      },
+      "chart": {
+        "class": "C",
+        "aggregate": false,
+        "rootKind": "chart",
+        "scope": "table",
+        "idCarrier": "savedqueryvisualizationid (the artifact id)",
+        "reader": "chart",
+        "native": false,
+        "residual": "No native exact recovery: a present chart is matched by its saved (unpublished) row, or the build stops."
+      },
+      "form": {
+        "class": "C",
+        "aggregate": false,
+        "rootKind": "form",
+        "scope": "table",
+        "idCarrier": "formid (a create option of the form artifact, not a new wire member)",
+        "reader": "form",
+        "native": "main-only",
+        "gate": "A form has no recorded binding across runs and no complete read-only adoption contract, so a rebuild could not take its own form back by id; forms keep the existing create path.",
+        "residual": "Quick Create, Quick View and other form types have no native exact recovery: a present unbound row stops."
+      },
+      "dashboard": {
+        "class": "C",
+        "aggregate": false,
+        "rootKind": "dashboard",
+        "scope": "solution",
+        "idCarrier": "formid (the artifact id)",
+        "reader": "dashboard",
+        "native": false,
+        "gate": "A dashboard is bound only until it joins the solution and has no complete read-only adoption contract, so a rebuild could not take its own dashboard back by id; dashboards keep the existing create path.",
+        "residual": "A retained earlier dashboard id wins; layout ids are regenerated by the SDK, so an exact recovery may stop."
+      },
+      "fieldSecurityProfile": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "fieldSecurityProfile",
+        "scope": "solution",
+        "idCarrier": "fieldsecurityprofileid (deep insert)",
+        "reader": "fieldSecurityProfile",
+        "native": false,
+        "children": {},
+        "gate": "A profile is created with its field permission rows, and a bound profile does not prove who created a permission at its derived id, so a protected rerun could overwrite one a maker made and report it created; profiles keep the existing create path.",
+        "residual": "Permissions and assignments are proven separately; a present profile is not completion."
+      },
+      "environmentVariable": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "environmentVariable",
+        "scope": "solution",
+        "idCarrier": "environmentvariabledefinitionid",
+        "reader": "environmentVariable",
+        "native": false,
+        "children": {},
+        "gate": "A definition is written with its value row, and a bound definition does not prove who created a value at its derived id, so a protected rerun could overwrite one a maker set and report it created; environment variables keep the existing create path.",
+        "residual": "A definition alone does not complete its value; a masked or secret value cannot be proven and stops exact recovery."
+      },
+      "connectionReference": {
+        "class": "C",
+        "aggregate": false,
+        "rootKind": "connectionReference",
+        "scope": "solution",
+        "idCarrier": "connectionreferenceid",
+        "reader": "connectionReference",
+        "native": false,
+        "residual": "The connection itself is not created or owned by this create."
+      },
+      "customApi": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "customApi",
+        "scope": "solution",
+        "idCarrier": "customapiid",
+        "reader": "customApi",
+        "native": false,
+        "children": {},
+        "gate": "A custom API is written with its request parameter and response property rows, and a bound API does not prove who created one at its derived id, so a protected rerun could overwrite one a maker made and report it created; custom APIs keep the existing create path.",
+        "residual": "No business execution is attempted; every child is proven by a complete read."
+      },
+      "duplicateRule": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "duplicateRule",
+        "scope": "solution",
+        "idCarrier": "duplicateruleid (deep insert)",
+        "reader": "duplicateRule",
+        "native": false,
+        "children": {},
+        "gate": "A rule is written with its condition rows, and a bound rule does not prove who created a condition at its derived id, so a protected rerun could overwrite one a maker made and report it created; duplicate detection rules keep the existing create path.",
+        "residual": "Publication is a separate job; a present rule is not published."
+      },
+      "app": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "app",
+        "scope": "app",
+        "idCarrier": "appmoduleid",
+        "reader": null,
+        "native": false,
+        "children": {},
+        "gate": "The sitemap row is reported not valid for create with a caller id; the platform must be shown to honor the supplied sitemap id, and an app root does not prove its sitemap, components, security or publication.",
+        "residual": "App creates keep their unique-name lookup and existing recovery."
+      },
+      "appaction": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "appaction",
+        "scope": "table",
+        "idCarrier": "appactionid of each actual row (the command artifact id is the table)",
+        "reader": null,
+        "native": false,
+        "gate": "Every actual command row must carry its id through the SDK, with bagged ids preserved; unkeyed rows stay unprotected.",
+        "residual": "Command rows without a stable key keep their existing behavior."
+      },
+      "businessRule": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "businessRule",
+        "scope": "table",
+        "idCarrier": "workflowid",
+        "reader": null,
+        "native": false,
+        "gate": "The SDK rolls a failed rule back with an unconditional delete, which can remove a later same-id lifetime; a guarded rollback must be proven first.",
+        "residual": "Business rules keep their existing consumer gate."
+      },
+      "bpf": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "bpf",
+        "scope": "table",
+        "idCarrier": "workflowid",
+        "reader": null,
+        "native": false,
+        "children": {},
+        "gate": "Activation, the backing table and the token-guarded rollback must be proven with the supplied workflow and stage ids.",
+        "residual": "Process stages the platform creates on activation are not plugin creates."
+      },
+      "genPage": {
+        "class": "C",
+        "aggregate": true,
+        "rootKind": "genPage",
+        "scope": "app",
+        "idCarrier": "pageId",
+        "reader": null,
+        "native": false,
+        "gate": "A pending or recorded page id wins; the page protocol (files, turns, checkpoints) must be proven unchanged with a supplied page id.",
+        "residual": "A standalone page without a stable key keeps its documented limit."
+      },
+      "appTheme": {
+        "class": "U",
+        "semantic": true,
+        "aggregate": false,
+        "key": "app + setting definition",
+        "rootKind": null,
+        "scope": null,
+        "idCarrier": null,
+        "reader": null,
+        "native": false,
+        "resultFields": [
+          "outcome",
+          "published",
+          "resolved",
+          "rowState",
+          "pendingPublish",
+          "pendingReasons",
+          "superseded",
+          "solutionComponentsAdded",
+          "warnings"
+        ],
+        "outcomes": [
+          "created",
+          "updated",
+          "removed",
+          "unchanged"
+        ],
+        "residual": "An unknown setter outcome stops (create-outcome-unknown) and is never sent again automatically."
+      },
+      "publisher": {
+        "class": "U",
+        "aggregate": false,
+        "key": "unique name",
+        "residual": "A shared publisher is not newly owned."
+      },
+      "solution": {
+        "class": "U",
+        "aggregate": false,
+        "key": "unique name",
+        "residual": "A prefix lookup is not creation proof."
+      },
+      "table": {
+        "class": "U",
+        "aggregate": true,
+        "key": "schema / logical name",
+        "residual": "Platform-created default forms and views are not plugin creates."
+      },
+      "column": {
+        "class": "U",
+        "aggregate": true,
+        "key": "table + logical name",
+        "residual": "An incomplete batch answer is not completion."
+      },
+      "customerLookup": {
+        "class": "U",
+        "aggregate": true,
+        "key": "lookup schema name and each generated relationship schema name",
+        "residual": "Every generated relationship is verified."
+      },
+      "relationship": {
+        "class": "U",
+        "aggregate": false,
+        "key": "schema name",
+        "residual": "Incompatible endpoints stop."
+      },
+      "globalChoice": {
+        "class": "U",
+        "aggregate": false,
+        "key": "choice name",
+        "residual": "Option values are reconciled as before."
+      },
+      "alternateKey": {
+        "class": "U",
+        "aggregate": true,
+        "key": "table + key schema name",
+        "residual": "Asynchronous activation keeps its polling."
+      },
+      "optionValue": {
+        "class": "U",
+        "aggregate": false,
+        "key": "table/attribute + explicit integer value",
+        "residual": "An option inserted without a value would be N; the build always pins the value."
+      },
+      "columnVisualization": {
+        "class": "U",
+        "aggregate": false,
+        "key": "msdyn_<table>_<column>_customrenderers",
+        "residual": "No new deletion authority."
+      },
+      "webResource": {
+        "class": "U",
+        "aggregate": false,
+        "key": "case-insensitive name",
+        "residual": "Name, type, content and ownership checks as before; no id injection."
+      },
+      "appSetting": {
+        "class": "U",
+        "aggregate": false,
+        "key": "app + setting definition",
+        "residual": "Existing upsert and ownership policy."
+      },
+      "aiAppSetting": {
+        "class": "U",
+        "aggregate": false,
+        "key": "scope + setting name",
+        "residual": "Existing keyed operation."
+      },
+      "aiSkillConfig": {
+        "class": "U",
+        "aggregate": true,
+        "key": "skill unique name + model binding",
+        "residual": "Existing skip and completion policy."
+      },
+      "securityRole": {
+        "class": "N",
+        "aggregate": true,
+        "residual": "The SDK takes no role id and role names are not unique; a lost answer stays a documented limit."
+      },
+      "sampleRows": {
+        "class": "N",
+        "aggregate": true,
+        "residual": "Primary names are not unique; reading before writing cannot exclude a late commit."
+      },
+      "aiModel": {
+        "class": "N",
+        "aggregate": true,
+        "residual": "The SDK mints the model and run configuration ids; other effects of a lost answer are not provable."
+      },
+      "importMaterialized": {
+        "class": "P",
+        "aggregate": true,
+        "residual": "Package ids and job proofs are kept; an import job id is not an artifact id."
+      },
+      "pageFile": {
+        "class": "P",
+        "aggregate": false,
+        "residual": "The SDK derives page file ids from the actual page id and role."
+      },
+      "pageTurn": {
+        "class": "P",
+        "aggregate": false,
+        "residual": "A caller turn id per intended edit; equal edits can be distinct turns."
+      },
+      "membership": {
+        "class": "P",
+        "aggregate": true,
+        "residual": "Existing ownership and state proofs; an idempotent attach is not adoption authority."
+      }
+    },
+    "nonRow": {
+      "formCell": "A form or dashboard cell is part of the saved form document (formxml), not a database row.",
+      "timelineNotesControl": "The timeline control (notescontrol) is a fixed control inside the form document, not a row.",
+      "wfomNode": "A business-rule graph node is part of the rule definition the SDK serialises; it is not persisted as its own row.",
+      "serializerWrapper": "A serialiser-private wrapper is document structure the SDK writes, not a row.",
+      "processStage": "Process stage rows are created by the platform when a business process flow is activated, not by a plugin POST."
+    },
+    "aliases": {
+      "command": "appaction",
+      "business-process-flow": "bpf",
+      "business-process-flow-children": "bpf",
+      "business-rule": "businessRule",
+      "business-rule-node": "wfomNode",
+      "web-resource": "webResource",
+      "form-layout": "formCell",
+      "form-layout-child": "formCell",
+      "dashboard-tile": "formCell",
+      "formPageEmbed": "formCell"
+    },
+    "frozen": true,
+    "kinds": [
+      {
+        "kind": "view",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "table",
+            "rootKind": "view",
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": true
+        }
+      },
+      {
+        "kind": "chart",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "table",
+            "rootKind": "chart",
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": true
+        }
+      },
+      {
+        "kind": "form",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "table",
+            "rootKind": "form",
+            "gated": true,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "dashboard",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "solution",
+            "rootKind": "dashboard",
+            "gated": true,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "fieldSecurityProfile",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "solution",
+            "rootKind": "fieldSecurityProfile",
+            "gated": true,
+            "aggregate": true,
+            "children": [
+              "fieldPermission"
+            ]
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "environmentVariable",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "solution",
+            "rootKind": "environmentVariable",
+            "gated": true,
+            "aggregate": true,
+            "children": [
+              "environmentVariableValue"
+            ]
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "connectionReference",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "solution",
+            "rootKind": "connectionReference",
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": true
+        }
+      },
+      {
+        "kind": "customApi",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "solution",
+            "rootKind": "customApi",
+            "gated": true,
+            "aggregate": true,
+            "children": [
+              "customApiRequestParameter",
+              "customApiResponseProperty"
+            ]
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "duplicateRule",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "solution",
+            "rootKind": "duplicateRule",
+            "gated": true,
+            "aggregate": true,
+            "children": [
+              "duplicateRuleCondition"
+            ]
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "app",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "app",
+            "rootKind": "app",
+            "gated": true,
+            "aggregate": true,
+            "children": [
+              "sitemap"
+            ]
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "appaction",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "table",
+            "rootKind": "appaction",
+            "gated": true,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "businessRule",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "table",
+            "rootKind": "businessRule",
+            "gated": true,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "bpf",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "table",
+            "rootKind": "bpf",
+            "gated": true,
+            "aggregate": true,
+            "children": [
+              "bpfStage",
+              "bpfStep"
+            ]
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "genPage",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "C",
+            "scope": "app",
+            "rootKind": "genPage",
+            "gated": true,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "appTheme",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "publisher",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "solution",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "table",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "column",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "customerLookup",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "relationship",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "globalChoice",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "alternateKey",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "optionValue",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "columnVisualization",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "webResource",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "appSetting",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "aiAppSetting",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "aiSkillConfig",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "U",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "securityRole",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "N",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "sampleRows",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "N",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "aiModel",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "N",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "importMaterialized",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "P",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "pageFile",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "P",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "pageTurn",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "P",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": false,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "membership",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "value": {
+            "class": "P",
+            "scope": null,
+            "rootKind": null,
+            "gated": false,
+            "aggregate": true,
+            "children": null
+          }
+        },
+        "allocates": {
+          "value": false
+        }
+      },
+      {
+        "kind": "formCell",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formCell' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formCell' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "timelineNotesControl",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'timelineNotesControl' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'timelineNotesControl' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "wfomNode",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'wfomNode' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'wfomNode' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "serializerWrapper",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'serializerWrapper' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'serializerWrapper' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "processStage",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'processStage' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'processStage' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "command",
+        "alias": "appaction",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'command' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'command' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "business-process-flow",
+        "alias": "bpf",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-process-flow' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-process-flow' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "business-process-flow-children",
+        "alias": "bpf",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-process-flow-children' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-process-flow-children' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "business-rule",
+        "alias": "businessRule",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-rule' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-rule' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "business-rule-node",
+        "alias": "wfomNode",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-rule-node' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'business-rule-node' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "web-resource",
+        "alias": "webResource",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'web-resource' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'web-resource' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "form-layout",
+        "alias": "formCell",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'form-layout' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'form-layout' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "form-layout-child",
+        "alias": "formCell",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'form-layout-child' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'form-layout-child' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "dashboard-tile",
+        "alias": "formCell",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'dashboard-tile' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'dashboard-tile' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "formPageEmbed",
+        "alias": "formCell",
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formPageEmbed' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "formTab",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formTab' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'formTab' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "bpfStage",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'bpfStage' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'bpfStage' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "fieldPermission",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'fieldPermission' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'fieldPermission' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "customApiRequestParameter",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'customApiRequestParameter' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'customApiRequestParameter' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "sitemap",
+        "alias": null,
+        "known": true,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'sitemap' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'sitemap' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "chrat",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'chrat' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'chrat' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "toString",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'toString' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'toString' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "__proto__",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '__proto__' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '__proto__' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "constructor",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'constructor' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'constructor' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "undefined",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'undefined' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "null",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'null' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'null' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      },
+      {
+        "kind": "7",
+        "alias": null,
+        "known": false,
+        "capability": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '7' is not a kind this build knows how to create",
+            "transient": false
+          }
+        },
+        "allocates": {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: '7' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      }
+    ],
+    "intents": [
+      [
+        "view",
+        {
+          "value": {
+            "kind": "view",
+            "key": "v",
+            "scope": {
+              "kind": "table",
+              "solution": "contoso_core",
+              "table": "contoso_item"
+            },
+            "keyParts": [
+              0,
+              "v"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "chart",
+        {
+          "value": {
+            "kind": "chart",
+            "key": "c",
+            "scope": {
+              "kind": "table",
+              "solution": "contoso_core",
+              "table": "contoso_item"
+            },
+            "keyParts": [
+              "c"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "form",
+        {
+          "value": {
+            "kind": "form",
+            "key": "f",
+            "scope": {
+              "kind": "table",
+              "solution": "contoso_core",
+              "table": "contoso_item"
+            },
+            "keyParts": [
+              "main",
+              "f"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "dashboard",
+        {
+          "value": {
+            "kind": "dashboard",
+            "key": "d",
+            "scope": {
+              "kind": "solution",
+              "solution": "contoso_core"
+            },
+            "keyParts": [
+              "Standard",
+              "",
+              "d"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "fieldSecurityProfile",
+        {
+          "value": {
+            "kind": "fieldSecurityProfile",
+            "key": "p",
+            "scope": {
+              "kind": "solution",
+              "solution": "contoso_core"
+            },
+            "keyParts": [
+              "p"
+            ],
+            "children": {
+              "perm": {
+                "childKind": "fieldPermission",
+                "keyParts": [
+                  "contoso_item",
+                  "contoso_secret"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      [
+        "environmentVariable",
+        {
+          "value": {
+            "kind": "environmentVariable",
+            "key": "e",
+            "scope": {
+              "kind": "solution",
+              "solution": "contoso_core"
+            },
+            "keyParts": [
+              "contoso_var"
+            ],
+            "children": {
+              "value": {
+                "childKind": "environmentVariableValue",
+                "keyParts": [
+                  "value"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      [
+        "connectionReference",
+        {
+          "value": {
+            "kind": "connectionReference",
+            "key": "cr",
+            "scope": {
+              "kind": "solution",
+              "solution": "contoso_core"
+            },
+            "keyParts": [
+              "contoso_conn"
+            ],
+            "children": {},
+            "boundId": "A0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ],
+      [
+        "customApi",
+        {
+          "value": {
+            "kind": "customApi",
+            "key": "api",
+            "scope": {
+              "kind": "solution",
+              "solution": "contoso_core"
+            },
+            "keyParts": [
+              "contoso_do"
+            ],
+            "children": {
+              "in": {
+                "childKind": "customApiRequestParameter",
+                "keyParts": [
+                  "input"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      [
+        "duplicateRule",
+        {
+          "value": {
+            "kind": "duplicateRule",
+            "key": "dr",
+            "scope": {
+              "kind": "solution",
+              "solution": "contoso_core"
+            },
+            "keyParts": [
+              "dr"
+            ],
+            "children": {
+              "c1": {
+                "childKind": "duplicateRuleCondition",
+                "keyParts": [
+                  "c1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      [
+        "app",
+        {
+          "value": {
+            "kind": "app",
+            "key": "app",
+            "scope": {
+              "kind": "app",
+              "solution": "contoso_core",
+              "app": "contoso_app"
+            },
+            "keyParts": [],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "appaction",
+        {
+          "value": {
+            "kind": "appaction",
+            "key": "cmd",
+            "scope": {
+              "kind": "table",
+              "solution": "contoso_core",
+              "table": "contoso_item"
+            },
+            "keyParts": [
+              "Form",
+              "Main",
+              "grp",
+              "save"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "appaction",
+        {
+          "value": {
+            "kind": "appaction",
+            "key": "cmd-app",
+            "scope": {
+              "kind": "app",
+              "solution": "contoso_core",
+              "app": "contoso_app"
+            },
+            "keyParts": [
+              "Form",
+              "Main",
+              "save"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "businessRule",
+        {
+          "value": {
+            "kind": "businessRule",
+            "key": "r",
+            "scope": {
+              "kind": "table",
+              "solution": "contoso_core",
+              "table": "contoso_item"
+            },
+            "keyParts": [
+              "r"
+            ],
+            "children": {}
+          }
+        }
+      ],
+      [
+        "bpf",
+        {
+          "value": {
+            "kind": "bpf",
+            "key": "b",
+            "scope": {
+              "kind": "table",
+              "solution": "contoso_core",
+              "table": "contoso_item"
+            },
+            "keyParts": [
+              "b"
+            ],
+            "children": {
+              "s": {
+                "childKind": "bpfStage",
+                "keyParts": [
+                  "s"
+                ]
+              },
+              "t": {
+                "childKind": "bpfStep",
+                "keyParts": [
+                  "s",
+                  "t"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      [
+        "genPage",
+        {
+          "value": {
+            "kind": "genPage",
+            "key": "page",
+            "scope": {
+              "kind": "app",
+              "solution": "contoso_core",
+              "app": "contoso_app"
+            },
+            "keyParts": [
+              "page"
+            ],
+            "children": {}
+          }
+        }
+      ]
+    ],
+    "refusedIntents": [
+      [
+        "a U kind",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: table is not created with a caller-supplied id",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an N kind",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: securityRole is not created with a caller-supplied id",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an alias",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: 'command' is not a kind this build knows how to create",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no options",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: view needs a plan key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "no key",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: view needs a plan key",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a wrong scope",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: view 'v' needs a table scope",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an app-scoped chart",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: chart 'c' needs a table scope",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a solution-scoped command",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: appaction 'c' needs a table scope",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a child with no locator",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a child of bpf 'b' has no locator",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a null child",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: a child of bpf 'b' has no locator",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "one child locator twice",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "creates: bpf 'b' names the child 's' twice",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a child kind of another root",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: bpf has no child kind 'formTab'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a child kind on a root with none",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: view has no child kind 'formTab'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "an inherited child kind",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-unsupported",
+            "message": "creates: bpf has no child kind 'toString'",
+            "transient": false
+          }
+        }
+      ],
+      [
+        "a malformed key part",
+        {
+          "threw": {
+            "name": "CreateIdentityError",
+            "code": "create-identity-invalid",
+            "message": "create identity: logical name 'bad name' is not a valid logical name",
+            "transient": false
+          }
+        }
+      ]
+    ]
+  },
+  "pinScope": {
+    "fresh": {
+      "pins": 0,
+      "wants": 0,
+      "ended": false,
+      "keys": [
+        "pins",
+        "wants",
+        "ended"
+      ]
+    },
+    "released": {
+      "log": [
+        "release v1",
+        "release c1",
+        "release v2"
+      ],
+      "ended": true,
+      "pins": 0,
+      "wants": 0,
+      "refusals": [
+        [
+          "view\u0000v2",
+          "kept"
+        ],
+        [
+          "chart\u0000c1",
+          {
+            "name": "Error",
+            "code": "create-local-draft-changed",
+            "message": "chart c1: the create request the push dispatched was not the draft this build made (the local draft changed while the build pushed it), so it was not sent; the local copy was kept as it is"
+          }
+        ]
+      ]
+    },
+    "answers": {
+      "notAPromise": true,
+      "noFlyingYet": true,
+      "samePush": true,
+      "flying": 3,
+      "fenced": [
+        "pin savedqueries savedqueryid A0000000-0000-4000-8000-00000000000A false",
+        "pin savedqueryvisualizations savedqueryvisualizationid B0000000-0000-4000-8000-00000000000B false"
+      ],
+      "fences": 2,
+      "afterOne": {
+        "flying": 2,
+        "log": [],
+        "fences": 2
+      },
+      "afterAll": {
+        "flying": 0,
+        "log": [
+          "unfence A0000000-0000-4000-8000-00000000000A",
+          "unfence B0000000-0000-4000-8000-00000000000B"
+        ],
+        "fences": null
+      },
+      "idle": {
+        "fences": "none",
+        "log": [],
+        "noBarrier": "none"
+      }
+    }
+  }
+}

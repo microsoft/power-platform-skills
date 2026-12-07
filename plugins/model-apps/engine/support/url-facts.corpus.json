@@ -1,0 +1,2250 @@
+{
+  "about": [
+    "The conformance corpus of the url-facts host capability (engine/support/url-facts.js): for each input, and base when given,",
+    "the facts a host parse must answer, or null where it must refuse. Recorded from Node's WHATWG URL",
+    "(engine/tests/helpers/node-url-facts.js), so another host's parse is checked against what the plugin gets today.",
+    "Each case carries the class it tests; inputs are JSON strings, so control characters and lone surrogates are escapes.",
+    "An unsettled case marked \"verdict\": \"host\" is a decodable xn-- label whose IDNA validity depends on the parser's Unicode tables: the engine does not decide it, so the verdict follows the host's answer and url-verdicts.corpus.json does not list it."
+  ],
+  "recordedWith": "Node v26.13.0 (ICU 78.3, Unicode 17.0); every case answers the same on Node 20.20 and 22.23, except those under unsettled",
+  "cases": [
+    {
+      "tag": "network-path",
+      "input": "//example.org/p",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.org/p",
+        "origin": "https://example.org",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "network-path",
+      "input": "//example.org",
+      "facts": null
+    },
+    {
+      "tag": "network-path",
+      "input": "//user@example.org:8080/p",
+      "base": "http://example.com/",
+      "facts": {
+        "href": "http://user@example.org:8080/p",
+        "origin": "http://example.org:8080",
+        "protocol": "http:",
+        "username": "user",
+        "password": "",
+        "host": "example.org:8080",
+        "hostname": "example.org",
+        "port": "8080",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "network-path",
+      "input": "///example.net/p",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.net/p",
+        "origin": "https://example.net",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.net",
+        "hostname": "example.net",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "network-path",
+      "input": "////example.net",
+      "base": "http://example.com/",
+      "facts": {
+        "href": "http://example.net/",
+        "origin": "http://example.net",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "example.net",
+        "hostname": "example.net",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "network-path",
+      "input": "//example.org/p",
+      "base": "file:///C:/dir/",
+      "facts": {
+        "href": "file://example.org/p",
+        "origin": "null",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "network-path",
+      "input": "//example.org/p",
+      "base": "foo://example.com/x",
+      "facts": {
+        "href": "foo://example.org/p",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "https:\\\\example.org\\p\\q",
+      "facts": {
+        "href": "https://example.org/p/q",
+        "origin": "https://example.org",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p/q",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "\\\\example.org/p",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.org/p",
+        "origin": "https://example.org",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "/\\example.org/p",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.org/p",
+        "origin": "https://example.org",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "\\/example.org/p",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.org/p",
+        "origin": "https://example.org",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "https://example.com\\@example.org/",
+      "facts": {
+        "href": "https://example.com/@example.org/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/@example.org/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "https://example.com/p\\..\\q",
+      "facts": {
+        "href": "https://example.com/q",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/q",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "foo:\\\\example.org\\p",
+      "facts": {
+        "href": "foo:\\\\example.org\\p",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "\\\\example.org\\p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "backslash",
+      "input": "foo://example.com\\p",
+      "facts": null
+    },
+    {
+      "tag": "credentials",
+      "input": "https://user:pa%40ss@example.com/",
+      "facts": {
+        "href": "https://user:pa%40ss@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "user",
+        "password": "pa%40ss",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://user@example.com",
+      "facts": {
+        "href": "https://user@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "user",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://:pw@example.com/",
+      "facts": {
+        "href": "https://:pw@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "pw",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://user:@example.com/",
+      "facts": {
+        "href": "https://user@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "user",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://@example.com/",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://a@b@example.net/",
+      "facts": {
+        "href": "https://a%40b@example.net/",
+        "origin": "https://example.net",
+        "protocol": "https:",
+        "username": "a%40b",
+        "password": "",
+        "host": "example.net",
+        "hostname": "example.net",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://user:p:w@example.com/",
+      "facts": {
+        "href": "https://user:p%3Aw@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "user",
+        "password": "p%3Aw",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://us er:p w@example.com/",
+      "facts": {
+        "href": "https://us%20er:p%20w@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "us%20er",
+        "password": "p%20w",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://user:pw@example.com:8443/p",
+      "facts": {
+        "href": "https://user:pw@example.com:8443/p",
+        "origin": "https://example.com:8443",
+        "protocol": "https:",
+        "username": "user",
+        "password": "pw",
+        "host": "example.com:8443",
+        "hostname": "example.com",
+        "port": "8443",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://example.org@example.com/",
+      "facts": {
+        "href": "https://example.org@example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "example.org",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "credentials",
+      "input": "https://user:pw@/p",
+      "facts": null
+    },
+    {
+      "tag": "credentials",
+      "input": "file://user@host/p",
+      "facts": null
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/x%2fy",
+      "facts": {
+        "href": "https://example.com/x%2fy",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/x%2fy",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/x%2Fy",
+      "facts": {
+        "href": "https://example.com/x%2Fy",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/x%2Fy",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/x%5cy",
+      "facts": {
+        "href": "https://example.com/x%5cy",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/x%5cy",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/a/%2e%2e/b",
+      "facts": {
+        "href": "https://example.com/b",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/b",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/a/%2E/b",
+      "facts": {
+        "href": "https://example.com/a/b",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/a/b",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/a/.%2e/b",
+      "facts": {
+        "href": "https://example.com/b",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/b",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://a%2eexample/",
+      "facts": {
+        "href": "https://a.example/",
+        "origin": "https://a.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "a.example",
+        "hostname": "a.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com%2fb.example/",
+      "facts": null
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com%5cb.example/",
+      "facts": null
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "https://example.com/?x=%2f&y=/#%2f",
+      "facts": {
+        "href": "https://example.com/?x=%2f&y=/#%2f",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "?x=%2f&y=/",
+        "hash": "#%2f"
+      }
+    },
+    {
+      "tag": "encoded-separator",
+      "input": "foo://example.com/x%2f..%2fy",
+      "facts": {
+        "href": "foo://example.com/x%2f..%2fy",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/x%2f..%2fy",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:443/",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "http://example.com:80",
+      "facts": {
+        "href": "http://example.com/",
+        "origin": "http://example.com",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "http://example.com:443/",
+      "facts": {
+        "href": "http://example.com:443/",
+        "origin": "http://example.com:443",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "example.com:443",
+        "hostname": "example.com",
+        "port": "443",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:8443/",
+      "facts": {
+        "href": "https://example.com:8443/",
+        "origin": "https://example.com:8443",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com:8443",
+        "hostname": "example.com",
+        "port": "8443",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "http://example.com:0080/",
+      "facts": {
+        "href": "http://example.com/",
+        "origin": "http://example.com",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:0/",
+      "facts": {
+        "href": "https://example.com:0/",
+        "origin": "https://example.com:0",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com:0",
+        "hostname": "example.com",
+        "port": "0",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:65535/",
+      "facts": {
+        "href": "https://example.com:65535/",
+        "origin": "https://example.com:65535",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com:65535",
+        "hostname": "example.com",
+        "port": "65535",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:65536/",
+      "facts": null
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:-1/",
+      "facts": null
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:/",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "https://example.com:8a/",
+      "facts": null
+    },
+    {
+      "tag": "port",
+      "input": "ws://example.com:80/",
+      "facts": {
+        "href": "ws://example.com/",
+        "origin": "ws://example.com",
+        "protocol": "ws:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "wss://example.com:443/",
+      "facts": {
+        "href": "wss://example.com/",
+        "origin": "wss://example.com",
+        "protocol": "wss:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "ftp://example.com:21/",
+      "facts": {
+        "href": "ftp://example.com/",
+        "origin": "ftp://example.com",
+        "protocol": "ftp:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "foo://example.com:80/",
+      "facts": {
+        "href": "foo://example.com:80/",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "example.com:80",
+        "hostname": "example.com",
+        "port": "80",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "port",
+      "input": "file://host:80/p",
+      "facts": null
+    },
+    {
+      "tag": "idn",
+      "input": "https://bücher.example/",
+      "facts": {
+        "href": "https://xn--bcher-kva.example/",
+        "origin": "https://xn--bcher-kva.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "xn--bcher-kva.example",
+        "hostname": "xn--bcher-kva.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://xn--bcher-kva.example/",
+      "facts": {
+        "href": "https://xn--bcher-kva.example/",
+        "origin": "https://xn--bcher-kva.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "xn--bcher-kva.example",
+        "hostname": "xn--bcher-kva.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://BÜCHER.example/",
+      "facts": {
+        "href": "https://xn--bcher-kva.example/",
+        "origin": "https://xn--bcher-kva.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "xn--bcher-kva.example",
+        "hostname": "xn--bcher-kva.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://ｅｘａｍｐｌｅ.com/",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://例え.テスト/",
+      "facts": {
+        "href": "https://xn--r8jz45g.xn--zckzah/",
+        "origin": "https://xn--r8jz45g.xn--zckzah",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "xn--r8jz45g.xn--zckzah",
+        "hostname": "xn--r8jz45g.xn--zckzah",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://a。example/",
+      "facts": {
+        "href": "https://a.example/",
+        "origin": "https://a.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "a.example",
+        "hostname": "a.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://example.com./",
+      "facts": {
+        "href": "https://example.com./",
+        "origin": "https://example.com.",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com.",
+        "hostname": "example.com.",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://xn--ls8h.example/",
+      "facts": {
+        "href": "https://xn--ls8h.example/",
+        "origin": "https://xn--ls8h.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "xn--ls8h.example",
+        "hostname": "xn--ls8h.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://a‍b.example/",
+      "facts": null
+    },
+    {
+      "tag": "idn",
+      "input": "https://-a.example/",
+      "facts": {
+        "href": "https://-a.example/",
+        "origin": "https://-a.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "-a.example",
+        "hostname": "-a.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://a..example/",
+      "facts": {
+        "href": "https://a..example/",
+        "origin": "https://a..example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "a..example",
+        "hostname": "a..example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://a­b.example/",
+      "facts": {
+        "href": "https://ab.example/",
+        "origin": "https://ab.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "ab.example",
+        "hostname": "ab.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "https://faß.example/",
+      "facts": {
+        "href": "https://xn--fa-hia.example/",
+        "origin": "https://xn--fa-hia.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "xn--fa-hia.example",
+        "hostname": "xn--fa-hia.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "idn",
+      "input": "foo://bücher.example/",
+      "facts": {
+        "href": "foo://b%C3%BCcher.example/",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "b%C3%BCcher.example",
+        "hostname": "b%C3%BCcher.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://[::1]:8080/",
+      "facts": {
+        "href": "http://[::1]:8080/",
+        "origin": "http://[::1]:8080",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "[::1]:8080",
+        "hostname": "[::1]",
+        "port": "8080",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://[0:0:0:0:0:0:0:1]/",
+      "facts": {
+        "href": "http://[::1]/",
+        "origin": "http://[::1]",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "[::1]",
+        "hostname": "[::1]",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://[::FFFF:192.168.0.1]/",
+      "facts": {
+        "href": "http://[::ffff:c0a8:1]/",
+        "origin": "http://[::ffff:c0a8:1]",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "[::ffff:c0a8:1]",
+        "hostname": "[::ffff:c0a8:1]",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://[2001:db8::1:0:0:1]/",
+      "facts": {
+        "href": "http://[2001:db8::1:0:0:1]/",
+        "origin": "http://[2001:db8::1:0:0:1]",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "[2001:db8::1:0:0:1]",
+        "hostname": "[2001:db8::1:0:0:1]",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://[fe80::1%25eth0]/",
+      "facts": null
+    },
+    {
+      "tag": "ip",
+      "input": "http://[::1/",
+      "facts": null
+    },
+    {
+      "tag": "ip",
+      "input": "http://::1/",
+      "facts": null
+    },
+    {
+      "tag": "ip",
+      "input": "http://[::1]x/",
+      "facts": null
+    },
+    {
+      "tag": "ip",
+      "input": "foo://[::1]/",
+      "facts": {
+        "href": "foo://[::1]/",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "[::1]",
+        "hostname": "[::1]",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://0x7f.1/",
+      "facts": {
+        "href": "http://127.0.0.1/",
+        "origin": "http://127.0.0.1",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "127.0.0.1",
+        "hostname": "127.0.0.1",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://2130706433/",
+      "facts": {
+        "href": "http://127.0.0.1/",
+        "origin": "http://127.0.0.1",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "127.0.0.1",
+        "hostname": "127.0.0.1",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://0177.0.0.1/",
+      "facts": {
+        "href": "http://127.0.0.1/",
+        "origin": "http://127.0.0.1",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "127.0.0.1",
+        "hostname": "127.0.0.1",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "ip",
+      "input": "http://256.0.0.1/",
+      "facts": null
+    },
+    {
+      "tag": "ip",
+      "input": "http://1.2.3.4.5/",
+      "facts": null
+    },
+    {
+      "tag": "ip",
+      "input": "http://1.2.3.4./",
+      "facts": {
+        "href": "http://1.2.3.4/",
+        "origin": "http://1.2.3.4",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "1.2.3.4",
+        "hostname": "1.2.3.4",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/page?q=1",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/page",
+        "search": "?q=1",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "?x=2",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/page?x=2",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/page",
+        "search": "?x=2",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "#other",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/page?q=1#other",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/page",
+        "search": "?q=1",
+        "hash": "#other"
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "sibling",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/sibling",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/sibling",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "./sibling",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/sibling",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/sibling",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "../../../../up",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/up",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/up",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "/root?x#y",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/root?x#y",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/root",
+        "search": "?x",
+        "hash": "#y"
+      }
+    },
+    {
+      "tag": "relative",
+      "input": ".",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "..",
+      "base": "https://example.com/a/b/",
+      "facts": {
+        "href": "https://example.com/a/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/a/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "http:x",
+      "base": "http://example.com/b/",
+      "facts": {
+        "href": "http://example.com/b/x",
+        "origin": "http://example.com",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/b/x",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "http:",
+      "base": "http://example.com/b/c",
+      "facts": {
+        "href": "http://example.com/b/c",
+        "origin": "http://example.com",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/b/c",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "https:x",
+      "base": "http://example.com/b/",
+      "facts": {
+        "href": "https://x/",
+        "origin": "https://x",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "x",
+      "base": "foo:opaque",
+      "facts": null
+    },
+    {
+      "tag": "relative",
+      "input": "x",
+      "base": "foo://example.com/b/c",
+      "facts": {
+        "href": "foo://example.com/b/x",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/b/x",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "relative",
+      "input": "x",
+      "base": "not a url",
+      "facts": null
+    },
+    {
+      "tag": "relative",
+      "input": "https://example.org/",
+      "base": "not a url",
+      "facts": null
+    },
+    {
+      "tag": "relative",
+      "input": "x",
+      "facts": null
+    },
+    {
+      "tag": "relative",
+      "input": "",
+      "facts": null
+    },
+    {
+      "tag": "relative",
+      "input": "/root",
+      "facts": null
+    },
+    {
+      "tag": "whitespace",
+      "input": "  https://example.com/p  ",
+      "facts": {
+        "href": "https://example.com/p",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://a.ex\tample/",
+      "facts": {
+        "href": "https://a.example/",
+        "origin": "https://a.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "a.example",
+        "hostname": "a.example",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://example.com/\n\rp",
+      "facts": {
+        "href": "https://example.com/p",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "ht\ntps://example.com/",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://example.com/ p ?q r#h s",
+      "facts": {
+        "href": "https://example.com/%20p%20?q%20r#h%20s",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/%20p%20",
+        "search": "?q%20r",
+        "hash": "#h%20s"
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "\u0000\u001fhttps://example.com/",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://example.com/\u0001",
+      "facts": {
+        "href": "https://example.com/%01%7F",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/%01%7F",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://a\u0000.example/",
+      "facts": null
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://a example.org/",
+      "facts": null
+    },
+    {
+      "tag": "whitespace",
+      "input": " https://example.com/",
+      "facts": null
+    },
+    {
+      "tag": "whitespace",
+      "input": "https://example.com/  ",
+      "facts": {
+        "href": "https://example.com/%C2%A0%E2%80%A8",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/%C2%A0%E2%80%A8",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": "java\nscript:alert(1)",
+      "facts": {
+        "href": "javascript:alert(1)",
+        "origin": "null",
+        "protocol": "javascript:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "alert(1)",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "whitespace",
+      "input": " ",
+      "facts": null
+    },
+    {
+      "tag": "whitespace",
+      "input": " ",
+      "base": "https://example.com/dir/page?q=1#frag",
+      "facts": {
+        "href": "https://example.com/dir/page?q=1",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/dir/page",
+        "search": "?q=1",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "javascript:alert(1)",
+      "facts": {
+        "href": "javascript:alert(1)",
+        "origin": "null",
+        "protocol": "javascript:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "alert(1)",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "JavaScript:alert(1)",
+      "facts": {
+        "href": "javascript:alert(1)",
+        "origin": "null",
+        "protocol": "javascript:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "alert(1)",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "data:text/plain,hi%20there",
+      "facts": {
+        "href": "data:text/plain,hi%20there",
+        "origin": "null",
+        "protocol": "data:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "text/plain,hi%20there",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "mailto:user@example.com?subject=x",
+      "facts": {
+        "href": "mailto:user@example.com?subject=x",
+        "origin": "null",
+        "protocol": "mailto:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "user@example.com",
+        "search": "?subject=x",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "foo://user:pw@example.com:99/p?q#h",
+      "facts": {
+        "href": "foo://user:pw@example.com:99/p?q#h",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "user",
+        "password": "pw",
+        "host": "example.com:99",
+        "hostname": "example.com",
+        "port": "99",
+        "pathname": "/p",
+        "search": "?q",
+        "hash": "#h"
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "foo:/p/../q",
+      "facts": {
+        "href": "foo:/q",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/q",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "foo:",
+      "facts": {
+        "href": "foo:",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "foo://",
+      "facts": {
+        "href": "foo://",
+        "origin": "null",
+        "protocol": "foo:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "urn:isbn:0451450523",
+      "facts": {
+        "href": "urn:isbn:0451450523",
+        "origin": "null",
+        "protocol": "urn:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "isbn:0451450523",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "about:blank",
+      "facts": {
+        "href": "about:blank",
+        "origin": "null",
+        "protocol": "about:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "blank",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "blob:https://example.com/0b1c",
+      "facts": {
+        "href": "blob:https://example.com/0b1c",
+        "origin": "https://example.com",
+        "protocol": "blob:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "https://example.com/0b1c",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "blob:foo://example.com/0b1c",
+      "facts": {
+        "href": "blob:foo://example.com/0b1c",
+        "origin": "null",
+        "protocol": "blob:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "foo://example.com/0b1c",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "file:///C:/dir/file.txt",
+      "facts": {
+        "href": "file:///C:/dir/file.txt",
+        "origin": "null",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/dir/file.txt",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "file://server/share/x",
+      "facts": {
+        "href": "file://server/share/x",
+        "origin": "null",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "server",
+        "hostname": "server",
+        "port": "",
+        "pathname": "/share/x",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "file:C:\\dir\\x",
+      "facts": {
+        "href": "file:///C:/dir/x",
+        "origin": "null",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/dir/x",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "non-special",
+      "input": "1http://example.com/",
+      "facts": null
+    },
+    {
+      "tag": "non-special",
+      "input": "a+b.c-d://x/",
+      "facts": {
+        "href": "a+b.c-d://x/",
+        "origin": "null",
+        "protocol": "a+b.c-d:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "HTTPS://A.EXAMPLE/P",
+      "facts": {
+        "href": "https://a.example/P",
+        "origin": "https://a.example",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "a.example",
+        "hostname": "a.example",
+        "port": "",
+        "pathname": "/P",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/?",
+      "facts": {
+        "href": "https://example.com/?",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/#",
+      "facts": {
+        "href": "https://example.com/#",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/?a=b&c#d#e",
+      "facts": {
+        "href": "https://example.com/?a=b&c#d#e",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "?a=b&c",
+        "hash": "#d#e"
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/é?é#é",
+      "facts": {
+        "href": "https://example.com/%C3%A9?%C3%A9#%C3%A9",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/%C3%A9",
+        "search": "?%C3%A9",
+        "hash": "#%C3%A9"
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/a/./b/../c",
+      "facts": {
+        "href": "https://example.com/a/c",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/a/c",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/%zz",
+      "facts": {
+        "href": "https://example.com/%zz",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/%zz",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com/\ud800",
+      "facts": {
+        "href": "https://example.com/%EF%BF%BD",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/%EF%BF%BD",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "http://",
+      "facts": null
+    },
+    {
+      "tag": "general",
+      "input": "https://",
+      "facts": null
+    },
+    {
+      "tag": "general",
+      "input": "https:",
+      "facts": null
+    },
+    {
+      "tag": "general",
+      "input": "https:example.com",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "https:/example.com",
+      "facts": {
+        "href": "https://example.com/",
+        "origin": "https://example.com",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "example.com",
+        "hostname": "example.com",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    },
+    {
+      "tag": "general",
+      "input": "//",
+      "facts": null
+    },
+    {
+      "tag": "general",
+      "input": "https://example.com:443@example.org/",
+      "facts": {
+        "href": "https://example.com:443@example.org/",
+        "origin": "https://example.org",
+        "protocol": "https:",
+        "username": "example.com",
+        "password": "443",
+        "host": "example.org",
+        "hostname": "example.org",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      }
+    }
+  ],
+  "unsettled": [
+    {
+      "input": "https://xn--/",
+      "note": "a Punycode label that does not decode: Node 20 and 22 refuse it, Node 26 keeps it as written; a host may answer either",
+      "answers": [
+        null,
+        {
+          "href": "https://xn--/",
+          "origin": "https://xn--",
+          "protocol": "https:",
+          "username": "",
+          "password": "",
+          "host": "xn--",
+          "hostname": "xn--",
+          "port": "",
+          "pathname": "/",
+          "search": "",
+          "hash": ""
+        }
+      ]
+    },
+    {
+      "input": "https://xn--a.example/",
+      "note": "a Punycode label that does not decode: Node 20 and 22 refuse it, Node 26 keeps it as written; a host may answer either",
+      "answers": [
+        null,
+        {
+          "href": "https://xn--a.example/",
+          "origin": "https://xn--a.example",
+          "protocol": "https:",
+          "username": "",
+          "password": "",
+          "host": "xn--a.example",
+          "hostname": "xn--a.example",
+          "port": "",
+          "pathname": "/",
+          "search": "",
+          "hash": ""
+        }
+      ]
+    },
+    {
+      "input": "https://xn--0y0c.example/",
+      "note": "a Punycode label that decodes (to U+E000, a private-use code point) but that strict IDNA processing rejects: Node 20 and 22 refuse it, Node 24 and 26 keep it as written; whether a decodable label is valid IDNA depends on the parser's Unicode tables, so a host may answer either",
+      "verdict": "host",
+      "answers": [
+        null,
+        {
+          "href": "https://xn--0y0c.example/",
+          "origin": "https://xn--0y0c.example",
+          "protocol": "https:",
+          "username": "",
+          "password": "",
+          "host": "xn--0y0c.example",
+          "hostname": "xn--0y0c.example",
+          "port": "",
+          "pathname": "/",
+          "search": "",
+          "hash": ""
+        }
+      ]
+    }
+  ]
+}

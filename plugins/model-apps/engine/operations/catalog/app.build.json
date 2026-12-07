@@ -1,0 +1,26 @@
+{
+  "id": "app.build",
+  "order": 50,
+  "module": "app-build.js",
+  "policyOnly": [
+    "hosting"
+  ],
+  "variants": [
+    "app.build.changedOnly"
+  ],
+  "local": {
+    "app.build": "on",
+    "app.build.changedOnly": "on"
+  },
+  "hosting": {
+    "app.build": "on",
+    "app.build.changedOnly": "later"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "app.build": "policy only: the engine registers no build operation, so this cell decides a build request for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables hosted builds only once it supplies what docs/architecture/hosted-operations.md lists, durable hold state included",
+      "app.build.changedOnly": "the changed-only fast path compares against a snapshot in the app workspace, which a sandboxed engine does not have"
+    }
+  }
+}

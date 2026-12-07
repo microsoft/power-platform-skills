@@ -1,0 +1,153 @@
+{
+  "description": "What stands between the plugin and one route: old-route names (all gone; GONE keeps them so), own SDK / HTTP client constructions, the two-argument build body and its callers, importers of the build host, the test seam's one injection point in the product (testSeam) and the test files that use the seam (seamUsers), recordings replayed on the old route, and the read / write table of the transport-only entry scripts. Every group may only shrink; a number that falls is taken out by hand by the change that lowered it (helpers/one-route.js).",
+  "groups": {
+    "oldRouteNames": {},
+    "construction": {
+      "engine/features/process-flows/workflow-reclaim-workspace.js createMakerSdk": 1,
+      "scripts/ai-preflight.js createAzHttpClient": 1,
+      "scripts/ai-preflight.js createMakerSdk": 1,
+      "scripts/configuration-recovery.js createAzHttpClient": 1,
+      "scripts/data-fix.js createAzHttpClient": 1,
+      "scripts/host/solution-settings-node.js createAzHttpClient": 2,
+      "scripts/host/standalone-read.js createAzHttpClient": 1,
+      "scripts/list-command-states.js createAzHttpClient": 1,
+      "scripts/plan-app-promotion.js createAzHttpClient": 2,
+      "scripts/provision-entities.js createAzHttpClient": 1,
+      "scripts/provision-entities.js createMakerSdk": 2,
+      "scripts/provision-solution.js createAzHttpClient": 1,
+      "scripts/provision-solution.js createMakerSdk": 1,
+      "scripts/solutions.js createAzHttpClient": 1,
+      "scripts/teardown-model-app.js createMakerSdk": 1,
+      "scripts/host/configuration-recovery-node.js createMakerSdk": 1,
+      "scripts/host/verify-node.js createAzHttpClient": 1,
+      "scripts/host/verify-node.js createMakerSdk": 1,
+      "engine/build/push-preview.js createMakerSdk": 1,
+      "engine/features/app/genpage-backend.js createMakerSdk": 1,
+      "engine/features/dashboards/dashboard-recovery-workspace.js createMakerSdk": 1,
+      "engine/features/views/ordinary-view-proof.js createMakerSdk": 1,
+      "engine/state/workspace-binding.js createMakerSdk": 2,
+      "engine/transport/sdk-first.js createMakerSdk": 1,
+      "engine/transport/sdk-first.js createAzHttpClient": 1,
+      "engine/transport/throwaway-sdk.js createMakerSdk": 1
+    },
+    "bodyEntry": {
+      "engine/operations/app-build.js buildModelApp(": 1,
+      "engine/build/apply-run.js buildModelApp(": 1,
+      "engine/build/changed-only/flow.js buildModelApp(": 3
+    },
+    "hostImporters": {
+      "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1,
+      "scripts/host/engine-build-host.js <- scripts/host/build-apply-node.js": 1
+    },
+    "testSeam": {},
+    "ambientRecordings": {},
+    "seamUsers": {
+      "scripts/tests/architecture-one-route.test.js": 2,
+      "scripts/tests/helpers/one-route.js": 2
+    }
+  },
+  "transportOnly": {
+    "scripts/add-page-to-solution.js": {
+      "mode": "W",
+      "site": "dataverseRequest(envUrl, method, path, body, { ...nodeTransport(envUrl), ...opts })",
+      "reachesWriteRoot": false
+    },
+    "scripts/ai-preflight.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/apps.js": {
+      "mode": "W",
+      "site": "engine.run({ op: 'app.create'",
+      "reachesWriteRoot": false
+    },
+    "scripts/configuration-recovery.js": {
+      "mode": "W",
+      "site": "createConfigurationRecoveryRun(host)",
+      "reachesWriteRoot": false
+    },
+    "scripts/connector.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/create-connection-reference.js": {
+      "mode": "W",
+      "site": "op: 'connectionReference.create'",
+      "reachesWriteRoot": false
+    },
+    "scripts/data-fix.js": {
+      "mode": "W",
+      "site": "runDataFixOnEngine(dataFixInput(verb, flags), sessionOf(verb, flags, env))",
+      "reachesWriteRoot": false
+    },
+    "scripts/dataverse-request.js": {
+      "mode": "W",
+      "site": "dataverseRequest(envUrl, method, path, body, { ...socketForBody(method, body, nodeTransport(envUrl)), ...opts })",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage-base.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage-shared-check.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage-upload.js": {
+      "mode": "W",
+      "site": "deployUpload(prepared, runPorts, now)",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage.js": {
+      "mode": "W",
+      "site": "pageCommands().runPageCommand(command.verb, args, ports)",
+      "reachesWriteRoot": false
+    },
+    "scripts/get-lookup-metadata.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-command-states.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-connections.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-custom-apis.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-languages.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-tables.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/plan-app-promotion.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/provision-entities.js": {
+      "mode": "W",
+      "site": "op: 'entities.provision'",
+      "reachesWriteRoot": false
+    },
+    "scripts/provision-solution.js": {
+      "mode": "W",
+      "site": "sdk.createSolution(request)",
+      "reachesWriteRoot": false
+    },
+    "scripts/solutions.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/write-app-spec-doc.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    }
+  }
+}
