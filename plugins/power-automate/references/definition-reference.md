@@ -262,7 +262,8 @@ Alternative pattern where the prompt text is defined inline in the flow (not sav
 3. Do NOT add `"authentication"` to action inputs (auto-injected by PA)
 4. `host.connectionName` must match a key in connection references
 5. `runAfter` must reference existing sibling action names
-6. No `@odata.bind` parameter suffixes
+6. No `@odata.bind` parameter names outside Dataverse connector actions
+   (`shared_commondataserviceforapps` or `shared_commondataservice`, identified by `host.apiId`)
 7. `Initialize variable` only at the top level (`initialize-variable-nested`)
 8. Every expression function exists (`expression-unknown-function`)
 9. `body()`/`outputs()`/`actions()`/`result()` name an existing action or the
@@ -276,3 +277,12 @@ Parameters may have annotations from the connector swagger:
 - `dynamicSchema` — schema determined dynamically (varies by selection)
 
 Use `get-connector`, then `invoke-operation` or `resolve-params` to resolve these.
+
+Dataverse create/update row operations can expose lookup parameters such as
+`item/parentcustomerid_account@odata.bind`. Preserve the exact parameter name
+returned by `get_operation_details`, including the `@odata.bind` suffix; do not
+replace it with a plain field name. The value identifies the related row, for
+example `/accounts(00000000-0000-0000-0000-000000000001)`, and can also be a workflow
+expression. These parameter names are accepted by validation only for the two
+Dataverse connectors listed above; the restriction remains unchanged for other
+connectors, unknown connector IDs and non-connector actions.

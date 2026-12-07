@@ -1541,11 +1541,13 @@ function validateDefinition(definition, connectionReferences, opts) {
       const actionParams = inputs?.parameters;
       if (actionParams) {
         const isConnectorAction = CONNECTOR_TYPE.test(String(action.type ?? ""));
+        const connector = String(inputs?.host?.apiId ?? "").split("/").pop()?.toLowerCase();
+        const isDataverseAction = isConnectorAction && ["shared_commondataserviceforapps", "shared_commondataservice"].includes(connector ?? "");
         for (const [paramKey, paramValue] of Object.entries(actionParams)) {
-          if (paramKey.includes("@odata.bind")) {
+          if (paramKey.includes("@odata.bind") && !isDataverseAction) {
             errors.push({
               rule: "odata-bind-param",
-              message: `Parameter "${paramKey}" uses @odata.bind syntax which PA connectors don't support. Use the plain field name instead.`,
+              message: `Parameter "${paramKey}" uses @odata.bind syntax outside a recognized Dataverse connector action. Check the parameter name with get_operation_details.`,
               path: `${ap}.inputs.parameters.${paramKey}`
             });
           }
