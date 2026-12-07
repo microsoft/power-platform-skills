@@ -1,6 +1,9 @@
 {
   "description": "Production files (scripts, engine, hooks; tests and vendored bundles excluded) over 600 lines, with their line counts. A file may grow 25 lines past its number; a file not listed may not pass 600.",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "why": {
+    "linesOverBudget › scripts/lib/telemetry/lib/local-log.js": "A byte copy of shared/telemetry/lib/local-log.js, the telemetry library the adopting plugins bundle (shared/telemetry/tests/bundled-copies.test.js keeps every copy equal to the source), not model-apps code. It passed 600 lines when the shared library added its session clean-up. This entry is not an exact pin: like every entry here it allows 25 lines of growth (to 819) before failing. The copy may not be edited or split in this plugin; a split belongs in shared/telemetry/lib."
+  },
   "groups": {
     "linesOverBudget": {
       "engine/contract/app-spec.js": 5137,
@@ -36,7 +39,8 @@
       "scripts/host/dataverse-auth.js": 911,
       "scripts/host/node/records.js": 619,
       "scripts/host/safe-fs.js": 621,
-      "scripts/host/temp-workspace.js": 968
+      "scripts/host/temp-workspace.js": 968,
+      "scripts/lib/telemetry/lib/local-log.js": 794
     }
   }
 }

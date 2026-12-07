@@ -1,6 +1,9 @@
 {
   "description": "Product modules under scripts/, engine/ and hooks/ (1 = uses) that load node:async_hooks in any form or name AsyncLocalStorage; scripts/lib modules that read process.* or require node:fs directly. The lists may only shrink.",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "why": {
+    "process › scripts/lib/telemetry/lib/local-log.js": "A byte copy of shared/telemetry/lib/local-log.js, the telemetry library the adopting plugins bundle (shared/telemetry/tests/bundled-copies.test.js keeps every copy equal to the source), not model-apps code. Its session clean-up reads process.*. This entry is not an exact pin: the group records only yes or no, so further process.* reads in the file would not fail here. The copy may not be edited or split in this plugin; any change or split belongs in shared/telemetry/lib."
+  },
   "groups": {
     "async_hooks": {},
     "process": {
@@ -8,6 +11,7 @@
       "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
       "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,
       "scripts/lib/telemetry/lib/emit-spawn.js": 1,
+      "scripts/lib/telemetry/lib/local-log.js": 1,
       "scripts/lib/telemetry/lib/native-exec.js": 1,
       "scripts/lib/telemetry/lib/telemetry-config.js": 1,
       "scripts/lib/telemetry/lib/user-config.js": 1,
