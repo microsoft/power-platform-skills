@@ -30,7 +30,7 @@ const { processAlive } = require('./process-owner.js');
 // system's own words.
 const { redactFileData } = require('./output-redaction.js');
 // The one rename that outlasts a brief Windows file lock (host/rename-retry.js).
-const { renameWithRetry } = require('./rename-retry.js');
+const { renameWithRetry, renameWhileStill, folderId, heldFolderId, removeOwn } = require('./rename-retry.js');
 
 const SNAPSHOT_FILE = 'apply-snapshot.json';
 const LEASE_FILE = 'apply-snapshot.lock';
@@ -668,23 +668,33 @@ function releaseTombstone(workspaceDir, teardownId, deps = {}) {
   }
 }
 
+// Whether `dir` is the folder clearWorkspace locked (`id`, bound to its lock by heldFolderId), still holding this clear's own
+// lock and claim, with no snapshot put in it since (a sync client can restore one and change nothing else).
+function holdsFolder(dir, id, lease, claim) {
+  const own = (p) => fs.readFileSync(path.join(dir, path.basename(p)), 'utf8') === lease.token;
+  try { return id !== null && folderId(fs, dir) === id && own(lease.path) && own(claim) && snapshotAbsent(dir); } catch { return false; }
+}
+
 // --clear-workspace, after a clean teardown: remove the workspace folder — only while holding its lease, and
 // only when no snapshot is in it. This teardown's release already deleted its own, so one there now was
 // written since: another teardown's tombstone or a build's first baseline, and deleting the folder deleted
 // that fence. The folder is RENAMED aside under the lease and only then deleted. A recursive delete is many
 // steps, and removing the folder in place, after the release — as the CLI used to — left a window in which a
 // second teardown's fresh tombstone went with it; a rename is one step, and afterwards the path is simply
-// absent, for whoever comes next to start afresh (the lock went with the folder). A rename refused — a file
-// held open on Windows, say — clears nothing. `target` is the folder checkWorkspaceClearable approved;
+// absent, for whoever comes next to start afresh (the lock went with the folder). A rename refused past the wait
+// below — a file held open on Windows, say — clears nothing. `target` is the folder checkWorkspaceClearable approved;
 // `deps.beforeRename` is an optional guard/test seam under the lease; `deps.beforeRemove` checks
 // the atomically isolated contents before removal. A refused post-isolation guard retains the folder. Returns
 // { ok, reason?, leftover? }.
 function clearWorkspace(target, deps = {}) {
+  // Read before the lease and bound to it once taken (heldFolderId): the folder every later step must still find, or null.
+  const before = folderId(fs, target);
   let lease;
   try { lease = acquireLease(target, deps); } catch (e) { return { ok: false, reason: `the workspace lease could not be taken (${e.message})` }; }
   if (!lease.ok) return { ok: false, reason: `the workspace is in use (${lease.reason})` };
-  let aside = null;
-  let reserved = false;
+  const id = heldFolderId(fs, target, before, lease.path, lease.token);
+  const code = (e) => (e && e.code) || (e && e.message) || e;
+  let [aside, candidate, move, reserved] = [null, null, null, false];
   const claim = `${leasePath(target)}.reclaim`;
   try {
     if (fs.existsSync(snapshotPath(target))) {
@@ -699,20 +709,26 @@ function clearWorkspace(target, deps = {}) {
     }
     reserved = true;
     if (typeof deps.beforeRename === 'function') deps.beforeRename();
-    const candidate = `${target}.cleared-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
-    // One attempt, on purpose (host/rename-retry.js is not used here): the preflight and the lease were taken for the
-    // folder as it is NOW, and waiting would let a program that is not part of the lease (an editor, a sync client)
-    // swap another folder in under the same path, which would then be moved and deleted on this approval. A refusal
-    // is reported as it is, and the caller keeps the folder.
-    fs.renameSync(target, candidate);
+    candidate = `${target}.cleared-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
+    // On Windows a scanner or indexer holding any file in the folder open refuses its rename for milliseconds, so the move is
+    // waited out (host/rename-retry.js), but each attempt after the first only while the path is still the folder this clear
+    // locked, and a move made after a refusal is checked where it landed; else the first refusal stands. A folder that could
+    // not be bound to its lock (id null) is not waited on: one attempt, as before. deps.beforeRename is not repeated.
+    move = renameWhileStill(fs, target, candidate, (at) => holdsFolder(at, id, lease, claim), id === null ? { budgetMs: 0 } : undefined);
+    if (!move.moved) throw move.refused;
     aside = candidate;
   } catch (e) {
-    return { ok: false, reason: `it could not be moved aside (${(e && e.code) || (e && e.message) || e})` };
+    const left = move && move.left ? `\nthe folder found at '${target}' after the wait was moved to '${move.left}' and could not be put back; it is there, whole` : '';
+    return { ok: false, reason: `it could not be moved aside (${code(e)})${left}` };
   } finally {
-    // Once moved, the lock and the claim went with the folder: nothing is left here to release.
-    if (!aside) {
+    // Once moved, the lock and the claim went with the folder. A clear that did not wait releases them as it always did; one that
+    // waited, only in the folder it locked (at the path, or where a move left it) and only while each holds its token (removeOwn).
+    if (!aside && !(move && move.waited)) {
       if (reserved) { try { fs.rmSync(claim, { force: true }); } catch { /* best-effort: it names itself (acquireLease) */ } }
       releaseLease(lease);
+    } else if (!aside) {
+      const home = [target, candidate].find((d) => folderId(fs, d) === id);
+      for (const own of home ? [reserved && claim, lease.path].filter(Boolean) : []) removeOwn(fs, path.join(home, path.basename(own)), lease.token);
     }
   }
   try {
@@ -732,9 +748,14 @@ function clearWorkspace(target, deps = {}) {
     }
     return { ok: false, leftover: aside, reason: `the workspace was isolated at '${aside}' but retained (${(e && e.message) || e})${cleanupNote}; resume with --workspace '${aside}' in the relevant original app/environment before clearing it` };
   }
+  // After a wait, the folder moved aside is deleted (no force) only while it is still the one locked, read right before: one replaced
+  // or gone is the first refusal, never a clear. Check and delete are still two steps by path; a swap between them is not excluded.
+  const refusedNow = () => ({ ok: false, reason: `it could not be moved aside (${code(move.refused)})` });
+  if (move.waited && folderId(fs, aside) !== id) return refusedNow();
   try {
-    fs.rmSync(aside, { recursive: true, force: true });
+    fs.rmSync(aside, move.waited ? { recursive: true } : { recursive: true, force: true });
   } catch (e) {
+    if (move.waited && e && e.code === 'ENOENT' && folderId(fs, aside) === null) return refusedNow();
     return { ok: true, leftover: aside, reason: `its contents were moved to ${aside}, which could not be deleted (${(e && e.code) || e}); delete it by hand` };
   }
   return { ok: true };

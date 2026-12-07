@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { renameWithRetry, RENAME_RETRY_BUDGET_MS, PROCESS_WAIT_TOTAL_MS } = require('../../../../../plugins/model-apps/scripts/host/rename-retry.js');
+const { renameWithRetry, renameWhileStill, RENAME_RETRY_BUDGET_MS, PROCESS_WAIT_TOTAL_MS } = require('../../../../../plugins/model-apps/scripts/host/rename-retry.js');
 const { shortRenameWait, freshRenameWaitTotal } = require('./helpers/short-rename-wait.js');
 const { writeFileSafe } = require('../../../../../plugins/model-apps/scripts/host/safe-fs.js');
 const { openJournal } = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
@@ -20,6 +20,31 @@ const S = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot
 const { openManagedBindings, CODES } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 
 const refusal = (code) => Object.assign(new Error(`${code}: resource busy or locked, rename 'a' -> 'b'`), { code, syscall: 'rename', path: 'a', dest: 'b' });
+
+// Every refusal the code under test meets here is injected, and the tests count them. A file scanner or an indexer on the
+// machine that runs the tests can refuse a REAL file operation for a moment too (a folder whose file it reads, a file it has
+// open, a junction it opens as it is made), which would add an attempt or a failure nobody injected. So every real rename,
+// link and delete in this file, the code's and the tests' own, goes through steady(), which waits such a refusal out beneath
+// the code under test: the code sees only the injected faults, and no count or outcome depends on what else runs on the
+// machine. Its pause is the real one, taken before any test replaces Atomics.wait, so a test's recorded pauses never include
+// it. Only on a real Windows (captured here, before a test sets process.platform), and never for a folder moved onto a
+// folder, which Windows refuses for good.
+const REAL_WINDOWS = process.platform === 'win32';
+const trueWait = Atomics.wait;
+const trueFs = { renameSync: fs.renameSync, symlinkSync: fs.symlinkSync, rmSync: fs.rmSync };
+const steady = (name, codes) => function (...args) {
+  for (let tries = 0; ; tries += 1) {
+    try { return trueFs[name].apply(fs, args); } catch (e) {
+      let ontoFolder = false;
+      if (name === 'renameSync') { try { ontoFolder = fs.lstatSync(args[1]).isDirectory(); } catch { /* nothing there */ } }
+      if (!REAL_WINDOWS || ontoFolder || tries >= 2000 || !e || !codes.includes(e.code)) throw e;
+      trueWait.call(Atomics, new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+};
+const LOCK = ['EPERM', 'EACCES', 'EBUSY'];
+Object.assign(fs, { renameSync: steady('renameSync', LOCK), symlinkSync: steady('symlinkSync', LOCK), rmSync: steady('rmSync', [...LOCK, 'ENOTEMPTY']) });
+test.after(() => Object.assign(fs, trueFs));
 const real = fs.renameSync;
 
 // The tests run as the platform they name: a refusal is waited out on Windows only.
@@ -307,14 +332,16 @@ const clearable = (prefix) => {
   fs.writeFileSync(path.join(target, 'keep.txt'), 'x');
   return { parent, target };
 };
-// Answers `code` to the first `times` moves of `target` (all of them when Infinity), counting them; `during(n)` runs after the n-th
-// refusal, as a program holding the folder would act while the clear waits.
-const refuseMove = (t, target, code, times, during = () => {}) => {
+// Answers `code` to the first `times` moves of `target` (all of them when Infinity), counting them. `before(n)`, when given, runs at
+// the start of the n-th move: after the clear has checked the folder and before the move is tried, which is what another program can
+// do between the two, since the check and the move are two steps on a path.
+const refuseMove = (t, target, code, times, before = null) => {
   const state = { moves: 0 };
   const mock = t.mock.method(fs, 'renameSync', (from, to, ...rest) => {
     if (from !== target) return real(from, to, ...rest);
     state.moves += 1;
-    if (state.moves <= times) { const e = refusal(code); during(state.moves); throw e; }
+    if (before) before(state.moves);
+    if (state.moves <= times) throw refusal(code);
     return real(from, to, ...rest);
   });
   return { state, restore: () => mock.mock.restore() };
@@ -348,7 +375,7 @@ test('clearWorkspace under a lock that stays keeps its reason after a bounded wa
   const waits = fakeWaits(t);
   for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
     waits.length = 0;
-    const { target } = clearable(`rename-retry-clear-held-${code}-`);
+    const { parent, target } = clearable(`rename-retry-clear-held-${code}-`);
     const move = refuseMove(t, target, code, Infinity);
     const held = store.clearWorkspace(target);
     move.restore();
@@ -359,6 +386,7 @@ test('clearWorkspace under a lock that stays keeps its reason after a bounded wa
     assert.ok(!fs.existsSync(path.join(target, store.LEASE_FILE)), 'the lease is released');
     assert.ok(!fs.existsSync(path.join(target, `${store.LEASE_FILE}.reclaim`)), 'and its claim');
     assert.deepEqual(store.clearWorkspace(target), { ok: true }, 'and the next clear goes through');
+    assert.deepEqual(fs.readdirSync(parent), [], `${code}: and leaves nothing behind`);
   }
 });
 
@@ -423,40 +451,205 @@ test('clearWorkspace never deletes a folder that took the place of the one it wa
   assert.ok(fs.existsSync(path.join(original, 'original.txt')));
 });
 
-test('clearWorkspace stops waiting when the folder stops being the one it holds: its lease or claim taken over, or a copy or a link in its place', (t) => {
+// What another program can do to the folder while the clear waits, and what must be found afterwards, folder by folder ('' is the path
+// the clear was given, 'moved' where the program moved the original folder; null: no folder there): each file with the text it must
+// hold, true for "still there, whatever it holds", null for "gone". Whatever the program wrote survives: the clear releases only its
+// own lock and claim, and only in the folder it locked. Presence is read with lstat: a link to nothing is there.
+const LEASE = store.LEASE_FILE;
+const CLAIM = `${store.LEASE_FILE}.reclaim`;
+const OTHER = JSON.stringify({ pid: 1, at: 1, rnd: 'another-writer' });
+const othersLocks = (dir) => { fs.writeFileSync(path.join(dir, LEASE), OTHER); fs.writeFileSync(path.join(dir, CLAIM), OTHER); };
+const putInItsPlace = (target, make) => { real(target, `${target}-moved`); make(target); };
+const ours = { 'keep.txt': 'x', [LEASE]: true, [CLAIM]: true };
+const present = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+const changes = {
+  'its lease taken over by another writer': { change: (d) => fs.writeFileSync(path.join(d, LEASE), OTHER), at: { '': { 'keep.txt': 'x', [LEASE]: OTHER, [CLAIM]: null } } },
+  'its claim changed by another writer': { change: (d) => fs.writeFileSync(path.join(d, CLAIM), OTHER), at: { '': { 'keep.txt': 'x', [LEASE]: null, [CLAIM]: OTHER } } },
+  'its claim removed': { change: (d) => fs.rmSync(path.join(d, CLAIM)), at: { '': { 'keep.txt': 'x', [LEASE]: null, [CLAIM]: null } } },
+  'its lease and claim both taken by another writer': { change: othersLocks, at: { '': { 'keep.txt': 'x', [LEASE]: OTHER, [CLAIM]: OTHER } } },
+  // A sync client restoring the snapshot changes neither the folder nor its lock or claim.
+  'its snapshot restored by a sync client': { change: (d) => fs.writeFileSync(path.join(d, store.SNAPSHOT_FILE), '{}'), at: { '': { 'keep.txt': 'x', [store.SNAPSHOT_FILE]: '{}', [LEASE]: null, [CLAIM]: null } } },
+  // An entry at the snapshot's name that cannot be read through (a link to nothing) does not prove the snapshot absent.
+  'a link to nothing where its snapshot goes': {
+    change: (d) => fs.symlinkSync(path.join(path.dirname(d), 'nowhere'), path.join(d, store.SNAPSHOT_FILE), 'junction'),
+    at: { '': { 'keep.txt': 'x', [store.SNAPSHOT_FILE]: true, [LEASE]: null, [CLAIM]: null } },
+  },
+  'another folder with its own lock and claim in its place': {
+    change: (d) => putInItsPlace(d, (n) => { fs.mkdirSync(n); fs.writeFileSync(path.join(n, 'foreign.txt'), 'y'); othersLocks(n); }),
+    at: { '': { 'foreign.txt': 'y', [LEASE]: OTHER, [CLAIM]: OTHER }, moved: ours },
+  },
+  // A sync client that moves the folder and restores a copy of it: the copy holds the same lock and claim, but is another folder.
+  'a copy of it in its place': { change: (d) => putInItsPlace(d, (n) => fs.cpSync(`${n}-moved`, n, { recursive: true })), at: { '': ours, moved: ours } },
+  'a link to it in its place': { change: (d) => putInItsPlace(d, (n) => fs.symlinkSync(`${n}-moved`, n, 'junction')), at: { moved: ours } },
+  'the folder deleted': { change: (d) => fs.rmSync(d, { recursive: true }), at: { '': null } },
+};
+// When the change is made: after the clear's own checks and before its first attempt (its deps.beforeRename seam, the last step
+// before the move), while it waits after its first refusal, after a later one, or between the check it makes after a pause and the
+// move that follows (which then moves whatever is at the path, and must find out before it deletes anything).
+const moments = {
+  'before its first attempt': { times: 1, early: true, pauses: 1, moves: 1 },
+  'during the first pause': { times: 1, pause: 1, pauses: 1, moves: 1 },
+  'during a later pause': { times: 3, pause: 2, pauses: 2, moves: 2 },
+  'between its check and its next attempt': { times: 1, move: 2, pauses: 1, moves: 2 },
+};
+
+test('clearWorkspace stops when the folder stops being the one it locked, keeps its refusal, and touches only its own lock and claim in its own folder', (t) => {
   asPlatform(t, 'win32');
   freshRenameWaitTotal(t);
-  const lease = store.LEASE_FILE;
-  const changes = {
-    'its lease rewritten by another holder': (target) => fs.writeFileSync(path.join(target, lease), JSON.stringify({ pid: 1, at: Date.now(), rnd: 'other' })),
-    'its claim removed': (target) => fs.rmSync(path.join(target, `${lease}.reclaim`)),
-    // A sync client that moves the folder and restores a copy of it: the copy holds the same lock and claim, but is another folder.
-    'a copy of it in its place': (target) => {
-      const moved = `${target}-moved`;
-      real(target, moved);
-      fs.cpSync(moved, target, { recursive: true });
-    },
-    'a link to the same folder in its place': (target) => {
-      const moved = `${target}-moved`;
-      real(target, moved);
-      fs.symlinkSync(moved, target, 'junction');
-    },
-  };
-  for (const [name, change] of Object.entries(changes)) {
-    const { parent, target } = clearable('rename-retry-clear-changed-');
-    let waited = 0;
-    const wait = t.mock.method(Atomics, 'wait', () => { waited += 1; change(target); return 'timed-out'; });
-    const move = refuseMove(t, target, 'EBUSY', 1);
-    const result = store.clearWorkspace(target);
-    move.restore();
-    wait.mock.restore();
-    assert.equal(waited, 1, `${name}: it waited once`);
-    assert.equal(move.state.moves, 1, `${name}: and made no second attempt`);
-    assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EBUSY)' }, name);
-    const kept = fs.readdirSync(parent).map((n) => path.join(parent, n));
-    assert.ok(kept.some((d) => fs.existsSync(path.join(d, 'keep.txt'))), `${name}: nothing was deleted`);
-    assert.ok(!kept.some((d) => /\.cleared-/.test(d)), `${name}: and nothing was moved aside`);
+  for (const [name, c] of Object.entries(changes)) {
+    for (const [when, m] of Object.entries(moments)) {
+      const label = `${name}, ${when}`;
+      const { parent, target } = clearable('rename-retry-clear-changed-');
+      let pauses = 0;
+      const wait = t.mock.method(Atomics, 'wait', () => { if ((pauses += 1) === m.pause) c.change(target); return 'timed-out'; });
+      const move = refuseMove(t, target, 'EBUSY', m.times, (n) => { if (n === m.move) c.change(target); });
+      const result = store.clearWorkspace(target, m.early ? { beforeRename: () => c.change(target) } : {});
+      move.restore();
+      wait.mock.restore();
+      assert.deepEqual([pauses, move.state.moves], [m.pauses, m.moves], `${label}: no attempt after the change is seen`);
+      // The refusal is the one the command printed before it waited, the first, also when the folder is deleted just before an
+      // attempt (that attempt answers ENOENT).
+      assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EBUSY)' }, label);
+      assert.deepEqual(fs.readdirSync(parent).filter((n) => n.includes('.cleared-')), [], `${label}: nothing is left moved aside`);
+      for (const [where, files] of Object.entries(c.at)) {
+        const dir = where ? `${target}-${where}` : target;
+        if (files === null) { assert.ok(!present(dir), `${label}: no folder at ${where || 'the path'}`); continue; }
+        for (const [file, want] of Object.entries(files)) {
+          const at = path.join(dir, file);
+          const said = `${label}: ${where || 'the path'}/${file}`;
+          if (want === null) assert.ok(!present(at), `${said} is released`);
+          else if (want === true) assert.ok(present(at), `${said} is untouched`);
+          else assert.equal(fs.readFileSync(at, 'utf8'), want, `${said} is untouched`);
+        }
+      }
+    }
   }
+});
+
+const leftLine = (target, left) => `the folder found at '${target}' after the wait was moved to '${left}' and could not be put back; it is there, whole`;
+test('clearWorkspace leaves a folder it moved by mistake where it is when the path has been taken again, names it, and deletes nothing', (t) => {
+  asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
+  fakeWaits(t);
+  const { parent, target } = clearable('rename-retry-clear-left-');
+  const original = `${target}-moved`;
+  let moves = 0;
+  // Refused once. Before the next attempt another program moves the folder and puts its own in its place, so that attempt moves
+  // the other folder; right after, something takes the path again, so the other folder cannot be put back.
+  t.mock.method(fs, 'renameSync', (from, to, ...rest) => {
+    if (from !== target) return real(from, to, ...rest);
+    if ((moves += 1) === 1) throw refusal('EPERM');
+    putInItsPlace(target, (n) => { fs.mkdirSync(n); fs.writeFileSync(path.join(n, 'foreign.txt'), 'y'); othersLocks(n); });
+    real(from, to, ...rest);
+    fs.mkdirSync(target);
+    fs.writeFileSync(path.join(target, 'newer.txt'), 'z');
+    return undefined;
+  });
+  const result = store.clearWorkspace(target, { beforeRemove: () => assert.fail('nothing is checked for deletion') });
+  const left = fs.readdirSync(parent).filter((n) => n.includes('.cleared-')).map((n) => path.join(parent, n));
+  assert.equal(left.length, 1, 'the other folder stays where the attempt moved it');
+  // The refusal the command printed before it waited, and one line that says where the folder it moved was left.
+  assert.deepEqual(result, { ok: false, reason: `it could not be moved aside (EPERM)\n${leftLine(target, left[0])}` });
+  assert.deepEqual(fs.readdirSync(left[0]).sort(), [LEASE, CLAIM, 'foreign.txt'].sort(), 'whole, with its lock and claim');
+  assert.equal(fs.readFileSync(path.join(left[0], CLAIM), 'utf8'), OTHER);
+  assert.equal(fs.readFileSync(path.join(target, 'newer.txt'), 'utf8'), 'z', 'what took the path is untouched');
+  for (const [file, want] of Object.entries(ours)) assert.ok(want === true ? fs.existsSync(path.join(original, file)) : fs.readFileSync(path.join(original, file), 'utf8') === want, `the original keeps ${file}`);
+});
+
+// The identity a wait relies on is the folder's as the lock was taken in it. A program that puts a copy in its place right after the
+// lock is created (the copy holds the same lock) leaves no folder that can be told to be the one locked, so the clear does not wait:
+// one attempt, refused as it was before the wait existed, and nothing is deleted.
+test('clearWorkspace does not wait when a copy took the folder\'s place while its lock was being taken', (t) => {
+  asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
+  const waits = fakeWaits(t);
+  const { target } = clearable('rename-retry-clear-bound-');
+  const original = `${target}-moved`;
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', function (file, ...rest) {
+    const out = write.call(this, file, ...rest);
+    if (file === path.join(target, LEASE) && !present(original)) putInItsPlace(target, (n) => fs.cpSync(original, n, { recursive: true }));
+    return out;
+  });
+  const move = refuseMove(t, target, 'EPERM', 1);
+  const result = store.clearWorkspace(target, { beforeRemove: () => assert.fail('nothing is checked for deletion') });
+  move.restore();
+  assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EPERM)' });
+  assert.deepEqual([move.state.moves, waits], [1, []], 'one attempt, no wait');
+  assert.equal(fs.readFileSync(path.join(target, 'keep.txt'), 'utf8'), 'x', 'the copy is there');
+  assert.equal(fs.readFileSync(path.join(original, 'keep.txt'), 'utf8'), 'x', 'and the original');
+});
+
+// After a wait, the folder moved aside is deleted only while it is still the one locked, read again right before the delete: one that
+// was replaced or taken away while deps.beforeRemove looked at it, or just before the delete, is a refusal (the one printed before the
+// wait), never a clear.
+test('clearWorkspace after a wait deletes the folder it moved aside only while that is still the folder it locked', (t) => {
+  asPlatform(t, 'win32');
+  freshRenameWaitTotal(t);
+  fakeWaits(t);
+  const swaps = {
+    'another folder put where it was moved': (aside) => { real(aside, `${aside}-elsewhere`); fs.mkdirSync(aside); fs.writeFileSync(path.join(aside, 'foreign.txt'), 'y'); },
+    'it was moved away from there': (aside) => real(aside, `${aside}-elsewhere`),
+  };
+  for (const [name, swap] of Object.entries(swaps)) {
+    const { target } = clearable('rename-retry-clear-remove-');
+    const move = refuseMove(t, target, 'EACCES', 1);
+    let aside = null;
+    const result = store.clearWorkspace(target, { beforeRemove: (d) => { aside = d; swap(d); } });
+    move.restore();
+    assert.equal(move.state.moves, 2, `${name}: moved on the second attempt`);
+    assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EACCES)' }, name);
+    assert.equal(fs.readFileSync(path.join(`${aside}-elsewhere`, 'keep.txt'), 'utf8'), 'x', `${name}: the folder it moved is whole`);
+    assert.equal(present(aside), name.startsWith('another'), `${name}: nothing was put at, or removed from, where it was moved`);
+    if (present(aside)) assert.equal(fs.readFileSync(path.join(aside, 'foreign.txt'), 'utf8'), 'y', `${name}: the other folder is untouched`);
+    assert.ok(!present(target), `${name}: nothing was put at the path`);
+  }
+  // Taken away between that check and the delete: the delete has no force, so it answers ENOENT, and that is a refusal too.
+  const { target } = clearable('rename-retry-clear-remove-');
+  const move = refuseMove(t, target, 'EACCES', 1);
+  let aside = null;
+  const rm = fs.rmSync;
+  const away = t.mock.method(fs, 'rmSync', function (p, ...rest) { if (p === aside && !present(`${aside}-elsewhere`)) real(aside, `${aside}-elsewhere`); return rm.call(this, p, ...rest); });
+  const result = store.clearWorkspace(target, { beforeRemove: (d) => { aside = d; } });
+  away.mock.restore();
+  move.restore();
+  assert.deepEqual(result, { ok: false, reason: 'it could not be moved aside (EACCES)' }, 'taken away right before the delete');
+  assert.equal(fs.readFileSync(path.join(`${aside}-elsewhere`, 'keep.txt'), 'utf8'), 'x', 'the folder it moved is whole');
+});
+
+test('renameWhileStill: a check that throws ends the wait with the first refusal; a move made after a refusal is checked where it landed, put back only onto an empty path, else left and named', (t) => {
+  freshRenameWaitTotal(t);
+  const absent = () => { throw Object.assign(new Error('no such file'), { code: 'ENOENT' }); };
+  const first = refusal('EPERM');
+  let attempts = 0;
+  const pauses = [];
+  const refusing = { lstatSync: absent, renameSync: () => { attempts += 1; throw first; } };
+  assert.deepEqual(renameWhileStill(refusing, 'a', 'b', () => { throw refusal('EBUSY'); }, { platform: 'win32', pause: (ms) => pauses.push(ms) }), { moved: false, waited: true, refused: first, left: null });
+  assert.deepEqual([attempts, pauses], [1, [25]], 'one attempt, one pause, and the thrown check is not taken for a lock');
+
+  // Later attempts answer another lock code, then ENOENT (the folder deleted): the refusal reported is the first, as printed before.
+  const codes = [first, refusal('EBUSY'), refusal('ENOENT')];
+  let n = 0;
+  const changing = { lstatSync: absent, renameSync: () => { throw codes[Math.min(n++, 2)]; } };
+  assert.deepEqual(renameWhileStill(changing, 'a', 'b', () => true, { platform: 'win32', pause: () => {} }), { moved: false, waited: true, refused: first, left: null });
+  assert.equal(n, 3, 'the wait ends at the attempt that is not refused by a lock');
+
+  // [what is at 'a' after the mistaken move, whether the put-back is refused, the moves made, where the moved folder is left]
+  const occupied = () => ({});
+  for (const [at, putBackFails, moves, left] of [[absent, false, ['a>b', 'a>b', 'b>a'], null], [occupied, false, ['a>b', 'a>b'], 'b'], [absent, true, ['a>b', 'a>b', 'b>a'], 'b']]) {
+    const made = [];
+    const asked = [];
+    const once = { lstatSync: (p) => (p === 'a' ? at() : absent()), renameSync: (f, to) => { made.push(`${f}>${to}`); if (made.length === 1 || (putBackFails && made.length === 3)) throw first; } };
+    assert.deepEqual(renameWhileStill(once, 'a', 'b', (p) => { asked.push(p); return p === 'a'; }, { platform: 'win32', pause: () => {} }), { moved: false, waited: true, refused: first, left });
+    assert.deepEqual(asked, ['a', 'b'], 'checked before the second attempt, then where it landed');
+    assert.deepEqual(made, moves);
+  }
+  const asked = [];
+  assert.deepEqual(renameWhileStill({ lstatSync: absent, renameSync: () => {} }, 'a', 'b', (p) => { asked.push(p); return false; }, { platform: 'win32' }), { moved: true, waited: false, refused: null, left: null });
+  assert.deepEqual(asked, [], 'a first attempt that goes through is the one the caller always made: not checked');
+  let tried = 0;
+  assert.deepEqual(renameWhileStill({ lstatSync: absent, renameSync: () => { tried += 1; throw first; } }, 'a', 'b', () => true, { platform: 'win32', budgetMs: 0, pause: () => assert.fail('no wait') }), { moved: false, waited: false, refused: first, left: null });
+  assert.equal(tried, 1, 'a caller that cannot vouch for its path asks for no wait: one attempt, as before');
 });
 
 test('a teardown that records several page receipts under a lock that stays waits 30 s at most and keeps its fence against a concurrent release', (t) => {
