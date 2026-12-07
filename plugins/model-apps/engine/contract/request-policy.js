@@ -28,6 +28,12 @@ const { selectSummaryTables } = require('./ai-candidates.js');
 // profile still decides it, so registering it later changes no profile. `app.read` reads an app back from the environment, so it has no spec to refuse.
 // The list is generated (./request-operations.js) from engine/operations/catalog/<id>.json, one file per operation.
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = require('./request-operations.js');
+// The key sample rows are found by is the contract's one decision (sampleRowKeyResolved), so the policy's sampleDataKeyed and
+// sampleDataBounded rules refuse and measure exactly what the build would look up. app-spec.js is loaded at the first call, as
+// spec-features.js loads it.
+const { lazyFunctions } = require('../support/lazy-functions.js');
+const { sampleRowKeyResolved } = lazyFunctions(() => require('./app-spec.js'));
+const { sampleRecordValue } = require('./sample-row-key.js');
 // The request operations the engine does NOT run: names the policy decides for a host's own writer, and that no host can call
 // through the engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
@@ -111,11 +117,6 @@ function entityByLogical(spec, logical) {
   return index === -1 ? null : spec.entities[index];
 }
 
-function valueOf(row, column) {
-  const key = Object.keys(row || {}).find((k) => k.toLowerCase() === column);
-  return key === undefined ? undefined : row[key];
-}
-
 // The encoded length of the seed filter, built as the SDK builds it: one clause per distinct value, single quotes doubled,
 // the whole filter through encodeURIComponent, e.g. `contoso_name eq 'Task 1' or contoso_name eq 'O''Brien'`.
 function seedQueryLength(column, values) {
@@ -123,22 +124,18 @@ function seedQueryLength(column, values) {
   return encodeURIComponent(distinct.map((v) => `${column} eq '${v.replace(/'/g, "''")}'`).join(' or ')).length;
 }
 
-// The column sample rows are matched on: a single-column alternate key, else the primary name column, and only one every
-// row fills. Without one a rebuild, or a retried insert, adds the rows again, so `column` is null.
-function sampleKey(entity, rows) {
-  const filled = (column) => rows.every((row) => {
-    const value = valueOf(row, column);
-    return value !== undefined && value !== null && value !== '';
-  });
-  // Each candidate with the engine-owned path of the name it came from, so a name the query cannot encode is reported where it is.
-  const keys = (entity.alternateKeys || [])
-    .map((k, j) => ({ columns: k.columns, at: ['alternateKeys', j] }))
-    .filter((k) => k.columns.length === 1)
-    .map((k) => ({ name: k.columns[0], at: k.at }));
-  const primaryName = entity.primaryAttribute && entity.primaryAttribute.schemaName ? entity.primaryAttribute.schemaName : null;
-  const candidates = [...keys, ...(primaryName ? [{ name: primaryName, at: ['primaryAttribute'] }] : [])];
-  const chosen = candidates.find((c) => filled(lower(c.name))) || null;
-  return { column: chosen ? lower(chosen.name) : null, at: chosen ? chosen.at : null, primary: primaryName ? lower(primaryName) : 'primary name' };
+// The column sample rows are matched on (sampleRowKeyResolved, app-spec.js — a single-column alternate key on a text column, else the
+// primary name, and only one every row fills; null when there is none, so a rebuild or a retried insert would add the rows again), the
+// problem that same decision found with the rows (null when none: a key with a problem, e.g. two rows with one name, is refused by
+// validation and the writer, so the keyed rule refuses it too), and the engine-owned path of the name it came from, so a name the query
+// cannot encode is reported where it is. The rows are resolved as the writer resolves them, so a Choice label and its option value
+// are one key here as well.
+function sampleKey(spec, entity, rows) {
+  const { column, problem } = sampleRowKeyResolved(entity, rows, spec);
+  if (!column) return { column: null, problem, at: null };
+  const j = (Array.isArray(entity.alternateKeys) ? entity.alternateKeys : [])
+    .findIndex((k) => isObject(k) && Array.isArray(k.columns) && k.columns.length === 1 && lower(k.columns[0]) === column);
+  return { column, problem, at: j === -1 ? ['primaryAttribute'] : ['alternateKeys', j] };
 }
 
 /**
@@ -188,24 +185,33 @@ function specFindings(spec, malformedSections, rules) {
   // that is not well-formed UTF-16 — a lone surrogate, which JSON.parse accepts ("\ud800") — and String() of an object is either
   // "[object Object]" or whatever its own toString does. So both are held to their shape first, before anything coerces them: the
   // column's name must be well formed (else 'unencodable' at the name, ['entities', i, 'primaryAttribute' | 'alternateKeys', j]), and
-  // each value must be a scalar (a string, a finite number or a Boolean; else 'wrong-type') and, if a string, well formed (else
+  // each value in a column that could be the key must be a scalar (a string, a finite number or a Boolean; else 'wrong-type') and, if a string, well formed (else
   // 'unencodable' at the row). It is read only once every entry above has its shape (sampleKey reads the entity's keys and primary
   // name), and only for a table the bounded rule would encode: one over the row limit is refused on its count, without encoding.
   if (rules.sampleDataBounded === 'on' && findings.length === 0 && isObject(spec.sampleData)) {
     for (const [table, rows] of Object.entries(spec.sampleData)) {
       const index = entityIndex(spec, table);
       if (index === -1 || rows.length === 0 || rows.length > MAX_SAMPLE_ROWS_PER_TABLE) continue;
-      const { column, at } = sampleKey(spec.entities[index], rows);
-      if (!column) continue;
-      if (!column.isWellFormed()) {
+      const entity = spec.entities[index];
+      const { column, at } = sampleKey(spec, entity, rows);
+      if (column && !column.isWellFormed()) {
         add('unencodable', ['entities', index, ...at]);
         continue;
       }
+      // Every column that could be the key, not only the one chosen: an object is no key value (sampleRowKey passes it over and
+      // decides by the next column), so a row that puts one in its alternate key is malformed, not merely keyed by its name.
+      const candidates = [...new Set([
+        ...(Array.isArray(entity.alternateKeys) ? entity.alternateKeys : []).filter((k) => k.columns.length === 1).map((k) => lower(k.columns[0])),
+        ...(isObject(entity.primaryAttribute) && typeof entity.primaryAttribute.schemaName === 'string' ? [lower(entity.primaryAttribute.schemaName)] : []),
+      ])].filter((c) => c === column || c.isWellFormed());
       rows.forEach((row, i) => {
-        const value = valueOf(row, column);
-        if (value === undefined || value === null) return;
-        if (!isScalar(value)) add('wrong-type', ['sampleData', table, i]);
-        else if (typeof value === 'string' && !value.isWellFormed()) add('unencodable', ['sampleData', table, i]);
+        for (const c of candidates) {
+          const value = sampleRecordValue(row, c);
+          if (value === undefined || value === null) continue;
+          if (!isScalar(value)) return add('wrong-type', ['sampleData', table, i]);
+          if (typeof value === 'string' && !value.isWellFormed()) return add('unencodable', ['sampleData', table, i]);
+        }
+        return undefined;
       });
     }
   }
@@ -292,10 +298,10 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
       const e = entityByLogical(spec, table);
       if (!e || rows.length === 0) return;
       const at = { section: 'sampleData', index };
-      const key = sampleKey(e, rows);
-      if (!key.column) {
+      const key = sampleKey(spec, e, rows);
+      if (!key.column || key.problem) {
         if (on('sampleDataKeyed')) refuse('sampleDataKeyed', at);
-        return;
+        if (!key.column || on('sampleDataKeyed')) return;
       }
       if (!on('sampleDataBounded')) return;
       // Too many rows is decided on the count alone, before the filter for all of them is built.
@@ -303,7 +309,7 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
         return;
       }
-      const length = seedQueryLength(key.column, rows.map((row) => valueOf(row, key.column)));
+      const length = seedQueryLength(key.column, rows.map((row) => sampleRecordValue(row, key.column)));
       if (length > MAX_SEED_FILTER_LENGTH) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, filterLength: length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
       }

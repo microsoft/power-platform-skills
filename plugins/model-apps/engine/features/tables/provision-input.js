@@ -5,11 +5,12 @@
 // App-Spec subset: { solution, entities, relationships, globalChoices?, sampleData? }.
 // Entities carry FULL schema names (e.g. cr_candidate), not bare suffixes.
 
-const { TYPE_MAP, normalizeLanguageCode, validateLabel, validateChoiceOptionLabels, isLocalizedLabelMap, labelIsMissing, rejectLocalizedGlobalChoice, validateSampleDataRows, ENTITY_KEYS, ENTITY_KEY_HINTS, invalidLanguageCodeMessage, relationshipNameCollisions, relationshipCollisionMessage, primaryNameLengthProblem, autoNumberFormatProblem, requiredValueProblem, primaryAttributeKeyProblems } = require('../../contract/app-spec.js');
+const { TYPE_MAP, normalizeLanguageCode, validateLabel, validateChoiceOptionLabels, isLocalizedLabelMap, labelIsMissing, rejectLocalizedGlobalChoice, validateSampleDataRows, sampleRowKeyResolved, sampleRowKeyFinding, ENTITY_KEYS, ENTITY_KEY_HINTS, invalidLanguageCodeMessage, relationshipNameCollisions, relationshipCollisionMessage, primaryNameLengthProblem, autoNumberFormatProblem, requiredValueProblem, primaryAttributeKeyProblems } = require('../../contract/app-spec.js');
 const { validateSchemaFeatures } = require('./schema-feature-contract.js');
 
-// Validates provision-entities input. Returns { ok, errors }.
-function validateProvisionInput(input) {
+// Validates provision-entities input. Returns { ok, errors }. `opts.sampleData`: the sample rows will be created (--sample-data), so
+// each table's rows must also carry a key a re-run can find them by.
+function validateProvisionInput(input, opts = {}) {
   const errors = [];
 
   // Basic structure validation
@@ -307,6 +308,17 @@ function validateProvisionInput(input) {
           // without this a `null` row still crashed here and primitives were still coerced, after
           // the solution and data model had already been written.
           validateSampleDataRows(entityKey, records, errors);
+          // The key a re-run finds the rows by, decided by the SAME sampleRowKey validateAppSpec's gate and the loader's chooseMatchOn
+          // (entity-provision.js) call. Without it here, rows with no key — or a repeated key value — were refused by the loader only
+          // after the solution and the data model had been written. Checked only when the rows will be created: a document whose
+          // rows this run leaves alone is not refused for them, nor while a row is not a record (refused just above). Every problem is
+          // worded as the App Spec gate words it.
+          const ent = entityByLower.get(entityKey.toLowerCase());
+          const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
+          if (opts.sampleData === true && ent && typeof ent === 'object' && records.every(isRow)) {
+            const { problem } = sampleRowKeyResolved(ent, records, input);
+            if (problem) errors.push(sampleRowKeyFinding(entityKey, ent, problem, records));
+          }
         }
       }
     }

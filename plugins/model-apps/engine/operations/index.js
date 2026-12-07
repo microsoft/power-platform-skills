@@ -108,6 +108,7 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'data.plan': () => {
     require('../build/sample-rows.js');
+    require('../features/tables/entity-provision.js');
   },
   'data.add': () => {
     require('../features/tables/entity-provision.js');

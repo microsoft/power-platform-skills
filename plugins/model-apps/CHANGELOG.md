@@ -5,6 +5,10 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
+## [Unreleased]
+
+- **Sample rows need a key:** a unique text alternate key or a unique primary name, or the build refuses the spec before writing anything.
+
 ## [2.30.0]
 
 - **Custom page telemetry on by default:** `/genpage` adds Application Insights only when you ask to measure something; `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` turns it off. Plugin usage telemetry is unchanged.

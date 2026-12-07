@@ -20,7 +20,8 @@
 //                     an optional `runner` (the build's own, so its steps keep the build's numbering) — without one the operation makes
 //                     its own over emit();
 //   emit(event)       — a step's progress, `{ phase, status, label, n, total }`, as the build's runner emits it;
-//   line(text)        — a warning line (a group with no idempotency key), as the build writes it to stderr.
+//   line(text)        — a warning line, as the build writes it to stderr. Nothing writes one today: a group whose rows have no key a
+//                     re-run could match is refused before any group is sent, not warned about.
 
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');

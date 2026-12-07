@@ -2146,6 +2146,30 @@ set a custom status with `statusReason`. All are topologically inserted and boun
                                       { "entity": "new_technician", "match": { "new_name": "Jane Doe" } } ] } ]
 }
 ```
+- **Every row needs a key a re-run can find it by**, so a second `--sample-data` build reuses the rows
+  instead of adding them again. A table's rows are keyed by a **single-column `alternateKeys[]` entry on a
+  Text column declared in the table's `columns[]`** (a key on a column the spec does not declare, such as
+  a stock table's `numberofemployees`, does not count: its type is not known) that every row fills with a
+  different value, or else by the **primary name**, filled on
+  every row with a different, non-blank text. Write the key column with its logical name in lower case
+  (`new_name`, not `New_Name`): the rows are read by that exact name. A key on a lookup, a number, a
+  Choice, a date, a Boolean, money or multi-line text column does not count (the lookup cannot compare
+  it), nor does a multi-column key; such a table is keyed by its primary name. Two values compare as
+  Dataverse's default collation compares them — case, accents and trailing spaces do not count, so
+  `"Café"`, `"cafe"` and `"cafe "` are one name. A table whose rows have no key (a row with no name, or
+  two rows whose names are one) is **refused** by `validateAppSpec` — the build and the plan stop before
+  anything is written, naming the table, both rows and what to change. `verify` only warns about these,
+  except that **the same value written exactly twice** in a key column — in any single-column alternate
+  key, or in the primary name when it is the key, a Choice label and its option value counting as one —
+  is an error there too, even when the table has no key at all, and is found before any pair that
+  differs only by case, so `"a"`, `"A"`, `"a"` fails on rows 0 and 2. An environment whose collation
+  tells accents apart is still refused such a pair. On a re-run, a sample row is the existing row whose
+  key is **exactly** its value; failing that, the one row whose key differs only by case, and failing
+  that, the one row whose key is the same name under the fold above. When two different rows answer at
+  the same level (`"Cafe"` and `"Café"` for an authored `"cafe"`, say), the build stops before writing
+  anything for that table and names the rows it found, rather than guessing; rename one of them in the
+  environment or the spec. Seeding reads those answers through the SDK's own view of its transport
+  (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org

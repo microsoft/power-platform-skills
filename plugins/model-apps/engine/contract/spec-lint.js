@@ -3,7 +3,7 @@
 // Pure App Spec guardrail. Returns { ok, errors, warnings }. errors block the plan
 // gate; warnings teach. Bakes in the modeling lessons hit live — notably the
 // relationship schema-name vs lookup-name collision Dataverse rejects.
-const { relationshipSchemaName, relationshipFor, invalidChoiceSampleTokens, isPlatformIconRef, labelText, derivedPluralName, appMembershipWarnings, subgridPlacementProblems, subgridDuplicateProblems, subgridUnknownKeys } = require('./app-spec.js');
+const { relationshipSchemaName, relationshipFor, invalidChoiceSampleTokens, sampleRowKeyResolved, isPlatformIconRef, labelText, derivedPluralName, appMembershipWarnings, subgridPlacementProblems, subgridDuplicateProblems, subgridUnknownKeys } = require('./app-spec.js');
 const { compileFormIntent, formFieldLogicals, NON_FORM_RENDERABLE_TYPES } = require('./artifact-intent.js');
 const { normalizeSpecShape } = require('./spec-shape.js');
 const { resolveSurfaces, unresolvedSurfaceMessage } = require('./surface-resolver.js');
@@ -546,15 +546,14 @@ function lintAppSpec(spec) {
   for (const [ent, recs] of Object.entries(spec.sampleData || {})) {
     const e = (spec.entities || []).find((x) => lc(x.schemaName) === lc(ent));
     if (!e) continue; // unknown-entity is already an error in validateAppSpec
-    // #5 (edit-loop safety): a table whose PRIMARY is auto-numbered has no author-supplied key value in
-    // its sample rows (the number is server-assigned), so unless it declares a SINGLE-COLUMN alternate
-    // key, sample seeding has no idempotency key — every re-run (or a retried insert) DUPLICATES the
-    // rows, and you can't refresh data with --sample-data on an edit. Warn so the author adds a natural
-    // key. Mirrors entity-provision.js chooseMatchOn (single-column alt key, else the primary name).
+    // #5 (edit-loop safety): a table whose PRIMARY is auto-numbered has no author-supplied name in its sample rows (the number is
+    // server-assigned), so unless the rows fill a single-column alternate key on a text column, a re-run has nothing to find them by.
+    // The build refuses such rows before anything is written (validateAppSpec's sampleData gate); this says why, and what to add, in
+    // the words of the auto-number. Decided by the SAME sampleRowKey the gate and the loader call, so it cannot disagree with them.
     if (Array.isArray(recs) && recs.length && e.primaryAttribute && e.primaryAttribute.autoNumberFormat) {
-      const hasSingleColKey = (e.alternateKeys || []).some((k) => Array.isArray(k.columns) && k.columns.length === 1);
-      if (!hasSingleColKey) {
-        W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) have no idempotency key — a re-run (or a retried insert) will DUPLICATE them, and you can't refresh data with --sample-data on an edit. Add a single-column alternateKeys[] entry (a natural key) to make seeding idempotent.`);
+      const { problem } = sampleRowKeyResolved(e, recs, spec);
+      if (problem && problem.kind === 'unkeyed') {
+        W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) carry no name a re-run could find them by, and no single-column text alternate key every row fills: the build refuses them before anything is written. Declare a single-column alternate key on a text column (a natural key) and give every row a unique value in it.`);
       }
     }
     const declaredReasons = new Set((e.statusReasons || []).map((s) => lc(s.label)));

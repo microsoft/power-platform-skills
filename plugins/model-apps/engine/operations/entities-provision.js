@@ -44,7 +44,7 @@ module.exports = {
   },
   async run({ input, copy, ports, failure, CODES }) {
     // 1. The document is checked first: a refused one is answered with every problem found, and nothing is read, written or sent.
-    const checked = validateProvisionInput(input.document);
+    const checked = validateProvisionInput(input.document, { sampleData: input.sampleData === true });
     if (!checked.ok) {
       return failure(CODES.INVALID_INPUT, `the provisioning document is not valid: ${checked.errors.join('; ')}. Nothing was read, written or sent.`, {
         details: { errors: checked.errors },

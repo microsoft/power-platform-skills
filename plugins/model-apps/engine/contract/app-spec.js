@@ -70,6 +70,7 @@ const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyFinding } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']);
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -322,7 +323,8 @@ function lookupColumnsFor(spec, entityLogical) {
   const seen = new Set();
   const out = [];
   for (const r of spec.relationships || []) {
-    if (r.type !== 'OneToMany') continue;
+    // A relationship that is not an object is the shape gate's finding; it places no lookup.
+    if (!r || r.type !== 'OneToMany') continue;
     if (String(r.referencing || '').toLowerCase() !== child) continue;
     const logical = String((r.lookup && r.lookup.schemaName) || '').toLowerCase();
     if (!logical || seen.has(logical)) continue;
@@ -1823,19 +1825,51 @@ const FORM_TAB_KEYS = new Set(['name', 'label', 'expanded', 'visible', 'sections
 const FORM_TAB_COLUMN_KEYS = new Set(['width', 'sections']);
 const FORM_SECTION_KEYS = new Set(['name', 'label', 'columns', 'showLabel', 'visible', 'fields']);
 const FORM_FIELD_ENTRY_KEYS = new Set(['name', ...FIELD_OPTION_KEYS]);
-// Identity of a sample-data `matchOn` value, shared by the author-time gate in `validateAppSpec` and
-// the loader's own refusal in `chooseMatchOn`/`firstDuplicateNonEmpty` (entity-provision.js).
-//
-// It lives here because entity-provision.js already requires this module, so one definition can feed
-// both without a cycle — and the two MUST agree: the gate exists only to move the loader's refusal
-// earlier, so a gate that decides "duplicate" differently either rejects a spec that would build or
-// passes one that would not.
-//
-// Type-sensitive because the loader is: `1` and `'1'` are distinct keys. Dataverse would coerce both
-// to "1" in a text column, so a spec mixing the two still has a latent collision the loader does not
-// catch either — that is a shared limitation, deliberately not papered over on one side only.
-function sampleKeyIdentity(v) {
-  return JSON.stringify([typeof v, v]);
+// The key a table's sample rows are found by on a re-run (./sample-row-key.js), bound to the two facts only this contract holds.
+// First, each key column's kind: a relationship's lookup or a declared Lookup / Customer column is 'lookup'; a column whose Dataverse
+// type is text (Text, AutoNumber, or the primary name column, declared or not) is 'text'; a column the spec does not declare (e.g. a
+// stock table's `numberofemployees`) is 'unknown', because its type is not known here and taking it for text sent a whole-number
+// key's lookup as quoted text; any other is its App Spec type. Second, Dataverse's collation fold (dashboardNameKey), which decides
+// when two key values are one. This is the ONE sampleRowKey the gate
+// below, the loader (chooseMatchOn and its check before any group is sent, entity-provision.js), the provision-entities input check,
+// the request policy's sampleDataKeyed / sampleDataBounded rules and the auto-number lint all call.
+function sampleRowKey(entity, rows, spec) {
+  const logical = String((entity && entity.schemaName) || '').toLowerCase();
+  // The lookups relationships[] places on this table, as lookupColumnsFor finds them, read without their labels: only the names matter.
+  const lookups = new Set();
+  for (const r of (spec && Array.isArray(spec.relationships) ? spec.relationships : [])) {
+    if (!r || typeof r !== 'object' || r.type !== 'OneToMany' || String(r.referencing || '').toLowerCase() !== logical) continue;
+    const name = String((r.lookup && r.lookup.schemaName) || '').toLowerCase();
+    if (name) lookups.add(name);
+  }
+  const declared = new Map();
+  for (const c of (entity && Array.isArray(entity.columns) ? entity.columns : [])) {
+    if (c && typeof c === 'object' && typeof c.schemaName === 'string' && !declared.has(c.schemaName.toLowerCase())) declared.set(c.schemaName.toLowerCase(), c);
+  }
+  const primary = String((entity && entity.primaryAttribute && entity.primaryAttribute.schemaName) || '').toLowerCase();
+  const columnKind = (col) => {
+    if (lookups.has(col)) return 'lookup';
+    const c = declared.get(col);
+    if (!c) return col === primary ? 'text' : 'unknown';
+    if (c.type === 'Lookup' || c.type === 'Customer') return 'lookup';
+    return columnTypeMap(c.type).dv === 'string' ? 'text' : String(c.type);
+  };
+  return sampleRowKeyOf(entity, rows, { columnKind, collationKey: dashboardNameKey });
+}
+// A table's sample rows as the loader keys them: each record row resolved as buildSeedGroup resolves it (resolveSampleRecords — a
+// Choice label is its option value, so 'Open' and 100000000 are one key), one row at a time. A row that is not a record, or that
+// does not resolve, is kept as written: its own failure is reported where it always was, and the key is decided on what is left.
+function sampleRowsResolved(entity, rows, spec) {
+  return (Array.isArray(rows) ? rows : []).map((r) => {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
+    try { return resolveSampleRecords(entity, [r], spec)[0]; } catch { return r; }
+  });
+}
+// sampleRowKey over the rows as the author wrote them: the entry point for every caller that holds authored rows (the gate below,
+// the provision-entities input check, the loader's check before any group is sent, data.plan, the request policy, the lint), so
+// they all decide on the same resolved values. The loader's chooseMatchOn holds already-resolved bodies and calls sampleRowKey.
+function sampleRowKeyResolved(entity, rows, spec) {
+  return sampleRowKey(entity, sampleRowsResolved(entity, rows, spec), spec);
 }
 
 // Identity of a dashboard NAME, shared by the author-time gate in `validateAppSpec` and the download's
@@ -2788,6 +2822,11 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // spec carrying one (the view without its filter) — so the structural profile and read-only verification (`viewKeys: 'warn'`) take it as a
   // warning in the same words, and an app built from such a spec can still be torn down, previewed and verified.
   const viewKeyFindings = profile === 'structural' || opts.viewKeys === 'warn' ? warnings : errors;
+  // Where a sample-data key problem goes (sampleRowKey; see the sampleData gate below), by the same arrangement again: a build would add
+  // a row it cannot find on a re-run again, so every profile that builds or plans a build keeps it an error, while a release before the
+  // check accepted and built such a spec — so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
+  // warning in the same words. A repeated value in the chosen key is older than this and stays an error everywhere.
+  const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
   if (!VALIDATION_PROFILES.includes(profile)) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
@@ -4372,64 +4411,26 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
         const ent = lower.has(k.toLowerCase())
           ? (spec.entities || []).find((e) => String(e.schemaName).toLowerCase() === k.toLowerCase())
           : null;
-        // Mirror chooseMatchOn (entity-provision.js): with no safe single-column alternate key the
-        // loader falls back to the primary NAME column as `matchOn`, and duplicate names would let
-        // Dataverse resolve or deduplicate the wrong row — so the seeder refuses. That refusal lands
-        // in the sample-data phase, i.e. AFTER tables, forms and views are already deployed, which
-        // turns ordinary sample data (two tickets both called 'Printer issue') into a spec that
-        // validates clean and then stops building halfway. Caught here instead, at author time.
+        // The key a re-run finds these rows by, decided by the SAME sampleRowKey the loader's chooseMatchOn (entity-provision.js)
+        // calls, so this gate refuses exactly what the loader would — but before anything is deployed, rather than in the sample-data
+        // phase after tables, forms and views are already written (two tickets both called 'Printer issue' used to validate clean
+        // and then stop the build halfway).
         //
-        // Values are read case-insensitively because a sample record is keyed by the column name as
-        // the author wrote it, while the runtime compares the resolved lowercase logical name.
-        if (ent && ent.primaryAttribute && ent.primaryAttribute.schemaName) {
-          const valueOf = (rec, col) => {
-            if (!rec || typeof rec !== 'object') return undefined;
-            const want = String(col).toLowerCase();
-            for (const key of Object.keys(rec)) if (key.toLowerCase() === want) return rec[key];
-            return undefined;
-          };
-          // The loader decides on RESOLVED values: buildSeedGroup runs resolveSampleRecords before
-          // chooseMatchOn, so a Choice label, its other-language alias and the raw option integer
-          // ('Open', 'Ouvert', 100000000) are ONE key there. Comparing the values as authored passed
-          // exactly those specs, and the seed then refused them mid-build (#586 item 2). Resolved one
-          // row at a time so a malformed row — already reported above — cannot throw out of the gate.
-          const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
-          const resolved = v.map((r) => (isRow(r) ? resolveSampleRecords(ent, [r], spec)[0] : r));
-          const filled = (col) => resolved.length > 0 && resolved.every((r) => {
-            const x = valueOf(r, col);
-            return x !== undefined && x !== null && x !== '';
-          });
-          // An alternate key is enforced-unique by Dataverse, so it is preferred and makes the
-          // primary-name fallback irrelevant.
-          const hasSafeKey = (ent.alternateKeys || []).some((key) => (key.columns || []).length === 1 && filled(key.columns[0]));
-          // Whichever column becomes `matchOn` is the one duplicates break, so check THAT column.
-          // Checking only the primary-name fallback left `{ code: 'A' }, { code: 'A' }` passing the
-          // gate and then failing during sample-data provisioning — after tables, forms and views
-          // were already deployed, which is the whole failure this gate exists to move earlier.
-          const altKeyCol = (ent.alternateKeys || [])
-            .map((key) => ((key.columns || []).length === 1 ? key.columns[0] : null))
-            .find((c) => c && filled(c));
-          const matchOnCol = altKeyCol || (!hasSafeKey && filled(ent.primaryAttribute.schemaName) ? ent.primaryAttribute.schemaName : null);
-          if (matchOnCol) {
-            const seen = new Map(); // resolved key → the value as the author wrote it
-            for (let i = 0; i < v.length; i++) {
-              const raw = valueOf(v[i], matchOnCol);
-              // Keyed through the SHARED `sampleKeyIdentity` the loader uses, so this gate cannot
-              // decide "duplicate" differently from the code that actually refuses the seed. A
-              // plain `String(...)` key made `1` and `'1'` collide here while the loader treats them
-              // as distinct — rejecting, at author time, a spec that builds.
-              const key = sampleKeyIdentity(valueOf(resolved[i], matchOnCol));
-              if (seen.has(key)) {
-                // Two DIFFERENT spellings of one option read as a false alarm unless the message
-                // says why they are the same.
-                const prev = seen.get(key);
-                const alias = sampleKeyIdentity(prev) === sampleKeyIdentity(raw) ? '' : ` (the same option as '${String(prev)}')`;
-                errors.push(`sampleData['${k}']: duplicate ${String(matchOnCol).toLowerCase()} value '${String(raw)}'${alias}. ${altKeyCol ? `${String(matchOnCol).toLowerCase()} is the single-column alternate key used as matchOn` : `With no single-column alternate key, ${String(matchOnCol).toLowerCase()} is used as matchOn`}, so Dataverse could resolve or deduplicate the wrong row. Make ${String(matchOnCol).toLowerCase()} unique across the sample rows.`);
-                break;
-              }
-              seen.set(key, raw);
-            }
-          }
+        // The loader decides on RESOLVED values: buildSeedGroup runs resolveSampleRecords before chooseMatchOn, so a Choice label,
+        // its other-language alias and the raw option integer ('Open', 'Ouvert', 100000000) are ONE key there (#586 item 2). Resolved
+        // one row at a time. While any row is not a record (already refused above) the key is not decided: its finding would only
+        // name a row the maker must rewrite anyway.
+        //
+        // A repeated value, exactly, in the chosen key or in any other single-column alternate key is the long-standing refusal, an
+        // error in every profile. The rest — a row with no key, a value the same as another only to Dataverse's collation, a key
+        // column of mixed types, a value of another text alternate key the same as another only to the collation — are refused
+        // because a build could add such a row again on every re-run. A
+        // release before accepted and built such specs, so the structural profile (teardown, preview) and read-only verification
+        // (`sampleDataKeys: 'warn'`) take them as warnings in the same words.
+        const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
+        if (ent && v.every(isRow)) {
+          const { problem } = sampleRowKeyResolved(ent, v, spec);
+          if (problem) (problem.kind === 'duplicate' ? errors : sampleDataKeyFindings).push(sampleRowKeyFinding(k, ent, problem, v));
         }
         for (const rec of v) {
           for (const { field, token } of invalidChoiceSampleTokens(spec, ent, rec)) {
@@ -5037,6 +5038,10 @@ module.exports = {
   rejectLocalizedGlobalChoice,
   sampleKeyIdentity,
   dashboardNameKey,
+  sampleRowKey,
+  sampleRowsResolved,
+  sampleRowKeyResolved,
+  sampleRowKeyFinding,
   compareVersions,
   APP_MEMBERSHIP_MIN_VERSION,
   APP_MEMBERSHIP_UPDATE_MIN_VERSION,

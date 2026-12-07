@@ -23,7 +23,9 @@ const {
   derivedPluralName,
   isLocalizedLabelMap,
   localizedLabelLcids,
-  sampleKeyIdentity,
+  sampleRowKey,
+  sampleRowsResolved,
+  sampleRowKeyFinding,
   lookupLabelFor,
   lookupParentNeedsEnvironment,
   isOldLookupColumnLabel,
@@ -76,6 +78,7 @@ const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lostUnknownWrite, markLostWriteStopped } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
+const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3194,65 +3197,22 @@ function matchesRecord(rec, match) {
   });
 }
 
-// Translate an entity's author-friendly sample records into a seedRecordGraph group: resolve
-// choice labels to option ints (resolveSampleRecords), strip the $parent/$parents/statusReason
-// sentinels from the body, translate each $parent/$parents.match into a parentIndex bind on the
-// relationship's lookup nav property, and resolve a custom statusReason into statuscode/statecode
-// (halting if its option value wasn't captured during the data-model phase). The SDK's
-// seedRecordGraph owns the @odata.bind URL formation and resolve-by-name idempotency.
-function firstDuplicateNonEmpty(seedRecords, attr) {
-  const seen = new Set();
-  for (const r of seedRecords) {
-    const v = r.body[attr];
-    if (v === undefined || v === null || v === '') continue;
-    // SHARED with validateAppSpec's author-time gate (app-spec.js) so the two cannot drift: that
-    // gate exists only to move this refusal earlier, and a different notion of "duplicate" there
-    // would reject a spec this accepts, or accept one this refuses.
-    const key = sampleKeyIdentity(v);
-    if (seen.has(key)) return v;
-    seen.add(key);
+// Choose the seedRecordGraph idempotency key (matchOn) for an entity's sample rows, or refuse the rows. The SDK finds an existing row
+// ONLY by matchOn (it never falls back to the primary display name — Dataverse permits duplicate names), so a group without one is
+// inserted again by every build, and an insert whose answer was lost cannot be told apart from one that never happened.
+//
+// The decision is sampleRowKey's (app-spec.js), the same function validateAppSpec's sampleData gate calls, so this refuses exactly
+// what the gate refuses: a validated spec never reaches a throw here, and a caller that skipped validation is stopped before the
+// group is sent. `body` values are the resolved Web-API values the SDK will filter on; `authored` are the rows as written, which
+// the finding quotes. Every problem is worded as the gate words it (sampleRowKeyFinding), so a maker sees one finding.
+function chooseMatchOn(e, seedRecords, spec, authored) {
+  const { column, problem } = sampleRowKey(e, seedRecords.map((r) => r.body), spec);
+  if (problem) {
+    // Named by the sampleData key as the author wrote it (sampleRecordsFor finds it case-insensitively), as the gate names it.
+    const table = Object.keys((spec && spec.sampleData) || {}).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName;
+    throw refusal(sampleRowKeyFinding(table, e, problem, authored));
   }
-  return undefined;
-}
-
-// Choose the seedRecordGraph idempotency key (matchOn) for an entity's sample rows. The SDK dedups /
-// reuses an existing row ONLY when matchOn is supplied, and it NEVER falls back to the primary
-// display name — Dataverse permits duplicate names, so name-based resolve is a silent-wrong-id bug
-// (the SDK's seed-group `matchOn`). To keep the old resolve-by-name idempotency
-// WITHOUT regressing correctness:
-//   1. prefer a single-column ALTERNATE KEY (Dataverse enforces its uniqueness — a safe key);
-//   2. else fall back to the primary NAME column (the key the retired `primaryAttribute` used), but
-//      only if the sample rows are unique on that column;
-// and in BOTH cases only when EVERY seeded record has a non-empty value for the chosen key — otherwise
-// omit matchOn (insert every record, no dedup) rather than resolve on a partially-empty key, which
-// would collapse or mis-bind rows. `body` values are the resolved Web-API values the SDK will filter on.
-function chooseMatchOn(e, seedRecords) {
-  const hasNonEmpty = (attr) =>
-    seedRecords.length > 0 &&
-    seedRecords.every((r) => { const v = r.body[attr]; return v !== undefined && v !== null && v !== ''; });
-  for (const k of e.alternateKeys || []) {
-    const cols = (k.columns || []).map((c) => String(c).toLowerCase());
-    // An alternate key is enforced-unique by Dataverse, but the SAMPLE ROWS are not checked by
-    // anything before they are sent. Two rows sharing the key value resolve to the same record — the
-    // same wrong-row resolve the primary-name fallback below rejects — and the failure would land
-    // mid-seed rather than here. So the duplicate rule applies to whichever column becomes matchOn.
-    if (cols.length === 1 && hasNonEmpty(cols[0])) {
-      const duplicate = firstDuplicateNonEmpty(seedRecords, cols[0]);
-      if (duplicate !== undefined) {
-        throw refusal(`sample data for '${e.schemaName}' has duplicate ${cols[0]} value '${String(duplicate)}'; ${cols[0]} is the single-column alternate key used as matchOn, so Dataverse could resolve or deduplicate the wrong row. Make ${cols[0]} unique across the sample rows.`);
-      }
-      return cols[0];
-    }
-  }
-  const primary = e.primaryAttribute.schemaName.toLowerCase();
-  if (hasNonEmpty(primary)) {
-    const duplicate = firstDuplicateNonEmpty(seedRecords, primary);
-    if (duplicate !== undefined) {
-      throw refusal(`sample data for '${e.schemaName}' has duplicate ${primary} value '${String(duplicate)}'; without a single-column alternate key, ${primary} would be used as matchOn and Dataverse could resolve or deduplicate the wrong row. Add a single-column alternate key with unique values, or make ${primary} unique across the sample rows.`);
-    }
-    return primary;
-  }
-  return undefined;
+  return column || undefined;
 }
 
 // Resolve WHICH 1:N relationship a `$parent` binds through, throwing the shared message.
@@ -3264,6 +3224,12 @@ function relationshipForParent(spec, parentEntity, childEntity, wanted) {
   return rel;
 }
 
+// Translate an entity's author-friendly sample records into a seedRecordGraph group: resolve
+// choice labels to option ints (resolveSampleRecords), strip the $parent/$parents/statusReason
+// sentinels from the body, translate each $parent/$parents.match into a parentIndex bind on the
+// relationship's lookup nav property, and resolve a custom statusReason into statuscode/statecode
+// (halting if its option value wasn't captured during the data-model phase). The SDK's
+// seedRecordGraph owns the @odata.bind URL formation and lookup of existing rows by the group's matchOn (chooseMatchOn).
 function buildSeedGroup({ spec, e, records, statusReasonValues }) {
   const resolved = resolveSampleRecords(e, records, spec);
   const seedRecords = [];
@@ -3321,7 +3287,7 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
     seedRecords.push({ body, binds });
   }
   // matchOn (opt-in) replaces the retired `primaryAttribute`; see chooseMatchOn for the key policy.
-  const matchOn = chooseMatchOn(e, seedRecords);
+  const matchOn = chooseMatchOn(e, seedRecords, spec, records);
   return { entityLogical: e.schemaName.toLowerCase(), ...(matchOn ? { matchOn } : {}), records: seedRecords };
 }
 
@@ -3387,10 +3353,33 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
+// Every table's key is decided before the first insert, so a table whose rows a re-run could not match is refused with nothing sent —
+// not after the tables ahead of it were inserted. A caller that skipped validation (data.add and data.plan read their rows through a
+// port) is refused here, as a halt of the phase in the words a failed step's halt uses, but before any step starts; buildSeedGroup
+// decides the key again when it builds each group. The rows are resolved as the spec's validation resolves them (a Choice label is
+// its option value); a row that does not resolve is left as written here: its own failure belongs to its table's step, as before.
+function refuseUnmatchableSampleRows(spec) {
+  for (const e of topoOrderEntities(spec)) {
+    const records = sampleRecordsFor(spec, e);
+    if (!records.length) continue;
+    try {
+      chooseMatchOn(e, sampleRowsResolved(e, records, spec).map((body) => ({ body })), spec, records);
+    } catch (err) {
+      throw sampleDataHalt(err);
+    }
+  }
+}
+// A refusal of the sample-data phase before any step starts, in the words a failed step's halt uses (makeRunner).
+function sampleDataHalt(err) {
+  const shown = checkedDisplay(err);
+  return new BuildHalt(`sample-data failed: ${shown.text}`, { phase: 'sample-data', code: shown.code, recoverable: false, cause: err, retry: retryPolicyFor(err) });
+}
 async function provisionSampleData(options) {
   const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr']);
+  // `writeStderr` carried the warning for a group with no key. Such a group is now refused before it is built (chooseMatchOn), so
+  // nothing is written through it; it is still required so every caller's ports stay as they are.
   requirePorts('provisionSampleData', args, { writeStderr: null });
-  const { sdk, provision, runner, spec, dataModel, seeded = null, writeStderr } = args;
+  const { sdk, provision, runner, spec, dataModel, seeded = null } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
   const result = { records: {} };
   const { entities, statusReasonValues } = dataModel;
@@ -3399,27 +3388,25 @@ async function provisionSampleData(options) {
   const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
 
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
+  refuseUnmatchableSampleRows(spec);
+  // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
+  // writes the step sends (one that sent none created nothing — the SDK returns a reused row's id as it returns a created one's), and
+  // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
+  // here, with nothing written. The view shares the SDK's caches and connection and sends nothing itself, so the seed's requests are
+  // the SDK's own. A test double that answers itself (`live` false) has no transport to read, and its steps report as they always have.
+  let writes = 0, bulkSends = 0, keyFold = null, view = null;
+  if (topoOrderEntities(spec).some((e) => sampleRecordsFor(spec, e).length)) {
+    const counted = countingWrites((verb, at) => { writes += 1; if (isBulkInsertUrl(at)) bulkSends += 1; });
+    try { view = sampleSeedingView(sdk, (t) => foldedKeyAnswers(() => keyFold)(counted(t))); } catch (err) { throw sampleDataHalt(err); }
+  }
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
-    // The SDK reuses each row it finds by the group's key and creates only the rest, but returns both kinds of id alike. So the
-    // step seeds through a view of the SDK that counts the writes it sends: one that sent none created nothing. An SDK without
-    // views (a test double) is used as it is, and its step reports as it always has. The view shares the SDK's caches and connection
-    // and sends nothing itself, so the seed's requests are the SDK's own; and as it only decides how the step is reported, a view
-    // that cannot be made must not halt the seed: the step then seeds through the SDK itself, as it did before there was a view.
-    let writes = 0, bulkSends = 0;
-    let seeder = sdk;
+    writes = 0; bulkSends = 0; keyFold = null;
+    const { seeder, live } = view;
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
-      if (typeof sdk.withTransport === 'function') {
-        try { seeder = sdk.withTransport(countingWrites((verb, at) => { writes += 1; if (isBulkInsertUrl(at)) bulkSends += 1; })); } catch { seeder = sdk; }
-      }
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
-      // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn): without one the SDK inserts every row, so a re-run DUPLICATES the sample data, violating the
-      // build's "full rerun is safe" contract (an insert whose answer is lost is never re-sent: sampleInsertStep stops the build, and says a later build inserts keyless rows again). Warn — non-fatal, to stderr (the caller's writeStderr), as download-model-app
-      // does — so the maker can add a single-column alternate key or unique <primary> values. Additive: the seed group, the create call and the halt path are unchanged.
-      if (!group.matchOn && group.records.length > 0) {
-        writeStderr(`WARNING: sample rows for ${e.schemaName} have no idempotency key (no single-column alternate key, and not every row has a non-empty ${e.primaryAttribute.schemaName}) — a re-run or a retried insert will DUPLICATE these ${group.records.length} row(s). Add a single-column alternate key or give every row a unique ${e.primaryAttribute.schemaName} value.\n`);
-      }
+      keyFold = keyFoldOf(group, Object.keys(spec.sampleData).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName);
       const logical = e.schemaName.toLowerCase();
       // #544: seed in waves when rows reference their OWN entity. `waves` is [[0,1,2,...]] — one
       // wave holding every row in order — unless a self-reference exists, so the common path below
@@ -3430,7 +3417,9 @@ async function provisionSampleData(options) {
       });
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
-      const { insert: seed } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (seeder !== sdk ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
+      // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
+      const { insert } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
+      const seed = (...args) => insert(...args).catch((err) => { throw (keyFold && keyFold.refused) || err; });
       if (waves.length === 1) {
         const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
         Object.assign(createdIds, made);
@@ -3458,10 +3447,10 @@ async function provisionSampleData(options) {
       }
       createdIds[logical] = idsByIndex;
       result.records[e.schemaName] = idsByIndex;
-    }, { reusedIf: () => seeder !== sdk && writes === 0 });
+    }, { reusedIf: () => live && writes === 0 });
   }
   // Return entitySetFor closure so later phases can resolve entity-set names
   return { records: result.records, entitySetFor };
 }
 
-module.exports = { makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
+module.exports = { makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
