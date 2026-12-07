@@ -10,7 +10,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
-| Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~2,400 |
+| Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,500 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 695 | ~171,300 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
@@ -27,7 +27,7 @@ orchestration still lives in entry scripts rather than in the engine.
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,300 |
 | `scripts/host/node/ports/` | 15 | ~290 |
-| `scripts/lib/telemetry/` | 19 | ~2,300 |
+| `scripts/lib/telemetry/` | 19 | ~3,000 |
 | Kept for released commands and references (re-exports, no logic; helpers/released-paths.js) | 4 | ~50 |
 
 The folder decides the row, so no module is left unclassified; a file kept at a released path is counted on its own row.
