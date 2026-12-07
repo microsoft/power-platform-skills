@@ -6282,6 +6282,12 @@ Four more files watch the SDK boundary at every re-vendor:
   A trace masks the process id only where the run writes it (a `pid` field, a temporary file or folder name: `replay-trace.js`
   `pidSites`), never as bare digits, which once rewrote a fixture GUID whose group equalled the id; `schedule-replay-pid.test.js`
   runs `--check` under planted ids (`helpers/planted-pid-preload.js`) that collide with recorded GUIDs.
+  A rename the product waits out (`host/rename-retry.js`: on Windows a rename refused with one of its lock codes is repeated) leaves
+  its refused attempts in the trace (`file rename FAILED EPERM <from> -> <to>`, then `file rename <from> -> <to>`); whether a run meets
+  such a lock is the machine's, so the comparison (`seeded-names.js` `isRecordedTrace`) counts them and the repeat as the one rename
+  (`replay-trace.js` `foldRetriedRenames`; `replay-retried-rename.test.js` lists what still differs). On Windows
+  `schedule-replay-pid.test.js` also refuses the first page-tree swap once (`helpers/planted-rename-lock-preload.js`), so that rule is
+  held on every run.
   A replay can also hold a store's mark (`replay.mark(name)`: a completion `a<n> MARK <name> o<k>`, printed `mark` / `<- marked`), so a
   schedule puts a scope's close before or after a write's dispatch mark; a request a wrapper under `aboveGate` waits on before handing it
   on prints `held`, not `refused` (`gate-replay.test.js`). No recorded schedule holds a mark today.
