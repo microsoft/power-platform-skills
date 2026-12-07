@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1183 stamped files.
+1185 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -24,7 +24,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | gates | 29 | 3 | 1 | 5 | 0 | 38 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
 | hosts | 117 | 4 | 6 | 8 | 0 | 135 |
-| support | 46 | 4 | 2 | 1 | 0 | 53 |
+| support | 47 | 4 | 3 | 1 | 0 | 55 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
 ## By area
@@ -1283,6 +1283,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/record-ungated-sdk-trace.test.js`
     - `scripts/tests/recording-compare.test.js`
     - `scripts/tests/remove-tree.test.js`
+    - `scripts/tests/replay-retried-rename.test.js`
     - `scripts/tests/schedule-replay.test.js`
     - `scripts/tests/telemetry-native-exec.test.js`
     - `scripts/tests/virtual-clock.test.js`
@@ -1291,6 +1292,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/child-ledger-preload.test.js`
     - `scripts/tests/cli-characterization-runner.test.js`
+    - `scripts/tests/replay-trace-comparisons.test.js`
   - pin
     - `scripts/tests/production-scripts-helper.test.js`
 - root

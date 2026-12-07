@@ -115,6 +115,7 @@ require('./replay-determinism.js');
 const { checkInvariants } = require('./replay-trace.js');
 const { parseSchedule } = require('./schedule-replay.js');
 const { openLifecycle, storedFor } = require('./replay-lifecycle.js');
+const { isRecordedTrace } = require('./seeded-names.js');
 const scenarios = require('./replay-witness-scenarios.js');
 
 const SCENARIOS = {
@@ -137,7 +138,8 @@ async function storedBuild(set, { eager = set === 'in-order' } = {}) {
   const stored = storedFor('build', set);
   const lc = await openLifecycle({ root });
   const r = await lc.phase('build', { schedule: parseSchedule(stored.schedule), eager });
-  return Object.assign(r, { recorded: r.text === stored.trace });
+  // Compared as every recorded replay is (seeded-names.js isRecordedTrace), so a baseline is held to the same rule as the replays.
+  return Object.assign(r, { recorded: isRecordedTrace(stored.trace, r.text) });
 }
 
 (async () => {

@@ -470,6 +470,87 @@ function classifyChange(before, after, { limit = 12 } = {}) {
   return { kind: reordered ? 'reordered' : 'other', lines };
 }
 
+// ---- a rename waited out ----------------------------------------------------------------------------------------------------------------
+// On Windows the product repeats a rename refused with one of the lock codes in host/rename-retry.js (RENAME_LOCK_CODES) until the brief
+// hold ends — another process (an antivirus or indexer scan, other I/O on the same volume) holding the folder just written. Which run
+// meets such a hold is the machine's, not the code's, but the spies record every attempt, so a loaded machine made a replay differ from
+// its recording by the refused attempt alone, e.g. the page-tree swap (host/node/page-tree-swap.js step 5) rendered as:
+//   # download: 61 sends, 61 releases, 23 record operations                                   (22 without the refused attempt)
+//   file rename FAILED EPERM download/.pages-replace.<pid>.75c91629.tmp/new -> download/pages   the refused attempt
+//   file rename download/.pages-replace.<pid>.75c91629.tmp/new -> download/pages                the same rename, repeated, done
+// foldRetriedRenames drops such refused attempts from a replay's EVENTS before they are rendered (replay-lifecycle.js), so the text a
+// lifecycle replay is compared and recorded by counts the wait as the one rename it is. It reads the structured fields the spy recorded
+// (schedule-replay.js moved(): op, failed = the error's code, from, rel = the destination), never the rendered line: paths are printed
+// unquoted, so a path may itself read like `FAILED EPERM a` or end in ` #backup`, and text alone cannot tell a refusal from a move.
+// A run of refusals is dropped only when ALL of these hold, so anything else still shows as a difference:
+//   - the platform is Windows (elsewhere the product makes one attempt, so a repeat is a change of the code under test);
+//   - each is a refused `rename` (a link or a copy is never repeated) with a code in RENAME_LOCK_CODES (ENOENT, EXDEV … are not waited
+//     out), of the same source and destination, both known exactly: the spy records a path outside the app as `(outside)`, so two
+//     different outside paths read as one and a refusal of one could not be told from a success of the other;
+//   - the very next event is the successful rename of that same source to that same destination (nothing in between; a rename refused
+//     for good has none);
+//   - there are no more of them than the product can make before its budget runs out (renameRefusalLimit). A longer run is kept
+//     whole: dropping all but its first refusals would make it read as a rename waited out once.
+// A temporary file renamed into place prints its success as a `write` or `replace` of the destination (no `rename` event), which a
+// write made in the rename's place would print too, so a refusal before that form is never dropped. The structured events themselves
+// are not changed: the invariants (checkInvariants) still see every attempt.
+const RENAME_RETRY = require('../../../../../../plugins/model-apps/scripts/host/rename-retry.js');
+
+// How many refusals renameWithRetry can wait out before one rename succeeds: its pauses (25 ms doubling to 1 s, within a 5 s budget)
+// are private to it, so the bound is read by running it, on Windows' path, against a rename that is always refused with a lock code and
+// a pause that returns at once. The last attempt's refusal is thrown to the caller, so the attempts made less one is the most that can
+// precede a success (10 today: 11 attempts, 10 pauses). The process-wide wait total is set aside for the probe and put back, so the
+// probe neither spends nor is limited by what this process already waited; a lower per-call or process budget only makes fewer.
+let refusalLimit = null;
+function renameRefusalLimit() {
+  if (refusalLimit !== null) return refusalLimit;
+  let attempts = 0;
+  const refusing = { renameSync() { attempts += 1; throw Object.assign(new Error('held'), { code: [...RENAME_RETRY.RENAME_LOCK_CODES][0] }); } };
+  const waited = RENAME_RETRY.setProcessWaitedMs(0);
+  const budget = RENAME_RETRY.setDefaultBudgetMs(RENAME_RETRY.RENAME_RETRY_BUDGET_MS);
+  try {
+    RENAME_RETRY.renameWithRetry(refusing, 'from', 'to', { platform: 'win32', pause: () => {} });
+  } catch {
+    // Always refused: the error it gives up with is expected.
+  } finally {
+    RENAME_RETRY.setProcessWaitedMs(waited);
+    RENAME_RETRY.setDefaultBudgetMs(budget);
+  }
+  refusalLimit = attempts - 1;
+  return refusalLimit;
+}
+
+const isRefusedRename = (e) => !!e && e.type === 'file' && e.op === 'rename' && typeof e.failed === 'string' && RENAME_RETRY.RENAME_LOCK_CODES.has(e.failed);
+const isRename = (e) => !!e && e.type === 'file' && e.op === 'rename' && !e.failed;
+// schedule-replay.js moved() records a path outside the app's folder as this placeholder, which names no one path.
+const OUTSIDE = '(outside)';
+const isKnownPath = (p) => typeof p === 'string' && p !== OUTSIDE;
+const sameMove = (a, b) => isKnownPath(a.from) && isKnownPath(a.rel) && a.from === b.from && a.rel === b.rel;
+
+function foldRetriedRenames(events, { platform = process.platform } = {}) {
+  if (platform !== 'win32') return events;
+  const kept = [];
+  for (let i = 0; i < events.length; i += 1) {
+    const e = events[i];
+    if (isRefusedRename(e)) {
+      let next = i + 1;
+      while (next < events.length && isRefusedRename(events[next]) && sameMove(events[next], e)) next += 1;
+      const done = events[next];
+      if (next - i <= renameRefusalLimit() && isRename(done) && sameMove(done, e)) {
+        i = next - 1;
+        continue;
+      }
+      // Not waited out (too many, refused for good, or followed by something else): the whole run stays, so no tail of it is
+      // folded on the next pass of this loop either.
+      kept.push(...events.slice(i, next));
+      i = next - 1;
+      continue;
+    }
+    kept.push(e);
+  }
+  return kept.length === events.length ? events : kept;
+}
+
 const INVARIANTS = { markBeforeSend, nothingAfterRelease, publishAfterWrites, leasesReleased, resendAllowed, noImpersonation };
 function checkInvariants(events, options) {
   const out = {};
@@ -480,4 +561,4 @@ function checkInvariants(events, options) {
   return out;
 }
 
-module.exports = { renderTrace, outcomeText, canonical, masker, checkInvariants, classifyChange, traceItems, INVARIANTS, publishOf, isPublish, isWrite, parseJson, LOCK, PENDING_PAGE };
+module.exports = { renderTrace, outcomeText, canonical, masker, checkInvariants, classifyChange, traceItems, foldRetriedRenames, renameRefusalLimit, INVARIANTS, publishOf, isPublish, isWrite, parseJson, LOCK, PENDING_PAGE };

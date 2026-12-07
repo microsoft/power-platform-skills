@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createReplay, seededChooser } = require('./schedule-replay.js');
-const { renderTrace } = require('./replay-trace.js');
+const { renderTrace, foldRetriedRenames } = require('./replay-trace.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork } = require('./lifecycle-harness.js');
 const { lifecycleSteps, trailOf } = require('./lifecycle-trail-format.js');
@@ -57,7 +57,8 @@ function replayRouting(extra = {}) {
  * Make the fake environment and the harness, under replay. Answers { org, harness, root, phase(step, options), dispose() }.
  * `createMakerSdk`: the harness's SDK factory (lifecycle-harness.js), for a witness that stands in for one SDK call.
  * `phase(step, { schedule, choose, answerFor, seed })` replays one lifecycle step and answers the replay's result with `text` (the
- * canonical trace), `trail` (the request trail, as the golden test writes it) and `step` (the phase).
+ * canonical trace, a rename the product waited out on Windows counted as the one rename it is: replay-trace.js foldRetriedRenames;
+ * `events` keeps every attempt), `trail` (the request trail, as the golden test writes it) and `step` (the phase).
  */
 const realOf = (p) => {
   try { return fs.realpathSync.native(p); } catch (error) {
@@ -94,7 +95,7 @@ async function openLifecycle({ seed = 1, observer = {}, root: given, createMaker
     const mark = org.mark();
     const result = await routing.within(replay, run || step.run);
     const range = { mark, end: org.mark() };
-    return { ...result, phase: name, range, unexpected: org.unexpected.slice(), text: renderTrace(result, { root, title: name }), trail: () => trailOf(org, range) };
+    return { ...result, phase: name, range, unexpected: org.unexpected.slice(), text: renderTrace({ ...result, events: foldRetriedRenames(result.events) }, { root, title: name }), trail: () => trailOf(org, range) };
   }
   const dispose = () => { if (!given) fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); };
   return { org, harness, root, steps, phase, dispose };

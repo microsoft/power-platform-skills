@@ -77,7 +77,8 @@ async function recordSet(set, family) {
       if (set === 'in-order') inOrder.set(phase, entry);
       else {
         const base = inOrder.get(phase) || { schedule: readRecording(phase, 'in-order', 'schedule'), trace: readRecording(phase, 'in-order', 'trace') };
-        entry.sequential = base.schedule === entry.schedule && base.trace === entry.trace;
+        // The schedules must be the same text; the traces are compared as every recorded replay is (helpers/seeded-names.js).
+        entry.sequential = base.schedule === entry.schedule && isRecordedTrace(base.trace, entry.trace);
       }
       pending.push(entry);
     },

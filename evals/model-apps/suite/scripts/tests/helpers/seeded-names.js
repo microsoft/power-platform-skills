@@ -18,6 +18,13 @@
 // So each such hex is named by the order it first appears in (<seeded1>, <seeded2>, …), on every system: a name made again, or two
 // names that are one, still differ, and so does every other byte of the trace; only the stream position — how many bytes the machine's
 // temp folder took before the name was drawn — is not compared.
+// The machine also decides whether a rename meets a brief Windows lock that the product waits out. That is settled before the text is
+// made, from the replay's structured events (replay-trace.js foldRetriedRenames, applied by replay-lifecycle.js), not here: a path in
+// the text is unquoted, so the text cannot tell a refused attempt from a move whose path reads like one.
+// The comparison is exact about every other byte, a carriage return included: a recording checked out with CRLF line ends (git's
+// autocrlf) is made LF where it is read from disk (replay-lifecycle.js readRecording and readSidecar, record-schedule-replays.js norm),
+// not here, so two traces that differ only in a CR still differ.
+
 const SEEDED_NAME = /(?<=\.<pid>\.)[0-9a-f]{8}(?=\.tmp(?![0-9A-Za-z]))/g;
 
 function seededNamesInOrder(text) {
