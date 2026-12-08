@@ -46,7 +46,8 @@ const MAX_REQUESTED_DEPTH = 64;
 const MAX_REQUESTED_NODES = 200000;
 const CODE_RE = /^[A-Z][A-Z0-9_]{2,63}$/;
 
-// A schema that breaks its own rules is the engine's defect: said once, at load, rather than discovered by a run.
+// A schema that breaks its own rules is the engine's defect: said where the registry checks its operation's descriptor (at the first
+// ask for the operation, and for every operation by the catalogue's check), rather than discovered by a run.
 function checkSchema(schema, where = 'result') {
   const fail = (why) => { throw new TypeError(`result schema ${where}: ${why}`); };
   if (!schema || typeof schema !== 'object') fail('is not a descriptor');

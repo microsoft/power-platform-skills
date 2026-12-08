@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1207 stamped files.
+1212 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 49 | 4 | 0 | 55 |
-| build | 283 | 62 | 8 | 34 | 0 | 387 |
-| cli | 39 | 16 | 6 | 8 | 0 | 69 |
+| build | 283 | 62 | 8 | 37 | 0 | 390 |
+| cli | 39 | 16 | 7 | 8 | 0 | 70 |
 | download | 49 | 8 | 1 | 5 | 0 | 63 |
-| engine-core | 104 | 11 | 7 | 5 | 0 | 127 |
+| engine-core | 104 | 11 | 8 | 5 | 0 | 128 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
@@ -454,6 +454,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-route-edges.test.js`
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
+    - `scripts/tests/app-build-unloadable-module.test.js`
     - `scripts/tests/apply-pins.test.js`
     - `scripts/tests/build-entry-switch.test.js`
     - `scripts/tests/configuration-artifacts-real-bundle.test.js`
@@ -461,7 +462,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-node-app-build-journal.test.js`
     - `scripts/tests/engine-node-app-build.test.js`
     - `scripts/tests/plan-entry-pins.test.js`
+    - `scripts/tests/plan-halt-settles.test.js`
     - `scripts/tests/plan-identity-refusal.test.js`
+    - `scripts/tests/plan-mode-read-once.test.js`
     - `scripts/tests/plan-node-captures.test.js`
     - `scripts/tests/request-seam-continuations.test.js`
     - `scripts/tests/request-seam-refused-names.test.js`
@@ -574,6 +577,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-faults-provision-entities.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
   - guard
+    - `scripts/tests/command-module-count.test.js`
     - `scripts/tests/entry-export-shapes.test.js`
     - `scripts/tests/entry-help-lazy.test.js`
     - `scripts/tests/solution-settings-footprint.test.js`
@@ -759,6 +763,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-codec.test.js`
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
+    - `engine/tests/input-declarations.test.js`
     - `engine/tests/no-contact-nothing.test.js`
     - `engine/tests/port-roles.test.js`
     - `engine/tests/port-types.test.js`

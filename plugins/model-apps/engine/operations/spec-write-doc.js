@@ -10,7 +10,7 @@
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { utf8ByteLength } = lazyFunctions(() => require('../support/utf8.js'));
-const { renderDoc } = require('./spec-render.js');
+const { renderDoc } = require('./shared/doc-view.js');
 
 // The document's name when the caller names no other: it sits beside the spec, in the working folder the skill made for the app.
 const DOC_NAME = 'model-app-plan.md';

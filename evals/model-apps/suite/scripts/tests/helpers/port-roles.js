@@ -59,8 +59,9 @@ function kindOf(method, role) {
 
 // Every port method an operation declares, 'capability.method', sorted.
 function declaredMethods() {
-  const { OPERATIONS } = require(path.join(PLUGIN_ROOT, 'engine', 'operations', 'registry.js'));
-  return [...new Set(OPERATIONS.flatMap((op) => Object.entries(op.calls || {}).flatMap(([capability, methods]) => (Array.isArray(methods) ? methods : []).map((method) => `${capability}.${method}`))))].sort();
+  // Every descriptor, loaded and checked on this ask (the registry loads none until an operation is asked for): an inventory, so all.
+  const operations = require(path.join(PLUGIN_ROOT, 'engine', 'operations', 'registry.js')).allOperations();
+  return [...new Set(operations.flatMap((op) => Object.entries(op.calls || {}).flatMap(([capability, methods]) => (Array.isArray(methods) ? methods : []).map((method) => `${capability}.${method}`))))].sort();
 }
 const toldMethods = () => {
   const { SINKS } = require(path.join(PLUGIN_ROOT, 'engine', 'redaction.js'));

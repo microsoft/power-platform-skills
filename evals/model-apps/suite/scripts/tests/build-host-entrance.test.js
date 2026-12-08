@@ -76,6 +76,23 @@ test('a workspace-binding module that cannot be loaded stops the command as it l
   assert.deepStrictEqual(log.filter((l) => !l.startsWith('load ')), [], 'neither sign-in nor the language read ran');
 });
 
+// These load with the command too (each a require at the entry's top): one an installation cannot load stops an apply as the
+// command loads, before it signs in, reads the language or makes an SDK.
+const LOADED_WITH_THE_COMMAND = ['./host/engine-build-deps.js', './host/configuration-artifacts.js', './host/configuration-transport.js',
+  '../engine/features/web-resources/web-resource-reconcile.js', '../engine/support/hash.js'];
+for (const id of LOADED_WITH_THE_COMMAND) {
+  test(`an apply that cannot load ${id} stops before sign-in, the language read and any SDK`, async () => {
+    const log = [];
+    const entry = tracedEntry(log);
+    Object.defineProperty(entry.modules, id, { enumerable: true, get() { log.push(`load ${id}`); throw new Error(`${id} could not be loaded`); } });
+    let outcome;
+    try { outcome = await settle(command(folderFor(SPEC), entry)); } catch (err) { outcome = { thrown: String(err && err.message) }; }
+    assert.ok(outcome.thrown !== undefined || outcome.exitCode !== 0, JSON.stringify(outcome));
+    assert.ok(log.includes(`load ${id}`), 'the module was asked for (control)');
+    assert.deepStrictEqual(log.filter((l) => !l.startsWith('load ')), [], 'no sign-in, no language read, no SDK');
+  });
+}
+
 test('the real engine host loaded over a test socket is not the engine host: a caller that hands it in is refused before the auth check, and nothing is made or sent', async () => {
   const { socket, counted } = refusingSocket();
   const fixture = engineHostOver(socket);

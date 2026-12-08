@@ -20,7 +20,7 @@ const PLUGIN = path.resolve(PLUGIN_ROOT);
 const { createEngine, CAPABILITIES, CODES, PROFILES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { assertProfileComplete } = require('../../../../../plugins/model-apps/engine/policy.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, RULES } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('../../../../../plugins/model-apps/engine/contract/spec-features.js');
 const { renderCatalog } = require('../../../../../plugins/model-apps/engine/render-catalog.js');
 const { rolloutFlags } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
@@ -476,6 +476,207 @@ test('describe() lists only what the capabilities supplied allow', () => {
   // entities.provision needs its environment only to apply, so its dry run is offered without it.
   // spec.lint can read page sources only with files; spec.render reads app roles only with environment. Without them, not offered.
   for (const op of description.operations) assert.deepStrictEqual(op.conditionalCapabilities, []);
+});
+
+// What describe() answers is built by the engine, never handed out of the registry: no object reachable from a description is one
+// reachable from an operation's descriptor. Compared by IDENTITY, as a caller that edits what it was told is only one way a shared
+// object shows (a frozen shared child cannot be edited, and is still the registry's). Over the descriptions that carry every kind
+// of row: nested input schemas, conditional capability rows (every capability), missing-service rows (no services), refused
+// variants (hosting, its cells open) — and the result schema, which no description carries. Then the edit: a description changed
+// in every member it holds leaves the next one as it was. A scalar a description carries is the primitive it promises, checked as
+// it is emitted: a descriptor that holds an object there makes describe() throw a TypeError naming the operation and the field,
+// returning no reference to it.
+test('describe() shares no object with the registry, and a scalar it emits is the primitive it promises', () => {
+  const reachable = (root) => {
+    const seen = new Set();
+    const stack = [root];
+    while (stack.length) {
+      const value = stack.pop();
+      if (value === null || (typeof value !== 'object' && typeof value !== 'function') || seen.has(value)) continue;
+      seen.add(value);
+      for (const key of Reflect.ownKeys(value)) {
+        const held = Object.getOwnPropertyDescriptor(value, key);
+        if ('value' in held) stack.push(held.value);
+      }
+    }
+    return seen;
+  };
+  const registry = reachable(OPERATIONS);
+  const engines = {
+    'local, every capability': createEngine(allCapabilities(), every({ profile: 'local', rollout: rolloutFlags({}) })),
+    'local, no services': createEngine(allCapabilities(), { profile: 'local', capabilities: [...CAPABILITIES], rollout: rolloutFlags({}) }),
+    'hosting, cells open': deploymentOpen(allCapabilities(), every({ profile: 'hosting', rollout: rolloutFlags({}) })),
+  };
+  const kinds = new Set();
+  for (const [label, engine] of Object.entries(engines)) {
+    const description = engine.describe();
+    for (const op of description.operations) {
+      if (Object.keys(op.input.properties).some((name) => op.input.properties[name] && typeof op.input.properties[name] === 'object')) kinds.add('nested input');
+      if (op.conditionalCapabilities.length) kinds.add('conditional capability');
+      if (op.missingServices) kinds.add('missing service');
+      if (op.refusedVariants) kinds.add('refused variant');
+      assert.ok(!('result' in op), `${label}: ${op.id} describes its result schema`);
+    }
+    const shared = [...reachable(description)].filter((value) => registry.has(value));
+    assert.deepStrictEqual(shared.length, 0, `${label}: ${shared.length} object(s) of the registry reachable from describe()`);
+  }
+  assert.deepStrictEqual([...kinds].sort(), ['conditional capability', 'missing service', 'nested input', 'refused variant'], 'every kind of row was described (control)');
+
+  // Edited in every member it holds, the description changes nothing the next describe() says.
+  const engine = engines['local, every capability'];
+  const told = engine.describe();
+  const before = clone(told);
+  for (const value of reachable(told)) {
+    for (const key of Object.keys(value)) {
+      if (value[key] === null || typeof value[key] !== 'object') value[key] = 'edited';
+    }
+    if (Array.isArray(value)) value.push('edited'); else value.edited = true;
+  }
+  assert.notDeepStrictEqual(told, before, 'the description was edited (control)');
+  assert.deepStrictEqual(engine.describe(), before);
+
+  // A scalar that is not its primitive: the planted object is never returned, and the TypeError carries no reference to it.
+  const planted = (id, field, plant) => {
+    const op = OPERATIONS.find((o) => o.id === id);
+    const own = Object.getOwnPropertyDescriptor(op, field);
+    const object = plant(op);
+    try {
+      let thrown;
+      try { engines[field === 'conditionalServices' ? 'local, no services' : 'local, every capability'].describe(); } catch (error) { thrown = error; }
+      assert.ok(thrown instanceof TypeError, `${id} ${field}: describe() did not throw a TypeError`);
+      assert.ok(thrown.message.includes(`'${id}'`), `${id} ${field}: ${thrown.message}`);
+      assert.ok(!reachable(thrown).has(object), `${id} ${field}: the error carries the planted object`);
+      return thrown.message;
+    } finally {
+      Object.defineProperty(op, field, own);
+    }
+  };
+  assert.match(planted('spec.validate', 'summary', (op) => (op.summary = op.input)), /summary/);
+  // An object there is refused already as the registry reads the descriptor (registry.js readDescriptor, a value member); a
+  // primitive of another type passes that and is refused only here, as it is emitted — so the emission check is planted too.
+  assert.match(planted('spec.validate', 'summary', (op) => { op.summary = 42; return {}; }), /summary/);
+  assert.match(planted('spec.validate', 'mutates', (op) => (op.mutates = {})), /mutates/);
+  assert.match(planted('spec.validate', 'features', (op) => (op.features = ['spec'])), /features/);
+  const when = {};
+  assert.match(planted('spec.lint', 'conditionalCapabilities', (op) => { op.conditionalCapabilities = op.conditionalCapabilities.map((c) => ({ ...c, when })); return when; }), /when/);
+  assert.match(planted('spec.render', 'conditionalServices', (op) => { op.conditionalServices = op.conditionalServices.map((c) => ({ ...c, when })); return when; }), /when/);
+  assert.deepStrictEqual(engine.describe(), before, 'the descriptors are restored');
+});
+
+// What describe() emits of a descriptor is what the registry read of it ONCE (operations/registry.js readDescriptor), checked as it is
+// emitted: the id is the key the operation was found by, and a capability name or a variant id is the very value that was checked
+// and filtered — a second read could answer something else. Each plant answers the declared value for its first reads and then
+// something else (the registry's own input schema, or a number), and records every read. A capability list with a hole, one that is
+// not an array, or one whose slot its prototype supplies is refused by the registry, naming the operation and the field, before
+// anything filters or describes it; and one row object in two slots is read once.
+test('describe() emits what it read of a descriptor once: the lookup key as the id, and the capability names and variant ids it checked', () => {
+  const local = createEngine(allCapabilities(), every({ profile: 'local', rollout: rolloutFlags({}) }));
+  const hosting = deploymentOpen(allCapabilities(), every({ profile: 'hosting', rollout: rolloutFlags({}) }));
+  const descriptorOf = (id) => OPERATIONS.find((o) => o.id === id);
+  const rowOf = (engine, at) => engine.describe().operations[at];
+  // Answers `first` for the first `honest` reads of holder[field], `later` after them; restores the member afterwards.
+  const planting = (holder, field, honest, first, later, body) => {
+    const own = Object.getOwnPropertyDescriptor(holder, field);
+    const reads = { count: 0 };
+    Object.defineProperty(holder, field, { get: () => (++reads.count <= honest ? first : later), enumerable: true, configurable: true });
+    try { return body(reads); } finally { if (own) Object.defineProperty(holder, field, own); else delete holder[field]; }
+  };
+  const restoring = (op, field, body) => {
+    const own = Object.getOwnPropertyDescriptor(op, field);
+    try { return body(); } finally { Object.defineProperty(op, field, own); }
+  };
+  const before = clone(local.describe());
+
+  // The id: the key, whatever the descriptor's `id` answers once the registry has held it to declare that key.
+  const validate = descriptorOf('spec.validate');
+  const validateAt = before.operations.findIndex((o) => o.id === 'spec.validate');
+  planting(validate, 'id', 1, 'spec.validate', validate.input, (reads) => {
+    const row = rowOf(local, validateAt);
+    assert.ok(row.id === 'spec.validate' && row.id !== validate.input, `the id described: ${typeof row.id}`);
+    assert.equal(reads.count, 1, 'the id was read once');
+  });
+
+  // The capabilities: those the registry read, though reading the summary (after them) puts the input schema in their place.
+  const verify = descriptorOf('app.verify');
+  const verifyAt = before.operations.findIndex((o) => o.id === 'app.verify');
+  const capabilities = [...verify.capabilities];
+  restoring(verify, 'capabilities', () => restoring(verify, 'summary', () => {
+    Object.defineProperty(verify, 'summary', { get: () => { verify.capabilities = [verify.input]; return before.operations[verifyAt].summary; }, enumerable: true, configurable: true });
+    const row = rowOf(local, verifyAt);
+    assert.deepStrictEqual(row.capabilities, capabilities);
+    assert.ok(!row.capabilities.includes(verify.input), 'a capability described is the registry\'s input schema');
+  }));
+
+  // A conditional capability: the name filtered against the host's is the name described, read once.
+  const lint = descriptorOf('spec.lint');
+  const lintAt = before.operations.findIndex((o) => o.id === 'spec.lint');
+  const [conditional] = lint.conditionalCapabilities;
+  restoring(lint, 'conditionalCapabilities', () => {
+    const entry = { ...conditional };
+    lint.conditionalCapabilities = [entry];
+    planting(entry, 'capability', 2, conditional.capability, 42, (reads) => {
+      const row = rowOf(local, lintAt);
+      assert.deepStrictEqual(row.conditionalCapabilities.map((c) => c.capability), [conditional.capability]);
+      assert.equal(reads.count, 1, 'the conditional capability was read once');
+    });
+  });
+
+  // A hole: no name, so describe() throws rather than describe `undefined` — the registry refuses the list before anything filters it.
+  restoring(verify, 'capabilities', () => {
+    const holed = [...capabilities];
+    holed.length += 1;
+    verify.capabilities = holed;
+    assert.throws(() => local.describe(), (error) => error instanceof TypeError && /'app\.verify': capabilities has no slot 2 of its own/.test(error.message));
+  });
+
+  // A list the record keeps is a genuine array it copied: an array-like in its place is refused, though the names it holds are valid
+  // when first read and `mutates` (read after the record) changes them to a number and the registry's input schema.
+  restoring(verify, 'capabilities', () => restoring(verify, 'mutates', () => {
+    const mutates = verify.mutates;
+    const like = { 0: capabilities[0], 1: capabilities[1], length: 2, [Symbol.iterator]: Array.prototype[Symbol.iterator] };
+    verify.capabilities = like;
+    Object.defineProperty(verify, 'mutates', { get: () => { like[0] = 42; like[1] = verify.input; return mutates; }, enumerable: true, configurable: true });
+    assert.throws(() => local.describe(), (error) => error instanceof TypeError && /'app\.verify': capabilities must be a list \(an array\)/.test(error.message));
+  }));
+
+  // A slot is the list's own: a real array that lacks slot 0, which its prototype supplies, is refused rather than described.
+  restoring(verify, 'capabilities', () => {
+    const inherited = new Array(capabilities.length);
+    capabilities.slice(1).forEach((name, at) => { inherited[at + 1] = name; });
+    Object.setPrototypeOf(inherited, Object.create(Array.prototype, { 0: { value: capabilities[0] } }));
+    verify.capabilities = inherited;
+    assert.throws(() => local.describe(), (error) => error instanceof TypeError && /'app\.verify': capabilities has no slot 0 of its own/.test(error.message));
+  });
+
+  // A refused variant's id: the one the registry checked against the policy's list and the profile decided, read once.
+  const refusedRow = hosting.describe().operations.find((o) => o.refusedVariants);
+  assert.ok(refusedRow, 'a hosting description lists a refused variant (control)');
+  const variantOp = descriptorOf(refusedRow.id);
+  const variantId = refusedRow.refusedVariants[0].id;
+  const variantAt = variantOp.variants.findIndex((v) => v.id === variantId);
+  restoring(variantOp, 'variants', () => {
+    const entry = { ...variantOp.variants[variantAt] };
+    variantOp.variants = variantOp.variants.map((v, at) => (at === variantAt ? entry : v));
+    planting(entry, 'id', 2, variantId, variantOp.input, (reads) => {
+      const row = hosting.describe().operations.find((o) => o.id === refusedRow.id);
+      assert.deepStrictEqual(row.refusedVariants.map((v) => v.id), refusedRow.refusedVariants.map((v) => v.id));
+      assert.equal(reads.count, 1, 'the variant id was read once');
+    });
+  });
+
+  // One row object in two slots is captured once: its id is read once, and both slots describe what that read answered — not the
+  // first slot one variant and the second another.
+  restoring(variantOp, 'variants', () => {
+    const entry = { ...variantOp.variants[variantAt] };
+    variantOp.variants = [entry, entry];
+    const other = ['spec.lint.appDir', 'spec.render.envUrl'].find((id) => id !== variantId);
+    planting(entry, 'id', 1, variantId, other, (reads) => {
+      const row = hosting.describe().operations.find((o) => o.id === refusedRow.id);
+      assert.deepStrictEqual(row.refusedVariants.map((v) => v.id), [variantId, variantId]);
+      assert.equal(reads.count, 1, 'the row\'s id was read once, for both slots');
+    });
+  });
+  assert.deepStrictEqual(local.describe(), before, 'the descriptors are restored');
 });
 
 // The host reads the caller's options by name, as an ordinary property read: an inherited profile or capability list is honoured, an

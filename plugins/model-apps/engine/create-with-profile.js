@@ -1,20 +1,9 @@
 'use strict';
-// The engine's internal factory: an engine under a profile OBJECT. engine/index.js wraps it and is the public entry, which takes
-// only a registered profile name (engine/profiles/index.js), so no host can run an engine under a profile it made up. Only engine
-// code and engine/tests may require this file; scripts/tests/helpers/architecture.js refuses a require of it from anywhere else.
-//
-//   const engine = createEngineWithProfile(ports, profile, { capabilities: ['files'], rollout: { 'declared:forms': true, … } });
-//   engine.describe()                         → what this host may do, under this profile, with these capabilities
-//   await engine.run({ op, input }, { onWarning, enabledKinds? }) → { ok, op, result, warnings, error?, policyNotices? }
-//
-// The second argument of run() carries the one fact about a call that is not in its input and that the spec cannot say: the kinds the
-// server answering it has enabled (read by contract/request-policy.js; see policy.js gate()). Everything the spec decides — the tables
-// an AI row summary selects among them — the policy computes from the admitted snapshot; nothing a host supplies stands in for it.
-//
-// Rules this folder keeps, so it can run in a host that is not Node (a static scan in the tests enforces them):
-//   - it requires nothing outside engine/ (the vendored maker SDK excepted) and no Node built-in;
-//   - it reads no ambient state — no `process`, clock, randomness or module-level mutable value: everything comes in through
-//     `ports` (what the host can do) and the options (policy, rollout and capability names, as data).
+// This internal factory accepts a profile object; the public entry (engine/index.js) takes only a registered name, so hosts cannot invent profiles.
+// The architecture checks restrict this factory to engine code, tests and scripts/host/engine-node-core.js. The engine uses no Node built-ins or
+// ambient state and reaches outside engine/ only for the vendored SDK; host effects and policy options are passed in.
+// `describe()` lists what this host may do. `run({ op, input }, { onWarning, enabledKinds })` gives policy one host fact the spec
+// cannot say: which kinds the server enabled. Everything the spec decides comes from the admitted snapshot (policy.js gate()).
 //
 // State that belongs to a caller is held by the engine INSTANCE or by one run, never by the module (one process hosts many engines):
 //   - `ports.tokens` (optional; see tokens.js): the instance keeps one token cache, keyed by identity + resource, so a batch reads
@@ -70,14 +59,14 @@
 const { CODES, engineError } = require('./errors.js');
 const { inputIssues } = require('./input-shape.js');
 const { assertProfileComplete, gate, capabilityRefusal, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
-const { OPERATIONS, findOperation, loadImplementation } = require('./operations/registry.js');
+const { OPERATION_IDS, findChecked, loadImplementation, pathTokensOf } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
-const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
-const { pinPorts, countedFacts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
+const { SERVICES, readServices, serviceRefusal, describeServices } = require('./services.js');
+const { pinPorts, countedFacts, usesTokens, operationContext } = require('./bindings.js');
 const { lazyFunctions } = require('./support/lazy-functions.js');
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure } = lazyFunctions(() => require('./native-views.js'));
 // Loaded at the first run of an engine that reads with it: a host that hands its own reading (below) loads none of it.
@@ -88,24 +77,16 @@ const CAPABILITIES = Object.freeze(['files', 'environment', 'external', 'browser
 
 // What every profile classifies. The operation ids are the policy's one list (contract/request-policy.js) and the variants it decides
 // beside them; every registered operation must be in the first, and every variant an operation declares in the second, so a profile
-// that decides the lists decides every path the engine can run.
+// that decides the lists decides every path the engine can run. The first is checked here, on the ids; the second, with what else a
+// descriptor declares, where the registry loads the descriptor (operations/registry.js checkDescriptor).
 const KNOWN = Object.freeze({
   operations: Object.freeze([...REQUEST_OPERATIONS, ...OPERATION_VARIANTS]), features: Object.freeze(SPEC_FEATURES.map((f) => f.key)), rules: RULES,
 });
-const unlisted = OPERATIONS.map((op) => op.id).filter((id) => !REQUEST_OPERATIONS.includes(id));
+const unlisted = OPERATION_IDS.filter((id) => !REQUEST_OPERATIONS.includes(id));
 if (unlisted.length) throw new TypeError(`engine: registered operations missing from REQUEST_OPERATIONS in contract/request-policy.js: ${unlisted.join(', ')}`);
-const unlistedVariants = OPERATIONS.flatMap((op) => (op.variants || []).map((v) => v.id)).filter((id) => !OPERATION_VARIANTS.includes(id));
-if (unlistedVariants.length) throw new TypeError(`engine: operation variants missing from OPERATION_VARIANTS in contract/request-policy.js: ${unlistedVariants.join(', ')}`);
-const unexplained = OPERATIONS.flatMap((op) => (op.variants || []).filter((v) => typeof v.when !== 'string' || !v.when).map((v) => v.id));
-if (unexplained.length) throw new TypeError(`engine: operation variants with no \`when\` text for describe(): ${unexplained.join(', ')}`);
-// The policy reads the features of every spec except an author's (AUTHORING_ONLY) or a request that carries none (NO_SPEC): an
-// operation that reads no features ('none') must be one of those, and a NO_SPEC one may not take a spec, which no policy would judge.
-const featureless = OPERATIONS.filter((op) => op.features === 'none' && !AUTHORING_ONLY.includes(op.id) && !NO_SPEC.includes(op.id)).map((op) => op.id);
-const specInNoSpec = OPERATIONS.filter((op) => NO_SPEC.includes(op.id) && 'spec' in ((op.input && op.input.properties) || {})).map((op) => op.id);
-if (featureless.length) throw new TypeError(`engine: operations with features 'none' missing from AUTHORING_ONLY and NO_SPEC in contract/request-policy.js: ${featureless.join(', ')}`);
-if (specInNoSpec.length) throw new TypeError(`engine: operations in NO_SPEC (contract/request-policy.js) that take a spec: ${specInNoSpec.join(', ')}`);
-assertServiceDeclarations(OPERATIONS);
-assertContextDeclarations(OPERATIONS);
+// THE check of a descriptor is the registry's lookup (operations/registry.js findChecked: it reads each member once into a record and checks its shape, every member of its input the engine reads,
+// its result schema and its declarations); the engine goes by that record. Admission, an answer, index.js's confirmation and the catalogue's check ask it; the command line's batch preflight asks the registry itself (scripts/host/engine-node-host.js: findOperation, then loadImplementation).
+const checkedOperation = (id) => { const found = findChecked(id); return found && found.record; };
 
 // An operation answers a failure it recognises (an invalid spec, an input it cannot use) by returning this, rather than throwing:
 // a throw means the implementation itself failed (OPERATION_FAILED).
@@ -219,9 +200,14 @@ function createEngineWithProfile(ports, profile, options, internal) {
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
   // What this profile can call: the registry less the names it decides as policy only (request-policy.js policyOnlyIn) — under it,
   // what such an operation was before it was registered: not described, refused as not callable, not among the names known.
+  // The ids alone: a descriptor is loaded (and checked) by the registry when a run, a description or an answer first asks for it, so
+  // construction, a refusal of an unknown name and a run of one operation load no other operation's file.
   const policyOnly = policyOnlyIn(profile.name);
-  const callable = OPERATIONS.filter((op) => !policyOnly.includes(op.id));
-  const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: callable });
+  const callable = Object.freeze(OPERATION_IDS.filter((id) => !policyOnly.includes(id)));
+  const projector = createSafeProjector({
+    profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES,
+    operations: Object.freeze({ ids: callable, find: checkedOperation }), tokens: pathTokensOf(profile.name), // the names a refusal may quote: generated data, so a refusal loads no descriptor
+  });
 
   // One token cache per engine instance, made on the first admitted run when the host supplies a token source (`ports.tokens.now` is
   // the host's clock); deferred so that construction, describe() and every refusal read no port. The source, the cache and the mark
@@ -244,27 +230,34 @@ function createEngineWithProfile(ports, profile, options, internal) {
   const featureAllowed = (feature) => profile.features[feature.key] === 'on' && (!feature.rollout || rollout[feature.rollout] === true);
 
   function refusedVariants(op) {
-    const refused = (op.variants || []).filter((v) => profile.operations[v.id] !== 'on')
-      .map((v) => ({ id: v.id, when: v.when, cell: profile.operations[v.id], reason: profile.reasons[v.id] }));
-    return refused.length ? { refusedVariants: refused } : {};
+    const refused = (op.variants || []).map((v) => ({ id: emitted(op.id, 'variant ids', v.id, 'string'), when: v.when })).filter(({ id }) => profile.operations[id] !== 'on')
+      .map((v) => ({ ...v, cell: profile.operations[v.id], reason: profile.reasons[v.id] }));
+    return refused.length ? { refusedVariants: rows(op.id, 'refusedVariants', refused) } : {};
   }
+
+  // A description is built here from the registry's record (each member read once; its input a deep copy), never handed out of the registry. Each scalar it returns only as the primitive
+  // it promises, else describe() throws: the registry checks what a run consumes, not every field a description returns. Capability names are checked before they decide (a hole throws).
+  const emitted = (id, field, value, type) => { if (typeof value === type) return value; throw new TypeError(`engine: operation '${id}' describes ${field} only as a ${type}`); };
+  const rows = (id, field, list) => list.map((row) => ({ ...row, when: emitted(id, `${field} when`, row.when, 'string') }));
 
   function describe() {
     return {
       profile: { name: profile.name, summary: profile.summary },
       capabilities: [...capabilities],
+      // The profile's cell is decided on the id, before the descriptor is asked for: describing a profile loads only what it has on.
       operations: callable
-        .filter((op) => profile.operations[op.id] === 'on' && alwaysNeeded(op).every((c) => declared.includes(c)) && describeServices(op, services.available))
-        .map((op) => ({
-          id: op.id,
-          summary: op.summary,
-          mutates: op.mutates, publishes: op.publishes === true,
+        .filter((id) => profile.operations[id] === 'on')
+        .map((id) => findChecked(id))
+        .filter(({ record: op }) => [...op.capabilities, ...op.conditionalCapabilities.map((c) => c.capability)].every((name) => emitted(op.id, 'capabilities', name, 'string') === name)
+          && alwaysNeeded(op).every((c) => declared.includes(c)) && describeServices(op, services.available))
+        .map(({ op: descriptor, record: op }) => ({
+          id: op.id, // the lookup key (registry.js readDescriptor)
+          summary: emitted(op.id, 'summary', op.summary, 'string'),
+          mutates: emitted(op.id, 'mutates', descriptor.mutates, 'boolean'), publishes: op.publishes === true, // mutates read once, here
           capabilities: [...op.capabilities],
           // Only the input-dependent capabilities this host has: an input that needs one it lacks is refused at run time.
-          conditionalCapabilities: op.conditionalCapabilities
-            .filter((c) => capabilities.includes(c.capability))
-            .map(({ capability, when }) => ({ capability, when })),
-          features: op.features,
+          conditionalCapabilities: rows(op.id, 'conditionalCapabilities', op.conditionalCapabilities.filter((c) => capabilities.includes(c.capability)).map(({ capability, when }) => ({ capability, when }))),
+          features: emitted(op.id, 'features', op.features, 'string'),
           // A native operation's capabilities are the host's ports for one call, given and judged with that call (native-views.js),
           // so construction cannot know them: it is listed as native, and a call without them is refused CAPABILITY_UNAVAILABLE.
           ...(op.native ? { native: true } : {}),
@@ -273,8 +266,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
           // described as it was before variants were shown.
           ...refusedVariants(op),
           // The engine services a view of it needs that this host lacks: listed only when one is missing (services.js).
-          ...describeServices(op, services.available),
-          // A copy: a caller that edits what it was told must not change the registry.
+          ...((listed) => (listed.missingServices ? { missingServices: rows(op.id, 'missingServices', listed.missingServices) } : listed))(describeServices(op, services.available)),
           input: JSON.parse(JSON.stringify(op.input)),
         })),
       features: SPEC_FEATURES.filter(featureAllowed).map(({ key, summary }) => ({ key, summary })), policyOnly: policyOnlyListing(profile),
@@ -282,7 +274,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
   }
 
   // The answer to a refusal before the run, with the engine's own error: run's conclude decides its outcome and, under 'safe', rebuilds it.
-  const refuse = (op, error, { fullOp = op ? op.id : null } = {}) => ({ ok: false, op: full ? fullOp : (op ? op.id : null), result: null, warnings: [], error });
+  const refuse = (id, error, { fullOp = id } = {}) => ({ ok: false, op: full ? fullOp : id, result: null, warnings: [], error });
   const invalid = (op, message, problems, findings) => engineError(CODES.INVALID_INPUT, message, { details: { problems }, safe: { findings } });
 
   // Steps 1–6 of the run order: the refusal, or what the run needs (the hooks object, whose listener step 7 reads).
@@ -290,10 +282,17 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The operation's name first: the request's own data property `op` (read without running a getter or a trap), resolved against
     // the registry. A policy-only (policy.js notCallable) or unknown name is the answer whatever the input holds: none of its input is read.
     const opId = request !== null && typeof request === 'object' ? ownData(request, 'op') : undefined;
-    if (policyOnly.includes(opId)) return { refusal: refuse({ id: opId }, notCallable(opId, profile, callable.map((o) => o.id))) };
-    const op = typeof opId === 'string' ? findOperation(opId) : undefined;
+    if (policyOnly.includes(opId)) return { refusal: refuse(opId, notCallable(opId, profile, callable)) };
+    // The descriptor, read once and checked, before the request is looked at. One that cannot be loaded, or is defective, is this operation's failure with nothing done: under 'full' thrown —
+    // the command line's host is handed its own error, as it always was, and an embedding run's hand-over (redaction.js finish) rejects with one of the engine's making; under 'safe' said so, by name (the fixed fallback is for a failure whose effects are not known).
+    let found;
+    try { found = typeof opId === 'string' ? findChecked(opId) : undefined; } catch (error) {
+      if (full) throw error;
+      return { refusal: refuse(opId, engineError(CODES.OPERATION_FAILED, `operation '${opId}' could not be loaded; nothing was done`, { outcome: 'nothing' })) };
+    }
+    const op = found && found.record; // what the registry read of the descriptor, once (registry.js readDescriptor)
     if (!op) {
-      const known = callable.map((o) => o.id).join(', ');
+      const known = callable.join(', ');
       const message = typeof opId === 'string' || opId === undefined ? `unknown operation ${JSON.stringify(opId)} (known: ${known})`
         : `unknown operation (an op that is not a string; known: ${known})`;
       return { refusal: refuse(null, engineError(CODES.UNKNOWN_OPERATION, message), { fullOp: typeof opId === 'string' ? opId : null }) };
@@ -302,7 +301,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // copied once into the frozen snapshot (snapshot.js) — before its shape, the operation cell or anything else looks at it.
     const notPlain = (code, path) => {
       const where = path.length ? path.join('/') : 'the top';
-      return { refusal: refuse(op, invalid(op, `invalid input: the request is not plain data (${code} at ${where})`, [`${code} at ${where}`], [{ code, path }])) };
+      return { refusal: refuse(opId, invalid(op, `invalid input: the request is not plain data (${code} at ${where})`, [`${code} at ${where}`], [{ code, path }])) };
     };
     const shell = requestShell(request);
     if (shell.refusal) return notPlain(shell.refusal, shell.path);
@@ -313,7 +312,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     const issues = inputIssues(op.input, input);
     if (issues.length) {
       const problems = issues.map((i) => i.problem);
-      return { refusal: refuse(op, invalid(op, `invalid input for '${op.id}': ${problems.join('; ')}`, problems, issues.map((i) => i.finding))) };
+      return { refusal: refuse(opId, invalid(op, `invalid input for '${op.id}': ${problems.join('; ')}`, problems, issues.map((i) => i.finding))) };
     }
     // The operation's own option schema is part of the input's shape (pure: it reads only the snapshot), so it is checked with the
     // generic shape, before the operation cell: a misshapen request is INVALID_INPUT whatever the profile has for the operation.
@@ -323,24 +322,24 @@ function createEngineWithProfile(ports, profile, options, internal) {
     if (typeof op.admit === 'function') {
       const admitted = op.admit(input);
       if (!Array.isArray(admitted)) {
-        return { refusal: refuse(op, engineError(CODES.INVALID_INPUT, admitted.message, { safe: { findings: admitted.findings }, ...(admitted.details ? { details: admitted.details } : {}) })) };
+        return { refusal: refuse(opId, engineError(CODES.INVALID_INPUT, admitted.message, { safe: { findings: admitted.findings }, ...(admitted.details ? { details: admitted.details } : {}) })) };
       }
       if (admitted.length) {
         const problems = admitted.map((f) => f.problem);
-        return { refusal: refuse(op, invalid(op, `invalid input for '${op.id}': ${problems.join('; ')}`, problems, admitted.map(({ code, path }) => ({ code, path })))) };
+        return { refusal: refuse(opId, invalid(op, `invalid input for '${op.id}': ${problems.join('; ')}`, problems, admitted.map(({ code, path }) => ({ code, path })))) };
       }
     }
     const cell = decideOperation(profile, op.id);
-    if (cell) return { refusal: refuse(op, engineError(cell.code, cell.message, { details: cell.details })) };
+    if (cell) return { refusal: refuse(opId, engineError(cell.code, cell.message, { details: cell.details })) };
     // The variants this input takes are profile cells too, decided here from the snapshot alone, before any hook is read: a request
     // the profile refuses is refused whatever the host's hooks do.
     const variants = (op.variants || []).filter((v) => v.applies(input)).map((v) => v.id);
     const variant = decideVariants(profile, op.id, variants);
-    if (variant) return { refusal: refuse(op, engineError(variant.code, variant.message, { details: variant.details })) };
+    if (variant) return { refusal: refuse(opId, engineError(variant.code, variant.message, { details: variant.details })) };
     // A capability or engine service the input needs and the host did not give is refused now, before any hook — host code — is read:
     // the policy is decided first without the hooks (an absent `enabledKinds` constrains nothing), so its own refusal still wins.
     const lacking = capabilityRefusal(op, input, declared) || serviceRefusal(op, input, services.available);
-    if (lacking) return { refusal: refuse(op, gate({ op, input, profile, rollout, capabilities: declared, variants }).error || lacking) };
+    if (lacking) return { refusal: refuse(opId, gate({ op, input, profile, rollout, capabilities: declared, variants }).error || lacking) };
     // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create, so neither an author (which
     // builds nothing) nor a NO_SPEC request (whose policy reads no spec) reads it; it is snapshotted like the input, so the policy reads what was admitted.
     const given = hooks !== null && typeof hooks === 'object' ? hooks : {};
@@ -351,35 +350,36 @@ function createEngineWithProfile(ports, profile, options, internal) {
       const held = snapshot(value, profile.limits);
       if (held.refusal) {
         const problem = `${name} is not plain data (${held.refusal.code})`;
-        return { refusal: refuse(op, invalid(op, `invalid input for '${op.id}': ${problem}`, [problem], [{ code: held.refusal.code, path: [name] }])) };
+        return { refusal: refuse(opId, invalid(op, `invalid input for '${op.id}': ${problem}`, [problem], [{ code: held.refusal.code, path: [name] }])) };
       }
       perCall[name] = held.value;
     }
     const decision = gate({ op, input, profile, rollout, capabilities: declared, variants, perCall });
-    if (decision.error) return { refusal: refuse(op, decision.error) };
+    if (decision.error) return { refusal: refuse(opId, decision.error) };
     const missing = serviceRefusal(op, input, services.available);
-    if (missing) return { refusal: refuse(op, missing) };
+    if (missing) return { refusal: refuse(opId, missing) };
     // A native operation's ports are the host's invocation (native-views.js), composed once and judged against its admission needs now,
     // so a host that lacks one is refused before anything is called.
     let native = null;
     if (op.native) {
       touch(); // the invocation is the host's ports (native-views.js): judging it reads them
       const judged = admitNative(op, ownData(given, 'invocation'), profile.name);
-      if (judged.refusal) return { refusal: refuse(op, capabilityUnavailable(op, judged.refusal.capability, judged.refusal.why)) };
+      if (judged.refusal) return { refusal: refuse(opId, capabilityUnavailable(op, judged.refusal.capability, judged.refusal.why)) };
       native = judged.native;
     }
-    // The listener is not read here: the method shapes of the declared ports are still to be checked (dispatch), and a hook that
-    // throws must not answer for a request admission refuses.
-    return { op, input, copy: snap.copy, hooks: given, notices: decision.notices, native };
+    // The listener is not read here: the ports' method shapes are still to be checked (dispatch), and a hook that throws must not answer for a request admission refuses. What settles
+    // the run is read now, once, never from the descriptor again (a pending run does not own it): `id`, the lookup key (findChecked verified the descriptor declares it); the refusal hook, under safe diagnostics only, read once BEFORE `mutates` (so a hook whose read turns `mutates` true is seen); `mutates`; `schema`, the record's.
+    const refusal = full ? undefined : found.op.refusal;
+    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: op.result, input, copy: snap.copy, hooks: given, notices: decision.notices, native };
   }
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
   async function dispatch(admitted, evidence, touch) {
-    const { op, copy, hooks, notices, native } = admitted;
+    const { op, id, mutates, refusalHook, schema, copy, hooks, notices, native } = admitted; // id, mutates and the hook settle the run (admit)
     loadImplementation(op); // first, before any host port is read: a load failure throws as it did at creation (registry.js), outside the operation
     const bindings = pinPorts(ports, op, admitted.input, profile.name !== 'local', touch);
-    if (bindings.refusal) return refuse(op, bindings.refusal);
+    if (bindings.refusal) return refuse(id, bindings.refusal);
     // Admitted in full (shape, profile and variants, services, capabilities, bound methods): the warning listener is read once, now.
     const listener = hooks.onWarning;
     const onWarning = typeof listener === 'function' ? listener : null;
@@ -400,16 +400,16 @@ function createEngineWithProfile(ports, profile, options, internal) {
         tokens = tokensForCall({ source: tokenSource.source, cache, makeCache, scope });
       } catch (thrown) {
         if (full) throw thrown;
-        return { ok: false, op: op.id, result: null, warnings: [], error: projectFailure({ id: op.id, mutates: false }, thrown, sdk, touch, unread) };
+        return { ok: false, op: id, result: null, warnings: [], error: projectFailure({ id, mutates: false }, thrown, sdk, touch, unread) };
       }
     }
     // The run's warnings, kept by its reading; one that is not plain data is not kept or passed on, and the answer then says so.
     const { warnings, warn } = reading;
     let wrote = false;
     // An answer the engine makes up says 'unknown' after a mutating operation, a write the run said it asked (`wrote`), or a publication.
-    const untouched = () => (op.mutates || wrote || evidence.published() ? 'unknown' : 'nothing');
+    const untouched = () => (mutates || wrote || evidence.published() ? 'unknown' : 'nothing');
     const refuseNotPlain = (thrown, kept) => ({
-      ok: false, op: op.id, result: null, warnings: kept, error: engineError(CODES.NOT_PLAIN_DATA, thrown.message, { outcome: untouched() }),
+      ok: false, op: id, result: null, warnings: kept, error: engineError(CODES.NOT_PLAIN_DATA, thrown.message, { outcome: untouched() }),
     });
     // The envelope, held to plain data and read (redaction.js settleFull): the warnings, the result and every field of the error (its
     // details too) must be plain data in every run, so an answer that is not is refused the same with or without a token.
@@ -421,14 +421,15 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // scrubbed. A failure the answer reports in its own domain (an invalid spec, a verify report with missing checks) is findings, as
     // a thrown one's is; an engine value outside its registry is a broken contract, which the boundary answers with the fixed envelope.
     const settleSafe = (envelope) => {
-      const fail = (error) => ({ ok: false, op: op.id, result: null, warnings: warnings.length || reading.refusedWarning() ? [DROPPED_WARNINGS] : [], error });
+      const fail = (error) => ({ ok: false, op: id, result: null, warnings: warnings.length || reading.refusedWarning() ? [DROPPED_WARNINGS] : [], error });
       if (!envelope.ok && !(embedding && reading.refusedWarning())) return fail(envelope.error);
       if (reading.refusedWarning()) return fail(engineError(CODES.NOT_PLAIN_DATA, 'a warning is not plain data', { outcome: untouched() }));
       const notPlain = () => fail(engineError(CODES.NOT_PLAIN_DATA, 'not plain data', { outcome: untouched() }));
       let result;
       try {
-        // The projector reads data descriptors only, so a refusal out of it is its own (result-schema.js), known by its code.
-        result = projector.result(op.id, envelope.result, unread);
+        // The projector reads data descriptors only, so a refusal out of it is its own (result-schema.js), known by its code. It is
+        // handed the schema this run was admitted with and the run's mark, each by name: the descriptor is not asked again.
+        result = projector.result(id, envelope.result, { schema, unread });
       } catch (thrown) {
         if (ownData(thrown, 'code') !== CODES.NOT_PLAIN_DATA) throw thrown;
         return notPlain();
@@ -439,7 +440,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
         if (!reading.isRefusal(thrown)) throw thrown;
         return notPlain();
       }
-      const answer = { ok: true, op: op.id, result, warnings: warnings.length ? [WITHHELD_WARNINGS] : [] };
+      const answer = { ok: true, op: id, result, warnings: warnings.length ? [WITHHELD_WARNINGS] : [] };
       const rebuilt = projector.notices(notices);
       if (rebuilt.length) answer.policyNotices = rebuilt;
       if (warnings.length && onWarning) {
@@ -468,26 +469,26 @@ function createEngineWithProfile(ports, profile, options, internal) {
     };
     // The answer `settle` makes for a value told that is not plain data, for the final hand-over (redaction.js finish) to make.
     evidence.notPlain = (words, kept, facts = evidence.published()) => {
-      if (!full) return { ok: false, op: op.id, result: null, warnings: [DROPPED_WARNINGS], error: engineError(CODES.NOT_PLAIN_DATA, 'a warning is not plain data', { outcome: untouched() }) };
+      if (!full) return { ok: false, op: id, result: null, warnings: [DROPPED_WARNINGS], error: engineError(CODES.NOT_PLAIN_DATA, 'a warning is not plain data', { outcome: untouched() }) };
       const answer = refuseNotPlain({ message: words }, kept);
       return facts ? { ...answer, error: withPublication(answer.error, facts) } : answer;
     };
     // The account changed under the run (tokens.js): that, not whatever the implementation made of the refused token, is the answer.
     const identityChanged = () => (tokens && tokens.identityChanged()
-      ? settle({ ok: false, op: op.id, result: null, warnings, error: engineError(CODES.IDENTITY_CHANGED, IDENTITY_CHANGED_MESSAGE, { retry: true, outcome: untouched() }) })
+      ? settle({ ok: false, op: id, result: null, warnings, error: engineError(CODES.IDENTITY_CHANGED, IDENTITY_CHANGED_MESSAGE, { retry: true, outcome: untouched() }) })
       : null);
     // A native run's read session that faulted (native-views.js faultFailure): asked once the operation returned or threw, after any
     // commit, so a refusal latched after an acknowledged commit fails the run with the publication's facts, never as a success.
     const faulted = () => {
       const fault = evidence.fault();
-      return fault ? settle({ ok: false, op: op.id, result: null, warnings, error: faultFailure(fault, { full, outcome: untouched(), unread }) }) : null;
+      return fault ? settle({ ok: false, op: id, result: null, warnings, error: faultFailure(fault, { full, outcome: untouched(), unread }) }) : null;
     };
     let answer;
-    const failed = (cause, as = op) => (full ? fullFailure(as, cause, sdk, touch, unread) : projectFailure(as, cause, sdk, touch, unread));
+    const failed = (cause, as = { id, mutates }) => (full ? fullFailure(as, cause, sdk, touch, unread) : projectFailure(as, cause, sdk, touch, unread));
     // A binding that failed to initialize (pinPorts) fails here, where the operation would have read it, through the same path; as
     // nothing was dispatched, it changed nothing even for an operation that mutates.
-    const unstarted = { id: op.id, mutates: false };
-    if (bindings.thrown) return settle({ ok: false, op: op.id, result: null, warnings, error: failed(bindings.thrown.cause, unstarted) });
+    const unstarted = { id, mutates: false };
+    if (bindings.thrown) return settle({ ok: false, op: id, result: null, warnings, error: failed(bindings.thrown.cause, unstarted) });
     // A native run's views (native-views.js): opened only now, every check passed, so a request refused anywhere above made none. A
     // composition that cannot become a run (the host signs its own requests) sent nothing, so it changed nothing.
     let nativePorts = null;
@@ -500,7 +501,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
         evidence.published = opened.published;
         evidence.fault = opened.fault;
       } catch (cause) {
-        return settle({ ok: false, op: op.id, result: null, warnings, error: failed(cause, unstarted) });
+        return settle({ ok: false, op: id, result: null, warnings, error: failed(cause, unstarted) });
       }
     }
     try {
@@ -508,29 +509,29 @@ function createEngineWithProfile(ports, profile, options, internal) {
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
-      return settle({ ok: false, op: op.id, result: null, warnings, error: failed(cause, wrote ? { id: op.id, mutates: true } : op) });
+      return settle({ ok: false, op: id, result: null, warnings, error: failed(cause, { id, mutates: mutates || wrote }) });
     }
     const changed = identityChanged() || faulted();
     if (changed) return changed;
     // An operation's own failure is its answer, so it keeps its message; a cause it attached is a diagnostic, kept only under 'full'.
     // An embedding run reads it once; the command line's, as before.
     const ownFailure = look(() => answer && answer[FAILURE]);
-    if (ownFailure) return settle({ ok: false, op: op.id, result: null, warnings, error: embedding ? ownFailure : answer[FAILURE] });
+    if (ownFailure) return settle({ ok: false, op: id, result: null, warnings, error: embedding ? ownFailure : answer[FAILURE] });
     // An answer the operation says is a refusal (a legacy plan's { ok: false }) is, under 'safe', that refusal rather than a successful
     // answer carrying the build's own text; under 'full' the command line prints it itself, as before.
-    const refusedAnswer = !full && typeof op.refusal === 'function' ? op.refusal(answer, { engineError, CODES, look }) : null;
-    if (refusedAnswer) return settle({ ok: false, op: op.id, result: null, warnings, error: refusedAnswer });
+    const refusedAnswer = refusalHook ? refusalHook(answer, { engineError, CODES, look }) : null;
+    if (refusedAnswer) return settle({ ok: false, op: id, result: null, warnings, error: refusedAnswer });
     // A native success says what its publication did from the invocation's evidence, as a failure does, and is delivered as the one
     // owned copy that was checked (native-views.js ownedSuccess): an answer that is not plain data, or names another publication
     // (none after an acknowledged commit, one never committed, an inconsistent none), is the operation's defect, settled with the facts.
     if (native) {
       const owned = ownedSuccess(answer, evidence.published(), unread);
       if (owned === null) {
-        return settle({ ok: false, op: op.id, result: null, warnings, error: engineError(CODES.OPERATION_FAILED, 'the operation answered a result that is not plain data, or a publication its commit did not make', { outcome: untouched() }) });
+        return settle({ ok: false, op: id, result: null, warnings, error: engineError(CODES.OPERATION_FAILED, 'the operation answered a result that is not plain data, or a publication its commit did not make', { outcome: untouched() }) });
       }
-      return settle({ ok: true, op: op.id, result: owned, warnings });
+      return settle({ ok: true, op: id, result: owned, warnings });
     }
-    return settle({ ok: true, op: op.id, result: answer, warnings });
+    return settle({ ok: true, op: id, result: answer, warnings });
   }
 
   // The one place a failed run's outcome is decided, after the last host code it runs (the SDK's projector included). A failure's own
@@ -566,7 +567,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       if (admitted.refusal) {
         outcome = conclude(admitted.refusal, contact, null, evidence.scope);
       } else {
-        opId = admitted.op.id;
+        opId = admitted.id;
         const settled = dispatch(admitted, evidence, touch);
         admitted = null;
         outcome = conclude(await settled, contact, evidence.published(), evidence.scope);
@@ -596,4 +597,4 @@ function createEngineWithProfile(ports, profile, options, internal) {
   return Object.freeze({ describe, run });
 }
 
-module.exports = { createEngineWithProfile, projectFailure, CAPABILITIES, KNOWN };
+module.exports = { createEngineWithProfile, projectFailure, CAPABILITIES, KNOWN, checkedOperation };

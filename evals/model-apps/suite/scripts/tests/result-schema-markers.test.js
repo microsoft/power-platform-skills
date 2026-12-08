@@ -16,7 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createEngine, CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const { leaves, undeclared } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
 const { safeAppAccess } = require('../../../../../plugins/model-apps/engine/operations/spec-render.js');
 const { runSdkBuild, appUniqueName } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');

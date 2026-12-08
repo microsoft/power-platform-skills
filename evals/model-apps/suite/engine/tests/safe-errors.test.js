@@ -508,7 +508,7 @@ test("under 'safe', every failure envelope is newly built plain data, whatever t
 const { createEngineWithProfile } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
 const { createSafeProjector } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
 const { RULE_CODES, KIND_CODE, NOTICE_MESSAGES, REFUSAL_MESSAGES } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 
 const MARK = 'zqmark';

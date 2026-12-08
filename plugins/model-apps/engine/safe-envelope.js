@@ -88,10 +88,15 @@ function size(v, unread) {
 }
 
 /**
- * @param {{ profile: object, capabilities: readonly string[], services: readonly string[], operations: ReadonlyArray<{ id: string, input: object }>,
+ * `operations` is what the profile can call: a list of descriptors, or — what an engine hands, so that making a projector loads no
+ * operation's file — `{ ids, find(id) }`, the ids in catalogue order and the descriptor of one of them, loaded when it is asked for.
+ * `tokens` is every callable operation's input names (operations/index.js PATH_TOKENS, generated): with it, rebuilding a refusal
+ * loads no descriptor, so one operation's refusal cannot fail on another operation's file. Without it they are read off the descriptors.
+ * @param {{ profile: object, capabilities: readonly string[], services: readonly string[],
+ *   operations: ReadonlyArray<{ id: string, input: object }> | { ids: readonly string[], find: (id: string) => { id: string, input: object } },
  *   planOptions?: readonly string[] }} context
  */
-function createSafeProjector({ profile, capabilities, services, operations }) {
+function createSafeProjector({ profile, capabilities, services, operations, tokens: generated }) {
   // The mark of the projection running now (`marking`): an embedding run's `unread` while its error or result is projected, else
   // none. A projection runs to its end without awaiting, so one is never interleaved with another; one nested in it (host code a
   // trap runs) puts the outer mark back as it ends.
@@ -108,15 +113,34 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
   const data = (value, key) => ownData(value, key, unread);
   const items = (value, max) => list(value, max, unread);
   const sized = (value) => size(value, unread);
-  const opIds = operations.map((o) => o.id);
-  // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec.
-  const TOKENS = new Set([
-    'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
-    ...operations.flatMap((o) => Object.keys(o.input.properties)),
-    ...operations.flatMap((o) => (o.admitTokens || [])),
-    'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
-  ]);
-  const path = (raw) => items(raw, MAX_PATH).map((t) => (Number.isSafeInteger(t) && t >= 0 ? t : typeof t === 'string' && TOKENS.has(t) ? t : '*'));
+  const listed = Array.isArray(operations);
+  const opIds = listed ? operations.map((o) => o.id) : operations.ids;
+  const descriptorOf = listed ? (id) => operations.find((o) => o.id === id) : (id) => (opIds.includes(id) ? operations.find(id) : undefined);
+  // A LIST of descriptors is held as it was handed: each one's input names and result schema as they stand now, when the projector
+  // is made — read in the order a list always was: every input's names, every admission's, then every result schema. Only the
+  // lookup an engine hands is read later (and it hands the schema a run was admitted with, and the names).
+  const listedNames = listed && !generated ? [...operations.flatMap((o) => Object.keys(o.input.properties)), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
+  const resultOf = listed ? new Map(operations.map((o) => [o.id, o.result])) : null;
+  // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec. The input names of EVERY
+  // callable operation are among them: the generated list when the engine hands it, else the names a list of descriptors held when
+  // the projector was made, else read off the lookup's descriptors when the first path is rebuilt (which loads them then). Only the
+  // SOURCE of the names is chosen here: the path itself is still read through the guarded `items`, under the run's mark.
+  let tokens = null;
+  const tokenSet = () => {
+    if (tokens === null) {
+      const all = generated || listedNames ? [] : opIds.map(descriptorOf);
+      tokens = new Set([
+        'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
+        ...(generated || listedNames || [...all.flatMap((o) => Object.keys(o.input.properties)), ...all.flatMap((o) => (o.admitTokens || []))]),
+        'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
+      ]);
+    }
+    return tokens;
+  };
+  const path = (raw) => {
+    const TOKENS = tokenSet();
+    return items(raw, MAX_PATH).map((t) => (Number.isSafeInteger(t) && t >= 0 ? t : typeof t === 'string' && TOKENS.has(t) ? t : '*'));
+  };
   const finding = (raw) => ({ code: FINDING_CODES.has(data(raw, 'code')) ? data(raw, 'code') : 'invalid', path: path(data(raw, 'path')) });
   // At most MAX_FINDINGS findings of an array of raw ones, each made by `make`, and the real number of raw ones: read once from the
   // array's own length, never by walking it, so a count is never capped below the truth however long the list is.
@@ -147,7 +171,6 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
   const findingsOf = (raw, source, severity) => (source === 'VERIFY'
     ? bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }))
     : bounded(raw, (r) => textFinding(r, severity)));
-  const resultOf = new Map(operations.map((o) => [o.id, o.result]));
 
   const reasonFor = (id) => text(data(profile.reasons, id)) && profile.reasons[id];
   const cellFor = (section, id) => oneOf(data(profile[section], id), ['off', 'later']);
@@ -307,12 +330,17 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
   }
 
   /**
-   * A new answer for `value`, the operation's own, assembled from its declared result schema (result-schema.js). Throws
+   * A new answer for `value`, the operation's own, assembled from its declared result schema (result-schema.js; `admitted`). Throws
    * NOT_PLAIN_DATA for a declared position that is not plain data, and a contract violation for an engine value outside its registry.
-   * `mark`, an embedding run's, is told an observation of `value` that threw (result-schema.js, ownData).
+   * `options.schema` is the schema the run was admitted with (it wins over any lookup); `options.unread`, an embedding run's mark, is
+   * told an observation of `value` that threw (result-schema.js, ownData).
    */
-  function result(opId, value, mark) {
-    const schema = resultOf.get(opId);
+  function result(opId, value, { schema: admitted, unread: mark } = {}) {
+    // The engine hands the schema the run was admitted with, and the run's mark, by name; a caller that hands no schema gets the one
+    // the projector holds for that operation (a list's, taken when the projector was made) or, over a lookup, the descriptor's own.
+    // That lookup is outside the mark: a descriptor that fails to load is the engine's defect, not an unread observation of `value`.
+    const op = admitted === undefined && !listed ? descriptorOf(opId) : null;
+    const schema = admitted !== undefined ? admitted : listed ? resultOf.get(opId) : (op ? op.result : undefined);
     if (!schema) throw new Error(`operation '${opId}' declares no result schema`);
     const assembled = marking(mark, () => assemble(schema, value, { findings: findingsOf, unread: mark }));
     return assembled === undefined ? null : assembled;

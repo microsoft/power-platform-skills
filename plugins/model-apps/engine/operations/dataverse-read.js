@@ -28,7 +28,7 @@
 // is not known to that code, and is not looked for. Sharing the code keeps one set of rules for both: a fix to how a path is read
 // reaches the read tool too. Like every operation, this one makes its own port calls (the two arrows in run) and hands them to that
 // code.
-const request = require('./dataverse-request.js');
+const { WEB_API_ANSWER } = require('./shared/web-api-answer.js'); // the answer's schema is dataverse.request's own
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { sendWebApiRequest } = lazyFunctions(() => require('../transport/web-api-request.js'));
 
@@ -62,5 +62,5 @@ module.exports = {
       send: (sent, options) => ports.environment.request(sent, { ...options, once: true }),
     });
   },
-  result: request.result,
+  result: WEB_API_ANSWER,
 };

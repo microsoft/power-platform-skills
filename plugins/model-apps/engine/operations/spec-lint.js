@@ -2,7 +2,7 @@
 // spec.lint — the gates a build runs on load plus the authoring guardrails (features/app/lint-report.js). The report is the
 // result whatever it finds: a bad `profile` value is also reported in it, as the CLI always has, so the shape does not enum it.
 
-const { VALIDATION_PROFILES } = require('./spec-validate.js');
+const { VALIDATION_PROFILES } = require('../contract/app-spec-data.js');
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../features/app/lint-report.js'));
 const { portReadsOnly } = require('../support/local-inputs.js');

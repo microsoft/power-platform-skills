@@ -17,7 +17,7 @@
 // ports (scripts/host/build-apply-node.js), and gives what the command gives (scripts/tests/engine-node-app-build.test.js). Under the
 // 'hosting' profile it is policy only (contract/request-policy.js policyOnlyIn): a call is refused OPERATION_NOT_CALLABLE.
 
-const { PLAN_OPTIONS } = require('./app-plan.js');
+const { PLAN_OPTIONS } = require('./shared/plan-options.js');
 const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');

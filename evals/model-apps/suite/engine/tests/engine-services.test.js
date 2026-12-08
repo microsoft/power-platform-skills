@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { planFiles } = require('./helpers/plan-files.js');
 

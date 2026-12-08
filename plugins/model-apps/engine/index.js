@@ -62,7 +62,7 @@
 // the policy of an execution and state-trust boundary, so a host chooses which boundary it is, and cannot hand in cells of its
 // own. The engine itself is built in create-with-profile.js, which documents the rules engine code keeps and the run order.
 
-const { createEngineWithProfile, CAPABILITIES } = require('./create-with-profile.js');
+const { createEngineWithProfile, CAPABILITIES, checkedOperation: checkedDescriptor } = require('./create-with-profile.js');
 const { CODES } = require('./errors.js');
 const PROFILES = require('./profiles/index.js');
 const { takeCapabilities, profileNamed } = require('./capability-object.js');
@@ -84,4 +84,19 @@ function createEngine(host, legacyOptions) {
   return createEngineWithProfile(host, profile, rest);
 }
 
-module.exports = { createEngine, CAPABILITIES, CODES, PROFILES };
+/**
+ * A host's preflight for a batch: it names several operations before it runs any, and each is checked before the first runs.
+ * `true` once the operation's DESCRIPTOR loaded and passed the full check (create-with-profile.js checkedOperation, the registry's
+ * lookup) — no registry object is returned on success, as a host that held one could change what a later run reads; `undefined` for
+ * an id that is not registered (an inherited name such as `constructor` too). It confirms the descriptor only: not that the profile or
+ * the host's capabilities authorize the operation, that its implementation loads, or that a run of it would succeed. A descriptor that
+ * cannot be loaded, or is defective, throws the original error, synchronously: like composition, this is outside a run, so a run's
+ * rule for its answers (redaction.js finish) does not apply.
+ * @param {string} id
+ * @returns {true | undefined}
+ */
+function checkedOperation(id) {
+  return checkedDescriptor(id) ? true : undefined;
+}
+
+module.exports = { createEngine, CAPABILITIES, CODES, PROFILES, checkedOperation };

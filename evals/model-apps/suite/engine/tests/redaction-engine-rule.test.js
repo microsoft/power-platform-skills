@@ -316,6 +316,42 @@ test('a host\'s own redactor is asked for every run, after the engine has read t
   assert.deepEqual(leaks(emptied, OBTAINED), []);
 });
 
+// The final hand-over of a SAFE answer the engine built — a projected success, and a refusal made before any operation ran (under
+// full too) — is the same one: the host's redactor once for each text delivered (not again by any reading before it), then the
+// engine's rule over what the redactor answered, and a redactor that fails withholds the answer rather than handing it unread.
+test('a safe projected success and an admission refusal pass the host\'s redactor once per text, the engine\'s rule after it, and are withheld when it fails', async () => {
+  const refusal = { op: 'Contoso Vault', input: {} };
+  const refusing = (redact, diagnostics) => createEngine({ files: {}, environment: {}, redact }, { profile: 'local', capabilities: ['files', 'environment'], diagnostics, services: SERVICES });
+  // Every text an answer delivers that the host's redactor reads: the result, the error and the warnings — and, under full, the
+  // caller's own name for the operation (under safe it is the engine's: a registered id, or null).
+  const texts = (value) => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts)
+    : value !== null && typeof value === 'object' ? Object.entries(value).flatMap(([key, member]) => [key, ...texts(member)]) : []);
+  const delivered = (answer, diagnostics) => [...texts([answer.result, answer.error, answer.warnings]), ...(diagnostics === 'full' ? [answer.op] : [])];
+  const obtained = (a) => a.ok === true;
+  const cases = [
+    ['a safe projected success', 'safe', (redact) => engineDrawing('Contoso Vault', { redact, diagnostics: 'safe' }).run(render), obtained],
+    ['a safe admission refusal', 'safe', (redact) => refusing(redact, 'safe').run(refusal), (a) => a.error['code!'] === 'UNKNOWN_OPERATION!'],
+    ['a full admission refusal', 'full', (redact) => refusing(redact, 'full').run(refusal), (a) => a.error['code!'] === 'UNKNOWN_OPERATION!'],
+  ];
+  for (const [what, diagnostics, run, answered] of cases) {
+    const calls = [];
+    const once = await run((text) => { calls.push(text); return `${text}!`; });
+    assert.ok(answered(once), `${what}: ${JSON.stringify(once).slice(0, 200)}`);
+    const handed = delivered(once, diagnostics);
+    assert.ok(handed.length > 0, what);
+    assert.deepEqual(handed.filter((text) => !text.endsWith('!') || text.endsWith('!!')), [], `${what}: a text was not read by the host's redactor exactly once`);
+    assert.equal(calls.length, handed.length, `${what}: the redactor was asked about a text more often than texts are delivered`);
+    // What the redactor answers is read by the engine's rule: a credential it put back in is taken out again — one known by its
+    // shape, and the token the run obtained (only the success obtained one; a refusal knows none).
+    const echoed = await run((text) => `${text} Authorization: Bearer ${SHAPED_OPAQUE} ${TOKEN}`);
+    assert.deepEqual(leaks(echoed, [...SHAPED_SECRETS, ...(answered === obtained ? OBTAINED : [])]), [], what);
+    // A redactor that fails: nothing of that answer is handed.
+    const failing = run(() => { throw new Error(`the redactor failed ${TOKEN}`); });
+    if (diagnostics === 'full') await assert.rejects(failing, REDACTOR_FAILED, what);
+    else assert.deepEqual(await failing, fallbackEnvelope(what.includes('success') ? 'spec.render' : null), what);
+  }
+});
+
 // What is promised is that recognised shapes and guaranteed token spellings are masked — by the rule as the contract has it
 // (engine/contract/token-shapes.js), on the first reading and on the last alike: no other reader stands behind it. So each text
 // is held to the contract's own function applied to the ORIGINAL text: the same stand-ins, at the same edges.
@@ -752,7 +788,368 @@ test('the public entry offers no way out of the rule: an option or a member a ho
   }
   const one = createEngine({ profile: 'local', diagnostics: 'full', files: {}, environment: {}, url: SERVICES.url, pluginVersion: '2.25.0', redaction: none, internal: { redaction: none } });
   assert.equal((await withVerifyRun(async () => ({ at: shaped }), () => one.run(verify))).result.at, 'refused <token> for this call');
-  assert.equal(createEngine.length <= 2 && Object.keys(require('../../../../../plugins/model-apps/engine/index.js')).sort().join(), 'CAPABILITIES,CODES,PROFILES,createEngine');
+  // The entry's members: the engine, its constants, and the confirmation a batch preflight asks for (checkedOperation: `true` once
+  // one descriptor loaded and passed the full check, no registry object returned) — no reading of the engine's own. This pins the
+  // SET only; what checkedOperation returns is pinned in scripts/tests/engine-lazy-operations.test.js.
+  assert.equal(createEngine.length <= 2 && Object.keys(require('../../../../../plugins/model-apps/engine/index.js')).sort().join(), 'CAPABILITIES,CODES,PROFILES,checkedOperation,createEngine');
+});
+
+// A run is settled from what its admission captured: the id the request was looked up by (the registry checked that the descriptor
+// declares it), whether the operation mutates, and its refusal hook. The descriptor admission found is the registry's own object, which
+// engine code, the command line and tests reach, so it can change while a run is pending; nothing of it is read again once the
+// operation's await returns. Held at a barrier inside app.verify's run, the descriptor's `id` is changed to another registered
+// operation's and to an ordinary string — read only through a getter that records each read — and its `mutates` turned true; the run
+// then answers, or throws. The answer must still be app.verify's, its failure worded and judged as app.verify's (a read-only
+// operation, so 'nothing'), and the getter never read. Under both diagnostics levels. A token is read, so the run touched its host:
+// an outcome the run's facts did not decide would not be put back to 'nothing' by the record of contact (create-with-profile.js conclude).
+test('a run settles from what admission captured: a descriptor changed while the run is pending changes nothing it answers', async () => {
+  const descriptor = require('../../../../../plugins/model-apps/engine/operations/registry.js').findOperation('app.verify');
+  const ownId = Object.getOwnPropertyDescriptor(descriptor, 'id');
+  const ownMutates = Object.getOwnPropertyDescriptor(descriptor, 'mutates');
+  const held = () => {
+    const at = {};
+    at.entered = new Promise((resolve) => { at.enter = resolve; });
+    at.gate = new Promise((resolve) => { at.release = resolve; });
+    return at;
+  };
+  const changedWhileHeld = async (diagnostics, throws, changedId) => {
+    const barrier = held();
+    const reads = [];
+    const engine = createEngine({ files: {}, environment: {}, tokens: tokenSource(TOKEN) }, { profile: 'local', capabilities: ['files', 'environment'], diagnostics, services: SERVICES });
+    const stand = async ({ input, tokens }) => {
+      tokens.get(input.env);
+      barrier.enter();
+      await barrier.gate;
+      if (throws) throw new Error('the held run failed');
+      return { report: { ok: true, checks: [], missing: [] } };
+    };
+    const running = withVerifyRun(stand, () => engine.run(verify));
+    try {
+      await barrier.entered;
+      Object.defineProperty(descriptor, 'id', { get: () => { reads.push('id'); return changedId; }, enumerable: true, configurable: true });
+      descriptor.mutates = true;
+      barrier.release();
+      const answer = await running;
+      return { answer, reads };
+    } finally {
+      Object.defineProperty(descriptor, 'id', ownId);
+      Object.defineProperty(descriptor, 'mutates', ownMutates);
+    }
+  };
+  for (const diagnostics of ['safe', 'full']) {
+    for (const changedId of ['spec.validate', 'not.an.operation']) {
+      const label = `${diagnostics}, id changed to ${changedId}`;
+      const ok = await changedWhileHeld(diagnostics, false, changedId);
+      assert.deepEqual([ok.answer.ok, ok.answer.op, ok.reads], [true, 'app.verify', []], `${label}, answered: ${JSON.stringify(ok.answer)}`);
+      const failed = await changedWhileHeld(diagnostics, true, changedId);
+      const { error } = failed.answer;
+      assert.deepEqual([failed.answer.ok, failed.answer.op, error.code, error.outcome, failed.reads], [false, 'app.verify', 'OPERATION_FAILED', 'nothing', []], `${label}, thrown: ${JSON.stringify(failed.answer)}`);
+      assert.equal(error.message, diagnostics === 'safe' ? 'operation \'app.verify\' failed; it changed nothing' : 'the held run failed', label);
+    }
+  }
+  assert.deepEqual([descriptor.id, descriptor.mutates], ['app.verify', false], 'the descriptor is restored');
+});
+
+// A safe run's refusal hook (a legacy plan's { ok: false } answer is a refusal: app-plan.js, app-teardown-plan.js) is the one the
+// descriptor held when the run was admitted: taken before the operation's await, so a hook put in its place while the run is
+// pending is never called. Both ways: a hook that refuses replaced by one that accepts, and no hook replaced by one that refuses.
+test('a safe run asks the refusal hook it was admitted with, whatever the descriptor holds once the run is pending', async () => {
+  const descriptor = require('../../../../../plugins/model-apps/engine/operations/registry.js').findOperation('app.verify');
+  const own = Object.getOwnPropertyDescriptor(descriptor, 'refusal');
+  const refusing = (answer, { engineError, CODES }) => engineError(CODES.OPERATION_FAILED, 'refused by the hook admitted with the run', { outcome: 'nothing' });
+  const run = async (admittedWith, replacedBy) => {
+    let release;
+    let enter;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const entered = new Promise((resolve) => { enter = resolve; });
+    const called = [];
+    const engine = createEngine({ files: {}, environment: {} }, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'safe', services: SERVICES });
+    try {
+      if (admittedWith) descriptor.refusal = admittedWith;
+      const running = withVerifyRun(async () => { enter(); await gate; return { report: { ok: true, checks: [], missing: [] } }; }, () => engine.run(verify));
+      await entered;
+      descriptor.refusal = (...args) => { called.push('replacement'); return replacedBy(...args); };
+      release();
+      return { answer: await running, called };
+    } finally {
+      if (own) Object.defineProperty(descriptor, 'refusal', own); else delete descriptor.refusal;
+    }
+  };
+  const refused = await run(refusing, () => null);
+  assert.deepEqual([refused.answer.ok, refused.answer.op, refused.answer.error && refused.answer.error.code, refused.called], [false, 'app.verify', 'OPERATION_FAILED', []], JSON.stringify(refused.answer));
+  const accepted = await run(null, refusing);
+  assert.deepEqual([accepted.answer.ok, accepted.answer.op, accepted.called], [true, 'app.verify', []], JSON.stringify(accepted.answer));
+  assert.equal(Object.prototype.hasOwnProperty.call(descriptor, 'refusal'), own !== undefined, 'the descriptor is restored');
+});
+
+// Admission reads two members off the descriptor itself, after the registry's record of it (operations/registry.js readDescriptor):
+// under safe diagnostics the refusal hook, ONCE, and then `mutates`, once; under full diagnostics `mutates` alone — a full run is
+// never answered by the hook, so it is not read. Pinned on app.verify with getters that record each read: the hook answers a
+// different function at each read, and reading it turns `mutates` true. So the order decides the outcome of a run that read its
+// token (contact) and then threw: 'unknown' under safe, where the hook is read first, and 'nothing' under full, where it is not.
+test('admission reads the refusal hook once, under safe diagnostics only and before mutates: the hook it read is the one asked', async () => {
+  const descriptor = require('../../../../../plugins/model-apps/engine/operations/registry.js').findOperation('app.verify');
+  const ownMutates = Object.getOwnPropertyDescriptor(descriptor, 'mutates');
+  const ownRefusal = Object.getOwnPropertyDescriptor(descriptor, 'refusal');
+  const admitted = async (diagnostics, throws) => {
+    const reads = [];
+    const asked = [];
+    let mutates = false;
+    const hooks = ['first', 'second', 'third'].map((name) => () => { asked.push(name); return null; });
+    Object.defineProperty(descriptor, 'refusal', { get: () => { reads.push('refusal'); mutates = true; return hooks[reads.filter((r) => r === 'refusal').length - 1]; }, configurable: true });
+    Object.defineProperty(descriptor, 'mutates', { get: () => { reads.push('mutates'); return mutates; }, configurable: true });
+    const engine = createEngine({ files: {}, environment: {}, tokens: tokenSource(TOKEN) }, { profile: 'local', capabilities: ['files', 'environment'], diagnostics, services: SERVICES });
+    try {
+      const answer = await withVerifyRun(async ({ input, tokens }) => {
+        tokens.get(input.env);
+        if (throws) throw new Error('the run failed');
+        return { report: { ok: true, checks: [], missing: [] } };
+      }, () => engine.run(verify));
+      return { ok: answer.ok, outcome: answer.error ? answer.error.outcome : null, reads, asked };
+    } finally {
+      if (ownRefusal) Object.defineProperty(descriptor, 'refusal', ownRefusal); else delete descriptor.refusal;
+      Object.defineProperty(descriptor, 'mutates', ownMutates);
+    }
+  };
+  assert.deepEqual(await admitted('safe', false), { ok: true, outcome: null, reads: ['refusal', 'mutates'], asked: ['first'] }, 'safe, answered');
+  assert.deepEqual(await admitted('safe', true), { ok: false, outcome: 'unknown', reads: ['refusal', 'mutates'], asked: [] }, 'safe, thrown');
+  assert.deepEqual(await admitted('full', false), { ok: true, outcome: null, reads: ['mutates'], asked: [] }, 'full, answered');
+  assert.deepEqual(await admitted('full', true), { ok: false, outcome: 'nothing', reads: ['mutates'], asked: [] }, 'full, thrown');
+  assert.deepEqual([descriptor.mutates, Object.prototype.hasOwnProperty.call(descriptor, 'refusal')], [false, ownRefusal !== undefined], 'the descriptor is restored');
+});
+
+// THE SINGLE READ and THE RECORD OWNS WHAT IT HOLDS, generated over every member at every depth. app.verify's descriptor is put in
+// the registry's place (its module's cached exports) as a fresh copy in which EVERY object — the descriptor, each list, the calls,
+// the input and result schemas and each object in them, and a variant row that sits in two slots — is a proxy that counts its reads:
+// a read through `get`, and a look at a property itself (getOwnPropertyDescriptor: how the registry reads), are each a read. A
+// member's first read answers what the copy holds; every later read answers something else — a function a different function, which
+// fails the run if called, and any other member the registry's own input schema of app.verify. Over describe(), the registry's check
+// and a run under safe and full diagnostics, answered and thrown, each member of each object is read at most once (so the row in two
+// slots is read once), and nothing described, answered or recorded is the registry's object or one of the planted ones. Functions —
+// `run`, `admit`, a row's `applies` — are code the engine calls, not data it holds, so the record may hold them.
+test('describe(), the check and a run read each member of a descriptor, at every depth, at most once, and hand out nothing it holds', async () => {
+  const registryModule = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const file = require.resolve('../../../../../plugins/model-apps/engine/operations/app-verify.js');
+  const real = require(file);
+  const cached = require.cache[file];
+  const reachable = (root, seen = new Set(), through = true) => {
+    const stack = [root];
+    while (stack.length) {
+      const value = stack.pop();
+      if (value === null || (typeof value !== 'object' && typeof value !== 'function') || seen.has(value)) continue;
+      seen.add(value);
+      if (typeof value === 'function' && !through) continue;
+      for (const key of Reflect.ownKeys(value)) {
+        const held = Object.getOwnPropertyDescriptor(value, key);
+        if ('value' in held) stack.push(held.value);
+      }
+    }
+    return seen;
+  };
+  const registry = reachable(real);
+  const methods = real.calls.environment;
+  // A fresh, unfrozen copy of the descriptor's data (functions as they are), one copy per object, so what the descriptor shares
+  // (the result schema's field shapes) is shared in the copy too.
+  const copyOf = (value, copies = new Map()) => {
+    if (value === null || typeof value !== 'object') return value;
+    if (!copies.has(value)) {
+      const copy = Array.isArray(value) ? new Array(value.length) : {};
+      copies.set(value, copy);
+      for (const key of Object.keys(value)) copy[key] = copyOf(value[key], copies);
+    }
+    return copies.get(value);
+  };
+  const row = { id: 'spec.lint.appDir', when: 'never: a row in two slots', applies: () => false };
+  const planted = (run) => Object.assign(copyOf(real), { run, refusal: () => null, variants: [row, row] });
+  const counted = (target) => {
+    const proxies = new Map();
+    const reads = [];
+    const wrap = (value, at) => {
+      if (value === null || typeof value !== 'object') return value;
+      if (proxies.has(value)) return proxies.get(value);
+      const counts = {};
+      reads.push([at, counts]);
+      const read = (key) => (counts[key] = (counts[key] || 0) + 1) === 1;
+      const later = (held) => (typeof held === 'function' ? () => { throw new Error(`a second read at ${at} was called`); } : real.input);
+      const proxy = new Proxy(value, {
+        get: (t, key, receiver) => (typeof key !== 'string' ? Reflect.get(t, key, receiver) : read(key) ? wrap(t[key], `${at}.${key}`) : later(t[key])),
+        getOwnPropertyDescriptor: (t, key) => {
+          const own = Reflect.getOwnPropertyDescriptor(t, key);
+          return !own || typeof key !== 'string' ? own : { ...own, value: read(key) ? wrap(own.value, `${at}.${key}`) : later(own.value) };
+        },
+      });
+      proxies.set(value, proxy);
+      return proxy;
+    };
+    const proxy = wrap(target, 'descriptor');
+    return { proxy, reads, held: new Set([...proxies.keys(), ...proxies.values()]) };
+  };
+  const placed = async (descriptor, body) => {
+    cached.exports = descriptor;
+    try { return await body(); } finally { cached.exports = real; }
+  };
+  const ports = () => ({ files: {}, environment: Object.fromEntries(methods.map((method) => [method, () => {}])), tokens: tokenSource(TOKEN) });
+  const engineOf = (diagnostics) => createEngine(ports(), { profile: 'local', capabilities: ['files', 'environment'], diagnostics, services: SERVICES });
+  const once = (label, { reads }) => {
+    const twice = reads.flatMap(([at, counts]) => Object.entries(counts).filter(([, count]) => count > 1).map(([key, count]) => `${at}.${key} ×${count}`));
+    assert.deepEqual(twice, [], `${label}: members read more than once`);
+    const top = reads[0][1];
+    assert.ok(top.run === 1 && top.input === 1 && reads.length > 20, `${label}: the members were counted (control): ${JSON.stringify(top)}, ${reads.length} objects`);
+    const rowCounts = reads.find(([at]) => at === 'descriptor.variants.0')[1];
+    assert.deepEqual(rowCounts, { id: 1, when: 1, applies: 1 }, `${label}: the row in two slots was read once`);
+  };
+  const shared = (label, value, held, through = true) => {
+    const handed = [...reachable(value, new Set(), through)].filter((v) => (through || typeof v !== 'function') && (registry.has(v) || held.has(v)));
+    assert.equal(handed.length, 0, `${label}: an object the descriptor holds was handed out`);
+  };
+
+  const checked = counted(planted(real.run));
+  const record = registryModule.checkDescriptor(checked.proxy, 'app.verify');
+  once('the check', checked);
+  shared('the record', record, checked.held, false);
+  assert.deepEqual([record.variants.length, record.variants[0] === record.variants[1]], [2, true], 'the row in two slots is one copy');
+
+  const described = counted(planted(async () => { throw new Error('describe() ran the operation'); }));
+  const description = await placed(described.proxy, () => engineOf('safe').describe());
+  assert.ok(description.operations.some((o) => o.id === 'app.verify'), 'app.verify is described (control)');
+  once('describe()', described);
+  shared('describe()', description, described.held);
+  for (const diagnostics of ['safe', 'full']) {
+    for (const throws of [false, true]) {
+      const label = `${diagnostics}, ${throws ? 'thrown' : 'answered'}`;
+      const run = counted(planted(async ({ input, tokens }) => {
+        tokens.get(input.env);
+        if (throws) throw new Error('the counted run failed');
+        return { report: { ok: true, checks: [], missing: [] } };
+      }));
+      const answer = await placed(run.proxy, () => engineOf(diagnostics).run(verify));
+      assert.deepEqual([answer.ok, answer.op], [!throws, 'app.verify'], `${label}: ${JSON.stringify(answer)}`);
+      once(label, run);
+      assert.equal(run.reads[0][1].refusal, diagnostics === 'safe' ? 1 : undefined, `${label}: the refusal hook's reads`);
+      shared(label, answer, run.held);
+    }
+  }
+});
+
+// THE RECORD OWNS WHAT IT HOLDS, generated over every list and every object member of app.verify's descriptor (a copy, with a variant
+// row). For each LIST — the descriptor's own, the calls' lists, and every list in the input and result schemas — two plants: an
+// array-like (an object with the same slots, a length and an iterator) in its place, and a real array whose slot 0 its prototype
+// supplies rather than holds. For each OBJECT MEMBER at any depth, two: the member moved to the object's prototype, so it is
+// inherited rather than its own; and the member held through an accessor (so too each slot of each list). Each plant is refused
+// by the registry's check, or the record does not hold what was planted at that place (an inherited member is not declared;
+// `mutates` and `refusal` are read by admission, not recorded) and an accessor was asked once, the record holding its answer as
+// data. And for each member and each slot, the registry's own object (app.verify's input schema) in its place: refused, or the record
+// holds no object the registry holds and none that is not frozen. `id` is skipped: the record's id is the key the operation is
+// registered under, never a read of the descriptor.
+test('the registry refuses, at every depth, a list that is not an array, a slot it does not own and a member it inherits', () => {
+  const { checkDescriptor } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const real = require('../../../../../plugins/model-apps/engine/operations/app-verify.js');
+  const fresh = () => {
+    const copies = new Map();
+    const copyOf = (value) => {
+      if (value === null || typeof value !== 'object') return value;
+      if (!copies.has(value)) {
+        const copy = Array.isArray(value) ? new Array(value.length) : {};
+        copies.set(value, copy);
+        for (const key of Object.keys(value)) copy[key] = copyOf(value[key]);
+      }
+      return copies.get(value);
+    };
+    return Object.assign(copyOf(real), { variants: [{ id: 'spec.lint.appDir', when: 'a variant row', applies: () => false }] });
+  };
+  const places = [];
+  (function walk(value, at, seen) {
+    if (value === null || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
+    places.push({ at, list: Array.isArray(value) });
+    for (const key of Object.keys(value)) walk(value[key], [...at, key], seen);
+  }(fresh(), [], new Set()));
+  const holderAt = (root, at) => at.reduce((value, key) => value[key], root);
+  const recordAt = (root, at) => at.reduce((value, key) => (value === null || value === undefined ? undefined : value[key]), root);
+  const outcome = (descriptor) => {
+    try { return { record: checkDescriptor(descriptor, 'app.verify') }; } catch (error) {
+      assert.ok(error instanceof TypeError && error.message.includes('app.verify'), `not the registry's refusal: ${error && error.stack}`);
+      return { refused: error.message };
+    }
+  };
+  const replaced = (at, make) => {
+    const descriptor = fresh();
+    const parent = holderAt(descriptor, at.slice(0, -1));
+    const planted = make(parent[at[at.length - 1]]);
+    parent[at[at.length - 1]] = planted;
+    return { descriptor, planted };
+  };
+  const notHeld = [];
+  // The objects a value holds, not looking into functions (code the engine calls, which the record may hold as given).
+  const ownedData = (root) => {
+    const seen = new Set();
+    const stack = [root];
+    while (stack.length) {
+      const value = stack.pop();
+      if (value === null || typeof value !== 'object' || seen.has(value)) continue;
+      seen.add(value);
+      for (const key of Reflect.ownKeys(value)) {
+        const held = Object.getOwnPropertyDescriptor(value, key);
+        if ('value' in held) stack.push(held.value);
+      }
+    }
+    return seen;
+  };
+  const registryData = ownedData(real);
+  const clean = outcome(fresh());
+  assert.ok(clean.record, `the unplanted copy is accepted (control): ${clean.refused}`);
+  assert.deepEqual([...ownedData(clean.record)].filter((value) => registryData.has(value) || !Object.isFrozen(value)), [], 'the record holds only its own frozen copies');
+  const lists = places.filter(({ at, list }) => list && at.length);
+  assert.ok(lists.length >= 8, `lists found (control): ${lists.length}`);
+  for (const { at } of lists) {
+    const arrayLike = replaced(at, (list) => Object.assign({ length: list.length, [Symbol.iterator]: Array.prototype[Symbol.iterator] }, list));
+    const asLike = outcome(arrayLike.descriptor);
+    if (!asLike.refused && recordAt(asLike.record, at) === arrayLike.planted) notHeld.push(`${at.join('.')} (array-like)`);
+    if (!asLike.refused && !Array.isArray(recordAt(asLike.record, at))) notHeld.push(`${at.join('.')} (array-like kept)`);
+    if (!holderAt(fresh(), at).length) continue;
+    const inherited = replaced(at, (list) => {
+      const holed = new Array(list.length);
+      list.slice(1).forEach((slot, index) => { holed[index + 1] = slot; });
+      return Object.setPrototypeOf(holed, Object.create(Array.prototype, { 0: { value: list[0] } }));
+    });
+    const asInherited = outcome(inherited.descriptor);
+    if (!asInherited.refused) notHeld.push(`${at.join('.')} (slot 0 inherited, accepted)`);
+  }
+  let members = 0;
+  for (const { at, list } of places) {
+    for (const key of Object.keys(holderAt(fresh(), at))) {
+      if (!at.length && key === 'id') continue;
+      members += 1;
+      if (!list) {
+        const descriptor = fresh();
+        const holder = holderAt(descriptor, at);
+        const value = holder[key];
+        delete holder[key];
+        Object.setPrototypeOf(holder, Object.assign(Object.create(Object.getPrototypeOf(holder)), { [key]: value }));
+        const result = outcome(descriptor);
+        if (!result.refused && recordAt(result.record, [...at, key]) !== undefined) notHeld.push(`${[...at, key].join('.')} (inherited, recorded)`);
+      }
+      // The member, or the list's slot, held through an accessor: asked once, the record holding its answer as data — or refused.
+      const viaAccessor = fresh();
+      const accessorHolder = holderAt(viaAccessor, at);
+      const answer = accessorHolder[key];
+      let calls = 0;
+      Object.defineProperty(accessorHolder, key, { get: () => { calls += 1; return answer; }, enumerable: true, configurable: true });
+      const accessed = outcome(viaAccessor);
+      const recordHolder = !accessed.refused && recordAt(accessed.record, at);
+      const recorded = recordHolder && Object.getOwnPropertyDescriptor(recordHolder, key);
+      if (!accessed.refused && (calls > 1 || (recorded && !('value' in recorded)))) notHeld.push(`${[...at, key].join('.')} (accessor: ${calls} reads, ${recorded && !('value' in recorded) ? 'accessor kept' : 'data'})`);
+      // An object the registry holds in place of the member or slot: refused, or the record holds nothing the registry holds and
+      // nothing that is not frozen.
+      const withObject = fresh();
+      holderAt(withObject, at)[key] = real.input;
+      const objected = outcome(withObject);
+      const kept = objected.refused ? [] : [...ownedData(objected.record)].filter((value) => registryData.has(value) || !Object.isFrozen(value));
+      if (kept.length) notHeld.push(`${[...at, key].join('.')} (the registry's object in its place: ${kept.length} held)`);
+    }
+  }
+  assert.ok(members >= 30, `members found (control): ${members}`);
+  assert.deepEqual(notHeld, [], 'plants the record holds');
 });
 
 // EVERY EXIT. A function an operation hands a port is one: app.build hands `files.report` the producers of its lines, which the host

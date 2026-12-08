@@ -18,6 +18,8 @@ const { CODES, engineError } = require('./errors.js');
 const { isPluginVersion } = require('./contract/app-spec-data.js');
 const { takeUrl, contractParse } = require('./ports/url.js');
 
+// The names: what a descriptor may name in `services`. The check of a descriptor (operations/registry.js) holds a declaration to
+// this list through its generated copy (operations/index.js DECLARABLE), which the catalogue's --check keeps equal to it.
 const SERVICES = Object.freeze(['url', 'facts']);
 
 /**
@@ -80,13 +82,4 @@ function describeServices(op, available) {
   return missingServices.length ? { missingServices } : {};
 }
 
-/** Load-time check of the registry's declarations: a service an operation names must be one the engine knows. */
-function assertServiceDeclarations(operations) {
-  for (const op of operations) {
-    const named = [...op.services, ...op.conditionalServices.flatMap((c) => c.services)];
-    const unknown = named.filter((name) => !SERVICES.includes(name));
-    if (unknown.length) throw new TypeError(`operation '${op.id}': unknown engine service(s) ${unknown.join(', ')} (known: ${SERVICES.join(', ')})`);
-  }
-}
-
-module.exports = { SERVICES, readServices, requiredServices, serviceRefusal, serviceMessage, describeServices, declared, assertServiceDeclarations };
+module.exports = { SERVICES, readServices, requiredServices, serviceRefusal, serviceMessage, describeServices, declared };

@@ -293,7 +293,8 @@ function openNative({ op, native, input, scope, parseUrl, warn }) {
   const records = row.records ? recordsView(views.records, { makeError, stopIfCancelled, isCancelled: () => views.cancel.isCancelled() === true, subscribe: (fn) => views.cancel.subscribe(fn), rootFault: root.fault, limits: recordLimits, folder: recordFolder }) : null;
 
   let parser = null;
-  const parserNeed = () => missingLaterAt(op.id, 'metadata', { ...facts, ambiguousPageNavigation: true }, composed.offers);
+  // Asked while the run is pending, so by the name the composition was admitted under (admitNative), never the descriptor's own.
+  const parserNeed = () => missingLaterAt(native.operation, 'metadata', { ...facts, ambiguousPageNavigation: true }, composed.offers);
   const compiler = Object.freeze({
     offered: () => parserNeed() === null,
     async ensure() {

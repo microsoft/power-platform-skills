@@ -228,7 +228,7 @@ async function driveAdmitted(engine, profile) {
 // The registered engine, with the names this file reads from its modules beside its public API.
 function engineOf({ engineDir, engine }) {
   const policy = require(path.join(engineDir, 'contract', 'request-policy.js'));
-  const { OPERATIONS } = require(path.join(engineDir, 'operations', 'registry.js'));
+  const OPERATIONS = require(path.join(engineDir, 'operations', 'registry.js')).allOperations();
   return { ...engine, OPERATIONS, OPERATION_VARIANTS: policy.OPERATION_VARIANTS, policyOnlyIn: policy.policyOnlyIn };
 }
 

@@ -27,7 +27,7 @@ function defaultFiles() {
 }
 
 // app.build's ports (host/build-apply-node.js nodeApplyPorts), one forwarder per member the operation calls (its descriptor's `calls`,
-// engine/operations/app-build.js, which the engine's operation list has loaded): the module is loaded and the ports are made only when
+// engine/operations/app-build.js, which the engine's registry loads when the operation is first asked for): the module is loaded and the ports are made only when
 // an apply first calls a member, so a dispatcher that runs no apply neither loads it nor reads anything of it.
 function applyForwarders(port) {
   const { calls } = require('../../engine/operations/app-build.js');
@@ -100,21 +100,27 @@ function createNodeEngine(options) {
   return core.createNodeEngine(options, DEFAULT_PORTS);
 }
 
-// A batch names all its operations before it runs any: the dispatcher loads their implementations (registry.js loadImplementation)
-// before the first command, so an install that cannot load one of them fails before any request is sent, as it did when every
-// implementation loaded with the engine. Only the named operations load; an id the registry does not know is left to the engine,
-// which refuses it in its own envelope when the line runs. A load failure throws the module's own error (class and code).
+// What the dispatcher asks of the registry before it runs anything, so that an installation that cannot load an operation it was
+// asked for, or holds a defective descriptor of one, says so first — as when every descriptor and implementation loaded, and was
+// checked, with the engine. Only the named operations load; an id the registry does not know is left to the engine, which refuses
+// it in its own envelope. A load failure throws the module's own error (class and code).
+//   checkOperationsOf       each named descriptor, loaded and checked in full (operations/registry.js findOperation): for the one
+//                           operation a command line names, before its flags are read or its --input file is opened;
+//   loadImplementationsOf   that, and each one's implementation (registry.js loadImplementation): for a batch, which names all its
+//                           operations before it runs any, so a defect on a later line fails before the first line runs.
+function checkOperationsOf(ids) {
+  const { findOperation } = require('../../engine/operations/registry.js');
+  return ids.map((id) => (typeof id === 'string' ? findOperation(id) : undefined));
+}
 function loadImplementationsOf(ids) {
-  const { findOperation, loadImplementation } = require('../../engine/operations/registry.js');
-  for (const id of ids) {
-    const op = typeof id === 'string' ? findOperation(id) : undefined;
-    if (op) loadImplementation(op);
-  }
+  const { loadImplementation } = require('../../engine/operations/registry.js');
+  for (const op of checkOperationsOf(ids)) if (op) loadImplementation(op);
 }
 
 module.exports = {
   createNodeEngine,
   loadImplementationsOf,
+  checkOperationsOf,
   encodeRequest: core.encodeRequest,
   ENCODED_POSITIONS: core.ENCODED_POSITIONS,
   rolloutFlags: core.rolloutFlags,

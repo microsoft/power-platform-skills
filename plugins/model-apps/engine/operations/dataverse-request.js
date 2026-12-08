@@ -36,7 +36,7 @@
 // `requested` text class, contract/result-schema.js): the reason a caller runs the tool.
 //
 // The URL is read with the host's URL parser (the `url` engine service): the engine has none of its own and hand-rolls none.
-const { R } = require('../contract/result-schema.js');
+const { WEB_API_ANSWER } = require('./shared/web-api-answer.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 // Every rule is in the shared request module, loaded at the first run: dataverse.read sends its GETs through the same rules.
 const { sendWebApiRequest } = lazyFunctions(() => require('../transport/web-api-request.js'));
@@ -75,9 +75,5 @@ module.exports = {
     });
   },
   // The status is the environment's number; the data and headers are what it answered: what the caller asked for, handed back.
-  result: R.object({
-    status: R.count,
-    data: R.requested,
-    headers: R.requested,
-  }),
+  result: WEB_API_ANSWER,
 };

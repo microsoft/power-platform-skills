@@ -4415,6 +4415,8 @@ scripts/
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
 engine/                        ← the engine: the modules that run without Node, in tiered folders (folder map: docs/architecture/current-structure.md; rules: docs/architecture/guardrails.md). Among them:
+  operations/registry.js       ← what is registered, and one operation's descriptor. A LOOKUP by id (`OPERATION_IDS`, the profile cells, a refusal of an unknown name, the names a refusal may quote: `pathTokensOf`) loads no operation's file; `findChecked(id)` loads that one, reads each member the engine uses ONCE, in a fixed order, into a frozen record (`readDescriptor`: the id is the lookup key; the record owns what it holds — every list a genuine array, each slot and member its own and read once, every list, row, `calls` and schema a fresh frozen copy, an object met twice within one descriptor read once and its copy reused; a list that is not an array, an inherited slot or member, or a value member that holds an object is refused) and CHECKS that record in full — its shape, every member of its input the engine reads at a run, its result schema, and the services, views and tokens it declares (their names: `DECLARABLE` in the generated index, copied from engine/services.js and engine/bindings.js); `findOperation(id)` answers the descriptor that check passed. Admission, describe(), an answer and `operations-catalog.js --check` go by the record (create-with-profile.js `checkedOperation(id)`), so what was checked is what is described and run; admission alone reads `refusal` (under safe diagnostics) and then `mutates`, once each, and describe() reads `mutates` once. The command line's batch preflight asks the registry itself (`findOperation`, then `loadImplementation`). A host's batch preflight is the public `checkedOperation(id)` of engine/index.js, a confirmation wrapping it: `true` once the descriptor loaded and passed the check, `undefined` for an id that is not registered, the original error thrown otherwise — no registry object is returned on success. A run is admitted with the record's result schema, and its answer is assembled from that reference. Engine code never loads every descriptor (`allOperations()` is for the catalogue, the check and tests): `scripts/tests/command-module-count.test.js` pins what each command loads and `engine-lazy-operations.test.js` what an engine loads.
+  operations/shared/           ← what two operations share, in files that are NOT operations: `plan-options.js` (a plan's closed option list; app.plan and app.build), `web-api-answer.js` (the Web API answer's schema; dataverse.request and dataverse.read), `doc-view.js` (the design document's view; spec.render and spec.writeDoc). An operation's file never requires another operation's — `operations-catalog.js` refuses one that does — so asking for an operation, or refusing it, loads that one descriptor and no other. A shared file's own lazy requires are listed among what each operation that requires it loads before it runs.
   build/changed-only/classify.js ← changed-only: classify a spec diff → fast (page-content) | full | noop + sticky debt
   build/changed-only/projection.js ← changed-only: pure form-placement / sitemap projections — test-only, no build runs them (v1 fast path is pages-only, checked by page verify)
   build/changed-only/snapshot-index.js ← changed-only: build result.created → snapshot artifact map
@@ -7655,6 +7657,55 @@ their names (`page-ownership.created.<sha256>.json`, `managed-bindings.<sha256>.
 a shorter name — the digest cut to 12 characters — and its test writes it under the real name into its own temp folder with
 `scripts/tests/helpers/digest-fixture-names.js` (`copyFixture`, `storedName`, `storedPath`); the real names come from the
 fixture's provenance or the test. The bytes stay the fixture's.
+
+### The lazy operation index: what it keeps equal
+
+The engine loads an operation's file when that operation is first asked for (`engine/operations/registry.js`), not
+every operation's as the engine is made. What that keeps equal to an engine that loaded them all (the base), and what
+it does not:
+
+> On an unmodified, complete installation of the reviewed release, with ordinary plain-data requests and options,
+> application outputs, exits, requests, refusals and file effects match the base. Module-loader reads, module counts
+> and startup timing are intentionally different.
+
+"Plain data" applies to request values and declarative fields, not to the shipped executable predicates (a
+descriptor's `admit`, `applies` and the like are code, loaded with it). Outside that boundary, stated and not kept equal:
+
+- **A damaged installation** — a module that is missing, cannot be loaded or is defective, or one it depends on. An
+  engine that loaded everything met the damage as it was made, whatever was asked; this one meets it when the
+  operation that needs the file is first asked for. So these differ: which error is reported, at which request, in
+  which order within a batch, whether an operation that does not need the damaged file completes, and that an earlier
+  requested write can remain when a later, independent clean-up request cannot load. Examples: with
+  `engine/operations/spec-render.js` missing, a valid `spec.writeDoc` request once stopped and now writes its
+  document; a batch that names two operations whose files are both missing reports the file of the first one it names,
+  where it reported the first in catalogue order; under the hosting profile a request for an operation that profile
+  cannot call is answered `OPERATION_NOT_CALLABLE` without its file being loaded, where the missing file once stopped
+  the engine. What is kept there: a failure loading or checking the named **descriptor** precedes input inspection
+  and, under safe diagnostics, names the operation and reports `nothing`. This does not cover dependencies first
+  loaded during admission or execution.
+- **Objects built to answer differently each time they are looked at** — a proxy, an accessor that changes state or a
+  custom iterator, as an input, an options object or a descriptor — and a module's export replaced while the engine runs.
+
+The boundary does not excuse a check that fails its own contract: `checkDescriptor` reads a declaration as the own
+data properties it holds and refuses what the engine could not run, and `operations-catalog.js --check` loads and
+checks every descriptor and reads the requires between operation files with the parser. It first refuses symbolic links
+and hard-link aliases within `engine/`, naming both paths for an alias. A hard link outside `engine/` is allowed.
+Registered descriptors and relative requests must name existing `.js` or `.json` files under `engine/` exactly as listed on disk.
+JSON files are not followed. `ALSO_LOADS` in that helper
+keeps what an intact installation loads before an operation runs; it does not keep what a damaged one did.
+
+The catalogue check reads string-literal arguments of `require(...)` and `module.require(...)`, including parenthesized
+callees and templates with no substitutions, in plain `.js` files reached by such requests. It guards the engine's own
+conventions; it is not a proof against code written to evade it. A computed request, a loader reached through an alias,
+and a locally re-bound `require` or `module` are outside its scope. The last can be reported as an import that does not
+happen: the check fails closed in that case.
+File names outside the engine's convention — upper case, spaces, a leading dot — are refused, not interpreted.
+
+Lazy loading evaluates descriptor files in a different order than eager loading. For an import the check reads, the
+catalogue keeps that order from mattering by refusing sibling imports. For one it does not read, the order of evaluation
+can differ; if the two files also form an import cycle and one captures state while it is being evaluated, an output can
+differ. The engine's own sources do none of these, and the differential against both bases shows no difference
+attributable to this unit.
 
 ### Command-line differential
 

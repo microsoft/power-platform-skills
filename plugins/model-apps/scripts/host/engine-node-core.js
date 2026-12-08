@@ -144,6 +144,20 @@ function heldRequest(request) {
   HELD_REQUESTS.set(holder, { request });
   return holder;
 }
+// The operation a request names: its own DATA property `op`, when that is a string — read as a descriptor, so no getter runs, and
+// off the request a holder keeps without opening the holder. Anything else (no request, no name, a name behind an accessor, a
+// proxy that refuses the look) names none here, and the engine answers it as it always did.
+function namedOperation(request) {
+  const slot = request !== null && typeof request === 'object' ? HELD_REQUESTS.get(request) : undefined;
+  const header = slot ? slot.request : request;
+  if (header === null || typeof header !== 'object') return undefined;
+  try {
+    const held = Reflect.getOwnPropertyDescriptor(header, 'op');
+    return held && 'value' in held && typeof held.value === 'string' ? held.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function openHeldRequest(value, path) {
   const slot = path && path.length === 0 && HELD_REQUESTS.get(value);
   if (!slot) return value;
@@ -360,6 +374,14 @@ function composeNodeEngine(options, fill, stockEnvironment) {
     redaction: require('./command-line-redaction.js').openCommandLineReading,
   });
   const run = (request, hooks) => {
+    // The operation the request names is loaded, and its descriptor checked, BEFORE the request's input is looked at (the encoding
+    // below walks all of it). While every descriptor was loaded as the engine was made, an operation whose file could not be loaded
+    // was the answer before any request existed; it is still the answer before anything of the request but its name is read. This
+    // host's diagnostics are full (below), under which the engine rejects with the module's own error: so does this.
+    const named = namedOperation(request);
+    if (named !== undefined) {
+      try { require('../../engine/operations/registry.js').findOperation(named); } catch (error) { return Promise.reject(error); }
+    }
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
     if (input !== null && typeof input === 'object') ownedInputs.add(input);

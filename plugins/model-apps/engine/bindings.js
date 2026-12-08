@@ -7,6 +7,8 @@ const { requiredCapabilities, capabilityUnavailable, LEGACY } = require('./polic
 const { declared: declaresServices } = require('./services.js');
 
 // The views an operation may declare in `uses`, beyond the input, `copy` and the declared ports, services and tokens.
+// (The check of a descriptor, operations/registry.js, holds `uses` to this list through its generated copy, operations/index.js
+// DECLARABLE, which the catalogue's --check keeps equal to it.)
 const USES = Object.freeze(['warn', 'failure', 'safe', 'wrote']);
 // Every name operationContext can hand a run. The crossings ratchet (scripts/tests/helpers/architecture.js) accepts a run whose
 // parameter destructures these names only, so a renamed or invented view cannot hide a port behind another name.
@@ -157,15 +159,4 @@ function operationContext(op, views) {
   return Object.freeze(context);
 }
 
-/** Load-time check of the registry's declarations for what an operation is handed. */
-function assertContextDeclarations(operations) {
-  for (const op of operations) {
-    if (op.uses !== undefined && !(Array.isArray(op.uses) && op.uses.every((u) => USES.includes(u)))) {
-      throw new TypeError(`operation '${op.id}': uses must list views among ${USES.join(', ')}`);
-    }
-    const needed = [...op.capabilities, ...op.conditionalCapabilities.map((c) => c.capability)];
-    if (op.tokens !== undefined && !needed.includes(op.tokens)) throw new TypeError(`operation '${op.id}': tokens must name a capability it needs`);
-  }
-}
-
-module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext, assertContextDeclarations };
+module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext };

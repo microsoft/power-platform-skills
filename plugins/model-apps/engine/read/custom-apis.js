@@ -17,7 +17,7 @@
 // `parseUrl`), its query read with the form parser the theme gate holds, the environment's origin is the host's, and the order of
 // the names is the host's collation (`compareNames`), as the command line has always ordered them by its locale.
 
-const { odataLit } = require('../contract/odata');
+const { odataLit } = require('../contract/odata.js');
 const { formParam } = require('../gates/theme-read.js');
 
 // customapi.bindingtype is a Dataverse option set. Only the value→meaning mapping matters here;

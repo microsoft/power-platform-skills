@@ -674,7 +674,7 @@ test('an operation that delegates is handed only the legacy members it declares,
 // to the binding as the engine hands it: the binding's loop over op.legacy must still read, check and hand on every member it lists.
 test('an operation that declares two legacy members is handed those two only, and is refused when one of them is not bound', () => {
   const { pinPorts } = require('../../../../../plugins/model-apps/engine/bindings.js');
-  const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
   const two = { ...OPERATIONS.find((o) => o.id === 'app.plan'), legacy: ['planBuild', 'planOther'] };
   const input = plan(spec(), { options: { livePlan: false } }).input;
   const watched = (host, reads) => new Proxy(host, { get: (t, k) => { reads.push(k); return t[k]; } });
