@@ -16,29 +16,29 @@ Microsoft Dynamics 365 Field Service mobile, Salesforce Field Service, ServiceTi
 
 ```yaml
 direction: polished-inspection
-surface: white-cards-on-cool-gray-canvas
-background: light-default (system light/dark, light is default)
-palette: cool-gray + power-platform-green
+surface: warm-neutral-cards
+background: light-default (warm neutral #F7F7F5 light / slate midnight #0C1418 dark)
+palette: warm-neutral + deep-forest-emerald
 typography: sans-only
 heading_font: Inter
 body_font: Inter
-body_size_min: 16pt
-list_style: card-with-status-stripe
+body_size_min: 15pt
+list_style: media-showcase-spotlight-plus-status-stripe-rows
 density: comfortable
 motion: functional-only (skeleton + press + screen-enter)
 status_saturation: full (kept on pills + stripes only)
 status_pill_style: soft-tint-bg-with-full-hue-text
 empty_state: icon-sentence-bigbutton
-primary_action_shape: bottom-right-FAB-OR-rectangular-bottom-pinned
-primary_action_min_height: 56pt
-accent_color: power-platform-green (#007d48)
-secondary_accents: none — no decorative colors
+primary_action_shape: top-qr-hero-OR-rectangular-bottom-pinned
+primary_action_min_height: 48pt
+accent_color: deep-forest-emerald (#0F3D2E light / #6EE7B7 dark)
+secondary_accents: none — status colors carry operational meaning only
 status_palette:
-  overdue:    "#d30005"    # source: equipment-inspector "Out of Service"
-  in_progress: "#0078d4"    # added — Microsoft Azure blue (WCAG AA on white)
-  open:        "#b45309"    # added — warm amber (WCAG AA on white)
-  closed:      "#007d48"    # source: equipment-inspector "Active"
-tone: professional-utilitarian
+  overdue:    "#c81e1e"    # Out of service / critical (WCAG AA on white)
+  in_progress: "#0078d4"   # In repair / active tech work (WCAG AA on white)
+  open:        "#b45309"   # Due soon / warranty expiring (WCAG AA on white)
+  closed:      "#0f5132"   # Operational / active (WCAG AA on white)
+tone: professional-calm
 ```
 
 ## Provenance
@@ -53,20 +53,19 @@ tone: professional-utilitarian
 ## Visual rules
 
 ### Surface
-- **Background:** light by default (`#ffffff` page, `#f9fafb` canvas behind cards)
-- **Theme:** system light/dark — light is the demo default
-- **Cards:** `#ffffff` with 1px hairline border (`#e2e8f0`) AND a 4px **left status stripe** (color = status meaning)
-- **Shadow:** single tier, very subtle — Tamagui 2 `boxShadow="0 2px 8px rgba(15, 23, 42, 0.04)"` for raised cards. NO heavy drop shadows
-- **Card spacing:** `gap="$3"` (~12pt) between cards — comfortable, not crammed
+- **Background:** warm neutral light (`#F7F7F5` canvas, `#FFFFFF` elevated cards, `#E5E7EB` crisp 1px border) + optional dark mode (`#0C1418` canvas, `#152026` surface, `#26353E` border) for dim gym floors, basements, or mechanical rooms.
+- **Header comfort controls:** Alongside the app title & multi-site location pill (`All Gyms (4) ▾`), offer compact 44×44 bordered `Aa` (large readable text) and light/dark mode toggles when helpful.
+- **Cards:** `#FFFFFF` with 1px hairline border (`#E5E7EB`) — spotlight cards use a full-width top equipment photo (`136–156px`, `resizeMode="cover"`, `onError` Ionicon fallback) with overlaid status + QR tag pills; list rows below pair a 4px **left status stripe** with a crisp photo thumbnail.
+- **Card spacing:** `gap-3` between cards — comfortable, calm, never crammed.
 
 ### Palette
-- **Brand primary:** Power-Platform green `#007d48` — used ONLY for: primary CTA fill, FAB, active tab indicator, active tab text, links. Sparse usage (max 3-4 spots per screen)
-- **Text:** `#0f172a` ink (NEVER pure black per Airbnb-influenced restraint), `#707072` muted body, `#9e9ea0` icons-only (fails AA at text size — hook will block text use)
+- **Brand primary:** Deep forest-emerald (`#0F3D2E` light with `#FFFFFF` ink; `#6EE7B7` dark with `#072017` ink) — calm, modern, high-contrast, used for the primary QR hero card, active pills, primary CTAs, and active tab.
+- **Text:** `#0F172A` ink (never pure black), `#475569` muted body, `#9E9EA0` icons-only (fails AA at text size — hook blocks text use).
 - **Status colors (full saturation, kept on pills + stripes only):**
-  - Overdue / Critical: `#d30005`
-  - In progress: `#0078d4`
-  - Open / Pending: `#b45309`
-  - Done / Closed: `#007d48`
+  - Overdue / Out of service: `#C81E1E`
+  - In repair / In progress: `#0078D4`
+  - Due soon / Warranty expiring: `#B45309`
+  - Operational / Complete: `#0F5132`
 - **No decorative colors.** Every color carries meaning.
 
 ### Typography
@@ -77,11 +76,15 @@ tone: professional-utilitarian
 - **Numerals:** tabular for IDs, timestamps, counts (`fontFamily="$mono"` per source `EquipmentRow.tsx` line 65)
 - **Status case:** sentence case ("Overdue", "In progress") — NOT UPPERCASE (less aggressive, more enterprise)
 
-### List rows (card-with-status-stripe & visual asset thumbnail)
+### Home Layout & List Rows (Spotlight Photo Cards + Compact Metric Strip)
 
-- **Physical equipment & assets (gyms, machinery, facilities, fleet):** include a crisp `64×64` or top `120px` equipment photo thumbnail (`Image` with `resizeMode="cover"` and graceful `onError` fallback to an `accentSoft` Ionicon tile) alongside the 4px left status stripe, clear asset title, location/site badge, warranty/next-service metadata, and soft-tinted status pill. Never truncate asset names to unreadably short substrings.
-- **KPI / Summary tiles on dashboards:** ALWAYS use a **2-column (`2×2`) grid** (max 2 tiles per row) with concise 1–2 word labels (`Open Issues`, `In Repair`, `Due Soon`, `Warranty`) so labels **never** truncate with `...` on 375–430px phone screens. Never cram 3 verbose `StatTile`s into a single horizontal row.
-- **QR / Barcode primary workflow:** When scanning a QR/barcode is a core task (e.g. equipment audit/maintenance lookup), feature a prominent, high-contrast **Scan QR Code** hero CTA card near the top of Home (with site/location switcher pill right in the header for multi-location apps) in addition to quick access from the list/tab bar.
+- **Keep real equipment visible above the fold:** Do NOT spend 240px on four giant white KPI boxes showing single digits before the first machine appears. Instead, structure Home cleanly top-to-bottom:
+  1. Compact header with title, multi-site selector pill (`All Gyms (4) ▾`), and optional 44×44 `Aa` + Dark Mode buttons.
+  2. Prominent deep-forest **Scan Equipment QR** hero CTA card (when QR/barcode scanning is core) + inline search bar (`Search by machine, QR tag, or site…`).
+  3. **Compact horizontal metric/filter pill strip** (`4 Issues` · `2 In Repair` · `6 Due Soon` · `4 Warranty`) — tapping any pill filters or jumps directly to that queue, saving ~180px of vertical height and eliminating truncation. (If using a `2×2` grid on a secondary analytics section, cap at 2 columns per row and never put `flex-1` on an inner card `<View>` inside a column `<Pressable>` — use `w-full`.)
+  4. **Horizontal "Needs Attention" Spotlight carousel** (`width: 260`, `136px` full-width equipment photo + overlaid `Out of service` & `QR-DT-101` badges + gym/zone + warranty pill + quick action) visible right above the fold.
+  5. Compact 4px status-stripe equipment & maintenance rows below for full scanning.
+- **Physical equipment & assets (gyms, machinery, facilities, fleet):** include real photo imagery (`Image` with `resizeMode="cover"` and graceful `onError` fallback to an `accentSoft` Ionicon tile) on both spotlight cards (`136px` top image) and list rows (`64×64` thumbnail). Never truncate asset names to unreadably short substrings.
 - **Tab bar labels:** Use short 1-word labels (≤ 10 chars, e.g. `Home`, `Equipment`, `Repairs`, `Schedule`) with `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }` so labels never truncate or clip on mobile or web.
 
 Source pattern (v3 / `@tamagui/tailwind` for new apps):
@@ -109,10 +112,9 @@ Source pattern (v3 / `@tamagui/tailwind` for new apps):
 Use Host semantic status pairs (`statusCompleteBg`/`statusComplete`, `statusInProgressBg`/`statusInProgress`, `statusPendingBg`/`statusPending`, `statusOverdueBg`/`statusOverdue`). Sentence case label, weight 600. NEVER UPPERCASE.
 
 ### Primary action
-- Bottom-right FAB (56pt circle) for single obvious create action — Power-Platform green fill, soft shadow
-- OR rectangular bottom-pinned button (full-width, 56pt tall) for confirmation flows
-- Color: `#007d48` on light bg
-- Label: action verb + object — `"+ New inspection"`, `"Mark complete"`, `"Save & next"` — never `"Submit"` / `"OK"`
+- Prominent top QR/scan hero card for QR-first workflows, or rectangular bottom-pinned button (full-width, 48–52pt tall) for confirmation flows
+- Color: `#0F3D2E` on light bg (`#6EE7B7` with `#072017` ink on dark bg)
+- Label: action verb + object — `"Scan Equipment QR"`, `"Mark complete"`, `"Log issue"` — never `"Submit"` / `"OK"`
 
 ### Empty state
 - Medium Ionicon (size 48) at top
