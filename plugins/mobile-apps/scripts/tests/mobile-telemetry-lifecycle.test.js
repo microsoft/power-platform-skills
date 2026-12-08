@@ -41,7 +41,9 @@ function tempProject(context) {
   context.after(() => {
     // A process started with dispatcherEnv(projectRoot) can leave detached
     // dispatchers writing under projectRoot; all must have exited, or the test fails
-    // and the folder is left in place rather than raced.
+    // and the folder is left in place rather than raced. The removal that follows
+    // the wait is itself retried (maxRetries in the helper), because on Windows a
+    // scanner or a just-exited process can hold a file for a moment.
     removeAfterDispatchers(acks, [projectRoot, acks]);
   });
   return projectRoot;
