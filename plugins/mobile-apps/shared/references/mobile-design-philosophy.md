@@ -71,13 +71,17 @@ All text shares the same left margin. Never mix center-aligned and left-aligned 
 - **Forms:** 3–5 visible fields before scroll. Group with section headers.
 - **Glance Test:** Can user understand this screen in 2 seconds from title + one visual element alone?
 
-### Home Screen Dashboard
+### Home Screen: Dashboard vs. Visual Showcase
 
-For most useful mobile apps, Home is a dashboard, not a welcome page and not a duplicate of the first list. It should answer three questions in one glance: what matters now, what changed recently, and what should I do next?
+Match the Home layout to the user's real job — never force an operational KPI dashboard onto a shopping/browsing app:
 
-Home should usually contain: a compact context header, one current/next item card, a progress/status/priority strip when relevant, 2–4 summary tiles, 3–5 recent/upcoming/recommended rows, and one bottom primary CTA. Keep the list/detail tabs for browsing everything; Home summarizes and routes.
+- **Visual Showcase / Catalog / Boutique apps** (`visual-catalog-home`): lead with products above the fold — compact context header (plus optional `Aa` readability and light/dark toggles), concise welcome banner, search + category pills, and a horizontal **Featured Highlights** carousel of `media-showcase-card` cards with real product imagery. Do **not** burn the first viewport on operational KPI counters.
+- **Operational / Maintenance / Inspection apps** (`home-dashboard`): summarize what matters now, what needs attention, and the primary action — compact context header (with site/location selector for multi-site orgs), primary workflow hero (e.g. **Scan QR Code** when QR scanning is central), a **2×2 KPI grid (max 2 tiles per row, concise 1–2 word labels so text never truncates to `Onboard...`)**, and 3–5 actionable rows with visual asset thumbnails and clear status pills.
 
-The structure is generic, but the content must be domain-specific: inspection apps show assignment/progress/defects; learning apps show next lesson/streak/progress; finance apps show balance/due items/recent activity; healthcare apps show next appointment/tasks; CRM apps show pipeline/follow-ups. Do not copy a field-ops dashboard shape into domains where another current-state summary is more natural.
+### Visual Imagery & Ergonomics
+
+- **Physical goods & equipment deserve real visuals:** When showcasing retail products (watches, beauty, travel gear) or physical equipment (gym machines, tools, facilities), render real editorial/product photos (`Image` with `resizeMode="cover"`) with a clean `onError` fallback to an `accentSoft` Ionicon tile so offline/in-flight views still look intentional. Never reduce an entire product catalog to 48px icon squares.
+- **No truncated KPI labels or clipped tab bars:** Keep KPI grids to **2 columns per row** with short labels; keep bottom tab labels to concise 1-word names (≤ 10 characters) with `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }`.
 
 ---
 

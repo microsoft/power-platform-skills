@@ -77,37 +77,36 @@ tone: professional-utilitarian
 - **Numerals:** tabular for IDs, timestamps, counts (`fontFamily="$mono"` per source `EquipmentRow.tsx` line 65)
 - **Status case:** sentence case ("Overdue", "In progress") — NOT UPPERCASE (less aggressive, more enterprise)
 
-### List rows (card-with-status-stripe)
+### List rows (card-with-status-stripe & visual asset thumbnail)
 
-Source pattern from `EquipmentRow.tsx`:
+- **Physical equipment & assets (gyms, machinery, facilities, fleet):** include a crisp `64×64` or top `120px` equipment photo thumbnail (`Image` with `resizeMode="cover"` and graceful `onError` fallback to an `accentSoft` Ionicon tile) alongside the 4px left status stripe, clear asset title, location/site badge, warranty/next-service metadata, and soft-tinted status pill. Never truncate asset names to unreadably short substrings.
+- **KPI / Summary tiles on dashboards:** ALWAYS use a **2-column (`2×2`) grid** (max 2 tiles per row) with concise 1–2 word labels (`Open Issues`, `In Repair`, `Due Soon`, `Warranty`) so labels **never** truncate with `...` on 375–430px phone screens. Never cram 3 verbose `StatTile`s into a single horizontal row.
+- **QR / Barcode primary workflow:** When scanning a QR/barcode is a core task (e.g. equipment audit/maintenance lookup), feature a prominent, high-contrast **Scan QR Code** hero CTA card near the top of Home (with site/location switcher pill right in the header for multi-location apps) in addition to quick access from the list/tab bar.
+- **Tab bar labels:** Use short 1-word labels (≤ 10 chars, e.g. `Home`, `Equipment`, `Repairs`, `Schedule`) with `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }` so labels never truncate or clip on mobile or web.
+
+Source pattern (v3 / `@tamagui/tailwind` for new apps):
 
 ```tsx
-<Card flexDirection="row" overflow="hidden" borderWidth={1} borderColor="$borderColor">
-  <YStack width={4} bg={statusColor(item.status)} />
-  <YStack flex={1} p="$4" gap="$2">
-    <XStack justify="space-between" items="center">
-      <Text fontSize="$5" fontWeight="600" color="$color12" flex={1}>{item.title}</Text>
+<View className="flex-row overflow-hidden rounded-4 bg-surface1 border border-surface3">
+  <View className="w-[4px] bg-statusOverdue" />
+  <View className="flex-1 p-3 gap-2">
+    <View className="flex-row items-center justify-between gap-2">
+      <Text className="text-4 font-semibold text-text0 text-left flex-1">{item.title}</Text>
       <StatusPill status={item.status} />
-    </XStack>
-    <Text fontSize="$3" color="$color10">{item.meta}</Text>
-  </YStack>
-</Card>
+    </View>
+    <Text className="text-2 text-text1 text-left">{item.meta}</Text>
+  </View>
+</View>
 ```
 
 - 4px left bar = status hue (color-coded)
 - Title left, status pill right, meta on second line
 - Tap target: entire card, 64pt+ tall
-- Mono font (`fontFamily="$mono"`) for serial numbers / IDs / timestamps
+- Mono font for serial numbers / asset IDs / timestamps
 
 ### Status pills (soft-tinted)
 
-```tsx
-<YStack bg={statusBg(item.status)} px="$2" py="$1" rounded="$10">
-  <Text color={statusFg(item.status)} fontSize="$2" fontWeight="600">{label}</Text>
-</YStack>
-```
-
-Where `statusBg` returns hue at ~10-15% alpha (`#fbe5e6` for red, `#e6f0fa` for blue, `#fef3c7` for amber, `#e0f2e8` for green) and `statusFg` returns the full hue. Sentence case label, weight 600. NEVER UPPERCASE.
+Use Host semantic status pairs (`statusCompleteBg`/`statusComplete`, `statusInProgressBg`/`statusInProgress`, `statusPendingBg`/`statusPending`, `statusOverdueBg`/`statusOverdue`). Sentence case label, weight 600. NEVER UPPERCASE.
 
 ### Primary action
 - Bottom-right FAB (56pt circle) for single obvious create action — Power-Platform green fill, soft shadow

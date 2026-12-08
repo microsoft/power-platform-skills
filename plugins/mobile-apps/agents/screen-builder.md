@@ -40,6 +40,16 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   and real-data wiring. During `/edit-app`, follow the existing app's styling,
   even for a newly added screen. The `$token` and stack examples below describe
   v2; never copy them into v3, add a second provider or upgrade an app here.
+- **Visual craft & layout ergonomics.** For physical goods or equipment (retail
+  catalogs, boutiques, gym equipment, fleet/assets), render real photo cards
+  (`Image` with `resizeMode="cover"` and a graceful `onError` fallback to an
+  `accentSoft` Ionicon tile) instead of bare 48px icon squares. For retail/showcase
+  apps, use `visual-catalog-home` (featured product image cards above the fold,
+  never ops KPI boxes). For ops/maintenance dashboards, use 2-column (`2×2`) KPI
+  grids (never 3 verbose tiles in one row), concise 1-word tab labels (≤ 10 chars)
+  with `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }`, `text-left`
+  on Tailwind `<Text>` inside `<Pressable>`, WAI-ARIA props on Tamagui v3 elements,
+  and explicit `"px"` / `leading-[Npx]` line heights.
 - **App-matched release context.** Read
   [release lifecycle](../shared/references/mobile-release-lifecycle.md) and use
   the orchestrator's sanitized resolved context, not the newest bundled

@@ -147,12 +147,13 @@ const tokens = {
 
 ## When to use this direction
 
-- App brief includes any of: `airline`, `aviation`, `flight`, `aircraft`, `carrier`, `pilot`, `cabin crew`, `boarding`, `departure`, `tarmac`, `turnaround`, `ground ops`.
+- App brief describes commercial-aviation **operations**: `aircraft`, `carrier`, `pilot`, `cabin crew`, `boarding`, `departure`, `tarmac`, `turnaround`, `ground ops`, or flight-crew maintenance/inspections.
 - App audience is commercial-aviation operators, ground crew, pilots, cabin crew, or airline back-office staff.
 - App brand should read as carrier-affiliated rather than generic field-ops or generic SaaS.
 
 ## When NOT to use this direction
 
+- Passenger-facing in-flight shopping, duty-free boutiques, or retail showcases → use `direction-showcase.md` instead.
 - Defense / military aviation (different palette — earth tones or cammo-inspired).
 - General-aviation hobbyist apps (community-feel, less corporate).
 - Drone or UAV ops apps (different operational context — use `field-ops` or a custom direction).

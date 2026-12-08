@@ -16,6 +16,7 @@ Pick the row style that surfaces what matters for the entity. Never pick `status
 | `avatar-row` | Entity is a person, company, or assigned-to record | Circular avatar/initials (40pt) + name + subtitle + chevron |
 | `stat-card` | Entity has a key numeric metric (count, amount, percentage, duration) | Large number prominent, entity name secondary, supporting metadata tertiary |
 | `media-tile` | Entity has a photo or image field | Square/rect image left or top, title + metadata text right/below |
+| `media-showcase-card` | Retail, boutique, catalog, duty-free, or visual physical-asset showcase | Full-width top product/asset image (`132–168px`, `resizeMode="cover"` with graceful `onError` `accentSoft` Ionicon fallback), overlaid badge, uppercase brand/category eyebrow + stock pill, left-aligned title (`text-left`), price/savings or key metadata, and inline 44pt+ action/stepper |
 | `sentence-row` | Entity reads naturally as a sentence (activity, event, log entry) | No card border, full-width separator only, icon left, text right |
 | `timeline-row` | Entity is time-ordered with a date/time as primary signal | Date displayed prominently (left column or above title), no card bg |
 | `checklist-row` | Entity is a task or completable item | Checkbox left, title + metadata, strike-through on completed |
@@ -40,7 +41,8 @@ Use these pattern names when the user's app has dashboard or workflow behavior. 
 
 | Key | Use when | Required layout pieces |
 |---|---|---|
-| `home-dashboard` | The first screen after sign-in needs to summarize current state, progress, recent/upcoming activity, and next action | Context header, current/next item card, progress/status/priority strip, 2–4 summary tiles, 3–5 recent/upcoming/recommended rows, one bottom primary CTA |
+| `home-dashboard` | The first screen after sign-in needs to summarize operational state, maintenance/audit queues, progress, recent/upcoming activity, and next action | Context header (with site/location switcher when multi-site), current/next item or QR scan hero card, 2×2 summary tiles (max 2 per row so labels never truncate), 3–5 priority/upcoming rows with visual thumbnails, one clear primary CTA |
+| `visual-catalog-home` | The app is a passenger, customer, or retail product showcase / boutique / storefront | Compact brand + context header (with optional `Aa` text-size & light/dark toggles), concise value-proposition banner, search + currency/category pills, horizontal Featured Spotlight carousel of `media-showcase-card` items visible above the fold, browsable collection below, and floating bag/order summary bar — no operational KPI tiles above the fold |
 | `assignment-dashboard` | A worker starts from one active assignment, route, job, visit, or flight | Current assignment hero, progress/step bar, 2–4 KPI tiles, recent activity rows, one bottom primary CTA |
 | `walkaround-stepper` | A task has ordered zones/steps that can be revisited | Sticky step header with Step N / total, previous/next controls, evidence section, per-step defect chips, completion gate copy |
 | `wizard-progress-stepper` | A workflow is split into multiple form-like steps: onboarding, appointment creation, quote/order creation, request forms | Current step and total steps, optional step labels, Back/Next/Save or Finish, current-step validation gate, draft preservation across steps, dirty-cancel confirmation, final save action |

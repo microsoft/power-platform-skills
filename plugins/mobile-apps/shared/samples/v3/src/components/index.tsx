@@ -99,15 +99,16 @@ export function StatTile({
     <YStack
       bg="color2"
       rounded="4"
-      p="4"
+      p="3"
       gap="1"
       flex={1}
+      minW={0}
       {...shadows.sm}
       aria-label={`${label}: ${value}${trend ? ', trend ' + trend : ''}`}
     >
-      <XStack items="center" gap="2">
+      <XStack items="center" gap="1.5">
         {iconName && <Ionicons name={iconName} size={14} color={theme.color10.val} />}
-        <Text fontSize="2" color="color10" numberOfLines={1}>{label}</Text>
+        <Text fontSize="2" color="color10" flex={1} numberOfLines={2}>{label}</Text>
       </XStack>
       <Text fontSize="8" fontWeight="700" color="color12">{String(value)}</Text>
       {trend && (

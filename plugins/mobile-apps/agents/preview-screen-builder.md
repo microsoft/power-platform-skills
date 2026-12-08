@@ -104,9 +104,19 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
   Raw React Native elements still take their colors from `useThemeTokens()`.
 - Prevent web/native rendering regressions in v3/Tailwind: add `text-left` on
   `@tamagui/tailwind` `<Text>` inside `<Pressable>` (web `<button>` defaults to
-  centered text), use WAI-ARIA (`aria-label`, `role`, `aria-live`) on Tamagui
-  v3 elements, and use explicit `"px"` strings or `leading-[20px]` for pixel
-  `lineHeight` (numeric `lineHeight` on Tamagui v3 text is a multiplier).
+  centered text), put `flex: 1` only on direct children of a `flex-row` (never
+  `flex-1` on an inner card `<View>` inside a column `<Pressable>` — use `w-full`
+  so cards don't collapse vertically on web), use WAI-ARIA (`aria-label`, `role`,
+  `aria-live`) on Tamagui v3 elements, and use explicit `"px"` strings or
+  `leading-[20px]` for pixel `lineHeight` (numeric `lineHeight` on Tamagui v3
+  text is a multiplier).
+- **Visual craft & ergonomics:** For physical products or equipment (retail catalogs,
+  gym machines, fleet/assets), render real photo cards (`Image` with `resizeMode="cover"`
+  and a clean `onError` fallback to an `accentSoft` Ionicon tile) rather than bare
+  48px icon squares. Use **2-column (2×2)** KPI grids (never 3 verbose tiles in one
+  row that truncate) and keep bottom tab labels short (≤ 10 chars) with
+  `height: 68, paddingBottom: 10`. For showcase/boutique apps, show featured product
+  cards above the fold instead of ops KPI boxes.
 - Icons are `Ionicons` from `@expo/vector-icons`.
 - Keep titles clear of the status bar and actions clear of the home indicator and tab bar: a `SafeAreaView` from `react-native-safe-area-context` around the screen, and `BottomActionBar` for a sticky bottom action.
 - Content reads left-aligned, Tamagui's default; centre only empty states.
