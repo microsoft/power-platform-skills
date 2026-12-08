@@ -60,6 +60,56 @@ neither of the two fires on any operation a hosted engine admits. A refusal name
 index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
 receives keeps that section.
 
+## Ports are inert declarations
+
+A host hands the engine its ports as objects whose members are the host's functions. Reading a port, or
+one of its members, is a declaration: it must run no host code and have no effect. Only a call does
+something. `engine/tests/refusal-before-send.test.js` proves this for the memory host's ports, and
+`scripts/tests/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
+effect log.
+
+The engine does not rely on it to say what a failed run changed, because it cannot check it: a getter or
+a Proxy's trap runs the host's code on a read, and asking whether a member is one (its descriptor) is
+itself a trap a Proxy answers.
+
+## What a failure says it changed
+
+The outcome of a failed run is decided in one place, `conclude` in `engine/create-with-profile.js`,
+after the last host code the run calls — the SDK's error projector included. Two rules decide it:
+
+| Path | Outcome | What proves it |
+|---|---|---|
+| the failure states `nothing` or `partial` by the engine's own mechanisms: a refusal, the operation's read-only kind, the operation's own statement of what it left (a command's printed outcome, an upload that wrote nothing) | that statement, as before | the operation's and the engine's code, unchanged by this rule |
+| the failure states `unknown`, or states nothing | `nothing` if the run read no member of, and called no function of, the host's ports, services, token source or SDK; otherwise `unknown` | the run's own contact flag, set by the one layer every such read and call goes through (`pinPorts`, the token source, the native opener, the SDK projector, the functions a run is handed as facts) |
+
+The second row only ever turns an `unknown` into a `nothing`, and only on the engine's own record: nothing a
+host says is that record. The first row is the engine as it was: what it said before, including what an
+operation passes on from its host (a page command's printed outcome, a lease refused before it called back),
+it still says.
+One answer that said `nothing` now says `unknown`, decided only from a fact the engine itself holds of the
+run: `spec.writeDoc` when its write of the document RETURNED and the run then fails, for example
+`IDENTITY_CHANGED`. The operation declares the `wrote` view and calls it once `writeSafe` returns; from then
+on the dispatcher treats the run as one that mutates. A write that throws is answered as before: the engine
+cannot tell a write that throws after saving from one refused before writing (a read-only file, a folder as
+the target), and a writer that saves and then throws breaks the files port's contract. For the same reason
+`prepare-compiler-refresh` answers every check of its output as before: the files port does not say whether
+`outputFolder` created the folder or found it there, so asking for it is no fact that the run changed anything.
+
+An error a host throws is read and written exactly as before — the same members, the same marks, in the
+same order — so a frozen error, a Proxy that revokes itself, or the same error thrown again in a later run
+is answered as it was. A page command states `nothing` by marking the error its host threw, as before, so an
+error that cannot be marked (frozen, sealed or not extensible) states nothing and answers `unknown`, as it did.
+`engine/tests/no-contact-nothing.test.js` drives every operation of the catalogue through its refusals, with
+every host and SDK access recorded, and holds that a `nothing` comes either with an empty recording or as
+one of the pinned runs of the operations' own statements (`fixtures/no-contact-stated.json`, pinned per
+operation, ground and code to the exact input and refusal, and to the diagnostics level and hooks of each run).
+`engine/tests/thrown-error-access.test.js` makes every error a host function throws a recording Proxy and pins,
+for every run of the catalogue and of the calls it cannot reach, each access the engine makes to it
+(`fixtures/thrown-error-access.json`, recorded on the engine before this correction).
+The claim is about what the engine and its host did:
+the caller's own code — traps on the request object it passes (a Proxy passed as the request) and the hooks
+it hands (`enabledKinds`, `onWarning`) — is not host contact, and is not counted.
+
 ## Before a host enables writes
 
 Before a host can make `app.build` or `data.add` callable, it needs more than the ports a plan uses.

@@ -32,7 +32,7 @@
 // A host that hands one wrongly is refused then, typed PORT_MISSING (`<group>.<member>`), with nothing of that read done.
 const { describeWithheldApp } = require('../gates/publication-barrier.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 
 // The code of an app write a standalone entry refused because managed debt withholds a table or dashboard it may put live.
 const APP_WRITE_WITHHELD = 'publication-withheld';
@@ -126,7 +126,7 @@ function makeStandaloneFence(host) {
     }
     if (missing.length > 0) {
       const order = Object.entries(spec).flatMap(([group, members]) => members.map((m) => `${group}.${m}`)).filter((k) => missing.includes(k));
-      throw Object.assign(new TypeError(`${where}: the host must supply ${order.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(order) });
+      throw portMissing(`${where}: the host must supply ${order.join(', ')}`, order);
     }
     // Held only once every member this read asked for is good: a refused read holds nothing of it.
     for (const [key, value] of values) taken.set(key, value);

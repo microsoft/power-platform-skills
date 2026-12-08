@@ -26,9 +26,9 @@
 // account is looked at again at the start of every operation — as a process per operation would. The operations that reach the
 // environment through it are spec.render --view doc --env, app.verify and app.plan's live plan.
 //
-// Exit status: 0 when every envelope is ok, 1 otherwise (and 2 for a command line this script cannot read). The status is set through
-// process.exitCode, never process.exit: an operation must not be able to end the batch it is part of, and the output is written whole.
-// The legacy implementation behind app.plan, and app.verify's environment port, print their own progress lines on stderr.
+// Exit status: 0 when every envelope is ok, 1 otherwise (an app.plan whose validation refused the plan too, as build-model-app.js),
+// 2 for a command line it cannot read; set through process.exitCode, never process.exit: an operation must not end the batch it is
+// part of, and the output is written whole. app.plan's legacy implementation and app.verify's environment port print progress on stderr.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -130,7 +130,7 @@ async function main(argv = process.argv.slice(2)) {
   if (argv[0] === '--batch') loadImplementationsOf(lines.map((line) => line[0])); const envelopes = await runLines(lines, { engine: engineFor(), onWarning: (message) => process.stderr.write(`WARNING: ${require('./host/output-redaction.js').composedText(message)}\n`) });
   // The cause of an error (the implementation's own Error) is not enumerable, so it never reaches this JSON; the code and message do, as composedJson prints a result.
   for (const envelope of envelopes) process.stdout.write(require('./host/output-redaction.js').composedJson(envelope) + '\n');
-  if (envelopes.some((e) => !e.ok)) process.exitCode = 1;
+  if (envelopes.some((e) => !e.ok || (e.op === 'app.plan' && e.result !== null && typeof e.result === 'object' && e.result.ok === false))) process.exitCode = 1;
 }
 
 if (require.main === module) {

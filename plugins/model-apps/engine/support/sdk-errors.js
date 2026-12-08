@@ -15,10 +15,14 @@
 // own exception, when there is one, is the refusal's `cause`.
 //
 // Engine rules: no Node API, no module state; this file requires no SDK bundle.
-const { requirePorts, PORT_MISSING } = require('./required-ports.js');
+const { requirePorts, portMissing } = require('./required-ports.js');
 
-const refusal = (cause) => Object.assign(new TypeError('sdkErrorsOf: the host must supply core.SdkError', cause === undefined ? undefined : { cause }),
-  { code: PORT_MISSING, ports: Object.freeze(['core.SdkError']) });
+// The host's own exception is the refusal's `cause`, defined as the TypeError constructor's options would define it: own, not enumerable.
+const refusal = (cause) => {
+  const error = portMissing('sdkErrorsOf: the host must supply core.SdkError', ['core.SdkError']);
+  if (cause !== undefined) Object.defineProperty(error, 'cause', { value: cause, writable: true, configurable: true });
+  return error;
+};
 
 // A class `new` can call: a function with an object `prototype` (an arrow and a method have none). Reading `prototype` may throw.
 function constructible(value) {

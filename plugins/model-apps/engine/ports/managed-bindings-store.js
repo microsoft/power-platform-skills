@@ -44,7 +44,7 @@
 // scripts/tests/helpers/memory-writer-host-stores.js. Conformance: engine/tests/port-conformance/managed-bindings.js (one table, run on
 // both).
 
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 
 const MANAGED_BINDINGS_STORE_METHODS = Object.freeze(['workspaceRoot', 'fingerprint', 'join', 'inspect', 'readText', 'writeAtomic', 'withLease',
   'epochHold', 'sha256Hex', 'uuid', 'clock', 'parseUrl', 'redact']);
@@ -115,6 +115,7 @@ const membersOf = (where, store) => takePorts(where, { stores: { managedBindings
 function holderOf(store) {
   let members;
   let missing;
+  let first;
   const take = (where) => {
     if (members === undefined && missing === undefined) {
       try {
@@ -122,11 +123,10 @@ function holderOf(store) {
       } catch (error) {
         if (!error || error.code !== PORT_MISSING) throw error;
         missing = error.ports;
+        first = { port: error.port, member: error.member };
       }
     }
-    if (missing !== undefined) {
-      throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: missing });
-    }
+    if (missing !== undefined) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing, first);
     return members;
   };
   // Once a build has taken the members they are kept, so nothing is left to ask.

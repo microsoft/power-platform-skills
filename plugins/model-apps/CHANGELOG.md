@@ -8,6 +8,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [Unreleased]
 
 - **Sample rows need a key:** a unique text alternate key or a unique primary name, or the build refuses the spec before writing anything.
+- **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
 
 ## [2.30.0]
 

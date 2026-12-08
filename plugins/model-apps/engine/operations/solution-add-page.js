@@ -9,8 +9,9 @@
 // components, so a run that names only pages adds only pages.
 //
 // Order, and why nothing is written until everything is known:
-//   1. Every id must be a GUID, every connection reference name must be text that can be sent (well-formed, no control character,
-//      not blank, a lookup URL that fits the transport's limit with the bound origin), and something must be named — refused (INVALID_INPUT) before any request.
+//   1. Every id must be a GUID and something must be named — refused (INVALID_INPUT) at admission (admit, below), before any port,
+//      hook or token source is read; every connection reference name must be text that can be sent (well-formed, no control
+//      character, not blank, a lookup URL that fits the transport's limit with the bound origin) — refused (INVALID_INPUT) before any request.
 //   2. The two custom tables' component types (their ObjectTypeCode is allocated per environment) and each connection reference's id
 //      are read — a failed read stops the run, and an answer that is not exactly one row of the name asked for with a GUID id stops
 //      it as having changed nothing (outcome `nothing`), the solution untouched.
@@ -175,11 +176,9 @@ module.exports = {
       connectionRefs: { type: 'array', description: 'the connection references (logical names) the pages are bound through' },
     },
   },
-  async run({ input, ports, failure, CODES, tokens }) {
+  admit(input) {
     // Each refusal names the input field it is about as a finding: what the safe envelope keeps of an INVALID_INPUT, whose text it drops.
-    const refuse = (message, fields, code = 'invalid') => failure(CODES.INVALID_INPUT, message, {
-      details: { field: fields[0] }, safe: { findings: fields.map((field) => ({ code, path: [field] })) },
-    });
+    const refuse = (message, fields, code = 'invalid') => ({ message, findings: fields.map((field) => ({ code, path: [field] })), details: { field: fields[0] } });
     // The input shape says each is a list; what it holds is checked here, as nothing past this point could read a non-text id.
     const notText = ['pageIds', 'connectionRefs'].filter((field) => !input[field].every((v) => typeof v === 'string'));
     if (notText.length) return refuse(`${notText.join(' and ')} must list text only. Nothing was added to ${input.solutionUniqueName}.`, notText, 'wrong-type');
@@ -194,15 +193,24 @@ module.exports = {
       const malformed = [...(badApp ? [`app id '${appId}'`] : []), ...badPages.map((id) => `page id '${id}'`)];
       return refuse(`Not a GUID: ${malformed.join(', ')}. Nothing was added to ${solutionUniqueName}.`, [...(badApp ? ['appId'] : []), ...(badPages.length ? ['pageIds'] : [])]);
     }
-    // A name that cannot be sent as it was given (see referenceNameProblem) is refused here, before the reads of the component types.
-    const origin = ports.environment.origin();
-    const badRef = refs.map((name) => [name, referenceNameProblem(name, origin)]).find(([, problem]) => problem);
-    if (badRef) {
-      return refuse(`Connection reference name '${shownText(badRef[0])}' ${badRef[1]}. Nothing was added to ${solutionUniqueName}.`, ['connectionRefs']);
-    }
     // A list of separators only (`--page-ids ,`) names nothing: with no app, that is a run with nothing to do — said, not reported as done.
     if (appId === undefined && !pageIds.length && !refs.length) {
       return refuse(`Nothing to add: name an app, --page-ids or --connection-refs. Nothing was added to ${solutionUniqueName}.`, ['appId', 'pageIds', 'connectionRefs'], 'required');
+    }
+    return [];
+  },
+  async run({ input, ports, failure, CODES, tokens }) {
+    const { solutionUniqueName, appId } = input;
+    const pageIds = unique(input.pageIds);
+    const refs = unique(input.connectionRefs, (v) => (CONTROL.test(v) ? v : canonicalODataString(v)));
+    // A name that cannot be sent as it was given (see referenceNameProblem) is refused here, before the reads of the component types: it
+    // needs the bound origin, which only the port knows, so it is not a check of admission.
+    const origin = ports.environment.origin();
+    const badRef = refs.map((name) => [name, referenceNameProblem(name, origin)]).find(([, problem]) => problem);
+    if (badRef) {
+      return failure(CODES.INVALID_INPUT, `Connection reference name '${shownText(badRef[0])}' ${badRef[1]}. Nothing was added to ${solutionUniqueName}.`, {
+        details: { field: 'connectionRefs' }, safe: { findings: [{ code: 'invalid', path: ['connectionRefs'] }] },
+      });
     }
     // The reads and writes below go through these two, so each crossing of the environment port is one direct call here.
     // The run's tokens go along only when the host gave the engine a token source: the port then signs with them, and the engine takes

@@ -9,7 +9,7 @@ const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 // The wireframe is the engine's `spec.render` (view `form`); this script parses the command line and prints the text.
-const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { createNodeEngine, rethrowOrExitOnInvalidSpec } = require('./host/engine-node-core.js');
 
 function main() {
   const argv = process.argv.slice(2);
@@ -34,12 +34,7 @@ function main() {
   return createNodeEngine({ env: process.env })
     .run({ op: 'spec.render', input })
     .then((envelope) => {
-      if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
-        makeWritesBlocking(process.stdout, process.stderr);
-        process.stderr.write(`Invalid App Spec:\n${envelope.error.details.errors.map((e) => `  - ${e}`).join('\n')}\n`);
-        process.exit(1);
-      }
-      if (!envelope.ok) rethrow(envelope);
+      if (!envelope.ok) rethrowOrExitOnInvalidSpec(envelope);
       process.stdout.write(envelope.result.text + '\n');
     });
 }

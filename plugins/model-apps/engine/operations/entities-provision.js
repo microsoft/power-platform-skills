@@ -5,8 +5,9 @@
 // environment, and without it answers the plan only.
 //
 // The order and the messages are the command line's, unchanged (engine/features/tables/entities-provision.js): the document is
-// checked first (engine/features/tables/provision-input.js), and a document it refuses is refused INVALID_INPUT with every problem
-// found (details.errors), before any port is called. A dry run answers { ok, dryRun, plan } and calls no port either.
+// checked first (engine/features/tables/provision-input.js), at admission (admit, below), and a document it refuses is refused
+// INVALID_INPUT with every problem found (details.errors), before any port or hook is read. A dry run answers { ok, dryRun, plan } and
+// calls no port either.
 //
 // Its I/O is its environment port, each method pinned once by the engine before run() and read once by the run when it first needs
 // it (takePorts): engine/contract/entities-provision-ports.js says what each is. A host that lacks one is refused
@@ -30,7 +31,7 @@ module.exports = {
   calls: ENTITIES_PROVISION_PORTS,
   services: [],
   conditionalServices: [],
-  uses: ['failure'],
+  uses: [],
   features: 'none',
   input: {
     type: 'object',
@@ -42,15 +43,17 @@ module.exports = {
       languageCode: { type: 'any', description: 'the label language (LCID) to write in, when given' },
     },
   },
-  async run({ input, copy, ports, failure, CODES }) {
-    // 1. The document is checked first: a refused one is answered with every problem found, and nothing is read, written or sent.
+  // 1. The document is checked first: a refused one is answered with every problem found, and nothing is read, written or sent.
+  admit(input) {
     const checked = validateProvisionInput(input.document, { sampleData: input.sampleData === true });
-    if (!checked.ok) {
-      return failure(CODES.INVALID_INPUT, `the provisioning document is not valid: ${checked.errors.join('; ')}. Nothing was read, written or sent.`, {
-        details: { errors: checked.errors },
-        safe: { findings: [{ code: 'invalid', path: ['document'] }] },
-      });
-    }
+    if (checked.ok) return [];
+    return {
+      message: `the provisioning document is not valid: ${checked.errors.join('; ')}. Nothing was read, written or sent.`,
+      findings: [{ code: 'invalid', path: ['document'] }],
+      details: { errors: checked.errors },
+    };
+  },
+  async run({ input, copy, ports }) {
     const opts = { sampleData: input.sampleData === true };
     // 2. Without `apply`, the plan only, from the admitted document as it is (it is only read).
     if (input.apply !== true) return { ok: true, dryRun: true, plan: buildPlan(input.document, opts) };

@@ -377,4 +377,15 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, NODE_CAPABILITIES };
+/**
+ * What a preview shim does with a `spec.render` envelope that is not ok: a SPEC_INVALID answer has the validator's errors printed one
+ * to a line and the process exit 1, so the maker is told what to fix rather than shown a stack; any other is rethrown (above).
+ */
+function rethrowOrExitOnInvalidSpec(envelope) {
+  if (!envelope.error || envelope.error.code !== 'SPEC_INVALID') rethrow(envelope);
+  require('./output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
+  process.stderr.write(`Invalid App Spec:\n${envelope.error.details.errors.map((e) => `  - ${e}`).join('\n')}\n`);
+  process.exit(1);
+}
+
+module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };

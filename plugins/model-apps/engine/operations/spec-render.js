@@ -6,7 +6,8 @@
 //   doc  — the design document markdown (features/app/spec-doc.js) and the design gaps it calls out (features/app/design-gaps.js;
 //          write-app-spec-doc.js). With `envUrl` it also reads,
 //          read-only, which roles the app has there — the one view that needs the environment.
-// Writing the document to a file is the caller's business: the engine returns text.
+// Writing the document to a file is the caller's business: the engine returns text. A spec the app or doc view cannot draw, and that is
+// not structurally valid, is answered SPEC_INVALID with the validator's errors, as the form view answers one (see run).
 //
 // Under safe diagnostics the read's evidence is projected BEFORE the document is drawn (safeAppAccess), so the markdown and the gaps
 // are drawn from authored and engine-owned values only — the rendered text is never filtered afterwards.
@@ -14,6 +15,7 @@
 const { R } = require('../contract/result-schema.js');
 const { APP_ACCESS_STATES } = require('../contract/result-registries.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { isPluginVersion } = require('../contract/app-spec-data.js'); // loaded with the engine (services.js), so not lazily
 const { renderAppPreview } = lazyFunctions(() => require('../features/app/preview.js'));
 const { renderForms } = lazyFunctions(() => require('../features/forms/preview.js'));
 const { renderAppSpecDoc } = lazyFunctions(() => require('../features/app/spec-doc.js'));
@@ -145,8 +147,42 @@ module.exports = {
   // host's parser).
   async run({ input, ports, facts, failure, CODES, tokens, copy, safe = false }) {
     const shared = !(input.view === 'doc' && input.envUrl);
-    const spec = migrateAppSpec(shared ? input.spec : copy(input.spec));
-    if (input.view === 'app') return copy.owned({ view: 'app', text: renderAppPreview(spec) });
+    // A spec a renderer (or the migration) cannot draw is the spec's fault when the structural gate refuses it: answered SPEC_INVALID with
+    // the gate's errors (findings under safe diagnostics), as the form view answers it, rather than as a TypeError met inside a renderer.
+    // A spec the gate passes that still cannot be drawn is the renderer's defect, and its throw is the dispatcher's, as before; so is a
+    // gate that itself throws. Only the drawing is judged so: the environment's read in the doc view is a port's, and its failure its own.
+    // The gate is asked with stand-in facts that pass every URL and the spec's own version floor: these views need no services, so the
+    // run may hold neither a URL parser nor the plugin's version, and without them the gate refuses every URL and every floor (fail
+    // closed) — errors that say nothing about why the drawing failed, and would call a renderer's defect on a valid spec SPEC_INVALID.
+    const standIn = (judged) => ({
+      parseUrl: () => ({ protocol: 'https:', hostname: '' }),
+      pluginVersion: judged !== null && typeof judged === 'object' && isPluginVersion(judged.minimumPluginVersion) ? judged.minimumPluginVersion : null,
+    });
+    const undrawable = (thrown, judged) => {
+      let validation;
+      try {
+        validation = validateAppSpec(judged, { profile: 'structural' }, standIn(judged));
+      } catch {
+        throw thrown;
+      }
+      if (validation.ok) throw thrown;
+      return failure(CODES.SPEC_INVALID, 'the App Spec is not structurally valid, so this view cannot be drawn', { details: { errors: validation.errors } });
+    };
+    let spec;
+    try {
+      spec = migrateAppSpec(shared ? input.spec : copy(input.spec));
+    } catch (thrown) {
+      return undrawable(thrown, input.spec);
+    }
+    if (input.view === 'app') {
+      let text;
+      try {
+        text = renderAppPreview(spec);
+      } catch (thrown) {
+        return undrawable(thrown, spec);
+      }
+      return copy.owned({ view: 'app', text });
+    }
     if (input.view === 'form') {
       const validation = validateAppSpec(spec, { profile: 'structural' }, facts);
       if (!validation.ok) {
@@ -156,8 +192,13 @@ module.exports = {
     }
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
     const read = input.envUrl ? await ports.environment.readAppAccess(input.envUrl, spec, ...(tokens ? [{ tokens }] : [])) : undefined;
-    const { markdown, gaps } = renderDoc(spec, input.envUrl, read, safe);
-    return copy.owned({ view: 'doc', markdown, gaps });
+    let drawn;
+    try {
+      drawn = renderDoc(spec, input.envUrl, read, safe);
+    } catch (thrown) {
+      return undrawable(thrown, spec);
+    }
+    return copy.owned({ view: 'doc', markdown: drawn.markdown, gaps: drawn.gaps });
   },
   // The answer (result-schema.js): what the renderer drew from the spec — and, under safe diagnostics, from the projected evidence
   // only — is authored text, kept whole.

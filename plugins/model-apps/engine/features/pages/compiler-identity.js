@@ -7,7 +7,7 @@
 // bundle's hash below: that bundle is no longer vendored, so no provenance of it can be read, and its hash can never change.
 // The turn request is normalized through the host's `url` port (page-turn-intent.js createTurnIntent), handed in with the reader.
 const { createTurnIntent, incompleteRecord } = require('./page-turn-intent.js');
-const { requirePorts, PORT_MISSING } = require('../../support/required-ports.js');
+const { requirePorts, portMissing } = require('../../support/required-ports.js');
 
 const HEX64 = /^[0-9a-f]{64}$/;
 // The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded
@@ -28,7 +28,7 @@ function vendoredCompiler(ports) {
   const missingKeys = ['core', 'node'].filter((key) => typeof sdkProvenanceKeys[key] !== 'string' || sdkProvenanceKeys[key] === '');
   if (missingKeys.length > 0) {
     const missing = missingKeys.map((key) => `sdkProvenanceKeys.${key}`);
-    throw Object.assign(new TypeError(`compiler-identity vendoredCompiler: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+    throw portMissing(`compiler-identity vendoredCompiler: the host must supply ${missing.join(', ')}`, missing);
   }
   const sdkCoreKey = sdkProvenanceKeys.core;
   const sdkNodeKey = sdkProvenanceKeys.node;

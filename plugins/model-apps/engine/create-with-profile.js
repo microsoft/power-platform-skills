@@ -74,7 +74,7 @@ const { createRedactionScope } = require('./redaction.js');
 const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
-const { pinPorts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
+const { pinPorts, countedFacts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure } = require('./support/lazy-functions.js').lazyFunctions(() => require('./native-views.js'));
 const { NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
 const PINNED = require('./sdk-safe-codes.json');
@@ -121,12 +121,15 @@ const DIAGNOSTICS = Object.freeze(['safe', 'full']);
  * @param {unknown} cause
  * @param {{ SdkError: Function, toSafeError: Function } | null} sdk
  */
-function projectFailure(op, cause, sdk) {
-  // A read-only operation that failed changed nothing; one that mutates may have changed some of it.
+function projectFailure(op, cause, sdk, touch = () => {}) {
+  // A read-only operation that failed changed nothing; one that mutates may have changed some of it (run's conclude may still find
+  // that this invocation touched nothing of its host, and so changed nothing).
   let outcome = op.mutates ? 'unknown' : 'nothing';
   const generic = () => engineError(CODES.OPERATION_FAILED,
     `operation '${op.id}' failed; ${outcome === 'nothing' ? 'it changed nothing' : 'whether it changed anything is not known'}`, { outcome });
   if (!sdk) return generic();
+  // The SDK is the host's object: a read of it, an instanceof on its class and its projection all run code the engine does not own.
+  touch();
   let safe;
   try {
     if (!(cause instanceof sdk.SdkError)) return generic();
@@ -149,8 +152,8 @@ function projectFailure(op, cause, sdk) {
 
 // What `diagnostics: 'full'` hands back for a throw: the error the engine returned before projections existed — the thrown text as
 // the message and the thrown value itself as a non-enumerable cause, so a CLI shim prints and rethrows exactly what it always did.
-function fullFailure(op, cause, sdk) {
-  const safe = projectFailure(op, cause, sdk);
+function fullFailure(op, cause, sdk, touch) {
+  const safe = projectFailure(op, cause, sdk, touch);
   let message = safe.message;
   try {
     message = cause && cause.message ? String(cause.message) : String(cause);
@@ -268,16 +271,12 @@ function createEngineWithProfile(ports, profile, options) {
     };
   }
 
-  // The answer to a refusal before the run: under 'full' the engine's error as it is; under 'safe' a rebuilt one.
-  function refuse(op, error, { fullOp = op ? op.id : null } = {}) {
-    if (full) return { ok: false, op: fullOp, result: null, warnings: [], error };
-    const opId = op ? op.id : null;
-    return { ok: false, op: opId, result: null, warnings: [], error: projector.error(error, opId) };
-  }
+  // The answer to a refusal before the run, with the engine's own error: run's conclude decides its outcome and, under 'safe', rebuilds it.
+  const refuse = (op, error, { fullOp = op ? op.id : null } = {}) => ({ ok: false, op: full ? fullOp : (op ? op.id : null), result: null, warnings: [], error });
   const invalid = (op, message, problems, findings) => engineError(CODES.INVALID_INPUT, message, { details: { problems }, safe: { findings } });
 
   // Steps 1–6 of the run order: the refusal, or what the run needs (the hooks object, whose listener step 7 reads).
-  function admit(request, hooks) {
+  function admit(request, hooks, touch) {
     // The operation's name first: the request's own data property `op` (read without running a getter or a trap), resolved against
     // the registry. A policy-only (policy.js notCallable) or unknown name is the answer whatever the input holds: none of its input is read.
     const opId = request !== null && typeof request === 'object' ? ownData(request, 'op') : undefined;
@@ -354,6 +353,7 @@ function createEngineWithProfile(ports, profile, options) {
     // so a host that lacks one is refused before anything is called.
     let native = null;
     if (op.native) {
+      touch(); // the invocation is the host's ports (native-views.js): judging it reads them
       const judged = admitNative(op, ownData(given, 'invocation'), profile.name);
       if (judged.refusal) return { refusal: refuse(op, capabilityUnavailable(op, judged.refusal.capability, judged.refusal.why)) };
       native = judged.native;
@@ -365,18 +365,18 @@ function createEngineWithProfile(ports, profile, options) {
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
-  async function dispatch(admitted, evidence) {
+  async function dispatch(admitted, evidence, touch) {
     const { op, copy, hooks, notices, native } = admitted;
     loadImplementation(op); // first, before any host port is read: a load failure throws as it did at creation (registry.js)
-    const bindings = pinPorts(ports, op, admitted.input, profile.name !== 'local');
+    const bindings = pinPorts(ports, op, admitted.input, profile.name !== 'local', touch);
     if (bindings.refusal) return refuse(op, bindings.refusal);
-    // Admitted in full (shape, profile and variants, services, declared capabilities, the bound methods' shapes): the warning
-    // listener is read once, now.
+    // Admitted in full (shape, profile and variants, services, capabilities, bound methods): the warning listener is read once, now.
     const listener = hooks.onWarning;
     const onWarning = typeof listener === 'function' ? listener : null;
     // Only a run that does credential work reads the host's redactor and token source and names an identity (bindings.js usesTokens):
     // a run that can obtain no token has no secret to scrub, so its scope is the plain-data check alone.
     const credentialed = usesTokens(op, admitted.input);
+    if (credentialed) touch();
     const scope = createRedactionScope(credentialed ? ports.redact : undefined);
     const cache = credentialed ? tokenPort() : null;
     let tokens = null;
@@ -387,10 +387,11 @@ function createEngineWithProfile(ports, profile, options) {
         tokens = tokensForCall({ source: tokenSource.source, cache, makeCache, scope });
       } catch (thrown) {
         if (full) throw thrown;
-        return { ok: false, op: op.id, result: null, warnings: [], error: projector.error(projectFailure({ id: op.id, mutates: false }, thrown, sdk), op.id) };
+        return { ok: false, op: op.id, result: null, warnings: [], error: projectFailure({ id: op.id, mutates: false }, thrown, sdk, touch) };
       }
     }
     const warnings = [];
+    let wrote = false;
     // A warning that is not plain data is not kept or passed on (redaction.js); the run's answer then says so, rather than look whole.
     let refusedWarning = null;
     const warn = (message) => {
@@ -406,12 +407,10 @@ function createEngineWithProfile(ports, profile, options) {
       // Under 'full' a warning reaches the host as it is given, as it always has; under 'safe' only once the run is known to succeed.
       if (full && onWarning) onWarning(clean);
     };
-    // What an answer the engine makes up may say the run changed: an operation that mutates, or a publication already dispatched
-    // (settle below then adds its facts), may have changed something.
-    const untouched = () => (op.mutates || evidence.published() ? 'unknown' : 'nothing');
+    // An answer the engine makes up says 'unknown' after a mutating operation, a write the run said it asked (`wrote`), or a publication.
+    const untouched = () => (op.mutates || wrote || evidence.published() ? 'unknown' : 'nothing');
     const refuseNotPlain = (thrown, kept) => ({
-      ok: false, op: op.id, result: null, warnings: kept,
-      error: engineError(CODES.NOT_PLAIN_DATA, thrown.message, { outcome: untouched() }),
+      ok: false, op: op.id, result: null, warnings: kept, error: engineError(CODES.NOT_PLAIN_DATA, thrown.message, { outcome: untouched() }),
     });
     // The envelope, held to plain data and scrubbed of every token this run obtained — including one obtained after a warning was
     // already kept. The warnings, the result and every field of the error (its details too) must be plain data in every run, so an
@@ -459,9 +458,7 @@ function createEngineWithProfile(ports, profile, options) {
     // scrubbed. A failure the answer reports in its own domain (an invalid spec, a verify report with missing checks) is findings, as
     // a thrown one's is; an engine value outside its registry is a broken contract, which the boundary answers with the fixed envelope.
     const settleSafe = (envelope) => {
-      const fail = (error) => ({
-        ok: false, op: op.id, result: null, warnings: warnings.length || refusedWarning ? [DROPPED_WARNINGS] : [], error: projector.error(error, op.id),
-      });
+      const fail = (error) => ({ ok: false, op: op.id, result: null, warnings: warnings.length || refusedWarning ? [DROPPED_WARNINGS] : [], error });
       if (!envelope.ok) return fail(envelope.error);
       if (refusedWarning) return fail(engineError(CODES.NOT_PLAIN_DATA, 'a warning is not plain data', { outcome: untouched() }));
       let result;
@@ -484,11 +481,11 @@ function createEngineWithProfile(ports, profile, options) {
       return answer;
     };
     // A failure settled after the run's publication was dispatched says what it may have changed and carries its facts — on the way
-    // in, so the safe projection words it so, and on the way out, as the projection keeps only what its code defines.
+    // in, so the safe projection words it so, and (run's conclude) on the way out, as the projection keeps only what its code defines.
     const settle = (envelope) => {
       const facts = evidence.published();
       const published = (answer) => (facts && !answer.ok ? { ...answer, error: withPublication(answer.error, facts) } : answer);
-      if (!full) return published(settleSafe(published(envelope)));
+      if (!full) return settleSafe(published(envelope));
       const settled = published(settleFull(published(envelope)));
       // The policy's notices are engine-owned text; a request with any (only a constrained one, never the command line's) carries them.
       if (settled.ok && notices.length) return { ...settled, policyNotices: notices.map((n) => ({ code: n.code, message: n.message, details: { ...n.details } })) };
@@ -505,17 +502,16 @@ function createEngineWithProfile(ports, profile, options) {
       return fault ? settle({ ok: false, op: op.id, result: null, warnings, error: faultFailure(fault, { full, outcome: untouched() }) }) : null;
     };
     let answer;
+    const failed = (cause, as = op) => (full ? fullFailure(as, cause, sdk, touch) : projectFailure(as, cause, sdk, touch));
     // A binding that failed to initialize (pinPorts) fails here, where the operation would have read it, through the same path; as
     // nothing was dispatched, it changed nothing even for an operation that mutates.
-    if (bindings.thrown) {
-      const unstarted = { id: op.id, mutates: false };
-      const cause = bindings.thrown.cause;
-      return settle({ ok: false, op: op.id, result: null, warnings, error: full ? fullFailure(unstarted, cause, sdk) : projectFailure(unstarted, cause, sdk) });
-    }
+    const unstarted = { id: op.id, mutates: false };
+    if (bindings.thrown) return settle({ ok: false, op: op.id, result: null, warnings, error: failed(bindings.thrown.cause, unstarted) });
     // A native run's views (native-views.js): opened only now, every check passed, so a request refused anywhere above made none. A
     // composition that cannot become a run (the host signs its own requests) sent nothing, so it changed nothing.
     let nativePorts = null;
     if (native) {
+      touch();
       try {
         const opened = openNative({ op, native, input: admitted.input, scope, parseUrl: services.facts.parseUrl, warn });
         nativePorts = opened.ports;
@@ -523,17 +519,15 @@ function createEngineWithProfile(ports, profile, options) {
         evidence.published = opened.published;
         evidence.fault = opened.fault;
       } catch (cause) {
-        const unstarted = { id: op.id, mutates: false };
-        return settle({ ok: false, op: op.id, result: null, warnings, error: full ? fullFailure(unstarted, cause, sdk) : projectFailure(unstarted, cause, sdk) });
+        return settle({ ok: false, op: op.id, result: null, warnings, error: failed(cause, unstarted) });
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || bindings.ports, facts: runFacts(ownedInputs, services.facts), tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
+      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || bindings.ports, facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; } }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
-      const error = full ? fullFailure(op, cause, sdk) : projectFailure(op, cause, sdk);
-      return settle({ ok: false, op: op.id, result: null, warnings, error });
+      return settle({ ok: false, op: op.id, result: null, warnings, error: failed(cause, wrote ? { id: op.id, mutates: true } : op) });
     }
     const changed = identityChanged() || faulted();
     if (changed) return changed;
@@ -558,6 +552,20 @@ function createEngineWithProfile(ports, profile, options) {
     return settle({ ok: true, op: op.id, result: answer, warnings });
   }
 
+  // The one place a failed run's outcome is decided, after the last host code it runs (the SDK's projector included). A failure's own
+  // 'nothing' or 'partial' stands; an 'unknown' (or none) is 'nothing' only when this invocation's record shows no contact: no member
+  // read, no function called, of the host's ports, services, token source or SDK (hooks are the caller's code, as its request is).
+  // Under 'safe' the error is rebuilt with it (docs/architecture/hosted-operations.md, "What a failure says it changed").
+  function conclude(envelope, contact, facts) {
+    if (envelope.ok) return envelope;
+    const stated = ownData(envelope.error, 'outcome');
+    const outcome = stated === 'nothing' || stated === 'partial' ? stated : (contact ? 'unknown' : 'nothing');
+    const own = { value: outcome, enumerable: true, writable: true, configurable: true };
+    if (full) return outcome === stated || outcome !== 'nothing' ? envelope : { ...envelope, error: Object.defineProperty(envelope.error, 'outcome', own) };
+    const error = projector.error(envelope.error, envelope.op, outcome);
+    return { ...envelope, error: facts ? withPublication(error, facts) : error };
+  }
+
   /**
    * @param {{ op: string, input: object }} request
    * @param {{ onWarning?: (message: string) => void, enabledKinds?: string[] }} [hooks]
@@ -565,14 +573,16 @@ function createEngineWithProfile(ports, profile, options) {
   async function run(request, hooks) {
     let opId = null;
     const evidence = { published: () => null, fault: () => null };
+    let contact = false;
+    const touch = () => { contact = true; };
     try {
-      let admitted = admit(request, hooks);
+      let admitted = admit(request, hooks, touch);
       request = null; // the snapshot is admitted's now, and admitted's is handed on (dispatch)
-      if (admitted.refusal) return admitted.refusal;
+      if (admitted.refusal) return conclude(admitted.refusal, contact, null);
       opId = admitted.op.id;
-      const settled = dispatch(admitted, evidence);
+      const settled = dispatch(admitted, evidence, touch);
       admitted = null;
-      return await settled;
+      return conclude(await settled, contact, evidence.published());
     } catch (thrown) {
       if (full) throw thrown;
       // The fixed envelope already says the effect is not known; a publication the run dispatched adds its facts, which are the

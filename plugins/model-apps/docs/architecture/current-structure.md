@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,800 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 702 | ~172,700 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 702 | ~172,900 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -100,8 +100,8 @@ else, tracked or new, whatever this doc says.
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,800 |
-| `engine/operations/` | 7 | 40 | ~4,300 |
-| `engine/build/` | 6 | 86 | ~21,100 |
+| `engine/operations/` | 7 | 40 | ~4,400 |
+| `engine/build/` | 6 | 86 | ~21,200 |
 | `engine/data/` | 6 | 2 | ~710 |
 | `engine/read/` | 6 | 23 | ~5,500 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
@@ -128,7 +128,7 @@ else, tracked or new, whatever this doc says.
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 98 | ~17,000 |
 | `engine/ports/` | 0 | 29 | ~4,900 |
-| `engine/support/` | 0 | 46 | ~4,500 |
+| `engine/support/` | 0 | 46 | ~4,600 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~30 |
 

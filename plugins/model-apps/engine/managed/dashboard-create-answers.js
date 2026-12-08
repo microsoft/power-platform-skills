@@ -12,7 +12,7 @@
 // nothing in it was read. A body that is neither text nor bytes is taken as the object it is.
 
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
-const { PORT_MISSING } = require('../support/required-ports.js');
+const { portMissing } = require('../support/required-ports.js');
 
 // %TypedArray%.prototype[@@toStringTag] answers the kind of a typed array from its internal slot, and undefined for anything else:
 // unlike `instanceof`, it holds across realms, and a plain object cannot pass for bytes by naming itself.
@@ -64,7 +64,7 @@ function createDashboardCreateAnswers(host) {
     if (typeof port === 'function') taken[name] = port;
     else missing.push(name);
   }
-  if (missing.length) throw Object.assign(new TypeError(`createDashboardCreateAnswers: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length) throw portMissing(`createDashboardCreateAnswers: the host must supply ${missing.join(', ')}`, missing);
   const { sha256Hex, bytesText, absolutePathname } = taken;
 
   function dataverseErrorCode(body) {

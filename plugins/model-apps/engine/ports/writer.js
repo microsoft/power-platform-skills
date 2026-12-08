@@ -68,7 +68,7 @@
 // they are used: the genpage SDK of a pages part handed none (`opts.genpage`: host/genpage-sdk.js makeGenpageSdk, called by the pages
 // phase with the part's arguments) and the ambient route's theme run (host/app-theme-reads.js ambientThemeRunFor, called by run-notes).
 
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 const { PAGE_VIEWS_METHODS } = require('./page-views.js');
 const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore } = require('./managed-bindings-store.js');
@@ -239,13 +239,11 @@ function carriedUnhanded(defaults) {
   }
 }
 
-function portMissing(message, ports) {
-  return Object.assign(new TypeError(message), { code: PORT_MISSING, ports: Object.freeze([...ports]), transient: false });
-}
-
+// `refusal.first` the port and member the take found first missing, where it said (a group's port name has a dot of its own); else
+// portMissing reads them off the first name.
 function refusedWhenUsed(refusal, shape) {
   const refuse = () => {
-    throw portMissing(refusal.message, refusal.ports);
+    throw portMissing(refusal.message, refusal.ports, refusal.first);
   };
   return shape === null ? refuse : Object.freeze(Object.fromEntries(shape.map((method) => [method, refuse])));
 }
@@ -272,13 +270,13 @@ function takeWriterDefaults(where, defaults) {
     } catch (error) {
       if (!error || error.code !== PORT_MISSING) throw error;
       if (WRITER_DEFAULTS_WHEN_USED.includes(name)) {
-        taken[name] = refusedWhenUsed(error, shape);
+        taken[name] = refusedWhenUsed({ message: error.message, ports: error.ports, first: { port: error.port, member: error.member } }, shape);
         if (!unhanded.includes(name)) unhanded.push(name);
       }
       else missing.push(...error.ports);
     }
   }
-  if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length > 0) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing);
   for (const name of Object.keys(WRITER_DEFAULTS_OPTIONAL)) {
     let handed;
     try {

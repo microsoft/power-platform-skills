@@ -11,7 +11,7 @@
 // Its I/O is its environment port, each method pinned once by the engine before run() and read once by the run (takePorts):
 // engine/contract/connection-reference-create-ports.js says what each is. A host that lacks one is refused CAPABILITY_UNAVAILABLE,
 // naming it, before anything is read or sent. A request its command cannot run — no environment, logical name or connector, or a blank
-// one — is refused INVALID_INPUT before any port is called. Under the hosted profile it is off (engine/profiles/hosting.json): the
+// one — is refused INVALID_INPUT at admission (admit, below), before any port or hook is read. Under the hosted profile it is off (engine/profiles/hosting.json): the
 // environment port is an az token and an SDK workspace on the local disk.
 //
 // A settled failure is OPERATION_FAILED with the text the command line prints; a throw is reported by the dispatcher as
@@ -48,15 +48,17 @@ module.exports = {
       authorized: { type: 'array', description: 'the consent keys for destructive changes (configurationAuthorizationKeys), e.g. rebinding it to another connection' },
     },
   },
-  async run({ input, ports, failure, CODES }) {
-    // What the command needs, checked before any port is called: an environment, a logical name and a connector, none blank.
+  // What the command needs, checked before any port or hook is read: an environment, a logical name and a connector, none blank.
+  admit(input) {
     const missing = REQUIRED.filter((key) => blank(input[key]));
-    if (missing.length) {
-      return failure(CODES.INVALID_INPUT, `'${missing[0]}' is required and must not be blank. Nothing was read, written or sent.`, {
-        details: { field: missing[0] },
-        safe: { findings: missing.map((field) => ({ code: 'invalid', path: [field] })) },
-      });
-    }
+    if (!missing.length) return [];
+    return {
+      message: `'${missing[0]}' is required and must not be blank. Nothing was read, written or sent.`,
+      findings: missing.map((field) => ({ code: 'invalid', path: [field] })),
+      details: { field: missing[0] },
+    };
+  },
+  async run({ input, ports, failure, CODES }) {
     // The run is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
     const environment = {
       client: (env) => ports.environment.client(env),

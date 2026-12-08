@@ -4,15 +4,18 @@
 //
 //   runSdkBuild(spec, opts)           the ambient entry every caller uses today: the body, unchanged, behind a prologue that
 //                                     refuses what only an engine entry may hand the build (a third argument, an own `operations`)
-//   createEngineEntry() → {seal, run} one pair per invocation: `seal` (handed only to the invocation's write root) marks the
+//   createEngineEntry() → {seal, run, check}
+//                                     one pair per invocation: `seal` (handed only to the invocation's write root) marks the
 //                                     operations it minted for one attempt lease; `run(spec, opts, sealed)` runs the body over
 //                                     them, and refuses anything the same pair did not seal for a lease that is still ready; what
-//                                     the root carries beside them (`lease.bound`) is handed to the body as its own fourth argument
+//                                     the root carries beside them (`lease.bound`) is handed to the body as its own fourth argument;
+//                                     `check(spec, opts)`, called at the invocation's start, refuses a writer port or default maker
+//                                     the invocation will use and the host left out, before anything is read or sent
 //
 // Both hand the body, after those, the writer's ports (made by `portsOf` and taken at once — engine/ports/writer.js takeWriterPorts —
-// once per pair, and once for the ambient entry, at its first call), the invocation's latches (made once per pair, and once per
-// `entriesOver` for the ambient entry, which is called once per attempt) and the composition's default makers (taken as the ports are:
-// engine/ports/writer.js takeWriterDefaults, once per pair and once for the ambient entry).
+// once per pair, at its check or else its first run, and once for the ambient entry, at its first call), the invocation's latches
+// (made once per pair, and once per `entriesOver` for the ambient entry, which is called once per attempt) and the composition's
+// default makers (taken as the ports are: engine/ports/writer.js takeWriterDefaults, once per pair and once for the ambient entry).
 //
 // Every refusal is decided before anything of the caller's is read: no getter of `spec`, `opts`, the sealed token or the
 // operations runs on a refused call, so a refused call cannot make the build read, send or decide anything. The records live
@@ -96,15 +99,17 @@ const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), 
 
 /**
  * @param {(spec: object, opts: object, ops?: object, bound?: object, ports?: object, invocation?: object, defaults?: object) => Promise<object>} body - the build's private body
- * @param {{ portsOf?: () => object, defaults?: object }} [composition] - `portsOf` makes the writer's ports (sdk-build.js nodeWriterPorts on the
+ * @param {{ portsOf?: () => object, defaults?: object, check?: (spec: object, opts: object, ports: object, defaults?: object) => void }} [composition] - `portsOf` makes the writer's ports (sdk-build.js nodeWriterPorts on the
  *   local route); `defaults` are the makers of what an attempt uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS;
  *   sdk-build.js nodeWriterDefaults), taken as the ports are and handed to the body beside them. A body that takes no ports (a test's) is
- *   handed neither.
+ *   handed neither. `check` refuses, for a pair's `check`, what the build the invocation starts will call and the host left out
+ *   (engine/build/writer/entry.js checkSdkBuild), over the ports and defaults the pair took.
  * @returns {{runSdkBuild: Function, createEngineEntry: Function}}
  */
-function entriesOver(body, { portsOf, defaults } = {}) {
+function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
   if (typeof body !== 'function') throw new TypeError('entriesOver: the build body is required');
   if (portsOf !== undefined && typeof portsOf !== 'function') throw new TypeError('entriesOver: portsOf must be a function');
+  if (checkBuild !== undefined && typeof checkBuild !== 'function') throw new TypeError('entriesOver: check must be a function');
   // Taken as they are made, so every attempt of the invocation runs on what was read then: a host's set that changed between attempts
   // would otherwise hand a retry other ports than the first attempt had (the body takes them again, from this frozen copy).
   const portsNow = () => (portsOf === undefined ? undefined : takeWriterPorts('runSdkBuild', portsOf()));
@@ -172,7 +177,21 @@ function entriesOver(body, { portsOf, defaults } = {}) {
       if (defaultsOfPair === undefined) defaultsOfPair = defaultsNow();
       return body(spec, frozenOpts, record.ops, record.bound, ports, invocation, defaultsOfPair);
     }
-    return Object.freeze({ seal, run });
+    // The invocation's own check, made by its caller at its start (engine/build/apply-run.js), before it signs in, reads, sends or
+    // writes anything: the pair takes the writer's ports and default makers now — the ones its runs then use — and refuses, by name
+    // (PORT_MISSING, never retried), one the host left out that this invocation will call. What it will call is the composition's
+    // `check` to say (engine/build/writer/entry.js checkSdkBuild), from the spec and the options as they are at the start. A
+    // composition with none has a body whose needs the pair cannot know, so the pair takes and refuses nothing for it here: its body
+    // refuses what it calls, when it calls it, as it always did. Not made when the pair is made, so a host that completes its writer
+    // after making the pair, and a plan that never runs the build, are not refused for it. The check makes an earlier refusal, before
+    // the first request; it is not what makes an answer say nothing changed — by then the invocation has called its host's lease.
+    function check(spec, opts) {
+      if (portsOf === undefined || checkBuild === undefined) return;
+      if (ports === undefined) ports = portsNow();
+      if (defaultsOfPair === undefined) defaultsOfPair = defaultsNow();
+      checkBuild(spec, opts, ports, defaultsOfPair);
+    }
+    return Object.freeze({ seal, run, check });
   }
 
   return { runSdkBuild, createEngineEntry };

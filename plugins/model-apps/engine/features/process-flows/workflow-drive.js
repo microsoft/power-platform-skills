@@ -30,7 +30,7 @@ const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
-const { PORT_MISSING } = require('../../support/required-ports.js');
+const { portMissing } = require('../../support/required-ports.js');
 
 const { ACTIVE, DRAFT } = require('../../contract/workflow-states.js');
 const { bindWorkflowPort, workflowPortBound } = require('../../managed/workflow-port-bind.js');
@@ -568,7 +568,7 @@ function takeUnbound(where, host, spec) {
       if (typeof fn === 'function') members[name] = fn; else missing.push(`${group}.${name}`);
     }
   }
-  if (missing.length) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing);
   return Object.freeze(members);
 }
 // The URL port `{ parse }` as taken: its parse read once and called through the port, as a port is called.

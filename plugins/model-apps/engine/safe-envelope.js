@@ -241,10 +241,13 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
     return `operation '${opId}' failed; ${outcome === 'nothing' ? 'it changed nothing' : 'whether it changed anything is not known'}`;
   }
 
-  /** A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null). Never throws. */
-  function error(raw, opId) {
+  /**
+   * A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null), with the outcome the run decided
+   * (`decided`, create-with-profile.js conclude) when it gives one. Never throws.
+   */
+  function error(raw, opId, decided) {
     let code = ownData(raw, 'code');
-    let outcome = oneOf(ownData(raw, 'outcome'), OUTCOMES) || 'unknown';
+    let outcome = oneOf(decided, OUTCOMES) || oneOf(ownData(raw, 'outcome'), OUTCOMES) || 'unknown';
     let rebuilt = null;
     if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(REBUILD, code)) {
       try {

@@ -43,6 +43,43 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
+  spec = refuseWhatTheBuildWillCall(spec, opts, ops !== undefined, ports, defaults);
+  // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
+  // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
+  // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
+  // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
+  // source answering the bytes that were checked (a source saved again after this read is not the one built).
+  if (ports.pageViews.parser === false && may('pages')) ports = require('./pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
+  if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
+  return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
+    // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a
+    // direct caller (a test harness, the changed-only flow, another script) cannot pass an open unit, an unreadable receipt or an
+    // unacknowledged quarantine that the command would have stopped. Local only: a workspace with no receipt adds no request.
+    // A quarantine acknowledgment lets ONE attempt do configuration work; once spent it is dropped, so an automatic re-run asks again.
+    const ack = opts.configurationQuarantineAcknowledgment;
+    const attemptOpts = ack && typeof ack === 'object' && invocation.spentAcks.has(ack) ? { ...opts, configurationQuarantineAcknowledgment: undefined } : opts;
+    // The guard reads the workspace's receipt files, so it is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration).
+    const cleared = defaults.configuration.assertCreatesClear(ports.leases.workspaceOf(opts), {
+      spec, env: opts.env, languageCode: opts.preResolvedLanguageCode, phases: opts.phases,
+      quarantineAcknowledgment: attemptOpts.configurationQuarantineAcknowledgment,
+    });
+    if (cleared.acknowledged) invocation.spentAcks.add(ack);
+    // The lease goes beside the options, not into a copy of them: a copy would read every option at a point no apply ever read them.
+    return runSdkBuildAttempt(spec, attemptOpts, buildLease, ops, bound, ports, invocation, defaults); // the dashboard record writes only under this lease
+  });
+}
+
+// What the build will call of the members its host left out, refused (PORT_MISSING, never retried) before anything is read or sent:
+// the body's own check, before its lease (runSdkBuild), and the engine entry's, at the start of the invocation (checkSdkBuild). Answers
+// the spec the build then reads (the view the check read it through, or the spec itself when the check read none of it).
+// `engineRoute`: the build runs on the engine route, whose theme comes from the lease, never from the defaults.
+// `atInvocationStart`: the check runs before the root has handed the build its page backend (`opts.genpage`), so the default maker of
+// one is not asked for: the body's own check asks for it, once the options show whether the root handed one. And the invocation's apply
+// opens the managed binding store through its own opener and hands it to the build (engine/build/apply-body.js `bindingGroups`), so the
+// store's members are not checked here: that opener takes them, and refuses one the host left out, when it opens the store — after the
+// sign-in check, as before this check existed.
+function refuseWhatTheBuildWillCall(spec, opts, engineRoute, ports, defaults, { atInvocationStart = false } = {}) {
+  const may = (phase) => opts.apply && (opts.phases || PHASES).includes(phase);
   // A composition that handed no page backend maker or no theme run (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED), for a build that
   // will call it, is refused here, typed as the member refuses (PORT_MISSING, never retried), before the lease and before any request —
   // not in the step that calls it, after the solution, the tables and the app were written. What the build will call is read from the
@@ -89,8 +126,8 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   const mayStore = () => (opts.bindingGroups ? declares(() => opts.bindingGroups.store)
     : declares(() => require('./binding-groups.js').createBindingGroupOpeners(ports).opensStore(declared, opts)));
   const willCall = {
-    genpageSdk: () => may('pages') && !opts.genpage && declares(() => (declared.pages || []).length),
-    themeRun: () => ops === undefined && may('app-shell') && declares(() => declared.app && declared.app.theme !== undefined),
+    genpageSdk: () => !atInvocationStart && may('pages') && !opts.genpage && declares(() => (declared.pages || []).length),
+    themeRun: () => !engineRoute && may('app-shell') && declares(() => declared.app && declared.app.theme !== undefined),
     managedContract: () => Boolean(opts.apply) && (declares(() => requestClientOf(opts.provisionSdk || opts.sdk)) || may('dashboards')) && mayStore(),
     formSettlement: () => may('forms') && declaredOn(() => declared.forms, () => require('../../contract/form-order.js').isDeclaredFormOn),
     workflowSettlement: () => (may('business-rules') && declaredOn(() => declared.businessRules, () => require('./common.js').isDeclaredRuleOn))
@@ -117,31 +154,22 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // Asked first, by property descriptor and running no getter (storeAsksNothing): a store whose thirteen members are plain functions
   // cannot be refused, so nothing more of the spec or the options is read for it (the command line's store, whose spec is never
   // wrapped) — the openers take its members themselves, before they read anything, when the build opens it.
-  if (!storeAsksNothing(ports.stores.managedBindings) && opts.apply && !opts.bindingGroups && mayStore()) takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
-  if (checked.size > 0) spec = view;
-  // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
-  // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
-  // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
-  // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
-  // source answering the bytes that were checked (a source saved again after this read is not the one built).
-  if (ports.pageViews.parser === false && may('pages')) ports = require('./pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
-  if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
-  return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
-    // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a
-    // direct caller (a test harness, the changed-only flow, another script) cannot pass an open unit, an unreadable receipt or an
-    // unacknowledged quarantine that the command would have stopped. Local only: a workspace with no receipt adds no request.
-    // A quarantine acknowledgment lets ONE attempt do configuration work; once spent it is dropped, so an automatic re-run asks again.
-    const ack = opts.configurationQuarantineAcknowledgment;
-    const attemptOpts = ack && typeof ack === 'object' && invocation.spentAcks.has(ack) ? { ...opts, configurationQuarantineAcknowledgment: undefined } : opts;
-    // The guard reads the workspace's receipt files, so it is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration).
-    const cleared = defaults.configuration.assertCreatesClear(ports.leases.workspaceOf(opts), {
-      spec, env: opts.env, languageCode: opts.preResolvedLanguageCode, phases: opts.phases,
-      quarantineAcknowledgment: attemptOpts.configurationQuarantineAcknowledgment,
-    });
-    if (cleared.acknowledged) invocation.spentAcks.add(ack);
-    // The lease goes beside the options, not into a copy of them: a copy would read every option at a point no apply ever read them.
-    return runSdkBuildAttempt(spec, attemptOpts, buildLease, ops, bound, ports, invocation, defaults); // the dashboard record writes only under this lease
-  });
+  if (!atInvocationStart && !storeAsksNothing(ports.stores.managedBindings) && opts.apply && !opts.bindingGroups && mayStore()) takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
+  return checked.size > 0 ? view : spec;
+}
+
+/**
+ * The engine entry's check at the start of an invocation (engine/build/entry-pair.js check; engine/build/apply-run.js calls it before
+ * the sign-in check, the first read or request, the journal and the snapshot's invalidation): the writer's ports whole, the default
+ * makers every build calls, and each member the build will call by what the spec and the options say then — the solution's
+ * provisioning for an apply with the solution phase, a settlement for the parts the spec declares — refused by name if the host left it
+ * out. What only the root hands later (the SDK, the page backend, the store's groups) is not known yet: the body's own check, before its
+ * lease, still refuses what it shows, and the store's opener its members. An earlier refusal, not one that says nothing changed.
+ */
+function checkSdkBuild(spec, opts, givenPorts, givenDefaults) {
+  const ports = takeWriterPorts('runSdkBuild', givenPorts);
+  const defaults = takeWriterDefaults('runSdkBuild', givenDefaults);
+  refuseWhatTheBuildWillCall(spec, opts, true, ports, defaults, { atInvocationStart: true });
 }
 
 // One attempt; the phases run in runSdkBuildPhases. This wrapper only carries what an attempt
@@ -183,4 +211,4 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   }
 }
 
-module.exports = { runSdkBuild };
+module.exports = { runSdkBuild, checkSdkBuild };

@@ -40,7 +40,7 @@
 const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../../contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { sha256Hex } = require('../../support/sha256.js');
-const { takePorts, portsOnUse, HELD, PORT_MISSING } = require('../../support/required-ports.js');
+const { takePorts, portsOnUse, portMissing, HELD, PORT_MISSING } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({
   bindings: HELD, entrance: HELD, artifacts: HELD,
@@ -64,7 +64,7 @@ function takeHost(host) {
   try { pendingCode = host === null || host === undefined ? undefined : host.pendingCode; } catch { pendingCode = undefined; }
   if (typeof pendingCode !== 'string' || pendingCode === '') missing.push('pendingCode');
   if (missing.length > 0) {
-    throw Object.assign(new TypeError(`createConfigurationProtected: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+    throw portMissing(`createConfigurationProtected: the host must supply ${missing.join(', ')}`, missing);
   }
   return { ...taken, pendingCode };
 }

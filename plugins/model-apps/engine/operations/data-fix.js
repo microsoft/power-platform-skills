@@ -41,7 +41,7 @@ module.exports = {
   calls: { environment: ['withSession', 'planRequest'], files: FILES, journal: JOURNAL },
   services: [],
   conditionalServices: [],
-  uses: ['failure'],
+  uses: [],
   features: 'none',
   input: {
     type: 'object',
@@ -56,8 +56,11 @@ module.exports = {
       options: { type: 'any', description: '{ batchSize, maxThrottleWaitMs }' },
     },
   },
-  async run({ input, ports, failure, CODES }) {
-    if (!VERBS.includes(input.verb)) return failure(CODES.INVALID_INPUT, `verb must be one of ${VERBS.join(', ')}.`, { details: { field: 'verb' }, safe: { findings: [{ code: 'invalid', path: ['verb'] }] } });
+  // The verb is checked at admission, before any port or hook is read, so its refusal says nothing changed.
+  admit(input) {
+    return VERBS.includes(input.verb) ? [] : { message: `verb must be one of ${VERBS.join(', ')}.`, findings: [{ code: 'invalid', path: ['verb'] }], details: { field: 'verb' } };
+  },
+  async run({ input, ports }) {
     // The engine has already read each declared method once (bindings.js) and refused a missing one before this runs; the runner's
     // factory is handed those methods as the ports it takes once, written as direct calls so every crossing is one the engine pinned.
     const files = {

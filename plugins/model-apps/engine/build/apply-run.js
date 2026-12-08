@@ -46,6 +46,14 @@ async function runApplyCommand(input, ports) {
   const report = (line) => files.report(line);
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here.
   const engineEntry = environment.openEntry();
+  // The writer's ports and default makers this invocation will use, as far as the spec and the options show them now, checked before
+  // the sign-in check, the first read or request, the journal or the snapshot's invalidation (engine/build/entry-pair.js check): a host
+  // that left one out is refused by name (PORT_MISSING, never retried). The pair takes them here, once, and its runs use what was taken.
+  // What the start cannot show (the binding store's members, which the apply's own opener asks for; a composition with no check of its
+  // own) is refused where it is called, as before. Either refusal is earlier than the first request, not proof that nothing changed:
+  // the run is already inside the host's lease. A changed-only apply is not checked here: it may end in a no-op that never calls the
+  // writer, and the build checks what it calls itself when it runs.
+  if (!changedOnly && typeof engineEntry.check === 'function') engineEntry.check(spec, opts);
   // The socket every Dataverse request of this run goes out on: the SDK's clients, the page backend's, and the bootstrap reads. On an
   // apply only the reads made before the root use it (engine/build/host-select.js onceEach says which, and why they are allowed).
   const transport = signing ? environment.transport(env, signing) : environment.transport(env);

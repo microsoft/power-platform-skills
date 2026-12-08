@@ -54,7 +54,7 @@ const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboar
 const { canonicalJson } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
 const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./publish-answer.js');
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 // Function.prototype.bind read off a literal, as required-ports.js reads it: a hosted realm offers no global Function.
 const bind = (() => {}).bind;
 
@@ -1485,7 +1485,7 @@ function createManagedFeatureContract(host) {
       else missing.push(`${group}.${name}`);
     }
   }
-  if (missing.length) throw Object.assign(new TypeError(`createManagedFeatureContract: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length) throw portMissing(`createManagedFeatureContract: the host must supply ${missing.join(', ')}`, missing);
   const { notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused, plainGuid, withWorkflowEffectView } = members;
   const env = Object.freeze({
     receiptStore: ports.receiptStore,

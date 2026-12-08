@@ -42,7 +42,7 @@ const ruleModule = require('../features/process-flows/rule-settlement.js');
 const bpfModule = require('../features/process-flows/bpf-settlement.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 const { uuidV4FromBytes } = require('../ports/entropy.js');
-const { PORT_MISSING, takePorts } = require('../support/required-ports.js');
+const { portMissing, takePorts } = require('../support/required-ports.js');
 const { createCancelController } = require('../ports/cancel.js');
 const { NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
 
@@ -81,7 +81,8 @@ function createRunSettlements(host) {
       // The one refusing slot for every observer (the contract asks once per createAttemptSendObserver), as the Node host hands
       // (host/managed-feature-contract.js receiptStore).
       receiptStore: () => NO_AMBIENT_SLOT,
-      defaultTransport() { throw Object.assign(new Error('a run host hands every send observer its own transport'), { code: PORT_MISSING }); },
+      // The one refusal shape of a missing port (support/required-ports.js portMissing): the observer was handed no transport.
+      defaultTransport() { throw portMissing('a run host hands every send observer its own transport', ['sendObserver.transport'], { port: 'sendObserver', member: 'transport' }); },
       // The clock port's sleep as the port declares it (engine/ports/clock.js: `sleep(ms, { cancel })`). Nothing cancels a settle
       // wait — the Node host's timer could not be cleared either — so each takes a signal of its own that is never cancelled
       // (engine/build/writer/pages-shared-scan.js). It answers undefined, as the Node host's wait does, not the clock's outcome.

@@ -7,10 +7,10 @@ const { requiredCapabilities, capabilityUnavailable, LEGACY } = require('./polic
 const { declared: declaresServices } = require('./services.js');
 
 // The views an operation may declare in `uses`, beyond the input, `copy` and the declared ports, services and tokens.
-const USES = Object.freeze(['warn', 'failure', 'safe']);
+const USES = Object.freeze(['warn', 'failure', 'safe', 'wrote']);
 // Every name operationContext can hand a run. The crossings ratchet (scripts/tests/helpers/architecture.js) accepts a run whose
 // parameter destructures these names only, so a renamed or invented view cannot hide a port behind another name.
-const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe']);
+const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe', 'wrote']);
 
 // The legacy port as an operation sees it: the members it declares and nothing else, frozen. Each member is read where the
 // operation reaches it (`ports.legacy.<member>(…)`), as when the operation read the host's port itself, so a run that fails
@@ -51,12 +51,18 @@ const pinLegacy = (legacy, members) => {
 // rather than failing inside it on `undefined.<member>`. `checkMembers` (every profile but the command line's) also reads each
 // listed member once, here, refuses one that is not a function, and hands the run those very functions. The command line keeps the
 // lazy members of pinLegacy: its host always binds them, and when a run reads which member decides which failure it answers.
-function pinPorts(ports, op, input, checkMembers = false) {
+//
+// Every read made here is contact, told to `touch` before it is made: the port set and each member are the host's values, and a read
+// of one can run the host's code — a getter, a Proxy's trap — which nothing the engine can ask, without running more of the host's code,
+// rules out (a descriptor is itself a trap on a Proxy). A failure that says only that what changed is not known is 'nothing' when no
+// such contact was made (create-with-profile.js conclude); a refusal made here says 'nothing' itself, as it always has.
+function pinPorts(ports, op, input, checkMembers = false, touch = () => {}) {
   let thrown = null;
   // Every throw is counted, and only the first is kept: a read is judged by whether IT threw (the count moved), so a later
   // throwing read is not taken for an absent binding because an earlier throw is already the run's failure.
   let throws = 0;
   const read = (target, name) => {
+    touch();
     try {
       return target[name];
     } catch (cause) {
@@ -68,12 +74,13 @@ function pinPorts(ports, op, input, checkMembers = false) {
   const legacy = op.legacy ? read(ports, LEGACY) : undefined;
   const legacyPortRead = throws === 0;
   const pinned = op.legacy ? { legacy: pinLegacy(legacy, op.legacy) } : {};
+  const refused = (refusal) => ({ refusal });
   for (const capability of requiredCapabilities(op, input)) {
     const before = throws;
     const bound = read(ports, capability);
     if (throws !== before) continue;
     if (bound === null || (typeof bound !== 'object' && typeof bound !== 'function')) {
-      return { refusal: capabilityUnavailable(op, capability, 'which this host declared but did not bind') };
+      return refused(capabilityUnavailable(op, capability, 'which this host declared but did not bind'));
     }
     const methods = (op.calls && op.calls[capability]) || [];
     if (methods.length === 0) {
@@ -85,13 +92,13 @@ function pinPorts(ports, op, input, checkMembers = false) {
       const failedBefore = throws;
       const fn = read(bound, method);
       if (throws !== failedBefore) continue;
-      if (typeof fn !== 'function') return { refusal: capabilityUnavailable(op, capability, `which this host bound without a ${method} method`) };
+      if (typeof fn !== 'function') return refused(capabilityUnavailable(op, capability, `which this host bound without a ${method} method`));
       port[method] = (...args) => Reflect.apply(fn, bound, args);
     }
     pinned[capability] = Object.freeze(port);
   }
   if (op.legacy && legacyPortRead) {
-    const unbound = (why) => ({ refusal: capabilityUnavailable(op, LEGACY, why) });
+    const unbound = (why) => refused(capabilityUnavailable(op, LEGACY, why));
     if (legacy === null || (typeof legacy !== 'object' && typeof legacy !== 'function')) return unbound('which this host did not bind');
     if (checkMembers) {
       const members = {};
@@ -106,6 +113,18 @@ function pinPorts(ports, op, input, checkMembers = false) {
     }
   }
   return { ports: Object.freeze(pinned), thrown };
+}
+
+/**
+ * The run's facts (services.js, snapshot.js runFacts) with each function among them — the host's URL parser, its decoder — counted as
+ * contact (`touch`) when called, as a port's are: the values are the host's, so calling one runs code the engine does not own.
+ */
+function countedFacts(facts, touch) {
+  const counted = { ...facts };
+  for (const [name, value] of Object.entries(facts)) {
+    if (typeof value === 'function') counted[name] = (...args) => { touch(); return value(...args); };
+  }
+  return Object.freeze(counted);
 }
 
 /**
@@ -132,6 +151,9 @@ function operationContext(op, views) {
   if (uses.includes('warn')) context.warn = views.warn;
   if (uses.includes('failure')) Object.assign(context, { failure: views.failure, CODES: views.CODES });
   if (uses.includes('safe')) context.safe = views.safe;
+  // An operation that changes no environment but writes a file says so here once it asked for a write it cannot show was refused
+  // before writing: a failure after that, an identity change included, says what changed is not known (create-with-profile.js).
+  if (uses.includes('wrote')) context.wrote = views.wrote;
   return Object.freeze(context);
 }
 
@@ -146,4 +168,4 @@ function assertContextDeclarations(operations) {
   }
 }
 
-module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, usesTokens, operationContext, assertContextDeclarations };
+module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext, assertContextDeclarations };

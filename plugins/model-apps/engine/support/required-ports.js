@@ -32,7 +32,11 @@
 // I/O, and uses only what it took.
 // The refusal is a TypeError (a caller's mistake, as engine/transport/http-client.js refuses an incomplete host) whose `code` is
 // 'PORT_MISSING' — the code engine/ports/shape.js gives a required property that is absent — and whose `ports` lists what is missing,
-// e.g. ['scratch.remove', 'loadMakerSdk'], in the order of `spec`.
+// e.g. ['scratch.remove', 'loadMakerSdk'], in the order of `spec`. `port` and `member` name the first of them as a host reads it: the
+// port ('scratch', or a group's 'stores.pageOwnership') and the method it lacks ('remove'), or null for a port that is itself a
+// function, held whole or a marker. `transient` is false: a retry of the same composition cannot supply what the host did not hand
+// (engine/transport/retry-policy.js). Every refusal of a missing port is made by `portMissing`, so a host reads one shape wherever the
+// port was found missing (engine/ports/writer.js refuses its defaults so too).
 // `HELD` in place of a method list takes a port that is held whole, as itself, whatever its methods (engine/index.js takes the
 // capability object's members so; a run pins their methods later): a callable function, or an object that is not a list. A revoked
 // Proxy, an array or a primitive is refused like a missing port.
@@ -65,9 +69,33 @@ function read(get) {
 // throws (ECMA-262 IsArray, step 3: https://tc39.es/ecma262/#sec-isarray). Nothing of `fn` itself — no name, no length — is read.
 const callable = (fn) => typeof fn === 'function' && read(() => isArray(fn)) === false;
 
+// The one refusal of a missing port (see the head of this file). `names` the ordered list; `first`, the port and member of its first
+// name where the caller knows them (examine below, whose group ports also have dots), else read off that name: everything before its
+// last dot is the port and the rest the member ('configuration.protectedConfigurationFor'), and a name with no dot is a port with no
+// member ('themeRun'). Own properties in this order: code, ports, port, member, transient.
+function portMissing(message, names, first) {
+  const list = Object.freeze([...names]);
+  let port = null;
+  let member = null;
+  if (first !== undefined) ({ port, member } = first);
+  else if (list.length > 0) {
+    const name = String(list[0]);
+    const dot = name.lastIndexOf('.');
+    port = dot === -1 ? name : name.slice(0, dot);
+    member = dot === -1 ? null : name.slice(dot + 1);
+  }
+  return Object.assign(new TypeError(message), { code: PORT_MISSING, ports: list, port, member, transient: false });
+}
+
 // The check both entries share; `take` false binds nothing, so requirePorts does exactly what it did before takePorts existed.
 function examine(where, ports, spec, take) {
   const missing = [];
+  // The first missing entry as a port and a member, recorded where it is found: a group's port name has a dot of its own
+  // ('stores.open'), so the list's text alone cannot say whether its last segment is a method.
+  let first;
+  const lack = (port, member) => {
+    if (first === undefined) first = { port, member };
+  };
   const taken = {};
   const groups = new Map();
   const groupOf = (head) => {
@@ -86,17 +114,23 @@ function examine(where, ports, spec, take) {
     const port = holder === null || holder === undefined ? undefined : read(() => holder[key]);
     if (methods === HELD) {
       if (typeof port === 'function' ? callable(port) : port !== null && typeof port === 'object' && read(() => isArray(port)) === false) into[key] = port;
-      else missing.push(name);
+      else {
+        missing.push(name);
+        lack(name, null);
+      }
       continue;
     }
     if (methods === null) {
-      if (!callable(port)) missing.push(name);
-      else if (take) into[key] = boundTo(port, holder);
+      if (!callable(port)) {
+        missing.push(name);
+        lack(name, null);
+      } else if (take) into[key] = boundTo(port, holder);
       continue;
     }
     const wrongShape = methods.length === 0 ? typeof port !== 'object' || read(() => isArray(port)) !== false : typeof port !== 'object' && typeof port !== 'function';
     if (port === null || wrongShape) {
       missing.push(...(methods.length ? methods.map((m) => `${name}.${m}`) : [name]));
+      lack(name, methods.length ? methods[0] : null);
       continue;
     }
     if (methods.length === 0) {
@@ -106,15 +140,15 @@ function examine(where, ports, spec, take) {
     const own = {};
     for (const method of methods) {
       const fn = read(() => port[method]);
-      if (!callable(fn)) missing.push(`${name}.${method}`);
-      else if (take) own[method] = boundTo(fn, port);
+      if (!callable(fn)) {
+        missing.push(`${name}.${method}`);
+        lack(name, method);
+      } else if (take) own[method] = boundTo(fn, port);
     }
     into[key] = Object.freeze(own);
   }
   for (const [head, group] of groups) taken[head] = Object.freeze(group.taken);
-  if (missing.length > 0) {
-    throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
-  }
+  if (missing.length > 0) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing, first);
   return Object.freeze(taken);
 }
 
@@ -181,4 +215,4 @@ function portsOnUse(where, ports, spec) {
   };
 }
 
-module.exports = { requirePorts, takePorts, portsOnUse, PORT_MISSING, HELD };
+module.exports = { requirePorts, takePorts, portsOnUse, portMissing, PORT_MISSING, HELD };

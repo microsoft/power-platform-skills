@@ -17,8 +17,8 @@
 // engine/contract/solution-settings-ports.js says what each is. A host that lacks one is refused CAPABILITY_UNAVAILABLE, naming it,
 // before anything is read or changed; so is a host whose tokens() answers anything but the live Set (after the file checks, before
 // the environment is asked anything). A request its command cannot run — an import without an environment, package or settings
-// file; a template with no out file, or naming a solution and a package, or neither — is refused INVALID_INPUT before any port is
-// called, by the rule the command line holds its flags to (engine/contract/solution-settings-request.js). Under the hosted profile
+// file; a template with no out file, or naming a solution and a package, or neither — is refused INVALID_INPUT at admission
+// (admit, below), before any port, hook or token source is read, by the rule the command line holds its flags to (engine/contract/solution-settings-request.js). Under the hosted profile
 // it is off (engine/profiles/hosting.json): the environment port is pac and an az token, the files port the local file system.
 //
 // A failure is the thrown error, which the dispatcher reports as OPERATION_FAILED with its text and keeps as the cause under full
@@ -53,17 +53,19 @@ module.exports = {
       settingsPath: { type: 'string', description: 'import: the deployment-settings file to apply' },
     },
   },
-  async run({ input, ports, failure, CODES }) {
-    // What the command needs, checked before any port is called: the command line's own rule (settingsRequestProblem), so an import
-    // without an environment, package or settings file, a template with no out file, or one naming both sources or neither, is
-    // refused here, with nothing read, written or sent.
+  // What the command needs, checked before any port, hook or token source is read: the command line's own rule (settingsRequestProblem),
+  // so an import without an environment, package or settings file, a template with no out file, or one naming both sources or neither,
+  // is refused here, with nothing read, written or sent.
+  admit(input) {
     const problem = settingsRequestProblem(input.command, input, (key) => `'${key}'`);
-    if (problem) {
-      return failure(CODES.INVALID_INPUT, `${input.command}: ${problem.message}. Nothing was read, written or sent.`, {
-        details: { field: problem.fields[0] },
-        safe: { findings: problem.fields.map((field) => ({ code: 'invalid', path: [field] })) },
-      });
-    }
+    if (!problem) return [];
+    return {
+      message: `${input.command}: ${problem.message}. Nothing was read, written or sent.`,
+      findings: problem.fields.map((field) => ({ code: 'invalid', path: [field] })),
+      details: { field: problem.fields[0] },
+    };
+  },
+  async run({ input, ports, failure, CODES }) {
     // The run is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
     const environment = {
       sdkFirst: (env, plan) => ports.environment.sdkFirst(env, plan),

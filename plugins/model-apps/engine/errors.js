@@ -5,7 +5,10 @@
 // `outcome` says what is known about the target environment when the error was returned:
 //   'nothing' — the operation changed nothing in the environment and nothing in the maker's sources or workspace records (every
 //              refusal is this). Reads, transient lock files and an empty workspace folder made on the way do not count: a refusal
-//              may come after a read, or under a lease, and still be 'nothing';
+//              may come after a read, or under a lease, and still be 'nothing'. Through the engine a failure that says 'unknown'
+//              (or nothing) answers 'nothing' when the run touched none of its host — no member read and no function called of its
+//              ports, services, token source or SDK — decided once the run has ended (create-with-profile.js conclude;
+//              docs/architecture/hosted-operations.md, "What a failure says it changed");
 //   'partial' — some changes were made and some were not;
 //   'unknown' — an answer was lost, so whether a change landed is not known.
 // `retry` says whether the same request may succeed later without being changed.

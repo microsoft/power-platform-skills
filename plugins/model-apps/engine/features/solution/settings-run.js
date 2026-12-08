@@ -11,7 +11,7 @@ const { settingsOf, filledNames, sanitizer, recordStagedTypes, sdkLead, decodeXm
 const { templateRefusal, importRefusal, pacOnlyFeatureMessages, lookUpJob, COMPOSED_MESSAGE, CONCURRENCY_REFUSAL_CODE, IMPORT_MAX_SENDS, IMPORT_RETRY_BUDGET_MS } = require('./settings-transport.js');
 const { PROOF_LOG } = require('./import-job-proof.js');
 const { scrub } = require('../../support/token-scrub.js');
-const { takePorts } = require('../../support/required-ports.js');
+const { takePorts, portMissing } = require('../../support/required-ports.js');
 const { SETTINGS_PORTS, PORT_REFUSED } = require('../../contract/solution-settings-ports.js');
 // The reason pac was asked, as it is shown. The sentence for a feature of pac's that the file holds is the plugin's own: pacOnlyFeatureMessages builds it from the file's KEYS and the SDK's wording, and
 // importRefusal sent the file to pac only because the SDK's error was exactly it. It holds no value, so it is shown as it is; looked at by the sanitizer, "en" would be found in "deployment" and the
@@ -397,8 +397,9 @@ function withTokens(ports) {
     Reflect.apply(SET_VALUES, tokens, []);
   } catch {
     const got = tokens === null ? 'null' : Array.isArray(tokens) ? 'an array' : typeof tokens === 'object' ? 'an object that is not a Set' : typeof tokens;
-    throw Object.assign(new TypeError(`environment.tokens() must answer the live Set of the access tokens the run sends; it answered ${got}. Nothing was sent or written.`), {
-      code: 'PORT_MISSING', missing: ['environment.tokens'], [PORT_REFUSED]: true,
+    // The one refusal shape of a missing port (support/required-ports.js portMissing), with the list the settings facade reads (missing).
+    throw Object.assign(portMissing(`environment.tokens() must answer the live Set of the access tokens the run sends; it answered ${got}. Nothing was sent or written.`, ['environment.tokens']), {
+      missing: ['environment.tokens'], [PORT_REFUSED]: true,
     });
   }
   const live = Object.freeze({ [Symbol.iterator]: () => Reflect.apply(SET_VALUES, tokens, []) });
