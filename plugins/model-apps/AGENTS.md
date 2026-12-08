@@ -7801,8 +7801,8 @@ codes and paths of the findings, and on every authored text (a refusal only `hos
 a named one, and is counted). An answer that is not a complete envelope for the operation asked never
 agrees, and a spec is graded only on exactly those eight operations. An operation that throws under
 both profiles is a crash, not an agreement: it passes only where `evals/model-apps/engine/known-crashes.json`
-lists it (106 malformed corpus specs today, on which the command line crashes the same way), and a
-listed crash that no longer happens fails until its line is removed — the list only shrinks. Offline
+lists it. A listed crash that no longer happens fails until its line is removed — the list only shrinks.
+The list is empty now that the former app-preview crashes return structural findings instead. Offline
 and deterministic. By default it takes the committed specs and
 every 10th corpus spec (CI); `--tier smoke` the committed specs only; `--tier full` the whole corpus.
 `evals/model-apps/engine/tests/parity.test.js` runs the same comparison on a small subset and plants
