@@ -100,6 +100,54 @@ test('authoring validator allows valid v2/v3 imports and rejects missing, mismat
   );
 });
 
+test('authoring validator catches P0 Tamagui v3 rendering regressions without flagging valid v3/Tailwind or v2 code', () => {
+  const v3Support = { family: 'v3', tailwindAvailable: true, issues: [] };
+  const v2Support = { family: 'v2', tailwindAvailable: false, issues: [] };
+
+  const validV3 = `
+    import { Button, Sheet } from 'tamagui';
+    import { View, Text } from '@tamagui/tailwind';
+    export const Screen = () => (
+      <View className="p-4 bg-surface0">
+        <Text className="text-left text-text0 leading-[20px]" aria-label="Title">Hello</Text>
+        <Button size="md" bg="accentBase" opacity="press:0.85">Save</Button>
+      </View>
+    );
+  `;
+  assert.deepEqual(validateTamaguiAuthoring(validV3, v3Support).issues, []);
+
+  // v2 syntax remains allowed on v2 apps.
+  const validV2 = `
+    import { YStack, Paragraph, Button } from 'tamagui';
+    export const Screen = () => (
+      <YStack p="$4" bg="$surface0">
+        <Paragraph lineHeight={20}>Body</Paragraph>
+        <Button size="$4" pressStyle={{ opacity: 0.85 }}>Save</Button>
+      </YStack>
+    );
+  `;
+  assert.deepEqual(validateTamaguiAuthoring(validV2, v2Support).issues, []);
+
+  // The same v2 patterns are rejected on v3 apps.
+  const v2InV3Issues = validateTamaguiAuthoring(validV2, v3Support).issues.join('\n');
+  assert.match(v2InV3Issues, /removed pressStyle/);
+  assert.match(v2InV3Issues, /bare token names/);
+  assert.match(v2InV3Issues, /font-size multiplier/);
+
+  const sheetFrame = `import { Sheet } from 'tamagui'; export const S = () => <Sheet.Frame />;`;
+  assert.match(validateTamaguiAuthoring(sheetFrame, v3Support).issues.join('\n'), /Sheet\.Frame/);
+
+  const styleLineHeight = `import { Paragraph } from 'tamagui'; export const P = () => <Paragraph style={{ lineHeight: 20 }}>Hi</Paragraph>;`;
+  assert.match(validateTamaguiAuthoring(styleLineHeight, v3Support).issues.join('\n'), /font-size multiplier/);
+
+  // Explicit ratio (e.g. 1.4) and explicit px string ("20px") are valid in v3.
+  const validLineHeights = `import { Paragraph } from 'tamagui'; export const P = () => <><Paragraph lineHeight={1.4}>A</Paragraph><Paragraph lineHeight="20px">B</Paragraph></>;`;
+  assert.deepEqual(validateTamaguiAuthoring(validLineHeights, v3Support).issues, []);
+
+  const nestedPortal = `import { TamaguiProvider } from 'tamagui'; import { PortalProvider } from '@tamagui/portal'; export const R = ({ c }) => <TamaguiProvider config={c}><PortalProvider shouldAddRootHost /></TamaguiProvider>;`;
+  assert.match(validateTamaguiAuthoring(nestedPortal, v3Support).issues.join('\n'), /already mounts PortalProvider/);
+});
+
 test('a customer route named generated is validated while generated service output stays excluded', t => {
   const root = project(t, { tamagui: '2.4.5', '@tamagui/core': '2.4.5' });
   const content = `import { View } from '@tamagui/tailwind'; export const Screen = () => <View className="p-4" />;`;

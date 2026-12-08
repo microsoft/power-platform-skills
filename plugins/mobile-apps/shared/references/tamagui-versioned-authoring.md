@@ -55,10 +55,26 @@ import { Button, Text, YStack } from 'tamagui';
   `Sheet.Background`; preserve surface versus layout ownership.
 - Control sizes are `xs`, `sm`, `md`, `lg`, `xl`, not numbered token strings.
   Keep explicit dimensions when preserving an existing control's appearance.
-- A numeric Tamagui line height is a ratio in v3. Preserve pixel line heights
-  with explicit `px` strings. Raw React Native styles keep numeric pixel values.
+- A numeric Tamagui line height is a ratio in v3 — **including inside
+  `style={{ lineHeight: 20 }}` on Tamagui `Text`/`Paragraph`** (passing `20`
+  multiplies `20 × fontSize = 280px` per line on Android and iOS, pushing
+  controls off-screen). Always use explicit `px` strings (`lineHeight="20px"`,
+  `style={{ lineHeight: "20px" }}`, or Tailwind `leading-[20px]`) on Tamagui
+  text elements. Only raw React Native `Text` uses numeric pixel `lineHeight`.
 - `PowerAppsProvider` owns the Tamagui, portal and toast infrastructure. Do not
-  add a second provider or app-level toast root.
+  add a second provider or app-level toast root. Likewise, `TamaguiProvider`
+  from `'tamagui'` already mounts `PortalProvider` — never nest a second
+  `<PortalProvider shouldAddRootHost>` inside it (causes web hydration
+  mismatches).
+- On Expo Web, Tamagui v3 / `@tamagui/tailwind` elements (`View`, `Text`,
+  `Button`, `Input`) expect standard WAI-ARIA props (`aria-label`, `role`,
+  `aria-live`), not React Native `accessibilityLabel` / `accessibilityRole` /
+  `accessibilityLiveRegion` (which emit React DOM prop warnings on web). Keep
+  React Native accessibility props on raw `react-native` `Pressable` elements.
+- On Expo Web, React Native `<Pressable>` renders a `<button>` (default
+  `text-align: center`). Always add `text-left` to `@tamagui/tailwind` `<Text>`
+  elements nested inside `<Pressable>` so card titles and metadata stay
+  left-aligned across web and native.
 - The Host selects native versus web animation drivers. For custom presets,
   use `createPowerAppsTamaguiAnimations` from the Host's `config/tamaguiConfig`
   entry when that API is present in the selected Host. Preserve the preset

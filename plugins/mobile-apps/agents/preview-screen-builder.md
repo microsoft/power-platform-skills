@@ -102,6 +102,11 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 - Keep Tamagui controls and their behavior props, e.g.
   `<Button bg="accentBase"><Button.Text color="accentOnAccent">Mark complete</Button.Text></Button>`.
   Raw React Native elements still take their colors from `useThemeTokens()`.
+- Prevent web/native rendering regressions in v3/Tailwind: add `text-left` on
+  `@tamagui/tailwind` `<Text>` inside `<Pressable>` (web `<button>` defaults to
+  centered text), use WAI-ARIA (`aria-label`, `role`, `aria-live`) on Tamagui
+  v3 elements, and use explicit `"px"` strings or `leading-[20px]` for pixel
+  `lineHeight` (numeric `lineHeight` on Tamagui v3 text is a multiplier).
 - Icons are `Ionicons` from `@expo/vector-icons`.
 - Keep titles clear of the status bar and actions clear of the home indicator and tab bar: a `SafeAreaView` from `react-native-safe-area-context` around the screen, and `BottomActionBar` for a sticky bottom action.
 - Content reads left-aligned, Tamagui's default; centre only empty states.

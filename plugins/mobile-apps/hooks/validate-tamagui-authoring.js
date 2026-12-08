@@ -6,11 +6,15 @@ const path = require('node:path');
 const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
 
 const TAMAGUI_IMPORT = /(?:from\s+|require\s*\(\s*)['"](tamagui(?:\/[^'"]*)?|@tamagui\/[^'"]*)['"]/g;
+const V2_REMOVED_JSX_PROP = /\b(?:pressStyle|hoverStyle|focusStyle)\s*=/;
+const V2_TOKEN_PROP = /\b(?:bg|backgroundColor|color|borderColor|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|rounded|borderRadius|fontSize|size|minH|maxH|minW|maxW)\s*=\s*["']\$(?!\{)[a-zA-Z0-9_-]+["']/;
+const V3_NUMERIC_PIXEL_LINE_HEIGHT = /\blineHeight\s*(?:=\s*\{\s*([4-9]|\d{2,})(?:\.\d+)?\s*\}|:\s*([4-9]|\d{2,})(?:\.\d+)?\b)/;
 
 function validateTamaguiAuthoring(content, support) {
   const issues = [];
+  const warnings = [];
   const imports = [...content.matchAll(TAMAGUI_IMPORT)];
-  if (!imports.length) return { issues, warnings: [] };
+  if (!imports.length) return { issues, warnings };
 
   const usesTailwind = imports.some(match => match[1] === '@tamagui/tailwind');
   if (usesTailwind && !support.tailwindAvailable) {
@@ -22,7 +26,24 @@ function validateTamaguiAuthoring(content, support) {
   if (!['v2', 'v3'].includes(support.family)) {
     issues.push(`Installed Tamagui setup (${support.family || 'unconfigured'}) is not verified. Restore the reviewed dependencies before authoring Tamagui screens.`);
   }
-  return { issues: [...new Set(issues)], warnings: [] };
+  if (support.family === 'v3') {
+    if (V2_REMOVED_JSX_PROP.test(content)) {
+      issues.push('Tamagui v3 removed pressStyle/hoverStyle/focusStyle props. Use flat conditional values (for example opacity="press:0.85") or Tailwind state utilities.');
+    }
+    if (/\bSheet\.Frame\b/.test(content)) {
+      issues.push('Tamagui v3 removed Sheet.Frame. Use Sheet.Container and Sheet.Background instead.');
+    }
+    if (V2_TOKEN_PROP.test(content)) {
+      issues.push('Tamagui v3 uses bare token names (or Tailwind classes), not v2 $token strings such as bg="$surface0" or size="$4".');
+    }
+    if (V3_NUMERIC_PIXEL_LINE_HEIGHT.test(content)) {
+      issues.push('Tamagui v3 treats numeric lineHeight on Tamagui Text/Paragraph (including inside style={{ lineHeight: 20 }}) as a font-size multiplier, causing giant line heights on Android/iOS. Use an explicit px string (lineHeight="20px") or Tailwind leading-[20px].');
+    }
+    if (/import\s*\{[^}]*\bTamaguiProvider\b[^}]*\}\s*from\s*['"]tamagui['"]/.test(content) && /<PortalProvider\b/.test(content)) {
+      issues.push('TamaguiProvider from "tamagui" already mounts PortalProvider; remove the nested PortalProvider to prevent web hydration mismatches.');
+    }
+  }
+  return { issues: [...new Set(issues)], warnings: [...new Set(warnings)] };
 }
 
 function main(input) {
