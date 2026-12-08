@@ -40,6 +40,9 @@ if (explicitReport) {
   try {
     const reportPath = path.resolve(explicitReport);
     const summary = validateReport(reportPath);
+    if (auditRunId && summary.auditRunId !== auditRunId) {
+      throw new Error('Report AUDIT_RUN_ID does not match --auditRunId.');
+    }
     let telemetryStatus = 'not_requested';
     if (auditRunId && dataPath) {
       try {

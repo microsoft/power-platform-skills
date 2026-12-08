@@ -130,6 +130,34 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
 .filter-btn:hover{border-color:var(--border-light);color:var(--text);}
 .filter-btn.active{background:var(--accent-bg);border-color:var(--accent-border);color:var(--accent);}
 .filter-count{font-family:var(--mono);font-size:10px;margin-left:4px;opacity:0.7;}
+.filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.filter-select{padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:12px;font-family:var(--sans);max-width:260px;}
+.filter-select-label{font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;}
+.filter-summary{font-size:12px;color:var(--text-dim);margin-left:auto;}
+
+/* Issue index, buckets, and votes */
+.issue-id{margin-top:12px;font-size:10px;color:var(--text-dim);font-family:var(--mono);word-break:break-all;}
+.finding-main{flex:1;min-width:0;}
+.finding-buckets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.bucket{font-size:10px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);color:var(--text-dim);white-space:nowrap;}
+.vote-group{display:flex;gap:4px;flex-shrink:0;}
+.vote-btn{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius-sm);padding:1px 8px;cursor:pointer;font-size:13px;line-height:1.5;color:var(--text-dim);font-family:var(--sans);}
+.vote-btn:hover{border-color:var(--border-light);background:var(--surface2);}
+.vote-btn.vote-up.active{background:var(--pass-bg);border-color:var(--pass);color:var(--pass);}
+.vote-btn.vote-down.active{background:var(--critical-bg);border-color:var(--critical);color:var(--critical);}
+
+/* Feedback panel */
+.feedback-panel{position:sticky;top:0;z-index:5;background:var(--surface);border:1px solid var(--accent-border);border-radius:var(--radius);padding:12px 16px;margin:14px 0 6px;box-shadow:var(--shadow-4);display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.feedback-stats{font-size:13px;color:var(--text);flex:1;min-width:200px;}
+.feedback-stats strong{color:var(--text-bright);}
+.feedback-title{font-size:14px;font-weight:700;color:var(--text-bright);margin-bottom:2px;}
+.feedback-details{font-size:11px;color:var(--text-dim);line-height:1.6;margin-top:4px;}
+.feedback-details summary{cursor:pointer;color:var(--accent);font-weight:600;}
+.feedback-note{font-size:11px;color:var(--text-dim);line-height:1.6;margin-top:2px;}
+.feedback-submit{padding:6px 14px;border:1px solid var(--accent);border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);}
+.feedback-submit:disabled{opacity:0.45;cursor:not-allowed;}
+.feedback-status{flex-basis:100%;font-size:12px;color:var(--pass);line-height:1.6;}
+.feedback-status code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:3px;}
 
 /* Responsive */
 @media(max-width:768px){
@@ -187,7 +215,7 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
           <div style="margin:4px 0 2px;">
             <span id="ovVerdict" style="font-size:30px;font-weight:800;line-height:1.2;">&mdash;</span>
           </div>
-          <div id="ovVerdictNote" style="font-size:11px;color:var(--text-dim);margin-bottom:4px;">&nbsp;</div>
+          <div id="ovVerdictNote" style="font-size:13px;color:var(--text);line-height:1.5;margin-bottom:4px;">&nbsp;</div>
           <h3 style="margin-top:18px;">Category Scores</h3>
           <div class="card" id="ovCategoryBox" style="line-height:1.7;"></div>
         </div>
@@ -215,6 +243,26 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div class="filter-bar" id="filterBar" style="margin-bottom:0;"></div>
           <button class="filter-btn" id="expandAllBtn" style="white-space:nowrap;">Expand All</button>
+        </div>
+        <div class="filter-row">
+          <label class="filter-select-label" for="categoryFilter">Category</label>
+          <select class="filter-select" id="categoryFilter"></select>
+          <label class="filter-select-label" for="dimensionFilter">Dimension</label>
+          <select class="filter-select" id="dimensionFilter"></select>
+          <span class="filter-summary" id="filterSummary"></span>
+        </div>
+        <div class="feedback-panel" id="feedbackPanel" style="display:none;">
+          <div class="feedback-stats">
+            <div class="feedback-title">Help make this audit match real-world use</div>
+            <div id="feedbackCounts"></div>
+            <div class="feedback-note">Vote &#128077; or &#128078; on each issue, then submit. <strong>Only your votes are shared; your site data stays private.</strong></div>
+            <details class="feedback-details">
+              <summary>What's shared?</summary>
+              Each vote, with an anonymous issue ID and its category, dimension, and severity. No titles, tables, roles, permissions, file paths, or site names.
+            </details>
+          </div>
+          <button class="feedback-submit" id="feedbackSubmitBtn" disabled>Submit votes</button>
+          <div class="feedback-status" id="feedbackStatus" style="display:none;"></div>
         </div>
         <div id="findingsContainer" style="margin-top:16px;"></div>
       </div>
@@ -278,7 +326,10 @@ const INVENTORY = __JSON_INVENTORY_DATA__;
 // Each item: { name, table, scope, roles, read, create, write, delete, append, appendto }
 
 const SCORECARD = __JSON_SCORECARD_DATA__;
-// null when scoring was skipped, else { categories:[{name,score}], reportPaths:[{label,path}] }
+// null when scoring was skipped, else { categories:[{name,score}], verdictReason, reportPaths:[{label,path}] }
+
+const AUDIT_RUN_ID = __JSON_AUDIT_RUN_ID__;
+// Opaque random run id (UUID v4) used to join issue feedback to the audit run; null disables feedback.
 
 // Tab navigation
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -336,45 +387,223 @@ document.getElementById('findingsDesc').textContent =
 document.getElementById('invDesc').textContent =
   INVENTORY.length + ' table permission' + (INVENTORY.length !== 1 ? 's' : '') + ' currently configured.';
 
-// Filter bar
-let activeFilter = 'all';
+// Issue buckets. Category ids and dimension ids match the audit's scoring model.
+const CATEGORY_INFO = {
+  'over-exposure':  'Over-Exposure (Security)',
+  'under-exposure': 'Under-Exposure (Usability & Coverage)',
+  'correctness':    'Correctness (Validity & Alignment)'
+};
+const DIMENSION_INFO = {
+  'privilege-calibration':    { label: 'Privilege calibration',    category: 'over-exposure' },
+  'anonymous-access-hygiene': { label: 'Anonymous access hygiene', category: 'over-exposure' },
+  'security-posture':         { label: 'Security posture',         category: 'over-exposure' },
+  'intent-coverage':          { label: 'Intent coverage',          category: 'under-exposure' },
+  'table-coverage':           { label: 'Table coverage',           category: 'under-exposure' },
+  'role-completeness':        { label: 'Role completeness',        category: 'under-exposure' },
+  'scope-correctness':        { label: 'Scope correctness',        category: 'correctness' },
+  'data-model-alignment':     { label: 'Data model alignment',     category: 'correctness' },
+  'internal-consistency':     { label: 'Internal consistency',     category: 'correctness' }
+};
+function categoryOf(f) { return (DIMENSION_INFO[f.dimension] || {}).category || ''; }
+function dimensionLabel(d) { return (DIMENSION_INFO[d] || {}).label || d; }
+
+// BEGIN issue-hash
+// SHA-256 (FIPS 180-4) in plain JS: crypto.subtle is async and may be missing
+// when the report is opened from disk. Tests check it against Node's crypto.
+const SHA256_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+];
+function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const padded = new Uint8Array(((bytes.length + 9 + 63) >> 6) << 6);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  const bitLength = bytes.length * 8;
+  view.setUint32(padded.length - 8, Math.floor(bitLength / 0x100000000));
+  view.setUint32(padded.length - 4, bitLength >>> 0);
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const W = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+      const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA256_K[i] + W[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  return H.map(x => x.toString(16).padStart(8, '0')).join('');
+}
+// Deterministic issue id from non-identifying values only. Must match
+// issueHash() in scripts/lib/audit-feedback.js.
+function issueHash(auditRunId, f) {
+  return sha256Hex(['power-pages-audit-permissions-issue/v1', auditRunId || '', f.id, f.dimension, f.severity].join('\n'));
+}
+// END issue-hash
+
+// Display order: every major issue, then every minor issue, each group in FINDINGS order.
+const ORDERED = FINDINGS.filter(f => f.severity === 'major').concat(FINDINGS.filter(f => f.severity === 'minor'));
+const ID_OF = new Map(ORDERED.map(f => [f, issueHash(AUDIT_RUN_ID, f)]));
+const FINDING_OF = new Map(ORDERED.map(f => [ID_OF.get(f), f]));
+
+// Filters
+const filters = { severity: 'all', category: 'all', dimension: 'all' };
+function matchesFilters(f, ignore) {
+  return (ignore === 'severity' || filters.severity === 'all' || f.severity === filters.severity) &&
+    (ignore === 'category' || filters.category === 'all' || categoryOf(f) === filters.category) &&
+    (ignore === 'dimension' || filters.dimension === 'all' || f.dimension === filters.dimension);
+}
 function renderFilterBar() {
   const c = document.getElementById('filterBar');
-  const counts = { all: FINDINGS.length, major: majorCount, minor: minorCount };
+  const pool = ORDERED.filter(f => matchesFilters(f, 'severity'));
+  const counts = { all: pool.length, major: pool.filter(f => f.severity === 'major').length, minor: pool.filter(f => f.severity === 'minor').length };
   const labels = { all: 'All', major: 'Major', minor: 'Minor' };
   let html = '';
   Object.entries(labels).forEach(([key, label]) => {
-    if (counts[key] === 0 && key !== 'all') return;
-    html += '<button class="filter-btn ' + (activeFilter === key ? 'active' : '') + '" data-filter="' + escAttr(key) + '">' + esc(label) + '<span class="filter-count">' + counts[key] + '</span></button>';
+    if (counts[key] === 0 && key !== 'all' && filters.severity !== key) return;
+    html += '<button class="filter-btn ' + (filters.severity === key ? 'active' : '') + '" data-filter="' + escAttr(key) + '">' + esc(label) + '<span class="filter-count">' + counts[key] + '</span></button>';
   });
   c.innerHTML = html;
+  renderSelect('categoryFilter', 'category', Object.keys(CATEGORY_INFO), k => CATEGORY_INFO[k], categoryOf);
+  const dims = Object.keys(DIMENSION_INFO).filter(d => filters.category === 'all' || DIMENSION_INFO[d].category === filters.category);
+  renderSelect('dimensionFilter', 'dimension', dims, dimensionLabel, f => f.dimension);
 }
-function setFilter(f) {
-  activeFilter = f;
+function renderSelect(id, key, options, labelOf, valueOf) {
+  const el = document.getElementById(id);
+  const pool = ORDERED.filter(f => matchesFilters(f, key));
+  let html = '<option value="all">All (' + pool.length + ')</option>';
+  options.forEach(o => {
+    const n = pool.filter(f => valueOf(f) === o).length;
+    if (n === 0 && filters[key] !== o) return;
+    html += '<option value="' + escAttr(o) + '"' + (filters[key] === o ? ' selected' : '') + '>' + esc(labelOf(o)) + ' (' + n + ')</option>';
+  });
+  el.innerHTML = html;
+  el.value = filters[key];
+}
+function setFilter(key, value) {
+  filters[key] = value;
+  if (key === 'category' && value !== 'all' && filters.dimension !== 'all' &&
+      (DIMENSION_INFO[filters.dimension] || {}).category !== value) {
+    filters.dimension = 'all';
+  }
   renderFilterBar();
   renderFindings();
+}
+
+// Feedback: one vote per issue, kept in localStorage per run so a reload keeps it.
+const FEEDBACK_ENABLED = typeof AUDIT_RUN_ID === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(AUDIT_RUN_ID) && ORDERED.length > 0;
+const FEEDBACK_STORE_KEY = 'ppAuditFeedback:v2:' + AUDIT_RUN_ID;
+const MAX_RATED_ISSUES = 100;
+let votes = {};
+function loadVotes() {
+  if (!FEEDBACK_ENABLED) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(FEEDBACK_STORE_KEY) || '{}');
+    Object.keys(saved).forEach(id => {
+      if (FINDING_OF.has(id) && (saved[id] === 'up' || saved[id] === 'down')) votes[id] = saved[id];
+    });
+  } catch (e) { votes = {}; }
+}
+function saveVotes() {
+  try { localStorage.setItem(FEEDBACK_STORE_KEY, JSON.stringify(votes)); } catch (e) { /* storage unavailable; votes stay in memory */ }
+}
+function setVote(issueId, vote) {
+  if (!FINDING_OF.has(issueId)) return;
+  if (votes[issueId] === vote) delete votes[issueId];
+  else votes[issueId] = vote;
+  saveVotes();
+  renderFindings();
+  renderFeedbackPanel();
+  document.getElementById('feedbackStatus').style.display = 'none';
+}
+function renderFeedbackPanel() {
+  const panel = document.getElementById('feedbackPanel');
+  if (!FEEDBACK_ENABLED) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const rated = Object.keys(votes).length;
+  const ups = Object.values(votes).filter(v => v === 'up').length;
+  document.getElementById('feedbackCounts').innerHTML =
+    '<strong>' + rated + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' voted' +
+    ' &middot; &#128077; ' + ups + ' &middot; &#128078; ' + (rated - ups);
+  document.getElementById('feedbackSubmitBtn').disabled = rated === 0 || rated > MAX_RATED_ISSUES;
+}
+function feedbackFileName() { return 'permissions-audit-feedback-' + AUDIT_RUN_ID + '.json'; }
+function submitFeedback() {
+  const issues = Object.keys(votes).sort().map(id => {
+    const f = FINDING_OF.get(id);
+    return { issueId: id, category: categoryOf(f), dimension: f.dimension, severity: f.severity, vote: votes[id] };
+  });
+  if (!issues.length || issues.length > MAX_RATED_ISSUES) return;
+  const feedback = {
+    kind: 'power-pages-audit-permissions-feedback',
+    schemaVersion: 1,
+    auditRunId: AUDIT_RUN_ID,
+    totalIssueCount: ORDERED.length,
+    issues: issues
+  };
+  const blob = new Blob([JSON.stringify(feedback, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = feedbackFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  const status = document.getElementById('feedbackStatus');
+  status.innerHTML = '&#10003; Votes saved to <code>' + esc(feedbackFileName()) + '</code> in your downloads folder. ' +
+    'To send them, tell the agent <strong>&ldquo;Submit my audit votes.&rdquo;</strong>';
+  status.style.display = '';
 }
 
 // Render findings
 function renderFindings() {
   const c = document.getElementById('findingsContainer');
-  const filtered = activeFilter === 'all' ? FINDINGS : FINDINGS.filter(f => f.severity === activeFilter);
-
-  const order = { major: 0, minor: 1 };
-  const sorted = [...filtered].sort((a, b) => (order[a.severity] ?? 99) - (order[b.severity] ?? 99));
+  const shown = ORDERED.filter(f => matchesFilters(f));
+  document.getElementById('filterSummary').textContent = 'Showing ' + shown.length + ' of ' + ORDERED.length;
 
   let html = '';
-  sorted.forEach(f => {
+  shown.forEach(f => {
     const sev = sevConfig[f.severity] || sevConfig.minor;
+    const hid = ID_OF.get(f);
+    const shortId = hid.slice(0, 8);
     const fid = escAttr(f.id);
     const fsev = escAttr(f.severity);
     const rc = rootCauseOf(f);
+    const cat = categoryOf(f);
+    const vote = votes[hid];
     html += '<div class="finding-card" id="finding-' + fid + '">' +
       '<div class="finding-header">' +
         '<span class="severity severity-' + fsev + '">' + esc(sev.label) + '</span>' +
-        '<span class="finding-title">' + esc(f.title) + '</span>' +
+        '<div class="finding-main">' +
+          '<span class="finding-title">' + esc(f.title) + '</span>' +
+          '<div class="finding-buckets">' +
+            (cat ? '<span class="bucket" title="Category">' + esc(CATEGORY_INFO[cat]) + '</span>' : '') +
+            '<span class="bucket" title="Dimension">' + esc(dimensionLabel(f.dimension)) + '</span>' +
+          '</div>' +
+        '</div>' +
         (rc ? '<span class="rc ' + rc.cfg.cls + '">' + esc(rc.cfg.label) + '</span>' : '') +
         (f.table ? '<span class="finding-table">' + esc(f.table) + '</span>' : '') +
+        (FEEDBACK_ENABLED ? '<span class="vote-group">' +
+          '<button class="vote-btn vote-up' + (vote === 'up' ? ' active' : '') + '" data-vote="up" data-issue-id="' + escAttr(hid) + '" title="Useful, accurate issue" aria-label="Upvote issue ' + esc(shortId) + '" aria-pressed="' + (vote === 'up') + '">&#128077;</button>' +
+          '<button class="vote-btn vote-down' + (vote === 'down' ? ' active' : '') + '" data-vote="down" data-issue-id="' + escAttr(hid) + '" title="Not useful or inaccurate" aria-label="Downvote issue ' + esc(shortId) + '" aria-pressed="' + (vote === 'down') + '">&#128078;</button>' +
+        '</span>' : '') +
         '<span class="finding-chevron">&#9654;</span>' +
       '</div>' +
       '<div class="finding-body">' +
@@ -384,14 +613,19 @@ function renderFindings() {
         (f.details ? '<div style="margin-top:10px;font-size:12px;color:var(--text);line-height:1.7;">' + esc(f.details) + '</div>' : '') +
         (f.reasoning ? '<div style="margin-top:10px;"><div class="field-label">Reasoning</div><div class="reasoning-block">' + esc(f.reasoning) + '</div></div>' : '') +
         (f.fix ? '<div style="margin-top:8px;"><div class="field-label">Suggested Fix</div><div class="fix-block"><strong>Fix:</strong> ' + esc(f.fix) + '</div></div>' : '') +
+        '<div class="issue-id" title="Anonymous issue ID (SHA-256)">Issue ID: ' + esc(hid) + '</div>' +
       '</div>' +
     '</div>';
   });
 
-  if (sorted.length === 0) {
+  if (shown.length === 0) {
     html = '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:14px;">No issues for this filter.</div>';
   }
+  const open = new Set(Array.from(c.querySelectorAll('.finding-card.expanded')).map(card => card.id));
   c.innerHTML = html;
+  c.querySelectorAll('.finding-card').forEach(card => {
+    if (allExpanded || open.has(card.id)) card.classList.add('expanded');
+  });
 }
 
 // Expand/Collapse All
@@ -447,9 +681,10 @@ function renderOverviewScore() {
     vEl.textContent = safe ? 'Safe to go' : 'Needs revision';
     vEl.style.color = safe ? 'var(--pass)' : 'var(--critical)';
   }
-  set('ovVerdictNote', safe
+  var reason = typeof S.verdictReason === 'string' ? S.verdictReason.trim() : '';
+  set('ovVerdictNote', reason || (safe
     ? 'No major issues identified.'
-    : majorCount + ' major issue' + (majorCount === 1 ? '' : 's') + ' identified.');
+    : majorCount + ' major issue' + (majorCount === 1 ? '' : 's') + ' identified.'));
 
   var catHtml = (S.categories || []).map(function(c){
     var pct = Math.max(0, Math.min(100, ((c.score||0)/5)*100));
@@ -483,14 +718,21 @@ document.getElementById('expandAllBtn').addEventListener('click', toggleExpandAl
 // Event delegation — no inline onclick handlers
 document.addEventListener('click', function(e) {
   var btn = e.target.closest('.filter-btn[data-filter]');
-  if (btn) { setFilter(btn.dataset.filter); return; }
+  if (btn) { setFilter('severity', btn.dataset.filter); return; }
+  var vb = e.target.closest('.vote-btn[data-vote]');
+  if (vb) { setVote(vb.dataset.issueId, vb.dataset.vote); return; }
   var hdr = e.target.closest('.finding-header');
   if (hdr) { hdr.closest('.finding-card').classList.toggle('expanded'); }
 });
+document.getElementById('categoryFilter').addEventListener('change', function(e) { setFilter('category', e.target.value); });
+document.getElementById('dimensionFilter').addEventListener('change', function(e) { setFilter('dimension', e.target.value); });
+document.getElementById('feedbackSubmitBtn').addEventListener('click', submitFeedback);
 
 // Init
+loadVotes();
 renderFilterBar();
 renderFindings();
+renderFeedbackPanel();
 renderInventory();
 renderOverviewScore();
 </script>

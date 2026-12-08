@@ -56,6 +56,10 @@ const ROOT_CAUSES = Object.freeze([
 ]);
 
 const SCORING_STATUSES = Object.freeze(["complete", "partial"]);
+
+// crypto.randomUUID() always produces RFC 4122 version 4, variant 10xx, in
+// lowercase hex, e.g. 5d0602d4-01f1-40e0-aa89-102b70ba4bda.
+const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const VERDICTS = Object.freeze(["safe_to_go", "needs_revision", "not_scored"]);
 
 const ROOT_CAUSE_KEYS = Object.freeze({
@@ -117,9 +121,33 @@ function validateFindings(findings) {
   }
 }
 
+const VERDICT_REASON_MAX_LENGTH = 200;
+
+function validateVerdictReason(reason, counts) {
+  if (typeof reason !== "string" || !reason.trim()) {
+    throw new Error("SCORECARD.verdictReason must be a non-empty string.");
+  }
+  const text = reason.trim();
+  if (/[\r\n]/.test(text)) throw new Error("SCORECARD.verdictReason must be a single line.");
+  if (text.length > VERDICT_REASON_MAX_LENGTH) {
+    throw new Error(`SCORECARD.verdictReason must be at most ${VERDICT_REASON_MAX_LENGTH} characters.`);
+  }
+  const [pattern, lead] = counts.major > 0
+    ? [/^Needs revision due to major issues?\b/i, "Needs revision due to major issues"]
+    : counts.minor > 0
+      ? [/^Only minor issues?\b/i, "Only minor issues"]
+      : [/^No issues\b/i, "No issues"];
+  if (!pattern.test(text)) {
+    throw new Error(`SCORECARD.verdictReason must start with "${lead}".`);
+  }
+}
+
 function validateScorecard(scorecard, findings) {
   if (scorecard === null) return;
-  const categories = scorecard?.categories;
+  if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard)) {
+    throw new Error("SCORECARD must be an object or null.");
+  }
+  const categories = scorecard.categories;
   if (!Array.isArray(categories) || categories.length !== CATEGORIES.length) {
     throw new Error(`SCORECARD.categories must contain exactly ${CATEGORIES.length} entries.`);
   }
@@ -140,6 +168,7 @@ function validateScorecard(scorecard, findings) {
       throw new Error(`${entry.name} score is ${entry.score}; expected ${expected}.`);
     }
   });
+  validateVerdictReason(scorecard.verdictReason, countIssues(findings));
 }
 
 function validateAuditData(data) {
@@ -154,6 +183,15 @@ function validateAuditData(data) {
   }
   validateFindings(data.FINDINGS_DATA);
   validateScorecard(data.SCORECARD_DATA, data.FINDINGS_DATA);
+}
+
+// The report embeds the opaque run id so issue feedback can be joined to the
+// run's completion event. It is null when telemetry produced no run id.
+function validateAuditRunId(value) {
+  if (value !== null && (typeof value !== "string" || !UUID_V4_RE.test(value))) {
+    throw new Error("AUDIT_RUN_ID must be a random UUID v4 or null.");
+  }
+  return value;
 }
 
 function scriptText(html) {
@@ -191,7 +229,7 @@ function validateSummary(html, scorecard, majorCount) {
 
 function validateReport(reportPath) {
   const html = fs.readFileSync(reportPath, "utf8");
-  if (/__(?:(?:HTML|ATTR|JSON|RAW)_)?(?:SITE_NAME|AUDIT_DESC|SUMMARY|FINDINGS_DATA|INVENTORY_DATA|SCORECARD_DATA)__/.test(html)) {
+  if (/__(?:(?:HTML|ATTR|JSON|RAW)_)?(?:SITE_NAME|AUDIT_DESC|SUMMARY|FINDINGS_DATA|INVENTORY_DATA|SCORECARD_DATA|AUDIT_RUN_ID)__/.test(html)) {
     throw new Error("Audit report has unreplaced data placeholders.");
   }
   const script = scriptText(html);
@@ -201,10 +239,12 @@ function validateReport(reportPath) {
   if (!Array.isArray(inventory)) throw new Error("INVENTORY must be an array.");
   const scorecard = readConst(script, "SCORECARD");
   validateScorecard(scorecard, findings);
+  const auditRunId = validateAuditRunId(readConst(script, "AUDIT_RUN_ID"));
   const issueCounts = countIssues(findings);
   return {
     findings,
     scorecard,
+    auditRunId,
     issueCounts,
     verdict: validateSummary(html, scorecard, issueCounts.major),
   };
@@ -373,12 +413,14 @@ module.exports = {
   ROOT_CAUSES,
   ROOT_CAUSE_KEYS,
   SCORING_STATUSES,
+  UUID_V4_RE,
   VERDICTS,
   countIssues,
   deriveAuditMetrics,
   scoreFromIssues,
   validateAuditData,
   validateAuditMetrics,
+  validateAuditRunId,
   validateFindings,
   validateReport,
   validateScorecard,

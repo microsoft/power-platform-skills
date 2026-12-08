@@ -17,7 +17,9 @@
 //
 // Rules:
 //   - only `audit_permissions_run_completed` is accepted; run start is local
-//     state only and emits nothing, so no other event shape may pass
+//     state only and emits nothing, so no other event shape may pass. The
+//     user-initiated `audit_permissions_feedback_submitted` event has its own
+//     closed gate, assertSafeFeedbackEvent(), below
 //   - envelope and top-level keys are a closed set with typed, bounded values
 //   - `eventInfo` contains exactly `auditPermissions`
 //   - `auditPermissions` matches an exact shape for success or failure
@@ -27,11 +29,21 @@
 
 const {
   SCORING_STATUSES,
+  UUID_V4_RE,
   VERDICTS,
   validateAuditMetrics,
 } = require("./audit-report-validation");
+const {
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_DIMENSIONS,
+  FEEDBACK_SEVERITIES,
+  FEEDBACK_VOTES,
+  ISSUE_ID_RE,
+  validateFeedbackPayload,
+} = require("./audit-feedback");
 
 const EVENT_COMPLETED = "audit_permissions_run_completed";
+const EVENT_FEEDBACK = "audit_permissions_feedback_submitted";
 const METRICS_SCHEMA_VERSION = 1;
 
 const FAILURE_STAGES = Object.freeze([
@@ -48,10 +60,8 @@ const FAILURE_STAGES = Object.freeze([
   "unknown_controlled_failure",
 ]);
 
-// crypto.randomUUID() always produces RFC 4122 version 4, variant 10xx, e.g.
-//   5d0602d4-01f1-40e0-aa89-102b70ba4bda
-// Only lowercase hex is accepted because randomUUID() never emits uppercase.
-const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+// crypto.randomUUID() always produces RFC 4122 version 4 (see UUID_V4_RE in
+// audit-report-validation). Only lowercase hex is accepted.
 
 // Standard context values (plugin/OS/agent versions and names) are short
 // product tokens such as "2.7.2", "Mac", "25.0.0", "6.5.0-1025-azure",
@@ -202,16 +212,89 @@ function assertSafeOutgoingEvent(event) {
   return event;
 }
 
+// Issue feedback is a separate, user-initiated event with its own closed
+// shape: no outcome or duration, and `eventInfo` holds exactly
+// `auditPermissionsFeedback`. Its `issues` array is the only array allowed.
+const FEEDBACK_KEYS = Object.freeze(COMMON_KEYS.filter((key) => key !== "outcome" && key !== "durationMs"));
+const ALLOWED_FEEDBACK_STRINGS = new Set([
+  ...FEEDBACK_CATEGORIES,
+  ...FEEDBACK_DIMENSIONS,
+  ...FEEDBACK_SEVERITIES,
+  ...FEEDBACK_VOTES,
+]);
+// 100 rated issues with 64-character hash ids serialize to about 17 KB.
+const MAX_FEEDBACK_EVENT_INFO_BYTES = 20480;
+const MAX_FEEDBACK_EVENT_BYTES = 22528;
+
+function assertNoFreeFormFeedbackValues(value, key, depth) {
+  if (depth > 4) reject("feedback_too_deep");
+  if (typeof value === "string") {
+    if (key === "auditRunId") {
+      if (!UUID_V4_RE.test(value)) reject("run_id");
+      return;
+    }
+    if (key === "issueId") {
+      if (!ISSUE_ID_RE.test(value)) reject("issue_id");
+      return;
+    }
+    if (!ALLOWED_FEEDBACK_STRINGS.has(value)) reject("free_form_string");
+    return;
+  }
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value) || value < 0) reject("number");
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (key !== "issues" || depth !== 1) reject("array");
+    for (const item of value) assertNoFreeFormFeedbackValues(item, "", depth + 1);
+    return;
+  }
+  if (!isPlainObject(value)) reject("value_type");
+  for (const [childKey, child] of Object.entries(value)) {
+    assertNoFreeFormFeedbackValues(child, childKey, depth + 1);
+  }
+}
+
+function assertSafeFeedbackEvent(event) {
+  if (!hasExactKeys(event, ["name", "data"])) reject("envelope");
+  if (typeof event.name !== "string" || !STREAM_NAME_RE.test(event.name)) reject("stream_name");
+
+  const data = event.data;
+  if (!isPlainObject(data)) reject("data");
+  if (data.eventName !== EVENT_FEEDBACK) reject("event_name");
+  if (!hasExactKeys(data, FEEDBACK_KEYS, OPTIONAL_CONTEXT_KEYS)) reject("keys");
+  if (data.severity !== "Info") reject("severity");
+
+  assertContext(data);
+
+  if (!hasExactKeys(data.eventInfo, ["auditPermissionsFeedback"])) reject("event_info");
+  const payload = data.eventInfo.auditPermissionsFeedback;
+  try {
+    validateFeedbackPayload(payload);
+  } catch {
+    reject("feedback_payload");
+  }
+  assertNoFreeFormFeedbackValues(payload, "", 0);
+
+  if (byteLength(data.eventInfo) > MAX_FEEDBACK_EVENT_INFO_BYTES) reject("event_info_size");
+  if (byteLength(event) > MAX_FEEDBACK_EVENT_BYTES) reject("event_size");
+  return event;
+}
+
 function isSafeContextToken(value) {
   return typeof value === "string" && CONTEXT_TOKEN_RE.test(value);
 }
 
 module.exports = {
   EVENT_COMPLETED,
+  EVENT_FEEDBACK,
   FAILURE_STAGES,
   MAX_EVENT_BYTES,
   MAX_EVENT_INFO_BYTES,
+  MAX_FEEDBACK_EVENT_BYTES,
+  MAX_FEEDBACK_EVENT_INFO_BYTES,
   UUID_V4_RE,
+  assertSafeFeedbackEvent,
   assertSafeOutgoingEvent,
   isSafeContextToken,
 };

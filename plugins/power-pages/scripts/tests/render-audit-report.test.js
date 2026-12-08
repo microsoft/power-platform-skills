@@ -41,8 +41,10 @@ const SAMPLE_DATA = {
       { name: 'Under-Exposure (Usability & Coverage)', score: 5 },
       { name: 'Correctness (Validity & Alignment)', score: 5 },
     ],
+    verdictReason: 'Needs revision due to major issues such as anonymous read of staff contact details.',
     reportPaths: [{ label: 'HTML report', path: 'docs/permissions-audit.html' }],
   },
+  AUDIT_RUN_ID: '11111111-1111-4111-8111-111111111111',
 };
 
 function render(t, data) {
