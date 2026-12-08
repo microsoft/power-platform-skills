@@ -7,11 +7,103 @@ const {
   attr,
   textOf,
 } = require('./xml-lite.js');
+const { REDACTED, namesCredential, withheldValue, markReported } = require('./pcf-credentials.js');
+
+const WITHHELD_TEXT = Object.freeze({ type: 'text', value: REDACTED });
+// What a column's logical name looks like: all lower case — letters, digits and `_`, beginning with a letter (a custom column's
+// begins with its publisher's prefix and `_`).
+// See: https://learn.microsoft.com/power-apps/developer/data-platform/entity-attribute-metadata ("LogicalName: All lower-case
+// name. For example: accountnumber") and https://learn.microsoft.com/power-apps/developer/data-platform/customize-entity-metadata
+// (the customization prefix: alphanumeric, starting with a letter, followed by an underscore).
+const COLUMN_LOGICAL_NAME = /^[a-z][a-z0-9_]*$/;
+// … and what a key written in lower case looks like, which such a name is not taken for: 32 or more letters and digits with no
+// `_` among them and at least one digit. (A column's name of that length has its publisher's prefix and the `_` after it.)
+const LOWER_CASE_KEY = /^(?=[a-z]*[0-9])[a-z0-9]{32,}$/;
 
 const CUSTOM_CONTROL_CLASSID = '{F9A8A302-114E-466A-B582-6771B2AE0D92}';
 const FORMXML_CLIENT_FACTORS = Object.freeze({ phone: '0', tablet: '1', web: '2' });
 const CLIENT_BY_FACTOR = Object.freeze(Object.fromEntries(Object.entries(FORMXML_CLIENT_FACTORS).map(([name, factor]) => [factor, name])));
 const ALL_FACTORS = Object.freeze(Object.values(FORMXML_CLIENT_FACTORS));
+
+// A static parameter is a literal typed into the form designer, and a control that calls a service is often given that service's
+// key this way:
+//   <customControl formFactor="2" name="new_Contoso.Controls.Map">
+//     <parameters><value>new_address</value><apiKey static="true" type="SingleLine.Text">c2VjcmV0a2V5</apiKey></parameters>
+//   </customControl>
+// The check compares such a value and never needs to show it. So what a result REPORTS is a copy in which a value held under a
+// credential's name (lib/pcf-credentials.js namesCredential) reads `<redacted>`, in every form the result returns the same thing in:
+//   - the cell's and the control's XML nodes (`cell.cell`, `cell.control`): an element so named loses its text, its descendants and
+//     its attributes' values, an attribute so named its value — a classic control keeps its parameters there, inside the cell;
+//   - each control entry's parameters, `{ static, type, value }`, and a `<data-set>`'s members: these are a second view of the same
+//     XML, so they are built from the nodes AS THEY ARE REPORTED (reportedParametersElement). A parameter's `value` is the text of
+//     everything under it, and built from the form's own nodes it would spell out a credential held deeper down under an ordinary
+//     parameter's name. A STATIC parameter so named keeps its `static` and `type` and loses its value; a bound one's value is a
+//     column's name and is shown.
+// A value that carries nothing (an empty one) stays as it is: nothing was there. The check itself reads the form's own nodes
+// (describeCell with no option), so it compares every value as it is.
+
+// A node of lib/xml-lite.js as it is reported: { type: 'element', name, attrs, children, line } | { type: 'text', value }.
+// An element whose NAME is a credential's is reported by that name and by whether it holds anything: its value is replaced as one
+// unit, however the form spells it —
+//   <apiKey>c2Vj</apiKey>   <apiKey><part>c2Vj</part></apiKey>   <credentials><item>c2Vj</item></credentials>   <password value="c2Vj" />
+// — its text, its descendants and each of its attributes. An element that holds nothing stays as it is: nothing was there.
+function reportedNode(node) {
+  if (!node || node.type !== 'element') return node;
+  if (namesCredential(node.name)) {
+    const attrs = {};
+    for (const [name, value] of Object.entries(node.attrs)) attrs[name] = withheldValue(value);
+    return { ...node, attrs, children: holdsText(node) ? [WITHHELD_TEXT] : [] };
+  }
+  const attrs = {};
+  for (const [name, value] of Object.entries(node.attrs)) attrs[name] = namesCredential(name) ? withheldValue(value) : value;
+  return { ...node, attrs, children: node.children.map(reportedNode) };
+}
+
+// Whether an element holds a value in its text, at any depth, or in an attribute of a descendant.
+function holdsText(node) {
+  return node.children.some((child) => (child.type === 'text'
+    ? child.value.trim() !== ''
+    : Object.values(child.attrs).some((value) => String(value).trim() !== '') || holdsText(child)));
+}
+
+// A control entry's `<parameters>` as its projection is built from: each child as it is reported.
+//   <parameters>
+//     <value>new_rating</value>                                              a bound parameter: the column's name
+//     <apiKey static="true" type="SingleLine.Text">c2Vj…</apiKey>            a static one named as a credential: its value goes
+//     <options static="true" type="Multiple"><apiKey>c2Vj…</apiKey></options>   an ordinary one: what it holds is reported as nodes are
+//     <apiKeys><part>c2Vj…</part></apiKeys>                                  named as a credential and holding elements: no column name
+//     <data-set name="records"><apiKey>c2Vj…</apiKey>…</data-set>            a data-set: reported as any node
+//   </parameters>
+// A parameter's own element keeps its attributes whatever its name: `static` and `type` say what kind of parameter it is. Only a
+// parameter named as a credential that is BOUND keeps its text, the name of the column it is bound to: one with no `static`
+// attribute (or `static="false"`) that holds text alone, and whose text can BE a column's logical name (COLUMN_LOGICAL_NAME) and
+// is not a key by its shape (`local/SignIn+9==` and 32 lower-case hex characters are no column). Anything else under a
+// credential's name is taken for a literal here, though the check reads only `static="true"` as one: in structure a doubt is
+// settled by withholding.
+function reportedParametersElement(parametersEl) {
+  if (!parametersEl) return parametersEl;
+  const children = parametersEl.children.map((child) => {
+    if (child.type !== 'element' || child.name === 'data-set') return reportedNode(child);
+    if (namesCredential(child.name) && !isColumnReference(child)) return { ...child, children: holdsText(child) ? [WITHHELD_TEXT] : [] };
+    return { ...child, children: child.children.map(reportedNode) };
+  });
+  return { ...parametersEl, children };
+}
+
+function isColumnReference(parameter) {
+  const declared = attr(parameter, 'static');
+  if ((declared !== undefined && declared !== 'false') || parameter.children.some((node) => node.type === 'element')) return false;
+  const value = textOf(parameter);
+  return COLUMN_LOGICAL_NAME.test(value) && !LOWER_CASE_KEY.test(value);
+}
+
+// A matched cell as a result reports it. Marked as already read by name (markReported), so that the printer reads its strings as
+// text and does not take a parameter's own name — `apiKey` — for the name of the entry it would then replace whole.
+function reportedCell(formRoot, cell) {
+  const out = { ...cell, cell: reportedNode(cell.cell), control: reportedNode(cell.control) };
+  if (cell.description) out.description = describeCell(formRoot, cell, { reported: true });
+  return markReported(out);
+}
 
 function parseFormXml(formxml) {
   return parseXml(formxml);
@@ -31,7 +123,8 @@ function findCells(formRoot, { column, controlId } = {}) {
   });
 }
 
-function describeCell(formRoot, cell) {
+// `reported`: the description as a result reports it (reportedParametersElement), rather than as the check reads it.
+function describeCell(formRoot, cell, { reported = false } = {}) {
   const control = cell && cell.control ? cell.control : firstControl(cell && cell.name === 'cell' ? cell : null);
   const uniqueid = control ? (attr(control, 'uniqueid') || null) : null;
   const classid = control ? (attr(control, 'classid') || null) : null;
@@ -52,7 +145,7 @@ function describeCell(formRoot, cell) {
       name: attr(entry, 'name'),
       id: attr(entry, 'id'),
       formFactor: attr(entry, 'formFactor'),
-      parameters: parseParameters(firstChild(entry, 'parameters')),
+      parameters: parseParameters(reported ? reportedParametersElement(firstChild(entry, 'parameters')) : firstChild(entry, 'parameters')),
     }))
     : [];
 
@@ -74,11 +167,11 @@ function verifyBinding(formxml, expected) {
 
   if (cells.length === 0) {
     issues.push(finding('PCF_BIND_NO_CELL', 'error', 'No form cell matched the requested column or control id.'));
-    return result(false, 'not-bound', cells, issues);
+    return result(false, 'not-bound', cells, issues, formRoot);
   }
   if (cells.length > 1) {
     issues.push(finding('PCF_BIND_MULTIPLE_CELLS', 'error', 'More than one form cell matched the requested target; specify --control-id to disambiguate.'));
-    return result(false, 'ambiguous', cells, issues);
+    return result(false, 'ambiguous', cells, issues, formRoot);
   }
 
   const described = describeCell(formRoot, cells[0]);
@@ -90,7 +183,7 @@ function verifyBinding(formxml, expected) {
       'info',
       `${kind} bindings need a real designer-produced fixture before this verifier can prove their configuration.`,
     ));
-    return result(false, 'configuration-not-verified', outCells, issues);
+    return result(false, 'configuration-not-verified', outCells, issues, formRoot);
   }
 
   if (!described.isCustomControlCell) {
@@ -160,8 +253,8 @@ function verifyBinding(formxml, expected) {
   }
 
   const hasError = issues.some((issue) => issue.level === 'error');
-  if (hasError) return result(false, described.entries.length ? 'error' : 'not-bound', outCells, dedupeIssues(issues));
-  return result(true, 'bound', outCells, dedupeIssues(issues));
+  if (hasError) return result(false, described.entries.length ? 'error' : 'not-bound', outCells, dedupeIssues(issues), formRoot);
+  return result(true, 'bound', outCells, dedupeIssues(issues), formRoot);
 }
 
 function compareParameters(entry, expected, issues) {
@@ -280,8 +373,8 @@ function dedupeIssues(issues) {
   return out;
 }
 
-function result(ok, status, cells, issues) {
-  return { ok, status, cells, issues };
+function result(ok, status, cells, issues, formRoot) {
+  return { ok, status, cells: cells.map((cell) => reportedCell(formRoot, cell)), issues };
 }
 
 module.exports = {

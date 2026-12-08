@@ -370,7 +370,9 @@ test('verify-pcf validates every repeated --param before creating an SDK', async
   });
 
   assert.equal(cli.exitCode, 1);
-  assert.match(cli.stderrText(), /invalid --param 'not-a-param'/);
+  // Named by its place among the --param flags: it has no name, and what stands there can be a value, so nothing of it is repeated.
+  assert.match(cli.stderrText(), /\ninvalid --param 1\n$/);
+  assert.doesNotMatch(cli.stderrText(), /not-a-param/);
   assert.equal(madeSdk, false);
   assert.equal(cli.stdoutText(), '');
 });

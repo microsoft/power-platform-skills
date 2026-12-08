@@ -3,6 +3,8 @@
 //   az   signed out: exits 1 with the Azure CLI's own sign-in error on stderr, as `az account get-access-token` does for a signed-out user.
 //        Signed in when the child's env has PCF_FAKE_AZ_TOKEN: `az account get-access-token` then prints that value, as `-o tsv` does.
 //   pac  exits 0 with one line on stdout, as a `pac pcf push` that succeeded (the push itself is not what such a test checks).
+//        With PCF_FAKE_PAC in the child's env — JSON `{ "status": 1, "stdout": "…", "stderr": "…" }` — it prints those texts and exits
+//        with that status instead: a push that failed, saying what the test chose.
 // Each is a shim in a folder of its own that starts this file with node and its name (the same shapes as helpers/az-guard.js):
 //   Windows  az.cmd   @"<node>" "<this file>" az %*      (host/process-runner.js starts a .cmd through cmd.exe, as it does the real az.cmd)
 //   other    az       #!/bin/sh + exec "<node>" "<this file>" az "$@"   (mode 0755)
@@ -20,6 +22,13 @@ if (require.main === module) {
     }
     process.stderr.write("ERROR: Please run 'az login' to setup account.\n");
     process.exit(1);
+  }
+  if (name === 'pac' && process.env.PCF_FAKE_PAC) {
+    const said = JSON.parse(process.env.PCF_FAKE_PAC);
+    // Synchronous writes to the descriptors: the texts are whole in the pipe before the exit, on every platform.
+    if (said.stdout) fs.writeSync(1, said.stdout);
+    if (said.stderr) fs.writeSync(2, said.stderr);
+    process.exit(said.status || 0);
   }
   process.stdout.write(`fake ${name}: ${process.argv.slice(3).join(' ')}\n`);
   process.exit(0);

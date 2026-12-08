@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+// Asked before this command loads any module of its own (lib/pcf-entry.js says why): was the output guard's module loaded already?
+const GUARD_LOADED_BEFORE_ENTRY = require('./lib/pcf-entry.js').guardLoadedBeforeEntry();
 const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 const {
@@ -10,6 +12,7 @@ const {
   readFormXml,
 } = require('./lib/pcf-dataverse.js');
 const { errorText } = require('./lib/pcf-error-text.js');
+const { resultJson, withoutCredentials, installLastStep } = require('./lib/pcf-report.js');
 const {
   parseOrgControlName,
   validatePublisherPrefix,
@@ -47,9 +50,11 @@ const CLIENTS_HINT = 'allowed values: web,phone,tablet';
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#type
 const FORM_TYPE_CODES = Object.freeze({ main: 2, 'quick-create': 7, 'quick-view': 6, card: 11, other: 100 });
 
+// A usage message can quote what the caller typed (a control's name, a flag's value), so it passes the same reading as every other
+// text the command prints.
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${USAGE}\n${message}\n`);
+  process.stderr.write(withoutCredentials(`${USAGE}\n${message}`) + '\n');
   process.exit(1);
 }
 
@@ -219,6 +224,7 @@ function parseIntentClients(value) {
 
 function parseRepeatedParams(argv) {
   const parameters = {};
+  let count = 0;
   // parseArgs intentionally keeps only the last repeated flag. PCF bindings can have many
   // parameters, so this CLI reads raw argv for every --param occurrence after validateFlags has
   // already proved each occurrence carries a value.
@@ -232,15 +238,37 @@ function parseRepeatedParams(argv) {
       raw = arg.slice('--param='.length);
     }
     if (!raw) continue;
-    const parsed = parseParam(raw);
+    count += 1;
+    const parsed = parseParam(raw, count);
     parameters[parsed.name] = parsed.value;
   }
   return parameters;
 }
 
-function parseParam(raw) {
+// An invalid --param is reported by its NAME, or by its place among the --param flags when it has no credible one: the rest of it
+// can be the static value itself, which a message never repeats.
+//   apiKey=statik:c2VjcmV0     → invalid --param 'apiKey'
+//   static:c2VjcmV0a2V5==      → invalid --param 2      (what stands before the first `=` is not a name)
+//   c2VjcmV0a2V5==             → invalid --param 2      (its only `=` are the padding at the end of a value)
+//   not-a-param                → invalid --param 1      (no `=` at all)
+const PARAM_NAME = /^[A-Za-z_][\w.-]{0,63}$/;
+
+function paramName(raw) {
+  const text = String(raw);
+  const eq = text.indexOf('=');
+  if (eq <= 0 || text.slice(eq).replace(/=+$/, '') === '') return null;
+  const name = text.slice(0, eq);
+  return PARAM_NAME.test(name) ? name : null;
+}
+
+function invalidParam(raw, ordinal) {
+  const name = paramName(raw);
+  usageError(name === null ? `invalid --param ${ordinal}` : `invalid --param '${name}'`);
+}
+
+function parseParam(raw, ordinal) {
   const eq = String(raw).indexOf('=');
-  if (eq <= 0) usageError(`invalid --param '${raw}'`);
+  if (eq <= 0) invalidParam(raw, ordinal);
   const name = String(raw).slice(0, eq);
   const body = String(raw).slice(eq + 1);
   if (body.startsWith('column:')) {
@@ -257,7 +285,7 @@ function parseParam(raw) {
     if (!PROPERTY_TYPES.includes(type)) return { name, value: { static: rest } };
     return { name, value: { static: rest.slice(0, colon), type } };
   }
-  usageError(`invalid --param '${raw}'`);
+  invalidParam(raw, ordinal);
 }
 
 function validateControlFlag(controlName) {
@@ -276,29 +304,36 @@ function errorMessage(err) {
   return errorText(err);
 }
 
+// The result quotes what Dataverse holds — the registered version, a form's name, the form cell a binding was found in — and the
+// reason a read failed. It is printed as its reporting copy (resultJson, lib/pcf-report.js): a member whose name is a credential's
+// is withheld whole and each other string is read by the shared shape grammar, after the output guard; the form's own evidence
+// already reports a value held under a credential's name by that name and its presence alone (lib/pcf-binding-verify.js).
 function writeResult(ok, payload) {
   // The process exits right after printing the result, which grows with the bindings an intent names: blocking writes put the whole
   // text in the pipe first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   if (ok) {
-    process.stdout.write(JSON.stringify(payload) + '\n');
+    process.stdout.write(resultJson(payload) + '\n');
     process.exit(0);
   }
   if (payload instanceof Error) {
-    const errorPayload = { ok: false, error: payload.message || String(payload) };
-    process.stdout.write(JSON.stringify(errorPayload) + '\n');
+    const errorPayload = { ok: false, error: withoutCredentials(payload.message || String(payload)) };
+    process.stdout.write(resultJson(errorPayload) + '\n');
     process.stderr.write(errorPayload.error + '\n');
   } else if (payload && typeof payload === 'object') {
-    process.stdout.write(JSON.stringify(payload) + '\n');
-    if (typeof payload.error === 'string') process.stderr.write(payload.error.trim() + '\n');
+    process.stdout.write(resultJson(payload) + '\n');
+    if (typeof payload.error === 'string') process.stderr.write(withoutCredentials(payload.error.trim()) + '\n');
     else process.stderr.write('Operation failed with an unstructured error; see stdout JSON\n');
   } else {
-    process.stderr.write(String(payload) + '\n');
+    process.stderr.write(withoutCredentials(String(payload)) + '\n');
   }
   process.exit(1);
 }
 
 if (require.main === module) {
+  // Before anything is written: the last step reads every text this process writes to stdout and stderr, after everything else
+  // has (lib/pcf-report.js) — the value after `AccountKey=`, `SharedAccessKey=` and a query's `sig=` is withheld there.
+  installLastStep({ guardLoadedBeforeEntry: GUARD_LOADED_BEFORE_ENTRY });
   main().catch((err) => writeResult(false, err));
 }
 

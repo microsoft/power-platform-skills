@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+// Asked before this command loads any module of its own (lib/pcf-entry.js says why): was the output guard's module loaded already?
+const GUARD_LOADED_BEFORE_ENTRY = require('./lib/pcf-entry.js').guardLoadedBeforeEntry();
 const fs = require('node:fs');
 const path = require('node:path');
 const nodeProcess = require('node:process');
@@ -12,6 +14,7 @@ const { findControlProject } = require('./lib/pcf-build.js');
 const { pcfprojBuildMode } = require('./lib/pcf-doctor.js');
 const { makePcfSdk, findCustomControl, solutionPrefix } = require('./lib/pcf-dataverse.js');
 const { errorText, scrubSecrets } = require('./lib/pcf-error-text.js');
+const { finishedRecord, installLastStep } = require('./lib/pcf-report.js');
 const { parseManifest } = require('./lib/pcf-manifest.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { isPublishStepDeadlock, publishOnceClient, retryPublishAll } = require('./lib/pcf-publish-retry.js');
@@ -411,7 +414,9 @@ function writeReceipt(projectDir, data) {
     // The receipt carries the service's own words (`registered.reason` is the text of a refused read), and a service may repeat the access token it was sent in them — folded onto several lines or with a JSON escape,
     // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (host/output-redaction.js), as model-apps' file writers do.
     // The receipt is pcf's own record of its work, not a maker's file: each string value is also read for a token's shape before it is serialised (composedValue).
-    fs.writeFileSync(fd, redactOutput(`${JSON.stringify(receipt, composedValue, 2)}\n`), 'utf8');
+    // Last, on the finished text (lib/pcf-report.js finishedRecord): a member the service answered under a credential's name, and the
+    // value after `AccountKey=`, `SharedAccessKey=` and a query's `sig=` in a string, are withheld. Nothing reads the text after it.
+    fs.writeFileSync(fd, finishedRecord(redactOutput(`${JSON.stringify(receipt, composedValue, 2)}\n`)), 'utf8');
     fs.closeSync(fd);
     fd = null;
     fs.renameSync(tempPath, receiptPath);
@@ -426,6 +431,10 @@ function writeReceipt(projectDir, data) {
 }
 
 if (require.main === module) {
+  // Before anything is written: the last step reads every text this process writes to stdout and stderr, after everything else
+  // has — emitResult's composing, the output guard, the guards on the streams (lib/pcf-report.js installLastStep). It withholds the
+  // same two things as in the receipt, and can only put a marker where characters stood.
+  installLastStep({ names: true, guardLoadedBeforeEntry: GUARD_LOADED_BEFORE_ENTRY });
   main().catch((err) => emitResult(false, err));
 }
 
