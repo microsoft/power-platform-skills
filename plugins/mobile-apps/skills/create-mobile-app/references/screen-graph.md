@@ -44,12 +44,12 @@ quality or wiring passes without a newly approved edit.
     { "name": "Today", "route": "/(app)/home", "file": "app/(app)/home.tsx", "presentation": "default",
       "source": "replace template", "archetype": "List",
       "purpose": "Today's inspections and what is left to do",
-      "layout": "Date header with a Profile link; a 'Next to complete' card; Remaining and Complete tiles; today's rows with site, title, time, and a labelled status. Bottom CTA 'Open next inspection'. Empty: 'No inspections scheduled today' with a refresh action.",
+      "layout": "Context header with site selector and Profile link; prominent primary workflow hero CTA + inline search; compact horizontal metric/filter pill strip (Remaining, Overdue, Complete); horizontal 'Needs Attention' photo spotlight carousel above the fold; today's rows below with thumbnail, site, title, time, and labelled status. Empty: 'No inspections scheduled today' with a refresh action.",
       "data": "useInspectionList(), useInspectionTodaySummary(today)", "capabilities": [], "params": [],
       "opens": [{ "to": "/(app)/inspection", "params": ["id"], "intent": "push", "from": "Inspection row" },
                 { "to": "/(app)/profile", "intent": "navigate", "from": "Profile link" }] }
   ],
-  "conventions": ["List rows: status-stripe-card with a text status label.", "Tone: professional and direct."],
+  "conventions": ["Pick row style per entity (e.g. media-showcase-card for retail/catalog/equipment spotlights, status-stripe-card for ops queues, avatar-row for people — never default every app to status-stripe-card).", "Tone: domain-matched (editorial/warm for consumer showcase, professional and direct for ops)."],
   "contract": {
     "entities": [{ "name": "Inspection", "purpose": "One scheduled site inspection.",
       "fields": ["title: string", "siteName: string", "scheduledFor: datetime", "status: 'scheduled' | 'complete'", "photo?: image"],

@@ -74,19 +74,26 @@ Required:
 
 Top-level tab destination. Usually wraps a list or home screen.
 
-### Home dashboard pattern
+### Home dashboard pattern (ops / maintenance / inspection)
 
-First screen after sign-in. Use this instead of a generic welcome page when the app has meaningful current state: work, progress, requests, approvals, schedules, inspections, dispatch, alerts, goals, balances, projects, bookings, recommendations, or saved activity.
+First screen after sign-in when the app tracks operational state, maintenance/audit queues, approvals, schedules, inspections, dispatch, or alerts.
 
 Required shape:
-- Context header: role, date, account, team, route, goal, project, course, booking, or user cue
-- Current/next item card with status or priority and one clear action
-- Progress/status/priority strip when the domain has steps, goals, workflow, risk, or freshness
-- 2-4 summary tiles that matter today
-- 3-5 recent/upcoming/recommended rows with tap-through
-- One bottom primary CTA for the most common next action
+- Compact context header (with site/location switcher for multi-site orgs and optional `Aa` + light/dark toggles)
+- Primary workflow hero CTA card (e.g., **Scan Equipment QR** when QR/barcode scanning is core) + inline search bar
+- **Compact single-row interactive metric/filter pill strip** (e.g., `4 Issues` · `2 In Repair` · `6 Due Soon` · `4 Warranty` using `MetricPill`) — saves ~180px vertically vs. giant KPI boxes and acts as a live filter (if a secondary analytics screen uses `StatTile`, cap at 2 columns per row)
+- **Horizontal "Needs Attention" photo spotlight carousel** (`MediaCard`) visible above the fold for physical equipment/assets, followed by 3–5 actionable rows with visual thumbnails and clear status pills
 
 Avoid duplicating the first List tab. Home summarizes and routes; the List tab browses everything.
+
+### Visual catalog / showcase home pattern (retail / boutique / storefront)
+
+First screen after sign-in for passenger- or customer-facing shopping, retail catalogs, duty-free boutiques, menus, or visual merchandise apps (`direction-showcase`).
+
+Required shape:
+- Compact brand + context header (with optional `Aa` + light/dark toggles)
+- Concise editorial value-proposition banner + inline search + currency/category pills
+- Horizontal **Featured Highlights** carousel of photo-first `MediaCard` / `media-showcase-card` items visible above the fold with direct primary CTAs (`Add to Bag`), browsable collection below, and floating bag/order bar — **zero** operational KPI boxes above the fold.
 
 ### Modal / Sheet archetype
 

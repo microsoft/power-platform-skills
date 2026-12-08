@@ -69,7 +69,7 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 - A mutation resolves to `{ ok: true, value } | { ok: false, message }`: branch on `result.ok`, show `message` inline, and keep the user's input.
 - A device action resolves to `{ ok: true, value } | { ok: false, reason, message? }`: use `value` on success, leave the screen as it was on `cancelled`, and show an inline message with a retry for `denied`, `unavailable`, and `error`.
 - An `image` or `file` field is a URI named `<field>Uri` on the type (`photo` is `photoUri`).
-- Import shared UI from `@/components` (`ScreenHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `StatusPill`, `InfoRow`, `SectionHeader`, `FormField`, and the rest of its exports) and helpers from `@/utils` (`formatDate`, `formatDateTime`, `formatRelative`, `pluralize`).
+- Import shared UI from `@/components` (`ScreenHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `StatusPill`, `MediaCard`, `MetricPill`, `InfoRow`, `SectionHeader`, `FormField`, and the rest of its exports) and helpers from `@/utils` (`formatDate`, `formatDateTime`, `formatRelative`, `pluralize`).
 - Your one file is the whole change: shared folders, layouts, and packages belong to the orchestrator, and the app runs on the packages already installed.
 
 ### Navigation
@@ -87,7 +87,7 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 - Every screen that reads data shows loading (`LoadingState`, or a skeleton shaped like the content), an error with a named retry wired to `refetch`, and the populated layout.
 - A list is a `FlatList` with `keyExtractor={(item) => item.id}`, its empty state in `ListEmptyComponent`, and `refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}`; a cursor list loads more in `onEndReached`.
 - Empty states name the domain ("No inspections scheduled today") and offer the next action.
-- A row or card shows status one way: a left stripe (`borderLeftWidth`) with a plain text label, or a `StatusPill`.
+- For status-driven ops rows, show status cleanly one way: a left stripe (`borderLeftWidth`) with a plain text label, or a `StatusPill` (for consumer/retail/equipment showcase cards, prefer photo-first `MediaCard` with overlay badges instead of status stripes).
 - Error copy is the screen's own ("Couldn't load today's inspections."), with the hook's message as supporting detail.
 - A form sits in a `KeyboardAvoidingView` (`behavior={Platform.OS === 'ios' ? 'padding' : undefined}`), uses `@react-native-community/datetimepicker` for dates, reads a Tamagui `Input` through `onChangeText`, and on success calls `router.back()`.
 - An action that cannot run yet is disabled with a one-line reason beside it.
@@ -111,12 +111,15 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
   `leading-[20px]` for pixel `lineHeight` (numeric `lineHeight` on Tamagui v3
   text is a multiplier).
 - **Visual craft & ergonomics:** For physical products or equipment (retail catalogs,
-  gym machines, fleet/assets), render real photo cards (`Image` with `resizeMode="cover"`
-  and a clean `onError` fallback to an `accentSoft` Ionicon tile) rather than bare
-  48px icon squares. Use **2-column (2×2)** KPI grids (never 3 verbose tiles in one
-  row that truncate) and keep bottom tab labels short (≤ 10 chars) with
-  `height: 68, paddingBottom: 10`. For showcase/boutique apps, show featured product
-  cards above the fold instead of ops KPI boxes.
+  gym machines, fleet/assets), render real photo cards (`MediaCard` from `@/components`
+  or `Image` with `resizeMode="cover"` and a clean `onError` fallback to an `accentSoft`
+  Ionicon tile) rather than bare 48px icon squares. On Home dashboards, prefer a
+  **compact horizontal `MetricPill` filter strip + horizontal photo spotlight carousel**
+  above the fold instead of tall KPI boxes (when using `StatTile` on secondary
+  analytics, cap at 2 columns per row — never 3 verbose tiles in one row), and keep
+  bottom tab labels short (≤ 10 chars) with `height: 68, paddingBottom: 10`. For
+  showcase/boutique apps, show featured product cards above the fold instead of ops
+  KPI boxes.
 - Icons are `Ionicons` from `@expo/vector-icons`.
 - Keep titles clear of the status bar and actions clear of the home indicator and tab bar: a `SafeAreaView` from `react-native-safe-area-context` around the screen, and `BottomActionBar` for a sticky bottom action.
 - Content reads left-aligned, Tamagui's default; centre only empty states.

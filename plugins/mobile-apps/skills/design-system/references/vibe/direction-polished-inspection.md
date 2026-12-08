@@ -1,6 +1,6 @@
 # Direction: Polished Inspection
 
-**The MVP-first-run default for inspection / field-ops / asset-tracking apps.** Light surface, restrained Power-Platform green brand, status-loud pills, large tap targets. Demo-friendly polish without sacrificing field-ops ergonomics.
+**The MVP-first-run default for inspection / field-ops / asset-tracking apps.** Warm neutral surface (`#F7F7F5` light / `#0C1418` dark), deep forest-emerald brand (`#0F3D2E` light / `#6EE7B7` dark), photo-first spotlight cards + status-loud pills, large tap targets. Demo-friendly polish without sacrificing field-ops ergonomics.
 
 > Use this when the app needs to look "modern enterprise SaaS" in a demo room AND remain genuinely usable by an inspector with gloves. If the user wants outdoor-only dark + safety-orange (true field-utility look), pass `--direction inspection` to opt into that instead.
 
@@ -43,9 +43,9 @@ tone: professional-calm
 
 ## Provenance
 
-- **Brand color `#007d48`** — pulled directly from `plugins/mobile-apps/template` line 7 ("Active — success green"). Identical to / adjacent to Microsoft Power Platform green family. Production-validated.
-- **Danger color `#d30005`** — same source, line 9 ("Out of Service — danger red"). Production-validated.
-- **Muted text `#707072`** — same source, line 8 ("Retired — muted").
+- **Brand color `#0F3D2E` (dark `#6EE7B7`)** — deep forest-emerald, evolved from the Power Platform green family (`#007d48` in `plugins/mobile-apps/template`) for richer executive contrast on warm neutral `#F7F7F5` cards while staying unmistakably Power Platform–aligned.
+- **Danger color `#C81E1E`** — high-contrast red (WCAG AA on white, evolved from `#d30005` "Out of Service" in `plugins/mobile-apps/template`).
+- **Muted text `#475569` / `#707072`** — crisp body contrast on warm light surfaces.
 - **Icon-only `#9e9ea0`** — same source, line 70 (chevron-forward color).
 - **In-progress `#0078d4`** — added (source has no blue). Microsoft Azure blue (`btn-primary` standard). Passes WCAG AA against white (4.83:1).
 - **Open `#b45309`** — added (source has no amber). Warm amber. Passes WCAG AA against white (4.93:1).
@@ -143,7 +143,7 @@ The owning mobile workflow checks these rules explicitly with the contrast and s
 |---|---|---|
 | 1 | `#9e9ea0` MUST NOT be used for text smaller than 18pt — only icons, dividers, dot separators | `validate-color-contrast.js` |
 | 2 | All status meaning MUST be carried by 2+ channels: color hue + text label, OR color hue + 4px stripe + text label. Never status-by-color-alone | `validate-screen-quality.js` |
-| 3 | Brand `#007d48` is the ONLY brand accent. Status hues live in pills + stripes ONLY, never on chrome (FAB stays green, tab indicator stays green) | `validate-screen-quality.js` (palette warmth) |
+| 3 | Brand `#0F3D2E` (dark `#6EE7B7`) is the ONLY brand accent. Status hues live in pills + stripes ONLY, never on chrome (QR hero, FAB, and active tab stay forest-emerald) | `validate-screen-quality.js` (palette warmth) |
 | 4 | Status pills MUST be soft-tinted (bg = hue at ~10% alpha, text = full hue) — never solid saturated fills | `validate-screen-quality.js` (status pill style) |
 | 5 | Touch targets ≥ 52pt (cards 64pt, FAB 56pt, buttons 48pt minimum) | `mobile-design-philosophy.md` Section 12 |
 
@@ -158,7 +158,7 @@ The owning mobile workflow checks these rules explicitly with the contrast and s
 ## When this misfits
 
 - True outdoor-only field apps (full sun, full shift) → use `--direction inspection` (dark slate + safety orange)
-- Consumer-facing marketplaces with photo content → use `--direction product` or a brand-specific spec
+- Consumer-facing storefronts, boutiques, retail catalogs, or passenger shopping → automatic carve-out exists, use `--direction showcase` (`direction-showcase.md`)
 - Long-form content / reading apps → use `--direction product` (editorial typography)
 - Apps that need celebration / playful motion → use `--direction product`
-- Aviation / airline apps → carve-out exists, use `--direction airline` (FlightCheck preset)
+- Commercial aviation / airline *operations* apps → carve-out exists, use `--direction airline` (`direction-airline.md`)
