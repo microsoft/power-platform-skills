@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1196 stamped files.
+1200 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 49 | 4 | 0 | 55 |
-| build | 282 | 62 | 8 | 34 | 0 | 386 |
+| build | 283 | 62 | 8 | 34 | 0 | 387 |
 | cli | 39 | 16 | 6 | 7 | 0 | 68 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 101 | 11 | 6 | 5 | 0 | 123 |
+| engine-core | 102 | 11 | 6 | 5 | 0 | 124 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
-| hosts | 118 | 4 | 6 | 8 | 0 | 136 |
+| hosts | 120 | 4 | 6 | 8 | 0 | 138 |
 | support | 48 | 4 | 4 | 1 | 0 | 57 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -168,6 +168,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/halt-retry-policy.test.js`
+    - `scripts/tests/lease-dead-claim.test.js`
     - `scripts/tests/live-plan.test.js`
     - `scripts/tests/lookup-label-default.test.js`
     - `scripts/tests/managed-bindings-factory.test.js`
@@ -790,6 +791,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-navigation.test.js`
     - `scripts/tests/app-spec-doc-access.test.js`
     - `scripts/tests/app-spec-doc.test.js`
+    - `scripts/tests/data-fix-result-parts.test.js`
     - `scripts/tests/data-fix-runner.test.js`
     - `scripts/tests/preview-app.test.js`
     - `scripts/tests/preview-form.test.js`
@@ -1234,6 +1236,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-bare-v8.test.js`
     - `scripts/tests/pages-lock-dead-owner.test.js`
     - `scripts/tests/printers-whole-before-exit.test.js`
+    - `scripts/tests/private-folder-lockdown.test.js`
     - `scripts/tests/private-folder.test.js`
     - `scripts/tests/process-owner.test.js`
     - `scripts/tests/process-runner.test.js`
@@ -1243,6 +1246,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/temp-workspace.test.js`
     - `scripts/tests/unreadable-collection-answers.test.js`
     - `scripts/tests/verify-host-binding.test.js`
+    - `scripts/tests/windows-access-helper.test.js`
     - `scripts/tests/windows-folder-acl.test.js`
   - guard
     - `engine/tests/bundle-engine.test.js`

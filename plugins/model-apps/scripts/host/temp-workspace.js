@@ -839,7 +839,7 @@ function allocateRecorded(start, stamp, deps) {
  * this file). The record is then written once with that word in it, and a sweep never takes the folder because this run is gone: only when it is old as well (LENT_KEEP_MS); and the end of this process does not take it either.
  * `strict: true` (not with `lent`) is STRICT ALLOCATION (above): the folder is made in the plugin's folder, recorded before it exists, or not made — it throws instead of falling back to the plain temp folder.
  * @param {string} prefix what the folder's name starts with (a name, not a path), so a folder left behind says whose it was: `<prefix><pid>-<random>`, with a hyphen put before the pid when the prefix does not end in one
- * @param {object} [deps] `lent` and `strict` (see above), and test seams: fs, os, uid, mkdtempSync (what makes the folder, given the path to start its name with; not used by `strict`), warn, owner, pause (sleeps, given milliseconds), folderPrivacy (the Windows access-list reader), folderProtect (the Windows maker of an access list)
+ * @param {object} [deps] `lent` and `strict` (see above), and test seams: fs, os, uid, mkdtempSync (what makes the folder, given the path to start its name with — the importer gives the maker of a folder that is private from its first moment, host/private-folder.js makePrivateTempFolder; not used by `strict`), warn, owner, pause (sleeps, given milliseconds), folderPrivacy (the Windows access-list reader), folderProtect (the Windows maker of an access list)
  * @returns {string} the folder
  */
 function makeTempWorkspace(prefix, deps = {}) {

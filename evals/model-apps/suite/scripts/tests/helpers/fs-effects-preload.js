@@ -26,6 +26,10 @@
 // from its own code, which is not logged, so the stream itself is spied on. Without the variable, the format above is unchanged.
 const fs = require('node:fs');
 
+// A THREAD of the process (the one that owns the Windows access helper's program) loads this file too, and is not recorded: it makes no file-system call of the command's, and the log is
+// written once, by the process.
+if (!require('node:worker_threads').isMainThread) return;
+
 const log = process.env.FS_EFFECTS_LOG;
 const detail = process.env.FS_EFFECTS_DETAIL === '1';
 const ignored = new Set([log, process.env.SOCKET_SPY_LOG].filter(Boolean));

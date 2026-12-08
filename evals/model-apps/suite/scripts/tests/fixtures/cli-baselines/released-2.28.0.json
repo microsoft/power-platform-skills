@@ -5,22 +5,22 @@
   "volatileHits": {
     "duration": 9,
     "encoded-content": 3,
-    "host": 84,
-    "id": 1988,
+    "host": 122,
+    "id": 2102,
     "id-keyed-order": 10,
-    "machine-hash": 56,
-    "mkdtemp": 2,
+    "machine-hash": 94,
+    "mkdtemp": 30,
     "node": 9,
     "node-internal-frame": 2,
     "node-version": 11,
     "os-release": 9,
     "ownership-record-name": 36,
-    "pid": 972,
+    "pid": 1201,
     "plugin": 11,
-    "run": 2040,
+    "run": 2253,
     "sdk-derived-id": 192,
-    "token": 1067,
-    "user-sid": 24
+    "token": 1091,
+    "user-sid": 46
   },
   "scenarios": {
     "entry-add-page-to-solution": {
@@ -2196,6 +2196,246 @@
         "stderr": "2ea5bb767735e924",
         "fileOps": "44de0ce1ff3dbebe",
         "files": "44136fa355b3678a"
+      }
+    },
+    "data-fix-plan": {
+      "exit": 0,
+      "requests": 5,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 21,
+      "files": 9,
+      "digest": {
+        "requests": "1c5e5e222c1b0281",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "9d438bc8721c72bf",
+        "spawns": "5f56791af98e56f5",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "0d780e4f5ce096e3",
+        "stderr": "4f53cda18c2baa0c",
+        "fileOps": "b0ff88def5d9929e",
+        "files": "bf53f584129027db"
+      }
+    },
+    "data-fix-apply": {
+      "exit": 0,
+      "requests": 4,
+      "writes": 1,
+      "tokens": 1,
+      "fileOps": 32,
+      "files": 4,
+      "digest": {
+        "requests": "f25d01c2aa8f654a",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "8a90e7a021e862e1",
+        "spawns": "81a61ef7b1900309",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "9a801b30e4d3918b",
+        "stderr": "4f53cda18c2baa0c",
+        "fileOps": "e546da7dcf4b26c6",
+        "files": "2efa5e76d58d75a2"
+      }
+    },
+    "solution-import": {
+      "exit": 0,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 26,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "1f233b3c47cfca33",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "7288fd05fab4ba61",
+        "waits": "7b37be69560e1a1b",
+        "stdout": "bdc7ca9754cbef49",
+        "stderr": "4f53cda18c2baa0c",
+        "fileOps": "7f1b34f966be355c",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "import-private-reset": {
+      "exit": 1,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 0,
+      "fileOps": 21,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "4f53cda18c2baa0c",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "5be58c46e9877955",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "55462bc8427a1be8",
+        "stderr": "a1cb4a78cc0dd666",
+        "fileOps": "c64c61b90ffc2d7e",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "import-private-inheritance": {
+      "exit": 1,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 0,
+      "fileOps": 21,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "4f53cda18c2baa0c",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "5d9d13dbb7b94330",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "ccbd0ee7fa6d8727",
+        "stderr": "6b12bfca601fbd84",
+        "fileOps": "f24bfccdbf3c19f2",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "import-private-grant": {
+      "exit": 1,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 0,
+      "fileOps": 21,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "4f53cda18c2baa0c",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "84071c37be9e0061",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "926f272a8fec03d3",
+        "stderr": "c16b98ed834fc668",
+        "fileOps": "96277ea857a82e79",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "import-private-not-started": {
+      "exit": 1,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 0,
+      "fileOps": 21,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "4f53cda18c2baa0c",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "2e24dd7d204d95f0",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "32eadaab50585231",
+        "stderr": "d6d0da67c9782b6e",
+        "fileOps": "f3156686c5e83ab0",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "import-private-recovers": {
+      "exit": 1,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 0,
+      "fileOps": 21,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "4f53cda18c2baa0c",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "a03f227c53a27c68",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "926f272a8fec03d3",
+        "stderr": "c16b98ed834fc668",
+        "fileOps": "a0d65e94b9547db0",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "import-private-no-powershell": {
+      "exit": 0,
+      "requests": 0,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 26,
+      "files": 5,
+      "digest": {
+        "requests": "4f53cda18c2baa0c",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "1f233b3c47cfca33",
+        "retries": "4f53cda18c2baa0c",
+        "spawns": "bd73fc5c4aecaacb",
+        "waits": "7b37be69560e1a1b",
+        "stdout": "bdc7ca9754cbef49",
+        "stderr": "4f53cda18c2baa0c",
+        "fileOps": "a0bb50b95df3be3d",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "plan-private-refused": {
+      "exit": 1,
+      "requests": 5,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 13,
+      "files": 7,
+      "digest": {
+        "requests": "1c5e5e222c1b0281",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "9d438bc8721c72bf",
+        "spawns": "33d44513b80249a5",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "639b617098c1db5c",
+        "stderr": "21f30ac93b31d3ed",
+        "fileOps": "853cdce09efd3c13",
+        "files": "c1e0c927f4eaf2e4"
+      }
+    },
+    "plan-private-not-started": {
+      "exit": 1,
+      "requests": 5,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 13,
+      "files": 7,
+      "digest": {
+        "requests": "1c5e5e222c1b0281",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "9d438bc8721c72bf",
+        "spawns": "88151c383be35d3c",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "639b617098c1db5c",
+        "stderr": "21f30ac93b31d3ed",
+        "fileOps": "dbf8dd1905a416da",
+        "files": "c1e0c927f4eaf2e4"
+      }
+    },
+    "plan-private-recovers": {
+      "exit": 1,
+      "requests": 5,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 13,
+      "files": 7,
+      "digest": {
+        "requests": "1c5e5e222c1b0281",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "9d438bc8721c72bf",
+        "spawns": "206331136b3a936a",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "639b617098c1db5c",
+        "stderr": "21f30ac93b31d3ed",
+        "fileOps": "2dfa0a0b85e40a73",
+        "files": "c1e0c927f4eaf2e4"
       }
     },
     "raw-read": {

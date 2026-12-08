@@ -121,6 +121,8 @@ const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Obj
 // ---------------------------------------------------------------------------------------------------------------------------
 // Commands: the script, its arguments (given the run's folder) and what must happen first, at the default heap, on the same
 // fake (`setup`). `out` commands run in the run folder with the input copied to out/app-spec.json.
+// A set-up can also be a command line of the command's own — `setup: { script, args(run) }`: it is run first, in the run's folder, and what it printed is handed to the measured command's
+// `args(run, handed)` (a plan's id and digest, for the apply that approves it). A recorder's `answer` answers that set-up too: both runs talk to the same service.
 const build = (...extra) => ({ script: 'build-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace'), ...extra] });
 const COMMANDS = {
   dry: build('--no-live-plan'),
@@ -371,12 +373,22 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
       if (setup.outlived) throw new Error(`memory-budget: a process the set-up apply started was still running ${OUTLIVED_MS / 1000} s after it exited`);
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
     }
+    let handed;
+    if (spec.setup && typeof spec.setup === 'object') {
+      generate(input, run);
+      hooks.answer = answer;
+      const setup = await spawnRun({ ...common, script: spec.setup.script, args: spec.setup.args(run), budget: 'D', setup: true });
+      setupPids.push(setup.pid);
+      if (setup.outlived) throw new Error(`memory-budget: a process the set-up command started was still running ${OUTLIVED_MS / 1000} s after it exited`);
+      if (setup.status !== 0) throw new Error(`memory-budget: the set-up command failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
+      handed = setup.stdout;
+    }
     if (spec.setup === 'apply-small') {
       const out = path.join(run, 'out');
       fs.mkdirSync(out);
       generate(input, path.join(run, 'input'));
       fs.copyFileSync(path.join(run, 'input', 'app', 'app-spec.json'), path.join(out, 'app-spec.json'));
-    } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified') {
+    } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified' && handed === undefined) {
       generate(input, run);
     }
     if (prepare) prepare(run);
@@ -385,7 +397,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const writesBefore = service.received.writes;
     hooks.answer = answer;
     hooks.observe = observe;
-    const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc, nodeFlags, env: typeof env === 'function' ? env(run) : env, closeStdin, timeoutMs });
+    const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run, handed), budget, traceGc, nodeFlags, env: typeof env === 'function' ? env(run) : env, closeStdin, timeoutMs });
     if (result.outlived) throw new Error(`memory-budget: a process the ${label} run started was still running ${OUTLIVED_MS / 1000} s after it exited (exit ${result.status})`);
     const writes = service.received.writes - writesBefore;
     if (command === 'noop') {

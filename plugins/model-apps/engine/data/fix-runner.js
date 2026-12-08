@@ -39,7 +39,7 @@
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
-const { ROW_STATUSES, resultSummary, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
+const { ROW_STATUSES, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
 
 
 const MAX_ROWS = 50000;
@@ -197,7 +197,7 @@ function takePlan(record) {
 
 /**
  * The data fix over its ports. `files`: join, resolve, basename, dirname, readText, readdir, mkdirp. `clock`: now (ms). `operations`:
- * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text),
+ * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text — or, for a result, its parts),
  * acquireLease(root, { file }) and releaseLease(lease) (the apply-snapshot store's), withAppBuildLease(args, operation) and
  * applyWorkspaceOf(args) (the app's build lease), platform(). A port that is absent is refused (PORT_MISSING) before anything is done.
  * Each port and method is read once, here (takePorts), so the lease released in a `finally` is the one checked.
@@ -307,9 +307,10 @@ function createDataFixRunner(ports) {
   //
   // The plan comes in a holder (`held.plan`) that the send empties, and the SDK's result is turned into its file's text and summary
   // inside applyAndRender, whose frame ends before that text is written. With 50,000 rows the recorded plan, the result and the
-  // result's text are each tens of MB, and writing the text makes one flat copy of it (JSON.stringify answers a string of many parts):
-  // a plan or a result still reachable from a waiting caller's frame at that moment is what decides whether a heap of 80 MB is enough.
-  // What is written, read and thrown, and in what order, is what it always was.
+  // result's text are each tens of MB: a plan or a result still reachable from a waiting caller's frame while the text is written is
+  // what decides whether a heap of 80 MB is enough. The text is handed to its private file in PARTS (fix-outcomes.js textInParts:
+  // slices of the one text), so it is not encoded into one more buffer of its size, and the host gives the file the result's name
+  // once it is whole. What the file holds, and what is read and thrown, and in what order, is what it always was.
   async function sendJournaled({ dir, journal, phase, sdk, held, options, binding }) {
     const seq = journal.next;
     writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: held.plan.planId, rows: held.plan.rows.length, at: isoNow() });
@@ -326,7 +327,7 @@ function createDataFixRunner(ports) {
       throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.`, { refusedBeforeWrite: true });
     }
     if (rendered.unrendered) throw rendered.unrendered.err;
-    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, rendered.text);
+    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, textInParts(rendered.text));
     if (rendered.unsummarised) throw rendered.unsummarised.err;
     const { summary } = rendered;
     rendered = null;
@@ -337,7 +338,7 @@ function createDataFixRunner(ports) {
 
   // The SDK's write of `held.plan`, and its result as the text of its file and its summary. A throw of the SDK's is thrown as it is (the
   // caller tells a refusal before the first write from any other); a throw of the rendering is handed back, to be thrown where it
-  // always was — the text's before anything is written, the summary's after the result file.
+  // always was — the text's before anything is written, the summary's after the result file. The result is rendered ONCE.
   async function applyAndRender(sdk, held, options) {
     let plan = held.plan;
     held.plan = null;

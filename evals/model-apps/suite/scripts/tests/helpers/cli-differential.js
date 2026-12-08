@@ -94,6 +94,7 @@ const BASELINES_REPO_PATH = 'evals/model-apps/suite/scripts/tests/fixtures/cli-b
 const FS_EFFECTS_PRELOAD = path.join(__dirname, 'fs-effects-preload.js');
 const LOADED_MODULES_PRELOAD = path.join(__dirname, 'loaded-modules-preload.js');
 const TAPE_PRELOAD = path.join(__dirname, 'cli-differential-preload.js');
+const PROGRAM_FAULT_PRELOAD = path.join(__dirname, 'program-fault-preload.js');
 const RECORDER_DIR = '.recorder';
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const ENVIRONMENT_HOST = 'contoso.crm.dynamics.com';
@@ -107,7 +108,10 @@ const harness = () => require('./memory-budget.js');
 // ---------------------------------------------------------------------------------------------------------------------------
 // Scenarios. `command` is a memory-budget COMMANDS name or a command of the same shape ({ name, script, args(run), setup? }); `input` a
 // memory-budget input; `faults` answers given in place of the fake's (FAULTS below); `entry` runs a command line as a maker types it with
-// nothing to read on stdin and a minute to finish.
+// nothing to read on stdin and a minute to finish; `prepare(run)` puts what the command line needs to find into the run's folder before the run (a package, a settings file,
+// a program on PATH), so it is no effect of the run; `fixedIds` derives the ids the command line draws from the scenario's seed (cli-differential-preload.js), for a
+// command that prints or stores a value computed FROM an id it drew; `programFaults` makes named system programs fail in the measured run (program-fault-preload.js: the
+// program is not started, and the call is answered as one that exited with a status or could not be started), to record what the command line does and says then. A command's `setup` can be a command line of its own, whose output is handed to `args(run, handed)`.
 
 // Every command line of the plugin (plugins/model-apps/scripts/*.js): each is run with no arguments and with --help (`entry-<name>`,
 // `help-<name>`), so a change to what a command line prints before it does anything is found. cli-differential.test.js fails when a
@@ -190,6 +194,88 @@ const withMarkers = (pathPattern) => ({
   },
 });
 
+// THE DATA FIX (scripts/data-fix.js), end to end: every request of the scenario is answered by the fake of helpers/data-fix-org.js in place of the lifecycle fake — one per recording, kept for
+// the set-up run and the measured one. Its rows are FIXED: a plan's digest is over the rows the plan read, so over rows drawn at random it would differ from run to run, and the apply that approves
+// it — which is handed the plan's id and digest by the plan that ran before it — could not be compared. For the same reason the ids the command line draws are derived from the scenario's seed
+// (`fixedIds`): the digest is over the plan, and the plan holds its own id.
+const DATA_FIX_ROWS = ['aaaaaaa1-0000-4000-8000-000000000001', 'aaaaaaa2-0000-4000-8000-000000000002', 'aaaaaaa3-0000-4000-8000-000000000003'];
+const dataFixSeed = () => ({
+  tickets: DATA_FIX_ROWS.map((id, i) => [id, { contoso_ticketid: id, contoso_name: `Ticket ${i}`, contoso_note: `a note of ticket ${i}`, contoso_status: 'open', etag: `W/"${101 + i}"` }]),
+  version: 100 + DATA_FIX_ROWS.length,
+  identity: { UserId: '11111111-1111-4111-8111-111111111111', OrganizationId: '22222222-2222-4222-8222-222222222222', BusinessUnitId: '33333333-3333-4333-8333-333333333333' },
+});
+const dataFixOrgs = new WeakMap();
+const DATA_FIX_ORG = {
+  times: 1e9,
+  min: 1,
+  transform: (request, org) => {
+    // Loaded here, after this file wrapped crypto.randomUUID: the ids the fake draws (a change set's boundary) are then known as drawn.
+    if (!dataFixOrgs.has(org)) dataFixOrgs.set(org, require('./data-fix-org.js').createDataFixOrg({ seed: dataFixSeed() }));
+    return dataFixOrgs.get(org).request(request);
+  },
+};
+const dataFix = (verb, more) => (run, handed) => [verb, '--env', ENVIRONMENT, '--app-dir', path.join(run, 'app'), ...more(handed)];
+const DATA_FIX_PLAN = { name: 'data-fix-plan', script: 'data-fix.js', args: dataFix('plan', () => ['--table', 'contoso_ticket', '--filter', "contoso_status eq 'open'", '--set', '{"contoso_note":"fixed"}', '--max-rows', '10']) };
+// The apply approves the plan the set-up run made: its id and digest are in what that run printed.
+const planned = (handed) => { const plan = JSON.parse(handed); return ['--plan-id', plan.planId, '--approve', plan.planDigest]; };
+const DATA_FIX_APPLY = { name: 'data-fix-apply', script: 'data-fix.js', args: dataFix('apply', planned), setup: DATA_FIX_PLAN };
+
+// A SOLUTION IMPORT THAT PAC DOES (scripts/solution-settings.js import): the settings file has a feature the SDK does not apply (a non-empty Workflows list), which the SDK says before it sends
+// anything, so the import is handed to pac — with a PRIVATE COPY of the settings, in a folder of the run's own that is locked down first (host/private-folder.js). No request is sent. `pac` is the
+// fake program the harness's `az` is, put beside it and answering from the same configuration, so its call is listed with the token fetches (as `az solution import …`).
+const IMPORT_SETTINGS = JSON.stringify({ EnvironmentVariables: [{ SchemaName: 'new_Secret', Value: 'synthetic-private-value', TypeId: 100000005 }], ConnectionReferences: [], Workflows: [{ WorkflowId: '1' }] });
+const SOLUTION_IMPORT = {
+  name: 'solution-import',
+  script: 'solution-settings.js',
+  args: (run) => ['import', '--env', ENVIRONMENT, '--package', path.join(run, 'app', 'solution.zip'), '--settings', path.join(run, 'app', 'settings.json')],
+};
+function prepareImport(run) {
+  // What a package starts with (a zip's local file header signature), and no more: the fake stages whatever bytes it is sent.
+  fs.writeFileSync(path.join(run, 'app', 'solution.zip'), Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(' a solution package')]));
+  fs.writeFileSync(path.join(run, 'app', 'settings.json'), IMPORT_SETTINGS);
+  const bin = path.join(run, 'az');
+  const pac = require('./fake-pac.js').installFakePac(bin, { responses: [{ match: ['solution', 'import'], status: 0, stdout: 'Solution Imported successfully.\n' }] });
+  // One configuration answers for both programs (FAKE_PAC_CONFIG names one file): pac's answers are added to az's.
+  const azConfig = path.join(bin, 'az-config.json');
+  const config = JSON.parse(fs.readFileSync(azConfig, 'utf8'));
+  config.responses.push(...JSON.parse(fs.readFileSync(pac.configPath, 'utf8')).responses);
+  fs.writeFileSync(azConfig, JSON.stringify(config));
+}
+
+// A PRIVATE FOLDER WHEN A SYSTEM PROGRAM REFUSES. A private folder is locked down by system programs (host/private-folder.js), and what the command line says when one of them fails is part
+// of what a maker and an agent read. Two folders, which are locked down in two ways:
+//   the folder of an import's private copy   is MADE by the lock-down (in place of the workspace maker's mkdtemp: the same name), and takes one call of icacls — where the release before
+//                                            this made three: a reset, inheritance off, the grant. When the call fails the list is replaced whole by the one Windows PowerShell helper of
+//                                            the process; and where the folder cannot be made private in the plugin's own temporary folder, the workspace's maker makes it in the
+//                                            temporary folder itself, as it always did — so a fault names the folder in either place.
+//   the folder of a data fix's plan          is MADE by the lock-down too, and goes the same way.
+// Each scenario fails one program for that folder alone: `icacls` as exiting with status 5 or as a program that cannot be started, and — `NO_HELPER` — Windows PowerShell as a program that
+// cannot be started, which is the machine the module's header states a limit for. A call BEFORE the failing one is answered as done without being run (`done`): run for real, that release left
+// the folder — reset, its inheritance off, nothing granted — with a list that lets nobody in, this recorder included.
+const PRIVATE_COPY_FOLDER = '[\\\\/]solution-settings-[^\\\\/]+$';
+const PLAN_FOLDER = '[\\\\/]\\.data-fix[\\\\/][^\\\\/]+$';
+const icaclsFails = (target, how) => ({ program: 'icacls.exe', target, ...how });
+const NO_HELPER = { program: 'powershell.exe', script: '\\[Console\\]::In\\.ReadLine', missing: 'ENOENT' };
+const done = (arg) => icaclsFails(PRIVATE_COPY_FOLDER, { arg, status: 0 });
+const importWhen = (id, programFaults) => ({ id, command: { ...SOLUTION_IMPORT, name: id }, input: 'small', prepare: prepareImport, programFaults, privateFolder: true });
+const planWhen = (id, programFaults) => ({ id, command: { ...DATA_FIX_PLAN, name: id }, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, programFaults, privateFolder: true });
+const PRIVATE_FOLDER_FAULTS = [
+  // The import: the release before fails at the call that is failed, and names it; since, the one call fails, the list cannot be replaced, and what is said keeps what icacls ended with.
+  importWhen('import-private-reset', [icaclsFails(PRIVATE_COPY_FOLDER, { without: '/save', status: 5 }), NO_HELPER]),
+  importWhen('import-private-inheritance', [icaclsFails(PRIVATE_COPY_FOLDER, { arg: '/inheritance:r', status: 5 }), done('/reset'), NO_HELPER]),
+  importWhen('import-private-grant', [icaclsFails(PRIVATE_COPY_FOLDER, { arg: '/grant:r', status: 5 }), done('/reset'), done('/inheritance:r'), NO_HELPER]),
+  importWhen('import-private-not-started', [icaclsFails(PRIVATE_COPY_FOLDER, { without: '/save', missing: 'ENOENT' }), NO_HELPER]),
+  // The grant fails, the helper is there: the release before fails; since, the list is replaced whole and the import goes through.
+  importWhen('import-private-recovers', [icaclsFails(PRIVATE_COPY_FOLDER, { arg: '/grant:r', status: 5 }), done('/reset'), done('/inheritance:r')]),
+  // Nothing fails but Windows PowerShell, which this import does not start — the release before did not, and since, the folder is made by the lock-down in the plugin's own temporary folder,
+  // where it holds only what that folder hands down and one call of icacls makes it the user's alone: the import goes through on both sides.
+  importWhen('import-private-no-powershell', [NO_HELPER]),
+  // The plan: the one call fails and the list cannot be replaced either — what icacls ended with is in what is said; with the helper there, the plan is made.
+  planWhen('plan-private-refused', [icaclsFails(PLAN_FOLDER, { status: 5 }), NO_HELPER]),
+  planWhen('plan-private-not-started', [icaclsFails(PLAN_FOLDER, { missing: 'ENOENT' }), NO_HELPER]),
+  planWhen('plan-private-recovers', [icaclsFails(PLAN_FOLDER, { status: 5 })]),
+];
+
 const ENTRY_SCENARIOS = ENTRY_SCRIPTS.flatMap((name) => [
   { id: `entry-${name}`, command: line(`entry-${name}`, name, []), input: 'small', entry: true },
   { id: `help-${name}`, command: line(`help-${name}`, name, ['--help']), input: 'small', entry: true },
@@ -213,6 +299,10 @@ const SCENARIOS = [
   { id: 'teardown-plan', command: 'tdplan', input: 'small' },
   { id: 'teardown-apply', command: TEARDOWN_APPLY, input: 'small' },
   { id: 'teardown-refused', command: TEARDOWN_REFUSED, input: 'small' },
+  { id: 'data-fix-plan', command: DATA_FIX_PLAN, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, privateFolder: true },
+  { id: 'data-fix-apply', command: DATA_FIX_APPLY, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, privateFolder: true },
+  { id: 'solution-import', command: SOLUTION_IMPORT, input: 'small', prepare: prepareImport, privateFolder: true },
+  ...PRIVATE_FOLDER_FAULTS,
   { id: 'raw-read', command: RAW_READ, input: 'small' },
   { id: 'raw-read-401', command: RAW_READ, input: 'small', faults: [fault('GET', null, { statusCode: 401, headers: json, body: odataError('0x80072560', 'Unauthorized') }, { token: 1 })] },
   { id: 'raw-read-429', command: RAW_READ, input: 'small', faults: [fault('GET', null, { statusCode: 429, headers: { ...json, ...RETRY_NOW }, body: odataError('0x80072322', 'Too many requests') })] },
@@ -251,8 +341,8 @@ const NOT_COVERED = [
   'a connection reset, or an answer whose body is cut off, in the middle of a request',
   'a command line killed in the middle of a write and run again',
   'the genpage page-turn workflow (genpage.js and its workers) end to end',
-  'the data-fix workflow (data-fix.js) end to end',
-  'the solution settings workflow (solution-settings.js) end to end',
+  'the data-fix workflow (data-fix.js) beyond a plan and the apply that approves it (data-fix-plan, data-fix-apply): resume, revert, a refused or lost batch',
+  'the solution settings workflow (solution-settings.js) beyond an import that pac does (solution-import): the template, an import the SDK does',
   'the publish workflow beyond one refused PublishXml (publish-busy)',
 ];
 
@@ -737,6 +827,10 @@ function treeState(dir) {
 
 // What the harness itself keeps in the run's folder, never the command's: the fake `az`, the recorder's logs, the heap samples.
 const HARNESS_ENTRY = (rel) => rel === 'az' || rel.startsWith('az/') || rel === RECORDER_DIR || rel.startsWith(`${RECORDER_DIR}/`) || rel === 'peak.txt' || rel === 'peak-rss.txt';
+// ONE FILE that is not the command's either: the start-up profile WINDOWS POWERSHELL writes for itself in the user's local application data. It writes it when it gets to it — some seconds
+// after it started, if it is still there — and with a content of its own, so whether a run that started it has one, and what is in it, is that program's timing and not the command's. Only
+// that regular file, on Windows, is left out: a file beside it, a folder in that folder, a link, a file of that name anywhere else are recorded, as are the folders it makes on its start.
+const POWERSHELL_STARTUP_PROFILE = 'home/AppData/Local/Microsoft/Windows/PowerShell/StartupProfileData-NonInteractive';
 
 // Every entry under a folder, by '/'-separated relative path: { kind, mode, size, digest of the raw bytes, link target }. An entry that
 // cannot be read fails the recording: an unreadable file recorded as empty would hide the very change it holds.
@@ -748,6 +842,7 @@ function snapshot(dir, skip) {
       if (skip(r)) continue;
       const p = path.join(at, e.name);
       const st = fs.lstatSync(p);
+      if (process.platform === 'win32' && r === POWERSHELL_STARTUP_PROFILE && st.isFile()) continue;
       // Permission bits only: the file type is `kind`. On Windows Node reports 0o666 / 0o444 (read-only) for files and 0o777 for folders.
       const mode = (st.mode & 0o7777).toString(8);
       if (st.isSymbolicLink()) out.set(r, { kind: 'symlink', mode, target: fs.readlinkSync(p) });
@@ -862,6 +957,9 @@ const requestsCompared = (scenarioId, tape) => requestsOfTape(tape).requests;
 const SEQUENCE_POLL_MS = 2;
 const OFF_TAPE_MS = 2000;
 const STALL_MS = 20000;
+// Whether every character of a path is printable ASCII: what the scenarios of a private folder need of their work folder (recordScenario).
+const asciiPath = (target) => !/[^\x20-\x7e]/.test(String(target));
+
 function answerSequencer(scenario) {
   const problems = [];
   const resendFaults = new Set((scenario.faults || []).flatMap((f, i) => (f.resend ? [i + 1] : [])));
@@ -1007,6 +1105,13 @@ async function recordScenario(plugin, scenario, { root } = {}) {
   let before = null;
   let azBefore = 0;
   const started = Date.now();
+  // A scenario that makes a PRIVATE FOLDER is recorded only under a work folder whose path is ASCII: on Windows the lock-down names a path to `cacls` and `icacls` only when it is, and reads
+  // any other through its helper (host/private-folder.js) — the programs it starts, and so the record, would be another one, and a fault put on `icacls` would name a call that is never made.
+  // That route has tests of its own (private-folder-lockdown.test.js); here an unsuitable folder is refused, not recorded.
+  const under = root || os.tmpdir();
+  if (scenario.privateFolder && !asciiPath(under)) throw new Unusable(`scenario ${scenario.id} makes a private folder, and is recorded only under a work folder whose path is ASCII: set TEMP to one (this one is ${JSON.stringify(under)})`);
+  // `fixedIds`: the ids the command line draws are derived from the scenario's seed (cli-differential-preload.js), for a scenario that prints or stores a value computed from one.
+  const fixedIds = scenario.fixedIds ? { CLI_DIFFERENTIAL_FIXED_IDS: '1' } : {};
   const result = await harness().measure({
     command: scenario.command,
     input: scenario.input,
@@ -1016,16 +1121,19 @@ async function recordScenario(plugin, scenario, { root } = {}) {
     tokenGenerations: true,
     closeStdin: Boolean(scenario.entry),
     timeoutMs: scenario.entry ? 60000 : 600000,
-    nodeFlags: ['--require', TAPE_PRELOAD, '--require', FS_EFFECTS_PRELOAD],
+    // The fault preload first: the recorder's then wraps it, and lists a faulted call with how it "ended".
+    nodeFlags: [...(scenario.programFaults ? ['--require', PROGRAM_FAULT_PRELOAD] : []), '--require', TAPE_PRELOAD, '--require', FS_EFFECTS_PRELOAD],
     setupNodeFlags: ['--require', TAPE_PRELOAD, '--require', FS_EFFECTS_PRELOAD],
     setupEnv: (run) => {
       fs.mkdirSync(recorder(run), { recursive: true });
-      return { CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: `${scenario.id}:setup`, FS_EFFECTS_LOG: path.join(recorder(run), 'setup-fs.json'), FS_EFFECTS_DETAIL: '1' };
+      return { CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: `${scenario.id}:setup`, FS_EFFECTS_LOG: path.join(recorder(run), 'setup-fs.json'), FS_EFFECTS_DETAIL: '1', ...fixedIds };
     },
     // The measured run's clock continues from the set-up's (CLI_DIFFERENTIAL_CLOCK_FROM): a time it reads is after every time the set-up wrote.
-    env: (run) => ({ CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'tape.jsonl'), CLI_DIFFERENTIAL_CLOCK_FROM: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: scenario.id, FS_EFFECTS_LOG: path.join(recorder(run), 'fs-effects.json'), FS_EFFECTS_DETAIL: '1' }),
+    env: (run) => ({ CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'tape.jsonl'), CLI_DIFFERENTIAL_CLOCK_FROM: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: scenario.id, FS_EFFECTS_LOG: path.join(recorder(run), 'fs-effects.json'), FS_EFFECTS_DETAIL: '1', ...fixedIds, ...(scenario.programFaults ? { PROGRAM_FAULTS: JSON.stringify(scenario.programFaults) } : {}) }),
     prepare: (run) => {
       fs.mkdirSync(recorder(run), { recursive: true });
+      // What the scenario's command line needs to find (a package, a settings file, a program on PATH) is there before the run, so it is no effect of the run.
+      if (scenario.prepare) scenario.prepare(run);
       before = snapshot(run, HARNESS_ENTRY);
       const calls = readJsonLines(azLog(run));
       azBefore = calls.length;
@@ -1348,17 +1456,22 @@ function compare(base, head) {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // The approved-changes list. Each entry approves an exact set of differences, and only those:
-//   { id: 'CLI-<n>', unit, match: { scenarios: [ids], part, change, subject | subjectPattern }, before, after, count,
+//   { id: 'CLI-<n>', unit, match: { scenarios: [ids], part, change, subject | subjectPattern, platform? }, before, after, count,
 //     why, affected, changelog: '<line>' | null, test }
 // A difference is explained by an entry when its scenario is listed, its part, change and subject are the entry's (a subjectPattern is a
 // whole-subject pattern with no open-ended wildcard), and its before and after values are the entry's. The entry must explain exactly
 // `count` differences IN EACH scenario it lists, counted per scenario and never pooled: fewer in one is stale there, more is over-broad
 // there, and both fail. A difference two entries explain fails as ambiguous.
+// PLATFORM. The programs a command line starts and the file-system calls it makes are the platform's (icacls on Windows, chmod elsewhere), so an entry about them is a record of ONE platform. Such an
+// entry names it (`match.platform`: win32, linux or darwin) and applies to a comparison recorded there and to no other: elsewhere it explains nothing and is owed nothing (it is not stale), so that
+// platform's own differences are UNEXPLAINED — the comparison fails — until entries recorded there are added. An entry without it applies everywhere. No other part of a comparison is relaxed.
 // Entries are pinned (approved-changes.pins.json: id -> sha256 of the entry): an entry merged once is never edited or deleted.
 const PARTS = new Set(['scenario', 'exit', 'requests', 'unmatched', 'tokens', 'retries', 'spawns', 'waits', 'stdout', 'stderr', 'fileOps', 'files', 'problems']);
 const CHANGES = new Set(['added', 'removed', 'changed', 'moved']);
 const ENTRY_FIELDS = ['id', 'unit', 'match', 'before', 'after', 'count', 'why', 'affected', 'changelog', 'test'];
-const MATCH_FIELDS = ['scenarios', 'part', 'change', 'subject', 'subjectPattern'];
+const MATCH_FIELDS = ['scenarios', 'part', 'change', 'subject', 'subjectPattern', 'platform'];
+// The platforms a recording is made on (process.platform).
+const PLATFORMS = new Set(['win32', 'linux', 'darwin']);
 // A pattern that holds one of these matches an open-ended run of anything, which would approve differences nobody looked at.
 const OPEN_ENDED = /\.\*|\.\+|\.\{|\\S[*+{]|\\s[*+{]|\\w[*+{]|\\W[*+{]|\\D[*+{]|\[\^[^\]]*\][*+{]|\[\\s\\S\]|\[\\S\\s\]|\[\\d\\D\]|\[\\w\\W\]/;
 const GENERIC_PROBES = ['', 'x', 'exit', 'GET /', 'POST /api/data/v9.2/x', 'a b c'];
@@ -1396,7 +1509,9 @@ function validateApproved(list, { scenarioIds = SCENARIOS.map((s) => s.id) } = {
     else for (const s of m.scenarios) if (!known.has(s)) problems.push(`${at}: match.scenarios names an unknown scenario ${s}`);
     if (!PARTS.has(m.part)) problems.push(`${at}: match.part must be one of ${[...PARTS].join(', ')}`);
     if (!CHANGES.has(m.change)) problems.push(`${at}: match.change must be one of ${[...CHANGES].join(', ')}`);
-    const hasSubject = typeof m.subject === 'string' && m.subject.length > 0;
+    if (m.platform !== undefined && !PLATFORMS.has(m.platform)) problems.push(`${at}: match.platform must be the platform the entry was recorded on, one of ${[...PLATFORMS].join(', ')}`);
+    // An exact subject may be the EMPTY line: the line after an output's last line end is a line of the output, and an output that is gone loses it too.
+    const hasSubject = typeof m.subject === 'string';
     const hasPattern = typeof m.subjectPattern === 'string' && m.subjectPattern.length > 0;
     if (hasSubject === hasPattern) problems.push(`${at}: match needs exactly one of subject (the exact subject) and subjectPattern`);
     if (hasPattern) {
@@ -1434,9 +1549,11 @@ function matchesEntry(entry, d) {
 /**
  * Splits `differences` into those the entries explain and those they do not. Each entry is counted per scenario it lists: an (entry,
  * scenario) that explains fewer than `count` differences is stale, more is over-broad, and an over-broad one explains nothing there (its
- * differences are unexplained), so two differences in one scenario cannot be paid for by none in another.
+ * differences are unexplained), so two differences in one scenario cannot be paid for by none in another. `platform` is the platform the compared recordings were made on: an entry that names
+ * another (`match.platform`) is not applied — it explains nothing here and is not stale here.
  */
-function applyApproved(differences, entries) {
+function applyApproved(differences, listed, platform = process.platform) {
+  const entries = listed.filter((e) => e.match.platform === undefined || e.match.platform === platform);
   const at = (id, scenario) => `${id}\u0000${scenario}`;
   const counts = new Map();
   for (const e of entries) for (const s of e.match.scenarios) counts.set(at(e.id, s), 0);
@@ -1647,7 +1764,8 @@ function readJson(file) {
 function verdictOf(a, b, entries, listProblems, write) {
   const recordingProblems = [...problemsOf(a).map((p) => `base ${p}`), ...problemsOf(b).map((p) => `head ${p}`)];
   const differences = compare(a, b);
-  const verdict = applyApproved(differences, entries);
+  // compare() has refused recordings of two platforms: both are of this one.
+  const verdict = applyApproved(differences, entries, a.platform);
   report(differences, verdict, write);
   for (const p of [...listProblems, ...recordingProblems]) write(`  PROBLEM ${p}`);
   return { differences, verdict, code: listProblems.length || recordingProblems.length ? 2 : failed(verdict) ? 1 : 0 };
@@ -1759,7 +1877,7 @@ if (require.main === module) {
 
 module.exports = {
   SCENARIOS, ENTRY_SCRIPTS, NOT_COVERED, VOLATILE, VOLATILE_IDS, MEASURE_COMMANDS, FORMAT, MARKERS,
-  extractTree, resolveCommit, recordScenario, record, makeNormaliser, machineFacts, derivedFacts, ownershipRecordName, sdkTextDigest, sdkValueDigest, requestsOfTape, requestsCompared, answerSequencer, headerLines, outputLines, contentDigest,
+  extractTree, resolveCommit, snapshot, HARNESS_ENTRY, recordScenario, record, makeNormaliser, machineFacts, derivedFacts, ownershipRecordName, sdkTextDigest, sdkValueDigest, requestsOfTape, requestsCompared, answerSequencer, headerLines, outputLines, contentDigest,
   compare, requestDiff, sdkDerivedIds, validateApproved, validatePins, pinOf, canonical, applyApproved, approvedAt, entriesBetween, requiredScenarioIds, missingScenarios,
   digestOf, compareDigests, report, describe, measureTrees, main, problemsOf,
 };

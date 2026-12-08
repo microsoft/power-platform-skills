@@ -1,6 +1,6 @@
 'use strict';
 // How a data fix's rows came out, folded from the SDK's results (engine/data/fix-runner.js journals them): a run's summary, each row's
-// outcome across an operation's runs, the operation's one-word status, and the forward writes a revert cannot undo. Pure: no I/O, no
+// outcome across an operation's runs, the operation's one-word status, the forward writes a revert cannot undo, and a text cut into the parts its file is written in. Pure: no I/O, no
 // port — the runner reads the journal and hands the results in.
 
 const ROW_STATUSES = ['applied', 'conflict', 'gone', 'failed', 'unknown', 'notAttempted'];
@@ -109,4 +109,22 @@ function unrevertibleText(rows) {
     ...rows.map((r) => `  ${r.id}  ${r.reason}`), ''].join('\n');
 }
 
-module.exports = { ROW_STATUSES, resultSummary, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText };
+// A text handed over a PART at a time, for a file that is written as the parts come (the result of a data fix: a result names every row of its plan, so for 50,000 rows its text is tens of MB, and
+// written in one go it is encoded into one buffer of that size beside it). The parts are slices of the one text, so they join to it and nothing is rendered twice; none is longer than
+// TEXT_PART_CHARS, and none ends between the two halves of a character outside the basic plane (a surrogate pair, U+D800–U+DBFF then U+DC00–U+DFFF), which a part encoded on its own would turn into
+// two replacement characters: such a cut is made one place earlier.
+const TEXT_PART_CHARS = 64 * 1024;
+function* textInParts(text) {
+  for (let start = 0; start < text.length;) {
+    let end = Math.min(start + TEXT_PART_CHARS, text.length);
+    if (end < text.length && end - start > 1) {
+      const last = text.charCodeAt(end - 1);
+      const next = text.charCodeAt(end);
+      if (last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) end -= 1;
+    }
+    yield text.slice(start, end);
+    start = end;
+  }
+}
+
+module.exports = { ROW_STATUSES, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText };

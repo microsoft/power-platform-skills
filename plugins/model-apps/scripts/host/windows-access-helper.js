@@ -1,0 +1,202 @@
+'use strict';
+// ONE Windows PowerShell helper per thread that uses it, for what `cacls` and `icacls` cannot be asked (host/private-folder.js): the access list of a path by its literal name, the exact
+// replacement of a folder's access list, and how the machine writes an account.
+//
+// ONE PER THREAD THAT USES IT. This module's state is a thread's: a second thread that loads it and asks has a helper of its own, with the same bounds, which ends with that thread. The
+// plugin's own callers — the import of scripts/solution-settings.js and the data fix of scripts/data-fix.js, through host/private-folder.js — run on the main thread and nowhere else, so
+// a process of the plugin's has one. (There is no broker that would give several threads one program.)
+//
+// WHY IT IS KEPT. Windows PowerShell takes about a second to start, and a path the fast programs cannot take — one outside ASCII, which is any path under a profile like `C:\Users\José` —
+// needs it for every read: started once per call it cost two to three seconds a private file. Kept, it costs that start once, and a request after it some tens of milliseconds.
+//
+// WHAT IS KEPT ACROSS REQUESTS, AND WHAT NEVER IS. The helper is kept, and nothing else: it holds no folder, no file, no list and no verdict. Every request names its path and is answered from the
+// system at that moment, so a folder or a file is read again for every private file that is made.
+//
+// HOW IT IS ASKED. The callers are synchronous (a private file is made before the next line runs), and a thread that is blocked cannot read a pipe. So a second thread owns the program
+// (windows-access-helper-worker.js) and this one sleeps on a shared signal until that thread has an answer, or the time is up:
+//   request   `<n> read <path>`  ·  `<n> replace <path> <list>`  ·  `<n> spell <list>`        one line; n counts the requests of this thread
+//   answer    `<n> ok <value> [<value>]`  ·  `<n> no`                                          one line: the request's own number, then what it asked for — or that it could not be done
+// A value is base64 of its UTF-16 text (`-` for an empty text), so a line is ASCII whatever the path: a program's output crosses the console's code page, in which another character does not
+// arrive as it was. Each answer is checked WHOLE — its number, its word, how many values it has, each value's encoding — and anything else is a protocol error.
+//
+// ITS BOUNDS.
+//   time      it is started on the first request, and has START_TIMEOUT_MS to say `ready`; a request has REQUEST_TIMEOUT_MS.
+//   output    a line it prints may be LINE_BYTES long, and QUEUED_MESSAGES may wait to be taken: its thread enforces both BEFORE a byte is kept or a message handed over (see the thread's file).
+//   its end   a time-out, a protocol error, an answer after the program has gone: the helper is ENDED and the request has no answer (the caller takes the folder for not certified, and
+//             refuses what it cannot then make private); the next request starts another. MORE OUTPUT THAN ITS BOUNDS is not "no answer": the request FAILS, with an error (code
+//             HELPER_OVERFLOW) that the caller cannot take for a folder that is not certified — the lock-down ends there, and nothing is changed by a second helper. The thread marks the
+//             overflow where this thread reads it at once, not behind the lines that are still waiting. A helper is ended THROUGH THE PROGRAM'S OWN HANDLE, which its thread holds: the
+//             thread is asked to end it, the wait — bounded — is for the thread to ACKNOWLEDGE that request (not for the program's exit), and then the thread is terminated. A process number is never signalled — by the time a number is used it may be another process's — and nothing is left listening on the process.
+//   the end of the thread and of the process   need nothing of this module, and so hold for a process that is KILLED, which runs nothing: the program's standard input is a pipe of this
+//             process, which closes with the thread that owns it and with the process, and the program's loop ends when its input does (pinned by tests that kill the process — after a
+//             request, while the helper starts, while a request is blocked — and wait for the program to go). Neither the thread nor its port keeps the process from ending.
+// Where Windows PowerShell cannot be started, is blocked, or restricts its language, no request has an answer: that is the stated limit of host/private-folder.js.
+const path = require('node:path');
+
+const START_TIMEOUT_MS = 30 * 1000;
+const REQUEST_TIMEOUT_MS = 20 * 1000;
+// A line is an answer: a path (at most 32,767 characters) and an access list (at most 64 KiB as the system holds it), each as base64 of UTF-16 — far below this.
+const LINE_BYTES = 1024 * 1024;
+// A request has one answer; the thread hands over its start and that. More than this many messages waiting is a program that prints what nobody asked for.
+const QUEUED_MESSAGES = 16;
+// How long the thread has to acknowledge the request to end the program (made through the program's handle; the program's exit itself is not waited for).
+const END_WAIT_MS = 5 * 1000;
+
+// The program: a loop over its standard input. Every statement is a constant of this file; what a request names arrives as data on a line and is never read as script. It stops at a request's
+// first error and answers `no` for it. `read` answers the name PowerShell took the path for and the access section of its descriptor as Windows serialises it (empty for a path with no list at
+// all); `replace` looks at the folder first and does nothing to a link or to what is not a folder, then writes the list through that very item — the access list and nothing else, in one write
+// (not Set-Acl, which asks for the audit privilege when the folder's list is protected: measured); `spell` gives a list back as the system writes it.
+// See: https://learn.microsoft.com/dotnet/api/system.io.directoryinfo.setaccesscontrol and https://learn.microsoft.com/dotnet/api/system.security.accesscontrol.rawsecuritydescriptor
+const SCRIPT = [
+  "$ErrorActionPreference='Stop'",
+  '$u=[Text.Encoding]::Unicode',
+  '$A=[System.Security.AccessControl.AccessControlSections]::Access',
+  "function Dec($s){if($s -eq '-'){''}else{$u.GetString([Convert]::FromBase64String($s))}}",
+  "function Enc($s){if($s -eq ''){'-'}else{[Convert]::ToBase64String($u.GetBytes($s))}}",
+  "[Console]::Out.WriteLine('ready')",
+  "while(($l=[Console]::In.ReadLine()) -ne $null){$f=$l.Split(' ');try{"
+    + "if($f[1] -eq 'read'){$i=Get-Item -LiteralPath (Dec $f[2]) -Force;$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}"
+    + "elseif($f[1] -eq 'replace'){$i=Get-Item -LiteralPath (Dec $f[2]) -Force;if(-not $i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};"
+    + '$n=New-Object System.Security.AccessControl.DirectorySecurity;$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}'
+    + "elseif($f[1] -eq 'spell'){$o=Enc ((New-Object System.Security.AccessControl.RawSecurityDescriptor (Dec $f[2])).GetSddlForm($A))}"
+    + "else{throw 'no such request'};"
+    + "[Console]::Out.WriteLine($f[0]+' ok '+$o)}catch{[Console]::Out.WriteLine($f[0]+' no')}}",
+].join(';');
+
+const encoded = (text) => (text === '' ? '-' : Buffer.from(text, 'utf16le').toString('base64'));
+// The text a value stands for, or null when it is not a value: whole UTF-16 units, written the one way base64 writes those bytes.
+function decoded(value) {
+  if (value === '-') return '';
+  const bytes = /^[A-Za-z0-9+/]+={0,2}$/.test(value) ? Buffer.from(value, 'base64') : Buffer.alloc(0);
+  return bytes.length === 0 || bytes.length % 2 !== 0 || bytes.toString('base64') !== value ? null : bytes.toString('utf16le');
+}
+
+// The bounds and the program, as one object — so that the tests of the bounds can have a start that never comes and an answer that is none.
+const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, script: SCRIPT };
+
+let helper = null;
+let requests = 0;
+
+// The next message of the helper's thread, waited for — this thread sleeps meanwhile — for at most `ms`; null when the time is up. The thread sets the signal after every message, so a message
+// is either there to take or announced by the signal: it is cleared BEFORE the port is looked at again, and so no announcement is lost. A message taken is one fewer waiting (the thread's
+// count of them), and the last message of a helper — that its program has ended — is remembered.
+function next(started, ms) {
+  const { receiveMessageOnPort } = require('node:worker_threads');
+  const until = Date.now() + ms;
+  for (;;) {
+    const got = receiveMessageOnPort(started.port);
+    if (got) {
+      Atomics.sub(started.signal, 1, 1);
+      if (got.message && got.message.ended !== undefined) started.over = true;
+      return got.message;
+    }
+    const left = until - Date.now();
+    if (left <= 0) return null;
+    Atomics.wait(started.signal, 0, 0, left);
+    Atomics.store(started.signal, 0, 0);
+  }
+}
+
+// The helper is ended — at a time-out, a protocol error, more output than its bounds: its thread, which holds the program's handle, is asked to end the program, and acknowledges the
+// request; then the thread is terminated, which closes the program's input should it still be there. No process number is signalled.
+function end(started = helper) {
+  if (!started || started.ended) return;
+  started.ended = true;
+  if (helper === started) helper = null;
+  if (!started.over) {
+    try {
+      started.port.postMessage(null);
+    } catch {
+      // The port has gone, and the thread with it.
+    }
+    const until = Date.now() + limits.endMs;
+    while (!started.over && Date.now() < until) next(started, until - Date.now());
+  }
+  started.port.close();
+  started.worker.terminate().catch(() => {});
+}
+
+// Whether the helper's thread found more output than a helper has — and the error a request then fails with. It is the request's END, and not "no answer": see the top of this file.
+const overflowed = (started) => Atomics.load(started.signal, 2) === 1;
+function overflow(started) {
+  end(started);
+  return Object.assign(new Error('the access helper printed more than an answer can be'), { code: 'HELPER_OVERFLOW' });
+}
+
+function endWithoutAnswer(started) {
+  end(started);
+  // The worker can overflow while a queued message is being taken or while it is handling the stop request.
+  if (overflowed(started)) throw overflow(started);
+  return null;
+}
+
+function start(env) {
+  const { Worker, MessageChannel } = require('node:worker_threads');
+  const { port1, port2 } = new MessageChannel();
+  const shared = new SharedArrayBuffer(12);
+  let worker;
+  try {
+    worker = new Worker(path.join(__dirname, 'windows-access-helper-worker.js'), { workerData: { port: port2, signal: shared, env: { ...env }, script: limits.script, lineBytes: limits.lineBytes, queued: limits.queued }, transferList: [port2] });
+  } catch {
+    // No thread can be had: there is no helper, which the caller takes as it takes a program that cannot be started.
+    port1.close();
+    return null;
+  }
+  // The thread does not keep the process from ending, and a failure of it is the helper's (the request then has no answer): it is not this thread's uncaught error.
+  worker.unref();
+  worker.on('error', () => {});
+  const started = { worker, port: port1, signal: new Int32Array(shared), pid: null, over: false, ended: false };
+  // One bound for the whole start: the program started, and its `ready`.
+  const until = Date.now() + limits.startMs;
+  const first = next(started, limits.startMs);
+  started.pid = first && Number.isInteger(first.pid) ? first.pid : null;
+  const ready = started.pid === null ? null : next(started, Math.max(0, until - Date.now()));
+  if (overflowed(started)) throw overflow(started);
+  if (!ready || ready.line !== 'ready') return endWithoutAnswer(started);
+  return started;
+}
+
+/**
+ * One request and its answer: the values it answered (`count` of them), or null when it has no answer — the helper cannot be started, the request could not be done, the time is up, or the
+ * answer is not exactly an answer to this request.
+ */
+function ask(verb, values, count, env = process.env) {
+  // What the helper said that no request asked for — that its program has exited — is the end of that helper: the request is made of a new one.
+  if (helper && overflowed(helper)) throw overflow(helper);
+  if (helper && next(helper, 0) !== null) endWithoutAnswer(helper);
+  if (!helper) helper = start(env);
+  const started = helper;
+  if (!started) return null;
+  requests += 1;
+  const id = String(requests);
+  started.port.postMessage([id, verb, ...values.map(encoded)].join(' '));
+  const message = next(started, limits.requestMs);
+  if (overflowed(started)) throw overflow(started);
+  const parts = message && typeof message.line === 'string' ? message.line.split(' ') : [];
+  // `<n> no`: the request could not be done; the helper is as it was.
+  if (parts.length === 2 && parts[0] === id && parts[1] === 'no') return null;
+  const answer = parts.length === 2 + count && parts[0] === id && parts[1] === 'ok' ? parts.slice(2).map(decoded) : null;
+  if (answer === null || answer.includes(null)) return endWithoutAnswer(started);
+  return answer;
+}
+
+/** The name Windows PowerShell took `literal` for and the access section of its descriptor, as `{ name, access }` — or null. */
+function read(literal, env) {
+  const answer = ask('read', [literal], 2, env);
+  return answer && { name: answer[0], access: answer[1] };
+}
+
+/** The folder `literal` is given exactly the access list `list`, in one write; answers whether it was done, by the name PowerShell wrote to. */
+function replace(literal, list, env) {
+  const answer = ask('replace', [literal, list], 1, env);
+  return answer !== null && answer[0] === literal;
+}
+
+/** The access list `list` as this machine writes it — or null. */
+function spell(list, env) {
+  const answer = ask('spell', [list], 1, env);
+  return answer && answer[0];
+}
+
+// `pid` (a number to look for, never one to signal), `queued` (the messages waiting to be taken), `end` and `limits` are for the tests of the bounds.
+module.exports = { read, replace, spell, end, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };

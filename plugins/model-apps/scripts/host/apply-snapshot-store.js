@@ -32,11 +32,13 @@ const { redactFileData } = require('./output-redaction.js');
 // The one rename that outlasts a brief Windows file lock (host/rename-retry.js).
 const { renameWithRetry, renameWhileStill, folderId, heldFolderId, removeOwn } = require('./rename-retry.js');
 
+
 const SNAPSHOT_FILE = 'apply-snapshot.json';
 const LEASE_FILE = 'apply-snapshot.lock';
 // A lease whose token is older than this is presumed abandoned by a crashed build. 5 min comfortably
 // exceeds any real snapshot read-modify-write (which is milliseconds) while still self-healing quickly.
 const LEASE_STALE_MS = 5 * 60 * 1000;
+
 
 function snapshotPath(workspaceDir) { return path.join(workspaceDir, SNAPSHOT_FILE); }
 function leasePath(workspaceDir) { return path.join(workspaceDir, LEASE_FILE); }
@@ -139,6 +141,9 @@ function createExclusive(file, text) {
 //            be proven gone later (the token always gets a `rnd` of its own besides)
 //   rnd      that `rnd`, instead of a draw of Math.random: for a holder that cannot share the lock with another holder of
 //            its own process, and must not move the random stream (host/app-operation-lease.js, the workspace lease at a build's start)
+//   passDeadClaims  true: a reclaim goes past the claim of a writer that is gone (host/lease-claims.js). For a lock whose folder nothing else
+//            reads by name: the next claims in line are files, `<lock>.reclaim.1` … (the data fix's lease asks for it, host/node/ports/operations.js)
+//   publishWhole, unreadableByAge  true: the lock and its claims are made holding their token (host/lease-claims.js publishWhole); a lock with no token is still judged by age
 //   isStale  (held, heldRaw) => boolean, the caller's own rule for "abandoned", instead of the one above. `held` is what the
 //            lock holds as JSON (null when it is not), `heldRaw` its text. A rule that answers true only for a holder it can
 //            PROVE is gone also stops the age rule above: a lock with no readable token is never old enough.
@@ -156,7 +161,11 @@ function acquireLease(workspaceDir, deps = {}) {
   const tryCreate = () => {
     // Not createExclusive: a write that fails after the create leaves a tokenless lock, which ages into a
     // reclaimable one (below) — removing it instead could delete a lock another writer has since reclaimed.
-    try { fs.writeFileSync(lp, token, { flag: 'wx' }); return { ok: true, path: lp, token }; }
+    // A caller that asks for it (`deps.publishWhole`) gets a lock that holds its token from the moment it has its name (host/lease-claims.js publishWhole), where the file system can do that.
+    try {
+      if (deps.publishWhole !== true || !require('./lease-claims.js').publishWhole(lp, token)) fs.writeFileSync(lp, token, { flag: 'wx' });
+      return { ok: true, path: lp, token };
+    }
     catch (e) { return { ok: false, code: e && e.code, error: e }; }
   };
   let r = tryCreate();
@@ -198,7 +207,11 @@ function acquireLease(workspaceDir, deps = {}) {
   //
   // A caller with a rule of its own (`deps.isStale`) replaces all of that, the age rule too: the pages lock is
   // reclaimed only from a holder proven gone, and a token that cannot be read proves nothing however old it is.
-  const stale = typeof deps.isStale === 'function' ? !!deps.isStale(held, heldRaw) : (heldToken !== null ? !isAlive(heldToken.pid) : age > staleMs);
+  // `deps.unreadableByAge`: with a rule of the caller's own, a lock that holds NO token at all is still judged by its age, as the rule above judges it (the data fix's lease asks for it: a lock
+  // of an earlier version, or one made where a lock cannot be published whole, can be left empty by a writer that was stopped, and no rule can say whose it was).
+  const stale = typeof deps.isStale === 'function'
+    ? !!deps.isStale(held, heldRaw) || (deps.unreadableByAge === true && held === null && age > staleMs)
+    : (heldToken !== null ? !isAlive(heldToken.pid) : age > staleMs);
   if (!stale) {
     const old = age > staleMs ? ` — held for ${Math.round(age / 60000)} min; if no build or teardown of this workspace is running, delete ${lp} and re-run` : '';
     return { ok: false, reason: `lease held by pid ${held && held.pid} (age ${age}ms)${old}`, heldBy: held };
@@ -207,42 +220,26 @@ function acquireLease(workspaceDir, deps = {}) {
   // lock itself — may replace the stale lock, and only while the lock still holds exactly what it judged
   // stale. Overwriting and reading back alone let two reclaimers each read their own token back before the
   // other's write landed, and both held the lease.
-  const claim = `${lp}.reclaim`;
-  try { createExclusive(claim, token); } catch (e) {
-    if (!(e && e.code === 'EEXIST')) return { ok: false, reason: `stale lease reclaim failed: ${e && e.message}`, stale: true };
-    // Another writer is reclaiming right now — or crashed doing so. A claim is abandoned by the rule the lock
-    // itself follows (above): once its claimer's pid is dead, or, for one with no readable token, once it is
-    // older than the staleness window. Age alone let a claimer paused mid-reclaim lose its claim to a second
-    // reclaimer, and both then held the lease.
-    //
-    // An abandoned claim is NOT removed: it says which file to delete, as an old lease does (above). Removing
-    // it is a read and then a delete, and nothing in the filesystem makes "delete it only while it is still
-    // that one" a single step — so two writers could both judge it abandoned, the second delete it, claim and
-    // pause mid-reclaim, and the first's delete then took the SECOND writer's live claim; the first claimed
-    // again, and both held the lease. Only the writer that created a claim ever removes it (below), which
-    // keeps it exclusive. A claimer crashing inside the few file operations a reclaim takes is rare; two
-    // holders of one lease are no price for sparing that.
-    let hint = '';
-    try {
-      const claimRaw = fs.readFileSync(claim, 'utf8');
-      let owner = null;
-      try { owner = JSON.parse(claimRaw); } catch { owner = null; }
-      const claimAge = Date.now() - fs.statSync(claim).mtimeMs;
-      const named = !!owner && typeof owner.pid === 'number' && typeof owner.at === 'number';
-      const abandoned = named ? !isAlive(owner.pid) : claimAge > staleMs;
-      const remedy = `if no build or teardown of this workspace is running, delete ${claim} and re-run`;
-      if (abandoned) hint = ` — the reclaim was abandoned (${named ? `its claimer, pid ${owner.pid}, is gone` : 'its claim is older than the staleness window'}); ${remedy}`;
-      else if (claimAge > staleMs) hint = ` — claimed for ${Math.round(claimAge / 60000)} min; ${remedy}`;
-    } catch { /* best-effort: a claim that vanished meanwhile needs no hint */ }
-    return { ok: false, reason: `lease being reclaimed by another writer${hint}`, stale: true };
-  }
+  // A claim another writer holds refuses this one — unless its maker is gone and the caller asked to go past such a claim (host/lease-claims.js,
+  // loaded here, when a stale lock is taken over, and not with the store: what the makers of the Node ports load when they are made is this store).
+  const { takeClaim, removePassedClaims, publishWhole, stageToken } = require('./lease-claims.js');
+  const createClaim = deps.publishWhole === true ? (file, text) => { if (!publishWhole(file, text)) createExclusive(file, text); } : createExclusive;
+  const claimed = takeClaim(`${lp}.reclaim`, token, { createExclusive: createClaim, isAlive, staleMs, isStale: deps.isStale, passDead: deps.passDeadClaims === true });
+  if (claimed.refusal) return claimed.refusal;
   try {
     let nowRaw = null;
     try { nowRaw = fs.readFileSync(lp, 'utf8'); } catch (e) { if (!(e && e.code === 'ENOENT')) throw e; }
     if (nowRaw !== heldRaw) return { ok: false, reason: 'lease changed while it was being reclaimed', stale: true };
-    fs.writeFileSync(lp, token);
+    // A caller that asks for whole locks gets the new token by a rename of a staged file (host/lease-claims.js stageToken): the lock is never without an owner record.
+    if (deps.publishWhole === true) {
+      const staged = stageToken(lp, token);
+      try { renameWithRetry(fs, staged, lp); } catch (e) { try { fs.rmSync(staged, { force: true }); } catch { /* best-effort */ } throw e; }
+    } else fs.writeFileSync(lp, token);
     // Read back as well: a writer that ignored the claim protocol still cannot make two holders silently.
     if (fs.readFileSync(lp, 'utf8') !== token) return { ok: false, reason: 'lease reclaimed by another writer just now', stale: true };
+    // The lock is this writer's: its own claim goes, and then the dead writers' claims it went past, from the last in line down (host/lease-claims.js removePassedClaims says why in that order).
+    try { fs.rmSync(claimed.own, { force: true }); claimed.own = null; } catch { /* best-effort: the `finally` below tries again */ }
+    removePassedClaims(claimed.passed);
     return { ok: true, path: lp, token, reclaimed: true, previous: held };
   } catch (e) {
     // The write may have landed before what failed (the read-back, say). A lock left holding OUR token is one
@@ -252,7 +249,7 @@ function acquireLease(workspaceDir, deps = {}) {
     return { ok: false, reason: `stale lease reclaim failed: ${e.message}`, stale: true };
   } finally {
     // Ours: only the writer that created a claim removes it. One left behind names itself as the file to delete (above).
-    try { fs.rmSync(claim, { force: true }); } catch { /* best-effort */ }
+    try { if (claimed.own) fs.rmSync(claimed.own, { force: true }); } catch { /* best-effort */ }
   }
 }
 

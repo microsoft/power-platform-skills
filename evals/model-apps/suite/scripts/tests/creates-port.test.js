@@ -367,8 +367,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // engine/support/shown-text.js, the bounded, control-escaped rendering a lookup's refusal quotes a name with — no stable-identity module.
 // 744 with engine/contract/sample-row-key.js, the one rule that says which column a table's sample rows are found by (validation and
 // the writer both ask it), and engine/features/tables/sample-key-answers.js, which reads the rows' lookup answers under that key's fold —
-// no stable-identity module.
-const TODAYS_ROUTE = { modules: 744, sha256: '00417fa2d8d9105b966458a2fd32c5f8619dfe6619daa7de06b81d210c2f1633' };
+// no stable-identity module. 745 with scripts/host/lease-claims.js, the claim a writer makes before it takes a stale lock over and the line of
+// claims past a dead writer's (apply-snapshot-store.js loads it when a stale lock is taken over, which this static walk reaches) — no
+// stable-identity module.
+const TODAYS_ROUTE = { modules: 745, sha256: 'a22b082cb00ad66d3c97c3ffcf4146664e6904cb6db6f7aa9af1bb75875b6ec7' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

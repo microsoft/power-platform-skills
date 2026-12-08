@@ -45,9 +45,10 @@ const FULL = process.env.MODEL_APPS_DATA_FIX_MEMORY_FULL === '1';
 const FULL_ROWS = 50000;
 const MARGIN_MB = 8;
 
-// The test's own folder, not the shared temp-dirs one: a child run out of heap can stop while the plan folder's access list is being
-// set (host/private-folder.js: inheritance removed, the user's entry not yet granted), and a folder whose list is empty refuses its
-// removal (EPERM) to its own owner for good. The owner may still rewrite the list, so it is reset to the inherited one and removed again.
+// The test's own folder, not the shared temp-dirs one, and removed with a reset of its access lists first. A child run out of heap can stop at any
+// point; host/private-folder.js sets a folder's list in one write, so a stop leaves it as it was made or the user's alone — but a folder whose
+// list ends up letting nobody in refuses its removal (EPERM) to its own owner for good, and this removal does not rest on that never happening:
+// the owner may still rewrite the list, so it is reset to the inherited one and removed again.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'data-fix-memory-'));
 function removeTree(dir) {
   try {

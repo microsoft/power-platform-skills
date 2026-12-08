@@ -653,3 +653,153 @@ test('every command line has its entry scenarios, and the scenarios a committed 
   assert.deepEqual(differential.missingScenarios(required, ids.filter((id) => id !== 'publish-busy')), ['publish-busy']);
   assert.ok(differential.NOT_COVERED.length > 0);
 });
+
+// `fixedIds` (the data-fix scenarios): a plan's digest is over the plan, which holds an id the command line drew, so those ids are derived from the scenario's seed. They are the same in every run of a
+// scenario, differ from scenario to scenario and from draw to draw, are version-4 ids, and are listed on the tape like any id (the recorder renames exactly the listed ones).
+test('with fixed ids the ids a recorded process draws are derived from its seed — the same in every run, another per seed and per draw — and still listed on the tape', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-differential-ids-'));
+  try {
+    const draw = (seed, fixed) => {
+      const tape = path.join(dir, `tape-${fs.readdirSync(dir).length}.jsonl`);
+      const child = spawnSync(process.execPath, ['--require', PRELOAD, '-e', "const c = require('node:crypto'); console.log(JSON.stringify([c.randomUUID(), c.randomUUID(), globalThis.crypto.randomUUID()]))"], {
+        encoding: 'utf8', windowsHide: true, env: { ...process.env, CLI_DIFFERENTIAL_TAPE: tape, CLI_DIFFERENTIAL_SEED: seed, ...(fixed ? { CLI_DIFFERENTIAL_FIXED_IDS: '1' } : {}) },
+      });
+      assert.equal(child.status, 0, child.stderr);
+      const listed = fs.readFileSync(tape, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.e === 'uuid').map((entry) => entry.v);
+      return { ids: JSON.parse(child.stdout), listed };
+    };
+    const first = draw('data-fix-plan', true);
+    assert.deepEqual(draw('data-fix-plan', true).ids, first.ids, 'the same in every run');
+    assert.equal(new Set(first.ids).size, 3, 'another id per draw, whichever function drew it');
+    for (const id of first.ids) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.deepEqual(first.listed, first.ids, 'and each is listed');
+    assert.notDeepEqual(draw('data-fix-apply', true).ids, first.ids, 'another seed, other ids');
+    assert.notDeepEqual(draw('data-fix-plan', false).ids, draw('data-fix-plan', false).ids, 'without it the ids are random, as they were');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// An entry is a record made on one platform: the programs a command line starts and the file-system calls it makes are the platform's. An entry that names its platform (`match.platform`) applies to a
+// comparison made there and to no other: elsewhere it explains nothing and is not stale either, so the differences of that platform are unexplained — a FAIL — until its own entries are recorded.
+test('an entry that names the platform it was recorded on explains nothing on another: the difference is unexplained there, and the entry is not stale', () => {
+  const windows = entry({ match: { scenarios: ['raw-read'], part: 'stdout', change: 'added', subject: 'hello', platform: 'win32' } });
+  assert.deepEqual(validateApproved({ entries: [windows] }), []);
+  assert.match(validateApproved({ entries: [entry({ match: { ...windows.match, platform: 'windows' } })] }).join('\n'), /match\.platform/);
+  const there = applyApproved([DIFF], [windows], 'win32');
+  assert.deepEqual([there.explained.length, there.unexplained.length, there.stale.length], [1, 0, 0]);
+  const elsewhere = applyApproved([DIFF], [windows], 'linux');
+  assert.deepEqual([elsewhere.explained.length, elsewhere.unexplained, elsewhere.stale.length], [0, [DIFF], 0], 'unexplained, so the comparison fails; and nothing is stale');
+  assert.deepEqual(applyApproved([], [windows], 'linux').stale, [], 'on a platform it is not of, an entry is owed no difference');
+  assert.equal(applyApproved([], [windows], 'win32').stale.length, 1, 'on its own it is');
+  // An exact subject may be the empty line — what follows an output's last line end — and explains exactly that line.
+  const emptyLine = { scenario: 'raw-read', part: 'stderr', change: 'removed', subject: '', before: '', after: null };
+  const lastLine = entry({ match: { scenarios: ['raw-read'], part: 'stderr', change: 'removed', subject: '' }, before: '', after: null });
+  assert.deepEqual(validateApproved({ entries: [lastLine] }), []);
+  assert.deepEqual([applyApproved([emptyLine], [lastLine]).explained.length, applyApproved([DIFF], [lastLine]).unexplained.length], [1, 1]);
+  assert.match(validateApproved({ entries: [entry({ match: { scenarios: ['raw-read'], part: 'stderr', change: 'removed' } })] }).join('\n'), /exactly one of subject/);
+  // An entry without a platform applies everywhere, as it always did.
+  assert.equal(applyApproved([DIFF], [entry()], 'linux').explained.length, 1);
+  // The entries of the lock-down, the data fix's lock and its result are records of Windows programs and file-system calls, and say so.
+  const committed = differential.approvedAt(null).entries.filter((e) => e.unit === 'data-fix-folder');
+  assert.ok(committed.length > 0 && committed.every((e) => e.match.platform === 'win32'));
+});
+
+// `programFaults` (the import scenarios in which a system program refuses): the named program is not started, and its start is answered as spawnSync answers a program that exited with a status or
+// one that is not there; a start that no fault names is made as it is.
+test('a program fault answers the named program\'s start — an exit status, or a program that is not there — without starting it, and leaves every other start alone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-differential-faults-'));
+  try {
+    const script = path.join(dir, 'starts.js');
+    fs.writeFileSync(script, [
+      "const { spawnSync } = require('node:child_process');",
+      'const start = (file, args, options) => { const a = spawnSync(file, args, options); return [a.status, a.error ? a.error.code : null, typeof a.stdout === "string" ? a.stdout : null]; };',
+      'const folder = ["work", "tmp", "plan"].join("\\\\");',
+      'console.log(JSON.stringify([',
+      '  start("C:\\\\nowhere\\\\ICACLS.exe", [folder, "/grant:r", "x"], { encoding: "utf8" }),',
+      '  start("C:\\\\nowhere\\\\icacls.exe", [folder + "\\\\file", "/grant:r"], { encoding: "utf8" }).slice(0, 2),',
+      '  start("C:\\\\nowhere\\\\icacls.exe", [folder, "/save"], { encoding: "utf8" }).slice(0, 2),',
+      '  start("C:\\\\nowhere\\\\tool.exe", ["x"]),',
+      '  start(process.execPath, ["-e", "process.stdout.write(String(40 + 2))"], { encoding: "utf8" }),',
+      ']));',
+    ].join('\n'));
+    const faults = [
+      { program: 'icacls.exe', target: 'tmp[\\\\/][^\\\\/]+$', arg: '/grant:r', status: 5 },
+      { program: 'icacls.exe', target: 'tmp[\\\\/][^\\\\/]+$', without: '/grant:r', status: 0 },
+      { program: 'tool.exe', missing: 'ENOENT' },
+    ];
+    const child = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'program-fault-preload.js'), script], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PROGRAM_FAULTS: JSON.stringify(faults) } });
+    assert.equal(child.status, 0, child.stderr);
+    assert.deepEqual(JSON.parse(child.stdout), [
+      [5, null, ''], // the named program, the named folder, the named argument: exited 5, having printed nothing
+      [null, 'ENOENT'], // a file IN the folder is not the folder: started for real, and that program is not there
+      [0, null], // the second fault: the call without the argument is answered as done
+      [null, 'ENOENT', null], // a program that "is not there"
+      [0, null, '42'], // any other program is started
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The one Windows PowerShell a process keeps is started from a THREAD of the process, and not synchronously (scripts/host/windows-access-helper-worker.js). A preload given to the process is
+// loaded into its threads too, so a fault reaches that start, and the recorder lists it — as the same process.
+test('a program fault names a start that is not synchronous too — by a pattern of the script the program is given — in the process and in a thread of it: the start throws, and another start is left alone', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-differential-faults-'));
+  try {
+    const script = path.join(dir, 'starts.js');
+    fs.writeFileSync(script, [
+      "const { spawn } = require('node:child_process');",
+      "const { Worker, isMainThread, parentPort } = require('node:worker_threads');",
+      "const attempt = (args) => { try { spawn(process.execPath, args, { stdio: 'ignore' }).on('error', () => {}); return 'started'; } catch (error) { return error.code; } };",
+      "const both = () => [attempt(['-e', '/* the helper loop */']), attempt(['-e', '0'])];",
+      "if (isMainThread) new Worker(__filename).on('message', (inThread) => console.log(JSON.stringify([both(), inThread])));",
+      'else parentPort.postMessage(both());',
+    ].join('\n'));
+    const faults = [{ program: path.basename(process.execPath), script: 'the helper loop', missing: 'ENOENT' }];
+    const tape = path.join(dir, 'tape.jsonl');
+    const preloads = ['--require', path.join(__dirname, 'helpers', 'program-fault-preload.js'), '--require', path.join(__dirname, 'helpers', 'cli-differential-preload.js')];
+    const child = spawnSync(process.execPath, [...preloads, script], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PROGRAM_FAULTS: JSON.stringify(faults), CLI_DIFFERENTIAL_TAPE: tape } });
+    assert.equal(child.status, 0, child.stderr);
+    assert.deepEqual(JSON.parse(child.stdout), [['ENOENT', 'started'], ['ENOENT', 'started']], 'the process, and its thread');
+    // The recorder: ONE process wrote the tape, and each start is on it — the thread's numbered apart from the process's — with how it ended.
+    const events = fs.readFileSync(tape, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    assert.equal(events.filter((event) => event.e === 'start').length, 1, 'a thread is not a second process');
+    const starts = events.filter((event) => event.e === 'spawn');
+    assert.deepEqual(starts.map((event) => String(event.n)).sort(), ['1', '2', ...starts.map((event) => String(event.n)).filter((n) => /^t\d+\.[12]$/.test(n))].sort());
+    assert.equal(starts.filter((event) => /^t\d+\.[12]$/.test(String(event.n))).length, 2, 'the thread\'s two starts');
+    const ended = (n) => events.find((event) => event.e === 'spawn-exit' && event.n === n);
+    for (const event of starts) {
+      const faulted = event.args.includes('/* the helper loop */');
+      assert.equal(ended(event.n) && ended(event.n).error, faulted ? 'ENOENT' : undefined, `${event.n}: ${faulted ? 'the faulted start is listed as a program that could not be started' : 'the other ran'}`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('what a run left behind leaves out ONE file — the start-up profile Windows PowerShell writes for itself, on Windows — and nothing else in that folder: a file beside it, a folder in it and a file of that name in the folder are all reported', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-differential-left-'));
+  try {
+    const own = path.join(dir, 'home', 'AppData', 'Local', 'Microsoft', 'Windows', 'PowerShell');
+    fs.mkdirSync(path.join(own, 'nested'), { recursive: true });
+    for (const file of ['StartupProfileData-NonInteractive', 'beside.txt', path.join('nested', 'StartupProfileData-NonInteractive')]) fs.writeFileSync(path.join(own, file), 'x');
+    // A FOLDER of that name is not that file.
+    fs.mkdirSync(path.join(dir, 'app', 'StartupProfileData-NonInteractive'), { recursive: true });
+    const left = [...differential.snapshot(dir, differential.HARNESS_ENTRY).keys()];
+    const at = 'home/AppData/Local/Microsoft/Windows/PowerShell';
+    for (const kept of [at, `${at}/beside.txt`, `${at}/nested`, `${at}/nested/StartupProfileData-NonInteractive`, 'app/StartupProfileData-NonInteractive']) assert.ok(left.includes(kept), kept);
+    assert.equal(left.includes(`${at}/StartupProfileData-NonInteractive`), process.platform !== 'win32', 'the one file, on Windows only');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a scenario that makes a private folder is recorded only under a work folder whose path is ASCII — another is refused before anything is run, since the lock-down would start other programs there', async () => {
+  const plugin = path.join(REPO_ROOT, 'plugins', 'model-apps');
+  const marked = differential.SCENARIOS.filter((scenario) => scenario.privateFolder).map((scenario) => scenario.id);
+  for (const id of ['data-fix-plan', 'data-fix-apply', 'solution-import']) assert.ok(marked.includes(id), id);
+  for (const scenario of differential.SCENARIOS.filter((one) => one.programFaults)) assert.ok(scenario.privateFolder, `${scenario.id}: its faults name the programs of a lock-down`);
+  const scenario = differential.SCENARIOS.find((one) => one.id === 'solution-import');
+  await assert.rejects(differential.recordScenario(plugin, scenario, { root: path.join(os.tmpdir(), 'caf\u00e9') }), /solution-import makes a private folder, and is recorded only under a work folder whose path is ASCII/);
+});

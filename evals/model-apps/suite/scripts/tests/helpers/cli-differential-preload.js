@@ -22,7 +22,10 @@
 //             "xml"), so it must not vary rather than be searched for. An extra draw in one tree shifts every later name, which shows as
 //             a difference (fail-safe). The values are not secret here: the process talks only to the fake service. Each draw is listed.
 //   uuid      every id crypto.randomUUID() (and the Web Crypto randomUUID) made: the recorder renames exactly these, and no other GUID.
-//             They stay random: an id is 36 characters, which no ordinary text equals.
+//             They stay random: an id is 36 characters, which no ordinary text equals. With CLI_DIFFERENTIAL_FIXED_IDS=1 (a scenario with `fixedIds`)
+//             they are DERIVED instead — id n is sha256 of `<seed>:uuid:<n>`, made a version-4 id — so that a value the command line computes
+//             FROM an id it drew is the same in every run: a data fix's plan digest is over the plan, which holds the plan's id. They are
+//             listed and renamed like any id.
 //   wait      EVERY timer (setTimeout, setInterval, node:timers, node:timers/promises), whatever its delay and wherever it was armed —
 //             inside another timer's callback too —, by the delay asked for, never by the time it took, in the order armed among the
 //             requests, so the recorder ties each wait to the request dispatched after it. Only a timer armed from the harness's own
@@ -45,6 +48,9 @@ const timers = require('node:timers');
 const timersPromises = require('node:timers/promises');
 const childProcess = require('node:child_process');
 const { promisify } = require('node:util');
+// A THREAD of the recorded process (the one that owns the Windows access helper's program: scripts/host/windows-access-helper-worker.js) loads this file too. It is the same process: it
+// writes no `start` line — the tape has one per process — and the programs it starts are listed with the process's own, numbered apart (`t<thread>.<n>`).
+const { isMainThread, threadId } = require('node:worker_threads');
 // Marked before the clock module loads, so it is never taken for a child of a recorded process (cli-differential-clock.js).
 if (process.env.CLI_DIFFERENTIAL_TAPE) globalThis[Symbol.for('cli-differential.recorder')] = true;
 const clockModule = require('./cli-differential-clock.js');
@@ -56,7 +62,7 @@ if (TAPE) {
   let writes = 0;
   const put = (event) => { writes += 1; writeSync(fd, `${JSON.stringify(event)}\n`); };
   // The first line says the preload loaded: a command that draws nothing, waits for nothing and sends nothing still has a tape.
-  put({ e: 'start' });
+  if (isMainThread) put({ e: 'start' });
 
   // This process's place among those that wrote the tape before it: each wrote one `start` line first.
   let place = 0;
@@ -74,9 +80,20 @@ if (TAPE) {
     return v;
   };
 
+  const fixedIds = process.env.CLI_DIFFERENTIAL_FIXED_IDS === '1';
+  let ids = 0;
+  const derivedId = () => {
+    ids += 1;
+    const bytes = crypto.createHash('sha256').update(`${seed}:uuid:${ids}`).digest().subarray(0, 16);
+    // A version-4 id: the version in the 7th byte's high half, the variant in the 9th byte's two high bits. https://www.rfc-editor.org/rfc/rfc9562#section-5.4
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = bytes.toString('hex');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  };
   const realUUID = crypto.randomUUID;
   crypto.randomUUID = function randomUUID(...args) {
-    const v = realUUID.apply(crypto, args);
+    const v = fixedIds ? derivedId() : realUUID.apply(crypto, args);
     put({ e: 'uuid', v });
     return v;
   };
@@ -84,7 +101,7 @@ if (TAPE) {
   if (webProto && typeof webProto.randomUUID === 'function') {
     const realWebUUID = webProto.randomUUID;
     webProto.randomUUID = function randomUUID() {
-      const v = realWebUUID.call(this);
+      const v = fixedIds ? derivedId() : realWebUUID.call(this);
       put({ e: 'uuid', v });
       return v;
     };
@@ -284,7 +301,7 @@ if (TAPE) {
   const realSpawn = childProcess.ChildProcess.prototype.spawn;
   childProcess.ChildProcess.prototype.spawn = function spawn(options) {
     spawned += 1;
-    const n = spawned;
+    const n = isMainThread ? spawned : `t${threadId}.${spawned}`;
     put({ e: 'spawn', n, file: options && options.file, args: options && options.args });
     let counted = true;
     openSpawns += 1;

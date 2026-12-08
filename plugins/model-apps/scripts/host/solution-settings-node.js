@@ -20,7 +20,7 @@ const { sdkFirst } = require('./sdk-first.js');
 const { runPac } = require('./pac-fallback.js');
 const { assertPlainFileTarget, assertSafeOutputDir, writeFileSafe, removeTreeWithRetry } = require('./safe-fs.js');
 const { makeTempWorkspace, pruneWorkspaceParents } = require('./temp-workspace.js');
-const { createPrivateFile } = require('./private-folder.js');
+const { createPrivateFile, makePrivateTempFolder } = require('./private-folder.js');
 const { onProcessEnd } = require('./node/exit-cleanup.js');
 const { MAX_PACKAGE_BYTES, MAX_SETTINGS_BYTES, fail, parseSettings, outExists } = require('../../engine/features/solution/settings-file.js');
 const { COMPOSED_MESSAGE, JOB_LOG_TIMEOUT_MS, longActionHandlers } = require('../../engine/features/solution/settings-transport.js');
@@ -164,12 +164,15 @@ function writeNote(note, leaving) {
 // folder could not be made, or could not be made private, or the file could not be written — is `prepareFailure(error)`, the error the caller throws instead, and the work is not started. A folder that was made
 // is removed first, as after any failure. `leaving(text)` is the one function everything the script writes goes through (the note of a folder that stays, when the process ends, is written with it: writeNote); it is
 // required, so that a caller that forgets it fails at once instead of writing a note nothing cleaned. `proc` is the test seam of host/node/exit-cleanup.js: a stand-in for the process the cleanup is registered on.
-async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure = (error) => error, leaving, proc } = {}) {
+// `makeFolder(start)` makes the folder in place of `fs.mkdtempSync` — the same name, `start` and six characters — for a folder that must be PRIVATE from its first moment (the settings copy's:
+// host/private-folder.js makePrivateTempFolder). A folder made that way is one the lock-down has itself just made, which on Windows is the folder it can lock down with one call of icacls; one
+// made by mkdtemp and locked down afterwards is a folder that was there, whose list is replaced whole by Windows PowerShell — which an import would then depend on.
+async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure = (error) => error, leaving, proc, makeFolder = null } = {}) {
   if (typeof leaving !== 'function') throw new TypeError('inWorkFolder needs `leaving`, the function everything the script writes goes through');
   if (!Array.isArray(empty)) throw new TypeError('inWorkFolder needs `empty`, the files of the folder that hold values (an empty list when none does)');
   let dir;
   try {
-    dir = makeTempWorkspace(WORK_FOLDER_PREFIX, { lent: true });
+    dir = makeTempWorkspace(WORK_FOLDER_PREFIX, makeFolder ? { lent: true, mkdtempSync: makeFolder } : { lent: true });
   } catch (err) {
     throw prepareFailure(err);
   }
@@ -283,6 +286,8 @@ async function importThroughPac({ env, packagePath, settingsBytes }, redact, ref
     }
   }, {
     empty: ['settings.json'],
+    // The folder is made private by its maker, and the copy finds it so. A caller that makes the copy its own way (`privateFile`: a test's) gets the folder as any workspace is made.
+    makeFolder: deps.privateFile ? null : makePrivateTempFolder,
     prepare: (dir) => { copy = (deps.privateFile || createPrivateFile)(dir, 'settings.json', settingsBytes); },
     prepareFailure: copyFailed,
     leaving: deps.leaving,
