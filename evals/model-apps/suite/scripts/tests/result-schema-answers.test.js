@@ -565,7 +565,7 @@ async function rawAnswers(branch) {
   const admitted = snapshot(branch.input, PROFILES.local.limits);
   assert.ok('value' in admitted, `${branch.op} (${branch.label}): the input is admitted`);
   const failure = (code, message) => { throw new Error(`${branch.op} (${branch.label}): the operation failed with ${code}: ${message}`); };
-  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy: admitted.copy, facts: branch.facts || facts, safe: true });
+  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy: admitted.copy, facts: branch.facts || facts, safe: true, wrote: () => {} });
   return { op, answers: { full: full.result, safe } };
 }
 

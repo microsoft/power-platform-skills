@@ -328,7 +328,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "[uncaught] TypeError: Cannot read properties of null (reading 'displayName')\n",
+    "stderr": "Invalid App Spec:\n  - entities[0] must be an object\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n  - form references unknown entity 'new_project'\n  - view references unknown entity 'new_project'\n  - sitemap subArea references unknown entity 'new_project'\n",
     "files": {}
   },
   "invalid/entities-object": {
@@ -338,7 +338,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "[uncaught] TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n",
+    "stderr": "Invalid App Spec:\n  - entities must be an array\n  - form references unknown entity 'new_project'\n  - view references unknown entity 'new_project'\n  - sitemap subArea references unknown entity 'new_project'\n",
     "files": {}
   },
   "invalid/form-without-entity": {

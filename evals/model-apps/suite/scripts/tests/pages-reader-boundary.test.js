@@ -20,7 +20,7 @@ const { pagesPhase } = require('../../../../../plugins/model-apps/engine/build/w
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const bareRealm = () => loadBare({ part: 'build/writer/pages-create.js', cases: 'tests/helpers/pages-create-cases.js', sha: 'support/sha256.js', views: 'features/pages/typescript-views.js' }).exports;
 
-const REFUSED = { name: 'TypeError', message: 'pages phase: the host must supply pageViews.guessedPageViews', code: 'PORT_MISSING' };
+const REFUSED = { name: 'TypeError', message: 'pages phase: the host must supply pageViews.guessedPageViews', code: 'PORT_MISSING', transient: false };
 const NO_PARSER = (name) => ({
   name: 'BuildHalt',
   message: `page "${name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) — nothing in the pages phase was written; build it where the page reader has a TypeScript parser (the plugin's command line does)`,

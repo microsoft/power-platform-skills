@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1192 stamped files.
+1196 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 49 | 4 | 0 | 55 |
-| build | 281 | 62 | 8 | 34 | 0 | 385 |
+| build | 282 | 62 | 8 | 34 | 0 | 386 |
 | cli | 39 | 16 | 6 | 7 | 0 | 68 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 100 | 11 | 4 | 5 | 0 | 120 |
+| engine-core | 101 | 11 | 6 | 5 | 0 | 123 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
@@ -197,6 +197,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/rebuild-writes-reuse-sites.test.js`
     - `scripts/tests/record-writers-lease.test.js`
+    - `scripts/tests/refusal-before-send.test.js`
     - `scripts/tests/relationship-metadata.test.js`
     - `scripts/tests/relationship-name-collisions.test.js`
     - `scripts/tests/run-notes-bare-v8.test.js`
@@ -693,6 +694,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/read-scripts-bare-v8.test.js`
     - `engine/tests/read-scripts-ops.test.js`
     - `engine/tests/redaction-scope.test.js`
+    - `engine/tests/refusal-before-send.test.js`
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
     - `engine/tests/solution-provision.test.js`
@@ -750,7 +752,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-codec.test.js`
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
+    - `engine/tests/no-contact-nothing.test.js`
     - `engine/tests/port-types.test.js`
+    - `engine/tests/thrown-error-access.test.js`
     - `scripts/tests/engine-lazy-operations.test.js`
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`

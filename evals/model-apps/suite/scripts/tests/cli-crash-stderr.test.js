@@ -6,6 +6,8 @@
 // commands as they ran before the operations moved into the engine (golden/crash-stderr-of-commands.json): one case per distinct crash
 // found in the recorded App Spec corpus. A case a fix stops crashing (the input now gets a finding) leaves the recording, and the
 // finding is tested where the rule is (corpus-460's `a webResource name must be text`: app-spec.test.js).
+// preview-app.js's cases no longer crash: spec.render refuses an App Spec its app view cannot draw (SPEC_INVALID with the
+// validator's errors), and the command prints those findings and exits 1; the recording holds that report in their place.
 //
 // Pinned byte for byte: the exit status, stdout, and stderr down to the error's own line — the throwing file and line, the
 // source line, the caret under the failing expression and the error's name and message. Not pinned: the `    at …` frames and

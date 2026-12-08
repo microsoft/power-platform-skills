@@ -47,6 +47,31 @@ test('app.plan through the dispatcher answers what build-model-app.js prints for
   assert.strictEqual(viaDispatcher.stderr, cli.stderr);
 });
 
+test('app.plan of an App Spec the validation refuses exits 1 through the dispatcher, as build-model-app.js does', (t) => {
+  const dir = workdir(t);
+  const spec = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ ...spec, entities: [] }));
+  const args = ['--env', ENV_URL, '--spec', '@app-spec.json', '--no-live-plan'];
+  const cli = run('build-model-app.js', args, dir);
+  const viaDispatcher = run('modelapps.js', ['app.plan', ...args], dir);
+  const [envelope] = lines(viaDispatcher.stdout);
+  assert.equal(envelope.result.ok, false, 'the plan itself failed its validation');
+  assert.strictEqual(cli.code, 1, cli.stderr);
+  assert.strictEqual(viaDispatcher.code, 1, viaDispatcher.stderr);
+});
+
+test('spec.render of an App Spec its app view cannot draw answers SPEC_INVALID with the findings, not the renderer\'s crash', (t) => {
+  const dir = workdir(t);
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ pages: [null] }));
+  const r = run('modelapps.js', ['spec.render', '--spec', '@app-spec.json', '--view', 'app'], dir);
+  assert.strictEqual(r.code, 1, r.stderr);
+  const [envelope] = lines(r.stdout);
+  assert.strictEqual(envelope.ok, false);
+  assert.strictEqual(envelope.error.code, 'SPEC_INVALID');
+  assert.strictEqual(envelope.error.outcome, 'nothing');
+  assert.ok(envelope.error.details.errors.includes('pages[0] must be an object'), JSON.stringify(envelope.error.details));
+});
+
 test('spec.lint through the dispatcher answers what lint-app-spec.js --json prints', (t) => {
   const dir = workdir(t);
   const cli = run('lint-app-spec.js', ['--json', '--spec', '@app-spec.json'], dir);

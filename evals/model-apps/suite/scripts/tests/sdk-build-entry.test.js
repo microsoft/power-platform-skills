@@ -89,7 +89,8 @@ test('the module\'s exported runSdkBuild is the ambient prologue, and createEngi
   await assert.rejects(sdkBuild.runSdkBuild({}, { operations: {} }), REFUSED);
   const pair = sdkBuild.createEngineEntry();
   assert.ok(Object.isFrozen(pair));
-  assert.deepEqual(Object.keys(pair).sort(), ['run', 'seal']);
+  // `check` refuses, at the start of an invocation, the writer ports and members that invocation will use (engine/build/entry-pair.js).
+  assert.deepEqual(Object.keys(pair).sort(), ['check', 'run', 'seal']);
 });
 
 test('engine run: a genuine token of this pair, for a ready lease, runs the body over frozen opts carrying the lease\'s SDKs', async () => {

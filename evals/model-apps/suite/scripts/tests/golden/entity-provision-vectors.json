@@ -2506,9 +2506,12 @@
     "<error>": "TypeError",
     "message": "resolveAuthoringLanguage: the host must supply languages.provisionedLanguages",
     "code": "PORT_MISSING",
+    "member": "provisionedLanguages",
+    "port": "languages",
     "ports": [
      "languages.provisionedLanguages"
-    ]
+    ],
+    "transient": false
    },
    "log": [],
    "warnings": []
@@ -2518,10 +2521,13 @@
     "<error>": "TypeError",
     "message": "resolveAuthoringLanguage: the host must supply languages.orgLanguageCode, languages.provisionedLanguages",
     "code": "PORT_MISSING",
+    "member": "orgLanguageCode",
+    "port": "languages",
     "ports": [
      "languages.orgLanguageCode",
      "languages.provisionedLanguages"
-    ]
+    ],
+    "transient": false
    },
    "log": [],
    "warnings": []
