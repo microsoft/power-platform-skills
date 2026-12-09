@@ -30,8 +30,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { fakeCliEnv, resolveOnPath } = require('./helpers/fake-cli.js');
+const { fakeCliEnv, resolveOnPath, spawnFakeCli } = require('./helpers/fake-cli.js');
 const { composedJson } = require('../host/output-redaction.js');
 const { scrubSecrets } = require('../lib/pcf-error-text.js');
 const {
@@ -102,10 +101,14 @@ function run(script, args, { routes = [], suffix, pac, setup, preload, token = T
     preloaded.push('--require', path.join(root, 'preload.js'));
   }
   const sinks = toFiles ? ['out.txt', 'err.txt'].map((name) => fs.openSync(path.join(root, name), 'w')) : [];
-  const ran = spawnSync(process.execPath, ['--require', FAKE_NET, ...preloaded, path.join(SCRIPTS, script), ...args(cwd)], { cwd, env, encoding, timeout: 120000, ...(toFiles ? { stdio: ['ignore', ...sinks] } : {}) });
+  let ran;
+  try {
+    ran = spawnFakeCli(['--require', FAKE_NET, ...preloaded, path.join(SCRIPTS, script), ...args(cwd)], { cwd, env, encoding, timeout: 120000, ...(toFiles ? { stdio: ['ignore', ...sinks] } : {}) });
+  } finally {
+    for (const fd of sinks) fs.closeSync(fd);
+  }
   assert.equal(ran.error, undefined, `${script} could not be run: ${ran.error}`);
   if (toFiles) {
-    for (const fd of sinks) fs.closeSync(fd);
     [ran.stdout, ran.stderr] = ['out.txt', 'err.txt'].map((name) => fs.readFileSync(path.join(root, name), encoding));
   }
   // The test's own inputs are not the run's output, and the run leaves each as it was: the project's files, and the build log, which

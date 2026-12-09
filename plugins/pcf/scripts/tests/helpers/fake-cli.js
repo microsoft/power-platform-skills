@@ -116,4 +116,30 @@ function resolveOnPath(env, name, platform = process.platform) {
   return null;
 }
 
-module.exports = { fakeCliEnv, resolveOnPath };
+function spawnFakeCli(args, options) {
+  // Enforce Linux's 128 KiB per-string limit even on hosts that accept larger
+  // fixtures. Leave headroom for pointer overhead and the host's exec limit.
+  const stringLimit = 128 * 1024;
+  const totalLimit = 1024 * 1024;
+  let total = 0;
+  let largest = { name: '', bytes: 0 };
+  const count = (name, value) => {
+    const bytes = Buffer.byteLength(value, 'utf8') + 1; // Include the terminating NUL.
+    if (bytes > stringLimit) {
+      throw new Error(`Child launch: ${name} is ${bytes} bytes, exceeding ${stringLimit} bytes`);
+    }
+    if (bytes > largest.bytes) largest = { name, bytes };
+    total += bytes;
+  };
+  count('executable', process.execPath);
+  args.forEach((value, i) => count(`argument ${i + 1}`, value));
+  for (const [name, value] of Object.entries(options.env ?? process.env)) {
+    if (value !== undefined) count(`environment variable ${name}`, `${name}=${value}`);
+  }
+  if (total > totalLimit) {
+    throw new Error(`Child launch: arguments and environment total ${total} bytes, exceeding ${totalLimit} bytes (largest: ${largest.name}, ${largest.bytes} bytes)`);
+  }
+  return require('node:child_process').spawnSync(process.execPath, args, options);
+}
+
+module.exports = { fakeCliEnv, resolveOnPath, spawnFakeCli };

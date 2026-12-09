@@ -18,8 +18,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { fakeCliEnv, resolveOnPath } = require('./helpers/fake-cli.js');
+const { fakeCliEnv, resolveOnPath, spawnFakeCli } = require('./helpers/fake-cli.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const FAKE_NET = path.join(__dirname, 'helpers', 'fake-net.js');
@@ -74,11 +73,19 @@ function run(script, args, { token = false, suffix, routes = [], base, roots } =
   }
   const workdir = cwd || path.join(root, 'cwd');
   fs.mkdirSync(workdir, { recursive: true });
-  const result = spawnSync(process.execPath, ['--require', FAKE_NET, path.join(SCRIPTS, script), ...args], { cwd: workdir, env, encoding: 'utf8', timeout: 120000 });
+  const result = spawnFakeCli(['--require', FAKE_NET, path.join(SCRIPTS, script), ...args], { cwd: workdir, env, encoding: 'utf8', timeout: 120000 });
   assert.equal(result.error, undefined, `${script} could not be run: ${result.error}`);
   const requests = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean).length : 0;
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, requests };
 }
+
+test('fixture launches reject oversized environment strings, arguments and totals before spawning', () => {
+  const env = { FIXTURE: 'é'.repeat(65536) };
+  assert.throws(() => spawnFakeCli([], { env }), /environment variable FIXTURE is 131081 bytes, exceeding 131072 bytes/);
+  assert.throws(() => spawnFakeCli(['x'.repeat(131072)], { env: {} }), /argument 1 is 131073 bytes, exceeding 131072 bytes/);
+  const many = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`FIXTURE${i}`, 'x'.repeat(110000)]));
+  assert.throws(() => spawnFakeCli([], { env: many }), /arguments and environment total \d+ bytes, exceeding 1048576 bytes \(largest: environment variable FIXTURE0, 110010 bytes\)/);
+});
 
 // The printed result is one JSON line: built here from the captured value, so the bytes compared include the key order.
 const line = (value) => `${JSON.stringify(value)}\n`;
