@@ -183,6 +183,23 @@ const pages = (pathPattern, second) => ({
     return { statusCode: 200, headers: json, body: isSecond ? { value: body.value.slice(1) } : { value: body.value.slice(0, 1), '@odata.nextLink': `${request.url}${NEXT_PAGE}` } };
   },
 });
+// A verify's read of the app's role associations (engine/features/app/app-roles.js appRoleIdsFor) answered as two pages: every row the
+// fake answers on the first, with a link to a second that holds none. A later page can only add roles the verify does not look up, and
+// verify still reads it: an unread page could hold a row that fails the read. `verify-role-pages` records that it asks for both pages.
+const ROLE_ASSOCIATION = /^\/api\/data\/v9\.\d\/appmodules\([^)]+\)\/appmoduleroles_association\?\$select=roleid$/;
+const rolePages = {
+  method: 'GET',
+  times: 2,
+  min: 1,
+  match: (subject) => ROLE_ASSOCIATION.test(subject) || (subject.endsWith(NEXT_PAGE) && ROLE_ASSOCIATION.test(subject.slice(0, -NEXT_PAGE.length))),
+  transform: async (request, org) => {
+    if (request.url.endsWith(NEXT_PAGE)) return { statusCode: 200, headers: json, body: { value: [] } };
+    const whole = await org.request(request);
+    const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
+    if (whole.statusCode !== 200 || !body || !Array.isArray(body.value) || !body.value.length) return undefined;
+    return { statusCode: 200, headers: json, body: { ...body, '@odata.nextLink': `${request.url}${NEXT_PAGE}` } };
+  },
+};
 // The fake's own answer with every `description` text replaced by the markers.
 const withMarkers = (pathPattern) => ({
   method: 'GET', path: pathPattern, nth: 1,
@@ -357,6 +374,7 @@ const SCENARIOS = [
   { id: 'download', command: 'download', input: 'small' },
   { id: 'read-multipage', command: 'download', input: 'small', faults: [pages(COLUMN_COLLECTION)] },
   { id: 'read-interrupted', command: 'download', input: 'small', faults: [pages(COLUMN_COLLECTION, { statusCode: 403, headers: json, body: odataError('0x80040220', 'Principal user is missing prvReadAttribute privilege.') })] },
+  { id: 'verify-role-pages', command: 'verify', input: 'persona', faults: [rolePages] },
   { id: 'teardown-plan', command: 'tdplan', input: 'small' },
   { id: 'teardown-apply', command: TEARDOWN_APPLY, input: 'small' },
   { id: 'teardown-refused', command: TEARDOWN_REFUSED, input: 'small' },

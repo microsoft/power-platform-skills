@@ -29,7 +29,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const { collectionRows } = require('../../managed/app-components.js');
-const { laterPages, pagedReader } = require('../../managed/later-pages.js');
+const { foldPages, nextLinkOf, deferredFold, pagedReader } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
 
@@ -50,10 +50,11 @@ async function appIdFor(sdk, appUnique) {
 // access from a role's existence or from the build's result. { ok: true, roleIds, incomplete? } | { ok: false, reason }. Unchanged from before the design document read the
 // same relationship — including what it makes of an answer that carries no list — and kept apart from appRolesOf's strictness on purpose.
 // The first page is read and judged exactly as it always was; a role the service puts on a LATER page (an app with many roles, or a small
-// page size) is read through laterPages, inside the Web API root — reading the first page alone reported such a role "not
-// associated" although it is. A later page that cannot be read keeps every id already read and adds `incomplete` (why): a role
+// page size) is read too, inside the Web API root (managed/later-pages.js foldPages) — reading the first page alone reported such a role
+// "not associated" although it is. A later page that cannot be read keeps every id already read and adds `incomplete` (why): a role
 // among them is associated, as it was before the later pages were read; verify says the list could not be read in full for one that
-// is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is.
+// is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is. Every page is read, and a
+// row whose id cannot be read fails the read only after the last one, as when every page was gathered before an id was looked at.
 async function appRoleIdsFor(sdk, appUnique) {
   try {
     const appId = await appIdFor(sdk, appUnique);
@@ -62,19 +63,21 @@ async function appRoleIdsFor(sdk, appUnique) {
     // One reader for every page: a read-only session's chain makes them one logical call, the identity its links may be followed by.
     const client = pagedReader(requestClientOf(sdk));
     const path = associationPath(appId, ['roleid']);
-    const res = await client.get(path);
+    const roleIds = [];
+    const folder = deferredFold((r) => {
+      const id = r && r.roleid;
+      if (id) roleIds.push(String(id).toLowerCase());
+    });
+    let res = await client.get(path);
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
-    // Not spread: an answer whose value is no list must keep failing with the TypeError verify has always reported.
-    const firstIds = ((res.body && res.body.value) || []).map((r) => r && r.roleid);
-    const later = await laterPages(client, path, res.body, 'the association rows');
-    const laterIds = later.rows.map((r) => r && r.roleid);
-    return {
-      ok: true,
-      roleIds: firstIds.concat(laterIds)
-        .filter(Boolean)
-        .map((id) => String(id).toLowerCase()),
-      ...(later.incomplete ? { incomplete: later.incomplete } : {}),
-    };
+    // `.map` on this very expression, as before: an answer whose value is no list must keep failing with the TypeError verify has
+    // always reported, and V8 words that error by the expression it was called on.
+    ((res.body && res.body.value) || []).map(folder.fold);
+    const link = nextLinkOf(res.body);
+    res = undefined; // the first page is let go before the next one is asked for
+    const incomplete = await foldPages(client, path, link, 'the association rows', folder.fold);
+    if (folder.failed) throw folder.error;
+    return { ok: true, roleIds, ...(incomplete ? { incomplete } : {}) };
   } catch (err) {
     return { ok: false, reason: reasonOf(err) };
   }

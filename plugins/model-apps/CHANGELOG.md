@@ -11,6 +11,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
 - **Private work folder and stale locks:** securing the private work folder never opens it wider on the way; if it cannot be secured the message says so. A data fix takes over a lock left by a dead run on this machine.
 - **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN` with the refusal as its cause. Earlier writes may have succeeded.
+- **Long lists use less memory:** Verifying app roles and downloading column details can use less memory on long lists, without changing the results.
 
 ## [2.30.0]
 

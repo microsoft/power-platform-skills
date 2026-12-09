@@ -5,22 +5,22 @@
   "volatileHits": {
     "duration": 9,
     "encoded-content": 3,
-    "host": 132,
-    "id": 2278,
+    "host": 134,
+    "id": 2284,
     "id-keyed-order": 10,
-    "machine-hash": 104,
+    "machine-hash": 106,
     "mkdtemp": 30,
     "node": 9,
     "node-internal-frame": 2,
     "node-version": 11,
     "os-release": 9,
     "ownership-record-name": 36,
-    "pid": 1280,
+    "pid": 1291,
     "plugin": 11,
-    "run": 2323,
+    "run": 2331,
     "sdk-derived-id": 192,
-    "token": 1295,
-    "user-sid": 51
+    "token": 1317,
+    "user-sid": 52
   },
   "scenarios": {
     "entry-add-page-to-solution": {
@@ -2136,6 +2136,26 @@
         "stderr": "3df7c6557b059ea0",
         "fileOps": "bd3f7618695911d2",
         "files": "3b74f1ca88970e11"
+      }
+    },
+    "verify-role-pages": {
+      "exit": 0,
+      "requests": 22,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 43,
+      "files": 0,
+      "digest": {
+        "requests": "6c54121d44681548",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "18fece4f39f065c0",
+        "spawns": "329d3e871bd924af",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "071714711d756c8f",
+        "stderr": "35abd4a380fb6337",
+        "fileOps": "f88221ba974ee1eb",
+        "files": "44136fa355b3678a"
       }
     },
     "teardown-plan": {

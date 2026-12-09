@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1205 stamped files.
+1207 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 49 | 4 | 0 | 55 |
 | build | 283 | 62 | 8 | 34 | 0 | 387 |
 | cli | 39 | 16 | 6 | 8 | 0 | 69 |
-| download | 49 | 8 | 0 | 5 | 0 | 62 |
+| download | 49 | 8 | 1 | 5 | 0 | 63 |
 | engine-core | 104 | 11 | 7 | 5 | 0 | 127 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
-| hosts | 121 | 4 | 6 | 8 | 0 | 139 |
+| hosts | 121 | 4 | 7 | 8 | 0 | 140 |
 | support | 48 | 4 | 4 | 1 | 0 | 57 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -645,6 +645,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/lookup-label-download.test.js`
   - golden
     - `scripts/tests/download-engine-route.test.js`
+  - guard
+    - `scripts/tests/page-fold-reachability.test.js`
   - pin
     - `scripts/tests/download-navigation-language.test.js`
     - `scripts/tests/download-portable-detail-real-bundle.test.js`
@@ -1257,6 +1259,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `engine/tests/bundle-engine.test.js`
     - `scripts/tests/memory-budget.test.js`
+    - `scripts/tests/page-fold-memory.test.js`
     - `scripts/tests/transport-entry-socket.test.js`
   - pin
     - `scripts/tests/output-write-hardening.test.js`

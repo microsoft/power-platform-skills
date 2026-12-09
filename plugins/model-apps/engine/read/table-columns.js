@@ -9,7 +9,7 @@ const { mapLimit } = require('../support/map-limit.js');
 const { downloadedChoiceOptions, downloadedColumnFeatures, downloadedTableFlags, readTableFlags } = require('../features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../features/tables/date-behavior.js');
 const { labelFromDataverse, metadataEntityPath } = require('./download-basics.js');
-const { laterPages, pagedReader } = require('../managed/later-pages.js');
+const { foldPages, foldPage, deferredFold, pagedReader } = require('../managed/later-pages.js');
 const { compareText } = require('../contract/compare-text.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 
@@ -232,7 +232,7 @@ function localizedSpecLabel(label, languageCode) {
 // Read the option sets for every Choice / MultiChoice column on one table, keyed by lower-cased
 // attribute logical name. THROWS on a failed read so the caller records WHY, rather than silently
 // emitting a spec whose Choice columns degraded to Text.
-async function readOptionSets(sdk, logical) {
+async function readOptionSets(sdk, logical, names = null) {
   const byLogical = new Map();
   let failed = null;
   let partial = null;
@@ -240,26 +240,33 @@ async function readOptionSets(sdk, logical) {
     const url = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options)`;
     try {
       const client = pagedReader(requestClientOf(sdk));
-      const res = await client.get(url);
-      // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
-      // explicitly — the same trap documented on the description reads above.
-      if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
-      if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
       // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
       // page that cannot be read keeps the rows already read, and the list is recorded as read in PART (`partial`,
       // partialReadWarnings), not as failed: only a choice column whose row was on a page not read is left untyped, and named.
-      const later = await laterPages(client, url, res.body, 'the choice column rows');
-      if (later.incomplete && !partial) partial = later.incomplete;
-      for (const row of res.body.value.concat(later.rows)) {
+      // Only the rows of the table's own columns (`names`, when given: the attribute list these sets are merged onto) are kept, each
+      // the LAST row of its name, as before; every page is read. Every keyed row is still parsed, kept or not, so a row that cannot
+      // be read fails this cast as it did when every page was gathered first: after the last page, with the rows before it kept.
+      const folder = deferredFold((row) => {
         const key = String((row && row.LogicalName) || '').toLowerCase();
-        if (!key) continue;
+        if (!key) return;
         // The CAST that returned the row is authoritative for the TYPE, and it is recorded even when
         // the OPTIONS could not be parsed (`optionSetFromRow` -> null). Conflating the two DELETED
         // the column: a MultiChoice reports `AttributeType: "Virtual"`, so discarding this entry
         // discarded the only evidence it was an authorable column at all, and it vanished from the
         // spec while the warning claimed it had merely lost its type.
-        byLogical.set(key, { ...(optionSetFromRow(row) || {}), type });
-      }
+        const entry = { ...(optionSetFromRow(row) || {}), type };
+        if (!names || names.has(key)) byLogical.set(key, entry);
+      });
+      let res = await client.get(url);
+      // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
+      // explicitly — the same trap documented on the description reads above.
+      if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
+      if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
+      const link = foldPage(res.body, folder.fold);
+      res = undefined; // the first page is let go before the next one is asked for
+      const incomplete = await foldPages(client, url, link, 'the choice column rows', folder.fold);
+      if (incomplete && !partial) partial = incomplete;
+      if (folder.failed) throw folder.error;
     } catch (err) {
       // Per-cast, NOT fatal. The two casts are independent reads; throwing here discarded an
       // already-valid Picklist map whenever the multi-select cast failed, so a single transient 503
@@ -445,19 +452,40 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
     .map(mediaTypeFromTypeName)
     .filter(Boolean));
   const reads = MEDIA_CASTS.filter((m) => present.has(m.type));
+  // The names each type's rows are looked up by (tables.js merges a row onto every column of its type, the table's own image too).
+  // A column whose name or type cannot be read leaves them unknown, and then every named row is kept, as the whole list was.
+  let wanted = { File: new Set(), Image: new Set() };
+  try {
+    for (const a of attributes || []) {
+      const type = mediaTypeFromTypeName(a);
+      if (type) wanted[type].add(attributeLogicalName(a));
+    }
+  } catch {
+    wanted = null;
+  }
   const results = await mapLimit(reads, concurrency, async ({ type, cast, select }) => {
     try {
       const client = pagedReader(requestClientOf(sdk));
       const path = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`;
-      const res = await client.get(path);
-      // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status is checked here, as for every read above.
-      if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
-      if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
       // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
       // page that cannot be read keeps the rows already read; the type is then an answered read (each of its columns is checked
       // against it, so one whose row was not read is named, missingMediaDetail) that was read in PART (partialReadWarnings).
-      const later = await laterPages(client, path, res.body, 'the file and image column rows');
-      return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
+      // Only the rows of this type's own columns are kept, each the LAST row of its name, as the map below kept them; every page is
+      // read, as a column whose row is not found is named. A row whose name cannot be read fails the download where it did when
+      // every page was gathered first: below, after every read.
+      const rows = new Map();
+      const folder = deferredFold((row) => {
+        const key = String((row && row.LogicalName) || '').toLowerCase();
+        if (key && (!wanted || wanted[type].has(key))) rows.set(key, row);
+      });
+      let res = await client.get(path);
+      // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status is checked here, as for every read above.
+      if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
+      if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
+      const link = foldPage(res.body, folder.fold);
+      res = undefined; // the first page is let go before the next one is asked for
+      const incomplete = await foldPages(client, path, link, 'the file and image column rows', folder.fold);
+      return { type, rows, deferred: folder.failed, error: folder.error, ...(incomplete ? { incomplete } : {}) };
     } catch (err) {
       return { type, failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
     }
@@ -467,10 +495,8 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
     if (r.failed) { out.failed[r.type] = r.failed; continue; }
     if (r.incomplete) out.partial[r.type] = r.incomplete;
     out.answered[r.type] = true;
-    for (const row of r.rows) {
-      const key = String((row && row.LogicalName) || '').toLowerCase();
-      if (key) out.rows[r.type].set(key, row);
-    }
+    if (r.deferred) throw r.error;
+    out.rows[r.type] = r.rows;
   }
   return out;
 }

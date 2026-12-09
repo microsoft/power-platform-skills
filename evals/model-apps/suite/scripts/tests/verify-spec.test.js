@@ -1132,6 +1132,39 @@ test('verifySpec: an app role list read short accepts a role it holds, and fails
   assert.strictEqual(r.ok, false);
 });
 
+// The app's role list is read whole, once, whichever personas ask: the reader is told no role to look for, so it has no reason to
+// stop before the last page (an unread page could hold a row that fails the read).
+test('verifySpec: the app role list is read whole, naming no role, for one persona or several', async () => {
+  const run = async (personas) => {
+    const calls = [];
+    const spec = { entities: [{ schemaName: 'new_ticket', columns: [] }], views: [], charts: [], forms: [], appShell: { areas: [] }, personas };
+    const read = {
+      findTable: async () => ({ logicalName: 'new_ticket' }),
+      findColumns: async () => [],
+      sitemapXml: async () => '',
+      queryRecords: async (set, opts) => {
+        if (set === 'businessunit') return [{ businessunitid: '00000000-0000-0000-0000-000000000001' }];
+        const persona = /Agent/.test(opts.filter) ? 'agent' : 'auditor';
+        return [{ roleid: `role-${persona}`, description: SDK_ROLE_MARKER, ismanaged: false }];
+      },
+      appRoleIds: async (...args) => { calls.push(args); return { ok: true, roleIds: ['role-agent', 'role-auditor'] }; },
+    };
+    const r = await verifySpec(spec, read);
+    return { calls, appRole: r.checks.filter((x) => x.kind === 'app-role').map((x) => [x.name, x.present]) };
+  };
+  const job = { name: 'work', privileges: [{ entity: 'new_ticket', access: ['read'] }] };
+
+  // One persona asks (the other has no app access).
+  const one = await run([{ persona: 'Agent', jobs: [job] }, { persona: 'Auditor', appAccess: false, jobs: [job] }]);
+  assert.deepEqual(one.calls, [[]]);
+  assert.deepEqual(one.appRole, [['Agent', true]]);
+
+  // Two ask: the list is read once for both.
+  const two = await run([{ persona: 'Agent', jobs: [job] }, { persona: 'Auditor', jobs: [job] }]);
+  assert.deepEqual(two.calls, [[]]);
+  assert.deepEqual(two.appRole.sort(), [['Agent', true], ['Auditor', true]]);
+});
+
 test('verifySpec: relationship existence — a declared relationship absent from the child metadata FAILS', async () => {
   const spec = { entities: [{ schemaName: 'new_o' }], views: [], charts: [], forms: [], appShell: { areas: [] },
     relationships: [{ type: 'OneToMany', referenced: 'new_customer', referencing: 'new_o', lookup: { schemaName: 'new_CustomerId' } }] };

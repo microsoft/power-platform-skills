@@ -11,7 +11,7 @@ const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = req
 const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata } = require('../features/tables/schema-metadata.js');
 const { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TABLE_IMAGE_COLUMNS, TYPES_NEEDING_COMPANION_DATA, attributeLogicalName, choiceTypeFromTypeName, localizedSpecLabel, mediaColumnFields, mediaCompanionNames, mediaTypeFromTypeName, missingMediaDetail, readMediaColumns, readOptionSets } = require('./table-columns.js');
 const { columnDisplayName, labelFromDataverse, metadataEntityPath, validatedDownloadConcurrency } = require('./download-basics.js');
-const { laterPages, pagedReader } = require('../managed/later-pages.js');
+const { foldPages, foldPage, deferredFold, pagedReader } = require('../managed/later-pages.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 
 function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOmissions = [], languageCode, languageLost, labelClashes } = {}) {
@@ -323,11 +323,23 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
   };
 }
 
+// The lower-cased names of a table's columns, as the merges below look each column's row up: the auxiliary reads keep only the rows
+// of these names, since a row of any other name is never looked up (a page of 5,000 rows is dropped once its few are taken). null when
+// a column's name cannot be read: the reads then keep every named row, as the whole list did, and that column fails the merge below,
+// where it always did.
+function attributeNames(attributes) {
+  try {
+    return new Set((attributes || []).map((a) => String((a && (a.logicalName || a.LogicalName)) || '').toLowerCase()));
+  } catch {
+    return null;
+  }
+}
+
 // The SDK already fans a single table metadata fetch out across several concurrent reads. Keep the
 // TABLE loop ordered so the download never multiplies that environment-sized load; only the
 // post-hydration auxiliary reads below overlap, and their MERGE still runs in the original fixed
 // order so the emitted metadata stays byte-identical to the sequential download.
-async function readEntityAuxMetadata(sdk, logical, concurrency) {
+async function readEntityAuxMetadata(sdk, logical, names, concurrency) {
   const entityPath = `/${metadataEntityPath(logical)}`;
   const tasks = [
     async () => {
@@ -345,14 +357,28 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
       try {
         const client = pagedReader(requestClientOf(sdk));
         const path = `${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`;
-        const res = await client.get(path);
-        if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
-        if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
         // The service pages this collection like any other: later pages are read too (managed/later-pages.js), not dropped. A later
         // page that cannot be read keeps the rows already read, merged as any row is, and the list is recorded as read in PART
         // (`partial`, partialReadWarnings): only a column whose row was on a page not read lacks what this read carries.
-        const later = await laterPages(client, path, res.body, 'the column rows');
-        return { kind: 'attributeLabels', rows: res.body.value.concat(later.rows), ...(later.incomplete ? { partial: later.incomplete } : {}) };
+        // Only the rows of the table's own columns (`names`, the SDK's attribute list they are merged onto) are kept, each the LAST
+        // row of its name, as the whole list keyed by name kept it; every page is read. A row whose name cannot be read fails the
+        // download at the merge below, where it did when every page was gathered first (`deferred`).
+        const byLogical = new Map();
+        const folder = deferredFold((r) => {
+          if (!r || !r.LogicalName) return;
+          const key = String(r.LogicalName).toLowerCase();
+          if (!names || names.has(key)) byLogical.set(key, r);
+        });
+        let res = await client.get(path);
+        if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
+        if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
+        const link = foldPage(res.body, folder.fold);
+        res = undefined; // the first page is let go before the next one is asked for
+        const incomplete = await foldPages(client, path, link, 'the column rows', folder.fold);
+        return {
+          kind: 'attributeLabels', byLogical, deferred: folder.failed, error: folder.error,
+          ...(incomplete ? { partial: incomplete } : {}),
+        };
       } catch (err) {
         return { kind: 'attributeLabels', failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
       }
@@ -374,7 +400,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const { byLogical, failed, partial } = await readOptionSets(sdk, logical);
+        const { byLogical, failed, partial } = await readOptionSets(sdk, logical, names);
         return { kind: 'optionSets', byLogical, failed: failed || null, ...(partial ? { partial } : {}) };
       } catch (err) {
         return {
@@ -408,7 +434,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // NOTE `dataverse.get` RESOLVES with `{ status, headers, body }` on a non-2xx rather than throwing
   // (a 404 returns status 404), so the status MUST be checked explicitly. A try/catch alone would
   // reintroduce exactly the silence this replaces.
-  const [entityLabels, attributeLabels, moneyFlags, optionSets] = await readEntityAuxMetadata(sdk, logical, concurrency);
+  const [entityLabels, attributeLabels, moneyFlags, optionSets] = await readEntityAuxMetadata(sdk, logical, attributeNames(meta.attributes), concurrency);
   if (entityLabels.body) {
     // DisplayName / DisplayCollectionName are read alongside Description so a table labelled in more
     // than one language round-trips (AB#6686428). The SDK's own `fetchEntityMetadata` projection
@@ -428,7 +454,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     // read — and a warning must say only what the read that failed carries (readModelApp).
     meta.tableLabelReadFailed = entityLabels.failed;
   }
-  if (attributeLabels.rows) {
+  if (attributeLabels.byLogical) {
     // Merge onto the SDK's attribute list rather than replacing it: `fetchEntityMetadata` supplies
     // `targets` (lookup target tables) and `attributeType`, which this projection does not, and
     // entityFromMetadata/other callers rely on them.
@@ -444,7 +470,8 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     // `AttributeOf` rides along for the same filter and is the STRONGER signal: it names the
     // attribute a shadow belongs to, and a POLYMORPHIC lookup's shadows report `IsLogical: false`
     // (live-measured), so `IsLogical` alone cannot see them.
-    const byLogical = new Map(attributeLabels.rows.filter((r) => r && r.LogicalName).map((r) => [String(r.LogicalName).toLowerCase(), r]));
+    if (attributeLabels.deferred) throw attributeLabels.error;
+    const { byLogical } = attributeLabels;
     meta.attributes = (meta.attributes || []).map((a) => {
       const key = String((a && (a.logicalName || a.LogicalName)) || '').toLowerCase();
       const row = byLogical.get(key);
