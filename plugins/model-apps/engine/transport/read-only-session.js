@@ -40,7 +40,7 @@ const { scopeOf, transferRequestScope } = require('../context/request-scope.js')
 const { recarry, refusingEntry, CALL_ENTRY, LAYER, mintLayer, forwardFrom } = require('../context/scope-lineage.js');
 const { pathOnly } = require('../support/readonly-operations.js');
 const { READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED } = require('./read-policy.js');
-const { clonePlain } = require('../support/clone.js');
+const { clonePlain, recordOf, READ_RESULT_LIMITS } = require('../support/clone.js');
 const { withoutClientMarks } = require('./client-marks.js');
 const { isNativePromise } = require('../support/teardown.js');
 const { createContinuationChains } = require('./continuation-chain.js');
@@ -319,16 +319,16 @@ function createCheckedTransport(client, { makeError, policy, refusedRead, refuse
 // refused too (`nullPrototype: false`): nothing about it names its realm, so it cannot be proven to be data of this realm, which
 // the sdk port's realm rule requires (ports/sdk.js) — the SDK's results are JSON-shaped, and an adapter marshals into ordinary
 // objects. Only here: the clone keeps a null-prototype object everywhere else.
-const RESULT_BOUND = Object.freeze({ maxDepth: 1000, maxNodes: 5_000_000, ownRealm: true, nullPrototype: false });
+const RESULT_BOUND = Object.freeze({ ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false });
 // The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a
 // non-enumerable boolean `hasMore` (the SDK's query helper; support/query-completeness.js reads it), which a plain copy would drop.
 const PAGE_MARK = 'hasMore';
-const NO_MARKS = Object.freeze([]);
-// The Dataverse client's raw reads: the only answers a surface's `answerMarks` are left out of (a delivered HTTP failure).
-const RAW_GETS = Object.freeze(['get', 'getAbsolute']);
+// The Dataverse client's raw reads: the only answers `answerMarks` are left out of (a delivered HTTP failure), and copied by `parsed`.
+const [RAW_GETS, NOT_RAW] = [Object.freeze(['get', 'getAbsolute']), Object.freeze({ marks: Object.freeze([]), bound: RESULT_BOUND })];
 
-function ownedResult(value, marks = NO_MARKS) {
-  if (!Array.isArray(value) || !Object.hasOwn(value, PAGE_MARK)) return clonePlain(withoutMarks(value, marks), RESULT_BOUND);
+function ownedResult(value, { marks, bound } = NOT_RAW) {
+  if (bound !== RESULT_BOUND) clonePlain(null, bound); // a raw read's record is checked first, before its answer is looked at
+  if (!Array.isArray(value) || !Object.hasOwn(value, PAGE_MARK)) return clonePlain(withoutMarks(value, marks), bound);
   const mark = Object.getOwnPropertyDescriptor(value, PAGE_MARK);
   if (!('value' in mark) || mark.enumerable || typeof mark.value !== 'boolean') throw new TypeError('the page mark is not a plain boolean');
   if (Object.getPrototypeOf(value) !== Array.prototype) throw new TypeError('an Array subclass, or an array of another realm, is not plain data');
@@ -384,7 +384,7 @@ function ownedFailure(error, makeError) {
 // `onSettle(failed, copy)`, when given, is told how the call ended IN THE TURN it settles, before the caller can see it: the facade
 // ends the call's logical scope there (what its page chains left behind is judged then), with no turn added to the caller's chain
 // and the SDK's own promise never wrapped. A throw from it is a failed read.
-function ownedCall(invoke, makeError, onSettle = null, refused = (error) => error, marks = NO_MARKS) {
+function ownedCall(invoke, makeError, onSettle = null, refused = (error) => error, raw = NOT_RAW) {
   return new Promise((resolve, reject) => {
     const told = (failed, copy) => {
       if (onSettle === null) return null;
@@ -402,7 +402,7 @@ function ownedCall(invoke, makeError, onSettle = null, refused = (error) => erro
     const handOver = (value) => {
       let copy;
       try {
-        copy = ownedResult(value, marks);
+        copy = ownedResult(value, raw);
       } catch {
         const unapproved = refused(makeError(RESULT_UNAPPROVED, 'A read answered something other than plain data, which a read-only session does not hand out.'));
         reject(told(true, undefined) || unapproved);
@@ -457,9 +457,9 @@ const answersLink = (copy) => {
  * cannot open) is told to `refused(error)` when given, as it is refused: the session's fault (gates/session-fault.js).
  * @param {object} sdk
  * @param {{ makeError: Function, surface?: typeof READ_MODEL_APP_SURFACE, calls?: { open(): { sdk: object, end(verdict: string): void } },
- *   refused?: (error: Error) => void, boundApp?: string | null }} options
+ *   refused?: (error: Error) => void, boundApp?: string | null, parsed?: WeakSet<object> | null }} options
  *   `surface` may only be an approved one (READ_MODEL_APP_SURFACE, or THEMED_READ_SURFACE for a theme capture's child scope);
- *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it
+ *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it; `parsed`, the session's record of what its client's JSON.parse made (run-transport.js), by which a raw read is copied without the slot probes — read (support/clone.js recordOf) only as an own property of the options as given (arguments[1], which the pattern takes apart), never inherited and no getter run; absent or null, no record; anything but a WeakSet, an own accessor included, refuses every raw read
  * @returns {{ facade: object, revoke(): void, busy(): number, settled(): Promise<void> }}
  */
 function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, calls = null, refused = null, boundApp = null, linkRefusal = null } = {}) {
@@ -490,8 +490,8 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
   // The preview's settings are the surface's OWN data, never inherited: a value planted on Object.prototype must not hand app.read's
   // surface, which declares neither, marks to leave out or argument rules. The marks are left out of a raw GET's answer only
   // (RAW_GETS): a member such as queryRecords hands rows to its caller, which would read a failure seen as data as "no rows".
-  const [answerMarks, calledWith] = [ownValue(surface, 'answerMarks') || NO_MARKS, ownValue(surface, 'calledWith')];
-  const run = (target, args, onSettle, marks) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, no, marks));
+  const [rawRead, calledWith] = [Object.freeze({ marks: ownValue(surface, 'answerMarks') || NOT_RAW.marks, bound: Object.freeze({ ...RESULT_BOUND, parsed: recordOf(arguments[1]) }) }), ownValue(surface, 'calledWith')];
+  const run = (target, args, onSettle, how) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, no, how));
   // One call in a logical call of its own, ended as `verdictOf(copy)` says when it succeeds.
   const inCall = ([pick, bound], name, given, verdictOf) => {
     if (revoked) return Promise.reject(closed());
@@ -499,8 +499,8 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
     if (error) return Promise.reject(no(error));
     const unmeasured = admitMeasured(ownValue(calledWith, name), name, args, boundApp, makeError);
     if (unmeasured) return Promise.reject(no(unmeasured));
-    const marks = RAW_GETS.includes(name) ? answerMarks : NO_MARKS;
-    if (calls === null) return run(bound, args, null, marks);
+    const how = RAW_GETS.includes(name) ? rawRead : NOT_RAW;
+    if (calls === null) return run(bound, args, null, how);
     let opened;
     let target;
     try {
@@ -510,7 +510,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
       if (opened) opened.end('release');
       return Promise.reject(no(ownedFailure(error, makeError)));
     }
-    return run(target, args, (failed, copy) => opened.end(failed ? 'release' : verdictOf(copy)), marks);
+    return run(target, args, (failed, copy) => opened.end(failed ? 'release' : verdictOf(copy)), how);
   };
   const facade = Object.create(null);
   for (const name of surface.members) {
@@ -557,7 +557,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
           if (revoked) return Promise.reject(closed());
           const { args, error } = admitArguments(name, given, makeError);
           if (error) return Promise.reject(no(error));
-          if (calls === null) return run(bound, args, null, answerMarks);
+          if (calls === null) return run(bound, args, null, rawRead);
           let target;
           let mine = opened;
           try {
@@ -573,7 +573,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
             const verdict = failed ? 'release' : answersLink(copy) ? 'open' : 'complete';
             if (verdict !== 'open' && opened === mine) opened = null;
             mine.end(verdict);
-          }, answerMarks);
+          }, rawRead);
         };
       };
       // `release()`: the pager stopped before the end and says so (managed/later-pages.js); its open call ends as one that did.
@@ -596,5 +596,5 @@ module.exports = {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, OPERATION_SURFACES,
   MANAGED_READ_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
   SESSION_SURFACE_UNAPPROVED: SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED: RESULT_UNAPPROVED, SESSION_READ_FAILED: READ_FAILED,
-  SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES,
+  SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES, recordOf,
 };

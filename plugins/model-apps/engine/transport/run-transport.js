@@ -80,6 +80,7 @@ const { sha256Hex } = require('../support/sha256.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 const { uuidV4FromBytes } = require('../ports/entropy.js');
 const { createHttpClient } = require('./http-client.js');
+const { markParsed } = require('../support/clone.js');
 const { composeAdmission } = require('./send-hooks.js');
 const { makeThrottleBudget } = require('./throttle-budget.js');
 const { createGateBinding } = require('./gate-binding.js');
@@ -321,11 +322,11 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
       return typeof words === 'string' && words ? words : fallback;
     }
     : null;
-  const clientOver = ({ request, sleep, noteToken, hooks = {}, resendSafeReads = false, throttleBudget = true }) => createHttpClient(origin, {
+  const clientOver = ({ request, sleep, noteToken, hooks = {}, resendSafeReads = false, throttleBudget = true }, noteParsed = null) => createHttpClient(origin, {
     request, getToken, now: () => clock.now(), random, sleep, parseDate, dataverseOrigin, url, noteToken,
     ...(throttleBudget ? { throttle } : {}), ...(reading && reading.toHostBytes ? { toHostBytes: reading.toHostBytes } : {}),
     ...(tokenFailureMessage ? { tokenFailureMessage } : {}), ...hooks,
-  }, ...(resendSafeReads ? [{ resendSafeReads: true }] : []));
+  }, ...(resendSafeReads || noteParsed ? [{ resendSafeReads, ...(noteParsed ? { noteParsed } : {}) }] : []));
 
   // A session's gate (a gate run's connection of role 'dataverse', engine/gates/gate-run.js), taken before anything of the session
   // is opened: its two members read once as own data, its decisions made here with the no-effect screen and the session's
@@ -404,6 +405,9 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     const life = createCancelController();
     const legacy = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel: life.signal, ...answerOptions }, readings);
     const gated = gate === undefined ? null : takeGate(gate, admitCall, sink, legacy.sendPrepared, write);
+    // A gated read session's record of what its client's JSON.parse made (support/clone.js, PARSED HERE), for its facade's raw reads
+    // (gates/session-root.js); its marker goes to `clientOver` by position, never as a field one could inherit. Writes mark nothing.
+    const parsed = gated && write === undefined ? new WeakSet() : null;
     const session = ++sessions;
     // Cancelling the session's signal is a teardown step (engine/support/teardown.js), whoever does it first — the run's cancel
     // notification or close() — and runs once: a host listener on the signal (the http port's send, the clock's sleep) that
@@ -524,7 +528,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
         resendSafeReads,
         throttleBudget,
         ...(gated ? { hooks: { ...gated.hooks, noteIssued: (token, scope) => { if (scope !== null && typeof scope === 'object') issuedTo.set(scope, typeof token === 'string' ? token : null); gated.note(token, scope); } } } : {}),
-      });
+      }, parsed ? (value) => { markParsed(parsed, value); } : null);
       // A gated session's client is handed out behind its run's entry check (scope-lineage.js `frontClient`): only a call a
       // view of the run stamped, its claim held, enters it — one with no claim is refused before its URL is parsed, a policy
       // is asked or its body is read, and an SDK made over it unbound opens no call. An ungated client is handed out as made.
@@ -542,7 +546,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
 
     return Object.freeze({
       client,
-      session,
+      session, parsed,
       isClosed: () => closed,
       // Closed at once (the fence refuses from now on) and torn down by the teardown runner: the session's signal is cancelled
       // first (unless the run's cancel did it already), so every backoff wait and send listening on it ends now, then the run's

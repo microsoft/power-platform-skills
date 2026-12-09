@@ -29,6 +29,7 @@ const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
 const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
 const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, markWriteAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
+const [OWN_JSON_PARSE, callWith] = [JSON.parse, Reflect.apply]; // the language's own parser, as this module loaded: see parseBody
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
 // through the port's own check, so an answer whose facts do not agree is no URL either. Null for both.
@@ -627,11 +628,11 @@ const REQUIRED_HOST = Object.freeze(['request', 'getToken', 'now', 'random', 'sl
  *   asked as that module says — a client given none sends exactly as it always did — and
  *   `throttle`, the budget a run allows itself for waiting out a throttled service (engine/transport/throttle-budget.js: `fits`, `spend`, `announce`, `decline`, `note`), which every wait this client takes for a throttled answer (HTTP 429) is
  *   then drawn from — see `waitOutThrottle`. A client given none waits exactly as it always did, and the pcf plugin, which has none, never passes one.
- * @param {{ resendSafeReads: boolean }} [options] - what only the run transport passes, and only for a gated session whose read policy
+ * @param {{ resendSafeReads: boolean, noteParsed?: (value: unknown) => void }} [options] - what only the run transport passes, and only for a gated session whose read policy
  *   admits nothing but bodyless GETs (run-transport.js `openSession`): `resendSafeReads`, re-send such a GET the port failed after
  *   dispatch was possible, by its words (answer-evidence.js mayResendSafeRead), as the command line's socket did. It is kept apart
  *   from `deps` so that a client made without it looks up exactly what it always did on the host's object — an ungated caller's
- *   dependencies are never asked a new question.
+ *   dependencies are never asked a new question. `noteParsed(value)`, read once and only as an own property: told each success body the language's own JSON.parse made here, before it is returned (a read session marks them, support/clone.js `markParsed`).
  * @returns {{get,post,patch,delete,put,postRaw,patchRaw}}
  */
 function createHttpClient(orgUrl, deps, options) {
@@ -643,6 +644,9 @@ function createHttpClient(orgUrl, deps, options) {
   if (options !== undefined && (options === null || typeof options !== 'object' || typeof options.resendSafeReads !== 'boolean')) {
     throw new TypeError('createHttpClient: options are { resendSafeReads: boolean }');
   }
+  // Read ONCE, as the options' own property only: the value checked is the one called, and nothing inherited is ever told a body.
+  const noteParsed = options !== undefined && Object.hasOwn(options, 'noteParsed') ? options.noteParsed : undefined;
+  if (noteParsed !== undefined && typeof noteParsed !== 'function') throw new TypeError('createHttpClient: options.noteParsed is a function when given');
   const { dataverseOrigin, parseDate, url: urlPort } = host;
   const tokenFailureMessage = typeof host.tokenFailureMessage === 'function' ? host.tokenFailureMessage : (_origin, fallback) => fallback;
   const noteToken = typeof host.noteToken === 'function' ? host.noteToken : () => {};
@@ -788,14 +792,16 @@ function createHttpClient(orgUrl, deps, options) {
     return token;
   }
 
-  function parseBody(raw) {
+  // `note` (a success's `noteParsed`) is told only what the parser this module loaded with made: JSON and its parse are read once a
+  // body, and one installed since parses as before, untold. Told outside the try (its throw is no 'not JSON'); a non-text body never is.
+  function parseBody(raw, note = null) {
     if (raw === undefined || raw === null || raw === '') return undefined;
     if (typeof raw !== 'string') return raw;
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return raw;
-    }
+    let parser;
+    let parsed;
+    try { const json = JSON; parsed = callWith((parser = json.parse), json, [raw]); } catch { return raw; }
+    if (note !== null && parser === OWN_JSON_PARSE) note(parsed);
+    return parsed;
   }
 
   /**
@@ -902,11 +908,7 @@ function createHttpClient(orgUrl, deps, options) {
         }
         return answer;
       }
-      return {
-        status: res.statusCode,
-        headers: res.headers || {},
-        body: ctl.rawBody || ctl.bytes ? res.body : parseBody(res.body),
-      };
+      return { status: res.statusCode, headers: res.headers || {}, body: ctl.rawBody || ctl.bytes ? res.body : parseBody(res.body, noteParsed) };
     };
 
     // Retry: refresh the token once on 401 (no backoff); back off on transient 5xx/429.

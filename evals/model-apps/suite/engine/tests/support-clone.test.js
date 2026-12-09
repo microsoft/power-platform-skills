@@ -8,7 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { seeded, int, randomText, bareSupport } = require('./helpers/support-corpus.js');
-const { clonePlain, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT } = require('../../../../../plugins/model-apps/engine/support/clone.js');
+const { clonePlain, markParsed, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT, READ_RESULT_LIMITS } = require('../../../../../plugins/model-apps/engine/support/clone.js');
+const { thrownDuring } = require('./helpers/thrown-count.js');
 
 function randomTree(next, depth) {
   const r = next();
@@ -236,6 +237,261 @@ test('a copy of a frozen copy made here, or of one of its members, is the copy t
   assert.throws(() => clonePlain({ spec: date }, { made: set }), { code: 'SUPPORT_NOT_PLAIN_DATA' });
   assert.throws(() => clonePlain(clonePlain({ spec: { d: date } }, { freeze: true, made: set }), { made: set }), { code: 'SUPPORT_NOT_PLAIN_DATA' }, 'refused when the frozen copy is taken');
   for (const made of [{}, new Set(), null, 1]) assert.throws(() => clonePlain(1, { made }), { code: 'SUPPORT_BAD_OPTION' }, 'made must be a WeakSet');
+});
+
+// PARSED HERE in clone.js: a caller that saw JSON.parse make a value marks it (markParsed), and a copy given the same set skips the
+// brand probes for each marked object — never for one put in its place afterwards. What the copy gives and refuses must not change.
+const PARSED_TEXT = '{"value":[{"a":1,"n":null,"s":"x","o":{"k":[true,2.5]}},{"__proto__":{"kept":1},"b":[]}],"@odata.nextLink":"x"}';
+
+test('a copy given a parsed set is the copy the full checks make, and skips the probes only for the objects in the set', () => {
+  const value = JSON.parse(PARSED_TEXT);
+  const set = new WeakSet();
+  assert.equal(markParsed(set, value), value, 'the value itself is answered');
+  // Every object is marked, own members only ('__proto__' read as the own key JSON.parse defined); a list is walked, never marked.
+  assert.deepEqual([value, value.value[0], value.value[0].o, value.value[1], value.value[1]['__proto__']].map((v) => set.has(v)), [true, true, true, true, true]);
+  assert.deepEqual([value.value, value.value[0].o.k, value.value[1].b, Object.prototype, Array.prototype].map((v) => set.has(v)), [false, false, false, false, false]);
+  const marked = clonePlain(value, { parsed: set });
+  assert.deepEqual(marked, clonePlain(value));
+  assert.deepEqual(marked, structuredClone(value));
+  assert.ok(Object.hasOwn(marked.value[1], '__proto__') && Object.getPrototypeOf(marked.value[1]) === Object.prototype);
+  // An owned copy in both directions: no object of the copy is one of the value's.
+  marked.value[0].o.k.push(3);
+  value.value[0].a = 9;
+  assert.deepEqual([value.value[0].o.k.length, marked.value[0].a], [2, 1]);
+  // A member put in place of a parsed one after the parse is probed as any other: an exotic object whose prototype was replaced is
+  // refused at its path, as it is with no set.
+  for (const exotic of [Object.setPrototypeOf(new Map([[1, 2]]), Object.prototype), Object.setPrototypeOf(new Date(0), Object.prototype)]) {
+    const fresh = JSON.parse(PARSED_TEXT);
+    markParsed(set, fresh);
+    fresh.value[0].o = exotic;
+    assert.throws(() => clonePlain(fresh, { parsed: set }), (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && err.details.path.join('/') === 'value/0/o');
+  }
+  // Skipping the probes skips nothing else: a getter, a symbol key, a replaced prototype and the bounds are refused on a marked object.
+  const checks = {
+    getter: (v) => Object.defineProperty(v.value[0], 'g', { enumerable: true, get: () => 1 }),
+    'symbol key': (v) => { v.value[0][Symbol('s')] = 1; },
+    prototype: (v) => Object.setPrototypeOf(v.value[0], { inherited: 1 }),
+    undefined: (v) => { v.value[0].u = undefined; },
+  };
+  for (const [label, spoil] of Object.entries(checks)) {
+    const fresh = JSON.parse(PARSED_TEXT);
+    markParsed(set, fresh);
+    spoil(fresh);
+    assert.throws(() => clonePlain(fresh, { parsed: set }), { code: 'SUPPORT_NOT_PLAIN_DATA' }, label);
+  }
+  assert.throws(() => clonePlain(value, { parsed: set, maxNodes: 5 }), { code: 'SUPPORT_TOO_LARGE' });
+  assert.throws(() => clonePlain(markParsed(set, JSON.parse('{"a":{}}')), { parsed: set, nullPrototype: false, ownRealm: true, maxDepth: 1 }), { code: 'SUPPORT_TOO_DEEP' });
+  assert.throws(() => clonePlain(markParsed(set, vm.runInNewContext('JSON.parse(\'{"a":1}\')')), { parsed: set, ownRealm: true }), { code: 'SUPPORT_NOT_PLAIN_DATA' }, 'another realm\'s, marked, is still refused by ownRealm');
+  // A primitive marks nothing; a set that is not a WeakSet (or a look-alike) is refused before anything is read.
+  assert.equal(markParsed(set, 'text'), 'text');
+  for (const parsed of [{}, new Set(), new WeakMap(), { has: () => true }, null, 1]) assert.throws(() => clonePlain(value, { parsed }), (err) => err.code === 'SUPPORT_BAD_OPTION' && /parsed must be a WeakSet/.test(err.message), String(parsed));
+});
+
+test('markParsed reads own members only: an object Object.prototype carries is never marked', () => {
+  const planted = Object.setPrototypeOf(new Map(), Object.prototype);
+  Object.defineProperty(Object.prototype, 'plantedForTheTest', { value: planted, enumerable: true, configurable: true, writable: true });
+  try {
+    const set = new WeakSet();
+    const value = markParsed(set, JSON.parse('{"a":{"b":[{}]}}'));
+    assert.equal(set.has(planted), false);
+    // Reached through a member it was planted under afterwards, it is still probed and refused.
+    value.a.b[0] = { inner: planted };
+    assert.throws(() => clonePlain(value, { parsed: set }), (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && err.details.path.join('/') === 'a/b/0/inner');
+  } finally {
+    delete Object.prototype.plantedForTheTest;
+  }
+});
+
+// The cost the set removes, counted rather than timed: each brand probe that finds no slot throws a TypeError, caught inside clone.js.
+// A marked object throws none; an unmarked one, all thirteen.
+test('a marked object costs no thrown exception; the same object unmarked costs thirteen', () => {
+  const text = JSON.stringify({ value: Array.from({ length: 50 }, (_, i) => ({ i, label: { text: `row ${i}` } })) });
+  const objects = 1 + 50 * 2;
+  const set = new WeakSet();
+  const value = markParsed(set, JSON.parse(text));
+  const marked = thrownDuring(() => clonePlain(value, { parsed: set }));
+  const unmarked = thrownDuring(() => clonePlain(value));
+  assert.deepEqual(marked.value, unmarked.value);
+  assert.equal(marked.thrown, 0, 'no probe ran on a marked object');
+  assert.equal(unmarked.thrown, 13 * objects, 'the control: thirteen probes on each object');
+});
+
+// Planted on Object.prototype for one case, then removed: what every options object inherits.
+function withInherited(key, descriptor, fn) {
+  Object.defineProperty(Object.prototype, key, { configurable: true, ...descriptor });
+  try {
+    return fn();
+  } finally {
+    delete Object.prototype[key];
+  }
+}
+
+test('a parsed record is read only as an own data property of the options: an inherited one names nothing, and no getter runs', () => {
+  const crafted = () => Object.setPrototypeOf(new Map([[1, 2]]), Object.prototype);
+  // A frozen bound with no `parsed` of its own, as a read session's NOT_RAW copy passes (read-only-session.js RESULT_BOUND).
+  const bound = Object.freeze({ maxDepth: 1000, maxNodes: 5_000_000, ownRealm: true, nullPrototype: false });
+  const exotic = crafted();
+  const genuine = new WeakSet([exotic]);
+  const inherited = {
+    'a string': { value: 'irrelevant', writable: true },
+    'a genuine WeakSet holding the value': { value: genuine, writable: true },
+    'a throwing getter': { get() { throw new Error('parsed was read through the prototype'); } },
+  };
+  for (const [label, descriptor] of Object.entries(inherited)) {
+    withInherited('parsed', descriptor, () => {
+      assert.deepEqual(clonePlain(JSON.parse(PARSED_TEXT), bound), JSON.parse(PARSED_TEXT), `${label}: an ordinary value is copied`);
+      assert.throws(() => clonePlain(exotic, bound), (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && /a Map/.test(err.message), `${label}: still probed`);
+      assert.throws(() => clonePlain(exotic), { code: 'SUPPORT_NOT_PLAIN_DATA' }, `${label}: no options at all`);
+    });
+  }
+  // An own accessor is no WeakSet: refused before anything is read, its getter never run.
+  let ran = 0;
+  const accessor = Object.defineProperty({}, 'parsed', { enumerable: true, get() { ran += 1; return genuine; } });
+  assert.throws(() => clonePlain(exotic, accessor), (err) => err.code === 'SUPPORT_BAD_OPTION' && /parsed must be a WeakSet/.test(err.message));
+  assert.equal(ran, 0);
+});
+
+// The tag decision is no probe (it throws nothing), and it also answers what an object's prototype chain says of it: a parsed row
+// can be made to say 'Date' after the parse, its identity and prototype unchanged. Only the thirteen slot probes are skipped for it.
+test('a marked object still gets the tag decision: a parsed row whose prototype chain tags it a Date is refused as the full copy refuses it', () => {
+  const set = new WeakSet();
+  const value = markParsed(set, JSON.parse(PARSED_TEXT));
+  const row = value.value[0];
+  withInherited(Symbol.toStringTag, { get() { return this === row ? 'Date' : undefined; } }, () => {
+    for (const options of [{}, { parsed: set }]) {
+      assert.throws(() => clonePlain(value, options), (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && /a Date/.test(err.message) && err.details.path.join('/') === 'value/0', JSON.stringify(Object.keys(options)));
+    }
+  });
+  assert.equal(thrownDuring(() => clonePlain(value, { parsed: set })).thrown, 0, 'the tag decision costs no thrown exception');
+});
+
+// With both options, a parse mark changes only the thirteen slot probes: the tag decision a marked object still gets is an observation
+// like any other, so one that throws is told to `unread` before it escapes, and a tag that answers is the ordinary refusal, not a throw.
+test('both options: a marked row\'s tag read that throws is told to unread once, before the same throw escapes; nothing is copied', () => {
+  const set = new WeakSet();
+  const value = markParsed(set, JSON.parse(PARSED_TEXT));
+  const row = value.value[0];
+  const sentinel = new Error('the tag getter threw');
+  const events = [];
+  // Inherited: an own Symbol.toStringTag is a symbol key, refused before the tag decision is reached.
+  withInherited(Symbol.toStringTag, { get() { if (this !== row) return undefined; events.push('tag read'); throw sentinel; } }, () => {
+    let copy;
+    try {
+      copy = clonePlain(value, { parsed: set, unread: () => events.push('unread') });
+    } catch (thrown) {
+      events.push(thrown === sentinel ? 'the same throw escaped' : `another throw: ${thrown && thrown.message}`);
+    }
+    assert.equal(copy, undefined, 'no copy');
+  });
+  assert.deepEqual(events, ['tag read', 'unread', 'the same throw escaped']);
+});
+
+test('both options: a marked row\'s tag read that answers "Date" is the ordinary refusal at its path, and unread is told nothing', () => {
+  const set = new WeakSet();
+  const value = markParsed(set, JSON.parse(PARSED_TEXT));
+  const row = value.value[0];
+  let unread = 0;
+  withInherited(Symbol.toStringTag, { get() { return this === row ? 'Date' : undefined; } }, () => {
+    assert.throws(() => clonePlain(value, { parsed: set, unread: () => { unread += 1; } }),
+      (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && /a Date/.test(err.message) && err.details.path.join('/') === 'value/0');
+  });
+  assert.equal(unread, 0);
+});
+
+test('both options: a marked object costs no thrown exception and an unmarked one thirteen, unread is told nothing, and a replaced child is fully checked', () => {
+  const text = JSON.stringify({ value: Array.from({ length: 50 }, (_, i) => ({ i, label: { text: `row ${i}` } })) });
+  const objects = 1 + 50 * 2;
+  const set = new WeakSet();
+  const value = markParsed(set, JSON.parse(text));
+  let unread = 0;
+  const options = { parsed: set, unread: () => { unread += 1; } };
+  const marked = thrownDuring(() => clonePlain(value, options));
+  const unmarked = thrownDuring(() => clonePlain(value, { unread: options.unread }));
+  assert.deepEqual(marked.value, unmarked.value);
+  assert.deepEqual([marked.thrown, unmarked.thrown, unread], [0, 13 * objects, 0]);
+  // A child put in place under a marked row is not marked by its parent: all thirteen probes run on it, and nothing else.
+  value.value[7].label = { text: 'replaced' };
+  const replaced = thrownDuring(() => clonePlain(value, options));
+  assert.deepEqual([replaced.thrown, unread], [13, 0]);
+});
+// Bounded as the read session's copy is (READ_RESULT_LIMITS): an object that copy would never reach is never marked, and the copy
+// refuses the value as it did with no marks.
+test('the marking walk stops where the read copy stops: deeper than its depth, or past its count, nothing is marked', () => {
+  const bound = { ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false };
+  // 1,002 nested arrays above 20,000 empty objects: the copy stops at the depth limit without reaching one of them.
+  const deep = JSON.parse(`${'['.repeat(1002)}${Array(20000).fill('{}').join(',')}${']'.repeat(1002)}`);
+  const set = new WeakSet();
+  markParsed(set, deep);
+  let innermost = deep;
+  for (let i = 1; i < 1002; i += 1) innermost = innermost[0];
+  assert.equal(innermost.length, 20000);
+  assert.equal(innermost.some((object) => set.has(object)), false, 'no object below the depth bound is marked');
+  const unmarked = (() => { try { clonePlain(deep, bound); return null; } catch (err) { return err; } })();
+  assert.throws(() => clonePlain(deep, { ...bound, parsed: set }), (err) => err.code === unmarked.code && err.message === unmarked.message);
+  assert.equal(unmarked.code, 'SUPPORT_TOO_DEEP');
+  // One object at depth 999 (the deepest the copy enters) is marked, one at depth 1000 is not.
+  const edge = JSON.parse(`${'['.repeat(999)}{"in":{}}${']'.repeat(999)}`);
+  markParsed(set, edge);
+  let at = edge;
+  for (let i = 0; i < 999; i += 1) at = at[0];
+  assert.deepEqual([set.has(at), set.has(at.in)], [true, false]);
+  // Past the copy's count: the object after READ_RESULT_LIMITS.maxNodes values is not marked, and the copy refuses as before.
+  const wide = JSON.parse(`[${Array(READ_RESULT_LIMITS.maxNodes - 2).fill('0').join(',')},{},{}]`);
+  markParsed(set, wide);
+  assert.deepEqual([set.has(wide[wide.length - 2]), set.has(wide[wide.length - 1])], [true, false]);
+  assert.throws(() => clonePlain(wide, { ...bound, parsed: set }), { code: 'SUPPORT_TOO_LARGE' });
+});
+
+// Marking stops at the first object or array it cannot enter: no later sibling is marked, so the copy judges all of them with every
+// probe, and refuses the value as it did with no marks.
+test('the marking walk stops at the first thing it cannot enter: a later sibling is not marked, and the copy refuses as before', () => {
+  const bound = { ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false };
+  const value = JSON.parse(`{"first":${'['.repeat(1000)}0${']'.repeat(1000)},"later":{}}`);
+  const set = new WeakSet();
+  assert.equal(markParsed(set, value), value);
+  assert.deepEqual([set.has(value), set.has(value.later)], [true, false], 'the root is marked, the later sibling is not');
+  const unmarked = (() => { try { clonePlain(value, bound); return null; } catch (err) { return err; } })();
+  assert.equal(unmarked.code, 'SUPPORT_TOO_DEEP');
+  assert.equal(unmarked.details.path[0], 'first');
+  assert.throws(() => clonePlain(value, { ...bound, parsed: set }), (err) => err.code === unmarked.code && err.message === unmarked.message
+    && err.details.path.join('/') === unmarked.details.path.join('/'));
+});
+
+// The walk's own stacks are kept without a call through a prototype a caller can replace after the module loaded: counting wrappers
+// on Array.prototype's push and pop, and accessors on the first index of Array.prototype and Object.prototype, see nothing.
+test('the marking walk calls nothing a caller can replace: push, pop and an index accessor on a prototype are never reached', () => {
+  const set = new WeakSet();
+  let seen = '';
+  const { push, pop } = Array.prototype;
+  const index = { configurable: true, get() { seen += 'get 0;'; return undefined; }, set() { seen += 'set 0;'; } };
+  const replaced = {
+    'push and pop': [() => {
+      Array.prototype.push = function countedPush(...items) { seen += 'push;'; return Reflect.apply(push, this, items); };
+      Array.prototype.pop = function countedPop() { seen += 'pop;'; return Reflect.apply(pop, this, []); };
+    }, () => { Array.prototype.push = push; Array.prototype.pop = pop; }],
+    'an index accessor': [() => {
+      Object.defineProperty(Array.prototype, '0', index);
+      Object.defineProperty(Object.prototype, '0', index);
+    }, () => { delete Array.prototype[0]; delete Object.prototype[0]; }],
+  };
+  for (const [label, [replace, restore]] of Object.entries(replaced)) {
+    const value = JSON.parse('{"a":[{}]}');
+    seen = '';
+    replace();
+    try {
+      markParsed(set, value);
+    } finally {
+      restore();
+    }
+    assert.equal(seen, '', label);
+    assert.deepEqual([set.has(value), set.has(value.a), set.has(value.a[0])], [true, false, true], `${label}: objects marked, the list walked`);
+  }
+});
+
+// The copy's descriptor checks are the base's own: a Proxy that lists a key it has no descriptor for fails in the base's words.
+test('a key listed with no descriptor fails the copy in the base\'s words', () => {
+  const listed = new Proxy({}, { ownKeys: () => ['gone'], getOwnPropertyDescriptor: () => undefined });
+  assert.throws(() => clonePlain(listed), { name: 'TypeError', message: "Cannot use 'in' operator to search for 'value' in undefined" });
 });
 
 test('the clone helper runs in a bare V8 context with no Node global', () => {

@@ -76,6 +76,16 @@
 // one of them — an operation's mutable copy of its frozen input, engine/snapshot.js — skips the brand probes for everything under
 // it: the same walk, the same checks, the same result, without throwing and catching up to thirteen TypeErrors per object (seconds
 // for a spec of a hundred thousand rows). The set is the caller's, never this module's, so one run's copies say nothing to another.
+//
+// PARSED HERE (parsed: a WeakSet the caller keeps for one session, given as an OWN property of the options): `markParsed(parsed,
+// value)` puts in it the objects of a value the language's own JSON.parse has just made (a list is never probed, so never marked;
+// the walk stops where a read session's copy stops), before anything else has seen it (the HTTP client's answer bodies,
+// transport/http-client.js `noteParsed`). JSON.parse makes only ordinary objects and lists of this realm, so none of them
+// has a slot to find, whatever is done to it afterwards: a later copy given the same set skips the thirteen slot probes for each
+// object that is IN the set, one by one — never for what is under it, so a member put in place of a parsed one after the parse is
+// probed as any other. Its prototype, keys, descriptors, realm, tag and the bounds are checked as before; only the slot probes are
+// skipped. An object JSON.parse did not make is never in the set (the set is the caller's, and no value can name itself into it),
+// so nothing a value carries can skip them.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
 const { isBytes, ownedCopy } = require('./bytes.js');
@@ -84,6 +94,9 @@ const DEFAULT_MAX_DEPTH = 64;
 const MAX_DEPTH_LIMIT = 100000;
 
 const apply = Reflect.apply;
+// A descriptor is an ordinary object, so `'value' in` would also find a `value` planted on Object.prototype and take an accessor for data;
+// only an OWN `value` says data (ownParsed). Captured here, so a later replacement of Object.hasOwn changes no answer.
+const hasOwn = Object.hasOwn;
 const getter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
 // WeakSet's own methods, called on `made` by brand (see MADE HERE above), so a set whose methods were replaced runs no code.
 const WEAK_SET_HAS = WeakSet.prototype.has;
@@ -119,6 +132,13 @@ const BRANDS = Object.freeze([
 // Object.prototype.toString's built-in tags for slots read by no method above ('Array' and 'Function' are told apart before this).
 const TAGGED = Object.freeze({ '[object Date]': 'a Date', '[object Error]': 'an Error', '[object Arguments]': 'an arguments object' });
 
+// What the tag decision makes of `value` (TAGGED above), or undefined. Kept apart from the slot probes: it is no probe, it throws
+// nothing for an ordinary object, and it also answers what an object's prototype chain says of it (a `Symbol.toStringTag` of
+// 'Date'), which a parsed object can be made to say after the parse — so a parsed object is still asked (PARSED HERE above).
+function taggedAs(value) {
+  return TAGGED[apply(objectToString, value, [])];
+}
+
 function exoticBrand(value) {
   for (const [what, read, args] of BRANDS) {
     try {
@@ -128,7 +148,7 @@ function exoticBrand(value) {
       // Not this brand.
     }
   }
-  return TAGGED[apply(objectToString, value, [])];
+  return taggedAs(value);
 }
 
 // Whether `fn` is a realm's own Object or Array constructor and `proto` is its `prototype`: a native function (a user function, a
@@ -169,7 +189,7 @@ function dataDescriptor(source, key, path, look) {
 
 // The empty copy of the object or array `value` and the keys to fill it with, once `value` is known to be plain at this level.
 // Adopted (see `adopt` below), `value` is its own copy: the same checks of its prototype and keys, then `value` itself, unfilled.
-function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, look) {
+function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, parsedHere, look) {
   const proto = look(() => Object.getPrototypeOf(value));
   if (proto === null && !nullPrototype) {
     throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object with no prototype cannot be proven to be of this realm, so it is not plain data here', path);
@@ -191,10 +211,33 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, look) {
   if (keys.some((key) => typeof key === 'symbol')) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a symbol key is not plain data', path);
   if (proto !== null && !look(() => isObjectPrototype(proto))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
   // An adopted object was made by its maker as {} or Object.create(null), and one under a frozen copy made here was made here (MADE
-  // HERE above): neither has an internal slot to probe for.
-  const brand = adopt || madeHere ? undefined : look(() => exoticBrand(value));
+  // HERE above): neither has an internal slot to probe for. A parsed one (PARSED HERE above) was made by JSON.parse, so it has none
+  // either; only the thirteen slot probes are skipped for it, and the tag decision is still made, as one `look` (a tag a getter
+  // answers can throw). A brand found is a refusal, not a failed observation, so it is thrown outside the `look`.
+  const brand = adopt || madeHere ? undefined : look(() => parsedHere ? taggedAs(value) : exoticBrand(value));
   if (brand !== undefined) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, `${brand} is not plain data, whatever its prototype`, path);
   return { copy: adopt ? value : proto === null ? Object.create(null) : {}, keys, isArray: false };
+}
+
+// The caller's `parsed` record (PARSED HERE above), read ONLY as an own data property of `options`: a record an options object
+// inherits (a member planted on Object.prototype reaches every frozen bound, a read session's included) names nothing here, and a
+// getter is never run — an own accessor is refused as no WeakSet. Undefined when there is none.
+function ownParsed(options) {
+  if (options === null || (typeof options !== 'object' && typeof options !== 'function')) return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(options, 'parsed');
+  if (descriptor === undefined) return undefined;
+  if (!hasOwn(descriptor, 'value')) throw supportError(SUPPORT_CODES.BAD_OPTION, 'parsed must be a WeakSet');
+  return descriptor.value;
+}
+
+// A read session's record (transport/read-only-session.js): `options`' own `parsed` as ownParsed reads it, null as none. An own
+// accessor, never run, is answered `false`, no WeakSet, so the copy refuses every raw read, as it refuses that accessor itself.
+function recordOf(options) {
+  try {
+    return ownParsed(options) ?? undefined;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -202,11 +245,12 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, look) {
  * @template T
  * @param {T} value
  * @param {{ maxDepth?: number, maxNodes?: number, bytes?: boolean, freeze?: boolean, adopt?: boolean, made?: WeakSet<object>,
- *   unread?: () => void }} [options] maxDepth: how deep
+ *   parsed?: WeakSet<object>, unread?: () => void }} [options] maxDepth: how deep
  *   objects and arrays may nest (at most MAX_DEPTH_LIMIT; default DEFAULT_MAX_DEPTH, or no depth bound when maxNodes is given);
  *   maxNodes: how many values the copy may hold in all; bytes: false refuses a Uint8Array; freeze: true freezes each object and array
  *   of the copy; adopt: true makes `value` its own copy (see ADOPTED below), and needs freeze: true and bytes: false;
- *   made: the caller's record of the frozen copies made with it (see MADE HERE above); unread: told when observing the value threw
+ *   made: the caller's record of the frozen copies made with it (see MADE HERE above); parsed: the caller's record of what JSON.parse
+ *   made (see PARSED HERE above), read only as an own data property; unread: told when observing the value threw
  * @returns {T}
  */
 function clonePlain(value, options) {
@@ -234,11 +278,13 @@ function clonePlain(value, options) {
   // a throw there is first told to `unread` (an embedding run's reading, engine/redaction.js A FAILURE), then thrown as it was.
   const look = unread === undefined ? (observe) => observe() : (observe) => { try { return observe(); } catch (thrown) { unread(); throw thrown; } };
   const made = given('made');
-  if (made !== undefined) {
+  const parsed = ownParsed(options);
+  for (const [key, set] of [['made', made], ['parsed', parsed]]) {
+    if (set === undefined) continue;
     try {
-      apply(WEAK_SET_HAS, made, [made]);
+      apply(WEAK_SET_HAS, set, [set]);
     } catch {
-      throw supportError(SUPPORT_CODES.BAD_OPTION, 'made must be a WeakSet');
+      throw supportError(SUPPORT_CODES.BAD_OPTION, `${key} must be a WeakSet`);
     }
   }
   let nodes = 0;
@@ -260,7 +306,9 @@ function clonePlain(value, options) {
     }
     if (ancestors.has(item)) throw refuse(SUPPORT_CODES.CYCLE, 'the value contains itself', path);
     if (stack.length >= maxDepth) throw refuse(SUPPORT_CODES.TOO_DEEP, `objects and arrays nest more than ${maxDepth} deep`, path);
-    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere, look);
+    // Whether THIS item is in the parse record, asked through the captured intrinsic; a parent's mark is never passed to its children.
+    const parsedHere = parsed !== undefined && apply(WEAK_SET_HAS, parsed, [item]);
+    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere, parsedHere, look);
     stack.push({ source: item, copy: shell.copy, keys: shell.keys, isArray: shell.isArray, next: 0 });
     ancestors.add(item);
     return shell.copy;
@@ -310,4 +358,77 @@ function clonePlain(value, options) {
   return root;
 }
 
-module.exports = { clonePlain, isObjectPrototype, isArrayPrototype, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT };
+// The bounds a read-only session copies a read's answer within (transport/read-only-session.js RESULT_BOUND), kept here so that
+// the marking walk below stops where that copy stops: an object the copy would never reach is never marked.
+const READ_RESULT_LIMITS = Object.freeze({ maxDepth: 1000, maxNodes: 5_000_000 });
+// The traversal primitives the marking walk uses, taken when this module loads, as JSON.parse is (transport/http-client.js).
+const objectKeys = Object.keys;
+const isArrayValue = Array.isArray;
+
+/**
+ * Puts objects of `value` in `parsed` (see PARSED HERE above), and answers `value`. Only for a value JSON.parse has just made
+ * and nobody else has seen: an object's members are visited by Object.keys, own keys only (an own '__proto__' JSON.parse defined
+ * is read as its own value, never the prototype), so what Object.prototype carries is never put in the set; a list's by index, as
+ * JSON.parse makes a list with no hole and no other key. A list is walked, never marked: shellOf does not probe one, and an entry
+ * of the set costs time on each of the hundreds of thousands of rows a paged read can parse.
+ *
+ * Bounded as the read session's copy is (READ_RESULT_LIMITS), in the copy's own order (depth first, keys in order): it stops
+ * altogether at the first object or array that copy may not nest, and after as many values as that copy may hold. What it does not
+ * reach stays unmarked, later siblings included, so the copy judges it with every probe; it never refuses anything itself, as the
+ * SDK may hand on only a small part of a large body. It holds one frame per level it is in, never one entry per sibling.
+ * @template T
+ * @param {WeakSet<object>} parsed
+ * @param {T} value
+ * @returns {T}
+ */
+function markParsed(parsed, value) {
+  if (value === null || typeof value !== 'object') return value;
+  const { maxDepth, maxNodes } = READ_RESULT_LIMITS;
+  // One entry per open level, in three parallel stacks (no object made per level): the object or list, its keys (null for a list),
+  // and the next member to visit. Kept by index in objects with no prototype: no method is called on them, and no accessor a
+  // prototype carries is reached, so nothing a caller can replace after this module loaded runs while it marks.
+  const items = { __proto__: null };
+  const keyLists = { __proto__: null };
+  const nexts = { __proto__: null };
+  let depth = 0;
+  const open = (item) => {
+    const list = isArrayValue(item);
+    if (!list) apply(WEAK_SET_ADD, parsed, [item]);
+    items[depth] = item;
+    keyLists[depth] = list ? null : objectKeys(item);
+    nexts[depth] = 0;
+    depth += 1;
+  };
+  // Counted as the copy counts: the value itself is the first, then every member it visits, a leaf included.
+  let nodes = 1;
+  open(value);
+  while (depth > 0) {
+    const top = depth - 1;
+    const item = items[top];
+    const keys = keyLists[top];
+    const count = keys === null ? item.length : keys.length;
+    // The copy refuses an object or array entered with `maxDepth` levels open (clonePlain `enter`), and stops there: so does this.
+    const deeper = depth < maxDepth;
+    let at = nexts[top];
+    let child = null;
+    while (at < count && child === null) {
+      const member = keys === null ? item[at] : item[keys[at]];
+      at += 1;
+      nodes += 1;
+      if (nodes > maxNodes) return value;
+      if (member !== null && typeof member === 'object') {
+        if (!deeper) return value;
+        child = member;
+      }
+    }
+    if (child === null) {
+      depth -= 1;
+    } else {
+      nexts[top] = at;
+      open(child);
+    }
+  }
+  return value;
+}
+
+module.exports = { clonePlain, markParsed, recordOf, isObjectPrototype, isArrayPrototype, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT, READ_RESULT_LIMITS };

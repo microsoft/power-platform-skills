@@ -74,7 +74,7 @@ const { takeClock } = require('../ports/clock.js');
 const { missingAtAdmission } = require('../ports/requirements.js');
 const { guardWorkspaceStorage } = require('../transport/workspace-storage-guard.js');
 const { createReadPolicy } = require('../transport/read-policy.js');
-const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED } = require('../transport/read-only-session.js');
+const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED, recordOf } = require('../transport/read-only-session.js');
 const { admitDeclaration, SESSION_ROOT_CODES: CODES } = require('./session-admission.js');
 const { createGateRun } = require('./gate-run.js');
 const { callEntryOf } = require('../context/scope-lineage.js'); // given to the SDK below: its clients are this run's
@@ -346,7 +346,7 @@ function createSessionRoot(parts) {
       if (stopIfCancelled()) return;
       await Reflect.apply(initWorkspace, seen, []);
       if (stopIfCancelled()) return;
-      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal });
+      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal, parsed: recordOf(record.session) });
       if (family.theme) record.themes = themeReadsOf(record, root, made);
       stopIfCancelled();
     }
@@ -365,7 +365,7 @@ function createSessionRoot(parts) {
           if (typeof work !== 'function') return Promise.reject(fault.raise(new TypeError('themeReads.open: work is a function')));
           const run = record.gateRun;
           return root.withScope(run.themeRead(descriptor), (child) => {
-            const themed = readOnlyFacade(child.seen(made), { makeError, surface: THEMED_READ_SURFACE, calls: readCallsOf({ record, base: child, made, makeError }), refused: fault.raise, linkRefusal: policy.linkRefusal });
+            const themed = readOnlyFacade(child.seen(made), { makeError, surface: THEMED_READ_SURFACE, calls: readCallsOf({ record, base: child, made, makeError }), refused: fault.raise, linkRefusal: policy.linkRefusal, parsed: recordOf(record.session) });
             record.themed.push(themed);
             const reader = child.themeRead;
             const scope = Object.freeze({

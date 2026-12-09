@@ -492,13 +492,17 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // name's shape: the table-name contract they take it from now loads with them, before the managed reads that loaded it first. A
   // module of data only (it requires nothing), so its place changes nothing; every other module keeps its place.
   const LOADED_BY_THE_LABEL_READS = new Set(['engine/contract/table-types.js']);
+  // Exempt too, by name, since a read session marks what its client parsed (engine/transport/run-transport.js, with markParsed): the
+  // plain-data copy it takes that from now loads with the run transport, before the read-only session that loaded it first. A module
+  // of pure functions whose own requires were already loaded, so its place changes nothing; every other module keeps its place.
+  const LOADED_BY_THE_RUN_TRANSPORT = new Set(['engine/support/clone.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
       && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name)
-      && !LOADED_BY_THE_SHAPE_RULE.has(name) && !LOADED_BY_THE_LABEL_READS.has(name));
+      && !LOADED_BY_THE_SHAPE_RULE.has(name) && !LOADED_BY_THE_LABEL_READS.has(name) && !LOADED_BY_THE_RUN_TRANSPORT.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
