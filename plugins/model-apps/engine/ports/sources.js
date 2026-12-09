@@ -3,35 +3,35 @@
 // needs no such port at all.
 //
 // snapshot({ spec?, include, prefixes }) resolves one of two forms; the port DECLARES which in `form`:
-//   'files'   { kind: 'files', files: [{ path, bytes, sha256 }], problems: [{ path, kind } | { prefix, kind }] } — the host
+//   'files'   { kind: 'files', files: [{ path, bytes, sha256 }], problems: [{ path, kind } | { prefix, kind }] } - the host
 //             captured a bounded, authorized namespace up front; a { prefix, kind } problem is a folder it could not list;
-//   'handle'  { kind: 'handle', read(path), list(prefix), release() } — a bounded, immutable snapshot the engine reads from:
-//             read(path) → { bytes } (owned bytes) | { problem: kind };
-//             list(prefix) → { paths: [...] } (the complete listing) | { problem: kind } — a listing is complete or it fails;
-//             release() — called on every exit.
+//   'handle'  { kind: 'handle', read(path), list(prefix), release() } - a bounded, immutable snapshot the engine reads from:
+//             read(path) -> { bytes } (owned bytes) | { problem: kind };
+//             list(prefix) -> { paths: [...] } (the complete listing) | { problem: kind } - a listing is complete or it fails;
+//             release() - called on every exit.
 // Either way the engine discovers what the spec references inside THAT namespace and never falls back to the live folder.
 //
 // The request: `spec` and every `include` are logical paths; a prefix names a folder and is written with its trailing '/'
 // ('pages/'), so it never reaches a sibling that shares its spelling ('pages-old/'). A request that is not canonical is a caller
-// error. The namespace is the spec, the includes and everything under the prefixes — nothing else: through a handle, a read or a
+// error. The namespace is the spec, the includes and everything under the prefixes - nothing else: through a handle, a read or a
 // listing outside it is 'denied' (never 'missing', which would claim the path is absent), and inside a listed folder an absent
 // path is 'missing'.
 //
 // No evidence is lost. An entry the host cannot read is reported with its problem, in a listing as in the files form; a folder
-// the host cannot enumerate fails its whole prefix — { prefix, kind } in the files form, list(prefix) → { problem } through a
-// handle — and never answers with the rest of the folder. That holds for a folder ANYWHERE under a requested prefix: a host that
+// the host cannot enumerate fails its whole prefix - { prefix, kind } in the files form, list(prefix) -> { problem } through a
+// handle - and never answers with the rest of the folder. That holds for a folder ANYWHERE under a requested prefix: a host that
 // cannot list 'nested/' cannot list the root completely either, so a failed descendant fails the covering requested prefix (with
 // the descendant's kind), never just itself beside a "complete" rest. A failure is therefore reported for a requested prefix,
 // once, and failed folders are disjoint as requested ones are. An include (or the spec) is read on its own and keeps its own
-// evidence when a folder around it could not be listed: its bytes, or — from a host that can show a name is the only spelling of
-// its entry only by listing its folder (a disk that may fold names) — the kind of the folder it is in or under that failed. A capture over the host's count or total-byte bound is refused whole
+// evidence when a folder around it could not be listed: its bytes, or - from a host that can show a name is the only spelling of
+// its entry only by listing its folder (a disk that may fold names) - the kind of the folder it is in or under that failed. A capture over the host's count or total-byte bound is refused whole
 // (snapshot rejects); one entry over the per-file bound is 'too-large', never truncated.
 // Paths are logical POSIX paths ('pages/home.tsx': '/'-separated, relative, no '.', '..' or empty segment); two that differ only
 // in letter case, or name the same file another way, are reported by the host as `unsafe`, and the engine refuses them too. A
 // problem's `kind` is one of SOURCE_PROBLEM_KINDS.
 //
-// What only the host can do: confine every open to the real root it was given — a link, a junction, or an entry that changed
-// since it was listed is refused — and fail closed where it cannot establish confinement or completeness. The engine's lexical
+// What only the host can do: confine every open to the real root it was given - a link, a junction, or an entry that changed
+// since it was listed is refused - and fail closed where it cannot establish confinement or completeness. The engine's lexical
 // path check is not that. What the engine does with the answer: checks completeness and unique canonical paths, recomputes every
 // hash over its own copy, compares the manifest with an approval when there is one, and never reopens a path it has checked.
 //
@@ -45,18 +45,18 @@
 // snapshot (files, then problems) and in a listing alike. The check is linear in the total length of the paths.
 //
 // THE CAPTURE ROOT. A folder spec grants the folder it lies in: everything under it, the spec's siblings included, whether or not
-// the spec references them yet. That grant is written as the empty prefix '' — the root of the namespace — so a capture made with
+// the spec references them yet. That grant is written as the empty prefix '' - the root of the namespace - so a capture made with
 // prefixes: [''] holds a sibling the spec has only now come to reference, and the engine never needs a second capture to see it.
 // The host's own folder inside the root (RESERVED_SOURCE_FOLDERS, matched on the first segment folded by case: today the
 // workspace folder holding the apply snapshot and the managed binding manifest) is outside every namespace: a host leaves it out
 // of every listing and answers a read of it 'denied', and a path or prefix inside it is a problem wherever it appears.
 //
 // A REQUEST is taken once (takeSourceRequest) and only the taken copy is used: `spec` and the includes form one canonical path
-// set; the prefixes are canonical and pairwise disjoint — one inside another, the root beside any folder, or one folder spelled
+// set; the prefixes are canonical and pairwise disjoint - one inside another, the root beside any folder, or one folder spelled
 // two ways, is refused, since an entry under both would be answered twice.
 //
-// Bounds. One count bound covers EVERY entry a capture answers for — its files, its path problems and its failed folders
-// together — so a host cannot hide an unread folder behind a list of problems; a host counts while it enumerates and refuses the
+// Bounds. One count bound covers EVERY entry a capture answers for - its files, its path problems and its failed folders
+// together - so a host cannot hide an unread folder behind a list of problems; a host counts while it enumerates and refuses the
 // whole capture the moment it is over (it never returns the part it had). The bound limits the host's WORK as well as its
 // answer: it stops visiting entries once the count or byte bound is passed, and does not read, collect or sort a whole tree
 // first to find that out. Bytes are bounded per snapshot and per read, a listing
@@ -64,7 +64,7 @@
 // validated apart from the value (a wrong one throws TypeError).
 //
 // What is judged is what is copied. Taking the files form runs in three steps: every entry's own descriptors are read first (the
-// only step in which host code — a getter, a Proxy trap — can run); then one fixed view is taken of each entry's bytes and the
+// only step in which host code - a getter, a Proxy trap - can run); then one fixed view is taken of each entry's bytes and the
 // byte bound is judged on those views; then exactly those views are copied, with no host code in between. A buffer resized or
 // detached by a later entry's read is therefore seen as it is copied: a detached one is a problem, a grown one is counted at its
 // copied length. Shared memory another thread can write is copied like any other; the copy is what the engine keeps and hashes.
@@ -279,7 +279,7 @@ function takeSourceSnapshot(value, options = {}) {
   const maxBytes = boundOption(options, 'maxBytes', MAX_SOURCE_BYTES, 'takeSourceSnapshot');
   return taking('snapshot', (problems) => {
     // Read once, by own descriptors, with the keys of both forms allowed; the form then decides which of them belong. A handle may
-    // be a class instance whose methods live on its prototype: a method that is not an OWN property is read there, once — and an
+    // be a class instance whose methods live on its prototype: a method that is not an OWN property is read there, once - and an
     // own one that was refused (an accessor) is never read again through that fallback.
     const own = new Set();
     const fields = ownData(value, 'snapshot', problems, { allowed: ['kind', 'files', 'problems', 'read', 'list', 'release'], required: ['kind'], instance: true, seen: own });
@@ -329,7 +329,7 @@ function takeSourceSnapshot(value, options = {}) {
         const fieldsOf = readProblemEntry(entry, `snapshot.problems[${i}]`, problems);
         if (fieldsOf && 'prefix' in fieldsOf) {
           // One failure per folder, and failed folders disjoint as requested prefixes are: two spellings of one prefix (folded as
-          // path names are), the root twice, or a folder inside another failed one, are one failure reported twice — a failure
+          // path names are), the root twice, or a folder inside another failed one, are one failure reported twice - a failure
           // inside a failed folder is already that folder's failure.
           const at = prefixAt;
           prefixAt += 1;

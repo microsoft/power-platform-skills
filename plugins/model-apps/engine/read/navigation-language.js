@@ -2,11 +2,11 @@
 
 // The language a download reads an app's navigation in, and the environment's base language it falls back on.
 //
-// The SDK projects a sitemap in ONE language, the one it is constructed with: a node's title is the `<Title LCID="…">` whose LCID
+// The SDK projects a sitemap in ONE language, the one it is constructed with: a node's title is the `<Title LCID="...">` whose LCID
 // is that language, and "" when the node has none. It is the language a rebuild of the spec the download writes will resolve, in
 // the order the build resolves it: `--language-code` (`flag`), else the `languageCode` an author pinned in the spec already on disk
 // (`authored`), else the environment's base language. There is NO fallback: a language that cannot be established is returned as
-// `unresolved` — the reason — and whoever asked refuses (a guessed 1033 on a bilingual environment writes the wrong titles).
+// `unresolved` - the reason - and whoever asked refuses (a guessed 1033 on a bilingual environment writes the wrong titles).
 
 const { ORG_LANGUAGE_QUERY, orgLanguageCode, orgLanguageOnce } = require('../features/tables/org-language.js');
 

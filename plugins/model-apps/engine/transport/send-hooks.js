@@ -2,7 +2,7 @@
 // The decisions a caller may inject into engine/transport/http-client.js, and how each request asks them. They are kept
 // here, apart from the client's own policy (which requests are sent again, the token, the scrubbing), so that a gate
 // adds its hook in this file and the client keeps calling the same few functions: the client is at its size budget, and
-// the rule every hook follows — a client given none sends exactly as it always did, with no turn added — is easier to
+// the rule every hook follows - a client given none sends exactly as it always did, with no turn added - is easier to
 // hold in one place than spread through its retry loop.
 //
 // The hooks, each optional (createHttpClient's `deps`):
@@ -10,16 +10,16 @@
 //   in the client's `call`).
 //   `workflowEffectGate`, an object whose `screen({ method, url, body, headers, scope })` is asked before each request
 //   (model-apps' scripts/host/workflow-effect-context.js): it throws to refuse the request unsent, answers null to let it pass as
-//   any other, or answers a send handle — the request is then sent once (as `sendOnce`), `dispatching()` is called right
+//   any other, or answers a send handle - the request is then sent once (as `sendOnce`), `dispatching()` is called right
 //   before the send (a throw or a rejection leaves it unsent) and `answered(res)` with the answer. Each may answer a
 //   promise, which is waited for; a plain answer adds no turn (engine/context/mark-join.js). A client given none, which is
 //   every client but a declared business rule's or process flow's, sends exactly as it always did.
 //   `admitScope(scope, { method, url, body, headers, binary? }, options)` (`options` the very object the caller handed the
 //   client, which the ticket of the request must ride on), ONE function, asked first for every request with the scope it
-//   carries (null for none) and what it is — its method, its URL, the body as it will be sent, the caller's headers and,
+//   carries (null for none) and what it is - its method, its URL, the body as it will be sent, the caller's headers and,
 //   for a request the client sends in its bytes mode, `binary: true` (the mode is the client's, so a gate owns it): it
 //   throws to refuse the request unsent, and otherwise answers the headers the request carries, which the client then
-//   sends it with — the caller's headers are not read again. The answer must be plain data, synchronously (see
+//   sends it with - the caller's headers are not read again. The answer must be plain data, synchronously (see
 //   `plainData`, each value one line of text or a list of them: `headerValue`): a promise, a thenable, an array, a class
 //   instance, an object with an accessor or a header whose value is not text is refused, so a verdict
 //   nobody waited for, or headers that answer differently each time they are read, never reach a send. The explicit gates
@@ -33,14 +33,14 @@
 //   are built: the credential an explicit gate holds that attempt's Authorization to. The host's `noteToken` keeps its one
 //   argument, so a host that checks its arity, or a strict object that serves only the keys it knows, sees no change.
 //   `judgeAnswer(scope, { method, url, options }, response, { factsOf, nextPage })`, asked with the answer of every `get`
-//   (the call's whole answer, after its retries), which the caller is then given instead — or its throw. `factsOf(url)` is
+//   (the call's whole answer, after its retries), which the caller is then given instead - or its throw. `factsOf(url)` is
 //   the client's url port (the eleven facts, or null), `nextPage(url, options)` the client's own `get`, which this hook is
 //   not asked for. The gate run's `themeRead` facet gives one, for the clients it judges theme reads on; a client given
 //   none hands every answer back as it always did, with no turn added: its `get` is the same function.
 //   `judgeFailure(scope, { method, url, options }, error, { factsOf })`, told of every such `get` that failed with no answer
 //   to judge (its promise rejected: a transport failure after the retries, a refusal, a cancellation), before its caller is
-//   given that failure — which it is, unchanged: what the hook answers is ignored. Asked only beside a `judgeAnswer`.
-//   `judgeUrls(factsOf)`, told once, when the client is made, the URL reader its `get` is judged with — so a judge that must place
+//   given that failure - which it is, unchanged: what the hook answers is ignored. Asked only beside a `judgeAnswer`.
+//   `judgeUrls(factsOf)`, told once, when the client is made, the URL reader its `get` is judged with - so a judge that must place
 //   a read the client never saw (a view refused it before it was sent) reads its URL as the client would. Asked only beside a
 //   `judgeAnswer`; what it answers is ignored.
 
@@ -84,8 +84,8 @@ function plainData(value, what, valueOf = (v) => v) {
   return Object.freeze(out);
 }
 
-// What one header carries on the wire (engine/ports/http.js `HEADER_VALUE`, `string | string[]`): one line of text — no
-// CR, LF or NUL, which would end the header or the request early — or a non-empty list of such lines, each read from its
+// What one header carries on the wire (engine/ports/http.js `HEADER_VALUE`, `string | string[]`): one line of text - no
+// CR, LF or NUL, which would end the header or the request early - or a non-empty list of such lines, each read from its
 // descriptor and copied. Nothing else is a header value the engine sends: a promise or an object reaches a socket only as
 // "[object Promise]" text, and a number only by the Node socket's coercion, which no caller of this client relies on (every
 // header the plugin and its SDK set is text) and which the port and a read session's fence both refuse. So each is
@@ -116,7 +116,7 @@ const headerData = (value, what) => plainData(value, what, headerValue);
 const admittedHeadersOf = (answer) => headerData(answer, 'createHttpClient: admitScope must answer the headers the request carries, synchronously, as plain data; its answer');
 
 // What a read policy's answer says: nothing (undefined) admits; a throw (made by the caller of this) refuses. Anything
-// else — true, false, null, a number, text, an object, a promise, a thenable — is refused by name: an answer that is not
+// else - true, false, null, a number, text, an object, a promise, a thenable - is refused by name: an answer that is not
 // "nothing" is a policy that meant something else (`false` for "no", a promise for "later"), and it must never pass.
 // Policies admit by answering nothing rather than an explicit `true` because that is the contract of the per-send check a
 // read session's policy already has (engine/transport/read-policy.js `admitCall`, void or throw), which composes here
@@ -168,18 +168,18 @@ function createSendHooks(host) {
   const workflowEffectGate = host.workflowEffectGate && typeof host.workflowEffectGate.screen === 'function' ? host.workflowEffectGate : null;
   const admitScope = host.admitScope;
   // A configured admission that is not one function is refused when the client is made, never ignored: a check its
-  // caller meant to run must not be skipped in silence. A list is refused too — its order would be the caller's.
+  // caller meant to run must not be skipped in silence. A list is refused too - its order would be the caller's.
   if (admitScope !== undefined && admitScope !== null && typeof admitScope !== 'function') {
     throw new TypeError('createHttpClient: admitScope must be one function (several checks are composed by composeAdmission)');
   }
   // Looked up only beside an admission: the host object of a client given none is read exactly as it always was.
   const noteIssued = typeof admitScope === 'function' && typeof host.noteIssued === 'function' ? host.noteIssued : null;
   // The one invocation of this client a scope's admission is for: the FIRST to enter the client with it (`enter`, asked before
-  // the client reads anything of its caller's). A call of the same client made while that one is still being read — from the
-  // url port, a URL's or a body's conversion, any code its reading runs — with the same carrier is refused at the admission,
+  // the client reads anything of its caller's). A call of the same client made while that one is still being read - from the
+  // url port, a URL's or a body's conversion, any code its reading runs - with the same carrier is refused at the admission,
   // even with identical facts, and never takes the admission of the call the carrier was handed to. Released once that call
-  // is judged — its admission answered or refused, after the caller's headers were read and every composed policy asked,
-  // since either can run code that re-enters the client — so a later use of the scope is judged by the admission as it
+  // is judged - its admission answered or refused, after the caller's headers were read and every composed policy asked,
+  // since either can run code that re-enters the client - so a later use of the scope is judged by the admission as it
   // always was. Kept only beside an admission.
   // Its refusal carries the gates' own code (engine/context/scope-lineage.js SCOPE_REFUSED), named here rather than required:
   // this module is bundled where the gates are not.
@@ -253,7 +253,7 @@ function createSendHooks(host) {
 }
 
 // The effect's marks, joined (engine/context/mark-join.js): a promise to wait for, or null when there is nothing to wait
-// for — no effect, or a mark that answered a plain value (every store today), so the send leaves in the turn it always did.
+// for - no effect, or a mark that answered a plain value (every store today), so the send leaves in the turn it always did.
 const dispatching = (effectSend) => (effectSend ? joinMarks([() => effectSend.dispatching()]) : null);
 const answered = (effectSend, res) => (effectSend ? joinMarks([() => effectSend.answered(res)]) : null);
 // The handle's last word, asked synchronously after the joined mark was waited for and right before the request is handed to
@@ -267,7 +267,7 @@ const leaving = (effectSend, scope = null) => { if (effectSend && typeof effectS
 
 // A request is refused unsent when the caller names one header in two casings with two values (`If-Match: W/"1"` and `if-match: *`).
 // HTTP header names are case-insensitive (RFC 9110 section 5.1, https://www.rfc-editor.org/rfc/rfc9110#section-5.1) and the socket keeps
-// ONE value for them — Node's `setHeader` keeps the last — so that PATCH reaches the service as an unconditional write, while every
+// ONE value for them - Node's `setHeader` keeps the last - so that PATCH reaches the service as an unconditional write, while every
 // check that reads the first spelling (http-client.js's conditional test, a workflow effect's precondition) saw the guarded one. Spellings
 // that agree leave as they were given (the ambient route sends the caller's headers as given; an admission already folds them into
 // one key). The headers the client sets itself are not judged: a caller's own `accept` or `content-type` replaces the default, as before.

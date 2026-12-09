@@ -6,16 +6,16 @@
 // (field-security.js's applyFieldSecurity is the first caller; the build hands the port to the engine as `opts.creates`).
 //
 // This implementation is a PLAIN PASS-THROUGH, and deliberately nothing more:
-//   - it mints the ids the caller asks for before the create is sent — one root id, and one per `childKeys` entry — so a create the
+//   - it mints the ids the caller asks for before the create is sent - one root id, and one per `childKeys` entry - so a create the
 //     SDK accepts a client-minted id for (a field security profile and its permissions, as one deep insert) carries them;
-//   - it calls `execute` exactly once, and answers `{ outcome, id, childIds, ids: { id, childIds }, result }`: 'created' — unless the
+//   - it calls `execute` exactly once, and answers `{ outcome, id, childIds, ids: { id, childIds }, result }`: 'created' - unless the
 //     SDK's push facts behind `result` say otherwise (answerOf below: an adopted or unchanged row is 'matched', a refusal 'refused',
 //     anything in doubt 'unknown'). The vendored bundle answers no facts, so there it is always 'created';
 //   - it keeps no journal, adopts nothing, and never sends a create again. An error from `execute` (including an answer that was
 //     lost, so the create's outcome is unknown) is rethrown as the same object, so the build's existing halt and retry policy treats
 //     it exactly as it treats any other create (retry-policy.js).
 // It therefore gives NO fence: ids are minted afresh on every run, so a whole-build retry after a lost answer to a create can create a
-// second row of the same name — the same known limit every other create in the build has (plugins/model-apps/AGENTS.md).
+// second row of the same name - the same known limit every other create in the build has (plugins/model-apps/AGENTS.md).
 //
 // Seam: a durable port (one that records intent before `execute`, resolves an earlier unknown attempt by its reserved id, and can
 // answer `outcome: 'unknown'`) is meant to plug in behind this same call shape. Callers already treat any outcome other than
@@ -47,8 +47,8 @@ function createPassthroughCreates(ports) {
   };
 }
 
-// The facts of the completed push behind `result` — the SDK's own row, or the checked push (declared-reconcile.js pushChecked) that
-// carries it as `sdkResult` or its failure — or null: the vendored bundle answers none, and nothing changes there.
+// The facts of the completed push behind `result` - the SDK's own row, or the checked push (declared-reconcile.js pushChecked) that
+// carries it as `sdkResult` or its failure - or null: the vendored bundle answers none, and nothing changes there.
 const own = (value, key) => {
   if (value === null || typeof value !== 'object') return undefined;
   const d = Object.getOwnPropertyDescriptor(value, key);
@@ -56,11 +56,11 @@ const own = (value, key) => {
 };
 const factsBehind = (result) => pushFactsOf(result) || pushFactsOf(own(result, 'sdkResult')) || pushFactsOf(own(result, 'failure'));
 
-// What the create made, read from those facts only — never from the branch that chose to create: a completed save is a create; an
+// What the create made, read from those facts only - never from the branch that chose to create: a completed save is a create; an
 // adopted or unchanged row wrote nothing, so it is the row found at the id the facts name (`matched`, evidence 'native-match', which
-// createThroughPort binds as adopted, never as created — so it gets no created row's origin or removal authority); a refusal that
-// wrote nothing is refused; anything else — a partial push even when its first write committed and was recorded, an unknown one, a
-// write the workspace did not record — is unknown. Every answer carries the id the facts name and never one minted here: a minted id
+// createThroughPort binds as adopted, never as created - so it gets no created row's origin or removal authority); a refusal that
+// wrote nothing is refused; anything else - a partial push even when its first write committed and was recorded, an unknown one, a
+// write the workspace did not record - is unknown. Every answer carries the id the facts name and never one minted here: a minted id
 // is only what was sent, not where a row is (a command bar's is its table's name). Without facts, execute returning is 'created' at
 // the minted id, as it always was.
 function answerOf(result, minted) {
@@ -75,7 +75,7 @@ function answerOf(result, minted) {
 }
 
 // Whether `creates` protects `kind`. A wiring site asks through this, never through `creates.protects` directly: the port the build
-// constructs without createIdentity is the one above, which has only `run`, and a test may inject any `{ run }` double — neither
+// constructs without createIdentity is the one above, which has only `run`, and a test may inject any `{ run }` double - neither
 // protects anything, and a direct call would throw on every such build. Lives here, not in the stable port's module, so a default
 // build can call it without loading any of the identity modules.
 function portProtects(creates, kind) {

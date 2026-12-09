@@ -1,5 +1,5 @@
 'use strict';
-// app.create's rules and its run: an app that opens on the given generative pages — the checks (each refusal says why, and nothing is
+// app.create's rules and its run: an app that opens on the given generative pages - the checks (each refusal says why, and nothing is
 // written until every one has passed), the reads they need, the app and its site map, the solution, the publish, and what a create
 // that failed after its push began left behind, read back from the platform. Moved from scripts/apps.js `create` unchanged in order
 // and wording; what the command line sends, prints and exits with is pinned by scripts/tests/write-faults-apps.test.js, and the
@@ -93,12 +93,12 @@ function inputRefusal(args) {
   return null;
 }
 
-// The unmanaged solution named `uniqueName`, as the platform spells it, is read by engine/features/pages/solution.js `readTargetSolution` — the one reading
-// genpage-upload.js --solution shares — which refuses, with SOLUTION_NOT_FOUND or SOLUTION_MANAGED, before anything is written.
+// The unmanaged solution named `uniqueName`, as the platform spells it, is read by engine/features/pages/solution.js `readTargetSolution` - the one reading
+// genpage-upload.js --solution shares - which refuses, with SOLUTION_NOT_FOUND or SOLUTION_MANAGED, before anything is written.
 
 // The generative pages named by `ids`, as { id (lower-case), title } in the order of `ids`; a Refusal names every id that is no page.
 // The SDK reads the same collection to check a sitemap's pages when the app is pushed, and refuses a missing one then, but without saying
-// which — and the title of each sub-area is the page's stored name, so the rows are needed here anyway. Its `fetchArtifactList('genPage')`
+// which - and the title of each sub-area is the page's stored name, so the rows are needed here anyway. Its `fetchArtifactList('genPage')`
 // lists every page of the environment, where this asks for just the ids. The saved layer (`savedPageRows`, which says why) rather than a plain
 // read, because a page saved in Maker and not yet published is a page all the same. With a pending edit the platform can answer with both layers,
 // and only the authored one (componentstate 1) is current.
@@ -125,7 +125,7 @@ const sitemapsNamed = (sdk, uniqueName) => readRows(sdk,
   'the site maps');
 
 // A unique name is spent by an app (found in either layer, as a draft is) and by a SITEMAP: the two rows share it, and a sitemap that an app was
-// deleted without stays behind and keeps the name — the create would then answer "The name … is already in use by an existing site map".
+// deleted without stays behind and keeps the name - the create would then answer "The name ... is already in use by an existing site map".
 // `uniqueName` is letters, digits and underscores by now (inputRefusal), so the escape in the filter is belt and braces.
 async function assertUniqueNameFree(sdk, uniqueName) {
   const apps = await sdk.resolveArtifact('app', { uniqueName });
@@ -139,7 +139,7 @@ async function assertUniqueNameFree(sdk, uniqueName) {
 }
 
 // The environment's base language: the one language it is certain to have provisioned. Its answer
-//   { "value": [ { "organizationid": "…", "languagecode": 1033 } ] }
+//   { "value": [ { "organizationid": "...", "languagecode": 1033 } ] }
 // is read as the build reads it (host/entity-provision.js resolveLanguageCode); unlike the build, an answer that does not say stops the run
 // before any write, because falling back to 1033 would label the navigation in a language that may not exist there.
 async function readBaseLanguage(sdk) {
@@ -185,11 +185,11 @@ function appDefinition({ name, description, uniqueName, pages, sitemapId, viewId
 //
 // The rows are recognised by their IDS, never by the unique name alone: the app's, which the SDK minted before its first write and sent as the new row's key
 // (so the row is at that id, or it does not exist), and the site map's, which this script chose. The name is what a retry collides on, but a row that holds it
-// under another id is somebody else's — a create under the same --unique-name that got there first — and reporting it as this create's leftover would point
+// under another id is somebody else's - a create under the same --unique-name that got there first - and reporting it as this create's leftover would point
 // a skill that offers to remove what a failed create left at another maker's app. (The SDK addresses its own rows by those ids for the same reason.) Such a
 // row is reported apart, as `nameTakenBy`, and `written` is decided from this run's rows alone.
 //
-// The reads — the app in the saved layer and in the published one, then the site map by that name — are made in turn, and the first that fails ends them.
+// The reads - the app in the saved layer and in the published one, then the site map by that name - are made in turn, and the first that fails ends them.
 // A read that fails does not fail the failure (the error the caller most needs is the one the create already has): the outcome says what is still known.
 // A push the SDK reported as saved (the failure is at the solution or publish stage) committed the app and its site map, so both are known to be there
 // without a read, and each read that answers replaces that with what it found. `left.app` and `left.sitemap` are true, false, or null when nothing says;
@@ -240,7 +240,7 @@ async function writeApp(sdk, args, plan, sitemapId) {
   const { solution, pageComponentType, pages, uniqueName, languageCode, pins } = plan;
   const systemSolution = isRestrictedSolution(solution.uniqueName);
   // What the run has done, for the output. `pushBegan`: the first request that can write has been sent, so something may exist, and a failure from
-  // then on reads the platform back. `inSolution` is each component as its AddSolutionComponent lands — "pages" once every page has — so a failure
+  // then on reads the platform back. `inSolution` is each component as its AddSolutionComponent lands - "pages" once every page has - so a failure
   // part-way says which of them is in the solution; `warnings` are the SDK's notes on the push.
   const made = { pushBegan: false, appId: undefined, inSolution: [], published: false, warnings: [] };
   const allInSolution = () => ['app', 'sitemap', 'pages'].every((joined) => made.inSolution.includes(joined));
@@ -313,7 +313,7 @@ async function writeApp(sdk, args, plan, sitemapId) {
       ...warningFacts(),
     };
   } catch (err) {
-    // Before the push began — in the workspace, which only this run sees — nothing was written.
+    // Before the push began - in the workspace, which only this run sees - nothing was written.
     if (!made.pushBegan) return failure(err, { written: false });
     return failure(err, { ...(await readLeftovers(sdk, { uniqueName, sitemapId, appId: made.appId, stage })), ...solutionFacts(), ...warningFacts() });
   }

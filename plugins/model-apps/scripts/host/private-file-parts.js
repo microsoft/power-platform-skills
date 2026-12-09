@@ -11,7 +11,7 @@ function writeWhole(fsx, fd, bytes) {
   for (let written = 0; written < bytes.length;) written += fsx.writeSync(fd, bytes, written, bytes.length - written);
 }
 
-// The parts, written as they come, as the bytes of the text they join to. A text part that ends in the first half of a character outside the basic plane (U+D800–U+DBFF, whose second half is the
+// The parts, written as they come, as the bytes of the text they join to. A text part that ends in the first half of a character outside the basic plane (U+D800-U+DBFF, whose second half is the
 // next part's first unit) is not encoded on its own, which would write a replacement character for each half: that half is kept for the part that follows. A half that nothing follows is written
 // as one write of the whole text would write it.
 const endsInFirstHalf = (text) => text.length > 0 && text.charCodeAt(text.length - 1) >= 0xd800 && text.charCodeAt(text.length - 1) <= 0xdbff;

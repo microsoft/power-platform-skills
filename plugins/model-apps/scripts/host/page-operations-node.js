@@ -1,8 +1,8 @@
 'use strict';
 // The Node ports of `page.upload` and `page.command` (engine/operations/page-upload.js, page-command.js) for the one-process dispatcher
-// (scripts/modelapps.js): what the two page command lines do around their rules — the page backend made over this machine's `az`
-// transport, the app's managed write fence and its pages lease, the backend's removal — handed to the engine as port members, so
-// `node scripts/modelapps.js page.upload …` and `… page.command <verb> …` run here. The command lines themselves (scripts/genpage-upload.js,
+// (scripts/modelapps.js): what the two page command lines do around their rules - the page backend made over this machine's `az`
+// transport, the app's managed write fence and its pages lease, the backend's removal - handed to the engine as port members, so
+// `node scripts/modelapps.js page.upload ...` and `... page.command <verb> ...` run here. The command lines themselves (scripts/genpage-upload.js,
 // scripts/genpage.js) keep calling the rules directly and are not routed through this file: their start-up stays free of the engine.
 //
 // Nothing here decides anything about a page. The members are the ones those scripts hand their rules (host/page-upload-node.js,
@@ -11,8 +11,8 @@
 //                 fence (an app named), makes the backend (the fence's barrier gating its transport), takes the app's build and pages
 //                 leases, re-reads the fence under them, and runs the deploy; the leases are let go however that ends.
 //   page.command  add-to-app / remove-from-app the same, through `underLease`; every other verb makes the backend at its first call.
-// `settle()` removes the backend's workspace once the engine has answered — after the leases are let go, before anything is printed, as
-// the scripts dispose before they print — and answers the warnings the scripts would have put beside their result (the lease's, and the
+// `settle()` removes the backend's workspace once the engine has answered - after the leases are let go, before anything is printed, as
+// the scripts dispose before they print - and answers the warnings the scripts would have put beside their result (the lease's, and the
 // folder a removal left behind), which the dispatcher prints and adds to the envelope's warnings.
 //
 // An interrupt (SIGINT) is the lease's own business, exactly as on the command lines: the same lease module is taken the same way.
@@ -33,7 +33,7 @@ const HANDS = Object.freeze({
   'page.command': Object.freeze({ ...COMMON_HANDS, assertSafeOutputDir: null, assertPlainFileTarget: null, removeFileSafe: null, sameFile: null, prepareCompilerRefresh: null }),
 });
 
-// This machine's: the libraries the two scripts take them from, each function called bare, as the scripts call them — taken from its
+// This machine's: the libraries the two scripts take them from, each function called bare, as the scripts call them - taken from its
 // module at its first use, so a page line loads only what its operation reaches.
 // Each module is named by a literal path, so the require graph can follow it.
 const bare = (load, name) => (...args) => {

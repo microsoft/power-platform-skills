@@ -3,7 +3,7 @@
 // write-page-plan: project an App Spec into the `genpage-plan.md` the page-builder worker reads.
 //
 // /app-builder Phase 1.5 dispatches the SAME worker /genpage uses, and that worker's input contract
-// is a plan document — not an App Spec. This CLI is the adapter seam: it writes a schema-faithful
+// is a plan document - not an App Spec. This CLI is the adapter seam: it writes a schema-faithful
 // plan into the working directory so the worker's documented contract is satisfied unchanged.
 //
 // Usage:
@@ -11,13 +11,13 @@
 //     [--env <orgUrl>] [--app <label>] [--languages "English (1033) only"]
 //
 // The default output is `app-builder-page-plan.md`, NOT `genpage-plan.md`. Both skills derive their
-// working directory from a slug off the user's request, so the two can land on the same folder — and
+// working directory from a slug off the user's request, so the two can land on the same folder - and
 // `genpage-plan.md` is the filename standalone `/genpage` treats as its authoritative state. Writing
 // there would let a later `/genpage` run silently consume an app-builder plan, whose dialect differs
 // (`Mode: app-builder` + stable keys vs. no Mode + filename stems), producing wrong PAGEREF tokens.
 // The worker is handed the plan PATH explicitly in its dispatch, so the name is free to differ. It is not
 // configurable: an `--out` could name any file - the input `app-spec.json`, the page manifest, /genpage's
-// own `genpage-plan.md` — and the plan would overwrite it, so the working directory alone decides the path.
+// own `genpage-plan.md` - and the plan would overwrite it, so the working directory alone decides the path.
 //
 // Output: { "ok": true, "planPath": "...", "pages": [{ "key", "file", "dataMode" }, ...] }
 // The `pages[]` echo is what Phase 1.5 iterates to dispatch one worker per page, so the CLI is the
@@ -51,7 +51,7 @@ function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const specArg = flags.spec || positional[0];
@@ -65,7 +65,7 @@ function main() {
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const absWorkingDir = path.resolve(workingDir);
 
-  // A refusal is printed (and the process ends) at the point the writer decides it — inside the check that decided it, so a failing
+  // A refusal is printed (and the process ends) at the point the writer decides it - inside the check that decided it, so a failing
   // print there is met by that check, as it always was.
   const report = { refuse: (message) => emitResult(false, new Error(message)) };
   const result = require('./host/page-plan-write-node.js').pagePlanWriteHost(NODE).writePagePlan({

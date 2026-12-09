@@ -2,18 +2,18 @@
 // The local half of a stable create: what the SDK's workspace already holds at a derived id, and whether a build may continue
 // from it. Read-only: nothing here fetches, overwrites, deletes, reapplies or pushes.
 //
-// The state is read only through the SDK's public surface — `listArtifacts(type)` (a summary per local artifact, with `isDirty`)
+// The state is read only through the SDK's public surface - `listArtifacts(type)` (a summary per local artifact, with `isDirty`)
 // and `diffArtifact(type, id)`, both local reads that send no request:
 //   { artifactType: 'chart', artifactId: '<id>', changes: [] }                                          synced, clean (or nothing local)
-//   { …, changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', … } }] }                        a pending create (no baseline)
-//   { …, changes: [{ pointer: '', type: 'removed', oldValue: { … } }] }                                  a baseline without its artifact
-//   { …, changes: [{ pointer: '/name', type: 'changed', oldValue: 'A', newValue: 'B' }, …] }             synced, with edits not pushed
+//   { ..., changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', ... } }] }                        a pending create (no baseline)
+//   { ..., changes: [{ pointer: '', type: 'removed', oldValue: { ... } }] }                                  a baseline without its artifact
+//   { ..., changes: [{ pointer: '/name', type: 'changed', oldValue: 'A', newValue: 'B' }, ...] }             synced, with edits not pushed
 // No summary and an empty diff is a fresh workspace for this id. Anything else (a summary whose diff is a root removal, a root change
-// next to others, a malformed answer) is inconsistent and stops — the build never guesses at a workspace it cannot read.
+// next to others, a malformed answer) is inconsistent and stops - the build never guesses at a workspace it cannot read.
 //
 // WHY A STOP AND NOT A REPAIR. A diff says that the local copy differs from the server's, never who made the difference: an
 // earlier run's edit that was never sent, or a maker's own. An earlier design fetched the server's copy over a dirty one, wrote the
-// declaration back and then compared — and by then an authored edit outside the declaration was already gone, so the identical
+// declaration back and then compared - and by then an authored edit outside the declaration was already gone, so the identical
 // re-run had nothing left to protect. Here every state but a clean one stops before anything touches the copy, so the bytes stay
 // exactly as the maker left them and the same run, run again, stops again. The maker keeps what should stay by putting it in the
 // spec, then refreshes the local copy on purpose. There is no overwrite approval that skips this check.

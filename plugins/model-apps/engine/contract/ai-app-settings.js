@@ -3,7 +3,7 @@
 // how each value is spelled and judged, and how long a proof waits. scripts/host/ai-app-settings.js re-exports every name here and
 // adds the reads that need an environment.
 
-// The PER-APP setting each AI feature writes — mirrors the SDK's internal `APP_SETTING` map (in the
+// The PER-APP setting each AI feature writes - mirrors the SDK's internal `APP_SETTING` map (in the
 // bundled scripts/vendor/cds-maker-sdk.v2.core.cjs; not exported, so it is restated here).
 // These are deliberately DISTINCT from the org readiness gates in the SDK's `AI_GATE`: e.g. the
 // `nlSearch` org gate is the boolean `EnableNLGridSearch`, but the per-app setting is the numeric
@@ -18,7 +18,7 @@ const AI_APP_SETTING = {
   // pretending "form fill" is one switch.
   //
   // Note `formFillSmartPaste` writes `FormPredictSmartPasteEnabledOnByDefault` per app while its ORG
-  // GATE is `FormPredictSmartPasteEnabled` — a different row, like nlSearch. Mirrors the SDK's
+  // GATE is `FormPredictSmartPasteEnabled` - a different row, like nlSearch. Mirrors the SDK's
   // `APP_SETTING`; the gate names live in the SDK's `AI_GATE`.
   formFill: 'FormFillBarUXEnabled',
   formFillSuggestions: 'FormPredictEnabled',
@@ -31,14 +31,14 @@ const AI_APP_SETTING = {
 
 // ON/OFF values are NOT uniform across these settings, and `1` is not universally "on".
 //
-// Each value is taken from the platform's own settings UI — the maker designer's tri-state dropdown
-// and the admin center's feature settings — which is the only first-party statement of what the
+// Each value is taken from the platform's own settings UI - the maker designer's tri-state dropdown
+// and the admin center's feature settings - which is the only first-party statement of what the
 // stored numbers mean:
-//   FormFillBarUXEnabled, NLGridSearchSetting, m365copilotmodelappenabled — and the rest of the
-//   form-fill family — use the shared tri-state dropdown: 0 = Default, 1 = Off, 2 = On.
+//   FormFillBarUXEnabled, NLGridSearchSetting, m365copilotmodelappenabled - and the rest of the
+//   form-fill family - use the shared tri-state dropdown: 0 = Default, 1 = Off, 2 = On.
 //   NLChartDataVisualizationSetting is ordered differently: 0 = Off, 1 = Auto, 2 = On, and its
 //   setting definition's default value is 1.
-// So the obvious `true -> '1'` writes Off for grid search and M365, and only Auto for charts —
+// So the obvious `true -> '1'` writes Off for grid search and M365, and only Auto for charts -
 // which is what every build wrote until AB#6714731, while `--verify` agreed, because it expected
 // the same wrong values. `platformDefault` is the value that defers to the platform; it is neither
 // on nor off, and it differs by setting.
@@ -56,15 +56,15 @@ const AI_SETTING_CODEC = {
 const AI_FEATURE_KEYS = new Set(Object.keys(AI_APP_SETTING));
 
 // Upper bound for a per-app AI feature setting value. MIRRORS the SDK's internal `MAX_SETTING_VALUE` (in the
-// bundled scripts/vendor/cds-maker-sdk.v2.core.cjs, not exported), which THROWS an InvalidArgumentError outside this range — validating against the
+// bundled scripts/vendor/cds-maker-sdk.v2.core.cjs, not exported), which THROWS an InvalidArgumentError outside this range - validating against the
 // same bound turns a mid-build abort into an up-front spec error naming the offending field.
 const AI_FEATURE_MAX_VALUE = 1000000;
 
 // What the build requests when a spec opts into `ai` without naming a feature. `m365` is not turned
 // on by default, because it surfaces the app inside M365 Copilot, which is a deliberate choice rather
 // than a sensible default. Nor is it forced off: it gets `0` (Default), the app-scope value every
-// default build has written. That is still an override — the app gets the platform's default, not
-// the environment's value — and an explicit `false` writes Off instead.
+// default build has written. That is still an override - the app gets the platform's default, not
+// the environment's value - and an explicit `false` writes Off instead.
 const DEFAULT_APP_FEATURES = { formFill: true, nlSearch: true, nlChart: true, m365: 0 };
 
 /**
@@ -229,7 +229,7 @@ function sameSettingValue(a, b, feature) {
 
 // How long an app-scope override row is waited for after the call that should have put it in force (a write, or the
 // publish of the app). The row can lag briefly behind that call, and one read turns the lag into a false negative: it
-// reported a published row as NOT YET PUBLISHED in a run whose own `--verify` — which reads three times — passed. Only the
+// reported a published row as NOT YET PUBLISHED in a run whose own `--verify` - which reads three times - passed. Only the
 // ABSENT case is read again (see proveAppOverride), 500 ms apart. ONE budget for the build's proof after its publish
 // and for `--verify`, so the two cannot disagree about the same row for want of a second look.
 const AI_PROOF_BUDGET = Object.freeze({ attempts: 3, delayMs: 500 });

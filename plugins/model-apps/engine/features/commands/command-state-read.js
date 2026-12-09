@@ -2,7 +2,7 @@
 // Reads of the modern command buttons (`appaction` rows) of an app's tables, and the one strict reading of a row that says whether its
 // `hidden` / `isdisabled` state is something a row-state edit may touch. Read-only: nothing here writes.
 //
-// Every read goes through a reader with `get(path)`, `getAbsolute(url)` and `apiUrl(path)` — engine/features/commands/command-state-transport.js — so the same
+// Every read goes through a reader with `get(path)`, `getAbsolute(url)` and `apiUrl(path)` - engine/features/commands/command-state-transport.js - so the same
 // collection reader the build uses for an app's components (`collectionRows`, engine/managed/app-components.js) reads every page, follows every
 // continuation on the same origin and refuses an answer that is no list. A read that fails is an error, never a shorter list: a button that a
 // failed page left out cannot be told from a button that is not there.
@@ -36,7 +36,7 @@ const NOT_FOUND = '0x80040217';
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const has = (row, key) => Object.prototype.hasOwnProperty.call(row, key);
 
-// The `code` of a Dataverse error answer — { "error": { "code": "0x80040217" } }, spelled `Error` by some surfaces — in lower case. It is
+// The `code` of a Dataverse error answer - { "error": { "code": "0x80040217" } }, spelled `Error` by some surfaces - in lower case. It is
 // compared, never said: what is said of an answer is serviceAnswerText's (host/command-state-contract.js), which checks the code's shape.
 function errorCode(body) {
   const envelope = isObject(body) ? (body.error || body.Error) : null;
@@ -44,7 +44,7 @@ function errorCode(body) {
 }
 
 // What this feature says of a read that was refused or got no answer: its status and Dataverse error code, or, with no answer at all, the
-// system error code (ECONNRESET) — serviceAnswerText, never the service's own text. The shared reader (collectionRows, engine/managed/app-components.js)
+// system error code (ECONNRESET) - serviceAnswerText, never the service's own text. The shared reader (collectionRows, engine/managed/app-components.js)
 // copies the service's `message` and the URL it read into the error it throws; it is left as it is, so a build without `commandStates` prints
 // what it always printed, and this feature reads the facts from the answer instead (watched, below).
 const failureOf = (answer) => ({ status: answer && answer.status, dataverseCode: errorCode(answer && answer.body) });
@@ -141,7 +141,7 @@ async function resolveCommandStateContext(reader, { appUniqueName, entities } = 
   // The app's id scopes every row the run then edits, so the row must be the app asked for: one of another unique name (or of none) is
   // refused before its id is used. Dataverse matches the name without regard to letter case, and so does the comparison. The name the
   // row answered is the service's text, which this feature's halts never carry (command-state-taint.test.js), so it is said by what it
-  // is — another name, or a value of another type — never quoted.
+  // is - another name, or a value of another type - never quoted.
   if (!sameODataString(apps[0].uniquename, appUniqueName)) {
     const { shownText, shownValue } = require('../../support/shown-text.js');
     const answered = apps[0].uniquename;
@@ -288,7 +288,7 @@ function decodeCommandStateRow(body, expect = {}) {
   if (location !== null && bar === UNSUPPORTED_BAR) reasons.add('location-unsupported');
   if (expect.location !== undefined && location !== null && location !== expect.location) reasons.add('location-mismatch');
 
-  // Only a table-scoped row (`_appmoduleid_value` present and null) is a candidate. A row scoped to an app — this app's own included — is not:
+  // Only a table-scoped row (`_appmoduleid_value` present and null) is a candidate. A row scoped to an app - this app's own included - is not:
   // how an app-scoped row and its table-scoped siblings render together has not been measured, so it is refused, never widened to a broader edit.
   const owner = ref('_appmoduleid_value');
   let scope = 'unknown';
@@ -333,7 +333,7 @@ function decodeCommandStateRow(body, expect = {}) {
   const disabled = flag('isdisabled');
 
   // Static visibility is `visibilitytype` PRESENT and null or 0, with every formula column present and null or empty. Null is what the
-  // platform stores on the buttons a plain `commands[]` build writes (measured: every such row), so it is accepted here — but only as a
+  // platform stores on the buttons a plain `commands[]` build writes (measured: every such row), so it is accepted here - but only as a
   // present null: a missing column stays unreadable, and 1 (Power Fx), 2 (classic rules), -1 or a number spelled as text never pass.
   // The feature never writes `visibilitytype`, not even to turn this null into 0.
   let visibilityType = null;
@@ -422,7 +422,7 @@ async function listCommandStateRows(reader, context, { location } = {}) {
   return out;
 }
 
-// The reasons that say a row is not the one declared, or cannot be read as it — each fails the check. The others (managed, a formula, no row
+// The reasons that say a row is not the one declared, or cannot be read as it - each fails the check. The others (managed, a formula, no row
 // version, ...) say only that a build would refuse to write the row; they do not change what its stored flags are.
 const NOT_THE_DECLARED_ROW = new Set([
   'shape-unreadable', 'flags-unreadable', 'id-mismatch', 'context-not-table', 'context-mismatch', 'table-not-in-app',

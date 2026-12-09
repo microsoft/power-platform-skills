@@ -1,7 +1,7 @@
 'use strict';
 // app.theme (Preview): where the app's theme row is, read the way the SDK reads it, and the key that makes it one row. Pure and
 // free of Node: every read goes through the client it is handed (the theme read policy judges it when the operation runs inside
-// a theme read scope), and what a run has already proven is kept on the run it is handed, never in this module — so a second
+// a theme read scope), and what a run has already proven is kept on the run it is handed, never in this module - so a second
 // build, download or embedding host that loads this file starts from nothing proven.
 //
 // Collection answers: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api

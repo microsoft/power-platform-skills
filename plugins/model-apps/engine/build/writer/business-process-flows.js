@@ -11,7 +11,7 @@ const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here - validation refuses `reconcile` on a form - so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
 const { boundRunner } = require('../../managed/bound-runner.js');
@@ -29,18 +29,18 @@ const { diagnosticText } = require('../../contract/token-shapes.js');
 // write the edits.
 
 // Read the deployed flow and compare its stages with the spec's. Resolves { kind, plan?, reason? }:
-//   'same' | 'edit' | 'refused' — diffBpfStages' verdict, with its `plan`;
-//   'unchecked'                 — the flow could not be read, or came back with no stages: `reason` says why;
-//   'unavailable'               — the SDK handle cannot fetch a flow (a test double), so nothing is compared.
-// It NEVER throws: a flow that cannot be compared is left as it is — as every flow was before stage
-// edits were applied — and the build goes on; one unreadable flow must not stop an otherwise good app.
+//   'same' | 'edit' | 'refused' - diffBpfStages' verdict, with its `plan`;
+//   'unchecked'                 - the flow could not be read, or came back with no stages: `reason` says why;
+//   'unavailable'               - the SDK handle cannot fetch a flow (a test double), so nothing is compared.
+// It NEVER throws: a flow that cannot be compared is left as it is - as every flow was before stage
+// edits were applied - and the build goes on; one unreadable flow must not stop an otherwise good app.
 //
 // The flow is fetched with `overwrite: true` so the plan is made on what is DEPLOYED. A plain fetch
 // keeps a workspace copy still holding edits an earlier run never pushed (a build interrupted between
 // an edit and its push, or one whose push was refused), and the plan would then call the flow "already
 // as the spec says" while the environment holds none of it: the edit would be lost and the flow
 // reported as reused. Nothing else edits a flow's copy, and applyBpfStages pushes or abandons every
-// edit it makes, so there is no other writer's change for the overwrite to lose — unlike the app's
+// edit it makes, so there is no other writer's change for the overwrite to lose - unlike the app's
 // copy, which several phases edit (see refuseUnpushedAppCopy).
 async function inspectBpfStages(provision, flow, flowId) {
   if (typeof provision.fetchArtifact !== 'function') return { kind: 'unavailable' };
@@ -61,7 +61,7 @@ async function inspectBpfStages(provision, flow, flowId) {
 // requireSuccessfulPush.
 //
 // The order keeps the flow valid after EVERY element operation, because the SDK validates after each
-// one — a stage with no step, or an id used twice, is refused on the spot. So a stage only ever GAINS
+// one - a stage with no step, or an id used twice, is refused on the spot. So a stage only ever GAINS
 // steps (added first, in the spec's order; nothing is removed, the plan refuses any removal), and a
 // stage or step is found again by its id before each operation, since an insert shifts every index
 // after it. A stage is renamed by id, never recreated: the id is what a record's stage refers to.
@@ -69,7 +69,7 @@ async function inspectBpfStages(provision, flow, flowId) {
 // What a stage or step this ADDS carries is bpfDef's own mapping, so it is written exactly as the
 // create path writes it. What goes over the wire is the SDK's: a Draft flow takes one PATCH of its
 // definition; an Active flow takes ONE `$batch` change set (the header under the row's token, then
-// the XAML) when the transport has `postRaw`, as this plugin's has — otherwise the SDK deactivates the
+// the XAML) when the transport has `postRaw`, as this plugin's has - otherwise the SDK deactivates the
 // flow, patches it and reactivates it (BPF_LEFT_DEACTIVATED if the reactivation fails, which halts
 // the build). Both are pinned against the vendored bundle in bpf-stage-edits.test.js.
 async function applyBpfStages(provision, flow, flowId, plan, opts = {}) {
@@ -117,25 +117,25 @@ async function applyBpfStages(provision, flow, flowId, plan, opts = {}) {
 }
 
 // The codes with which the SDK refuses a stage edit BEFORE it writes anything to the environment: an
-// edit it cannot author (NOT_IMPLEMENTED — adding, removing or reordering the stages of a flow whose
+// edit it cannot author (NOT_IMPLEMENTED - adding, removing or reordering the stages of a flow whose
 // primary composite holds something that is not a stage, or the steps of a stage that holds something
 // that is not a step, is thrown at push with no request sent; a rename or a rebind is not refused), or one that
 // does not validate (INVALID_ARGUMENT, VALIDATION_ERROR, PATH_NOT_FOUND). An element operation only
 // edits the workspace copy, so for any of them the environment's flow DEFINITION is exactly as it was
 // (its Active/Draft state is converged on its own) and the build goes on with it. Only the error's
 // OWN code is read, never its cause chain:
-// BPF_LEFT_DEACTIVATED — a flow the SDK deactivated and could not reactivate — carries the failure
+// BPF_LEFT_DEACTIVATED - a flow the SDK deactivated and could not reactivate - carries the failure
 // that started it as its cause, and following the chain would make a half-applied live flow look
 // untouched.
 const BPF_EDIT_NOT_WRITTEN = new Set(['NOT_IMPLEMENTED', 'INVALID_ARGUMENT', 'VALIDATION_ERROR', 'PATH_NOT_FOUND']);
 
 // What the build says about a flow whose stage edit the plan refused: the reason, why a build never
-// goes ahead, and the ways forward. No stage or step edit is applied — not even the ones that would
-// have been safe — but that is NOT "nothing is written to the flow": the Active/Draft state the spec
+// goes ahead, and the ways forward. No stage or step edit is applied - not even the ones that would
+// have been safe - but that is NOT "nothing is written to the flow": the Active/Draft state the spec
 // asks for is converged by a step of its own (a flow left in the wrong one is invisible or running),
 // so the warning says what was not done and that the state is handled independently.
 function bpfRefusalWarning(flow, refusals) {
-  return `business process flow "${flow.name}" on ${flow.entity}: NOT changed — ${describeBpfRefusals(refusals).join('; ')}. A build never removes or moves a stage or a step: a record that is partway through the flow sits on one of its stages, and the platform does not document what becomes of a record whose stage is removed or moved. No stage or step edits were applied; the requested Active/Draft state is handled independently. That includes the edits that would have been safe. To keep the flow as it is, list in the spec what it has (a stage or step added in Maker, say). To make the flow match the spec, make the change in Maker (move or finish the records on a stage before removing it); the next build then finds the flow as the spec says. If the flow's process records can be lost, delete the flow (which deletes its backing table and the records in it) and run the build again, which creates it afresh.`;
+  return `business process flow "${flow.name}" on ${flow.entity}: NOT changed \u2014 ${describeBpfRefusals(refusals).join('; ')}. A build never removes or moves a stage or a step: a record that is partway through the flow sits on one of its stages, and the platform does not document what becomes of a record whose stage is removed or moved. No stage or step edits were applied; the requested Active/Draft state is handled independently. That includes the edits that would have been safe. To keep the flow as it is, list in the spec what it has (a stage or step added in Maker, say). To make the flow match the spec, make the change in Maker (move or finish the records on a stage before removing it); the next build then finds the flow as the spec says. If the flow's process records can be lost, delete the flow (which deletes its backing table and the records in it) and run the build again, which creates it afresh.`;
 }
 
 // The business-process-flows phase.
@@ -146,7 +146,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
   // 6b-post. Business process flows. Additive discover-reconcile, exactly like business rules and for
   // the same reasons: a flow is identified by (entity, name), and pushing unconditionally on every
   // rebuild would stack duplicate processes on the table. Unlike a rule, a BPF goes through the SDK's
-  // GENERIC artifact surface (createArtifact -> pushArtifact) — there is no bound member and no
+  // GENERIC artifact surface (createArtifact -> pushArtifact) - there is no bound member and no
   // fallback path, so there is no double-write hazard to sweep up after. A flow that EXISTS has its
   // Active/Draft state converged and its stages and steps compared with the spec's: an edit that
   // leaves every deployed stage where it is in the process is applied in place, and one that would
@@ -211,7 +211,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
           }, bound ? boundRunner(bound, 'provision') : undefined);
         } catch (err) {
           // Every stop of a declared flow is final for this run (bpf-structure-refused, workflow-edit-refused, bpf-drift, a held
-          // attempt, …): never retried by the runner and never read as a match — save the identity read that met the metadata-cache
+          // attempt, ...): never retried by the runner and never read as a match - save the identity read that met the metadata-cache
           // lag of a table this invocation created (managedStop: RETRY.SERVICE). The helper's own halts already are.
           if (err instanceof BuildHalt) throw err;
           throw halt('business-process-flows', label, (err && typeof err.code === 'string' && err.code) || 'managed-not-settled', { cause: err });
@@ -263,13 +263,13 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
       const existing = await readFresh(entityLogical, () => provision.queryRecords('workflow', {
         // `uniquename` is selected, not derived. Activation creates the flow's backing TABLE with
         // exactly this name, and the security phase grants privileges on that table. For a flow this
-        // build created, `bpfUniqueName(flow.name)` IS the deployed value — but a REUSED flow may
+        // build created, `bpfUniqueName(flow.name)` IS the deployed value - but a REUSED flow may
         // have been authored in Maker or by another tool under any unique name at all, and a
         // later display-name rename does not follow it. Deriving instead of reading would then grant
         // on a table that either does not exist or, worse, belongs to something else entirely.
         // See https://learn.microsoft.com/en-us/power-automate/developer/business-process-flows-code
         select: ['workflowid', 'statecode', 'createdon', 'uniquename'],
-        // Definition rows only, and BusinessFlow only — see bpfFilter.
+        // Definition rows only, and BusinessFlow only - see bpfFilter.
         filter: bpfFilter(flow.name, entityLogical),
         // Ordered and > 1 for the same reason as business rules: `top: 1` unordered adopts an
         // ARBITRARY row, and seeing more than one is the only way to report a pre-existing duplicate.
@@ -284,9 +284,9 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
       }
       if (existingId) {
         if ((existing || []).length > 1 && typeof opts.warn === 'function') {
-          opts.warn(`business process flow "${flow.name}" on ${flow.entity}: ${existing.length} definitions exist with this name — the oldest is being reused. Remove the extras in Maker so users are not offered the same process twice.`);
+          opts.warn(`business process flow "${flow.name}" on ${flow.entity}: ${existing.length} definitions exist with this name \u2014 the oldest is being reused. Remove the extras in Maker so users are not offered the same process twice.`);
         }
-        // Exists, but a flow left in Draft is invisible on the form — "exists, so skip" would report
+        // Exists, but a flow left in Draft is invisible on the form - "exists, so skip" would report
         // success over a process nobody can run. Converge the one property that is cheap and safe to
         // reconcile, in BOTH directions, exactly as the business-rule phase does.
         const flowLabel = `business process flow "${flow.name}" on ${flow.entity}`;
@@ -316,7 +316,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         if (stageCheck.kind === 'edit') {
           // The state follows the edit and never precedes it: the SDK conditions the push on the
           // row's version, and a state change in between would move that version (a 412).
-          await runner.run('business-process-flows', `${flowLabel} (exists — applying ${describeBpfEdit(stageCheck.plan)} in place${wantActive === isActive ? '' : `, then ${wantActive ? 'activating' : 'deactivating'}`})`, async () => {
+          await runner.run('business-process-flows', `${flowLabel} (exists \u2014 applying ${describeBpfEdit(stageCheck.plan)} in place${wantActive === isActive ? '' : `, then ${wantActive ? 'activating' : 'deactivating'}`})`, async () => {
             await applyBpfStages(provision, flow, existingId, stageCheck.plan, opts);
           }, {
             // An edit the SDK refuses before it writes anything leaves the flow's definition as it was: say so and
@@ -324,8 +324,8 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             // flow and halts the build.
             skipIf: (err) => {
               if (!BPF_EDIT_NOT_WRITTEN.has(err && err.code) || mayHaveWritten(err)) return false; // a typed error whose edit may stand
-              warnFlow(`${flowLabel}: its stage edits were NOT applied — ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}. No stage or step edits were applied; the requested Active/Draft state is handled independently. Make the change in Maker (the SDK cannot make this edit to a flow with branches or other advanced constructs), or put the spec back in line with the flow.`);
-              return 'NOT applied: the SDK cannot edit this flow — see the warning';
+              warnFlow(`${flowLabel}: its stage edits were NOT applied \u2014 ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}. No stage or step edits were applied; the requested Active/Draft state is handled independently. Make the change in Maker (the SDK cannot make this edit to a flow with branches or other advanced constructs), or put the spec back in line with the flow.`);
+              return 'NOT applied: the SDK cannot edit this flow \u2014 see the warning';
             },
           });
           await convergeState();
@@ -339,7 +339,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             note = 'its stages could not be compared: see the warning';
           }
           const converged = await convergeState();
-          const state = converged === true ? `existed in the wrong state — ${verb}` : converged === false ? `exists but could not be ${verb}` : 'exists — reuse';
+          const state = converged === true ? `existed in the wrong state \u2014 ${verb}` : converged === false ? `exists but could not be ${verb}` : 'exists \u2014 reuse';
           runner.skip('business-process-flows', `${flowLabel} (${state}${note ? `; ${note}` : ''})`);
         }
         result.created.businessProcessFlows[key] = existingId;
@@ -350,7 +350,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // Reconcile solution membership on the REUSE path too. `addSolutionComponent` is otherwise
         // only reached by the create branch, so a run where the flow was created but the component
         // add failed (or a flow created by an earlier build of a different solution) would be reused
-        // forever and never join this solution — leaving it out of export/import with nothing in the
+        // forever and never join this solution - leaving it out of export/import with nothing in the
         // output saying so. The SDK treats an already-present component as success, so this is safe
         // to re-issue every build, and the membership read (solution-membership.js) spares the write when the
         // solution is proven to hold the flow. A failure here is a warning, not a halt, because the flow itself
@@ -369,7 +369,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // The reuse query above keys on (name, entity). The SERVER key does not: it is the DERIVED
         // unique name, which strips case and punctuation and ignores the table entirely. So two
         // situations are invisible to that query and fail inside the create instead:
-        //   * a RENAME that preserves the derived name — "Ticket Handling" -> "ticket-handling";
+        //   * a RENAME that preserves the derived name - "Ticket Handling" -> "ticket-handling";
         //   * a flow with the same derived name on a DIFFERENT table, including one this spec did
         //     not author.
         // Both then fail with a platform error about a backing TABLE the author never mentioned,
@@ -391,10 +391,10 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
           });
           const row = (rows || [])[0];
           if (row) clash = `the flow "${row.name}"${row.primaryentity ? ` on ${row.primaryentity}` : ''}`;
-        } catch { /* diagnostic only — fall through to the create */ }
+        } catch { /* diagnostic only - fall through to the create */ }
         // A flow is only ONE of the things that can own that name. Activation creates a real TABLE
         // called `unique`, so an unrelated table already holding that logical name blocks the flow
-        // just as surely — and that table need not have come from any flow at all. Checking only
+        // just as surely - and that table need not have come from any flow at all. Checking only
         // `workflows` left the commonest environment-side collision undetected.
         //
         // `findTables` is the SDK's only table-existence surface and takes no server-side filter, so
@@ -402,7 +402,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // caches the metadata read, so this does not add a per-build enumeration.
         //
         // The list is read through host/maker-sdk.js, which refuses an answer that is no list of tables (a sign-in or proxy
-        // page, `{}`, `null`) instead of reading it as "no table owns this name" — the one answer of the three ("owns it",
+        // page, `{}`, `null`) instead of reading it as "no table owns this name" - the one answer of the three ("owns it",
         // "owns nothing", "could not be asked") the check must not draw a conclusion from. The check stays a diagnostic: the
         // create below goes ahead, and the platform rejects a real collision itself. What changes is that it says so when it
         // could not be made.
@@ -414,27 +414,27 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
           } catch (e) {
             // The first sentence of the failure says what was read; the rest advises a script that stopped, and this build goes on.
             if (unreadableAnswer(e) && typeof opts.warn === 'function') {
-              opts.warn(`business process flow "${flow.name}" on ${flow.entity}: could not check whether a table already holds the name '${unique}' it derives — ${String(e.message).split('. ')[0]}. The flow is created anyway; if the create fails over a name already in use, rename the flow.`);
+              opts.warn(`business process flow "${flow.name}" on ${flow.entity}: could not check whether a table already holds the name '${unique}' it derives \u2014 ${String(e.message).split('. ')[0]}. The flow is created anyway; if the create fails over a name already in use, rename the flow.`);
             }
           }
         }
         if (clash) {
           throw new BuildHalt(
-            `business process flow "${flow.name}" on ${flow.entity} cannot be created: the Dataverse unique name it derives ('${unique}') is already used by ${clash}. The derivation lower-cases the name, strips punctuation and always uses the 'new_' prefix, so two differently-spelled names can collide — and activation creates a backing TABLE with that name, so only one owner can exist. Rename this flow, or remove the existing one.`,
+            `business process flow "${flow.name}" on ${flow.entity} cannot be created: the Dataverse unique name it derives ('${unique}') is already used by ${clash}. The derivation lower-cases the name, strips punctuation and always uses the 'new_' prefix, so two differently-spelled names can collide \u2014 and activation creates a backing TABLE with that name, so only one owner can exist. Rename this flow, or remove the existing one.`,
             { phase: 'business-process-flows', code: 'bpf-unique-name-conflict', recoverable: false, retry: RETRY.NEVER });
         }
-        // The whole flow — including its stages and steps — is carried on the CREATE payload. The
+        // The whole flow - including its stages and steps - is carried on the CREATE payload. The
         // adapter normalizes and id-stamps the stage/step tree there, so unlike a business rule's
         // condition tree there is no element-surface follow-up to make.
         const art = await provision.createArtifact('bpf', bpfDef(flow));
         const pushed = requireSuccessfulPush(await provision.pushArtifact('bpf', art.id), `business process flow ${flow.name}`, opts.warn);
         result.created.businessProcessFlows[key] = pushed.id;
         // On the CREATE path the derivation is authoritative: the build supplied `flow.name`, the
-        // adapter derived `uniquename` from it, and `unique` above is that same derivation — already
+        // adapter derived `uniquename` from it, and `unique` above is that same derivation - already
         // proven collision-free by the clash checks. Recorded explicitly so the security phase reads
         // ONE map regardless of which branch produced the flow.
         result.created.bpfBackingTables[key] = unique;
-        // componentType 29 (workflow) — a BPF is a workflow row, so it ships in the solution the same
+        // componentType 29 (workflow) - a BPF is a workflow row, so it ships in the solution the same
         // way a business rule does. Without this the process is left out of the solution and does not
         // travel on export/import.
         await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.workflow, solutionUniqueName: sol.uniqueName });

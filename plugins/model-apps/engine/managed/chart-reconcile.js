@@ -3,7 +3,7 @@
 //
 // Without the opt-in, the build creates a missing chart and leaves an existing one alone apart from
 // its description (sdk-build's chart phase). With it, the chart the spec names converges to the
-// spec's supported shape — chartType, the group-by column and the measure — and to the
+// spec's supported shape - chartType, the group-by column and the measure - and to the
 // description/title the spec sets explicitly. Everything else on the live chart is kept.
 //
 // Why a push is safe here when the legacy description path avoids one: the SDK's ChartAdapter
@@ -237,7 +237,7 @@ const TITLE_NOT_STORED = 'the chart was written, but it has no title element the
 // A view or chart create run on a managed create port (see view-reconcile.js applyViewCreate). The port and its child
 // must be complete for this route, checked as own data members before anything is pinned: the port's `creates` holding a
 // `run` function, the child's `materialised` and `pushArtifact` functions. Anything else is refused, typed
-// (`creation-port-incomplete`), with nothing pinned or sent and never the build's own SDK instead — whatever the port made
+// (`creation-port-incomplete`), with nothing pinned or sent and never the build's own SDK instead - whatever the port made
 // of the throw. A throw once the push has started is the push's unknown outcome, never a refusal. The draft is made by the
 // build's own SDK (createArtifact) and pinned and pushed by the child, so the port must hand a child over that same
 // workspace. view-reconcile.js holds the same function.

@@ -1,6 +1,6 @@
 'use strict';
-// entities.provision's rules and its run: check a provisioning document, plan it (a dry run), or provision it — the solution, then
-// the data model (tables, columns, choices, keys, relationships), then the sample rows when asked — and assemble the structured
+// entities.provision's rules and its run: check a provisioning document, plan it (a dry run), or provision it - the solution, then
+// the data model (tables, columns, choices, keys, relationships), then the sample rows when asked - and assemble the structured
 // result from what the environment answered. Moved from scripts/provision-entities.js unchanged in order and wording; the command
 // line's contract (what it sends, prints and exits with) is pinned by scripts/tests/write-faults-provision-entities.test.js.
 //
@@ -20,10 +20,10 @@ function computeTotal(input, opts) {
   // entities + columns + status reasons + alternate keys
   for (const e of input.entities || []) {
     total += 1; // table
-    // primary name column length step — MUST match provisionDataModel's condition (entity-provision.js) and buildPlan below:
+    // primary name column length step - MUST match provisionDataModel's condition (entity-provision.js) and buildPlan below:
     // one narrated step (run, or skipped with the reason) whenever the input gives the name column a length.
     if (askedPrimaryNameLength(e) !== undefined) total += 1;
-    // quick-create enable step — MUST match provisionDataModel's condition (entity-provision.js) and
+    // quick-create enable step - MUST match provisionDataModel's condition (entity-provision.js) and
     // buildPlan below, or [n/total] drifts. This CLI's input has no forms[], so quickCreateEnabledFor
     // fires only on an explicit entities[].quickCreate === true.
     if (quickCreateEnabledFor(input, e)) total += 1;
@@ -72,7 +72,7 @@ function buildPlan(input, opts) {
     }
   }
 
-  // In the order the apply creates them — a lookup labelled in several languages goes first — so the plan lists
+  // In the order the apply creates them - a lookup labelled in several languages goes first - so the plan lists
   // the steps in the order the run takes them (entity-provision.js relationshipsInCreateOrder).
   for (const rel of relationshipsInCreateOrder(input)) {
     if (rel.type === 'OneToMany') {

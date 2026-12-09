@@ -1,10 +1,10 @@
 'use strict';
-// The capabilities a host's ports actually offer, judged from their declarations and method shapes alone — no method is called and
-// no I/O is done — as qualified offers in the form engine/ports/requirements.js matches needs against. A port that fails its
+// The capabilities a host's ports actually offer, judged from their declarations and method shapes alone - no method is called and
+// no I/O is done - as qualified offers in the form engine/ports/requirements.js matches needs against. A port that fails its
 // checker offers nothing: a half-shaped port is refused at admission, never used "where it happens to work".
 //
 // composeHost reads each port ONCE from `ports`, takes it ONCE through its taker, and derives both the offers and the views the
-// engine then uses from that one capture — so what admission judged is what the operation uses: a getter that answers
+// engine then uses from that one capture - so what admission judged is what the operation uses: a getter that answers
 // differently on a later read cannot add an audience, a purpose or a family, nor swap the port behind an offer.
 // capabilitiesOf is the offers of one composition.
 //   http         one offer per declared audience. A port that declares none serves no target operation. Whether it honours the
@@ -45,7 +45,7 @@ const TAKERS = Object.freeze({
 const KEYS = Object.freeze(['sources', 'sdk', 'http', ...Object.keys(TAKERS).filter((key) => key !== 'sources' && key !== 'sdk')]);
 
 // The http port in one capture: its members read once into a plain copy, the send and the audiences taken once (credentials
-// 'host', so the credential shape cannot hide the send), and the signed shape then judged over THAT send and THOSE audiences —
+// 'host', so the credential shape cannot hide the send), and the signed shape then judged over THAT send and THOSE audiences -
 // never a second read of the host's. A send whose credential shape is broken still offers `http` (so admission names the missing
 // credential), but has no view: nothing may use it.
 function takeHttpOnce(http) {
@@ -53,8 +53,8 @@ function takeHttpOnce(http) {
   const members = attempt(() => ({ send: http.send, credentials: http.credentials, audiences: http.audiences, tokens: http.tokens, idleTimeout: http.idleTimeout }));
   if (!members.ok) return { sendOnly: null, signed: null };
   const { send, credentials, audiences, tokens, idleTimeout } = members.value;
-  // The send read once is called on the port it was read from — a class-backed host's send reads its own state through
-  // `this` — never on the plain copy handed to the taker. Reflect.apply, so a later change to `send.call` cannot redirect it.
+  // The send read once is called on the port it was read from - a class-backed host's send reads its own state through
+  // `this` - never on the plain copy handed to the taker. Reflect.apply, so a later change to `send.call` cannot redirect it.
   const ownSend = typeof send === 'function' ? (...args) => Reflect.apply(send, http, args) : send;
   const idle = idleTimeout === undefined ? {} : { idleTimeout };
   const sendOnly = takeHttp(audiences === undefined ? { send: ownSend, credentials: 'host', ...idle } : { send: ownSend, credentials: 'host', audiences, ...idle }).port;

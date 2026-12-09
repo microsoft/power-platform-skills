@@ -40,8 +40,8 @@
  */
 // I/O is the host's, through ports (createManagedFragments): the folder check and the path math (`files.safeDir`,
 // `files.joinResolved`, `files.join`), the exclusive create (`files.createNew`, whose Node half is scripts/host/exclusive-file.js), the time a name
-// is stamped with (`clock.now`) and its random part (`entropy.bytes`). What is decided — the text, the name, the attempts, every
-// refusal and its words — is here, so it runs the same with no Node built-in.
+// is stamped with (`clock.now`) and its random part (`entropy.bytes`). What is decided - the text, the name, the attempts, every
+// refusal and its words - is here, so it runs the same with no Node built-in.
 const { takePorts } = require('../support/required-ports.js');
 const { encodeHex } = require('../support/hex.js');
 

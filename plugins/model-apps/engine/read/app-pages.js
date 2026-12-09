@@ -12,14 +12,14 @@ const { reportWithheld } = require('./prior-snapshot.js');
 const { pageBindingsNote, pageBindingsReport } = require('./page-tree.js');
 
 // Entries of `a` whose pageId is absent from `b`. Used BOTH directions to require exact enumerated<->
-// downloaded id equality. A gap either way means the download read a different set than exists —
+// downloaded id equality. A gap either way means the download read a different set than exists -
 // rebuilding from this spec would silently drop/add pages, so download FAILS instead.
 function missingDownloads(a, b) {
   const have = new Set((b || []).map((p) => String(p.pageId).toLowerCase()));
   return (a || []).filter((p) => !have.has(String(p.pageId).toLowerCase()));
 }
 
-// Reads every page the sitemap names, by id — so nothing outside this app is read — a few at a time, and answers
+// Reads every page the sitemap names, by id - so nothing outside this app is read - a few at a time, and answers
 // { ok: true, pages: [{ pageId, files }] } in the sitemap's order, or { ok: false, errors } naming each page that could not be read. A page that
 // cannot be read is a page the spec would drop: the caller refuses to write one rather than report it as an app without that page. That includes
 // a page the SDK holds as raw files, which has no source to put in a folder (the backend throws for it).
@@ -32,7 +32,7 @@ async function readSitemapPages(genpage, ids, concurrency) {
   return { ok: true, pages: results.map(({ id, page }) => ({ pageId: String(id).toLowerCase(), files: pageFolderFiles(page) })) };
 }
 
-// The app's pages — exactly the ones its sitemap names (`smPages`) — read, keyed and put in the page sink (assembleModelApp's page part):
+// The app's pages - exactly the ones its sitemap names (`smPages`) - read, keyed and put in the page sink (assembleModelApp's page part):
 // the page manifest, the env-wide names, the keys an earlier spec gave them (judged before any page is read or anything written), the
 // pages themselves, the reverse resolution of their navigation, and what their bindings come to. Answers { pages, manifest, navIdsLeft,
 // pageBindings }, or { refusal }: what the download answers instead, with nothing written.
@@ -41,14 +41,14 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
   const navIdsLeft = [];
   let manifest = null;
   let pageBindings = null;
-  // Durable manifest (stable key→id bindings + v2 semantics). Best-effort: a missing or corrupt
+  // Durable manifest (stable key->id bindings + v2 semantics). Best-effort: a missing or corrupt
   // manifest falls back to fresh key minting (no v2 semantics for a first-ever download).
   if (appUnique) {
     const rows = await sdk.queryRecords('webresource', { select: ['content'], filter: `name eq '${manifestResourceName(appUnique).replace(/'/g, "''")}'`, top: 1 });
     if (rows && rows[0] && rows[0].content) manifest = parseManifestBase64(rows[0].content);
   }
 
-  // Real names from the ENV-WIDE list (env names ≠ sitemap titles). The env-wide
+  // Real names from the ENV-WIDE list (env names != sitemap titles). The env-wide
   // list holds each page's actual configured name; the sitemap title is what the
   // Maker chose for the subarea label, which can differ. Using the sitemap title as the page name
   // was the root of the name-vs-title mismatch (live-confirmed).
@@ -61,7 +61,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
       .map((p) => [String(p.pageId).toLowerCase(), p.name])
   );
 
-  // Read EXACTLY the sitemap's pages (by id — headless-free, no env-wide over-pull). The
+  // Read EXACTLY the sitemap's pages (by id - headless-free, no env-wide over-pull). The
   // sitemap is the MEMBERSHIP authority: we pull precisely this app's pages, no more, no less.
   // The sink and the readers may answer at once (the command line's) or later (a host's staging): each is waited for only when its
   // answer is a thenable, so an answer at once adds no promise turn to the command line's schedule (support/thenable.js).
@@ -70,10 +70,10 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
   const sitemapIds = smPages.map((p) => p.pageId);
 
   // Name resolver: env-wide name (real, stable) primary; sitemap title (XML-entity-decoded) as
-  // fallback when the env-wide list doesn't cover an id (shouldn't happen in practice — env-wide
-  // lists all pages — but guards against an eventual stale or truncated listing). Either one may hold
+  // fallback when the env-wide list doesn't cover an id (shouldn't happen in practice - env-wide
+  // lists all pages - but guards against an eventual stale or truncated listing). Either one may hold
   // the `\"` an earlier release's `pac` stored for a `"` (the page's own name always did; a navigation title did when
-  // pac wrote it), and the spec's name is what a rebuild sends back — which must not gain a backslash every
+  // pac wrote it), and the spec's name is what a rebuild sends back - which must not gain a backslash every
   // round trip. So the spec gets the name the page was given (`unescapePacName`).
   const nameById = new Map(smPages.map((p) => {
     const id = String(p.pageId).toLowerCase();
@@ -81,7 +81,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
   }));
 
   // Reconcile by MEMBERSHIP. For download, existence AND membership are both the sitemap ids
-  // (the pages we are about to pull — a page of the sitemap that cannot be pulled fails the download below). This differs from the build path, which
+  // (the pages we are about to pull - a page of the sitemap that cannot be pulled fails the download below). This differs from the build path, which
   // uses the env-wide EXISTENCE set (because a build must find crash-orphaned pages that are not yet in the sitemap). It needs no page content, so it
   // is done first: the keys below are judged before anything is read or written.
   const { keyToId, conflicts } = reconcilePageIds(
@@ -91,7 +91,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
     sitemapIds  // sitemapIds: membership = same set as existence for the download path
   );
   if (conflicts.length) {
-    return { refusal: { ok: false, error: `page identity conflict during download: ${conflicts.map((c) => c.pageId || c.key).join(', ')} — cannot safely reconstruct` } };
+    return { refusal: { ok: false, error: `page identity conflict during download: ${conflicts.map((c) => c.pageId || c.key).join(', ')} \u2014 cannot safely reconstruct` } };
   }
 
   // The keys an earlier download of this app gave these pages are read, and judged, BEFORE a page is read from the backend or anything is written, so that a
@@ -107,10 +107,10 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
     say(`WARNING: the app-spec.json in ${outDir} does not say which app it describes (its app.uniqueName is missing, blank or not a text), so its page keys were not used as the earlier keys of this app: a page that the page manifest does not bind is given a fresh key, which can differ from the one a copy of that spec already deployed to another environment was built with. A spec an earlier download of this app wrote names the app in app.uniqueName.\n`);
   }
       // A spec the host refused to read through (a link: prior-snapshot.js) is said to have preserved nothing, here, right after the
-      // page-keys warning — the first point that consults it.
+      // page-keys warning - the first point that consults it.
       reportWithheld(prior, say);
-  // Keys that cannot be told apart for a page the manifest does not bind are not minted afresh behind the maker's back — that is how two pages of a
-  // deployed copy swap what they hold — unless the maker has said to (--reset-page-keys).
+  // Keys that cannot be told apart for a page the manifest does not bind are not minted afresh behind the maker's back - that is how two pages of a
+  // deployed copy swap what they hold - unless the maker has said to (--reset-page-keys).
   const undecided = undecidedPageKeys(previous.conflicts, keyToId, nameById);
   if (undecided && !resetPageKeys) return { refusal: pageKeysRefusal(priorSpecPath, undecided, nameById) };
 
@@ -122,39 +122,39 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
   if (isThenable(received)) received = await received;
   const { unreadableConfigs, unkeptModels, unkeptBindings } = received;
   pages = received.pages;
-  // Reported, not gated: a page whose model is left out rebuilds exactly as every page did before the spec carried models — an
+  // Reported, not gated: a page whose model is left out rebuilds exactly as every page did before the spec carried models - an
   // update leaves the model the page already has as it is (the SDK writes only what a spec names), and a page the rebuild creates
   // gets none.
   if (unkeptModels.length) {
     say(`WARNING: ${unkeptModels.length} page model id(s) the App Spec cannot hold were left out, so a rebuild keeps the model of a page that exists as it is and stores none on a page it creates: ${unkeptModels.map((u) => `${u.pageId} (${JSON.stringify(u.model)})`).join(', ')}\n`);
   }
   // A page whose config.json could not be read has UNKNOWN data sources, and the spec would claim
-  // it has none — rebuilding it with no table bindings while its source still queries the table.
+  // it has none - rebuilding it with no table bindings while its source still queries the table.
   // That is exactly the class of silent loss `--allow-lossy-download` exists to gate.
   if (unreadableConfigs.length) {
     const detail = unreadableConfigs.map((u) => `${u.pageId} (${u.reason})`).join(', ');
     if (!allowLossy) {
-      return { refusal: { ok: false, error: `could not read config.json for page(s): ${detail} — their data-source bindings are unknown, so refusing to write a spec that would silently rebuild them unbound. Re-run with --allow-lossy-download to accept the loss.` } };
+      return { refusal: { ok: false, error: `could not read config.json for page(s): ${detail} \u2014 their data-source bindings are unknown, so refusing to write a spec that would silently rebuild them unbound. Re-run with --allow-lossy-download to accept the loss.` } };
     }
     say(`WARNING: ${unreadableConfigs.length} page config(s) unreadable; their data-source bindings are DROPPED, and their connector and Custom API bindings are not in the spec either (a rebuild into this environment leaves those as they are): ${detail}\n`);
   }
 
-  // Bidirectional exact equality: sitemap ids ↔ downloaded ids. A gap either way means the download
-  // read a different set than the sitemap declares — rebuilding from this spec would silently
+  // Bidirectional exact equality: sitemap ids <-> downloaded ids. A gap either way means the download
+  // read a different set than the sitemap declares - rebuilding from this spec would silently
   // drop or add pages, so download FAILS instead.
   const missing = missingDownloads(smPages, pages);
   if (missing.length) {
-    return { refusal: { ok: false, error: `sitemap page(s) not downloaded: ${missing.map((p) => p.title || p.pageId).join(', ')} — refusing to write a spec that would drop them` } };
+    return { refusal: { ok: false, error: `sitemap page(s) not downloaded: ${missing.map((p) => p.title || p.pageId).join(', ')} \u2014 refusing to write a spec that would drop them` } };
   }
   const extra = missingDownloads(pages, smPages);
   if (extra.length) {
-    return { refusal: { ok: false, error: `downloaded page(s) not in the sitemap: ${extra.map((p) => p.pageId).join(', ')} — inconsistent page set` } };
+    return { refusal: { ok: false, error: `downloaded page(s) not in the sitemap: ${extra.map((p) => p.pageId).join(', ')} \u2014 inconsistent page set` } };
   }
 
   // Assign stable keys + carry v2 semantics (navigatesTo/purpose/pageInput) from the manifest.
   // Pages bound to manifest keys reuse their key and semantics; the other pages keep the key an earlier download of this app
   // gave them (the app-spec.json this download replaces); only pages with neither (Maker-added, not in the manifest) get a
-  // fresh slug key minted from their env-wide name — and so do the pages whose earlier keys cannot be told apart, when the maker said to (--reset-page-keys).
+  // fresh slug key minted from their env-wide name - and so do the pages whose earlier keys cannot be told apart, when the maker said to (--reset-page-keys).
   const idToKey = assignPageKeys(pages, manifest, keyToId, previous.keys);
   if (undecided) {
     const keyOf = new Map(pages.map((p) => [String(p.pageId).toLowerCase(), p.key]));
@@ -167,7 +167,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
     say(`WARNING: ${moved.length} page(s) have a different key than in the app-spec.json this download replaces (${moved.map((p) => `${JSON.stringify(p.name)} (${previous.keys.get(String(p.pageId).toLowerCase())} -> ${p.key})`).join(', ')}) because the app's page manifest binds them differently. A key is a page's identity in a rebuild: another environment that holds a copy of the earlier spec has the earlier keys bound to its pages, so deploying this spec there would update a different page than the earlier one did. Check each key against that environment before you deploy this spec there, or give each page its earlier key again (in app-spec.json, in navigatesTo and in the PAGEREF_ tokens of the page source).\n`);
   }
 
-  // Reverse-resolve nav pageId literals → symbolic PAGEREF_<key> tokens (structural, oracle-safe). Only a double-quoted literal before any
+  // Reverse-resolve nav pageId literals -> symbolic PAGEREF_<key> tokens (structural, oracle-safe). Only a double-quoted literal before any
   // place the lexer reads by guess is turned back, and only if the build would take the page written that way (see
   // reverseResolveNavIdsReport); the ids it leaves are reported below.
   for (const p of pages) {
@@ -175,7 +175,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
     if (isThenable(src)) src = await src;
     let rev;
     try {
-      rev = reverseResolveNavIdsReport(src, idToKey, { pageViews }); // structural — nav pageId literals only
+      rev = reverseResolveNavIdsReport(src, idToKey, { pageViews }); // structural - nav pageId literals only
     } catch (error) {
       if (!(error && error.code === 'PAGE_PARSER_UNAVAILABLE')) throw error;
       // A host whose parser loads lazily is asked to load it once, now that a page needs it; the page is then read again.
@@ -200,13 +200,13 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
       if (l.why === 'quote') return 'not a double-quoted literal';
       if (l.why === 'text') return 'not a navigation pageId literal (data, text or a comment)';
       // The page as tokens would not rebuild (see rebuildRefusal in pageref-resolver.js): none was written, so every id of the page is as deployed.
-      if (l.why === 'would-not-rebuild') return `kept as the id: written as tokens the page would not rebuild${l.frontier ? ` — it would have a "${l.frontier.kind}" ambiguity at line ${l.frontier.line}, column ${l.frontier.column}, where the build stops trusting what it reads` : ''}`;
+      if (l.why === 'would-not-rebuild') return `kept as the id: written as tokens the page would not rebuild${l.frontier ? ` \u2014 it would have a "${l.frontier.kind}" ambiguity at line ${l.frontier.line}, column ${l.frontier.column}, where the build stops trusting what it reads` : ''}`;
       return `${l.frontier.reaches ? 'in a call that reaches' : 'after'} the "${l.frontier.kind}" ambiguity at line ${l.frontier.line}, column ${l.frontier.column}`;
     };
-    say(`WARNING: ${navIdsLeft.length} page id(s) of this app remain in the downloaded page source instead of PAGEREF_ tokens (${navIdsLeft.map((l) => `page "${l.page}" line ${l.line}, column ${l.column}: ${why(l)}`).join('; ')}) — a navigation call that keeps one is a hardcoded page id, which a rebuild refuses: write it as a double-quoted "PAGEREF_<key>" literal in a navigateTo call whose options object is written inline, before any construct this check reads by guess, then rebuild. An id that is data — a record id, text, a comment — can stay.\n`);
+    say(`WARNING: ${navIdsLeft.length} page id(s) of this app remain in the downloaded page source instead of PAGEREF_ tokens (${navIdsLeft.map((l) => `page "${l.page}" line ${l.line}, column ${l.column}: ${why(l)}`).join('; ')}) \u2014 a navigation call that keeps one is a hardcoded page id, which a rebuild refuses: write it as a double-quoted "PAGEREF_<key>" literal in a navigateTo call whose options object is written inline, before any construct this check reads by guess, then rebuild. An id that is data \u2014 a record id, text, a comment \u2014 can stay.\n`);
   }
 
-  // The connector and Custom API bindings the pages hold. The spec states them (parseDownloadedPages), so a rebuild writes them back; what it cannot do in another environment is said here — and in the result — rather
+  // The connector and Custom API bindings the pages hold. The spec states them (parseDownloadedPages), so a rebuild writes them back; what it cannot do in another environment is said here - and in the result - rather
   // than left for the first call through a binding that cannot resolve. Silent when no page holds one.
   pageBindings = pageBindingsReport(pages, unkeptBindings);
   if (pageBindings) say(pageBindingsNote(pageBindings));
@@ -218,7 +218,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
     (mp) => mp.pageId && !liveSet.has(String(mp.pageId).toLowerCase())
   );
   if (goneManifestPages.length) {
-    say(`WARNING: ${goneManifestPages.length} manifest page(s) are no longer in the app sitemap (deleted in Maker): ${goneManifestPages.map((p) => p.name || p.pageId).join(', ')} — the rebuilt spec drops them.\n`);
+    say(`WARNING: ${goneManifestPages.length} manifest page(s) are no longer in the app sitemap (deleted in Maker): ${goneManifestPages.map((p) => p.name || p.pageId).join(', ')} \u2014 the rebuilt spec drops them.\n`);
   }
   return { pages, manifest, navIdsLeft, pageBindings };
 }

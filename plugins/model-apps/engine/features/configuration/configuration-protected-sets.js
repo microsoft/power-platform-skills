@@ -23,7 +23,7 @@ const take = portsOnUse('createConfigurationProtectedSets', host, HOST);
 const refusal = (code, message, extra) => Object.assign(new Error(message), { code }, extra);
 
 // An ordinary set under the handed port (a rule's owed publication, the membership a protected create or edit still owes):
-// the port runs the set, and the set's request goes only through the child it hands — an object whose own data `dataverse`
+// the port runs the set, and the set's request goes only through the child it hands - an object whose own data `dataverse`
 // holds own data `post` and `patch` functions (nothing inherited or behind a getter), never the configuration step's
 // connection. Any other child is refused unsent, and that typed refusal is what the site sees, whatever the port made of
 // the throw. No port: the site calls `ctx.run(args, send)` as before, with no frame of this function on that route.
@@ -47,7 +47,7 @@ const portSetRefusal = (kind, key, what) => refusal('create-port-set-unsupported
 const SEAMS = new WeakMap();
 
 // The opener of one operation, spent at most once, whose answer must be a result of `ctx`'s own checked run (checkedRunOf
-// in managed-checked-run.js): anything else — another answer, a synchronous throw or a rejection — is a local failure of
+// in managed-checked-run.js): anything else - another answer, a synchronous throw or a rejection - is a local failure of
 // the push, so the operation's own refused path releases its attempt; never a created or updated item. The entry it hands
 // the opener runs once, and only while that opener is pending: a second or a late call is refused and sends nothing.
 function checkedOpener(openPushSet, label, ctx, answeredBy) {
@@ -74,8 +74,8 @@ function checkedOpener(openPushSet, label, ctx, answeredBy) {
 
 // configuration-protected.js seals each port it makes: `bodies` are the port's own `run` and `update` and its exact-row
 // reader `read`, and `hand(open)` gives the next body call its opener (read synchronously at that body's first line, then
-// taken back). The seam runs a body only under a handed managed port — the port's own lease bindings when it was made
-// with them, else the context's — with a function opener and entry; it never swaps the context's port.
+// taken back). The seam runs a body only under a handed managed port - the port's own lease bindings when it was made
+// with them, else the context's - with a function opener and entry; it never swaps the context's port.
 // An edit's proof sink, when given, is handed to that one body call as an argument (never kept where another operation
 // could find it), and is live only while that call is pending: a read answered after the edit settled records nothing.
 function sealOperationSeam(port, ctx, bodies, hand, lease) {
@@ -109,7 +109,7 @@ function sealOperationSeam(port, ctx, bodies, hand, lease) {
 // The bindings one build lease hands the port it selects: exactly own data `configurationPort` { claimValue, valueWrite }
 // and `managedPort` { set }, each method an own data function. They are checked once, as the port is made, and copied:
 // the port only ever calls the copy (bound to the object it was read from), so a later change to the lease's objects is
-// not seen and a getter is never run twice. Anything else is refused typed and no port is made — a lease that lacks a
+// not seen and a getter is never run twice. Anything else is refused typed and no port is made - a lease that lacks a
 // member is never served by the shared context's port instead, and nothing is ever written onto the context.
 const LEASE_SHAPE = Object.freeze({ configurationPort: Object.freeze(['claimValue', 'valueWrite']), managedPort: Object.freeze(['set']) });
 function leaseBindingsOf(given) {
@@ -186,7 +186,7 @@ function protectedOperationSeam(port) {
 }
 
 // The value step's port answers (configuration-protected.js completeValueOnce), judged by their own shape alone once a
-// configuration port is handed — never by their truthiness, and never by falling back to today's claim or run. A claim
+// configuration port is handed - never by their truthiness, and never by falling back to today's claim or run. A claim
 // answers { claimed, terminal }, both objects, read once each and kept as read; anything else throws `incomplete()`.
 // A value write answers a result of this context's own checked run (checkedRunOf); anything else throws `invalid()`.
 // The value set must run on this same context: the value path reads this context's facts (ctx.facts) to settle the row,

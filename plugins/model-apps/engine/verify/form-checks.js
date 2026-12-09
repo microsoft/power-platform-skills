@@ -56,11 +56,11 @@ function registerForms(ctx) {
       add('form', name, !!bound, bound ? '' : detail || boundFormAbsent(who));
       continue;
     }
-    // Resolve with the SAME identity the build reconcile uses — (entity, name, TYPE) or a validated pinned
-    // formId (which checks the row's table/type/name) — so verify can't be fooled by a same-named sibling
+    // Resolve with the SAME identity the build reconcile uses - (entity, name, TYPE) or a validated pinned
+    // formId (which checks the row's table/type/name) - so verify can't be fooled by a same-named sibling
     // of another type, a mismatched pin, or a residual (entity,type,name) collision. resolveExistingFormId
-    // THROWS on a collision / bad pin → treat as NOT cleanly present (present:false surfaces the problem);
-    // a not-yet-created table (MetadataCache 400) resolves to null → correctly reported missing.
+    // THROWS on a collision / bad pin -> treat as NOT cleanly present (present:false surfaces the problem);
+    // a not-yet-created table (MetadataCache 400) resolves to null -> correctly reported missing.
     let id = null;
     try {
       id = await resolveExistingFormId(read, { entityLogicalName: String(f.entity).toLowerCase(), name, formType: f.formType, formId: f.formId });
@@ -86,8 +86,8 @@ function registerForms(ctx) {
     }
   }
   });
-  // The forms that resolved as a declared Main form, per table, in the order the spec lists them — the
-  // order the checks below report in — however the resolutions finished. They wait for every form's
+  // The forms that resolved as a declared Main form, per table, in the order the spec lists them - the
+  // order the checks below report in - however the resolutions finished. They wait for every form's
   // resolution (`formsResolved`); tasks start in order, so those have all started by the time they ask.
   const resolvedMainForms = once(async () => {
     await formsResolved;
@@ -121,13 +121,13 @@ function registerForms(ctx) {
     });
   }
 
-  // AB#6736948 — the Main Form Set order, for every table the build orders (engine/contract/form-order.js). Two
+  // AB#6736948 - the Main Form Set order, for every table the build orders (engine/contract/form-order.js). Two
   // checks, because they answer different questions:
   //   form-order         what is STORED: each form's published <DisplayConditions Order>, which must
   //                      rise along the build's order. Independent of who runs verify.
   //   form-order-served  what the platform SERVES: the public RetrieveFilteredForms answer for the user
-  //                      running verify. It sees what the stored check cannot — a form this spec does
-  //                      not declare whose order puts it first — but only through that user's security
+  //                      running verify. It sees what the stored check cannot - a form this spec does
+  //                      not declare whose order puts it first - but only through that user's security
   //                      roles, so a form they may not open cannot be placed from their answer: that is
   //                      reported as not verifiable here, never as a pass.
   // Neither sees a user's remembered form (the one they last switched to), which opens first for them
@@ -165,7 +165,7 @@ function registerForms(ctx) {
         if (!Number.isFinite(o)) problem = `'${nameOf.get(sequence[i])}' has no form order in its published formxml`;
         else if (i > 0 && !(o > prev)) problem = `'${nameOf.get(sequence[i])}' (order ${o}) is not after '${nameOf.get(sequence[i - 1])}' (order ${prev})`;
       }
-      add('form-order', label, !problem, problem ? `${problem} — build the spec again with --publish to put them in this order` : '');
+      add('form-order', label, !problem, problem ? `${problem} \u2014 build the spec again with --publish to put them in this order` : '');
       if (problem || typeof read.servedMainForms !== 'function') continue;
 
       let served = null;
@@ -177,9 +177,9 @@ function registerForms(ctx) {
       const cmp = compareServedOrder(planned, (served || []).map((s) => s.id));
       const first = planned[0].name;
       if (cmp.ok === null) {
-        environmentSkipped.push(`form-order-served:${entityLogical} (the user running verify may not open '${first}' — check it as a user with that form's security roles)`);
+        environmentSkipped.push(`form-order-served:${entityLogical} (the user running verify may not open '${first}' \u2014 check it as a user with that form's security roles)`);
       } else if (cmp.reason === 'order') {
-        add('form-order-served', `${entityLogical} opens with '${first}'`, false, `'${cmp.before}' is served before '${cmp.after}' — build the spec again with --publish`);
+        add('form-order-served', `${entityLogical} opens with '${first}'`, false, `'${cmp.before}' is served before '${cmp.after}' \u2014 build the spec again with --publish`);
       } else if (cmp.reason === 'ahead') {
         const ahead = (served || []).find((s) => String(s.id).replace(/[{}]/g, '').toLowerCase() === cmp.aheadId);
         const aheadName = (ahead && ahead.name) || cmp.aheadId;

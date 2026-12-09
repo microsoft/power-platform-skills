@@ -1,5 +1,5 @@
 'use strict';
-// dataverse.request — one Dataverse Web API request, of any method, to a path under the Web API root: the general request tool an
+// dataverse.request - one Dataverse Web API request, of any method, to a path under the Web API root: the general request tool an
 // agent drives with free text when no narrower operation covers what it needs. The command line is scripts/dataverse-request.js.
 //
 // Every guard is this operation's and holds against its typed input, whoever hosts it: the command line's own early checks of its
@@ -13,7 +13,7 @@
 //            PATCH, PUT or DELETE. The command line still hands any other method to its socket, which sends an HTTP token (M-SEARCH)
 //            and refuses anything else in Node's own words, as it always did. A DELETE is sent only with `confirm: true`; the command
 //            line passes it for a DELETE it was given, as typing DELETE there is the confirmation.
-//   path     the target. The operation builds the FINAL URL itself — the bound origin, the Web API root, the path as text — and the
+//   path     the target. The operation builds the FINAL URL itself - the bound origin, the Web API root, the path as text - and the
 //            port is handed exactly that URL, never a path it resolves on its own (webApiTarget). The path is refused when it
 //            has a space or a control character around or in it that the URL parser would drop or read, a backslash, a scheme, a
 //            leading `//`, a `#`, or more than MAX_PATH_LENGTH characters; the URL is then parsed with the host's URL parser and
@@ -30,8 +30,8 @@
 //
 // What the run hands back carries no token, under either profile: the run's token goes to the port through the engine's token source
 // (`tokens: 'environment'`), so the engine takes every token the run obtained out of the answer and the error (engine/redaction.js);
-// and this operation takes JWT-shaped text and every token the run obtained out of whatever the port answers or throws — a plain
-// string, an object, an Error with its own properties and its chain of causes — so a token the port or the environment repeats,
+// and this operation takes JWT-shaped text and every token the run obtained out of whatever the port answers or throws - a plain
+// string, an object, an Error with its own properties and its chain of causes - so a token the port or the environment repeats,
 // one the engine never saw or one in a place the engine does not read, does not reach the caller either. A hosted answer is the data itself (the
 // `requested` text class, contract/result-schema.js): the reason a caller runs the tool.
 //

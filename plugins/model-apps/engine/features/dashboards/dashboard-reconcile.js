@@ -17,7 +17,7 @@
 // The dashboard and its tiles are ONE managed group (family `dashboard`): the root record and one `dashboard-tile`
 // record per declared tile commit together, or not at all. A root-only binding is never written.
 //
-// The wrapper's `preflight` runs on EVERY path — an ordinary run and every recovery of an earlier attempt — before
+// The wrapper's `preflight` runs on EVERY path - an ordinary run and every recovery of an earlier attempt - before
 // anything is read into the workspace, proved or sent, and stops the dashboard (quarantined, the attempt kept) when:
 //   * the creation record of this dashboard is not settled (`dashboard-creation-record-unsettled`): its ids are held
 //     for the run, so no dashboard publish and no app publish ships them;
@@ -42,7 +42,7 @@
 // models the stored result with the SDK's own dashboard serializer and reader (intendedDashboard) and records the
 // preservation hash of THAT: every appended cell and a create's seed whole, attribute by attribute. A send the model
 // shows would not come out as declared, or would change anything the spec does not own, is refused before it is sent
-// (`dashboard-layout-unsupported`). After the send, the stored row must hash exactly as modelled — no cut, no tolerance.
+// (`dashboard-layout-unsupported`). After the send, the stored row must hash exactly as modelled - no cut, no tolerance.
 // In an organization with more than one language, a tile the write creates (a create's tiles, an append) is sent
 // with its caption in EVERY provisioned language, each with the declared caption text (tileCaptionEdits): the
 // platform would otherwise add one with text of its own, which no rule can tell from a maker's. The languages are read
@@ -54,10 +54,10 @@
 //
 // Publication debt has a provenance: it is owed only for this attempt's own proved content write (the attempt's
 // planned publication), or carried over from the committed group's unsent debt. A read that finds the saved layer
-// ahead of the published one — someone's draft — never makes a debt, so it is never published by this build.
+// ahead of the published one - someone's draft - never makes a debt, so it is never published by this build.
 //
-// The canonical declaration — every field the spec authors, with its authored value as written, and only those, an
-// absent field absent — is the group's originalDeclaration: the plan hands it to the attempt before the send, the
+// The canonical declaration - every field the spec authors, with its authored value as written, and only those, an
+// absent field absent - is the group's originalDeclaration: the plan hands it to the attempt before the send, the
 // attempt records it, and the store commits that recorded one with the group. So a recovery commits the declaration it
 // was sent with, never today's spec and never null, and the next run reconciles today's spec against it. A change of
 // authorship alone rebinds without a content write. It is never copied into the consumer state, which keeps only what
@@ -181,7 +181,7 @@ function targetsResolved(component) {
 
 // The SDK's hybrid bag: an element is { n, a: [[name, value], ...], c: [child, ...] }, where a child is either
 // an element or, at the root, a positioned wrapper { i, node: element }, e.g.
-//   {"a":[],"c":[{"i":0,"node":{"n":"tabs","a":[],"c":[{"n":"tab","a":[["id","{…}"]],"c":[…]}]}}]}
+//   {"a":[],"c":[{"i":0,"node":{"n":"tabs","a":[],"c":[{"n":"tab","a":[["id","{...}"]],"c":[...]}]}}]}
 const nodeOf = (child) => (child && child.node) || child;
 const childrenNamed = (el, name) => ((el && el.c) || []).map(nodeOf).filter((x) => x && x.n === name);
 const attrOf = (el, name) => {
@@ -1102,13 +1102,13 @@ async function resolveDashboard(s, committed, pending) {
   } catch (err) {
     throw stop('dashboard-published-unreadable', `whether the saved state of dashboard "${key}" is published could not be read`, { cause: err });
   }
-  // The root is judged on the saved row the publication read answered — its type and table read in the same GET as
-  // its content — and the SDK's read must be that same snapshot (below).
+  // The root is judged on the saved row the publication read answered - its type and table read in the same GET as
+  // its content - and the SDK's read must be that same snapshot (below).
   const snap = savedSnapshot(s.languageCode, pub.saved, key, s.env);
   if (live.dashboardType !== 'Standard' || snap.dashboardType !== 'Standard') throw stop('dashboard-interactive-unsupported', `dashboard "${key}" is not a standard dashboard; only a standard one is reconciled, and it was left as it is`);
   if (!isGlobal(live) || !isGlobal(snap)) throw stop('dashboard-scope-unsupported', `dashboard "${key}" belongs to a table; only a global dashboard is reconciled, and it was left as it is`);
   // The plan below is built from the SDK's read, and its base observation hashes the publication read's saved row: two
-  // GETs. They must be one snapshot — content, type and table — or the plan would describe one row and record the hash
+  // GETs. They must be one snapshot - content, type and table - or the plan would describe one row and record the hash
   // of another.
   if (snapshotSha256(snap) !== snapshotSha256(live)) {
     throw stop('dashboard-unreadable', `dashboard "${key}" changed while it was read; nothing was sent, run again`);
@@ -1214,7 +1214,7 @@ async function resolveDashboard(s, committed, pending) {
   }
   // A dashboard this spec does not manage yet is written only with its typed adoption approval. A pin names the row;
   // it is not the maker's consent to manage it, and the wrapper and the store refuse to bind an existing root without
-  // that approval anyway — refusing here keeps the content unwritten rather than written and then left unbound.
+  // that approval anyway - refusing here keeps the content unwritten rather than written and then left unbound.
   const adoptable = !!committed || s.adoptApproved;
   if (!refusals.length && writes && !adoptable) refuse(key, 'dashboard-adoption-not-authorized', `the dashboard exists and is not yet managed by this spec; approve adopting it first (dashboard:${key})`);
   if (refusals.length) throw stop(refusals[0].code, `declared dashboard "${key}": ${refusals.map((r) => `${r.key}: ${r.message}`).join('; ')}`, { refusals });
@@ -1294,7 +1294,7 @@ function planDashboard(s, resolution, committed) {
   const tiles = plannedTiles(r);
   const children = r.entries.map((e) => ({ kind: TILE_KIND, key: e.tileKey, namespaceParentId: r.id, id: e.controlId, associationSha256: associationOf(e.tileKey, e.component.type, e.place) }));
   // What the declaration does not own, as the send leaves it: for a send, the whole modelled result (intendedDashboard)
-  // with each managed cell's authored parts taken out — every appended cell's other attributes, labels and parameters,
+  // with each managed cell's authored parts taken out - every appended cell's other attributes, labels and parameters,
   // the seed tab and section of a create, and the layout kept around them, which the pre-send gate already held to the
   // live one; with nothing to send, the layout read now. The proof holds the stored row to it exactly.
   const managedTypes = new Map(r.entries.map((e) => [e.controlId, e.component.type]));
@@ -1324,8 +1324,8 @@ function planDashboard(s, resolution, committed) {
 // What one declared dashboard's completion may add to the binding store, from its send to its commit: the expected
 // children and receipts the attempt records, then the committed group (one record and one consumer-state entry per
 // tile, the root record, proof, publication and seed ids). The store's default reservation (256 KiB plus one copy of
-// the declaration) stops covering that at about 250 tiles — each tile adds about 1.2 KiB, nearly all of it fixed-width
-// (GUIDs, sha256 hex, small enums) — and a completion beyond its reservation can be refused AFTER its send, leaving a
+// the declaration) stops covering that at about 250 tiles - each tile adds about 1.2 KiB, nearly all of it fixed-width
+// (GUIDs, sha256 hex, small enums) - and a completion beyond its reservation can be refused AFTER its send, leaving a
 // saved change that cannot commit. So the plan answers a bound with margin: per tile a fixed 2 KiB (a chart, the tile
 // with the most owned parameters, needs about 1.4 KiB), plus four copies of the strings a tile's entries repeat (its
 // `<dashboard>/<tile>` key and the app's unique name), and a fixed 64 KiB for the root, proof and publication, plus one
@@ -1505,8 +1505,8 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
     throw stop('dashboard-published-unreadable', `whether the saved state of dashboard "${key}" is published could not be read`, { cause: err });
   }
   // A dashboard this build created and could not prove is a row nothing binds, publishes or adds to the solution, so
-  // every refusal below names it. The remedy depends on whose row it is. Only this build's own answer to its create —
-  // this run's (`applied.createdRoot`) or one the pending attempt durably recorded before a run stopped — says the row
+  // every refusal below names it. The remedy depends on whose row it is. Only this build's own answer to its create -
+  // this run's (`applied.createdRoot`) or one the pending attempt durably recorded before a run stopped - says the row
   // under the catalog id is this build's: then removing it is the one remedy that works (the next run resumes the
   // create under the same id and settles it; adopting it as stored is no remedy: the next run proves the same pending
   // create again and stops the same way, `--authorize "adopt:dashboard:<key>"` or not). A PLANNED create
@@ -1518,7 +1518,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   const attempt = recovering ? (pending && (!token || pending.token === token) ? pending : null) : null;
   // The root create is acknowledged only by this build's own answer to its create, never by a read: the shared rule
   // (managed-bindings.js rootCreateAcknowledged) that consent and the commit apply too. A recovered attempt counts it
-  // only when the attempt itself durably recorded that acknowledgement — its create receipt, or the saved answer —
+  // only when the attempt itself durably recorded that acknowledgement - its create receipt, or the saved answer -
   // before the run stopped. This run's receipted create (`applied.descriptor`) counts it only when the receipt was
   // recorded; a create sent without a receipt (no observed connection) counts this run's own answer, as before.
   const current = !recovering && applied && applied.descriptor && pending && token && pending.token === token ? pending : null;
@@ -1531,8 +1531,8 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
       ? `. This build created dashboard ${id} and nothing binds it: delete it (in Maker, or by its id), then run the build again to create it anew`
       : `. Dashboard ${id} is the one this build planned to create, and nothing binds it, but the build cannot tell who created the row stored under that id: inspect it in Maker, as it may be someone else's work`;
   if (!art || art.dashboardType !== 'Standard' || !isGlobal(art)) throw stop('dashboard-stored-mismatch', `the stored dashboard "${key}" is not a global standard dashboard${orphan}`);
-  // Everything below is proved on the saved row the publication read answered — its content, type and table from one
-  // GET, the row whose hash becomes the committed savedSha256 and the publication's desired hash — never on the SDK's
+  // Everything below is proved on the saved row the publication read answered - its content, type and table from one
+  // GET, the row whose hash becomes the committed savedSha256 and the publication's desired hash - never on the SDK's
   // earlier read of it: a change landing between the two GETs would otherwise be published without ever being proved.
   const saved = savedSnapshot(s.languageCode, pub.saved, key, s.env);
   let seedIds = [];
@@ -1557,7 +1557,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   const semantic = projected.semanticSha256;
   // What is stored now is not what was sent, or anything the spec does not own differs from what the send was modelled
   // to leave (expected.preservationSha256, intendedDashboard): an attribute of an appended cell or of the seed, a label,
-  // a foreign cell, a row. Binding or publishing it would claim content this build never wrote — after a crash,
+  // a foreign cell, a row. Binding or publishing it would claim content this build never wrote - after a crash,
   // someone's edit made since. The committed preservation is then the stored row's, as projectDashboard answers it to
   // verify and hydrate. An attempt an earlier build of this release planned recorded the raw hash (preservationMatches).
   // This proof holds the saved row AS READ, every caption in every language. It never uses the publication view
@@ -1569,7 +1569,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   // write sent each new tile with its caption in every provisioned language (tileCaptionEdits), and the model this is
   // compared with holds them as sent. The platform keeps some of those and drops others (withDroppedTileCaptions): on
   // the cells of the tiles this attempt created, and only for that comparison, a sent caption the row lacks is put back
-  // as it was sent — never a label that is there, so nothing the write did not send is ever certified. First, though,
+  // as it was sent - never a label that is there, so nothing the write did not send is ever certified. First, though,
   // every created cell must hold its captions in the shape sent, its base-language caption present and first
   // (createdCaptionProblem), before EITHER hash is accepted: both set that caption aside, so neither can see it go. The
   // languages are read for the restored comparison only, when the row as read does not already match. A recovery
@@ -1609,12 +1609,12 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   if (recovering && !rootCreateAcknowledged) (0, s.env.recovery.requestRetainedDigest)(s, attempt, records[records.length - 1]);
   // The debt's desired hash is the one the shared `dashboard` layer reader answers, so publishManagedScope compares like with like:
   // of the saved row as compared with the published one (savedCompared, systemform-published.js). The proof's savedSha256 stays the
-  // hash of the saved row as read — it says which saved layer was proved, and compares with no other layer.
+  // hash of the saved row as read - it says which saved layer was proved, and compares with no other layer.
   const savedSha = systemFormRootLayerSha256(pub.saved);
   const desiredSha = systemFormRootLayerSha256(pub.savedCompared);
   const scope = scopeOf(id);
   const notNeeded = { scope, state: 'not-needed', desiredSha256: null, dispatchToken: null };
-  // Publication provenance: a debt is owed only for THIS attempt's proved content write (its planned publication — the
+  // Publication provenance: a debt is owed only for THIS attempt's proved content write (its planned publication - the
   // attempt record's when recovering, this run's plan otherwise), or carried over unchanged from the committed group's
   // own unsent debt. A saved layer read ahead of the published one is someone's draft (a Maker save, another tool's
   // write) and never becomes this build's debt: publishing it would put live what the build did not write.
@@ -1798,7 +1798,7 @@ function createDashboardReconcile(ports) {
       });
     } catch (err) {
       // Second belt (the wrapper is the first): a dashboard that did not settle, whatever step failed, keeps every row
-      // id it is known by withheld for the run — the bound, pinned, name-found, catalog and resolved ids. The wrapper
+      // id it is known by withheld for the run - the bound, pinned, name-found, catalog and resolved ids. The wrapper
       // quarantines only the steps whose failure leaves the saved state unproved and holds an attempt it sent; an
       // earlier owed publish of a known row must not ship through the app publish while this declaration is stopped
       // either. A new dashboard no id names yet has no row to withhold.

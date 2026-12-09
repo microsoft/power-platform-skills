@@ -5,8 +5,8 @@
 // a decision, read here as one: `trimCut` reads, from the request the barrier answered, WHICH names it cut, and accepts it
 // only when it is exactly this module's own trim of the request the barrier was shown; the facets then build what leaves
 // themselves (`applyTrim`) from their own copy of the admitted request. No byte the barrier made, and no object it holds,
-// is ever handed to the socket. Anything else the barrier answers in place of the request — another body, another table,
-// an added field, another header — is not a trim, and the facets refuse it.
+// is ever handed to the socket. Anything else the barrier answers in place of the request - another body, another table,
+// an added field, another header - is not a trim, and the facets refuse it.
 //
 // The transformation, exactly as screenPublish makes it (the same expressions, in the same order):
 //   1. the payload is the body (text, or bytes read as UTF-8) parsed as JSON, an object whose `ParameterXml` is text;
@@ -14,14 +14,14 @@
 //      from the ParameterXml (whitespace inside the element is part of it; around it is kept);
 //   3. a `<entities>` or `<dashboards>` list left with nothing but whitespace in it is removed;
 //   4. what is left must still publish something (screenPublish answers a trim of everything as withheld, not a request);
-//   5. the body leaves as `JSON.stringify({ ...payload, ParameterXml })` — the payload's own keys in their order — and a
+//   5. the body leaves as `JSON.stringify({ ...payload, ParameterXml })` - the payload's own keys in their order - and a
 //      Content-Length the request carried is the new body's UTF-8 byte length; method, URL, every other header and every
 //      other property of the request are the admitted ones.
 // What was cut is read back from the answer, not taken from the barrier's word: the names the shown ParameterXml lists
 // that the trimmed one does not. A trim that cuts nothing, or whose ParameterXml lists a name the shown one does not, is
 // not a trim. Names are compared as text lowercased, as the barrier compares them; a barrier that matched more loosely
 // (one name in two spellings) and cut only one of them makes an answer this rebuild does not reproduce, so it is refused
-// — the fail-closed direction. Only a request the facets read as a POST to PublishXml (engine/gates/publish-request.js
+// - the fail-closed direction. Only a request the facets read as a POST to PublishXml (engine/gates/publish-request.js
 // classify) is ever trimmed: they refuse a trim decision on any other request before asking this module.
 //
 // Example (a run withholding `contact`):
@@ -49,7 +49,7 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 // A trim is read only within the explicit route's publish budget (publish-request.js withinBudget, which documents its
 // units and what counts), checked before anything here parses: the shown body, which the facets checked at ingress
-// already, the barrier's answer, and the ParameterXml each carries. Past it the trim is refused — nothing sent — rather
+// already, the barrier's answer, and the ParameterXml each carries. Past it the trim is refused - nothing sent - rather
 // than the barrier's expressions run over input of any size. leave-loop.js closedRequest reads the answer within it too.
 const TRIM_BODY_LIMIT = PUBLISH_TEXT_BUDGET;
 

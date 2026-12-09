@@ -454,7 +454,7 @@ function lengthsBefore(editedRoot, slotsBefore, rule) {
 // ---------------------------------------------------------------------------------------------------------------
 // The availability answers. Ported from sdk-build (isConfirmedBusinessRuleRefusal, isBusinessRuleMemberUrl), which
 // does not export them; the comments there explain each condition. The SDK throws the answer as
-//   Error 'HTTP 400 from <url>: …' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
+//   Error 'HTTP 400 from <url>: ...' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
 // and the plugin's client marks that body with HTTP_SEND_HISTORY ({ sends, earlierAmbiguous }).
 
 // `url` is the host's URL port (engine/ports/url.js): null where `new URL(text, base)` threw before. The `try` covers the string
@@ -578,7 +578,7 @@ async function settleRule(hands, input, runFeature = null) {
   }
   async function prepared(id, desiredStatus, made) {
     // The SDK's public prepared push: writes nothing, and hands back (frozen) exactly the payload `pushPrepared` will send,
-    // the version it is conditioned on, and the SDK's own parse of that payload — the projection a fresh read must give
+    // the version it is conditioned on, and the SDK's own parse of that payload - the projection a fresh read must give
     // back. `pushPrepared` refuses, typed and before sending, if the workspace copy changed after this.
     const prep = made || await sdk.preparePush(ARTIFACT, id);
     const body = made ? null : { Entity: prep.payload.Entity, WfomJson: prep.payload.WfomJson };
@@ -827,9 +827,9 @@ async function settleRule(hands, input, runFeature = null) {
   }
 
   // The bytes this attempt's completion may add to the store (runManagedFeature `completionBytes`; see
-  // workflow-drive completionBytesFor): the parts its commit adds as finalProof builds them — the root record, the
+  // workflow-drive completionBytesFor): the parts its commit adds as finalProof builds them - the root record, the
   // proof (twice: the saved proof is noted on the attempt as well), the consumer state (the rule and its node
-  // declarations, with the slots this plan laid out) — plus the original declaration and the expected proof.
+  // declarations, with the slots this plan laid out) - plus the original declaration and the expected proof.
   function completionBytesOf(planned, declaration) {
     const prev = run.committed && run.committed.consumerState ? run.committed.consumerState.declaration : null;
     const proof = { savedSha256: HASH_BOUND, semanticSha256: HASH_BOUND, preservationSha256: HASH_BOUND, expectedChildrenSha256: HASH_BOUND };
@@ -886,7 +886,7 @@ async function settleRule(hands, input, runFeature = null) {
   // The claimed apply of a reclaim (engine route only; the lifecycle's reclaim read the row still the Draft at the held ETag and
   // claimed the attempt again): no create is sent. The note through the new owner's facet is refused under any epoch but this
   // claim's; finishCreate reads the row again and proves its body, and activateOwnCreate sends the STORED activation once,
-  // If-Match that ETag — a row moved since (another version or body) stops create-completion-required, nothing sent.
+  // If-Match that ETag - a row moved since (another version or body) stops create-completion-required, nothing sent.
   async function reclaimActivation(token, planned) {
     run.token = token;
     if (planned.mode !== 'create') throw coded(CODES.notSettled, `${label}: only the activation of this attempt's own create is sent again`);

@@ -41,7 +41,7 @@ async function formsPhase(callInputs, attemptState) {
     const allDefs = await Promise.all((spec.forms || []).map(async (f) => {
       const def = compileFormIntent(spec, f, { notesClassId: NOTES_CLASS_ID });
       const subs = [];
-      // The tabs, form-columns and sections this form declares — what a sub-grid's placement is resolved against.
+      // The tabs, form-columns and sections this form declares - what a sub-grid's placement is resolved against.
       const layoutNames = formLayoutNames(f);
       // Gap 7: opt-in auto sub-grids. `forms[].autoSubgrids: true` adds a sub-grid for every child
       // relationship of this form's entity (1:N where it's the parent + N:N) that isn't already
@@ -62,7 +62,7 @@ async function formsPhase(callInputs, attemptState) {
         // Every sub-grid needs a concrete view id (the SDK embeds it in the control XML). If the
         // child entity has neither an explicit nor a built view AND no default public view can be
         // found, skip the sub-grid rather than crash the whole forms phase.
-        if (!viewId) { runner.skip('forms', `sub-grid ${sg.label || sg.childEntity} on ${f.entity} (no resolvable view — skipped)`); continue; }
+        if (!viewId) { runner.skip('forms', `sub-grid ${sg.label || sg.childEntity} on ${f.entity} (no resolvable view \u2014 skipped)`); continue; }
         // #5: title the sub-grid with the child's display name, not its logical name. Shared pure
         // helper (subgridLabel) so the eval harness grades the same title the engine writes.
         const gridLabel = subgridLabel(spec, sg);
@@ -73,7 +73,7 @@ async function formsPhase(callInputs, attemptState) {
         if (raw) {
           const resolved = resolvePlacement(layoutNames, raw);
           if (resolved.ok) entry.placement = { raw, resolved };
-          else reportLayoutSkip(`form ${f.name || f.entity}: the placement of the sub-grid for '${childLogical}' was ignored — the layout does not declare what it names, so the grid goes where it always does.`);
+          else reportLayoutSkip(`form ${f.name || f.entity}: the placement of the sub-grid for '${childLogical}' was ignored \u2014 the layout does not declare what it names, so the grid goes where it always does.`);
         }
         subs.push(entry);
       }
@@ -84,8 +84,8 @@ async function formsPhase(callInputs, attemptState) {
     // Declared forms (forms[].reconcile "declared", flag on) are settled one at a time by the managed form helper
     // (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm): resolve, plan, one push, a fresh read proved against the
     // expected layout, solution membership and one commit of the whole group. None of the build's own form steps runs
-    // for them — the push, the event wiring, the quick-view placement, the default-form promotion and the Main Form Set
-    // order — because each would write onto a form the helper just proved (its handlers and quick views are in the
+    // for them - the push, the event wiring, the quick-view placement, the default-form promotion and the Main Form Set
+    // order - because each would write onto a form the helper just proved (its handlers and quick views are in the
     // helper's layout). Their compiled defs are the same as a legacy form's. With the flag off `declaredDefs` is empty and
     // `defs` is every form, in spec order, exactly as before.
     const declaredDefs = allDefs.filter((d) => isDeclaredFormOn(d.f));
@@ -138,7 +138,7 @@ async function formsPhase(callInputs, attemptState) {
           halt: declaredFormStop,
           // Solution membership of the bound form, a reused one included: read once per run (solutionMembers) and added unless proved; a sender the lifecycle hands carries the add.
           ensureMembership: async ({ root }, membership) => { if (root && root.id) await (membership ? ensureSolutionComponent(membership, attemptState.solutionMembers, { componentId: root.id, componentType: COMPONENT_TYPE.form, solutionUniqueName: sol.uniqueName }, { table }) : ensureInSolution(root.id, COMPONENT_TYPE.form, table)); },
-          // The run's typed approvals; only `form:<key>` in them approves this form (isApproved(…, 'form', key)).
+          // The run's typed approvals; only `form:<key>` in them approves this form (isApproved(..., 'form', key)).
           authorizedAdoption: featureCtx.authorizedAdoption,
           authorizedOverwrite: featureCtx.authorizedOverwrite,
           sendObserver: opts.sendObserver || null,
@@ -205,7 +205,7 @@ async function formsPhase(callInputs, attemptState) {
       if (wantedEvents.length) {
         await runner.run('forms', `wire ${wantedEvents.length} event handler(s) on ${d.f.entity}`, async () => {
           await fetchFormForWiring(id, d.f);
-          // Merge into the root-bag <events> region (idempotent — a rebuild only pushes if a NEW
+          // Merge into the root-bag <events> region (idempotent - a rebuild only pushes if a NEW
           // handler was appended, so re-runs don't duplicate a handler or a second <events> root).
           if (await wireFormEvents(id, wantedEvents)) {
             requireSuccessfulPush(await provision.pushArtifact('form', id), `form ${d.f.name || d.f.entity} events`, opts.warn);
@@ -222,18 +222,18 @@ async function formsPhase(callInputs, attemptState) {
     // Key the entity's MAIN form by entity (the app wires one form per entity below); quick-create
     // / quick-view forms are still built + added to the solution, just not the entity's app form.
     //
-    // AB#6686426 — default-form promotion, ONCE per entity, AFTER every form exists.
+    // AB#6686426 - default-form promotion, ONCE per entity, AFTER every form exists.
     //
     // This used to run inside the concurrent per-form build above, so on a table with several Main
     // forms every one of them promoted itself and the LAST to finish won. Which form a table opened
-    // with therefore depended on completion order — an alternate read-only or OnSave-blocked form
+    // with therefore depended on completion order - an alternate read-only or OnSave-blocked form
     // could silently become the default, changing normal app behaviour.
     //
     // Selection is explicit first (`forms[].isDefault`, then the first entry of
     // `entities[].mainFormOrder`), then a documented stable fallback: the FIRST Main form in spec
     // order. All are order-independent, which is the property that was missing. The FALLBACK is still
-    // guarded to a table THIS build owns — re-pointing the default form of a system or reused table is
-    // an environment-wide side effect nobody asked for — but an explicit choice is applied on any
+    // guarded to a table THIS build owns - re-pointing the default form of a system or reused table is
+    // an environment-wide side effect nobody asked for - but an explicit choice is applied on any
     // table (AB#6736948: an `isDefault` on an existing table used to be dropped without a word).
     // `engine/contract/form-order.js` holds the rule, shared with the spec gate and verify.
     const promotedEntities = new Set();
@@ -253,7 +253,7 @@ async function formsPhase(callInputs, attemptState) {
       if (!chosenId) continue;
       mainByEntity.set(entityLogical, { id: chosenId, f: chosen.form });
       // Serialized deliberately: two promotions racing is the bug being fixed. `promoted` gates the
-      // bookkeeping below — a build that could not set the flag must not report a default form it
+      // bookkeeping below - a build that could not set the flag must not report a default form it
       // did not set, which is what `result.created.defaultForms` claims. Deactivating the other Main
       // forms stays limited to a table this build owns, whatever the spec says: it is destructive.
       const deactivateOthers = chosen.form.deactivateOtherMainForms === true && isOwnCustomTable(spec, entityLogical);
@@ -264,7 +264,7 @@ async function formsPhase(callInputs, attemptState) {
       [...mainByEntity].filter(([k]) => promotedEntities.has(k)).map(([k, v]) => [k, v.id])
     );
 
-    // AB#6736948 — the Main Form Set order. `isdefault` alone does not decide what a table opens with:
+    // AB#6736948 - the Main Form Set order. `isdefault` alone does not decide what a table opens with:
     // the order does (see engine/contract/form-order.js for the measurements), so the default form is also put
     // first. Once per table, after every form exists and after the promotion above.
     for (const entityLogical of mainIdsByEntity.keys()) {
@@ -277,8 +277,8 @@ async function formsPhase(callInputs, attemptState) {
     const legacyIdOf = new Map(defs.map((d, i) => [d, ids[i]]));
     const formIdOfDef = (d) => (declaredIdOf.has(d.f) ? declaredIdOf.get(d.f) : legacyIdOf.get(d));
 
-    // overwrites the first. That is correct for what the map is for — the app shell wires one form
-    // per entity — but it is invisible to a consumer reading the emitted JSON, who reasonably
+    // overwrites the first. That is correct for what the map is for - the app shell wires one form
+    // per entity - but it is invisible to a consumer reading the emitted JSON, who reasonably
     // concludes the other ids were lost. `created.formIds` below is keyed by the (entity, formType,
     // name) triple and normally holds them all.
     //
@@ -300,19 +300,19 @@ async function formsPhase(callInputs, attemptState) {
         // Compared on the stored IDENTITY KEY of the earlier form, not on a key rebuilt from its
         // DISPLAY name. Those differ for an UNNAMED form: `formIdentityKey` uses `f.name || ''`
         // while `shownName` falls back to "<entity> form", so rebuilding from the display name made
-        // two unnamed Main forms look distinct when they actually collide in `created.formIds` —
+        // two unnamed Main forms look distinct when they actually collide in `created.formIds` -
         // and the warning then pointed the reader at a map that could not separate them either.
         const distinct = formIdentityKey(d.f) !== first.identityKey;
         opts.warn(`entity ${key} has more than one Main form ("${first.shownName}" and "${shownName}"); `
           + `created.forms keeps ONE id per entity for the app shell, so it now reports "${shownName}". `
           + (distinct
-            ? 'The other ids are in created.formIds, keyed "entity|formType|name" — read that map rather than re-querying systemform.'
-            : 'These two share an entity, type and name, so created.formIds cannot separate them either — give them distinct names.'));
+            ? 'The other ids are in created.formIds, keyed "entity|formType|name" \u2014 read that map rather than re-querying systemform.'
+            : 'These two share an entity, type and name, so created.formIds cannot separate them either \u2014 give them distinct names.'));
       }
       result.created.forms[key] = formIdOfDef(d);
     });
     // Every form, addressable individually. `created.forms` is keyed by ENTITY and holds only the
-    // Main form, which is all the app shell needs — but `forms[].securityRoles` is applied in the
+    // Main form, which is all the app shell needs - but `forms[].securityRoles` is applied in the
     // SECURITY phase (roles do not exist until then), by which time the forms phase is long over and
     // a non-Main form would be unreachable. Keyed on the same (entity, formType, name) triple the
     // spec uses to identify a form, so the lookup cannot silently bind to a same-named sibling.
@@ -327,7 +327,7 @@ async function formsPhase(callInputs, attemptState) {
     const formIdByEntityName = quickViewIds;
     // Only QuickView forms are quick-view targets. Keying ALL forms by (entity, name) let a same-named
     // Main form on the SAME entity OVERWRITE the QuickView entry (order-dependent), embedding the wrong
-    // form id — so key QuickView forms only. The declared QuickView forms are already in it (keyQuickView).
+    // form id - so key QuickView forms only. The declared QuickView forms are already in it (keyQuickView).
     defs.forEach((d, i) => keyQuickView(d, ids[i]));
     for (let i = 0; i < defs.length; i++) {
       const f = defs[i].f;
@@ -338,10 +338,10 @@ async function formsPhase(callInputs, attemptState) {
         await provision.fetchArtifact('form', hostId);
         let changed = false;
         for (const qv of qvs) {
-          // A quick-view embeds a QuickView form OF THE TARGET ENTITY — key by (targetEntity, name), not a
+          // A quick-view embeds a QuickView form OF THE TARGET ENTITY - key by (targetEntity, name), not a
           // global name, so two entities with same-named QuickView forms don't cross-wire.
           const qvFormId = formIdByEntityName[`${String(qv.targetEntity).toLowerCase()}|${qv.form}`];
-          if (!qvFormId) throw refusal(`form "${f.name || f.entity}" quick-view references form '${qv.form}' on '${qv.targetEntity}' which wasn't built — declare it in forms[] with formType: "QuickView", entity "${qv.targetEntity}", and a matching name`);
+          if (!qvFormId) throw refusal(`form "${f.name || f.entity}" quick-view references form '${qv.form}' on '${qv.targetEntity}' which wasn't built \u2014 declare it in forms[] with formType: "QuickView", entity "${qv.targetEntity}", and a matching name`);
           const lookup = String(qv.lookup).toLowerCase();
           if (hasQuickView(await provision.getArtifact('form', hostId) || {}, lookup)) continue; // idempotent
           const rowsPtr = firstFieldSectionRowsPointer(await provision.getArtifact('form', hostId) || {});

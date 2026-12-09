@@ -1,5 +1,5 @@
 'use strict';
-// Whether a table's sample rows have a key a re-run can find them by — the rule and its words. It is its own module, apart from
+// Whether a table's sample rows have a key a re-run can find them by - the rule and its words. It is its own module, apart from
 // app-spec.js, because it is one responsibility; app-spec.js binds it to the contract (see sampleRowKey there) and re-exports it.
 // It requires nothing, so it adds no edge to the contract's require cycle.
 
@@ -13,7 +13,7 @@ function sampleKeyIdentity(v) {
 }
 
 // A sample record's value for column `col` (a lower-case logical name): its OWN property of exactly that name. The loader hands the
-// SDK the key column in lower case, and the SDK reads each row's key as `body[matchOn.toLowerCase()]` — an exact, case-sensitive
+// SDK the key column in lower case, and the SDK reads each row's key as `body[matchOn.toLowerCase()]` - an exact, case-sensitive
 // property read (vendor/cds-maker-sdk.v2.core.cjs, seedRecordGraph). A row that writes the column as 'Contoso_Code' therefore has
 // NO value in it to the SDK, which would send that row without looking it up first; so it has none here either.
 function sampleRecordValue(rec, col) {
@@ -35,39 +35,39 @@ function filledKeyValue(x) {
 // request policy's sampleDataKeyed rule and the auto-number lint, so they cannot disagree.
 //
 // Why a key is required: the loader hands seedRecordGraph a `matchOn` column, and a re-run looks every row up by it (a server
-// `$filter=<col> eq '<v>' or …`) before inserting. A row with no key value cannot be looked up, so each build would insert it again,
+// `$filter=<col> eq '<v>' or ...`) before inserting. A row with no key value cannot be looked up, so each build would insert it again,
 // and an insert whose answer was lost could never be told apart from one that never happened.
 //
 // A key is, in this order: the first SINGLE-COLUMN alternate key on a TEXT column that every row fills, else the primary name column
 // when every row fills it. Not a key:
-//   * a multi-column key — it cannot be passed as `matchOn`;
-//   * a key on a lookup column — the column is set through `$parent` binds, not a value the lookup filter can compare;
+//   * a multi-column key - it cannot be passed as `matchOn`;
+//   * a key on a lookup column - the column is set through `$parent` binds, not a value the lookup filter can compare;
 //   * a key on a column of any other type (a number, a Choice, a date, a Boolean, money, multi-line text). The SDK always writes the
 //     lookup's value as quoted text (`<col> eq '5'`), and Dataverse answers a quoted value compared with a non-text column with an
 //     HTTP 400 ('A binary operator with incompatible types was detected'), so such a key stopped every build with sample data at
 //     its sample-data phase. Multi-line text cannot be an alternate key at all. Such a table is decided by its primary name, exactly
 //     as a table without that key is;
 //   * a key on a column the spec does not declare (an existing table's column): its type is not known here, and it is not taken for
-//     text — a whole-number key was looked up as `numberofemployees eq '3'`. It is still enforced unique (checks 1 and 2 below).
+//     text - a whole-number key was looked up as `numberofemployees eq '3'`. It is still enforced unique (checks 1 and 2 below).
 // "Filled" is filledKeyValue above.
 //
 // Two values are the SAME key when Dataverse would find one by the other. The SDK sends each as text (`String(v)`), the server
-// compares it under the environment's collation — case-insensitive always, and accent-insensitive under the default collation — and
+// compares it under the environment's collation - case-insensitive always, and accent-insensitive under the default collation - and
 // the loader takes back a returned row that is the same under that fold (entity-provision.js foldedKeyAnswers). `collationKey` is the
 // fold: app-spec.js's dashboardNameKey, measured against a live environment (see it for what is folded and what is kept, e.g. a
 // LEADING space stays significant). It cannot read the target's collation, so it folds as the default one does; an environment with an
-// accent-sensitive collation would tell 'Café' and 'Cafe' apart, and is still refused such a pair.
+// accent-sensitive collation would tell 'Caf\u00e9' and 'Cafe' apart, and is still refused such a pair.
 //
 // The checks, in order, each answered by the first row that fails it:
-//   1. 'unkeyed'      — no key: no text single-column key every row fills, and no primary name every row fills — unless a declared
+//   1. 'unkeyed'      - no key: no text single-column key every row fills, and no primary name every row fills - unless a declared
 //                       single-column key holds one value, exactly, in two rows: that is check 2's 'duplicate', always an error;
-//   2. 'duplicate'    — the same value, exactly, in two rows: first in the chosen key, then in every other single-column alternate
+//   2. 'duplicate'    - the same value, exactly, in two rows: first in the chosen key, then in every other single-column alternate
 //                       key (Dataverse enforces each of them unique, so a second row would be refused mid-seed). Found before any
 //                       fold, so a pair that differs only by case cannot hide a later exact repeat;
-//   3. 'same-text'    — two values of the chosen key that are one key under the fold;
-//   4. 'mixed-types'  — the chosen key holds a number in one row and a string in another (they cannot both be right for one column,
+//   3. 'same-text'    - two values of the chosen key that are one key under the fold;
+//   4. 'mixed-types'  - the chosen key holds a number in one row and a string in another (they cannot both be right for one column,
 //                       and a re-run compares them as text);
-//   5. 'key-duplicate'— two values of another TEXT single-column alternate key that are one under the fold.
+//   5. 'key-duplicate'- two values of another TEXT single-column alternate key that are one under the fold.
 // Mixed types in ANOTHER key are not a re-run problem: a re-run never looks rows up by it.
 //
 // `rows` are keyed by column as the SDK will read them (a Choice label already its option value: resolveSampleRecords).
@@ -192,7 +192,7 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
   }
   if (problem.kind === 'mixed-types') {
     return `${at}: ${problem.column} value ${q(problem.value)} is a ${typeof problem.value}, but row ${problem.otherRow} gives a ${typeof problem.otherValue} (${q(problem.otherValue)}). `
-      + `A re-run finds sample rows by ${problem.column}, and compares its values as text — give every row in ${problem.column} a value of the same type.`;
+      + `A re-run finds sample rows by ${problem.column}, and compares its values as text \u2014 give every row in ${problem.column} a value of the same type.`;
   }
   const pair = `${at}: ${problem.column} value ${q(problem.value)} and row ${problem.otherRow}'s ${q(problem.otherValue)} are one value to Dataverse (${FOLD_WORDS})`;
   const why = problem.kind === 'key-duplicate'

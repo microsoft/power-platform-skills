@@ -15,8 +15,8 @@ function canBatchResetDefaultViewPublishes(sdk) {
     && typeof (sdk && sdk.enrichDefaultViews) === 'function';
 }
 
-// A reset whose record (or the receipt on its error) names a view it cannot vouch for — the newer SDK's "reconciliation required", or a
-// write that may stand unconfirmed (engine/support/push-facts.js unsettledEnrichmentOf) — owes no publish: the table's entry is replaced by a hold, which
+// A reset whose record (or the receipt on its error) names a view it cannot vouch for - the newer SDK's "reconciliation required", or a
+// write that may stand unconfirmed (engine/support/push-facts.js unsettledEnrichmentOf) - owes no publish: the table's entry is replaced by a hold, which
 // the settle reports instead of publishing, because a publish would put a state nobody has reviewed live. It also stops the run (`ctx.stop`, the
 // run guard's, engine/teardown/run-guard.js) at that table, before any relationship delete: the stop rule ends a teardown at the first owned row
 // whose state it cannot read, and the table's deletes would remove the view with it unreviewed. A record without those facts (the vendored
@@ -40,7 +40,7 @@ function recordDeferredResetPublish(ctx, logical, record) {
 
 function warnDeferredResetPublishFailure(ctx, table, err) {
   if (!ctx) return;
-  const message = `default-view reset for ${table} is saved but may still be unpublished: ${errMsg(err)} — `
+  const message = `default-view reset for ${table} is saved but may still be unpublished: ${errMsg(err)} \u2014 `
     + 'the next relationship delete may still report the lookup as still referenced until that table publishes';
   ctx.warnings.push(message);
   if (typeof ctx.warn === 'function') ctx.warn(message);
@@ -50,14 +50,14 @@ function warnDeferredResetPublishFailure(ctx, table, err) {
 // unproved, or a publication of it that may have been sent and is not confirmed, and a publish now would put that saved state live. The reset stays
 // saved; the relationship delete that follows may then report the lookup as still referenced, which is the failure a re-run can finish.
 function warnWithheldResetPublish(ctx, table, why) {
-  const message = `default-view reset for ${table} is saved and was not published: ${why} — `
+  const message = `default-view reset for ${table} is saved and was not published: ${why} \u2014 `
     + 'the next relationship delete may still report the lookup as still referenced; build the app again to settle the managed change, then rerun the teardown';
   ctx.warnings.push(message);
   if (typeof ctx.warn === 'function') ctx.warn(message);
 }
 
 function warnUnsettledReset(ctx, target) {
-  const message = `default-view reset for ${target.table} was not published: view ${target.unsettled.join(', ')} may hold a write the workspace did not record — `
+  const message = `default-view reset for ${target.table} was not published: view ${target.unsettled.join(', ')} may hold a write the workspace did not record \u2014 `
     + 'fetch it with overwrite and review it before its table is published; the next relationship delete may still report the lookup as still referenced';
   ctx.warnings.push(message);
   if (typeof ctx.warn === 'function') ctx.warn(message);

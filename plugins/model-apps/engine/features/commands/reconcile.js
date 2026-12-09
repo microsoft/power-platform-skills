@@ -9,10 +9,10 @@
 //
 // A command that carries a stable `key` (and every child under it) opts into managed behaviour:
 //   * identity is the key path (`<table>/<key>[/<childKey>...]`), mapped to the actual `appactionid`
-//     through the managed binding the build persists. A caption is NEVER identity — two buttons may
+//     through the managed binding the build persists. A caption is NEVER identity - two buttons may
 //     share one, and a rename must keep the row;
 //   * an existing control is adopted only by an explicit `rowId`, or by exactly one proven context
-//     match (same parent, bar, type and JavaScript action — library, function AND the parameters the
+//     match (same parent, bar, type and JavaScript action - library, function AND the parameters the
 //     control would be created with) when the maker approved adoption. Several candidates refuse
 //     rather than guess. One handler commonly dispatches on its parameters, so a row that calls the
 //     same function with other parameters is another command, not this one;
@@ -30,9 +30,9 @@
 //
 // SDK facts this relies on (vendored bundle, CommandAdapter/CommandApi):
 //   * a fetched control's `id` is derived from the row NAME and is not unique; its row id is the
-//     bag's `appactionid` (also in `control.command`) — see rowIdOf;
+//     bag's `appactionid` (also in `control.command`) - see rowIdOf;
 //   * a push PATCHes every existing emitted row, POSTs new rows and DELETEs rows that were in the
-//     fetched snapshot and are now missing — hence "never remove a control from the tree";
+//     fetched snapshot and are now missing - hence "never remove a control from the tree";
 //   * a type/location edit on an existing row is refused before any write
 //     (COMMAND_IMMUTABLE_COLUMN_CHANGED) and a new child at another Location than its parent is
 //     refused too (COMMAND_CHILD_LOCATION_MISMATCH). This module refuses both itself, earlier, so
@@ -304,7 +304,7 @@ async function planCommandReconcile({ entity, commands, sdk, webResources, defau
     const target = { table: ent, keyPath: node.keyPath, rowId: live ? live.rowId : null };
     if (!live) {
       // A new child's bar is its parent's by construction (desiredTree), and a child stating
-      // another bar fails validation above — so a new child never carries its own Location and
+      // another bar fails validation above - so a new child never carries its own Location and
       // the SDK places it at the parent's actual one.
       plan.operations.push(operation({ key: node.bindingKey, kind: KIND, target, action: 'create' }));
       continue;
@@ -341,7 +341,7 @@ function newControl(node, id, defaultParameters) {
       parameters: effectiveParameters(node, defaultParameters),
     };
   }
-  // Explicit booleans are written as given — `false` included — so the row's stored state is the
+  // Explicit booleans are written as given - `false` included - so the row's stored state is the
   // spec's, not whatever the platform defaults to.
   if (node.hidden !== undefined) control.hidden = node.hidden;
   if (node.disabled !== undefined) control.disabled = node.disabled;

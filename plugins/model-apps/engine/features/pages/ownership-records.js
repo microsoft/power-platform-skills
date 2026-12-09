@@ -17,18 +17,18 @@
 // record once; a listing or a record it cannot use REFUSES the scan (a thrown error with a `code`), and the preview turns that into a
 // failed page step, as the command line does for a record it cannot read:
 //   PAGE_OWNERSHIP_UNREADABLE   the listing or a record could not be read (denied, not a plain file, linked, damaged, too large), or
-//                               a record's contents are not a valid record named by its own identity — as today;
-//   PAGE_OWNERSHIP_OVERFLOW     a listing past one of its bounds — names under the prefix, names in the folder, or bytes of records —
+//                               a record's contents are not a valid record named by its own identity - as today;
+//   PAGE_OWNERSHIP_OVERFLOW     a listing past one of its bounds - names under the prefix, names in the folder, or bytes of records -
 //                               each said in its own words, with the number in force and one next step that removes nothing (today:
 //                               every name was read);
-//   PAGE_OWNERSHIP_AMBIGUOUS    a name that is a record's name under another spelling a file system may fold onto it — its case, its
+//   PAGE_OWNERSHIP_AMBIGUOUS    a name that is a record's name under another spelling a file system may fold onto it - its case, its
 //                               Unicode form, an invisible character, dots or spaces at its end (today: ignored). Which names those
 //                               are is the ONE classifier both layers use (contract/page-ownership-names.js receiptNameKind);
 //   PAGE_OWNERSHIP_UNSTABLE     a record changed between the listing and its read (another version), so the evidence is not one
 //                               observation (today: whatever was read was used).
 // A record the listing named and the read then answers ABSENT (null) was retired by a teardown in between under the same bound
 // folder: it grants and blocks nothing, and is skipped, as today. Any other name under the prefix - an editor backup (in any case),
-// a staging `.json.tmp` file the store hides, a name the host could not classify that folds to no record's name — is not a record
+// a staging `.json.tmp` file the store hides, a name the host could not classify that folds to no record's name - is not a record
 // and is ignored, as today.
 //
 // The two scans (ownership, then pending creations) are separate observations, as the command line's two folder reads are: their
@@ -109,7 +109,7 @@ const parserReason = (message) => {
 };
 
 // One sentence per bound a listing can go past (contract/page-ownership-names.js OVERFLOW_BOUNDS), with the folder and the number in
-// force (the listing's `limits`, a hosted runtime's when it names none) — never a count it did not meet — and one next step; a store
+// force (the listing's `limits`, a hosted runtime's when it names none) - never a count it did not meet - and one next step; a store
 // that names no bound gets the sentence that names none. The same words are printed by the preview and by the apply, which can refuse
 // before any delete or at the completion scan after them, so none says what was deleted or sends the maker back to the preview. And
 // none says to thin the folder: the bounds are counted before this app's records are told from others, `matches` counts every
@@ -159,7 +159,7 @@ async function scanRecords(view) {
     } else if (kind === 'alias') {
       throw refusal('PAGE_OWNERSHIP_AMBIGUOUS', `The spelling of ${entry.name} can be read as a page record's name on another file system; check its original filename in a backup of this workspace before renaming it.`);
     }
-    // Every other name — a host's 'unknown' among them — is no record's name under any spelling, and is ignored as the command line does.
+    // Every other name - a host's 'unknown' among them - is no record's name under any spelling, and is ignored as the command line does.
   }
   names.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const records = [];
@@ -195,7 +195,7 @@ async function scanRecords(view) {
 // So when two keys give different names, the order decides whether the page is deleted, and a preview that answers in name order
 // could show "kept" for a page the apply deletes; this refuses instead, naming the page and every record of that kind naming it. Keys
 // that give the same names (a receipt left from before a key was renamed, say) decide the page the same way in any order and pass. A
-// page the preview marks for deletion by a teardown record never disagrees, so it is exempt — but only a page the preview's OWN
+// page the preview marks for deletion by a teardown record never disagrees, so it is exempt - but only a page the preview's OWN
 // teardown records name: those of the ownership scan (engine/teardown/page-preview.js takes the teardown ids from it), not those of
 // whichever scan is checking. The pending creations are read in a second listing, and a teardown record that appeared between the two
 // (a build or a teardown writing while the plan reads) would otherwise exempt a page the preview does not mark, deciding it by the

@@ -5,8 +5,8 @@
 //
 // This file ships byte for byte in model-apps and in pcf (scripts/validate-plugin-copies.js keeps the two
 // equal), and the steps that run `pac` differ between them. Nothing it prints is therefore worded for one
-// plugin's flows: the text states the rule that holds in both — only a step that runs `pac` needs the pac
-// login — and the skill that ran the check knows which of its steps those are.
+// plugin's flows: the text states the rule that holds in both - only a step that runs `pac` needs the pac
+// login - and the skill that ran the check knows which of its steps those are.
 //
 // Usage:
 //   node check-auth.js [--env <envUrl>] [<envUrl>] [--require-pac]
@@ -16,7 +16,7 @@
 // `pac` (model-apps' genpage and pcf's push and package paths do) to make a missing pac login a hard blocker;
 // without it (model-apps' app-builder, pcf's verification and inventory), pac is only a warning.
 //
-// Output (stdout JSON, exit 0 even on auth failure — failures are in the fields):
+// Output (stdout JSON, exit 0 even on auth failure - failures are in the fields):
 //   {
 //     "ok": true|false,
 //     "blocker": null | "az_missing" | "az_not_logged_in" | "az_timeout" | "pac_not_logged_in" | "pac_timeout"
@@ -66,7 +66,7 @@ const NO_ROLE_CODE = '0x80042f09';
 // the literal string "--env" as the URL (the prior positional-only parse did exactly that).
 //
 // `--env` is read through the shared parseArgs, which already encodes the rule that a flag followed
-// by another FLAG is boolean `true` rather than a value — so `--env --require-pac` cannot read the
+// by another FLAG is boolean `true` rather than a value - so `--env --require-pac` cannot read the
 // next flag as the URL.
 //
 // The positional fallback deliberately does NOT use parseArgs' `positional` array. parseArgs has no
@@ -81,7 +81,7 @@ function parseEnvUrl(argv) {
   return positional || null;
 }
 
-// `{ out, failure }`: the trimmed stdout, or null with the failure's kind — 'timeout' | 'missing' |
+// `{ out, failure }`: the trimmed stdout, or null with the failure's kind - 'timeout' | 'missing' |
 // 'failed' (cli-failure.js). The child runs in the background so the event loop stays free to drain
 // other CLI stdout and service their timeout timers while Azure CLI and PAC cold-start.
 function runQuietAsync(cmd, args, timeoutMs) {
@@ -144,19 +144,19 @@ function normalizeUser(u) {
 }
 
 // With an explicit environment the Dataverse token needs nothing from the other probes, so it is read
-// beside `az account show` instead of after it, and WhoAmI is sent the moment the token is in hand — while
+// beside `az account show` instead of after it, and WhoAmI is sent the moment the token is in hand - while
 // `pac org who` (the slowest cold start) is still running. Only the START times move: every verdict is still
 // reached in the same order by main() (account, token timeout, pac, WhoAmI), and WhoAmI's answer is read
 // only when that order gets to it.
 //
-// The WhoAmI outcome is captured as data — `{ res }` or `{ error }` — because it can settle long before
+// The WhoAmI outcome is captured as data - `{ res }` or `{ error }` - because it can settle long before
 // main() looks at it, and a rejection nobody awaited yet would otherwise be reported as unhandled. It is
 // started only when the token read SUCCEEDED: with no token in the process memo, dataverseRequest would
 // run a synchronous `az` read of its own, freezing the event loop (and pac's timeout timer) mid-probe;
 // that case keeps today's order, after pac.
 //
 // The same rule is why the early request is sent with `refreshOn401: false`. On a 401 dataverseRequest would
-// replace the token with a synchronous `az` read — up to twice, seconds each on a cold Windows start — while
+// replace the token with a synchronous `az` read - up to twice, seconds each on a cold Windows start - while
 // `az account show` and `pac` are still running. A wrong-tenant 401 is exactly what this preflight exists to
 // diagnose, so that freeze is the case that matters. The 401 is handed back instead, and main() sends WhoAmI
 // again at its old place (after pac), where the refresh blocks nothing.
@@ -173,7 +173,7 @@ function warmDataverseToken(envUrl, signal) {
 async function main() {
   const argv = process.argv.slice(2);
   // This tool always exits 0 so callers can parse stdout, so a usage error is reported as a
-  // structured blocker rather than a non-zero exit — a `--requir-pac` typo must not silently
+  // structured blocker rather than a non-zero exit - a `--requir-pac` typo must not silently
   // downgrade a hard pac requirement to a warning.
   const flagError = validateFlags(argv, { known: ['env', 'require-pac'], needValue: ['env'] });
   if (flagError) {
@@ -198,14 +198,14 @@ async function main() {
   const pacOrgProbe = runQuietAsync('pac', ['org', 'who'], PAC_PROBE_TIMEOUT_MS);
   const azBudget = azTimeoutMs();
   // Every probe an early verdict could leave running. A non-detached child outlives the process that
-  // started it, so each early return cancels all of them — pac, and the token read started beside the
-  // account probe — before it emits.
+  // started it, so each early return cancels all of them - pac, and the token read started beside the
+  // account probe - before it emits.
   const tokenAbort = new AbortController();
   const cancelProbes = () => {
     pacOrgProbe.cancel();
     tokenAbort.abort();
   };
-  // A slow Azure CLI is reported as slow — neither "not installed" nor "not logged in" is true of it,
+  // A slow Azure CLI is reported as slow - neither "not installed" nor "not logged in" is true of it,
   // and sending the user to reinstall or `az login` fixes nothing.
   const azTimedOut = (command, partial = {}) => {
     cancelProbes();
@@ -213,7 +213,7 @@ async function main() {
   };
 
   // 1) az login. `az account show` answers "installed?" and "logged in?" together on the happy path,
-  //    so `az --version` runs only to tell those two failures apart — and not at all when the runner
+  //    so `az --version` runs only to tell those two failures apart - and not at all when the runner
   //    already found no `az` on PATH.
   const accountProbe = runQuietAsync('az', ['account', 'show', '--query', 'user.name', '-o', 'tsv'], azBudget);
   // Started with the account probe, awaited after it: the verdict order below is unchanged.
@@ -248,7 +248,7 @@ async function main() {
 
   // The WhoAmI token, read while pac is still running. getAuthToken memoizes per process, so the
   // dataverseRequest below reuses it instead of paying another az cold start after pac returns. A
-  // failure here is not reported: WhoAmI acquires again and reports it with the right blocker — except
+  // failure here is not reported: WhoAmI acquires again and reports it with the right blocker - except
   // a TIMEOUT, which WhoAmI's own attempt would only repeat, doubling the wait before saying so.
   if (warm) {
     const warmed = await warm.token;
@@ -257,7 +257,7 @@ async function main() {
     }
   }
 
-  // 2) pac user + env URL (best-effort — a pac login is NOT required unless the caller passed --require-pac)
+  // 2) pac user + env URL (best-effort - a pac login is NOT required unless the caller passed --require-pac)
   const pacProbe = await pacOrgProbe.promise;
   const pacOrg = pacProbe.out;
   const pacSlow = pacProbe.failure === 'timeout';
@@ -271,7 +271,7 @@ async function main() {
     }
   }
   if (!pacUser) {
-    const slowPac = `\`pac org who\` did not answer within ${PAC_PROBE_TIMEOUT_MS / 1000} s — the PAC CLI can be that slow to start on a busy machine, so its login is unknown, not missing`;
+    const slowPac = `\`pac org who\` did not answer within ${PAC_PROBE_TIMEOUT_MS / 1000} s \u2014 the PAC CLI can be that slow to start on a busy machine, so its login is unknown, not missing`;
     if (requirePac) {
       // The caller passed --require-pac because its next steps run pac, so keep the hard block.
       return emit(
@@ -305,7 +305,7 @@ async function main() {
   // Identity match only applies when pac is actually logged in.
   const identitiesMatch = pacUser ? normalizeUser(azUser) === normalizeUser(pacUser) : false;
 
-  // 3) WhoAmI — authoritative test. Already in flight (or answered) when the token was read early, in
+  // 3) WhoAmI - authoritative test. Already in flight (or answered) when the token was read early, in
   //    which case its outcome is only READ here, after every verdict above; otherwise it is sent now. An early
   //    401 is not taken as the answer: that request could not refresh the token without freezing the probes
   //    still running (see warmDataverseToken), so it is sent again here, with the refresh, as it always was.
@@ -384,7 +384,7 @@ async function main() {
   //      GET solutions?$select=solutionid&$top=1  ->  HTTP 403
   //      {"error":{"code":"0x80042f09","message":"The user with id <id> has not been assigned any roles. They need a role with the prvReadCustomization privilege."}}
   //    (`sitemaps`, `roles` and `publishers` answered the same.) A COUNT of the user's roles would be wrong: privileges also come
-  //    through teams, so a user with no role of their own can read customizations. The code decides, never the words — the platform
+  //    through teams, so a user with no role of their own can read customizations. The code decides, never the words - the platform
   //    answers in the caller's language. Any other outcome of the probe (another 403 code, a 5xx, a transport failure) proves nothing
   //    about roles, so it is a warning and never a verdict: a false "no role" would send a working maker to an administrator.
   //    https://learn.microsoft.com/power-platform/admin/security-roles-privileges
@@ -418,15 +418,15 @@ async function main() {
     }
   }
 
-  // A pac probe that ran out of time says THAT here too — its warning already does, and "not logged in" beside
+  // A pac probe that ran out of time says THAT here too - its warning already does, and "not logged in" beside
   // it contradicted it: a slow PAC CLI's login is unknown, not missing.
   const readyMessage = !pacUser
     ? (pacSlow
-      ? `Ready (az signed in as ${azUser}, env ${envUrl}). PAC's login is unknown — \`pac org who\` did not answer in time; only a step that runs pac needs it.`
-      : `Ready (az signed in as ${azUser}, env ${envUrl}). PAC is not logged in — only a step that runs pac needs it.`)
+      ? `Ready (az signed in as ${azUser}, env ${envUrl}). PAC's login is unknown \u2014 \`pac org who\` did not answer in time; only a step that runs pac needs it.`
+      : `Ready (az signed in as ${azUser}, env ${envUrl}). PAC is not logged in \u2014 only a step that runs pac needs it.`)
     : identitiesMatch
       ? `Ready (az + pac both signed in as ${azUser}, env ${envUrl}).`
-      : `Ready, but az ("${azUser}") and pac ("${pacUser}") use different identities. WhoAmI passed so this works for now — but if a later step returns 403, run \`az login --username ${pacUser}\` to align them.`;
+      : `Ready, but az ("${azUser}") and pac ("${pacUser}") use different identities. WhoAmI passed so this works for now \u2014 but if a later step returns 403, run \`az login --username ${pacUser}\` to align them.`;
   return emit({
     ok: true,
     blocker: null,

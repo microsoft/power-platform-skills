@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Plans promoting an app from one environment to another — PLAN ONLY. The target environment's SDK reads both
+// Plans promoting an app from one environment to another - PLAN ONLY. The target environment's SDK reads both
 // environments (GET only) and says whether the package could be promoted: ready, refused (with every refusal) or unknown.
 // There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
@@ -23,7 +23,7 @@ const VALUED = ['source-env', 'target-env', 'package', 'app', 'settings', 'requi
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `✗ ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${message}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 

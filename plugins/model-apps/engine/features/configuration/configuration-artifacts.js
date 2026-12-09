@@ -17,7 +17,7 @@
 //   description, which UNPUBLISHES a published rule). So the helper compares first and pushes only
 //   the fields that differ; an unchanged artifact is never pushed.
 // - Results go into build output and logs, so they carry only kinds, keys, ids, pointers and fixed
-//   codes — never a value, a connection id, a token, a raw SDK message or a Key Vault path. SDK
+//   codes - never a value, a connection id, a token, a raw SDK message or a Key Vault path. SDK
 //   messages can echo request bodies (an environment variable's secret reference included).
 // - EVERY create goes through `ctx.creates.run(...)`, the build's create port: a root, each of its
 //   children, and a child added to an existing root by an update (a value row, a Custom API
@@ -380,7 +380,7 @@ async function locate(ctx, kind, key, identity) {
       if (exactPort) await refuseLocalDraft(ctx.sdk, kind, resolved.id);
       const remote = await ctx.sdk.fetchArtifact(kind, resolved.id, { overwrite: true });
       // An exact port proved the row is this build's own create (its committed binding, read at the exact id): it is
-      // not adopted, so the adoption policy and the manifest's record are not asked — the binding store answers. A write
+      // not adopted, so the adoption policy and the manifest's record are not asked - the binding store answers. A write
       // the port still owes for it (an unsent pending edit) rides along: planOne never counts such an item unchanged.
       if (exactPort) return { id: resolved.id, remote, origin: 'resolved', ...(resolved.owed ? { owed: resolved.owed } : {}) };
       return adoptionOf(managed, kind, key, resolved.id, remote, 'resolved');
@@ -1454,8 +1454,8 @@ const INVENTORY = Symbol('configuration-artifacts.inventory');
 
 // The create port a caller without one gets: the plain pass-through (host/creates-passthrough.js). It allocates a
 // fresh id per create, and the declared name is the identity, so a later run finds an earlier run's row by that name.
-// It serves only a caller without ctx.createUnits — the standalone helpers (create-connection-reference.js and the
-// like) — and there a retry after a lost create answer can still create a second row.
+// It serves only a caller without ctx.createUnits - the standalone helpers (create-connection-reference.js and the
+// like) - and there a retry after a lost create answer can still create a second row.
 // The default build never reaches it: its new rows go through ctx.createUnits (applyCreateUnit), at stable ids, sent
 // once, and a build without that capability is refused rather than sent here (compileCreateUnits). Only a caller that
 // injects the stable-id functions itself (configurationContext `fence`) gets the configuration kinds' own stable port,
@@ -1763,7 +1763,7 @@ async function applyUpdate(op, ctx, result, known) {
     return answer && answer.result;
   };
 
-  // Under an exact port that edits this kind itself (protected configuration), the whole edit — new children included — is ONE attempt of the
+  // Under an exact port that edits this kind itself (protected configuration), the whole edit - new children included - is ONE attempt of the
   // port: the children take the ids its plan derived (never one per child through `run`), and the one push runs inside that attempt's create set,
   // which proves and records it. Under the build's own scope (editsOf) the lease's edit terminal runs it (configuration-exact-edit.js) and hands `push`.
   const exactPort = portOf(ctx);
@@ -1947,7 +1947,7 @@ function membershipOf(ctx) {
       }
       return failed;
     },
-    // [{kind, key, id}] → the items NOT proven to be in the solution.
+    // [{kind, key, id}] -> the items NOT proven to be in the solution.
     async prove(items) {
       const wanted = items.filter((item) => applies(item));
       if (!wanted.length) return [];
@@ -2340,12 +2340,12 @@ const haltItem = (p) => (({ kind, key, code, authorize, serviceCode, pendingAtte
 // otherwise), and a token no spelling carries unchanged through both PowerShell and a POSIX shell (a quote character) is a placeholder whose
 // value the message gives as data:
 //   duplicateRule contact email (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize 'duplicateRule:contact email:description')
-//   duplicateRule owner's (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize <token> — <token> is "duplicateRule:owner's:description"; it is ...)
+//   duplicateRule owner's (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize <token> - <token> is "duplicateRule:owner's:description"; it is ...)
 // The halt item's `authorize` keeps the raw tokens either way.
 function authorizeFlags(tokens) {
   const spelled = tokens.map((t, i) => commandArgOrPlaceholder(t, tokens.length === 1 ? '<token>' : `<token-${i + 1}>`));
   const notes = spelled.map((s) => s.note).filter(Boolean);
-  return `${spelled.map((s) => `--authorize ${s.arg}`).join(' ')}${notes.length ? ` — ${notes.join(' ')}` : ''}`;
+  return `${spelled.map((s) => `--authorize ${s.arg}`).join(' ')}${notes.length ? ` \u2014 ${notes.join(' ')}` : ''}`;
 }
 // A duplicate rule that is saved and not published (pendingPublish: the publish job failed, or the read-back shows it
 // unpublished) is not finished by a plain rebuild: an omitted `status` keeps the remote status (ruleStatus), so that a
@@ -2359,7 +2359,7 @@ const UNPUBLISHED_RULE_HINT = 'saved, but its publication did not complete: publ
   + 'or set "status": "published" on it in the App Spec and build again; a build without "status" keeps it unpublished';
 const markSavedUnpublished = (item) => Object.defineProperty(item, SAVED_UNPUBLISHED, { value: true, enumerable: false });
 // A protected create or edit the service refused (create-refused, #847) was released in the same run, so its line says
-// that nothing is pending and what to correct, naming the Dataverse error code when the answer carried one — never the
+// that nothing is pending and what to correct, naming the Dataverse error code when the answer carried one - never the
 // service's message, which can echo a Key Vault reference or a connection id:
 //   environmentVariable contoso_Key (create-refused) (the service refused it (0x80072040): nothing was created or changed and nothing is left pending; ...)
 const REFUSED_FIX = {
@@ -2408,7 +2408,7 @@ function configurationHaltMessage(items, extraHint) {
 
 // One configuration step of the build: plan (GET only), apply, then decide. `phase` is 'solution' (the solution
 // version) or 'data-model' (everything else). `halt` is null when every requested item is done; otherwise it is
-// what the build stops with — refused, unknown, or saved but not published — naming kinds, keys and fixed codes
+// what the build stops with - refused, unknown, or saved but not published - naming kinds, keys and fixed codes
 // only (never an SDK message, which can quote a URL or a value). `retry` is always 'never': an unknown outcome is
 // inspected, never replayed by a whole-build retry. `blocking` is configurationReadiness of what the step read.
 async function runConfigurationStep(spec, ctx, phase) {
@@ -2853,7 +2853,7 @@ async function verifyKind(ctx, kindPlan, entries, checks, onFound) {
     const key = kindPlan.key(entry);
     // Under an exact port (protected configuration) verify asks only it: the row its binding holds, read at that id, or a
     // typed reason there is none (host/configuration-protected.js protectedVerifyPort). Never a name, and the reason is
-    // reported as the port gave it — a gone bound row is configuration-row-not-found, not a missing name.
+    // reported as the port gave it - a gone bound row is configuration-row-not-found, not a missing name.
     const exactPort = exactPortOf(ctx, kind);
     let found;
     try {

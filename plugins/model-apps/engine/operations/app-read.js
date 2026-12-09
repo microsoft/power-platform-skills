@@ -1,5 +1,5 @@
 'use strict';
-// app.read — read a deployed model-driven app back into an App Spec, and publish the spec and its page tree into the output
+// app.read - read a deployed model-driven app back into an App Spec, and publish the spec and its page tree into the output
 // folder the host grants. Read-only towards the environment; what it writes is the maker's folder, and only through the staging
 // port's one commit.
 //
@@ -9,14 +9,14 @@
 //      pins and, late, the options it preserves are all read from that capture, never from the folder again;
 //   2. a `languageCode` that names another language than the pinned one is refused, nothing read;
 //   3. the read session (gates/session-root.js): its preparation reads the navigation language (the flag, else the pin, else the
-//      environment's base language — never a guess: unknown is refused), then the app is resolved and read through the read-only
+//      environment's base language - never a guess: unknown is refused), then the app is resolved and read through the read-only
 //      facade (read/model-app.js), its pages staged in the staging session as they are read;
 //   4. the session closed: only a session that closed clean (nothing leaked, retained or quarantined) has its read published;
 //   5. the lossy check, the late preservation of the authored languageCode and floors, validation as a reconstructed spec, the
-//      directEntry note — the command line's wording, through `warn`. The explicit managed download (`includeManaged`, a local host
+//      directEntry note - the command line's wording, through `warn`. The explicit managed download (`includeManaged`, a local host
 //      that offers the managed restore) makes the lossy check and the preservation inside the session instead, then the restore
 //      (`ports.managed.restore`, the host's: what its binding store proves, read through this session), then the report the read
-//      deferred, less what was restored — the command line's managed order;
+//      deferred, less what was restored - the command line's managed order;
 //   6. the spec staged and the publication committed once (read/staging-publish.js). A failure after the commit was dispatched
 //      says what may have changed (failureOutcome): never "nothing" for a publication that may be visible.
 // Progress lines the command line printed beside its warnings (a display name resolved) go through `warn` too.
@@ -102,7 +102,7 @@ module.exports = {
       return { languageCode };
     };
     // `bindApp` binds the app the request resolves to the one the host opened the read for (read/app-selection.js), as soon as each
-    // part is known: the id once resolved, the unique name once a lookup has it — before anything of the app is read. A lookup with
+    // part is known: the id once resolved, the unique name once a lookup has it - before anything of the app is read. A lookup with
     // no name (a draft's published projection) binds nothing; the read binds the name it then takes from the saved layer
     // (`bindIdentity`, read/model-app.js). Once a name is bound, an answer naming another for the same app is APP_IDENTITY_CHANGED.
     // The app the request named was found, and is another than the host's selection: the refusal says which it is (`details`, which
@@ -121,7 +121,7 @@ module.exports = {
       const changedTo = (name) => `APP_IDENTITY_CHANGED: app '${input.app}' was read as '${boundName}' and then answered as '${name}', so nothing was published`;
       // The id the request resolved to, kept for the refusal below. A draft app's published projection has no unique name, so the
       // first name read for it is the saved layer's, here: when that is not the selection, the app was found and is another than the
-      // host opened the read for — the same refusal, naming the app, as when the lookup had the name (`notSelected`), and not a throw.
+      // host opened the read for - the same refusal, naming the app, as when the lookup had the name (`notSelected`), and not a throw.
       // `publishedName: false` says the app's row named it nowhere but in its saved layer (a draft). The read opened again for it
       // records its deployed baseline under that saved-layer name, as it records a published app's.
       let resolvedId = null;
@@ -139,7 +139,7 @@ module.exports = {
       const appId = resolved.appId;
       resolvedId = appId;
       const named = resolved.matchedBy === 'uniqueName' ? input.app : resolved.uniqueName;
-      // Announced as soon as the lookup found the app, as the command line's older read announced it — before the selection is held to it,
+      // Announced as soon as the lookup found the app, as the command line's older read announced it - before the selection is held to it,
       // so a host that opens the read again for the app found (host/app-read-download.js) tells the maker when it was found, not after.
       if (resolved.matchedBy === 'displayName') warn(displayNameResolved(input.app, resolved.uniqueName));
       if (!bindName({ appId, ...(named === undefined ? {} : { uniqueName: named }) })) return notSelected({ appId, ...(typeof named === 'string' ? { uniqueName: named } : {}) });
@@ -205,8 +205,8 @@ module.exports = {
       if (result.code === 'PAGE_PARSER_REQUIRED' && !ports.compiler.offered()) {
         return failure(CODES.CAPABILITY_UNAVAILABLE, `operation 'app.read' needs the 'compiler' capability, which this host did not offer: ${result.error}`, { details: { operation: 'app.read', capability: 'compiler' } });
       }
-      // The read's own answer rides along (`details.read`, a 'full' answer only): the command line printed it whole — its code, and
-      // the pages and conflicts of an ambiguous page key — and still does. Its `warnings` are not: each was handed to `warn` as it arose.
+      // The read's own answer rides along (`details.read`, a 'full' answer only): the command line printed it whole - its code, and
+      // the pages and conflicts of an ambiguous page key - and still does. Its `warnings` are not: each was handed to `warn` as it arose.
       const { warnings: _said, ...read } = result;
       return nothing(result.error, { details: { read } });
     }
@@ -283,7 +283,7 @@ async function finish(result, { input, prior, staging, facts, warn, failure, COD
   for (const w of validation.warnings || []) warn(`WARNING: ${w}\n`);
   const defaulted = spec.directEntryDefaulted || [];
   if (defaulted.length) {
-    warn(`WARNING: ${defaulted.length} page(s) declare pageInput but predate directEntry — defaulted to `
+    warn(`WARNING: ${defaulted.length} page(s) declare pageInput but predate directEntry \u2014 defaulted to `
       + `{ "behavior": "emptyState" }: ${defaulted.join(', ')}.\n`
       + '  Review each: change to "selector" if opening the page from the navigation should show a record picker.\n');
   }

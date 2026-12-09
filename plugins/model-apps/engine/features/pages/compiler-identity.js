@@ -22,7 +22,7 @@ const RETIRED_V1_BUNDLE_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb73
  */
 function vendoredCompiler(ports) {
   // All are refused at entry: a missing url port would otherwise surface inside boundByRetiredSdk's `try` as "not bound by the
-  // retired SDK" — a silent false that sends the turn down the wrong path.
+  // retired SDK" - a silent false that sends the turn down the wrong path.
   requirePorts('compiler-identity vendoredCompiler', ports, { readVendorJson: null, sdkProvenanceKeys: [], url: ['parse'] });
   const { readVendorJson, sdkProvenanceKeys } = ports;
   const missingKeys = ['core', 'node'].filter((key) => typeof sdkProvenanceKeys[key] !== 'string' || sdkProvenanceKeys[key] === '');
@@ -82,7 +82,7 @@ function vendoredCompiler(ports) {
   return { bundledCompilerIdentity, boundByRetiredSdk };
 }
 
-// It cannot be read as the same request now — the compiler is part of it — and an earlier attempt under it may be an unfinished create, so the advice is the
+// It cannot be read as the same request now - the compiler is part of it - and an earlier attempt under it may be an unfinished create, so the advice is the
 // one every record that cannot establish the request gets: look before a new turn id.
 const retiredCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when the retired v1 SDK compiled pages, and that compiler no longer compiles them');
 

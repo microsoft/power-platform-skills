@@ -1,19 +1,19 @@
 'use strict';
 // HttpClient adapter that satisfies @maker-studio/cds-maker-sdk's HttpClient interface
-// (get/post/patch/delete/put -> { status, headers, body }): the engine's policy for one Dataverse org — which requests are sent
+// (get/post/patch/delete/put -> { status, headers, body }): the engine's policy for one Dataverse org - which requests are sent
 // again and when, the token on each, and what is taken out of an answer before a caller sees it. Auth is caller-injected into
 // the SDK; this is that injection.
 //
 // It is the engine's, so it touches no host: the socket (`request`), the token (`getToken`), the clock (`now`, `sleep`),
 // randomness (`random`), the URL parser (`url`, the port engine/ports/url.js defines) and the HTTP-date reader (`parseDate`)
-// are all handed in by whoever makes the client — on the command line, scripts/host/sdk-http-client.js, with Node's own. See
+// are all handed in by whoever makes the client - on the command line, scripts/host/sdk-http-client.js, with Node's own. See
 // createHttpClient for the whole list.
 //
 // The SDK's DataverseClient passes a FULL request URL (instanceUrl + /api/data/v9.x/...) and
-// supplies per-call headers (MSCRM.SolutionUniqueName, If-Match etag, Prefer, …) via options.
-// We must NOT throw on non-2xx — the SDK inspects { status, body } and raises its own typed
+// supplies per-call headers (MSCRM.SolutionUniqueName, If-Match etag, Prefer, ...) via options.
+// We must NOT throw on non-2xx - the SDK inspects { status, body } and raises its own typed
 // errors (ensureSuccess / VersionConflictError on 412). We throw only when we cannot obtain a token
-// (ensureToken) or when the underlying transport itself fails — a network/timeout error (res.error)
+// (ensureToken) or when the underlying transport itself fails - a network/timeout error (res.error)
 // after exhausting retries, or at once for a write that must not be re-sent (see `call`) and for a failure
 // a resend cannot cure, such as a certificate that does not verify (isTransientTransportFailure). We never
 // throw purely on a non-2xx HTTP status. An answer that is not a success comes back with the access
@@ -53,27 +53,27 @@ const HTTP_RETRY_AFTER = Symbol.for('power-platform-skills.http-retry-after');
 const MAX_AMBIGUOUS_SENDS = 1000;
 // How Dataverse reports that SQL Server chose a request's transaction as a deadlock VICTIM and rolled
 // it back. Two live captures, both HTTP 500 (a process-flow delete during a teardown, and PublishXml):
-//   HTTP 500 from …/api/data/v9.0/workflows(<id>):  Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205
+//   HTTP 500 from .../api/data/v9.0/workflows(<id>):  Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
-// Only the SQL number identifies it; the code and message text are shared with every other SQL error. (The build's own retry, host/retry-policy.js, reads this same marker — and only in an answer that also carries that code.)
-// The number that counts is the LAST one the answer gives. The platform writes its diagnostic (`CRM ErrorCode: … Sql ErrorCode: … Sql Number: <n>`) at the END of a SQL error's message, after the SQL text, and the SQL text can quote what a
+// Only the SQL number identifies it; the code and message text are shared with every other SQL error. (The build's own retry, host/retry-policy.js, reads this same marker - and only in an answer that also carries that code.)
+// The number that counts is the LAST one the answer gives. The platform writes its diagnostic (`CRM ErrorCode: ... Sql ErrorCode: ... Sql Number: <n>`) at the END of a SQL error's message, after the SQL text, and the SQL text can quote what a
 // maker named: a duplicate-key error quotes the value that collided, so a name spelled `Sql Number: 1205` is in the answer to a unique-key violation, which no re-send changes:
 //   Sql error: Violation of UNIQUE KEY constraint 'ndx_name'. Cannot insert duplicate key. The duplicate key value is (Sql Number: 1205). CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 2627
 // So the signature is `Sql Number: 1205` with no other `Sql Number: <digits>` after it: the number at the end decides, and a name in front of it decides nothing, whether it quotes the deadlock's number or another one. It is one pattern
-// for everything that reads the marker (the build's retry and the text fallback of its words included). `(?:(?!…)[\s\S])*$` reads on to the end of the text for as long as no further number starts — each candidate is read only as far
+// for everything that reads the marker (the build's retry and the text fallback of its words included). `(?:(?!...)[\s\S])*$` reads on to the end of the text for as long as no further number starts - each candidate is read only as far
 // as the next number, so a message that repeats the marker tens of thousands of times is read in linear time, not quadratic.
-// This client is the ONE layer that re-sends a deadlock victim. The vendored SDK re-sends one too — reads, an app, form, view and
-// publisher create, PublishXml, an opted-in workflow delete and each delete of a row-summary removal — unless its connection is made
+// This client is the ONE layer that re-sends a deadlock victim. The vendored SDK re-sends one too - reads, an app, form, view and
+// publisher create, PublishXml, an opted-in workflow delete and each delete of a row-summary removal - unless its connection is made
 // with `deadlockResend: false`, which model-apps sets when it opens an SDK session: the SDK then sends each of those
 // once and hands the answer back as it came, so two layers never multiply on one deadlock. Both layers judge a deadlock the same
 // way: by the LAST `Sql Number:` the answer gives (above). What this client re-sends of it:
 //   - a read or a create (any request that is not a record delete, a $batch or a publish): every 5xx, six attempts in all (TRANSIENT, below);
 //   - a record DELETE: a 500 whose last SQL number is 1205, or a 400 that is a plugin's wrapping of the same deadlock (isDeleteDeadlockVictim),
-//     three re-sends 1 s / 2 s / 4 s apart — the SDK's own schedule;
+//     three re-sends 1 s / 2 s / 4 s apart - the SDK's own schedule;
 //   - a conditional-delete $batch whose every operation lost the deadlock (isBatchDeadlockVictim), on the same schedule;
 //   - a PUBLISH whose answer is a 500 deadlock victim, on the same schedule: it was rolled back, so it published nothing. Every other
 //     failure of a publish is sent once (`publishOnce` in `call`, and why).
-// The SDK still re-sends an app delete for a different answer — the platform's search-index race (HTTP 400, SQL 547) — which this
+// The SDK still re-sends an app delete for a different answer - the platform's search-index race (HTTP 400, SQL 547) - which this
 // client never re-sends, so the two never act on the same one. All of it is pinned against the real bundle in sdk-resend-layers.test.js.
 //
 // The one other `$batch` this client sends again is a change set that only CREATES columns (a new table's ordinary columns, see
@@ -82,14 +82,14 @@ const MAX_AMBIGUOUS_SENDS = 1000;
 // change set can commit behind a lost or failed answer; the SDK has no re-send of its own for it, so the layers never multiply
 // here either. Pinned through the real client and bundle in table-columns-in-create.test.js and in sdk-http-client.test.js.
 const SQL_DEADLOCK_VICTIM = /\bSql Number:\s*1205\b(?:(?!\bSql Number:\s*\d)[\s\S])*$/i;
-// At most this many re-sends of a deadlock victim, 1 s / 2 s / 4 s apart — the SDK's own schedule.
+// At most this many re-sends of a deadlock victim, 1 s / 2 s / 4 s apart - the SDK's own schedule.
 const DEADLOCK_RESENDS = 3;
 
-// A publish, addressed by the action's name as the last segment of the path, bare or with its namespace — an unbound action of the Web API:
-//   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                             { "ParameterXml": "<importexportxml>…</importexportxml>" }
+// A publish, addressed by the action's name as the last segment of the path, bare or with its namespace - an unbound action of the Web API:
+//   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                             { "ParameterXml": "<importexportxml>...</importexportxml>" }
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/Microsoft.Dynamics.CRM.PublishAllXml   {}
 // A custom action whose name merely ends the same way (`new_PublishXml`) is another segment, and not a publish.
-// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml and …/reference/publishallxml
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml and .../reference/publishallxml
 const PUBLISH_ACTION = /\/(?:Microsoft\.Dynamics\.CRM\.)?Publish(?:All)?Xml$/i;
 // The URL is read by the host's parser (`url`, the port): a text it does not read as a URL is not a publish.
 const isPublishRequest = (method, url, urlPort) => {
@@ -108,7 +108,7 @@ const isPublishRequest = (method, url, urlPort) => {
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations
 const RETRY_AFTER_CAP_MS = 60000;
 
-// An OData raw-value read — `…/uxagentprojectfiles(<id>)/filecontent/$value`, or any other `$value` — answers the stored bytes
+// An OData raw-value read - `.../uxagentprojectfiles(<id>)/filecontent/$value`, or any other `$value` - answers the stored bytes
 // themselves, so the client hands them back untouched (createHttpClient's `get`).
 const RAW_VALUE = /\/\$value(?:\?|$)/;
 
@@ -223,7 +223,7 @@ function isConditionalDeleteBatch(body) {
   return ops.length > 0 && ops.every((op) => op.method === 'DELETE' && op.ifMatch && op.ifMatch !== '*');
 }
 
-// The collection a column is created in: `…/EntityDefinitions(LogicalName='new_ticket')/Attributes`.
+// The collection a column is created in: `.../EntityDefinitions(LogicalName='new_ticket')/Attributes`.
 const COLUMN_COLLECTION_URL = /\/EntityDefinitions\([^)]*\)\/Attributes$/;
 
 /**
@@ -285,7 +285,7 @@ function isBatchDeadlockVictim(res) {
 // See: https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1
 const DELIMITER_LIKE_LINE = /^--[0-9A-Za-z'()+_,./:=?-]+$/;
 // A line of a part's own MIME header block (`Content-Type: application/http`, `Content-ID: 1`), and a header folded onto the line before it (a line that starts with white space). A header name is an RFC 9110 token; a status
-// line (`HTTP/1.1 204 No Content`) is not one — it has a slash before any colon — so it starts the response and ends the headers even when no blank line separates them.
+// line (`HTTP/1.1 204 No Content`) is not one - it has a slash before any colon - so it starts the response and ends the headers even when no blank line separates them.
 const MIME_HEADER_LINE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+:/;
 const FOLDED_HEADER_LINE = /^[ \t]+\S/;
 const STATUS_LINE = /^HTTP\/1\.1 (\d{3})\b/;
@@ -565,18 +565,18 @@ function completeBatchStatus(res) {
 }
 
 // ---- Which failures of the transport are worth sending a request again for ----------------------------------------------------------------
-// `res` is what makeRequest (host/dataverse-auth.js) reports when the request itself failed: Node's own message for the error and — when Node gave one — its CODE, which the message spells only by chance:
+// `res` is what makeRequest (host/dataverse-auth.js) reports when the request itself failed: Node's own message for the error and - when Node gave one - its CODE, which the message spells only by chance:
 //   { error: 'read ECONNRESET', code: 'ECONNRESET' }       { error: 'write EPIPE', code: 'EPIPE' }       { error: 'connect ETIMEDOUT 10.0.0.1:443', code: 'ETIMEDOUT' }       { error: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN' }
 //   { error: 'socket hang up', code: 'ECONNRESET' }       { error: 'Client network socket disconnected before secure TLS connection was established', code: 'ECONNRESET' }        (a reset in the middle of the TLS handshake)
 //   { error: 'Request timed out' }       { error: 'Response aborted before it completed' }       { error: 'Response failed before it completed: aborted' }       { error: 'Connection closed before the response completed' }       (this module's own words: no code)
 // A reset, a timeout, an answer cut off and a TEMPORARY failure of name resolution (EAI_AGAIN) can be gone on the next send, and are what this client sends again, on the throttle schedule. Nothing else is:
-// a failure to VERIFY the server's certificate is a fact about this machine's trust store and the server, the same on every send, and sending the request six times only waited 23 s for the same refusal —
+// a failure to VERIFY the server's certificate is a fact about this machine's trust store and the server, the same on every send, and sending the request six times only waited 23 s for the same refusal -
 //   unable to verify the first certificate  (UNABLE_TO_VERIFY_LEAF_SIGNATURE)     certificate has expired  (CERT_HAS_EXPIRED)     self-signed certificate  (DEPTH_ZERO_SELF_SIGNED_CERT)
-//   self-signed certificate in certificate chain  (SELF_SIGNED_CERT_IN_CHAIN)     Hostname/IP does not match certificate's altnames: …  (ERR_TLS_CERT_ALTNAME_INVALID)     …certificate verify failed
-// — and neither is a host that does not exist (ENOTFOUND), a refused connection (ECONNREFUSED) or a message nobody recognises. So it is a list of what IS worth another send, and the rest returns at once.
+//   self-signed certificate in certificate chain  (SELF_SIGNED_CERT_IN_CHAIN)     Hostname/IP does not match certificate's altnames: ...  (ERR_TLS_CERT_ALTNAME_INVALID)     ...certificate verify failed
+// - and neither is a host that does not exist (ENOTFOUND), a refused connection (ECONNREFUSED) or a message nobody recognises. So it is a list of what IS worth another send, and the rest returns at once.
 // WHAT DECIDES is Node's code, when the failure came with one: a code in TRANSIENT_TRANSPORT_CODES is sent again and any other code is final, whatever the words beside it say. A certificate that does not verify quotes the host and the
-// names the certificate carries, a name can spell anything (`DNS:ECONNRESET.example.com` is a valid alternative name), and a transient word found ANYWHERE in such a message sent the request six times. Only a failure with NO code — one this
-// module words itself, or a transport that reports none — is read by its words, and there the phrases of a certificate that does not verify (CERTIFICATE_FAILURE) are read first, so a name quoted in them is not a reset either.
+// names the certificate carries, a name can spell anything (`DNS:ECONNRESET.example.com` is a valid alternative name), and a transient word found ANYWHERE in such a message sent the request six times. Only a failure with NO code - one this
+// module words itself, or a transport that reports none - is read by its words, and there the phrases of a certificate that does not verify (CERTIFICATE_FAILURE) are read first, so a name quoted in them is not a reset either.
 // Both are the same list host/retry-policy.js uses to tell the build a failure is a blip (TRANSPORT_CODES, TRANSPORT_WORDS, CERTIFICATE_WORDS), kept equal by a test: this file is copied into the pcf plugin, which has no policy.
 // See https://nodejs.org/api/errors.html#common-system-errors, https://nodejs.org/api/tls.html#x509-certificate-error-codes and https://docs.openssl.org/3.0/man1/openssl-verification-flags/
 const TRANSIENT_TRANSPORT_CODES = Object.freeze(new Set(['ECONNRESET', 'ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNABORTED', 'EPIPE', 'EAI_AGAIN']));
@@ -586,7 +586,7 @@ const CERTIFICATE_FAILURE = new RegExp([
   'unable to verify the (?:first|leaf) certificate', // UNABLE_TO_VERIFY_LEAF_SIGNATURE
   'unable to get (?:local )?issuer certificate', // UNABLE_TO_GET_ISSUER_CERT, UNABLE_TO_GET_ISSUER_CERT_LOCALLY
   'self[- ]signed certificate', // DEPTH_ZERO_SELF_SIGNED_CERT, SELF_SIGNED_CERT_IN_CHAIN
-  'certificate (?:has expired|is not yet valid|revoked|not trusted|rejected|signature failure|chain too long|verify failed)', // CERT_HAS_EXPIRED, CERT_NOT_YET_VALID, CERT_REVOKED, CERT_UNTRUSTED, CERT_REJECTED, … and OpenSSL 3's own
+  'certificate (?:has expired|is not yet valid|revoked|not trusted|rejected|signature failure|chain too long|verify failed)', // CERT_HAS_EXPIRED, CERT_NOT_YET_VALID, CERT_REVOKED, CERT_UNTRUSTED, CERT_REJECTED, ... and OpenSSL 3's own
   'invalid CA certificate', // INVALID_CA
   "does not match certificate's altnames", // ERR_TLS_CERT_ALTNAME_INVALID: "Hostname/IP does not match certificate's altnames: Host: <host>. is not in the cert's altnames: DNS:<name>, ..."
 ].join('|'), 'i');
@@ -595,9 +595,9 @@ function isTransientTransportFailure(error, code) {
   const words = String(error);
   return !CERTIFICATE_FAILURE.test(words) && TRANSIENT_TRANSPORT_FAILURE.test(words);
 }
-// The error thrown for a request that failed: the same message as ever — the caller has taken the access token out of it (scrubText, below) — with Node's code on it when Node gave one, which is Node's
+// The error thrown for a request that failed: the same message as ever - the caller has taken the access token out of it (scrubText, below) - with Node's code on it when Node gave one, which is Node's
 // own name for the failure (`ECONNRESET`), never the request's or the service's words, so there is nothing in it to take out. The SDK wraps whatever this client throws in a ConnectionError of status 0 and keeps it as that error's `cause`, and the
-// build's retry decision (host/retry-policy.js) reads the code there — so a certificate that does not verify is not run again because a name in its message spells a reset.
+// build's retry decision (host/retry-policy.js) reads the code there - so a certificate that does not verify is not run again because a name in its message spells a reset.
 function transportError(res, message) {
   return Object.assign(new Error(message), typeof res.code === 'string' && res.code ? { code: res.code } : {});
 }
@@ -652,7 +652,7 @@ function createHttpClient(orgUrl, deps, options) {
   const noteToken = typeof host.noteToken === 'function' ? host.noteToken : () => {};
   const toHostBytes = typeof host.toHostBytes === 'function' ? host.toHostBytes : (bytes) => bytes;
   // A session whose read policy admits only bodyless GETs may re-send one the port failed after dispatch was possible, by its words
-  // (answer-evidence.js mayResendSafeRead) — so its reads retry as the command line's did. Off unless the session says so.
+  // (answer-evidence.js mayResendSafeRead) - so its reads retry as the command line's did. Off unless the session says so.
   const resendSafeReads = options !== undefined && options.resendSafeReads === true;
   // Same-origin guard: this client attaches an Azure bearer token for the org, and the SDK always
   // calls back with a FULL URL under that org (instanceUrl + /api/data/v9.x/...). To keep the
@@ -678,14 +678,14 @@ function createHttpClient(orgUrl, deps, options) {
   const sleep = host.sleep;
   const random = host.random;
   const now = host.now;
-  // Transient HTTP statuses worth retrying with backoff — throttling, gateway hiccups, and
+  // Transient HTTP statuses worth retrying with backoff - throttling, gateway hiccups, and
   // SQL deadlocks (Dataverse surfaces deadlock 1205 as a 500 under load). A publish is the exception (`publishOnce`, in `call`).
   //
-  // ⚠ 502/503/504 come from an INTERMEDIARY, so the write behind them may have COMMITTED — and this
+  // \u26a0 502/503/504 come from an INTERMEDIARY, so the write behind them may have COMMITTED - and this
   // retry then re-sends it. For a CONDITIONAL write (every SDK form, view, chart, dashboard and app
   // update carries `If-Match`) or a KEYED create (a client-minted id, such as a business process
   // flow), the re-send meets the row the first attempt already created or bumped, so the outcome
-  // comes back as a definitive-looking 412 — a version conflict, or "already exists" — for a write
+  // comes back as a definitive-looking 412 - a version conflict, or "already exists" - for a write
   // that succeeded. That is a spurious FAILURE, never a lost write, and it halts the build with the
   // remedy for that code (`requireSuccessfulPush`, host/entity-provision.js). Note "already exists" is
   // NOT cleared by simply re-running: the workspace keeps the copy it never recorded as pushed, which
@@ -695,21 +695,21 @@ function createHttpClient(orgUrl, deps, options) {
   // It is NOT safe for a write whose failure path must know whether the first attempt landed: the
   // SDK's business-process-flow `update`/`delete` settle an ambiguous deactivate by re-reading the
   // row, and this retry pre-empts that. The plugin reaches neither cycle: its stage edits of a flow it
-  // reuses (applyBpfStages, scripts/host/sdk-build.js) are the SDK's in-place writes — an Active flow's ONE
+  // reuses (applyBpfStages, scripts/host/sdk-build.js) are the SDK's in-place writes - an Active flow's ONE
   // `$batch` change set of PATCHes on `/workflows(<id>)` under `If-Match`, which this client sends once
   // (a `$batch`, below) and the SDK re-sends itself while the customization lock refuses it, bound by
-  // the same `If-Match`; a Draft flow's one PATCH under `If-Match` — and teardown deactivates and deletes a
+  // the same `If-Match`; a Draft flow's one PATCH under `If-Match` - and teardown deactivates and deletes a
   // flow's row through the record surface (host/sdk-teardown.js). Exempt such writes from the retry before anything issues them.
   const TRANSIENT = new Set([429, 500, 502, 503, 504]);
   // How long to wait for an answer before giving up. A WRITE gets far longer than a read, because a
-  // write we stop waiting for is not a failed write — the server may still be executing it, so its
+  // write we stop waiting for is not a failed write - the server may still be executing it, so its
   // outcome becomes UNKNOWN, and every recovery from an unknown outcome is worse than waiting. A
   // read is safe to abandon and re-issue.
   // MEASURED live: activating a business process flow on a table created seconds earlier ran past
   // 60 s (the platform creates the flow's backing table inside that request). At the old 60 s limit
   // the activation committed after the client gave up; the re-send was refused with a 412 against
   // the version the first attempt had produced, and the flow's create rolled itself back on that
-  // false "concurrent edit" — a build that failed over a write that had succeeded.
+  // false "concurrent edit" - a build that failed over a write that had succeeded.
   const READ_TIMEOUT_MS = 60000;
   const WRITE_TIMEOUT_MS = 300000;
   // Jittered, capped exponential backoff (throttleBackoffMs, which says why).
@@ -718,16 +718,16 @@ function createHttpClient(orgUrl, deps, options) {
   // for longer in `Retry-After` (retryAfterMs, capped).
   const retryWaitMs = (res, attempt) => Math.max(backoffMs(attempt), retryAfterMs(res.headers, now(), RETRY_AFTER_CAP_MS, parseDate));
 
-  // The run's budget for waiting out a throttle (engine/transport/throttle-budget.js), when the caller gave one — and it must have everything this client calls on it, or it is no budget. This file is copied into the pcf plugin, which has no
+  // The run's budget for waiting out a throttle (engine/transport/throttle-budget.js), when the caller gave one - and it must have everything this client calls on it, or it is no budget. This file is copied into the pcf plugin, which has no
   // budget and no such module, so the budget is something a caller hands in and never something this file loads: a client made without one waits exactly as it always did.
   const throttle = ['fits', 'spend', 'announce', 'decline', 'note'].every((name) => host.throttle && typeof host.throttle[name] === 'function') ? host.throttle : null;
-  // What THROTTLING is here: the service refusing a request because of its limits — HTTP 429, alone or as every operation of a `$batch`. A 5xx is not: a customization lock or a SQL deadlock victim is a 500, and a gateway's hiccup a 502, 503
+  // What THROTTLING is here: the service refusing a request because of its limits - HTTP 429, alone or as every operation of a `$batch`. A 5xx is not: a customization lock or a SQL deadlock victim is a 500, and a gateway's hiccup a 502, 503
   // or 504, each is re-sent on its own schedule (with the Retry-After it carries, capped at a minute), and neither is a reset connection. None of those waits is the budget's.
   //
-  // The wait before a throttled request is sent again, for a client that has a budget: the schedule's wait or what the service asked in `Retry-After`, whichever is longer — and the ask WHOLE, not capped at a minute. The cap keeps a large value
+  // The wait before a throttled request is sent again, for a client that has a budget: the schedule's wait or what the service asked in `Retry-After`, whichever is longer - and the ask WHOLE, not capped at a minute. The cap keeps a large value
   // from stalling a run for minutes on every attempt, which the budget now does for all the attempts together, and a request sent before the service is ready is refused again and spends one of its six attempts. The wait is drawn from the budget,
   // placed on the clock (`at`: the requests this client sends at once are throttled alike and wake together, and what the run waited is the time it spent waiting, not the sum of their waits), and announced when it is long.
-  // Resolves true when the wait was taken. It resolves false when the wait does not fit: nothing is waited for, and the caller hands the throttled answer back as it came — as it does when the sends run out — so what the SDK reports is the 429 it is, a
+  // Resolves true when the wait was taken. It resolves false when the wait does not fit: nothing is waited for, and the caller hands the throttled answer back as it came - as it does when the sends run out - so what the SDK reports is the 429 it is, a
   // refusal that started nothing. That answer says nothing of what the service asked (the SDK's error holds no headers) or of why no more was sent, so the budget is told (`decline`), and the build, which owns the halt, says it.
   // See https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations for what a service protection limit asks of the caller.
   async function waitOutThrottle({ res, attempt, method, url, batch }) {
@@ -745,18 +745,18 @@ function createHttpClient(orgUrl, deps, options) {
     return true;
   }
 
-  // Every access token this client has sent — the one a 401 refresh replaced as well as the one that replaced it, because a service may repeat either — for taking it out of an answer that is not a success
+  // Every access token this client has sent - the one a 401 refresh replaced as well as the one that replaced it, because a service may repeat either - for taking it out of an answer that is not a success
   // and out of a transport failure's text (the scrubber above). A success is never given to these.
   const tokensSent = new Set();
 
   // The sends of a write that may have run, whatever answered them: `POST <url>` -> true once a send of it got no answer, was cut off, or was answered by the
   // service being down or throttling (5xx; a 429 that is not the service protection limits). Such a send can have been applied; an answer to a LATER send of the
-  // same request — a re-send of this client's loop, or the SDK's own re-call — says nothing about it. A failure delivered afterwards says so (HTTP_SEND_HISTORY),
+  // same request - a re-send of this client's loop, or the SDK's own re-call - says nothing about it. A failure delivered afterwards says so (HTTP_SEND_HISTORY),
   // so a caller that reads the later answer as a definitive refusal (the business-rule gate in scripts/host/sdk-build.js) can tell it is not. Kept for the client's life and
   // never cleared: it only ever turns a caller's skip into the halt it always was.
   // Bounded at MAX_AMBIGUOUS_SENDS keys, and never by forgetting one: forgetting an ambiguous send would let a later refusal of that request read as definitive, which
   // is the false skip this ledger exists to prevent. Past the bound the client keeps no more keys and answers "an earlier send was ambiguous" for EVERY request from
-  // then on (`ambiguityOverflowed`, sticky) — the only consumer, the business-rule gate, then halts instead of skipping, which is the safe side.
+  // then on (`ambiguityOverflowed`, sticky) - the only consumer, the business-rule gate, then halts instead of skipping, which is the safe side.
   const ambiguousSends = new Set();
   let ambiguityOverflowed = false;
   const earlierSendAmbiguous = (sendKey) => ambiguityOverflowed || ambiguousSends.has(sendKey);
@@ -819,18 +819,18 @@ function createHttpClient(orgUrl, deps, options) {
     // DELETE retry policy splits by endpoint, because the two kinds fail oppositely:
     //  - METADATA deletes (EntityDefinitions / RelationshipDefinitions / GlobalOptionSetDefinitions)
     //    are async-idempotent: a slow one client-times-out while completing server-side, and a retry
-    //    just gets the cosmetic 404 (tolerated as deleted). These KEEP retry — otherwise a slow
+    //    just gets the cosmetic 404 (tolerated as deleted). These KEEP retry - otherwise a slow
     //    table/relationship delete surfaces a false "timed out" failure.
-    //  - RECORD deletes (webresourceset, appmodule, savedquery, appaction, solutions, …) must NOT
+    //  - RECORD deletes (webresourceset, appmodule, savedquery, appaction, solutions, ...) must NOT
     //    retry: Dataverse's "More than one concurrent Delete requests detected" guard PERMANENTLY
     //    wedges the record when a retry races the still-in-flight first delete (web-resource deletes
-    //    SQL-time-out under load and trip exactly this). One delete keeps the failure re-runnable —
+    //    SQL-time-out under load and trip exactly this). One delete keeps the failure re-runnable -
     //    unless the server ANSWERS that it did not run it (see the re-sends below).
     //  - A `$batch` change set is a POST, but it CARRIES record deletes (the SDK deletes an app and
     //    its sitemap in one atomic change set), so it inherits the record-delete hazard above. It is
     //    also ambiguous on failure: the server may have committed while the response was lost, so a
     //    blind re-issue is exactly the racing retry that wedges the row. Issue it once and let the
-    //    SDK surface the unknown outcome to the caller — unless its answer proves no operation in it ran,
+    //    SDK surface the unknown outcome to the caller - unless its answer proves no operation in it ran,
     //    and it is a batch of conditional deletes or, for a 429 only, one of column creates (see the
     //    re-sends below).
     const method_ = String(method).toUpperCase();
@@ -838,7 +838,7 @@ function createHttpClient(orgUrl, deps, options) {
     const isBatch = method_ === 'POST' && /\/\$batch(\?|$)/i.test(url);
     const recordDelete = method_ === 'DELETE' && !isMetadataDelete;
     // A request the CALLER says is sent once, whatever answers it (`sendOnce`): one whose repeat would do the work twice, or fail in a way that
-    // hides what the first send did — a solution import, which the platform runs to its end and which a gateway can answer 504 after it started.
+    // hides what the first send did - a solution import, which the platform runs to its end and which a gateway can answer 504 after it started.
     // Every way the loop below sends a request again is closed for it: a transport failure, a transient status (429, 5xx), the 401 token refresh, and the two
     // answers on which a record DELETE or a `$batch` is re-sent in spite of its own rule (a 429 and a SQL deadlock victim, below), each of which the server may
     // answer AFTER it accepted the request. The first answer is handed to the SDK as it came, so its status and its code survive, and what happened to the work is
@@ -849,28 +849,28 @@ function createHttpClient(orgUrl, deps, options) {
     // The request's explicit scope, the headers an explicit admission answered, the workflow gate's send handle and the
     // send-once rule (engine/transport/send-hooks.js decide). With an admission, the conditional test and every send below
     // use the headers it answered and never read the caller's object again, so what is screened is what leaves. Without
-    // one — every client the build makes today, on the ambient route — the caller's headers are read at each look.
+    // one - every client the build makes today, on the ambient route - the caller's headers are read at each look.
     const { scope, admitted, effectSend, once } = hooks.decide(method_, url, bodyOut, options, ctl.bytes === true, entered);
     const noRetry = recordDelete || isBatch || once;
     // A typed SDK's write (answer-evidence.js writesOnce): sent once, but for the service protection refusal that asked for a wait, a 401 and a send proved never to have left.
     const writeOnce = !once && method_ !== 'GET' && method_ !== 'HEAD' && writesOnce(options);
-    // A PUBLISH (`POST …/PublishXml`, `…/PublishAllXml`) is sent ONCE on a 5xx, on a transport failure and on a 429 — but for the two answers that prove
+    // A PUBLISH (`POST .../PublishXml`, `.../PublishAllXml`) is sent ONCE on a 5xx, on a transport failure and on a 429 - but for the two answers that prove
     // the platform never started it: a 401 (refused before it ran: the token is refreshed and the publish sent again, as any request is) and a 429 of the
     // service protection limits (isServiceProtectionRefusal: waited out like any throttled request, inside the run's budget when the client has one).
     // MEASURED on a test environment (four probe runs, 2026-10-20, the customization lock held by six concurrent business-process-flow activations): a
-    // publish the lock refused — HTTP 429 `0x80071151` "Cannot start the requested operation [Publish] because there is another [WorkflowSetState] running…",
-    // answered after 33-66 s — is NOT shown to change nothing. Of 7 web-resource writes whose publish it refused at least once, a later ACCEPTED publish
+    // publish the lock refused - HTTP 429 `0x80071151` "Cannot start the requested operation [Publish] because there is another [WorkflowSetState] running...",
+    // answered after 33-66 s - is NOT shown to change nothing. Of 7 web-resource writes whose publish it refused at least once, a later ACCEPTED publish
     // published the OLD content in 4; an accepted re-send answered 204 while publishing the old content; and an app was seen published right after its
-    // publish was refused. So a re-send turns a loud refusal into a quiet stale publish — which the SDK reads back for a web resource (WEB_RESOURCE_UNVERIFIED)
-    // and for an app, form, view or dashboard nothing does — and it is the SDK's rule that a publish is never re-sent but as a SQL deadlock victim, which
+    // publish was refused. So a re-send turns a loud refusal into a quiet stale publish - which the SDK reads back for a web resource (WEB_RESOURCE_UNVERIFIED)
+    // and for an app, form, view or dashboard nothing does - and it is the SDK's rule that a publish is never re-sent but as a SQL deadlock victim, which
     // this client's re-send underneath it defeated. A deadlock victim (rolled back) is re-sent HERE, below, and by no other layer: see SQL_DEADLOCK_VICTIM. A 5xx from a
     // gateway (502, 503, 504) may sit in front of a publish that ran, and a transport failure in front of one that is still running: neither is re-sent.
     // In 15 live builds, no-op rebuilds and teardowns of the release before this one, the plugin sent 30 publishes and none was answered 429 or 5xx: this
     // bites only under real contention.
     const publishOnce = !once && isPublishRequest(method_, url, urlPort);
-    const isWrite = method_ !== 'GET' && method_ !== 'HEAD'; // A HEAD changes nothing, as a GET does not (RFC 9110 §9.2.1); none is sent yet.
+    const isWrite = method_ !== 'GET' && method_ !== 'HEAD'; // A HEAD changes nothing, as a GET does not (RFC 9110 section 9.2.1); none is sent yet.
     // A CONDITIONAL write that got NO answer (a timeout or a dropped connection) is never re-sent.
-    // It may still commit — and if it does, the re-send carries a token the first attempt already
+    // It may still commit - and if it does, the re-send carries a token the first attempt already
     // superseded, so it can only be refused with a 412 that reads exactly like somebody else's edit.
     // The SDK acts on that: a business process flow create rolls itself back on a version conflict
     // in its activation step, which is how one committed-but-slow activation failed a whole build.
@@ -885,8 +885,8 @@ function createHttpClient(orgUrl, deps, options) {
     // Any write's transport Error whose answer was lost is marked for the caller that can read it back (answer-evidence.js markWriteAnswerLost).
     const markCreate = (error, res) => markWriteAnswerLost(bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res), isWrite && res);
 
-    // What the caller is given for an answer that is not sent again — the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
-    // scripts print that message), so the token is taken out of it first — the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
+    // What the caller is given for an answer that is not sent again - the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
+    // scripts print that message), so the token is taken out of it first - the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
     const deliver = (res, history) => {
       if (!(res.statusCode >= 200 && res.statusCode < 300)) {
         const text = (value) => (typeof value === 'string' ? scrubText(value) : value);
@@ -945,8 +945,8 @@ function createHttpClient(orgUrl, deps, options) {
 
       // The effect is durably marked as possibly sent before the request leaves; a failed mark leaves it unsent. A mark that answers a promise
       // is waited for; one that answers a plain value (every store today) is joined in this turn, so the send leaves exactly when it did before.
-      // The marks made here — a managed create set's seals (managed-create-set.js: `sealRowDispatch` for one row and for a batch, `markRowEffectDispatch` for a completion
-      // effect) and a workflow effect's dispatching mark (workflow-effect-gate.js `markEffectDispatching`) — come BEFORE `request`, so before every decision below it (a
+      // The marks made here - a managed create set's seals (managed-create-set.js: `sealRowDispatch` for one row and for a batch, `markRowEffectDispatch` for a completion
+      // effect) and a workflow effect's dispatching mark (workflow-effect-gate.js `markEffectDispatching`) - come BEFORE `request`, so before every decision below it (a
       // gated session's policy, its dispatch observers, the gate's create pins and last checks), any of which can still stop it unsent: each is a debt of "may have been sent",
       // never "sent", unknown until a handed-off request's reply is read (pinned by a row-seal test, not proven for every handle). Not moved after that final decision: it and the port are one turn with nothing awaited (final-leave.js `commit`), a mark may answer a promise, and this order is the ungated route's too.
       const marked = dispatching(effectSend);
@@ -969,14 +969,14 @@ function createHttpClient(orgUrl, deps, options) {
       if (isWrite && isAmbiguousAnswer(res)) rememberAmbiguousSend(sendKey);
       if (res.error) {
         if (conditional) {
-          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} — this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`), res);
+          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} \u2014 this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`), res);
         }
         // The server ANSWERED (status and headers arrived) and the body was then cut off. A POST may
-        // already have been applied — re-sending a create here made a second row — so it is reported
+        // already have been applied - re-sending a create here made a second row - so it is reported
         // as an uncertain outcome rather than replayed. The idempotent rebuild adopts whatever landed.
         // Reads, PATCH/PUT and metadata deletes keep the retry below.
         if (res.incompleteResponse && method_ === 'POST') {
-          throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), res);
+          throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)} \u2014 the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), res);
         }
         // A failure the port decided alone once the request may have been dispatched is never re-sent, whatever its words say (answer-evidence.js): the older socket never gave it, so the transient rule was not made for it. Nor a row create (answer-evidence.js isRowCreate, judged once per call, for a POST only, from the path the origin check read and the header names the conditional test above listed, so a failure parses nothing more and no request's headers are read or listed more often than before the rule existed) unless its evidence proves it never left: a reset cannot say the service did not apply it. Such a create whose answer was lost (createAnswerLost) is thrown marked for the SDK, here and above, so it stops with the sent id, and one proved never dispatched is marked for the build; neither mark is a licence to send again.
         const resendable = createOnce || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
@@ -994,15 +994,15 @@ function createHttpClient(orgUrl, deps, options) {
         }
         continue;
       }
-      // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other — a page's,
-      // whose update writes carry `If-Match: *` because the SDK compares the version tokens itself before each push — is handed back, so the caller that owns it
+      // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other - a page's,
+      // whose update writes carry `If-Match: *` because the SDK compares the version tokens itself before each push - is handed back, so the caller that owns it
       // sends it again through the SDK (genpage-sdk.js pushThroughThrottle) and a save another writer made during the wait is not written over.
       if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? (!isBatch || isConditionalDeleteBatch(bodyOut) || isColumnCreateBatch(bodyOut)) && refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))))) {
-        // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here — a customization lock or a deadlock victim (500), a gateway (502, 503, 504) — is not throttling, and keeps its own schedule.
+        // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here - a customization lock or a deadlock victim (500), a gateway (502, 503, 504) - is not throttling, and keeps its own schedule.
         // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
-        // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries — a SQL timeout that quotes a row:
+        // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries - a SQL timeout that quotes a row:
         //   {"error":{"code":"0x80044151","message":"SQL timeout expired while processing sample row 'Sql Number: 1205'."}}
-        // reads as a deadlock victim to isSqlDeadlockVictim — and the one deadlock body on record is another request's, a live capture (host/retry-policy.js):
+        // reads as a deadlock victim to isSqlDeadlockVictim - and the one deadlock body on record is another request's, a live capture (host/retry-policy.js):
         //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
         // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
         // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (transport/insert-outcome.js).
@@ -1019,22 +1019,22 @@ function createHttpClient(orgUrl, deps, options) {
       //  - HTTP 429: the server refused to START the request. Measured live, in two teardowns: the
       //    solution delete that ends a teardown, sent right after the teardown's own table delete, was
       //    refused with
-      //      HTTP 429 … solutions(<id>): Cannot start the requested operation [Uninstall] because there is
-      //      another [EntityCustomization] running at this moment. … Please try again later.
+      //      HTTP 429 ... solutions(<id>): Cannot start the requested operation [Uninstall] because there is
+      //      another [EntityCustomization] running at this moment. ... Please try again later.
       //    and both teardowns finished with the solution left behind. It is re-sent on the schedule of any
       //    other throttled request, honouring `Retry-After`.
       //  - A SQL deadlock VICTIM: SQL rolled the request's transaction back. Measured live: a teardown's
-      //    process-flow delete failed exactly this way, and so did a teardown's app delete — a change set —
+      //    process-flow delete failed exactly this way, and so did a teardown's app delete - a change set -
       //    which stopped the whole teardown with nothing removed; both were clean on a re-run.
       // A batch is re-sent only when it is made of conditional deletes (isConditionalDeleteBatch) and its
-      // answer shows that no operation in it ran (isBatchThrottled, isBatchDeadlockVictim) — or when it only
+      // answer shows that no operation in it ran (isBatchThrottled, isBatchDeadlockVictim) - or when it only
       // creates columns (isColumnCreateBatch) and the answer is a 429 (isBatchThrottled). That change set
       // follows the create of its table, and a table's customization lock can stay held for ~20 s behind
       // that (see maxAttempts): one column's own POST rides it out on this schedule, so the change set that
       // replaces a column's POST gets the same treatment instead of a refusal the caller has to work around.
       const conditionalDeleteBatch = isBatch && isConditionalDeleteBatch(bodyOut);
       const columnCreateBatch = isBatch && isColumnCreateBatch(bodyOut);
-      // `once` dominates both: a request the caller sent once is not sent again for a 429 or a deadlock either — the exceptions above are for the requests a caller
+      // `once` dominates both: a request the caller sent once is not sent again for a 429 or a deadlock either - the exceptions above are for the requests a caller
       // has not said that of.
       const throttled = !once && !writeOnce && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res)));
       if (throttled && !last) {
@@ -1061,7 +1061,7 @@ function createHttpClient(orgUrl, deps, options) {
 
   const get = (url, options) => { const entered = hooks.enter(options); return call('GET', url, undefined, options, { entered, ...(RAW_VALUE.test(url) ? { bytes: true } : {}) }); };
   return {
-    // A read of a file's CONTENT (`…/filecontent/$value`, any `$value`) answers the content itself, not JSON: a generative
+    // A read of a file's CONTENT (`.../filecontent/$value`, any `$value`) answers the content itself, not JSON: a generative
     // page's rows, an image. It comes back as the bytes it arrived as. Parsed, a JSON row such as a page's `config.json`
     // became an object, and the SDK refused every page read (GENPAGE_CONTENT_UNREADABLE, measured live); decoded as text,
     // bytes that are not UTF-8 would be corrupted. The SDK takes bytes for content (cds-maker-sdk GenPageApi downloadContent).
@@ -1075,7 +1075,7 @@ function createHttpClient(orgUrl, deps, options) {
     // touch the payload in either direction: the request body is a multipart/mixed envelope whose
     // CRLF boundaries are significant, and the response is a multipart envelope the SDK scans for
     // each operation's `HTTP/1.1 <status>` line. JSON-serializing the request or JSON-parsing the
-    // response breaks that — the SDK rejects a non-string response body with a ConnectionError.
+    // response breaks that - the SDK rejects a non-string response body with a ConnectionError.
     // The boundary-bearing Content-Type comes from `options.headers` (call() only defaults a JSON
     // Content-Type when the caller supplied none), so it passes through untouched.
     // Contract: HttpClient.postRaw in scripts/vendor/cds-maker-sdk.d.ts. Without this method the SDK refuses

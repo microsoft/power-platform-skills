@@ -1,5 +1,5 @@
 'use strict';
-// app.build — the apply of the build: what app.plan lists, done. It runs in the engine (engine/build/apply-run.js, apply-body.js) over
+// app.build - the apply of the build: what app.plan lists, done. It runs in the engine (engine/build/apply-run.js, apply-body.js) over
 // the host's ports (engine/contract/app-apply-ports.js): `files` is the machine as the command line holds it, `environment` what reaches
 // the environment, each method read once at admission. Its `{ ok, payload }` answer is the result, as the build command answers an
 // apply (scripts/build-model-app.js prints the payload and exits 1 when `ok` is false).
@@ -81,7 +81,7 @@ module.exports = {
       languageCode: { type: 'any', description: 'an explicit authoring language (LCID), when given' },
       changedOnly: { type: 'boolean', description: 'apply through the changed-only fast path' },
       acknowledgeQuarantined: { type: 'string', description: 'the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given' },
-      options: { type: 'object', description: 'the build options of an apply (phases, approvals …), a closed list; apply is true' },
+      options: { type: 'object', description: 'the build options of an apply (phases, approvals \u2026), a closed list; apply is true' },
     },
   },
   admitTokens: ADMIT_TOKENS,
@@ -137,7 +137,7 @@ module.exports = {
     }
     return findings;
   },
-  // The answer of an apply: whether it applied and whether its verify passed, and — under safe diagnostics — only how many errors,
+  // The answer of an apply: whether it applied and whether its verify passed, and - under safe diagnostics - only how many errors,
   // warnings and missing artifacts it had, and whether it carried a refusal or a changed-only decision. Everything else an apply answers
   // (what it created and skipped, its halts, the environment's messages) is the build's own text and environment data, emitted under
   // full diagnostics only.
@@ -206,9 +206,9 @@ module.exports = {
     };
     // The lease's own warnings (a stale lock taken over, a release that failed) are the run's report lines, as the command line hands
     // its lease a writer to stderr.
-    const warn = (m) => files.report(() => `⚠ ${m}\n`);
-    // A refusal of the lease itself — the workspace checks the command line makes before its lease (a link at the workspace's name or at
-    // its journal's), or the app's lease held by another run — comes before the apply reads, signs in, sends or writes anything: it is
+    const warn = (m) => files.report(() => `\u26a0 ${m}\n`);
+    // A refusal of the lease itself - the workspace checks the command line makes before its lease (a link at the workspace's name or at
+    // its journal's), or the app's lease held by another run - comes before the apply reads, signs in, sends or writes anything: it is
     // answered so (outcome 'nothing'), in the refusal's own words and with it as the cause, as page.upload answers its lease's refusal. A
     // throw once the apply has started is the dispatcher's, as before: whether it changed anything is not known. Under safe diagnostics the
     // refusal's text (it may name the workspace's path) and the thrown value are not handed back, as the dispatcher's own safe answer names

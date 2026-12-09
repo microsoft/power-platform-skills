@@ -6,25 +6,25 @@
 //   effect(kind, fn)   the ONLY way the runner performs anything effectful: every DELETE, every resolve, listing and confirming read,
 //                      every publish (runTeardown's queued flush in `finally` included), the deferred form settling, the page
 //                      bookkeeping and evidence writes, the managed fence's read. Before a stop it calls fn() and returns what fn
-//                      returns, synchronously — the very value or promise, so the guard adds no promise turn and reorders nothing
+//                      returns, synchronously - the very value or promise, so the guard adds no promise turn and reorders nothing
 //                      (scripts/tests/teardown-run-guard.test.js measures that). After the stop it runs nothing and returns STOPPED.
 //                      scripts/tests/teardown-run-guard.test.js also scans host/sdk-teardown.js for an effectful call outside it.
-//   stop(rows)         records the survivor rows — { step, id, outcome, cause } — and latches. It is the FIRST thing done on meeting
+//   stop(rows)         records the survivor rows - { step, id, outcome, cause } - and latches. It is the FIRST thing done on meeting
 //                      a survivor, before any bookkeeping or I/O, so an error thrown after or during the stop can never replace or
 //                      drop it: later stops append (deduplicated), nothing removes a row, and the run's result is built from
 //                      survivors() whatever ends it.
-//   raise(err)         stop(err.survivorRows), and err — for a throw.
-//   isGuarded(kind)    whether a kind's deletes are conditional — read ONCE, when the guard is made, from the handlers as they are
+//   raise(err)         stop(err.survivorRows), and err - for a throw.
+//   isGuarded(kind)    whether a kind's deletes are conditional - read ONCE, when the guard is made, from the handlers as they are
 //                      then. handler(kind) is the handler the run uses: a frozen view of it as it was, whose `guarded` is that frozen
 //                      flag, so a handler (or the table of handlers) changed during discovery changes nothing in this run.
 //   handled, keyOf     the run's one map of ids already sent a delete. Once any kind is guarded it is consulted by guarded and
 //                      unguarded handlers alike: an id is attempted at most once per run. With none guarded, an unguarded step only
-//                      records into it, and a repeated id is sent again — today's run, its not-found tolerated as before.
-//   settle, settled()  the deletions this run sent, the service acknowledged and whose evidence was settled — said as such when a
+//                      records into it, and a repeated id is sent again - today's run, its not-found tolerated as before.
+//   settle, settled()  the deletions this run sent, the service acknowledged and whose evidence was settled - said as such when a
 //                      later step stops the run.
 //
 // planFor(plan) validates the step plan before the first effect: every guarded child is planned before every table whose delete
-// would remove it with it, and — once any kind is guarded — the evidence clean-up (the page manifest) is moved after the last step.
+// would remove it with it, and - once any kind is guarded - the evidence clean-up (the page manifest) is moved after the last step.
 // With no kind guarded, every one of these is a pass-through: the very plan, `effect` calling fn, no id refused for having been sent.
 const { CAUSES } = require('./delete-outcomes.js');
 
@@ -37,7 +37,7 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const NOT_DELETES = new Set(['resetDefaultViews', 'columnVisualization']);
 
 // The run's key of an id, or null when it takes none. A GUID is the row's identity across kinds (a row two steps find is one row); any
-// other id is only a name within its kind — a table and its row summary are both keyed by the table's logical name, and are not one row.
+// other id is only a name within its kind - a table and its row summary are both keyed by the table's logical name, and are not one row.
 function keyOf(kind, id) {
   if (NOT_DELETES.has(kind) || typeof id !== 'string' || !id.trim()) return null;
   const v = id.trim().toLowerCase();
@@ -85,7 +85,7 @@ function createRunGuard({ handlers = {} } = {}) {
 }
 
 // The tables whose delete removes a step's rows with them: a component of one table names it; a relationship to its own table is
-// held by it (`heldBy … 'itself'`, host/sdk-teardown.js planTeardown); any other relationship may be removed with either of its tables,
+// held by it (`heldBy ... 'itself'`, host/sdk-teardown.js planTeardown); any other relationship may be removed with either of its tables,
 // so it waits for none ('*'). The app, its pages, dashboards, roles, web resources, global choices and the solution go with no table.
 function cascadingTables(step) {
   const t = (step && step.target) || {};
@@ -101,13 +101,13 @@ function orderRefusal(step, table) {
   const err = new Error(`kept everything: ${step.label} is planned after ${table.label}, whose delete would remove its rows with the table before its conditional delete could check them, so the plan is refused before anything is sent`);
   err.keptRows = 'unresolved';
   err.survivorRows = [{ step: step.label, id: null, outcome: 'unresolved', cause: 'order-unsafe' }];
-  err.label = `${step.label} (kept — unresolved: ${CAUSES['order-unsafe'].words})`;
+  err.label = `${step.label} (kept \u2014 unresolved: ${CAUSES['order-unsafe'].words})`;
   return err;
 }
 
 // The plan a run with this guard follows, or { refusal } when it cannot be followed safely. A self-referencing 1:N is planned after its
-// table on purpose (the platform refuses it before, while the table's own form uses its lookup — host/sdk-teardown.js planTeardown):
-// guarded, it can be deleted neither before its table nor after it, so the plan is refused instead of run as `table → relationship`.
+// table on purpose (the platform refuses it before, while the table's own form uses its lookup - host/sdk-teardown.js planTeardown):
+// guarded, it can be deleted neither before its table nor after it, so the plan is refused instead of run as `table -> relationship`.
 // A table the spec reuses (`existing: true`) is never deleted, and holds nothing back.
 function planFor(plan, guard) {
   if (!guard.guardedKinds.length) return { plan };
@@ -119,8 +119,8 @@ function planFor(plan, guard) {
       && (tables.includes('*') || tables.includes(String(p.target.logical).toLowerCase())));
     if (before) return { plan, refusal: orderRefusal(step, before) };
   }
-  // The evidence clean-up — the page manifest, the web resource named as a genpage step's `manifestName` (host/sdk-teardown.js keeps it
-  // by that name too) — moved after the last step, so it runs only in a run no survivor stopped.
+  // The evidence clean-up - the page manifest, the web resource named as a genpage step's `manifestName` (host/sdk-teardown.js keeps it
+  // by that name too) - moved after the last step, so it runs only in a run no survivor stopped.
   const manifests = new Set(plan.filter((p) => p.kind === 'genpage').map((p) => String(p.target.manifestName).toLowerCase()));
   const isEvidence = (p) => p.kind === 'webResource' && manifests.has(String(p.target.name).toLowerCase());
   return { plan: [...plan.filter((p) => !isEvidence(p)), ...plan.filter(isEvidence)] };
@@ -128,7 +128,7 @@ function planFor(plan, guard) {
 
 // The kinds whose deletes are guarded on an SDK whose remote deletes are (engine/transport/push-result.js guardedDeletesOf): the
 // command line's runner gives each its guarded handler (host/sdk-teardown.js teardownHandlers), and the engine's preview, which has no
-// handlers of its own, judges its plan by these flags (guardedFlags) — so a dry run and the registered preview plan one order.
+// handlers of its own, judges its plan by these flags (guardedFlags) - so a dry run and the registered preview plan one order.
 const GUARDED_KINDS = Object.freeze(['view', 'chart', 'dashboard', 'form', 'genpage', 'commands', 'role']);
 const guardedFlags = (guarded) => (guarded === true ? Object.fromEntries(GUARDED_KINDS.map((kind) => [kind, Object.freeze({ guarded: true })])) : {});
 

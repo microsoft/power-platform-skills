@@ -7,16 +7,16 @@
 // configuration state, its quarantine files, the distrust markers, '<kind>.<sha256>.json') to ITSELF, so the adapter and
 // today's modules name one file for one record. Per UTF-8 byte of the name:
 //   [a-z0-9._-]   kept;
-//   '/'           '~' — except before an ASCII digit, where it is '%2F' (below);
+//   '/'           '~' - except before an ASCII digit, where it is '%2F' (below);
 //   anything else '%XX', upper-case hex: upper-case letters, '~', '%', spaces, every non-ASCII byte.
 // Then, on the result: a trailing '.' is '%2E' (Windows strips it); the '.' of a final '.lock', '.reclaim' or '.tmp' is '%2E'
 // (those suffixes are the lock, claim and staging files beside a record: a record never ends with one); and a name the Windows
-// volume answers as a device ('con', 'nul.json', 'com1', …) has its first character spelled '%XX'.
+// volume answers as a device ('con', 'nul.json', 'com1', ...) has its first character spelled '%XX'.
 //
-// WHY THERE ARE NO ALIASES — no two logical names are one file on any volume the adapter supports:
+// WHY THERE ARE NO ALIASES - no two logical names are one file on any volume the adapter supports:
 //   - case: a physical name holds no upper-case letter except a hex digit right after '%', and a hex digit is always upper-case,
 //     so two physical names that differ only in case would need '%' at the same place in both, followed by 'A' in one and 'a'
-//     in the other — and 'a' is never a hex digit here. A case-folding volume (NTFS, APFS by default) therefore sees distinct
+//     in the other - and 'a' is never a hex digit here. A case-folding volume (NTFS, APFS by default) therefore sees distinct
 //     names as distinct;
 //   - Unicode normalization (APFS, HFS+): a physical name is ASCII;
 //   - Windows: no trailing dot or space, no reserved character, no device name, no stream (':' is encoded), and no 8.3 short
@@ -98,7 +98,7 @@ const isStaged = (physical) => STAGED.test(physical);
 //   receiptEntry  the page-ownership receipts only (every listing of ./records-reader.js, a full store's of the receipt prefix): the ONE
 //                 classifier the engine's reader also uses (engine/contract/page-ownership-names.js). A receipt's canonical name is its
 //                 own physical spelling; a name that may be one under another spelling is listed as unknown (the engine refuses it);
-//                 every other name — a backup, a staging file, another program's file — is not listed, so it consumes neither the
+//                 every other name - a backup, a staging file, another program's file - is not listed, so it consumes neither the
 //                 match bound nor the bytes bound.
 function recordEntry(raw, prefix) {
   if (isStaged(raw)) return null;

@@ -4,11 +4,11 @@
 // line printed before the engine read for it.
 //
 // What is composed (engine/native-views.js reads each port):
-//   sources   the earlier app-spec.json, read ONCE, before sign-in, from the output folder (node/sources.js) — the run captures it
+//   sources   the earlier app-spec.json, read ONCE, before sign-in, from the output folder (node/sources.js) - the run captures it
 //             from that one answer (engine/read/prior-snapshot.js), and the command line's own pin check reads the same capture;
 //   http      the command line's Node socket for the environment (node-transport.js nodeEngineHttp), the run signing each request
 //             with an Azure CLI token (host/node/engine-node-tokens.js, the sign-in probe's token reused for its first read, and every run
-//             of the command held to the principal that token was issued to — read from its claims: a token for another account
+//             of the command held to the principal that token was issued to - read from its claims: a token for another account
 //             stops the run, where the older read went on as that account); or, under a
 //             caller's own `{ request, getToken }` transport (the lifecycle harness's fake environment), that transport (request-http.js);
 //   reading   how the older route's client read that socket (node-transport.js NODE_SOCKET_READING, request-http.js requestReading):
@@ -17,7 +17,7 @@
 //   staging   the output folder (node/staging.js), publishing what the download published, in its steps;
 //   sdk       the vendored maker SDK, attested by the SHA-256 of the core bundle's bytes;
 //   compiler  the vendored TypeScript parser, loaded the first time a page needs it; with the lexer-alone switch on
-//             (MODEL_APPS_LEXER_ALONE) or a parser that cannot be loaded, an empty one, so the page is read as the lexer reads it —
+//             (MODEL_APPS_LEXER_ALONE) or a parser that cannot be loaded, an empty one, so the page is read as the lexer reads it -
 //             what the download did when its loader gave no parser. Its provenance is optional to the run: one that cannot be read
 //             gives the port a stand-in identity (provenanceIdentity), and the loader, which reads it again, gives no parser;
 //   clock, entropy, cancel, url, storage: this host's adapters (node/*.js). The clock is always the Node clock, even under a caller's
@@ -86,7 +86,7 @@ const LEXER_ALONE = Object.freeze({});
 
 // The largest earlier spec the command line read whole: its readFileSync with 'utf8' refuses a file whose byte length is AT or
 // above the longest string this Node makes, whatever its text (ReadFileUtf8 in Node's src/node_file.cc), so the last size it took
-// is one byte less — read from this Node, as it was, never a number fixed here. The engine's own local bound
+// is one byte less - read from this Node, as it was, never a number fixed here. The engine's own local bound
 // (LOCAL_PRIOR_SPEC_MAX_BYTES) is a ceiling above it on the Node versions this plugin runs on, and is kept as one.
 const PRIOR_MAX_BYTES = Math.min(bufferConstants.MAX_STRING_LENGTH - 1, LOCAL_PRIOR_SPEC_MAX_BYTES);
 // The earlier spec is read whole up to the size the command line's read took whole (PRIOR_MAX_BYTES), and the folder holding it may
@@ -96,7 +96,7 @@ const PRIOR_LIMITS = Object.freeze({
   maxBytes: PRIOR_MAX_BYTES, maxTotalBytes: PRIOR_MAX_BYTES, maxReadBytes: PRIOR_MAX_BYTES,
   maxScan: Number.MAX_SAFE_INTEGER, maxVisits: Number.MAX_SAFE_INTEGER,
 });
-// The one kind of earlier spec the run goes on without reading: a link or a hard link, which it declines to read through — and only
+// The one kind of earlier spec the run goes on without reading: a link or a hard link, which it declines to read through - and only
 // one the capture MET as one, its own entry a link (or, for a hard link, a regular file the listing already saw with other names).
 // A file that became one while it was read is a file that changed (node/sources.js), and is refused like any spec not read whole.
 const declined = (seen) => Boolean(seen && seen.identity)
@@ -120,7 +120,7 @@ async function capturePrior(outDir, { deps } = {}) {
   }
   const capture = await capturePriorSpec(replayed(answer), { maxBytes: PRIOR_MAX_BYTES });
   // Fail closed: a spec that is there but cannot be read (denied, not a file, too large, changing while it was read) is never
-  // taken for no spec at all — that would drop the language and plugin floor it pins and replace it on publication.
+  // taken for no spec at all - that would drop the language and plugin floor it pins and replace it on publication.
   if (capture.state === 'problem' || (capture.state === 'unsafe' && !declined(seen))) {
     return { refusal: priorRefusal(outDir, (seen && seen.cause) || capture.kind, { unlisted: Boolean(seen && seen.unlisted) }) };
   }
@@ -276,7 +276,7 @@ function outcomeWords(error, { outDir, specOnDisk }) {
     const done = named[facts.confirmed] ? `had already replaced ${named[facts.confirmed]}` : 'had replaced nothing yet';
     return `This download ${done} when this error came, and whether it replaced ${named[facts.unknown] || 'more'} is not known: ${verify}`;
   }
-  // Dispatched with no answer back (or an outcome with no facts): any of the files may have been replaced. Fail closed — never "nothing".
+  // Dispatched with no answer back (or an outcome with no facts): any of the files may have been replaced. Fail closed - never "nothing".
   return `Whether this download replaced the files under ${outDir} is not known: ${verify}`;
 }
 
@@ -409,7 +409,7 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
     warn: (line) => stderr.write(line),
     priorSpec: priorHeld(prior),
     ...(managed ? { managed: managed.staging } : {}),
-    // The baseline names the app as the spec read names it — its saved layer's unique name, the layer the whole read came from — not
+    // The baseline names the app as the spec read names it - its saved layer's unique name, the layer the whole read came from - not
     // as the run was opened for (the name it was given, compared without case). A draft app is named this way too: its published
     // projection has no name, and a baseline stamped with none is one the next build refuses (deployed-baseline.js readBaseline).
     writeBaseline: (dir, spec, options) => writeBaseline(dir, spec, { ...options, appUniqueName: (spec && spec.app && spec.app.uniqueName) || options.appUniqueName }),
@@ -473,7 +473,7 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
   const source = transport ? tokens : signedIn || commandTokens();
   const openRun = () => { if (source && typeof source.openRun === 'function') source.openRun(); };
   if (!transport) {
-    // Every run the command opens signs as the principal the command's first token was issued to — the sign-in probe's, read from
+    // Every run the command opens signs as the principal the command's first token was issued to - the sign-in probe's, read from
     // its own claims (host/node/engine-node-tokens.js `reuseProcessToken`): a token the Azure CLI then hands out for another account
     // faults the run's session, so nothing more is sent and nothing is published.
     socket = nodeEngineHttp(env, source);

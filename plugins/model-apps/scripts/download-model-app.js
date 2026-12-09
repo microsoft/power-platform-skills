@@ -4,7 +4,7 @@
 // editable app-spec + page codeFiles. The vendored appApi.get uses RetrieveUnpublishedMultiple for
 // both header and sitemap, so membership must use that same current state, not the published layer.
 // Reconstructs the app (sitemap -> appShell), ALL its generative
-// pages (read through the SDK, incl. Maker-authored), its entities (minimal — the build reuses
+// pages (read through the SDK, incl. Maker-authored), its entities (minimal - the build reuses
 // existing tables idempotently), the icon web resources, and its solution, via hydrate-spec.
 //
 // Usage: node download-model-app.js --env <orgUrl> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <file>]
@@ -47,22 +47,22 @@
 //
 // A page's key is its identity in a rebuild, so a download keeps the key each page already has: the one the app's page manifest binds to it, then the one an
 // earlier download of the SAME app gave it (the app-spec.json already in --out, when its app.uniqueName is this app's). If that earlier spec gives a page keys that
-// cannot be told apart — one key to two pages, or two keys to one page — and the manifest does not bind the page, the download stops without writing anything:
+// cannot be told apart - one key to two pages, or two keys to one page - and the manifest does not bind the page, the download stops without writing anything:
 // `{ ok: false, code: 'page-keys-ambiguous', error, pages }`. Correct the file and download again, or pass --reset-page-keys to give exactly those pages fresh
 // keys (minted in page-id order; every other page keeps its key). The switch is a decision about every environment that holds a copy of the earlier spec: it
 // binds each key to the page it built there, so a fresh key can make that copy update another page.
 //
 // The app's navigation titles are written in the language a rebuild resolves, and a download writes them only in a language it KNOWS: --language-code <lcid> (read as the build and verify
-// read it), else the `languageCode` the app-spec.json already in --out pins, else the environment's base language. When none of the three gives one — the base language could not be read —
+// read it), else the `languageCode` the app-spec.json already in --out pins, else the environment's base language. When none of the three gives one - the base language could not be read -
 // the download stops without writing anything, `{ ok: false, code: 'navigation-language-unknown', error }`: titles read in a guessed language could overwrite the right ones on the next
 // rebuild. Run it again, or pass --language-code. The flag only decides the language the titles are read in: it is not written into the spec (a pin there is the author's), and a flag that
 // names another language than the spec on disk pins is refused (`navigation-language-conflict`).
 //
-// A page's connector and Custom API bindings are written into the spec (`pages[].connectorBindings`, `pages[].actionBindings`) when the spec can state a list WHOLE — every key one of the properties the
-// references document, every value of a shape known to be safe (host/page-bindings.js, which holds the threat model and every sink) — so a rebuild keeps them in this environment and writes them into another
+// A page's connector and Custom API bindings are written into the spec (`pages[].connectorBindings`, `pages[].actionBindings`) when the spec can state a list WHOLE - every key one of the properties the
+// references document, every value of a shape known to be safe (host/page-bindings.js, which holds the threat model and every sink) - so a rebuild keeps them in this environment and writes them into another
 // one. A list holding anything else (a connection id, a credential, a property this plugin does not know) is left out whole, named by its place and the vetted property, never a value or an unrecognized key,
-// and stays on the page. What a rebuild cannot make in another environment — the connection references and the connections behind them, the Custom APIs, the service resources a connector binding points at
-// — is said on stderr and in the JSON result as `pageBindings` (pageBindingsReport): { pages, neededInTarget, notCarried?, note }. It is left out of the result when no page holds a binding and none had to be left out; a list the spec cannot state is never a refusal (see parseDownloadedPages).
+// and stays on the page. What a rebuild cannot make in another environment - the connection references and the connections behind them, the Custom APIs, the service resources a connector binding points at
+// - is said on stderr and in the JSON result as `pageBindings` (pageBindingsReport): { pages, neededInTarget, notCarried?, note }. It is left out of the result when no page holds a binding and none had to be left out; a list the spec cannot state is never a refusal (see parseDownloadedPages).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -90,21 +90,21 @@ const { resolveAppId } = require('../engine/read/app-identity.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { engineRoutePrior, signInCheck, downloadThroughEngine } = lazyFunctions(() => require('./host/app-read-download.js'));
 
 // The page keys an earlier download of this app left in the output folder: { keys, conflicts, problem, unidentified }, read from the app-spec.json this
-// download is about to replace (the working folder of an edit session holds it). A key is a page's identity in a rebuild — a copy of that spec deployed to
-// another environment binds each key to the page it created there — so a page whose id is read again keeps the key it had, whatever it is called now or
+// download is about to replace (the working folder of an edit session holds it). A key is a page's identity in a rebuild - a copy of that spec deployed to
+// another environment binds each key to the page it created there - so a page whose id is read again keeps the key it had, whatever it is called now or
 // however the names sort, instead of being given one afresh (assignPageKeys).
 //
 // What is read of the file is each page's `pageId` and `key`, and `app.uniqueName` to tell this app's spec from any other:
 //   { "app": { "uniqueName": "contoso_app" }, "pages": [ { "key": "work-order", "pageId": "10000000-0000-4000-8000-000000000001", ... }, ... ] }
-// A page id does not say which app a key belongs to — a page can be in several apps, each with its own page manifest and so its own keys — so the file is
+// A page id does not say which app a key belongs to - a page can be in several apps, each with its own page manifest and so its own keys - so the file is
 // this app's only when it SAYS so: `app.uniqueName` is a text and is this app's unique name. The name is read as the build reads an app's identity
 // (appUniqueName, engine/contract/app-unique-name.js) and compared without case, as Dataverse compares unique names (host/deployed-baseline.js readBaseline does the same).
-// A gap is never a wildcard. A spec that names another app is skipped. One that names none is skipped too — an authored spec derives its identity from its
-// publisher prefix and name and writes none, and a hand edit can leave a null, a blank or a number — and is reported (`unidentified`) when it held keys that
+// A gap is never a wildcard. A spec that names another app is skipped. One that names none is skipped too - an authored spec derives its identity from its
+// publisher prefix and name and writes none, and a hand edit can leave a null, a blank or a number - and is reported (`unidentified`) when it held keys that
 // could have been used. (The identity appUniqueName derives for such a spec is a guess at what the build would create, not something the file says.)
 //
 // `keys` (Map<lower-cased page id, key>) holds the entries that are clear. An entry with no id or no key, or a key outside the key grammar, is skipped.
-// A key given to two pages, or a page given two keys, is ambiguous — the file was edited by hand — and is kept for none of them; each such group is in
+// A key given to two pages, or a page given two keys, is ambiguous - the file was edited by hand - and is kept for none of them; each such group is in
 // `conflicts` as { keys, pageIds }: one page and the keys it is given, or one key and the pages it is given to. With `livePageIds`, only the rows of those
 // pages are read at all: a row of a page the app no longer has says nothing about a page it has, so it neither voids a clear key nor makes a conflict.
 //
@@ -132,8 +132,8 @@ function specFileReaders(specPath) {
 
 async function main(deps = {}) {
   const argv = deps.argv || process.argv.slice(2);
-  // Test seam: every side effect of main() — the process streams and exit, the result printer, the
-  // auth probe, and the helpers that reach Dataverse — can be replaced. Each call still names the
+  // Test seam: every side effect of main() - the process streams and exit, the result printer, the
+  // auth probe, and the helpers that reach Dataverse - can be replaced. Each call still names the
   // real function (`io.emitResult(...)`), so a reader, and the source-level contract tests, see which runs.
   const io = {
     stderr: deps.stderr || process.stderr,
@@ -149,7 +149,7 @@ async function main(deps = {}) {
     known: ['env', 'app', 'out', 'output', 'allow-lossy-download', 'reset-page-keys', 'language-code', 'languageCode', 'include-capabilities', 'include-managed', 'managed-manifest'],
     needValue: ['env', 'app', 'out', 'output', 'language-code', 'languageCode', 'managed-manifest'],
   });
-  if (flagError) { makeWritesBlocking(io.stderr); io.stderr.write(`✗ ${flagError}\n${USAGE}\n`); io.exit(1); return; }
+  if (flagError) { makeWritesBlocking(io.stderr); io.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`); io.exit(1); return; }
   const env = flags.env;
   const appArg = flags.app || positional[0];
   const outArg = flags.out || flags.output;
@@ -164,7 +164,7 @@ async function main(deps = {}) {
   const managedManifestFile = typeof flags['managed-manifest'] === 'string' ? flags['managed-manifest'] : '';
   if (includeManaged !== !!managedManifestFile) {
     makeWritesBlocking(io.stderr);
-    io.stderr.write(`✗ --include-managed and --managed-manifest <file> are given together: --include-managed names what to restore, --managed-manifest the binding store it is restored from\n${USAGE}\n`);
+    io.stderr.write(`\u2717 --include-managed and --managed-manifest <file> are given together: --include-managed names what to restore, --managed-manifest the binding store it is restored from\n${USAGE}\n`);
     io.exit(1);
     return;
   }
@@ -174,13 +174,13 @@ async function main(deps = {}) {
     return;
   }
   // The language the navigation titles are read in, when the operator names one: read exactly as the build and verify read the flag. A value that is no LCID, or a pair that disagrees, is refused
-  // here, before anything is opened — titles read in a language the operator did not mean would be written into the spec as if they were the app's.
+  // here, before anything is opened - titles read in a language the operator did not mean would be written into the spec as if they were the app's.
   let languageFlag;
   try {
     languageFlag = readLanguageCodeFlag(flags);
   } catch (e) {
     makeWritesBlocking(io.stderr);
-    io.stderr.write(`✗ ${e.message}\n${USAGE}\n`);
+    io.stderr.write(`\u2717 ${e.message}\n${USAGE}\n`);
     io.exit(1);
     return;
   }
@@ -207,10 +207,10 @@ async function main(deps = {}) {
     });
     return;
   }
-  // AB#6686427 — prove the ambient Azure CLI identity can actually reach this org BEFORE any read.
+  // AB#6686427 - prove the ambient Azure CLI identity can actually reach this org BEFORE any read.
   // Every read below is best-effort by design (a tenant without a setting definition, or a caller
   // without access to one artifact class, must still produce a usable spec), so an auth failure does
-  // not surface as an error here — it degrades to an EMPTY spec: no forms, no views, no columns, and
+  // not surface as an error here - it degrades to an EMPTY spec: no forms, no views, no columns, and
   // guessed primary attributes, reported as a success. That is AB#6686423's symptom, and this is the
   // gate that stops it being mistaken for a round-trip gap.
   // The socket the run's Dataverse requests go out on (host/node-transport.js): this check's, and the download SDK's.
@@ -220,7 +220,7 @@ async function main(deps = {}) {
   // An INCONCLUSIVE probe must not block: it goes through a client with a weaker retry policy than
   // the one the download itself uses, so a transient 5xx here would otherwise fail a run that would
   // have succeeded. Surface it and continue.
-  if (auth.inconclusive) io.stderr.write(`⚠ ${auth.error}\n`);
+  if (auth.inconclusive) io.stderr.write(`\u26a0 ${auth.error}\n`);
   return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities, includeManaged }, ...(includeManaged ? { managedManifestFile, connections: deps.connections } : {}) });
 }
 

@@ -1,6 +1,6 @@
 'use strict';
 // The explicit managed download's persona proof (download-model-app.js --include-managed --managed-manifest <file>): a persona a
-// restored declared process flow's `securityRoles` name, read back from the role a build made for it — written only when a
+// restored declared process flow's `securityRoles` name, read back from the role a build made for it - written only when a
 // rebuild of the downloaded spec provably leaves that role EXACTLY as it is.
 //
 // WHY exactness, not a best guess. `personas[]` is not a reference to a role: a build OWNS the persona's role. It reuses the
@@ -46,7 +46,7 @@ const JOB_NAME = 'Privileges read from the environment';
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent
 const ROLE_COMPONENT = 20;
 // Every table with the privileges it exposes, in one metadata read: what maps a held privilege id back to its table. A row:
-//   { "LogicalName": "account", "Privileges": [ { "PrivilegeId": "<guid>", "Name": "prvReadAccount", "PrivilegeType": "Read", … } ] }
+//   { "LogicalName": "account", "Privileges": [ { "PrivilegeId": "<guid>", "Name": "prvReadAccount", "PrivilegeType": "Read", ... } ] }
 // Metadata is answered whole (no paging); an answer that says otherwise is not trusted.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
 const TABLES_PATH = '/EntityDefinitions?$select=LogicalName,Privileges';
@@ -154,7 +154,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!app || !app.ok) return refuse(`whether the app is associated with its role could not be read (${(app && app.reason) || 'no answer'})`);
     const appAccess = app.roleIds.includes(roleId);
 
-    // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } — the mask is a bitmask (depthFromMask).
+    // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } - the mask is a bitmask (depthFromMask).
     let privRows;
     try {
       privRows = await query('roleprivileges', { select: ['privilegeid', 'privilegedepthmask'], filter: `roleid eq ${roleId}`, paginate: true });

@@ -10,13 +10,13 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 
 // --- web resources whose publication the SDK could not confirm ---------------------------------------------------------------------------------------------
 // The bundled SDK reads a web resource's PUBLISHED content back after every create and every write of content it publishes, and throws
-// WEB_RESOURCE_UNVERIFIED when its publish failed or the read-back could not confirm the content — AFTER the row exists, with its id:
+// WEB_RESOURCE_UNVERIFIED when its publish failed or the read-back could not confirm the content - AFTER the row exists, with its id:
 //   { code: 'WEB_RESOURCE_UNVERIFIED', id: '<guid>', webResourceName: '<name>' (after a create), message: "Web resource '<name>' (<id>) was written,
-//     but publishing it failed, so whether its published content is what was sent is unconfirmed (<the failure>). …", cause: <the failure, not enumerable> }
+//     but publishing it failed, so whether its published content is what was sent is unconfirmed (<the failure>). ...", cause: <the failure, not enumerable> }
 // The row is therefore never created again (a second create of the name is refused), and its content may be what was written, the old content, or
 // none. What the build does about it is the same at every site that writes one (the spec's web resources, the generated app icon, the page manifest):
-// it records the row — in the run's result, and in the workspace (host/web-resource-records.js), so that the run that follows writes its content again
-// by id instead of reusing it untouched (the page manifest: unless its published copy already holds what that run would write, which it keeps) — adds it
+// it records the row - in the run's result, and in the workspace (host/web-resource-records.js), so that the run that follows writes its content again
+// by id instead of reusing it untouched (the page manifest: unless its published copy already holds what that run would write, which it keeps) - adds it
 // to the solution as the success path does, and stops with what a run again does.
 const isUnconfirmedWrite = (e) => Boolean(e) && e.code === 'WEB_RESOURCE_UNVERIFIED' && typeof e.id === 'string' && e.id.length > 0;
 // The SDK's answer to a write by an id whose row is gone: HTTP 404 (`ensureSuccess` throws it as a ConnectionError).
@@ -24,12 +24,12 @@ const isGoneRow = (e) => Boolean(e) && e.code === 'CONNECTION_ERROR' && e.status
 const contentOf = (options) => (options.contentBase64 !== undefined ? { contentBase64: options.contentBase64 } : { content: options.content });
 
 // The error a step stops with for such a row: the SDK's own words (which name the row, its id, why its publication is unconfirmed, and the SDK call
-// that recovers it), then the plugin's — what this build did with the row and what a run again does, which makes that call. Its code is the SDK's, so the
+// that recovers it), then the plugin's - what this build did with the row and what a run again does, which makes that call. Its code is the SDK's, so the
 // runner's halt carries it, and the SDK's error is its cause: the build's retry reads that as the wrapper it is (host/retry-policy.js, CAUSE_WRAPPER_CODES),
 // judged by the failure the SDK's error carries, and run again when it carries none.
 // What a run again does is not the same at every site. The spec's web resources and the generated icon are written again by id whatever was published
 // (writeOwnedWebResource). The page manifest is first compared with its PUBLISHED copy, and written again only where that copy is not the content the run
-// would write (persistPageManifest, `comparesPublished`): live, a manifest created and never published — each of its publishes refused — was read back
+// would write (persistPageManifest, `comparesPublished`): live, a manifest created and never published - each of its publishes refused - was read back
 // with that content by the run that followed (the build's own retry), and kept, its record cleared. So its stop says so, and does not promise a write.
 function unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished = false }) {
   const solution = inSolution === true ? 'added it to the solution' : `could not add it to the solution (${(inSolution && inSolution.message) || inSolution}; a run again adds it)`;
@@ -37,11 +37,11 @@ function unconfirmedWebResource(error, { name, recorded, inSolution, comparesPub
     ? 'it reads the published copy and keeps it if it already holds the content that build would write; otherwise it writes the content again by that id, publishes it and reads it back (the call the message names is made for you)'
     : 'it writes the content again by that id, publishes it and reads it back (the call the message names is made for you)';
   const remedy = recorded
-    ? `this build recorded the row as its own and ${solution}. Its publication is UNCONFIRMED, not lost: run the build again — ${nextRun}.`
+    ? `this build recorded the row as its own and ${solution}. Its publication is UNCONFIRMED, not lost: run the build again \u2014 ${nextRun}.`
     : `this build ${solution}, but could not save its local recovery record. Its publication is UNCONFIRMED, not lost: this build will not automatically retry it without that record. Write its content again by the id above in Power Apps once the cause is resolved; keep the same writable build workspace for automatic recovery.`;
   // SDK updates report only the id; the build also knows the authored name, which is what a maker needs to find the resource.
   const detail = error.webResourceName ? error.message : `Web resource '${name}' (${error.id}): ${error.message}`;
-  const failure = Object.assign(serviceFailure(`${detail} — ${remedy}`, { cause: error }), { code: 'WEB_RESOURCE_UNVERIFIED', id: error.id });
+  const failure = Object.assign(serviceFailure(`${detail} \u2014 ${remedy}`, { cause: error }), { code: 'WEB_RESOURCE_UNVERIFIED', id: error.id });
   // A phase replay without a saved identity could create the name again when the row has no published layer. Likewise, a permanent
   // solution-add refusal must be resolved first even when the publish itself was transient.
   if (!recorded || (inSolution !== true && retryPolicyFor(inSolution) === RETRY.NEVER)) failure.transient = false;
@@ -77,7 +77,7 @@ async function checkRecordedWebResourceName(provision, name, id) {
   throw Object.assign(refusal(`Web resource '${name}' was recorded as ${id}, but that id now reads as ${row && typeof row.name === 'string' ? `'${row.name}'` : 'a row with no verifiable name'}. Refusing to overwrite it; inspect the row and resolve the local recovery record before rebuilding.`), { code: 'WEB_RESOURCE_IDENTITY_CONFLICT' });
 }
 
-// Write a web resource the build OWNS by name — the spec's, or the generated app icon — and add it to the solution: create it, or, when an earlier run
+// Write a web resource the build OWNS by name - the spec's, or the generated app icon - and add it to the solution: create it, or, when an earlier run
 // of this build wrote it and could not confirm its publication (`recordedId`, from the record), write its content again by that id, which publishes and
 // verifies it again. The entry is cleared only once that write verified and the row is in the solution. A row that is gone by then (404) is created as on
 // a first build. Answers the row's id. A web resource of that name that the record does not hold is the caller's to reuse untouched, as before.
@@ -114,7 +114,7 @@ async function writeOwnedWebResource(provision, unconfirmed, sol, options, recor
   return created.id;
 }
 
-// Runs a write of a web resource and hands the id of the row it leaves to `keep` — when the write stops the step because the row's publication
+// Runs a write of a web resource and hands the id of the row it leaves to `keep` - when the write stops the step because the row's publication
 // could not be confirmed too (isUnconfirmedWrite: the row exists, under `error.id`), so the run's result names the row either way.
 async function keepRowOf(write, keep) {
   try {

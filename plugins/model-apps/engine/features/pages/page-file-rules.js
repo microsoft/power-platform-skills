@@ -1,12 +1,12 @@
 'use strict';
-// Where a generated page may be written, as far as the NAME alone can say — the lexical half of the one page-file rule
+// Where a generated page may be written, as far as the NAME alone can say - the lexical half of the one page-file rule
 // (scripts/host/page-file-targets.js pageFileProblems, which adds the checks that read the disk when it is given a working
 // directory). It is plain JavaScript with no host API, so the page plan (features/pages/page-plan.js), which runs no disk check,
 // holds every target to it in any host, and the Node rule runs the very same checks in the very same order before its own.
 // The raw shapes refused, and why, are listed at the head of host/page-file-targets.js; each is one problem code here:
 //   empty  absolute  backslash  traversal  unportable  shell  extension  collision
-// A host that reads a disk hands its checks in as `disk` (see pageTargetProblems): they run where the Node rule always ran them —
-// after a written name's lexical checks and before the collision check of the plan's own names — so the problems keep their order.
+// A host that reads a disk hands its checks in as `disk` (see pageTargetProblems): they run where the Node rule always ran them -
+// after a written name's lexical checks and before the collision check of the plan's own names - so the problems keep their order.
 
 const { normalizePath } = require('../../support/logical-path.js');
 
@@ -14,8 +14,8 @@ const { normalizePath } = require('../../support/logical-path.js');
 // of one name are one identity too.
 const identityOf = (name) => name.normalize('NFC').toLowerCase();
 
-// Windows cannot store these as a file or folder name — a device name (with any extension), a reserved
-// character, or a trailing dot or space — and `:` is worse than refused: `page:alt.tsx` writes an NTFS
+// Windows cannot store these as a file or folder name - a device name (with any extension), a reserved
+// character, or a trailing dot or space - and `:` is worse than refused: `page:alt.tsx` writes an NTFS
 // alternate data stream `alt.tsx` on a file `page`, so the page lands where no one looks. Checked on
 // every platform, for the same reason as backslashes: one plan must mean the same files everywhere.
 // See: https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions
@@ -27,7 +27,7 @@ function unportableSegment(segment) {
   if (/[. ]$/.test(segment)) return ['a trailing dot or space', unstorable];
   if (WINDOWS_DEVICE.test(segment)) return ['a Windows device name', unstorable];
   // An 8.3 short-name form. On a drive that keeps short names (the system drive, by default)
-  // `REPORT~1.TSX` can BE `report-dashboard-a.tsx`, so two planned pages would be one file — and whether
+  // `REPORT~1.TSX` can BE `report-dashboard-a.tsx`, so two planned pages would be one file - and whether
   // they are depends on which was written first. No page name needs one. Windows stores the name fine;
   // the problem is what it can refer to.
   if (/~\d/.test(segment)) return ['a Windows short-name form (`~1`)', 'which on Windows can be the short name of another file'];
@@ -45,7 +45,7 @@ const SHELL_SAFE = /[\p{L}\p{N}\p{M}._-]/u;
 
 // Absolute on either platform, or drive-relative: `/x`, `\x` and `\\server\share` (path.posix.isAbsolute, path.win32.isAbsolute),
 // `C:\x` and `C:/x` (path.win32.isAbsolute), and `C:x`, which path.win32.isAbsolute calls relative yet Windows resolves against
-// that drive's current directory — anywhere on the machine. Written out, so the rule reads nothing of a host's path module.
+// that drive's current directory - anywhere on the machine. Written out, so the rule reads nothing of a host's path module.
 const ABSOLUTE = /^(?:[\\/]|[A-Za-z]:)/;
 
 /**

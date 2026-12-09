@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // app-builder builder: turn a validated App Spec into a model-driven app via the
-// headless @maker-studio/cds-maker-sdk (vendored, self-contained — see scripts/vendor/).
-// Auth is the caller's: an az-token HttpClient is injected into the SDK. Idempotent — new,
+// headless @maker-studio/cds-maker-sdk (vendored, self-contained - see scripts/vendor/).
+// Auth is the caller's: an az-token HttpClient is injected into the SDK. Idempotent - new,
 // existing, and mixed environments all work. Dry-run by default; --apply writes.
 //
 // Usage:
@@ -59,7 +59,7 @@ const applySnapshotStore = require('./host/apply-snapshot-store.js');
 const { envTruthy } = require('./host/interaction-mode.js');
 // Auto-verify: after a successful --apply the build can reconcile the spec against what actually
 // deployed, so a silent partial build surfaces in the same run instead of only on a separate manual
-// `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY — same code the
+// `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY - same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
 const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readerFor } = require('./verify-model-app.js');
@@ -122,7 +122,7 @@ const entryCaptures = () => ({
 });
 
 // The build's rules (engine/build/apply-rules.js), made over this entry's own bindings: each member calls its binding bare, as the
-// rule called it here — a function taken at import, or in its lazy group at the first call of any.
+// rule called it here - a function taken at import, or in its lazy group at the first call of any.
 const { gatePredicates, validateForBuild, parseLanguageCode, persistAppliedBaseline } = createApplyRules({
   protectedConfigurationInPlay: bare(protectedConfigurationInPlay), openerPorts: OPENER_PORTS, validateAppSpec: bare(validateAppSpec),
   normalizeLanguageCode: bare(normalizeLanguageCode), writeBaseline: bare(writeBaseline),
@@ -212,7 +212,7 @@ async function buildModelApp(spec, opts, deps) {
 
 // The cut between the command's two halves. A dry run (no --apply) is the engine's plan body (engine/build/plan-body.js), over the
 // caller's own `deps` and, where they have none, what this process holds (NODE_PLAN, host/build-apply-ports.js nodePlanOver): the run's
-// id, the wait, the clock and the draw of a retry's backoff, and — for a caller with no root, as buildModelAppHeld makes them — the create
+// id, the wait, the clock and the draw of a retry's backoff, and - for a caller with no root, as buildModelAppHeld makes them - the create
 // port, the connection inventory and a publication barrier, each through this entry's own binding at the moment the body asks. An apply
 // is buildModelAppHeld below.
 const NODE_URL = Object.freeze({ parse: (text) => require('./host/contract-host.js').parseUrlFacts(text) });
@@ -235,7 +235,7 @@ const APPLY_HOST = applyHostOver(applyCaptures, NODE_PLAN, OPENER_PORTS);
 const { buildModelAppHeld } = lazyFunctions(() => require('../engine/build/apply-body.js').createApplyBody(APPLY_HOST));
 
 // The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host runBuildCommand chose: progress goes to this
-// process's stderr, read here — `process` is this entry's own binding, which a host that loads the entry may give it — the stream and
+// process's stderr, read here - `process` is this entry's own binding, which a host that loads the entry may give it - the stream and
 // its writer at each write, before the line is made; the build and its preflight read are this entry's own functions, handed on as
 // they are.
 const { runApplyCommand } = lazyFunctions(() => require('../engine/build/apply-run.js'));
@@ -270,13 +270,13 @@ async function main() {
   // The declared flag contract, enforced before anything else runs.
   //
   // `needValue` lists every flag whose MISSING value would be read as a default rather than an
-  // error — critically the phase selectors, where a bare `--only` is dropped by
+  // error - critically the phase selectors, where a bare `--only` is dropped by
   // list()/stagePhasesOrResolve and silently resolves to the full phase set. `--apply --only` must
   // not become a full apply on this destructive tool.
   //
   // validateFlags additionally rejects an unrecognised flag, which parseArgs would otherwise drop
   // while swallowing the token after it. Measured before this guard: `--stage ui` planned 3 steps
-  // but the one-letter typo `--stagee ui` planned all 9 and still exited 0 — a caller who believed
+  // but the one-letter typo `--stagee ui` planned all 9 and still exited 0 - a caller who believed
   // they had scoped an apply to the UI phases got a full data-model apply with no diagnostic.
   const flagError = validateFlags(argv, {
     known: ['env', 'spec', 'apply', 'sample-data', 'publish', 'verify', 'changed-only', 'no-live-plan', 'preview-push',
@@ -286,7 +286,7 @@ async function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   // validateFlags has already rejected a bare or empty --env/--spec: each is now absent or a non-empty string.
@@ -301,24 +301,24 @@ async function main() {
   // --stage/--only/--skip/--from/--to range is ambiguous and rejected up front.
   const changedOnly = flags['changed-only'] === true;
   if (changedOnly && (flags.stage || flags.only || flags.skip || flags.from || flags.to)) {
-    process.stderr.write('✗ --changed-only cannot be combined with --stage/--only/--skip/--from/--to — it selects its own phases.\n');
+    process.stderr.write('\u2717 --changed-only cannot be combined with --stage/--only/--skip/--from/--to \u2014 it selects its own phases.\n');
     process.exit(1);
   }
   // --preview-push previews against the live environment, so it needs the live plan it builds on (a dry run
   // with the live plan only), and an apply has nothing to preview. Refused like every other flag conflict here.
   if (flags['preview-push'] === true && (flags.apply === true || flags['no-live-plan'] === true)) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ --preview-push runs on a dry run with the live plan; drop --apply / --no-live-plan\n${USAGE}\n`);
+    process.stderr.write(`\u2717 --preview-push runs on a dry run with the live plan; drop --apply / --no-live-plan\n${USAGE}\n`);
     process.exit(1);
   }
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
-  const decided = await require('./host/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`⚠ ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`✗ ${decided.message}`)); // a dashboard key: record it, then stop
+  const decided = await require('./host/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
   if (authorization.error) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${authorization.error}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${authorization.error}\n${USAGE}\n`);
     process.exit(1);
   }
   // --deployment-settings <file>: per-environment environment variable values and connection reference connections, in the shape
@@ -333,7 +333,7 @@ async function main() {
       settingsText = fs.readFileSync(settingsPath, 'utf8');
     } catch (err) {
       makeWritesBlocking(process.stdout, process.stderr);
-      process.stderr.write(`✗ --deployment-settings: cannot read ${settingsPath} (${(err && err.code) || 'error'})\n`);
+      process.stderr.write(`\u2717 --deployment-settings: cannot read ${settingsPath} (${(err && err.code) || 'error'})\n`);
       process.exit(1);
     }
     let settings;
@@ -341,13 +341,13 @@ async function main() {
       settings = JSON.parse(settingsText.replace(/^\uFEFF/, ''));
     } catch {
       makeWritesBlocking(process.stdout, process.stderr);
-      process.stderr.write(`✗ --deployment-settings: ${settingsPath} is not valid JSON\n`);
+      process.stderr.write(`\u2717 --deployment-settings: ${settingsPath} is not valid JSON\n`);
       process.exit(1);
     }
     const bindings = readDeploymentBindings(settings, spec);
     if (bindings.errors.length) {
       makeWritesBlocking(process.stdout, process.stderr);
-      process.stderr.write(`✗ --deployment-settings: ${bindings.errors.join('; ')}\n`);
+      process.stderr.write(`\u2717 --deployment-settings: ${bindings.errors.join('; ')}\n`);
       process.exit(1);
     }
     configurationBindings = bindings;
@@ -364,19 +364,19 @@ async function main() {
   const phases = stagePhasesOrResolve({ stage: flags.stage, only: list(flags.only), skip: list(flags.skip), from: flags.from, to: flags.to });
   // Phases that stamp an authoring language onto something. `data-model` writes Dataverse label
   // objects; `forms`, `dashboards` and `app-shell` write FormXML `<labels>` and sitemap
-  // `<Titles><Title LCID=…>` through the SDK, which since #455 takes the LCID as a construction
+  // `<Titles><Title LCID=...>` through the SDK, which since #455 takes the LCID as a construction
   // option. Anything else (views, pages, web-resources, publish, sample-data) creates no labels.
   //
   // This list must stay in step with what actually consumes the language. When it drifted before,
   // the warning told users the flag was ignored on `--stage ui` at the same time as the build was
-  // faithfully applying it — worse than no warning, because it stops them investigating.
+  // faithfully applying it - worse than no warning, because it stops them investigating.
   const LANGUAGE_CONSUMING_PHASES = ['data-model', 'forms', 'dashboards', 'app-shell'];
   // A selector that excludes ALL of them makes the flag a genuine no-op. Say so rather than accept
   // it silently: a user who passed --language-code believes their labels are being pinned, and
   // finding out otherwise means re-running the whole build.
   if (languageCode !== undefined && Array.isArray(phases) && phases.length
       && !phases.some((p) => LANGUAGE_CONSUMING_PHASES.includes(p))) {
-    process.stderr.write(`⚠ --language-code ${languageCode} has no effect for the selected phases (${phases.join('·')}) — none of them create labels (${LANGUAGE_CONSUMING_PHASES.join(', ')} do).\n`);
+    process.stderr.write(`\u26a0 --language-code ${languageCode} has no effect for the selected phases (${phases.join('\u00b7')}) \u2014 none of them create labels (${LANGUAGE_CONSUMING_PHASES.join(', ')} do).\n`);
   }
   const opts = {
     apply: flags.apply === true,
@@ -410,10 +410,10 @@ async function main() {
     ...(flags['preview-push'] === true ? { previewPush: true } : {}),
   };
   // An APPLY runs under the app's build lease from here to its result (host/app-operation-lease.js): taken after the arguments, the spec and the
-  // paths have been checked, and BEFORE the auth check, the language read, the SDK's workspace, the journal, the baseline and the snapshot — so a
+  // paths have been checked, and BEFORE the auth check, the language read, the SDK's workspace, the journal, the baseline and the snapshot - so a
   // second apply of the same app in this workspace is refused (`build-locked`: on stderr, exit 1, no stdout JSON) before it sends a request or
   // touches a file another build is using. The lease covers the build's automatic re-runs and their waits, the settlement of a halt, the inline
-  // verify, the SDK's cleanup and the baseline written last, and it is let go — in the `finally` of withAppBuildLease — before the result is
+  // verify, the SDK's cleanup and the baseline written last, and it is let go - in the `finally` of withAppBuildLease - before the result is
   // printed: emitResult ends the process, and a `finally` around it would never run. So the command's body ANSWERS its result, and it is printed
   // here, after the release; an error it throws goes on to main().catch the same way. A dry run reads only, and takes no lease.
   // --acknowledge-quarantined-configuration: the raw quarantine ids, validated against the workspace inside runBuildCommand (under the
@@ -431,7 +431,7 @@ async function main() {
   }
   // A dry run is the engine's `app.plan` (engine/build/plan-run.js), over this machine's ports (host/build-plan-ports.js) and the plan host; an apply is runBuildCommand, on the engine's build host (engine/build/host-select.js). A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
   if (!opts.apply) return planThroughEngine(command, opts).then(finishBuild);
-  return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
+  return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
 }
 
 // The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
@@ -442,8 +442,8 @@ async function finishBuild(outcome) {
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.
 let completionRun = null;
 
-// A dry run through the engine (`app.plan`). The engine checks the request — its shape, the capabilities, the local profile and the
-// rollout flags of every App Spec feature the spec uses — and then runs the plan (engine/build/plan-run.js) over the files ports handed
+// A dry run through the engine (`app.plan`). The engine checks the request - its shape, the capabilities, the local profile and the
+// rollout flags of every App Spec feature the spec uses - and then runs the plan (engine/build/plan-run.js) over the files ports handed
 // here (host/build-plan-ports.js): the answer, and everything printed on the way, is what the command line's dry run printed before. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
 function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
   const files = {

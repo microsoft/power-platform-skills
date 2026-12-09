@@ -1,6 +1,6 @@
 'use strict';
-// spec.writeDoc — the design document of an App Spec FILE, written to a file: `model-app-plan.md` beside the spec, or where the caller
-// names (write-app-spec-doc.js). It reads the spec, draws the document and its design gaps as spec.render's doc view does (renderDoc —
+// spec.writeDoc - the design document of an App Spec FILE, written to a file: `model-app-plan.md` beside the spec, or where the caller
+// names (write-app-spec-doc.js). It reads the spec, draws the document and its design gaps as spec.render's doc view does (renderDoc -
 // with `envUrl`, after reading, read-only, which roles the app has there), and writes it. It changes nothing in an environment; the one
 // thing it writes is the caller's local file, through the host's files port.
 //
@@ -61,7 +61,7 @@ module.exports = {
     // followed. A missing folder is made.
     ports.files.safeDir(ports.files.dirname(docPath), { create: true });
     // The one call that writes the document. The operation changes no environment, so a failure is answered as one that changed
-    // nothing — the write's own throw included, read and projected by the dispatcher as it always was: the engine cannot tell a write
+    // nothing - the write's own throw included, read and projected by the dispatcher as it always was: the engine cannot tell a write
     // that throws after saving from one refused before writing (a read-only file, a folder as the target), and a writer that saves and
     // then throws breaks the port's contract. What the engine itself knows is that the call RETURNED: from then on the document is
     // written, so a failure after it (an identity change found once the run ends) says what changed is not known (`wrote`).
@@ -69,7 +69,7 @@ module.exports = {
     wrote();
     return { docPath, bytes: utf8ByteLength(markdown), warnings: gaps };
   },
-  // The answer: the path the caller asked for (resolved by the host), the document's size, and the design gaps drawn from the spec — and,
+  // The answer: the path the caller asked for (resolved by the host), the document's size, and the design gaps drawn from the spec - and,
   // under safe diagnostics, from the projected evidence only.
   result: R.object({
     docPath: R.requested,

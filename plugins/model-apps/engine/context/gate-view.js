@@ -1,5 +1,5 @@
 'use strict';
-// The mark on every answer the view of a gate run that types its refusals gives — only a build write root's run does
+// The mark on every answer the view of a gate run that types its refusals gives - only a build write root's run does
 // (scope-lineage.js bindView `typed`, gates/refusal-count.js): the promise one of its members returned carries
 // it, own and fixed. It is how the compat SDK knows that what a transport its `withTransport(wrap)` was given answered came
 // through such a view, whose refusals it types at the view's exit (transport/sdk-session.js `guarded`, which reads the

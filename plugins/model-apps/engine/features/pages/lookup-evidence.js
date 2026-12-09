@@ -9,7 +9,7 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // Checks every `observed` lookup of the written plan against the successful JSON answer of scripts/get-lookup-metadata.js:
 //   { "ok": true, "tables": [ { "logicalName": "opportunity", "lookups": [ { "column": "customerid", "readProperty": "_customerid_value",
 //     "targets": ["account", "contact"], "paths": [ { "target": "account", "navigationProperty": "customerid_account",
-//     "referencedKey": "accountid" } ], "sharedPaths": [ … ] } ] } ] }
+//     "referencedKey": "accountid" } ], "sharedPaths": [ ... ] } ] } ] }
 // The column must be a lookup of that table with the same read property and the SAME COMPLETE target set, and every path the plan
 // records must be one of the concrete paths read (a shared path such as Owner's `ownerid` is not a target discriminator). A bare
 // `observed` claim with no such answer, a failed answer, or any mismatch is a problem: no network I/O happens here.
@@ -35,7 +35,7 @@ function lookupEvidenceProblems(writtenRead, evidence) {
         if (entry.table !== row.table || entry.column !== row.column) continue;
         const measured = (Array.isArray(lookup.paths) ? lookup.paths : []).find((candidate) => candidate && candidate.target === entry.target);
         if (!measured || measured.navigationProperty !== entry.navigation || measured.referencedKey !== entry.key) {
-          out.push(fail(`${label} → ${entry.target}: the path ${entry.navigation} / ${entry.key} is not a concrete path the evidence read`));
+          out.push(fail(`${label} \u2192 ${entry.target}: the path ${entry.navigation} / ${entry.key} is not a concrete path the evidence read`));
         }
       }
     }

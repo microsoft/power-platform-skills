@@ -1,6 +1,6 @@
 'use strict';
-// Generative pages through the bundled SDK: the plugin's one page backend. Its logic — every operation, and what each proves before it
-// answers — is engine/features/app/genpage-backend.js, which reaches nothing of the host; this file is its Node binding: it hands the backend the Node
+// Generative pages through the bundled SDK: the plugin's one page backend. Its logic - every operation, and what each proves before it
+// answers - is engine/features/app/genpage-backend.js, which reaches nothing of the host; this file is its Node binding: it hands the backend the Node
 // bindings it works with, the files it reads (the committed provenance of the vendored compiler) and the Node globals the backend read
 // when it used them, then exports what the backend answers under the names and in the order this module always had. What the backend
 // does, and why, is said there.
@@ -13,7 +13,7 @@
 //   - a module an operation needs (the maker SDK, the HTTP client, the CLI failure words, the app components) is required at the call;
 //   - a global (crypto.randomUUID, Date.now, Math.random, the timers, structuredClone, fs.rmSync, Buffer.from, TextDecoder) is looked up
 //     when the backend uses it. Date.now, Math.random and fs.rmSync are answered as values, which the backend calls with no receiver, as
-//     it called `deps.now || Date.now` and `(deps.rmSync || fs.rmSync)(…)`.
+//     it called `deps.now || Date.now` and `(deps.rmSync || fs.rmSync)(...)`.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -43,7 +43,7 @@ function bytesOf(body) {
   return null;
 }
 
-// The base called each library function and page read it took at load bare (`makeTempWorkspace(…)`): with no receiver, and it read
+// The base called each library function and page read it took at load bare (`makeTempWorkspace(...)`): with no receiver, and it read
 // nothing of the function itself. The engine calls a port group's member on its group (engine/support/required-ports.js, takePorts), so
 // each is handed as an arrow over the function this file loaded with: whatever the arrow is called on, the function is called bare. Not
 // `fn.bind(undefined)`: that reads the function's `bind` (and a bound function its `name` and `length`), which the base never did.
@@ -64,8 +64,8 @@ const backend = createGenpageBackend({
   modules: {
     makerSdk: () => require('./maker-sdk.js'),
     // These two answer an object of accessors, each reading its member of the module when the engine reads it: the engine destructures
-    // what an operation needs where the base destructured the module (`const { collectionRows } = …`), so the module is loaded, and its
-    // members read, at the same statement, the same ones in the same order — a member the operation does not use is never read. The
+    // what an operation needs where the base destructured the module (`const { collectionRows } = ...`), so the module is loaded, and its
+    // members read, at the same statement, the same ones in the same order - a member the operation does not use is never read. The
     // exports object is resolved ONCE per call, as the base's destructuring resolved it once: every member one operation reads comes from
     // it, even if the module's exports are replaced meanwhile, and the next operation resolves the then-current one afresh. Each module is
     // held under a name of its own in this file: the leaf-alias ratchet follows it and counts a moved module's uses member by member.

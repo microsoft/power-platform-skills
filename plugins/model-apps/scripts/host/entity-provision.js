@@ -6,7 +6,7 @@
 //
 // The real ones are bound here rather than taken from host/node/ports.js on purpose: the clock and entropy ports read the clock at
 // call time and their sleep is cancellable, while the module took `Date.now` and `Math.random` once per run and waited on a plain
-// `setTimeout` — which is what the build's replay and frozen-clock helpers patch. Each is looked up when the call is made, as before.
+// `setTimeout` - which is what the build's replay and frozen-clock helpers patch. Each is looked up when the call is made, as before.
 // Transport-level language reads: `MakerSdkOptions.languageCode` is a construction-time option, so the LCID must be known before the
 // SDK that would normally read it.
 const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-auth.js');
@@ -30,7 +30,7 @@ const over = (args, own) => {
 };
 const orElse = (value, fallback) => (typeof value === 'function' ? value : fallback);
 const promised = (fn) => (args) => { try { return fn(args); } catch (err) { return Promise.reject(err); } };
-// The reads that failed first before the split, in the shape that gave each TypeError its words — e.g. a parameter destructured with a
+// The reads that failed first before the split, in the shape that gave each TypeError its words - e.g. a parameter destructured with a
 // default is "Cannot destructure property 'sdk' of '(intermediate value)(intermediate value)(intermediate value)' as it is null.".
 const settleParameter = ({ sdk, provision, spec, owed, warn, sleep } = {}) => [sdk, provision, spec, owed, warn, sleep];
 const sampleParameter = ({ sdk }) => sdk;

@@ -1,5 +1,5 @@
 'use strict';
-// connectionReference.create — create, or find and keep, one Dataverse connection reference: the environment-portable binding a
+// connectionReference.create - create, or find and keep, one Dataverse connection reference: the environment-portable binding a
 // generative page's config.json connectorBindings[].logicalName resolves at run time. The command line's
 // scripts/create-connection-reference.js, as an engine operation; it CREATES (or updates) a row in the environment.
 //
@@ -10,8 +10,8 @@
 //
 // Its I/O is its environment port, each method pinned once by the engine before run() and read once by the run (takePorts):
 // engine/contract/connection-reference-create-ports.js says what each is. A host that lacks one is refused CAPABILITY_UNAVAILABLE,
-// naming it, before anything is read or sent. A request its command cannot run — no environment, logical name or connector, or a blank
-// one — is refused INVALID_INPUT at admission (admit, below), before any port or hook is read. Under the hosted profile it is off (engine/profiles/hosting.json): the
+// naming it, before anything is read or sent. A request its command cannot run - no environment, logical name or connector, or a blank
+// one - is refused INVALID_INPUT at admission (admit, below), before any port or hook is read. Under the hosted profile it is off (engine/profiles/hosting.json): the
 // environment port is an az token and an SDK workspace on the local disk.
 //
 // A settled failure is OPERATION_FAILED with the text the command line prints; a throw is reported by the dispatcher as
@@ -40,7 +40,7 @@ module.exports = {
     required: ['env', 'logicalName', 'connectorId'],
     properties: {
       env: { type: 'string', description: 'the environment\'s origin (https://<org>.crm.dynamics.com)' },
-      logicalName: { type: 'string', description: 'the connection reference\'s logical name — its identity' },
+      logicalName: { type: 'string', description: 'the connection reference\'s logical name \u2014 its identity' },
       connectorId: { type: 'string', description: 'the connector\'s API id, e.g. /providers/Microsoft.PowerApps/apis/shared_sharepointonline' },
       connectionId: { type: 'string', description: 'an existing connection to bind it to now; none leaves the binding as it is' },
       displayName: { type: 'string', description: 'the display name it is created with, or updated to' },

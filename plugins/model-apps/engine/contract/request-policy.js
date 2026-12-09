@@ -1,7 +1,7 @@
 'use strict';
 // The request policy: for a mode profile and a request, whether the request may run here, or the named refusal it gets.
-// Pure and data-driven: the profile JSON carries every switch. What the spec itself decides — which tables an AI row summary
-// selects — is computed here from the spec, by the build's own selector (ai-candidates.js), never taken from a caller; only what
+// Pure and data-driven: the profile JSON carries every switch. What the spec itself decides - which tables an AI row summary
+// selects - is computed here from the spec, by the build's own selector (ai-candidates.js), never taken from a caller; only what
 // the spec cannot say (which kinds the server answering this call enabled) is a fact the caller supplies.
 //
 // Every switch is in the profile's one schema (engine/policy.js checks it): `operations`, `features`, `rules`, `reasons`.
@@ -12,9 +12,9 @@
 //     one aggregate its writer sends over it) are the engine's own;
 //   * per call: the kinds a server enabled (`enabledKinds`) are checked whenever the caller supplies them. They are a fact
 //     about the server answering this call, not about the profile, so no profile switches them. The filter covers exactly the
-//     fourteen artifact kinds of KINDS below. Every other top-level section is outside it — `commandStates`,
+//     fourteen artifact kinds of KINDS below. Every other top-level section is outside it - `commandStates`,
 //     `duplicateDetectionRules`, `fieldSecurityProfiles`, `pages`, `ai`, `environmentVariables`, `connectionReferences`, `customApis`, `design`,
-//     `configurationIdentity` and `createIdentity` — and is decided by its feature cell (and rules) alone; `solution`, `app` and
+//     `configurationIdentity` and `createIdentity` - and is decided by its feature cell (and rules) alone; `solution`, `app` and
 //     `appShell` are always on, and `schemaVersion`, `minimumPluginVersion` and `languageCode` describe the spec itself.
 // Validating, linting and rendering a spec never refuse on features or rules: an author is told what a spec says before
 // being told where it may be built.
@@ -41,7 +41,7 @@ const { sampleRecordValue } = require('./sample-row-key.js');
 // engine/operations/registry.js is the list of what is callable; scripts/tests/engine-profiles.test.js holds the two lists apart.
 // Generated beside REQUEST_OPERATIONS above: POLICY_ONLY_OPERATIONS, the operations whose catalogue file has no module
 // (`policyOnly: true`), are policy only under every profile; POLICY_ONLY_IN_PROFILE, by profile name, the registered operations a
-// profile still decides as policy only (`policyOnly: [<profile>, …]`). app.build is one: the command line's build runs it in the
+// profile still decides as policy only (`policyOnly: [<profile>, ...]`). app.build is one: the command line's build runs it in the
 // engine under 'local', and under 'hosting' it stays what it was before it was registered, a decision for a host's own writer.
 // A profile is known by its name only once createEngine has accepted it (engine/profiles/index.js lists the names), so a name is a key here.
 const policyOnlyIn = (profileName) => {
@@ -124,7 +124,7 @@ function seedQueryLength(column, values) {
   return encodeURIComponent(distinct.map((v) => `${column} eq '${v.replace(/'/g, "''")}'`).join(' or ')).length;
 }
 
-// The column sample rows are matched on (sampleRowKeyResolved, app-spec.js — a single-column alternate key on a text column, else the
+// The column sample rows are matched on (sampleRowKeyResolved, app-spec.js - a single-column alternate key on a text column, else the
 // primary name, and only one every row fills; null when there is none, so a rebuild or a retried insert would add the rows again), the
 // problem that same decision found with the rows (null when none: a key with a problem, e.g. two rows with one name, is refused by
 // validation and the writer, so the keyed rule refuses it too), and the engine-owned path of the name it came from, so a name the query
@@ -182,7 +182,7 @@ function specFindings(spec, malformedSections, rules) {
   }
   // The seed query (seedQueryLength) is the one place the policy encodes or coerces a caller's text: it puts the key column's name
   // and each row's value in that column through String() and encodeURIComponent. encodeURIComponent throws a URIError on a string
-  // that is not well-formed UTF-16 — a lone surrogate, which JSON.parse accepts ("\ud800") — and String() of an object is either
+  // that is not well-formed UTF-16 - a lone surrogate, which JSON.parse accepts ("\ud800") - and String() of an object is either
   // "[object Object]" or whatever its own toString does. So both are held to their shape first, before anything coerces them: the
   // column's name must be well formed (else 'unencodable' at the name, ['entities', i, 'primaryAttribute' | 'alternateKeys', j]), and
   // each value in a column that could be the key must be a scalar (a string, a finite number or a Boolean; else 'wrong-type') and, if a string, well formed (else

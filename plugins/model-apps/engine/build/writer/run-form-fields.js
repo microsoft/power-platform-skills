@@ -26,13 +26,13 @@ function setupFormFields(run) {
 
   // Re-assert `readOnly` / `hidden` on fields already placed on a deployed form.
   //
-  // Only the ENABLED state is ever written (`isReadOnly: true`, `visible: false`) — never the
+  // Only the ENABLED state is ever written (`isReadOnly: true`, `visible: false`) - never the
   // negation. A spec that omits the flag means "I am not expressing an opinion", not "make it
   // editable/visible", so blanking here would silently undo a lock or a hide a maker applied in the
   // designer on a field the spec merely happens to list.
   //
   // Consequence, documented rather than worked around: turning a flag back OFF through the spec is
-  // not supported — remove the field and let the next build re-add it, or clear it in the designer.
+  // not supported - remove the field and let the next build re-add it, or clear it in the designer.
   //
   // EVERY cell of the field is asserted, each on its own. A spec places a field once (the layout gate refuses a
   // second placement), but a deployed form is not bound by that gate: a maker can place the same field in a second
@@ -42,7 +42,7 @@ function setupFormFields(run) {
   //
   // "Wherever the form shows it" includes the form's HEADER and FOOTER and a tab's own `tabheader` and `tabfooter`, which the SDK does not
   // model: it keeps their XML in the bag of the form (or the tab) and writes it back as it read it (findFieldOuterCells). Those cells are
-  // flagged by an edit of the one attribute — the control's `disabled`, the cell's `visible` — and nothing else of the node is touched.
+  // flagged by an edit of the one attribute - the control's `disabled`, the cell's `visible` - and nothing else of the node is touched.
   const applyFieldControlOptions = async (formId, def, want, wantCellByLogical) => {
     for (const logical of want) {
       const wantCell = wantCellByLogical[logical];
@@ -76,7 +76,7 @@ function setupFormFields(run) {
   };
   run.applyFieldControlOptions = applyFieldControlOptions;
 
-  // Set one attribute of a RAW node of the form's bag — a header or footer cell or control, whose attributes are `a`, a list of
+  // Set one attribute of a RAW node of the form's bag - a header or footer cell or control, whose attributes are `a`, a list of
   // [name, value] pairs in document order (findFieldOuterCells). One the node carries is replaced where it stands, so the others
   // keep their order; one it does not is appended; one that already means the wanted state is not written at all (`already` is
   // every spelling of it: the schema's xs:boolean takes "true"/"1" and "false"/"0").
@@ -94,7 +94,7 @@ function setupFormFields(run) {
     }
   };
 
-  // ADO 6691205 — repair, on a deployed form, the label an older build gave a lookup cell: only the
+  // ADO 6691205 - repair, on a deployed form, the label an older build gave a lookup cell: only the
   // old default, and only when the spec sets no lookup.displayName (engine/features/forms/lookup-cell-labels.js applies the rule).
   const repairLookupCellLabelsOn = (formId, def) => repairLookupCellLabels({
     provision, formId, entityLogical: def.entityLogicalName, spec, lookupLabels: run.attemptState.dataModel.lookupLabels,
@@ -130,17 +130,17 @@ function setupFormFields(run) {
     const newFields = new Set();
     for (const queued of newCells) {
       // The section the cell was queued for, found again as it is now (see queuedSectionPointer). Were it gone the field
-      // goes where a field with no section goes, rather than being lost — or halting the build on a pointer that
+      // goes where a field with no section goes, rather than being lost - or halting the build on a pointer that
       // addresses nothing.
       let sectionPointer = run.queuedSectionPointer(planned, queued);
       if (!sectionPointer) {
         const rowsPointer = run.firstFieldSectionRowsPointer(planned);
         if (!rowsPointer) {
-          run.reportLayoutSkip(`form ${def.name}: '${queued.logical}' was not added — the form has no section to put it in.`);
+          run.reportLayoutSkip(`form ${def.name}: '${queued.logical}' was not added \u2014 the form has no section to put it in.`);
           continue;
         }
         sectionPointer = rowsPointer.slice(0, -'/rows'.length);
-        run.reportLayoutSkip(`form ${def.name}: '${queued.logical}' was added to the first section of the form — the section the layout names for it was no longer there.`);
+        run.reportLayoutSkip(`form ${def.name}: '${queued.logical}' was added to the first section of the form \u2014 the section the layout names for it was no longer there.`);
       }
       run.appendCellPacked(planned, sectionPointer, queued.cell);
       affected.add(sectionPointer);
@@ -235,7 +235,7 @@ function setupFormFields(run) {
     if (alreadyPlaced && rowOccupancy(destination.rows)[from.rowIndex].used <= landing.gridWidth) return {};
     const skip = (reason) => ({ warning: `form ${formName}: placement of '${logical}' ${before ? 'before' : 'after'} '${anchor}' `
       + `was skipped - ${reason}. Adjust the layout in the maker.` });
-    // A field is never placed into a section the engine owns — the Notes timeline's rows are spacers its cell
+    // A field is never placed into a section the engine owns - the Notes timeline's rows are spacers its cell
     // spans, and a sub-grid host holds nothing else. The anchor can only be here because a maker put a field
     // into the host; positioning another control beside it would put the engine's own section's layout in
     // the spec's hands.
@@ -324,19 +324,19 @@ function setupFormFields(run) {
   };
 
   // Identity of a deployed tab/section across rebuilds, in descending order of confidence:
-  //   1. NAME  — what the compiler emits, so a form this plugin created matches itself exactly.
-  //   2. LABEL — what the author sees and types; survives a name this plugin did not choose
+  //   1. NAME  - what the compiler emits, so a form this plugin created matches itself exactly.
+  //   2. LABEL - what the author sees and types; survives a name this plugin did not choose
   //      (a form built in Maker, or by a much older version).
-  //   3. POSITION — last resort, and the one that makes an AUTO -> EXPLICIT migration converge.
+  //   3. POSITION - last resort, and the one that makes an AUTO -> EXPLICIT migration converge.
   //      The auto layout emits `tab_general`/`section_general`, while an explicit layout with no
-  //      authored names emits `tab_0`/`section_0_0` — so name matching alone would append a second
+  //      authored names emits `tab_0`/`section_0_0` - so name matching alone would append a second
   //      tab to every form this plugin had already built, on every single rebuild.
   // A container is CREATED only when all three miss, which is what stops a rebuild duplicating one.
   //
   // `claimed` carries the indices an EARLIER want already took. Without it every want is matched
   // independently, and because the compiler substitutes a DEFAULT label for an unlabeled container
   // ('General' for a tab, 'Details' for a section), an author who labels nothing produces several
-  // wants with an identical label — the label pass then returns index 0 for all of them and the
+  // wants with an identical label - the label pass then returns index 0 for all of them and the
   // whole layout collapses into one container. Position has the same failure with repeated indices.
   //
   // `skip` hides containers the weaker passes must not claim. Only NAME may match them, because a

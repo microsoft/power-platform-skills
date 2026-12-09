@@ -1,7 +1,7 @@
 'use strict';
 
-// The protected create driver of the four configuration families — environment variables, connection references,
-// Custom APIs and duplicate detection rules — over the managed create lifecycle (managed-create-context.js) and its
+// The protected create driver of the four configuration families - environment variables, connection references,
+// Custom APIs and duplicate detection rules - over the managed create lifecycle (managed-create-context.js) and its
 // send-once gate (managed-create-transport.js). The build uses it under the `configurationIdentity` opt-in, through the
 // protected port (configuration-protected.js); this module answers the questions a protected create must ask, and
 // nothing here sends a write.
@@ -23,13 +23,13 @@
 // - The projection a row is judged by hashes semantic fields (names exact, table and column names lower case), so the
 //   same row read through another API version or spelling compares the same. A Custom API's labels the App Spec leaves
 //   out are pinned in the plan to what the SDK fills them with (pinApiLabels), so any other label is a difference.
-// - A private input — an environment variable's value, a connection reference's connection id — is never part of a
+// - A private input - an environment variable's value, a connection reference's connection id - is never part of a
 //   plan, a projection, a sealed send or a hash: it is held in memory against the planned object only (PRIVATE), and
 //   compared there. Even its digest would be a dictionary-attackable copy of a short secret, so none is kept.
 
 //
-// The rules are made over a host (createConfigurationCreateBindings), whose members are taken when the instance is made — the
-// moment the module took them when it loaded — unless said otherwise:
+// The rules are made over a host (createConfigurationCreateBindings), whose members are taken when the instance is made - the
+// moment the module took them when it loaded - unless said otherwise:
 //   artifacts            the configuration artifacts module, held whole: its members are read off it at each use, as they were
 //                        (its membership tables once, here)
 //   apiPath, headerValue the workflow-effect kit's request path and header readers
@@ -364,7 +364,7 @@ function decode(kind, raw, mode) {
 
 // The semantic fields a decoded row compares by. A condition takes the comparable shape the planner uses
 // (normalCondition: its matching column defaults to its own column, a character count only where it counts); a
-// connection reference says only WHETHER it is connected — which connection is private.
+// connection reference says only WHETHER it is connected - which connection is private.
 function semanticOf(kind, decoded, mode = 'read') {
   if (kind === 'duplicateRuleCondition') {
     if (mode === 'patch') return decoded.fields;
@@ -386,7 +386,7 @@ const labelsOf = (from) => Object.fromEntries(LABELS.map((f) => [f, has(from, f)
 const guidOrText = (v) => (v == null ? null : normalizeGuid(v) || String(v));
 
 // What a row the plan prepares must read back as, from the artifact the SDK is handed (configuration-artifacts.js
-// buildArtifact) — one definition for both, so the plan and the push cannot drift apart. A Custom API's labels are
+// buildArtifact) - one definition for both, so the plan and the push cannot drift apart. A Custom API's labels are
 // all in it: planOf pins the ones the App Spec leaves out (pinApiLabels) before this reads them.
 function expectedOf(kind, artifact, child) {
   switch (kind) {
@@ -534,7 +534,7 @@ const ROW_VERSION = /^W\/"\d+"$/;
 // no read, a stale read of another row or a PATCH-able read without a version would let a PATCH through with no
 // condition the plan holds. A duplicate rule and its conditions are never PATCHed under the opt-in (a changed rule stops
 // with configuration-edit-unsupported), so a bound rule is planned and verified by its exact id and content projection
-// alone — and Dataverse answers `duplicaterules` rows without `@odata.etag`, so requiring one there left a bound rule
+// alone - and Dataverse answers `duplicaterules` rows without `@odata.etag`, so requiring one there left a bound rule
 // that could never be rebuilt or verified.
 function baseOf(bases, kind, id, parentId) {
   const b = bases instanceof Map ? bases.get(id) : isPlain(bases) && has(bases, id) ? bases[id] : undefined;
@@ -550,7 +550,7 @@ function baseOf(bases, kind, id, parentId) {
 // all compare one value and no label is left for something else to fill:
 //   a label the App Spec authors                 that label;
 //   an update row's label it does not author     the row's own label, from its fresh base read (an update keeps it);
-//   a created row's label it does not author     what the SDK fills it with at push — the same defaults, in the same order:
+//   a created row's label it does not author     what the SDK fills it with at push - the same defaults, in the same order:
 //     root (CustomApiAdapter.createDefault, `??`)        name = uniqueName, displayName = uniqueName, description = displayName
 //     child (CustomApiAdapter.normalize, `=== undefined`) name = '<api uniqueName>.<child uniqueName>', displayName = uniqueName,
 //                                                         description = displayName
@@ -664,7 +664,7 @@ function planOf(spec, options = {}) {
     rows.push(row);
   }
   // A bound variable's value the declaration leaves alone this run (its deployment settings name no value): the bound
-  // row is still the variable's own child, so the plan holds it — present, under its definition, at its bound id — and
+  // row is still the variable's own child, so the plan holds it - present, under its definition, at its bound id - and
   // an edit of the definition is not judged a conflict over it. Nothing can be sent for it: it holds no row version (a
   // PATCH needs one: classifyPatch) and no private input (a value carried for it is refused: sendRow).
   for (const [slot, rawId] of Object.entries(keptChildren || {})) {
@@ -674,7 +674,7 @@ function planOf(spec, options = {}) {
     rows.push({ kind: 'environmentVariableValue', key: JSON.stringify([portKey, slot]), id, parentId: rootId, slot, mode: 'update', kept: true, expected: {}, sensitiveInput: false });
   }
   // An as-is plan (`asIs`): the rows of the same plan that already exist, each expected to read back exactly as its own base
-  // read holds it, over the same field set — no create row and nothing to send. It is what a read-only acceptance of rows
+  // read holds it, over the same field set - no create row and nothing to send. It is what a read-only acceptance of rows
   // made before the opt-in proves (configuration-protected.js adoptionOf): the build then plans the item as bound and
   // sends only the edit it printed, through its ordinary protected path.
   if (asIs) {
@@ -1214,7 +1214,7 @@ async function editShapeOf(dataverse, planned) {
 const KIND_OF_SET = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [k.set, kind])));
 const API_KINDS = new Set(['customApi', 'customApiRequestParameter', 'customApiResponseProperty']);
 const PATCHABLE = new Set(['environmentVariable', 'environmentVariableValue', 'connectionReference', 'customApi', 'customApiRequestParameter', 'customApiResponseProperty']);
-// What the SDK's Custom API adapter PATCHes in place: a root's editable fields, and a child's labels only — a child's
+// What the SDK's Custom API adapter PATCHes in place: a root's editable fields, and a child's labels only - a child's
 // type, optionality and table are fixed once created (configuration-artifacts.js refuses a change to them).
 const API_ROOT_EDITABLE = new Set(['name', 'displayname', 'description', 'isprivate', 'executeprivilegename']);
 const API_CHILD_EDITABLE = new Set(['name', 'displayname', 'description']);
@@ -1253,7 +1253,7 @@ function queryOf(url) {
 }
 
 // The query a create of `kind` may carry: none, `$select=<its primary key>` (return=representation's id), and for a
-// Custom API root an $expand of exactly its child collections, each selecting only its own primary key — so the answer
+// Custom API root an $expand of exactly its child collections, each selecting only its own primary key - so the answer
 // names the ids the platform saved and nothing else.
 function createQueryOk(kind, query) {
   const k = KINDS[kind];
@@ -1397,7 +1397,7 @@ function ifMatchOk(headers, held) {
 //   PATCH /customapirequestparameters(<id>)?$select=customapirequestparameterid   If-Match: W/"9"   { "description": "Arg" }
 // The query is exactly the selected primary key (return=representation's id). A Custom API child is PATCHed only for its
 // labels: on its own, or in a change set (`constituent`) as its labels written by SetLocLabels, which the change-set parser
-// folds back into this PATCH (managed-create-batch.js) — beside the root's PATCH of its editable fields, nothing else.
+// folds back into this PATCH (managed-create-batch.js) - beside the root's PATCH of its editable fields, nothing else.
 function classifyPatch(byId, req, kind, rawId, body, constituent) {
   const id = normalizeGuid(rawId);
   const hit = id ? byId.get(id) : undefined;
@@ -1509,7 +1509,7 @@ function constituentOf(byId, req) {
   const prepared = preparedWire(row, json);
   if (!prepared || canonicalJson(prepared) !== canonicalJson(json)) return null;
   // The change-set parser (managed-create-batch.js) compares `prepared` with the constituent key for key, holds the root
-  // PATCH to `ifMatch`, and checks the sealed projection against the constituent's own wire fields — so here the seal is
+  // PATCH to `ifMatch`, and checks the sealed projection against the constituent's own wire fields - so here the seal is
   // of every wire key the constituent carries (no private input exists on these kinds), not the semantic projection a
   // direct request is sealed by.
   const sealed = { ...out.rows[0], ...sentProjection(json) };

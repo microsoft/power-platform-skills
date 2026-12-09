@@ -2,11 +2,11 @@
 // The reviewed catalogue of BUILT-IN Dataverse operations a generative page may bind: exactly WhoAmI and RetrieveVersion.
 //
 // WHY A FIXED CATALOGUE, AND WHAT IT DOES NOT CLAIM. Custom API discovery (list-custom-apis.js) reads the `customapi` table, and these two are
-// not rows of it: they are messages the platform defines, described only in the service's $metadata document (many megabytes — about 19.6 MB was
+// not rows of it: they are messages the platform defines, described only in the service's $metadata document (many megabytes - about 19.6 MB was
 // measured on one environment), and even that document would not prove that the page's player supports a call or that the signed-in user may make
 // it. So nothing here asks an environment anything. The two entries were checked against their documented contracts, and every answer says what
 // was NOT checked: the environment, the player runtime and the user's privileges (VERIFICATION). Listing an operation is an offer, not a check
-// that the environment has it — a page's first call can still answer 404 — and growing the set is a reviewed code change, never a setting.
+// that the environment has it - a page's first call can still answer 404 - and growing the set is a reviewed code change, never a setting.
 //   WhoAmI           https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/whoami
 //                    -> WhoAmIResponse { BusinessUnitId, UserId, OrganizationId: Edm.Guid }
 //   RetrieveVersion  https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveversion
@@ -42,8 +42,8 @@ function deepFreeze(value) {
 
 const VERIFICATION = deepFreeze({ mode: 'catalogue-only', environment: 'not-checked', runtime: 'not-checked', privileges: 'not-checked' });
 
-// The descriptors, in catalogue order. `parameters: []` is "no inputs" — unlike a Custom API's empty `parameterKinds`, which can sit beside
-// lookup inputs (list-custom-apis.js lookupParameters) — and `parameterKinds: {}` is the wire map that says the same. `outputPrivacy` names what
+// The descriptors, in catalogue order. `parameters: []` is "no inputs" - unlike a Custom API's empty `parameterKinds`, which can sit beside
+// lookup inputs (list-custom-apis.js lookupParameters) - and `parameterKinds: {}` is the wire map that says the same. `outputPrivacy` names what
 // a result reveals: WhoAmI answers the signed-in user's identifiers, so a page shows them only as the maker-requested feature, never logs them.
 const OPERATIONS = deepFreeze([
   {

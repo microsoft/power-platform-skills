@@ -1,20 +1,20 @@
 'use strict';
-// Which capabilities each operation needs from its host, as data — so admission can refuse an operation the host cannot serve,
+// Which capabilities each operation needs from its host, as data - so admission can refuse an operation the host cannot serve,
 // by name, before any I/O, instead of failing on first use. Nothing here performs an operation, and nothing calls a port.
 //
 // A need is a QUALIFIED capability, not a name: `http` and `credentials` for a named audience; `storage` and `staging` for one
 // purpose; `records` with the persistence, the coordination domain, and for each lease family the use the operation makes of it
-// (and, where it helps a reader, the records it reads: `reads`, informational — every records offer reads every name). A host
+// (and, where it helps a reader, the records it reads: `reads`, informational - every records offer reads every name). A host
 // serves a need only with an offer that meets every qualifier (see satisfies), so a store that forgets on restart, or is
 // coordinated within one process only, is not mistaken for the persistent one a local build relies on. The 'dataverse' audience
-// is a NAMED audience: an offer for it is not proof that the credential is bound to this target — that is the binding's check.
+// is a NAMED audience: an offer for it is not proof that the credential is bound to this target - that is the binding's check.
 //
 // Two tables, because not everything is known at the same time:
 //   ADMISSION  what can be known before ANY read: the input form, the profile, the admitted features (ADMISSION_FACTS) and the
 //              operation's own options (OPERATION_FACTS: whether a plan is live; whether a build's phase selection includes
 //              the pages phase). Admission checks these needs before the target, the approval and the credential binding.
 //   LATER      what only becomes known after a read (LATER_FACTS), at one of three points (LATER_POINTS), in this order:
-//                'spec'      the spec is in hand — at once for inline input, after the source snapshot for a folder, and in
+//                'spec'      the spec is in hand - at once for inline input, after the source snapshot for a folder, and in
 //                            every case before any target I/O: whether the spec declares pages;
 //                'target'    the live state of the app has been read, before any mutation: whether the app already exists;
 //                'metadata'  a metadata read of the app: whether it met an ambiguous page navigation.
@@ -27,7 +27,7 @@
 //
 // ADMISSION (TARGET = sdk, http and credentials for 'dataverse', clock and entropy; `sources` whenever the input is a folder):
 //   operation          needs                                                         under
-//   spec.validate/lint/render  —                                                     (pure: nothing for inline input)
+//   spec.validate/lint/render  -                                                     (pure: nothing for inline input)
 //   app.plan           TARGET                                                        a live plan (livePlan is not false; a
 //                                                                                    spec-only plan reads no target)
 //                      storage scratch, storage preview (the dry run's provision)    always
@@ -39,13 +39,13 @@
 //   app.verify         TARGET, storage isolated-read                                 always
 //                      records { record: read } reading last-applied.json (the       local
 //                      deployed baseline) and managed-bindings.<sha256>.json (the
-//                      managed binding manifest) — never the apply snapshot
+//                      managed binding manifest) - never the apply snapshot
 //   app.read           TARGET, storage scratch                                       always
 //                      staging download                                              local
 //   app.teardown.plan  TARGET, storage scratch (native: the engine's own in-memory   always
-//                      one, native-views.js — its spec is inline, so no sources)
+//                      one, native-views.js - its spec is inline, so no sources)
 //                      records {} reading page-ownership.<kind>.<sha256>.json (the   local
-//                      page-ownership receipts) — no family: a read-only store
+//                      page-ownership receipts) - no family: a read-only store
 //                      (records-reader.js) meets it, and the operation's
 //                      view narrows any store to those names
 //   app.teardown       TARGET, storage scratch, authority                            always
@@ -324,7 +324,7 @@ function satisfies(offer, need) {
   if (need.purpose !== undefined && offer.purpose !== need.purpose) return false;
   if (need.capability !== 'records') return true;
   // A read-only store meets a need for reads only: never a family use (a lock, a snapshot read, a write), an unguarded action or the
-  // owner service — whatever the rest of this function would conclude from its (empty) declarations.
+  // owner service - whatever the rest of this function would conclude from its (empty) declarations.
   if (offer.readOnly === true && (Object.keys(need.families).length || need.unguarded !== undefined || need.owner === true)) return false;
   if (need.persistent && offer.persistent !== true) return false;
   if (COORDINATION_RANK[offer.coordination] < COORDINATION_RANK[need.coordination]) return false;

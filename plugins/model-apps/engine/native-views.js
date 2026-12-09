@@ -3,7 +3,7 @@
 // the host's invocation ports, composed once, and the narrow views over them its run uses. Split from create-with-profile.js, which
 // decides WHEN these are made; this file decides WHAT they are.
 //
-// The invocation is the host's, per call, beside the request (run()'s second argument, `hooks.invocation`) — never request data:
+// The invocation is the host's, per call, beside the request (run()'s second argument, `hooks.invocation`) - never request data:
 //   { ports, target, deadlineMs, maxResponseBytes, app, reading? }
 //     ports             the host's ports (engine/ports/*): sources over the output folder, sdk, http (engine credentials, the
 //                       'dataverse' audience), clock, entropy, cancel, url, storage, staging, and compiler where it has one;
@@ -19,16 +19,16 @@
 //
 // admitNative (admission, before any port is called): the ports composed ONCE (ports/capabilities.js composeHost reads each port's
 // declarations and method shapes and calls nothing), and the operation's admission needs (ports/requirements.js) met by what that
-// composition offers — else the first unmet need, by name. The cancel signal and the URL parser are no capability a requirement
+// composition offers - else the first unmet need, by name. The cancel signal and the URL parser are no capability a requirement
 // names, but every native run needs both, so either missing is refused the same way; and so is a missing or misshapen selection,
 // as the capability 'selection'.
 //
 // openNative (dispatch, the run admitted): the composition the admission judged, and nothing read again. The run is handed only the
-// members its descriptor's `views` declare (contract/native-views.js), each group frozen with no prototype; what there is to declare —
+// members its descriptor's `views` declare (contract/native-views.js), each group frozen with no prototype; what there is to declare -
 //   tokens    the run's tokens (tokens.js), over the http port's tokens and the invocation's clock (ports/credentials.js), each noted
 //             in the run's redaction scope, so the engine answers IDENTITY_CHANGED as for any credentialed run;
 //   session   `read(use, { prepare })`: the session root (gates/session-root.js) over the run transport (transport/run-transport.js)
-//             and the decorated SDK factory, bound to the declaration the ENGINE computes from the input — never one the
+//             and the decorated SDK factory, bound to the declaration the ENGINE computes from the input - never one the
 //             operation writes. `use` gets a third argument, `bindApp({ appId?, uniqueName? })`: the run's binding to the selection;
 //             it answers false once a part names another app. A run that reads records gets a fourth, the run's canonical
 //             origin (transport/run-transport.js `origin`), which the records it reads are bound to;
@@ -40,20 +40,20 @@
 //             reader takes for "no parser" (PAGE_PARSER_UNAVAILABLE);
 //   records   `list(prefix)` and `read(name)`: the page-ownership records a build kept (contract/page-ownership-names.js), READ-ONLY,
 //             over whatever records port the host offers (a read-only one, or a full store of which only read and list are ever
-//             called) — see recordsView below;
+//             called) - see recordsView below;
 //   managed   `offered()` whether this run's session was made for a managed restore (the input asks for one and the local host
 //             handed one: gates/session-root.js `managed`), and `restore(args)` the host's restore, called inside that session.
 // WHAT EACH OPERATION IS HANDED is its own row of NATIVE_RUNS, looked up by the operation's id (an operation with no row is the
 // engine's defect, refused before anything is read): its input fact for admission, its scratch storage (the host's, or a private
-// in-memory one the host never sees — no disk, no temp folder), the views it may be offered, its session declaration's family, and
+// in-memory one the host never sees - no disk, no temp folder), the views it may be offered, its session declaration's family, and
 // whether it reads records. A view an operation declares that its row does not offer is refused when its views are made.
 // Beside the views, openNative answers `published()`: what the run's staging publication is known to have done, read from the
-// publication the view opened — evidence the INVOCATION owns, never the operation's answer — as publicationFacts, null while
+// publication the view opened - evidence the INVOCATION owns, never the operation's answer - as publicationFacts, null while
 // nothing was published. The engine settles every answer of the run with it (withPublication): once a commit was dispatched, no
 // failure, refusal or fallback says the run changed nothing, and each carries the facts as `error.publication`; a success is read
 // once into an owned plain copy, must name exactly that publication, and is delivered as that copy with the publication rebuilt
 // from the evidence (ownedSuccess), or it is settled as a failure with the facts. It answers `fault()` too:
-// the read session's first fault (gates/session-fault.js), which the engine asks once the operation returned or threw — a faulted
+// the read session's first fault (gates/session-fault.js), which the engine asks once the operation returned or threw - a faulted
 // run is a failure with that fault (faultFailure), whatever the operation answered.
 
 const { CODES, engineError, SESSION_FAULT_CODES } = require('./errors.js');
@@ -136,7 +136,7 @@ function restoredIdsOf(answer) {
 // Each native operation's row (see the header). `input` is the admission fact (requirements.js): app.read reads the earlier spec
 // from the output folder; the teardown preview is handed its spec inline. `scratch` 'host' takes the host's storage port; 'memory'
 // a private in-memory one, made per run. `theme` says whether the session's family reads the theme, from the input. `session: 'once'`
-// seals the run's read session after its first entry: a second `session.read` — while the first runs, or after it — is refused
+// seals the run's read session after its first entry: a second `session.read` - while the first runs, or after it - is refused
 // (SESSION_CLOSED, kept as the run's fault) and opens nothing, so a captured entry point can never reopen reads the run has closed.
 // app.read's row has no such member and its session entry is exactly what it was.
 const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
@@ -247,7 +247,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     warn,
   });
   const factory = decorator.decorate(createMakerSdkFactory(core, { parseUrl, ...(sdkHost ? { host: sdkHost({ url: views.url, clock: views.clock, entropy: views.entropy }) } : {}) }));
-  // What a session's user is told of the SDK it reads with, beside the sessions: whether its remote deletes are guarded — the very
+  // What a session's user is told of the SDK it reads with, beside the sessions: whether its remote deletes are guarded - the very
   // reading the compat SDK marks itself with (transport/push-result.js guardedDeletesOf, set when the bundle answers typed outcomes),
   // which a read-only facade does not carry. app.teardown.plan judges its plan by it, as the command line's dry run does.
   const sdkFacts = Object.freeze({ guardedDeletes: answersTypedOutcomes(core) });
@@ -259,8 +259,8 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     cancel: views.cancel,
     // A token issued to another account than the operation's is refused as it is acquired (engine/tokens.js IDENTITY_CHANGED): an
     // ENGINE refusal, so it faults the read session like any other (gates/session-fault.js), and it stops the session: every
-    // further send is refused at the session's hand-off — the client that asked still holds the bearer it sent before and would
-    // sign with it — and the publication is refused. `root` is made below; a token is only ever asked for once a session sends.
+    // further send is refused at the session's hand-off - the client that asked still holds the bearer it sent before and would
+    // sign with it - and the publication is refused. `root` is made below; a token is only ever asked for once a session sends.
     getToken: (origin, { fresh = false } = {}) => {
       if (!tokens) return null;
       try {
@@ -370,22 +370,22 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
 }
 
 // THE RECORDS VIEW of a run that reads page-ownership records: `list(prefix)` and `read(name)` over the host's records port (a
-// read-only one, records-reader.js, or a full store, of which only `read` and `list` are called — a lease, a write, a grant or the
+// read-only one, records-reader.js, or a full store, of which only `read` and `list` are called - a lease, a write, a grant or the
 // owner service are never reachable from here), each answer checked by the port contract's own taker (ports/records.js
 // takeRecordList with the view's bound, takeRecordRead), through the checks the teardown apply shares (gates/record-checks.js
 // recordChecks). It is LIVE only while the run's session.read `use` runs: entered with it,
-// revoked when the read settles, so a call before or after — and an answer that arrives after — is refused, and a call still
+// revoked when the read settles, so a call before or after - and an answer that arrives after - is refused, and a call still
 // outstanding when the read settles faults the run. What it refuses, it refuses as the read session does (gates/session-fault.js):
 // the error is kept as the run's fault, first-wins with the session root's own, so a caller that catches it still fails the run:
 //   SESSION_CLOSED              a call outside the live read, an answer after it, a call left outstanding at its end;
 //   SESSION_ARGUMENT_UNAPPROVED a prefix other than the page-ownership one, a name that is not exactly a record's;
 //   SESSION_RESULT_UNAPPROVED   an answer the port contract refuses (a listing longer than the view's bound counts), or a listed
 //                               name outside the prefix (a name the host could not classify may differ from it in any way the
-//                               receipts' one classifier folds away — contract/page-ownership-names.js underPrefix: its
+//                               receipts' one classifier folds away - contract/page-ownership-names.js underPrefix: its
 //                               `problem: 'unknown'` is the reader's to refuse as ambiguous).
 // A cancel is no fault: asked before each port call and after each answer, it throws CANCELLED as every view of the run does.
 // The CLOSE is one, whatever calls it (the use's end, and the session's own end): it revokes the view at once, and answers one promise
-// that settles once every call made through the view has settled — its late answer refused as above — or once the invocation is
+// that settles once every call made through the view has settled - its late answer refused as above - or once the invocation is
 // cancelled, whichever is first. The session answers only after it, so no records call of a run is still running when its answer is
 // given; a port that never answers holds the run only until the invocation's cancellation (its deadline among them).
 function recordsView(port, { makeError, stopIfCancelled, isCancelled, subscribe, rootFault, limits, folder }) {
@@ -480,7 +480,7 @@ function recordsView(port, { makeError, stopIfCancelled, isCancelled, subscribe,
   });
 }
 
-// The failed answer of a run whose read session faulted, whatever the operation answered — a success included, even one whose commit
+// The failed answer of a run whose read session faulted, whatever the operation answered - a success included, even one whose commit
 // was acknowledged (its settlement then carries the publication's facts: withPublication): the first fault, by its code
 // (`details.faultCode`, one of the closed SESSION_FAULT_CODES, which the safe projection keeps), and under full diagnostics its words.
 // `unread` is told when the fault cannot be read (an embedding run's reading, redaction.js A FAILURE).
@@ -518,7 +518,7 @@ function withPublication(error, facts, unread) {
 }
 
 // A successful answer of a native run, held to the same evidence a failure is settled with (`published()` above): the `publication`
-// its result names, in the contract's own terms (publicationFacts), must be what the invocation's staging publication did — none
+// its result names, in the contract's own terms (publicationFacts), must be what the invocation's staging publication did - none
 // named, or exactly { state: 'none' }, when nothing was published. True when it is not: the operation's defect, which is then no
 // success. 'none' with any other member (a baseline, `dispatched`) says two things at once, so it is inconsistent; so is a member
 // the contract does not define, or one that is not a string.
@@ -534,8 +534,8 @@ function publicationContradicted(result, facts) {
 }
 
 // The success a native run delivers. The operation's answer is read ONCE, into an owned plain copy (support/clone.js: own data
-// properties only — an accessor, a symbol, a class instance or a cycle is refused), and that copy is what is checked AND what is
-// delivered, so nothing read later — a getter, a Proxy's trap — can answer the delivery differently from the check. The publication
+// properties only - an accessor, a symbol, a class instance or a cycle is refused), and that copy is what is checked AND what is
+// delivered, so nothing read later - a getter, a Proxy's trap - can answer the delivery differently from the check. The publication
 // it names is then rebuilt from the evidence itself (exactly { state: 'none' } with none). null when the answer is not plain data or
 // names a publication the commit did not make.
 function ownedSuccess(result, facts, unread) {
@@ -551,7 +551,7 @@ function ownedSuccess(result, facts, unread) {
 }
 
 // The views a run is handed: exactly the members its descriptor declares (contract/native-views.js), grouped, each group and the whole
-// frozen with no prototype, so nothing undeclared is reachable from them — not even through an inherited member. A declared view
+// frozen with no prototype, so nothing undeclared is reachable from them - not even through an inherited member. A declared view
 // its run's row does not offer (`available`) is the operation's defect, refused before the run starts.
 function declaredViews(declared, offered, available) {
   const groups = Object.create(null);
@@ -567,12 +567,12 @@ function declaredViews(declared, offered, available) {
 }
 
 // A staging publication whose commit is bounded by the run's cancel signal, so the operation never holds the signal itself, and is
-// committed only for a read bound to the host's selection. Once the run is cancelled no write or read is handed over — asked when a
+// committed only for a read bound to the host's selection. Once the run is cancelled no write or read is handed over - asked when a
 // view is entered and again in the turn of the port call itself (the publication's `beforeHandoff`, and its commit asks the signal
-// there too) — and one whose
+// there too) - and one whose
 // answer arrives after the cancel throws rather than let the read start its next effect; what was staged is the abort's to discard.
 // A run whose read session is faulted (gates/session-fault.js: a read the engine refused, whoever caught it) is never committed:
-// its publish throws that fault, before the binding is asked and with the port never called — asked when publish is entered, once
+// its publish throws that fault, before the binding is asked and with the port never called - asked when publish is entered, once
 // every write and read has settled, and again in the turn of the commit itself (staging-publish.js `faulted`), so a refusal latched
 // while publish waits still leaves the commit unmade. One latched after the commit was acknowledged fails the run at its settlement
 // (`faultFailure`).

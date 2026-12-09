@@ -17,21 +17,21 @@ const { diagnosticText } = require('../contract/token-shapes.js');
 // idempotently, so column fidelity isn't required to re-apply an edit.
 //
 // The primary-name attribute MUST come from real Dataverse metadata. It used to fall back to a
-// `<first-segment-of-logical>_name` guess, which is wrong for most out-of-the-box tables — `account`
+// `<first-segment-of-logical>_name` guess, which is wrong for most out-of-the-box tables - `account`
 // became `account_name` (really `name`) and `contact` became `contact_name` (really `fullname`). The
-// guess was invisible on custom tables (`co_ticket` → `co_name`, which happens to be right), so the
+// guess was invisible on custom tables (`co_ticket` -> `co_name`, which happens to be right), so the
 // bug only surfaced on an app built from standard tables (ADO 6603392). The SDK's
 // fetchEntityMetadata now $selects and returns PrimaryNameAttribute/SchemaName, so consume those.
 //
 // `primaryAttribute` is REQUIRED by App Spec validation, so this cannot simply omit it when metadata
-// is missing — that would emit a spec the user cannot rebuild from at all. Instead the caller treats a
+// is missing - that would emit a spec the user cannot rebuild from at all. Instead the caller treats a
 // missing primary name as a hard download failure, which is actionable at the point it happens rather
 // than as a confusing validation error later. Returns `null` for `primaryAttribute` so the caller can
 // detect and report it.
 // Dataverse `AttributeType` -> App Spec column type. Only types the App Spec can actually declare
 // are mapped; anything else (Lookup, Owner, State, Status, Uniqueidentifier, Virtual, ...) is a
-// column the author never wrote — a Lookup comes from `relationships[]`, and the rest are platform
-// plumbing — so it is left out of the hydrated spec entirely.
+// column the author never wrote - a Lookup comes from `relationships[]`, and the rest are platform
+// plumbing - so it is left out of the hydrated spec entirely.
 // See: https://learn.microsoft.com/en-us/dotnet/api/microsoft.xrm.sdk.metadata.attributetypecode
 const SPEC_TYPE_FROM_ATTRIBUTE_TYPE = {
   String: 'Text', Memo: 'Memo', Picklist: 'Choice', MultiSelectPicklist: 'MultiChoice',
@@ -45,19 +45,19 @@ const SPEC_TYPE_FROM_ATTRIBUTE_TYPE = {
 // its surviving String type remains Text and the missing-detail warning explains the loss.
 //
 // So the column is emitted WITHOUT a type rather than with one that makes the whole spec fail
-// validation ("column X: Choice needs options[] or a globalChoice reference") — which is what
+// validation ("column X: Choice needs options[] or a globalChoice reference") - which is what
 // happened the moment types started being carried, live.
 //
 // This is NOT free, and the cost is surfaced rather than described as harmless. On a rebuild into an
 // org that does NOT already have the table, `provisionDataModel` decides create-vs-reuse from org
 // DISCOVERY (not from `existing`) and computes buildable columns as `SDK_COLUMN_TYPE[c.type ||
-// 'Text']` — so a type-less Choice column is created as TEXT. The now-asymmetric result (Memo, Money
+// 'Text']` - so a type-less Choice column is created as TEXT. The now-asymmetric result (Memo, Money
 // and DateTime round-trip while Choice quietly degrades) is harder to notice than the old
 // everything-is-Text, so the affected columns are warned about by name.
 const TYPES_NEEDING_COMPANION_DATA = new Set(['Choice', 'MultiChoice']);
 
 // The two Dataverse attribute CASTS that carry an option set. `Attributes` is a heterogeneous
-// collection, so `OptionSet` can only be `$expand`ed through a cast segment — an uncast
+// collection, so `OptionSet` can only be `$expand`ed through a cast segment - an uncast
 // `/Attributes?$expand=OptionSet` is rejected because most attribute types have no such property.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
 //
@@ -66,7 +66,7 @@ const TYPES_NEEDING_COMPANION_DATA = new Set(['Choice', 'MultiChoice']);
 // too, echoing that local set's own Name (`account.accountcategorycode` -> IsGlobal:false, yet
 // GlobalOptionSet.Name === "account_accountcategorycode"). Keying off its presence, or off its Name,
 // would classify every local set as global and emit a `globalChoice` reference to a shared set that
-// does not exist — so the rebuild would bind the column to nothing. `OptionSet.IsGlobal` is the only
+// does not exist - so the rebuild would bind the column to nothing. `OptionSet.IsGlobal` is the only
 // honest discriminator, and `OptionSet.Options` is populated for BOTH kinds (confirmed on a
 // global-bound column: `contact.mspp_userpreferredlcid` returned all 45 options through `OptionSet`).
 const OPTION_SET_CASTS = [
@@ -79,7 +79,7 @@ const OPTION_SET_CASTS = [
 // survives a failed or empty cast read instead of disappearing.
 //
 // It exists because `AttributeType` LIES for a multi-select: LIVE-MEASURED, a MultiSelectPicklist
-// reports `AttributeType: "Virtual"` — indistinguishable from the synthetic `<column>name` shadows —
+// reports `AttributeType: "Virtual"` - indistinguishable from the synthetic `<column>name` shadows -
 // and only `AttributeTypeName: "MultiSelectPicklistType"` identifies it. Relying on cast membership
 // instead meant an unusable option label, a 503, or even a 200 with an empty `value[]` silently
 // DELETED a real MultiChoice column from the spec, which is the loss this whole change exists to end.
@@ -93,10 +93,10 @@ function choiceTypeFromTypeName(a) {
   return name ? SPEC_TYPE_FROM_ATTRIBUTE_TYPE_NAME[name] : undefined;
 }
 
-// File and Image columns. Like a MultiSelectPicklist, both report `AttributeType: "Virtual"` — the vendored SDK creates them as
+// File and Image columns. Like a MultiSelectPicklist, both report `AttributeType: "Virtual"` - the vendored SDK creates them as
 //   { "@odata.type": "Microsoft.Dynamics.CRM.FileAttributeMetadata",  "AttributeType": "Virtual", "AttributeTypeName": { "Value": "FileType" },  "MaxSizeInKB": 1024 }
 //   { "@odata.type": "Microsoft.Dynamics.CRM.ImageAttributeMetadata", "AttributeType": "Virtual", "AttributeTypeName": { "Value": "ImageType" }, "IsPrimaryImage": false, "MaxSizeInKB": 10240 }
-// — so the `File` / `Image` keys of SPEC_TYPE_FROM_ATTRIBUTE_TYPE were never hit, and every download left both out without a
+// - so the `File` / `Image` keys of SPEC_TYPE_FROM_ATTRIBUTE_TYPE were never hit, and every download left both out without a
 // word: a downloaded-then-rebuilt app lost them. The type NAME is what identifies them (Microsoft Learn finds image columns the same
 // way: AttributeTypeName equals ImageType), and it is what tells them from the platform's virtual companions of other columns,
 // which are `VirtualType` and name the column they belong to:
@@ -123,8 +123,8 @@ function mediaTypeFromTypeName(a) {
 }
 
 // What a maker did not author and a build never creates, left out by NAME as a system column is:
-//   - the table's own primary image, `entityimage` — the platform's, made with the table's image option, not an Image column a
-//     maker added — with its companions (the `*id`, `*_timestamp` and `*_url` the platform makes beside every image column);
+//   - the table's own primary image, `entityimage` - the platform's, made with the table's image option, not an Image column a
+//     maker added - with its companions (the `*id`, `*_timestamp` and `*_url` the platform makes beside every image column);
 //   - the companions of each File or Image column the download keeps: `<file>_name` beside a File column, and `<image>id`,
 //     `<image>_timestamp` and `<image>_url` beside an Image column. The platform makes them WITH the column (none appears in the
 //     designer). LIVE-MEASURED, `<file>_name` is `AttributeOf` the File column and `_timestamp` / `_url` are `AttributeOf`
@@ -155,7 +155,7 @@ function mediaCompanionNames(attrs) {
 }
 
 // The size a File or Image column comes back with, when one is worth writing: the size the column was made with, unless it is the
-// one a rebuild of a spec WITHOUT `maxSizeKb` gives it (DEFAULT_MAX_SIZE_KB, the build's own) — so a column authored without a size
+// one a rebuild of a spec WITHOUT `maxSizeKb` gives it (DEFAULT_MAX_SIZE_KB, the build's own) - so a column authored without a size
 // downloads as it was authored, and one made in Maker (32768 KB for a File column there) or with another size keeps it. Plus, for
 // an image, `isPrimaryImage: true` when the platform reports the column as the table's primary image. The platform makes a table's
 // FIRST Image column its primary image whatever the create sent (LIVE-MEASURED: a build sending `false` read back `true`; Microsoft
@@ -171,14 +171,14 @@ function mediaColumnFields(a, type) {
 }
 
 // `MaxSizeInKB` is an Int32 the platform always fills for a File or Image column, so anything but a positive whole number is not a
-// size this download can write — it is reported as missing (missingMediaDetail) rather than guessed.
+// size this download can write - it is reported as missing (missingMediaDetail) rather than guessed.
 function usableMediaSize(size) {
   return Number.isInteger(size) && size > 0;
 }
 
-// What an ANSWERED read of a File or Image column's cast did not give it: 'size', and for an image 'primary' — its row was not in the
+// What an ANSWERED read of a File or Image column's cast did not give it: 'size', and for an image 'primary' - its row was not in the
 // answer, or held a value that cannot be used (a size that is not a positive whole number, a flag that is not true or false). Checked
-// against the columns a download writes, so an answer read while the table changes — a column added after the attribute read, say —
+// against the columns a download writes, so an answer read while the table changes - a column added after the attribute read, say -
 // is said rather than taken for a column at the build's default. [] when the read did not answer: a failed read is reported as
 // such (mediaReadFailures), and no read is made for a column typed without a type name.
 function missingMediaDetail(meta, a, type) {
@@ -199,7 +199,7 @@ function missingMediaDetail(meta, a, type) {
 // Deriving both from one source keeps them from drifting.
 //
 // Option ORDER is preserved exactly as Dataverse returned it and is NOT sorted by `Value`. Dataverse
-// returns options in their DISPLAY order, and the App Spec assigns `value = 100000000 + index` — so
+// returns options in their DISPLAY order, and the App Spec assigns `value = 100000000 + index` - so
 // the array order is what a rebuild reproduces on screen. Sorting by Value would silently reorder the
 // picker for any set whose author arranged it by hand.
 function optionSetFromRow(row) {
@@ -259,7 +259,7 @@ async function readOptionSets(sdk, logical, names = null) {
       });
       let res = await client.get(url);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
-      // explicitly — the same trap documented on the description reads above.
+      // explicitly - the same trap documented on the description reads above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
       const link = foldPage(res.body, folder.fold);
@@ -279,7 +279,7 @@ async function readOptionSets(sdk, logical, names = null) {
 
 // Gather the SHARED option sets a downloaded table binds to, into `into` (name-keyed, so one set
 // bound by several columns is declared once). Global sets must be declared in `spec.globalChoices[]`
-// or a rebuild into a FRESH environment has nothing to bind the column to — `createGlobalOptionSet`
+// or a rebuild into a FRESH environment has nothing to bind the column to - `createGlobalOptionSet`
 // is idempotent (it probes by Name and reuses), so declaring one that already exists is safe.
 //
 // Options are FLATTENED to a single string here, unlike the inline case: `validateAppSpec` rejects a
@@ -287,7 +287,7 @@ async function readOptionSets(sdk, logical, names = null) {
 // for a shared set and stores only the base language without reporting the loss.
 //
 // Declared `existing: true` (#587 item 6): a global option set is org-wide and can be shared with other
-// apps, and nothing here proves this app created it — so teardown retains it, as it does the tables.
+// apps, and nothing here proves this app created it - so teardown retains it, as it does the tables.
 function collectGlobalChoices(meta, into) {
   for (const a of (meta && meta.attributes) || []) {
     const os = a && a.optionSet;
@@ -308,7 +308,7 @@ function collectGlobalChoices(meta, into) {
 // and canonicalize every reference to the declaration's own casing.
 //
 // Both halves close real defects. `collectGlobalChoices` scans RAW metadata, which runs before
-// `entityFromMetadata` filters attributes and before an entity with no primary name is dropped — so
+// `entityFromMetadata` filters attributes and before an entity with no primary name is dropped - so
 // a set bound only by a system attribute, or by a table that never made it into the spec, produced
 // an ORPHAN declaration. That is not cosmetic: `provisionDataModel` calls `createGlobalOptionSet`
 // for every declaration, so the rebuild wrote an option set into the target environment that nothing
@@ -337,7 +337,7 @@ function finalizeGlobalChoices(entities, candidates) {
 
 // Columns whose type could not be substantiated, so a `download -> rebuild into a fresh org` round
 // trip does not silently create them as Text. `type` is absent for a Choice/MultiChoice (above), or
-// for an attribute whose metadata carried no `attributeType` at all — an attribute with a type that
+// for an attribute whose metadata carried no `attributeType` at all - an attribute with a type that
 // simply has no App Spec equivalent is filtered out of `columns[]` entirely, so it never gets here.
 function untypedColumnNames(entities) {
   const out = [];
@@ -355,14 +355,14 @@ function untypedColumnNames(entities) {
 //   "contoso_item.contoso_stage" -> "'Abierto' names options[0] and options[1]"
 // Their option sets WERE read, so they are named with the clash: the warning for every other column
 // says the likeliest cause is an option set that could not be read, which sent a maker to download
-// again — and a download made again captures a clash the same way. Every other column keeps that
+// again - and a download made again captures a clash the same way. Every other column keeps that
 // warning word for word. Returns the lines to write, each ending in a newline.
 function untypedColumnWarnings(untyped, clashes = new Map()) {
   const lines = [];
   const unexplained = untyped.filter((name) => !clashes.has(name));
   const clashed = untyped.filter((name) => clashes.has(name));
   if (unexplained.length) {
-    lines.push(`WARNING: ${unexplained.length} column(s) were captured WITHOUT a type (${unexplained.join(', ')}) — most likely Choice/MultiChoice columns whose option set could not be read. Rebuilding this spec into an environment that already has the table is unaffected, but rebuilding into a FRESH environment would create them as single-line Text. Add the type and options[] (or a globalChoice reference) by hand before a cross-environment rebuild.\n`);
+    lines.push(`WARNING: ${unexplained.length} column(s) were captured WITHOUT a type (${unexplained.join(', ')}) \u2014 most likely Choice/MultiChoice columns whose option set could not be read. Rebuilding this spec into an environment that already has the table is unaffected, but rebuilding into a FRESH environment would create them as single-line Text. Add the type and options[] (or a globalChoice reference) by hand before a cross-environment rebuild.\n`);
   }
   if (clashed.length) {
     lines.push(`WARNING: ${clashed.length} Choice/MultiChoice column(s) were captured WITHOUT a type because one text names two of their options (${clashed.map((name) => `${name}: ${clashes.get(name)}`).join('; ')}) and their two labels differ in at least one language, so the line does not show which option the text means and the App Spec refuses it. Their option sets were read: a download made again captures them the same way. Rebuilding this spec into an environment that already has the table is unaffected, but rebuilding into a FRESH environment would create them as single-line Text. Rename one of those options in Maker and download again, or add the type and options[] by hand before a cross-environment rebuild.\n`);
@@ -371,8 +371,8 @@ function untypedColumnWarnings(untyped, clashes = new Map()) {
 }
 
 // The lists a table's read took in PART: a later page could not be read (managed/later-pages.js), and every row that was read is kept
-// with all it carries. That is a different fact from a read that failed outright — whose warnings say what EVERY column of the table
-// lost — so it is said apart: which list, for which tables and why, and that only a column whose row was on a page not read may lack
+// with all it carries. That is a different fact from a read that failed outright - whose warnings say what EVERY column of the table
+// lost - so it is said apart: which list, for which tables and why, and that only a column whose row was on a page not read may lack
 // what the list carries. A column that does is named where that is established per column (the untyped and File/Image warnings).
 // `partialReads` maps a listing (tables.js meta.partialReads) to Map<table logical name, reason>. Returns the lines to write.
 const PARTIAL_LISTINGS = [
@@ -384,7 +384,7 @@ const PARTIAL_LISTINGS = [
 function partialReadWarnings(partialReads) {
   return PARTIAL_LISTINGS.filter(([key]) => partialReads.has(key)).map(([key, what, lacks]) => {
     const tables = [...partialReads.get(key).entries()].sort(([a], [b]) => compareText(a, b)).map(([l, r]) => `${l} (${r})`);
-    return `WARNING: the ${what} could not be read in full for ${tables.length} table(s) (${tables.join(', ')}). Every row that was read is kept with what it carries; only a column whose row was on a page not read may lack it — ${lacks}. Re-run the download to read the whole list before a cross-environment rebuild.\n`;
+    return `WARNING: the ${what} could not be read in full for ${tables.length} table(s) (${tables.join(', ')}). Every row that was read is kept with what it carries; only a column whose row was on a page not read may lack it \u2014 ${lacks}. Re-run the download to read the whole list before a cross-environment rebuild.\n`;
   });
 }
 

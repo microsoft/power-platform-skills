@@ -1,6 +1,6 @@
 'use strict';
-// The query string of a URL in the text of a diagnostic: taken out of a URL the tool holds before it quotes it (urlWithoutQuery, requestErrorText), and — a
-// backstop — out of a text the tool did not compose (withoutQueryStrings). Pure: no Node built-in. engine/contract/token-shapes.js re-exports it for the output
+// The query string of a URL in the text of a diagnostic: taken out of a URL the tool holds before it quotes it (urlWithoutQuery, requestErrorText), and - a
+// backstop - out of a text the tool did not compose (withoutQueryStrings). Pure: no Node built-in. engine/contract/token-shapes.js re-exports it for the output
 // rule and its sinks; engine/support/err-msg.js reads an error's text through it.
 
 /**
@@ -25,17 +25,17 @@ function urlWithoutQuery(url) {
 }
 
 // ---- The query of a URL in a text the tool did not compose ---------------------------------------------------------------------------------------------------
-// A BACKSTOP: where the tool composes a diagnostic from a URL it holds, it takes the query out first (urlWithoutQuery). A text it did not compose — the vendored
-// SDK's `HTTP 404 from <url>: <what the service said>`, `Transport failure reaching <url>: <why>` — quotes the URL as it was SENT, an OData query's white space
+// A BACKSTOP: where the tool composes a diagnostic from a URL it holds, it takes the query out first (urlWithoutQuery). A text it did not compose - the vendored
+// SDK's `HTTP 404 from <url>: <what the service said>`, `Transport failure reaching <url>: <why>` - quotes the URL as it was SENT, an OData query's white space
 // and quotes with it, and is read here, once, left to right:
 //   HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=name&$filter=appmoduleid eq 2222: not a member
-//                                                                          └──────── the query ──────────────────┘
+//                                                                          +-------- the query ------------------+
 // The path runs to white space, a double quote, an angle bracket, a backtick, a backslash, `?` or `#` (a single quote is the path's: an OData key is quoted in
 // it, `EntityDefinitions(LogicalName='account')`). The query runs from `?` to the first of: white space, a double quote, an angle bracket, a backtick, a
 // backslash, a `#` (the fragment stays), or a single quote that does not open a literal. Inside the value of `$filter` an OData literal is read whole
-// (`'a: b'`, with `''` for a quote — https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_URLComponents), and white space is
-// read as the filter's when an operator is next to it (`name eq 'x' and statecode eq 0`). The punctuation a sentence puts after a URL — `.,;:!?`, and a `)` or
-// `]` the query did not open — is the sentence's and stays. Every character is visited a bounded number of times, so the time grows with the text.
+// (`'a: b'`, with `''` for a quote - https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_URLComponents), and white space is
+// read as the filter's when an operator is next to it (`name eq 'x' and statecode eq 0`). The punctuation a sentence puts after a URL - `.,;:!?`, and a `)` or
+// `]` the query did not open - is the sentence's and stays. Every character is visited a bounded number of times, so the time grows with the text.
 const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'has', 'in']);
 const FILTER_JOINS = new Set(['and', 'or', 'not']);
 const SCHEME = /\bhttps?:\/\//gi;
@@ -67,7 +67,7 @@ function wordBefore(text, end) {
 }
 
 // Whether the white space at `at` inside a `$filter` value belongs to the filter: the word before it is an operator or a join (`eq`, `and`), or the word after
-// it is an operator, or a join followed by a name and an operator (`and statecode eq 0`) or by a function's call (`and contains(name,'x')`, `or not …`).
+// it is an operator, or a join followed by a name and an operator (`and statecode eq 0`) or by a function's call (`and contains(name,'x')`, `or not ...`).
 // Returns where the filter goes on, or -1.
 function filterGoesOn(text, at) {
   let next = at;
@@ -103,7 +103,7 @@ function opensLiteral(text, at) {
   return encoded === '%20' || encoded === '%28' || encoded === '%2C' || encoded === '%3D';
 }
 
-// The end of the span [from, end) without the punctuation a sentence puts after a URL — `.,;:!?` — and without a `)` or `]` the span did not open:
+// The end of the span [from, end) without the punctuation a sentence puts after a URL - `.,;:!?` - and without a `)` or `]` the span did not open:
 //   (see https://x/p?a=1)   the `)` is the sentence's        https://x/p?f=fn(a)   the `)` is the query's
 function trimTail(text, from, end) {
   let opened = 0;
@@ -133,7 +133,7 @@ function fragmentEndAt(text, at) {
   return trimTail(text, at + 1, end);
 }
 
-// Whether the fragment [at, end) carries parameters, `#access_token=…&state=…` (https://www.rfc-editor.org/rfc/rfc6749#section-4.2.2): a `=` in it. A fragment
+// Whether the fragment [at, end) carries parameters, `#access_token=...&state=...` (https://www.rfc-editor.org/rfc/rfc6749#section-4.2.2): a `=` in it. A fragment
 // that names a place on a page (`#permissions`, `#sec_URLComponents`) has none.
 function isParameterFragment(text, at, end) {
   return text.slice(at + 1, end).includes('=');
@@ -178,7 +178,7 @@ function withoutQueryStrings(text) {
     let at = match.index + match[0].length;
     while (at < n && !endsPath(text.charCodeAt(at))) at += 1;
     if (at < n && text.charCodeAt(at) === 0x23) {
-      // No query, but a fragment: one that carries parameters (`#access_token=…`, an implicit-grant redirect) goes; a plain one (`#permissions`) stays.
+      // No query, but a fragment: one that carries parameters (`#access_token=...`, an implicit-grant redirect) goes; a plain one (`#permissions`) stays.
       const fragmentEnd = fragmentEndAt(text, at);
       SCHEME.lastIndex = Math.max(fragmentEnd, at + 1);
       if (!isParameterFragment(text, at, fragmentEnd)) continue;

@@ -8,35 +8,35 @@ const FEATURE_META = Object.freeze({
     // `FormFillBarUXEnabled` is the assist TOOLBAR only. The SDK now models the whole AI form-fill
     // family, so each capability is reported separately rather than one label implying all four.
     label: 'Form fill assist toolbar',
-    action: (f) => `Enable "Form fill assist toolbar" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "Form fill assist toolbar" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   formFillSuggestions: {
     label: 'Form fill predictions (edit forms)',
-    action: (f) => `Enable "AI form fill predictions" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "AI form fill predictions" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   formFillSmartPaste: {
     label: 'Form fill smart paste',
-    action: (f) => `Enable "Smart paste" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "Smart paste" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   formFillFiles: {
     label: 'Form fill from files',
-    action: (f) => `Enable "Form fill from files" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "Form fill from files" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   nlSearch: {
     label: 'Natural language search',
-    action: (f) => `Enable "Natural language search" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "Natural language search" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   nlChart: {
     label: 'Natural language charts',
-    action: (f) => `Enable "Natural language charts" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "Natural language charts" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   summaries: {
     label: 'AI row summaries',
-    action: (f) => `Enable "AI row summaries" via the "AI insight cards" setting (${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "AI row summaries" via the "AI insight cards" setting (${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
   m365: {
     label: 'M365 Copilot integration',
-    action: (f) => `Enable "M365 Copilot integration" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
+    action: (f) => `Enable "M365 Copilot integration" (setting: ${f.setting}) in Power Platform Admin Center \u2192 Environments \u2192 Settings \u2192 Product \u2192 Features.`,
   },
 });
 

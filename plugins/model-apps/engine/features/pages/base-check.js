@@ -2,7 +2,7 @@
 // How a local page file stands against the page deployed and the base marker beside it (the page.baseCheck operation, printed by
 // scripts/genpage-base.js check). Moved here from the script's `check`: read the local file, read the deployed page, read the marker,
 // compare. Read-only: what the caller writes after it (the deployed copy for review) is the caller's. The marker's rules, the hashing
-// and the line delta are engine/state/genpage-base.js's, over the `files` methods this is handed — reads and path math only.
+// and the line delta are engine/state/genpage-base.js's, over the `files` methods this is handed - reads and path math only.
 
 const base = require('../../state/genpage-base.js');
 

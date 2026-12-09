@@ -4,7 +4,7 @@
 //
 //   runSdkBuild(spec, opts)           the ambient entry every caller uses today: the body, unchanged, behind a prologue that
 //                                     refuses what only an engine entry may hand the build (a third argument, an own `operations`)
-//   createEngineEntry() → {seal, run, check}
+//   createEngineEntry() -> {seal, run, check}
 //                                     one pair per invocation: `seal` (handed only to the invocation's write root) marks the
 //                                     operations it minted for one attempt lease; `run(spec, opts, sealed)` runs the body over
 //                                     them, and refuses anything the same pair did not seal for a lease that is still ready; what
@@ -12,7 +12,7 @@
 //                                     `check(spec, opts)`, called at the invocation's start, refuses a writer port or default maker
 //                                     the invocation will use and the host left out, before anything is read or sent
 //
-// Both hand the body, after those, the writer's ports (made by `portsOf` and taken at once — engine/ports/writer.js takeWriterPorts —
+// Both hand the body, after those, the writer's ports (made by `portsOf` and taken at once - engine/ports/writer.js takeWriterPorts -
 // once per pair, at its check or else its first run, and once for the ambient entry, at its first call), the invocation's latches
 // (made once per pair, and once per `entriesOver` for the ambient entry, which is called once per attempt) and the composition's
 // default makers (taken as the ports are: engine/ports/writer.js takeWriterDefaults, once per pair and once for the ambient entry).
@@ -93,7 +93,7 @@ function connectionsOf(lease) {
 }
 
 // One invocation's latches (engine/ports/writer.js WRITER_INVOCATION): what the writer keeps from one attempt to the next of the same
-// invocation and no longer — the protected configuration hookup of each managed create gate, and the configuration quarantine
+// invocation and no longer - the protected configuration hookup of each managed create gate, and the configuration quarantine
 // acknowledgments already spent. Made by the entry, never by the body: an attempt cannot know where its invocation begins.
 const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });
 
@@ -116,7 +116,7 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
   // The default makers likewise: read once for each entry, the first time it runs, and that frozen copy handed every attempt after.
   const defaultsNow = () => (defaults === undefined ? undefined : takeWriterDefaults('runSdkBuild', defaults));
   // The ambient entry is called once per ATTEMPT (build-model-app.js retries by calling it again), so its invocation's latches live as
-  // long as this pair of entries — the lifetime the writer's module-level latches had before they were handed in. Its ports are made
+  // long as this pair of entries - the lifetime the writer's module-level latches had before they were handed in. Its ports are made
   // once, at the first call, and handed every attempt after it.
   const ambientInvocation = createInvocation();
   let portsOfAmbient;
@@ -138,7 +138,7 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
     const invocation = createInvocation();
     let ports;
     let defaultsOfPair;
-    // sealed token → { ops, state, sdk, provisionSdk, creates, publicationBarrier, connections, bound }. `state` is the lease's own
+    // sealed token -> { ops, state, sdk, provisionSdk, creates, publicationBarrier, connections, bound }. `state` is the lease's own
     // reader (LeaseRef.state), kept from the seal, so liveness is read from this record and never from anything a caller can hand `run`.
     const records = new WeakMap();
     function seal(ops, lease) {
@@ -178,13 +178,13 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
       return body(spec, frozenOpts, record.ops, record.bound, ports, invocation, defaultsOfPair);
     }
     // The invocation's own check, made by its caller at its start (engine/build/apply-run.js), before it signs in, reads, sends or
-    // writes anything: the pair takes the writer's ports and default makers now — the ones its runs then use — and refuses, by name
+    // writes anything: the pair takes the writer's ports and default makers now - the ones its runs then use - and refuses, by name
     // (PORT_MISSING, never retried), one the host left out that this invocation will call. What it will call is the composition's
     // `check` to say (engine/build/writer/entry.js checkSdkBuild), from the spec and the options as they are at the start. A
     // composition with none has a body whose needs the pair cannot know, so the pair takes and refuses nothing for it here: its body
     // refuses what it calls, when it calls it, as it always did. Not made when the pair is made, so a host that completes its writer
     // after making the pair, and a plan that never runs the build, are not refused for it. The check makes an earlier refusal, before
-    // the first request; it is not what makes an answer say nothing changed — by then the invocation has called its host's lease.
+    // the first request; it is not what makes an answer say nothing changed - by then the invocation has called its host's lease.
     function check(spec, opts) {
       if (portsOf === undefined || checkBuild === undefined) return;
       if (ports === undefined) ports = portsNow();

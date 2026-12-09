@@ -4,7 +4,7 @@
 //   - the client guard (scripts/host/app-theme-reads.js), a Proxy over the SDK's HTTP client scoped by the theme read view
 //     each request carries, which the build's and verify's theme operations use;
 //   - the explicit `themeRead` facet of the gate run (engine/gates/gate-run.js), which judges the answer inside the HTTP
-//     client, for the scope the request's ticket was admitted in, and so needs no AsyncLocalStorage — what a host with
+//     client, for the scope the request's ticket was admitted in, and so needs no AsyncLocalStorage - what a host with
 //     none (a bare JavaScript engine) needs to capture a theme. The download's capture uses it (engine/gates/session-root.js).
 // What is judged and why is said once, in the client guard's head comment: every row a judged read answers is placed
 // against what it asked for, every page is read (to MAX_PAGES), or the read fails with APP_THEME_READ_INCOMPLETE; the
@@ -45,15 +45,15 @@ function createThemeReadState(descriptor) {
 // `select` is the exact `$select`. Examples (decoded):
 //   app          /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,name&$filter=appmoduleid eq <app>
 //   definitions  /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'CustomThemeDefinition' or uniquename eq 'OverrideAppHeaderColor'
-//   plain        /appsettings?$select=appsettingid,value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq <app> and (_settingdefinitionid_value eq <def> or …)
+//   plain        /appsettings?$select=appsettingid,value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq <app> and (_settingdefinitionid_value eq <def> or ...)
 //   unpublished  /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value,componentstate,_settingdefinitionid_value&$filter=<as plain>
 //   resource     /webresourceset?$select=webresourceid,name,webresourcetype[,content]&$filter=name eq '<name, a quote doubled>'
 //   publisher    /publishers?$select=publisherid&$filter=customizationprefix eq '<prefix>'
 //   setting      /RetrieveSetting(SettingName='CustomThemeDefinition'[,AppUniqueName='<app unique name>'])
 //   type         /solutioncomponentdefinitions?$select=solutioncomponenttype,primaryentityname&$filter=primaryentityname eq 'appsetting'
-//   solution     /solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid(…)&$filter=uniquename eq '<name>'
+//   solution     /solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid(...)&$filter=uniquename eq '<name>'
 //                (the SDK's getSolution; it takes the first row of the first page, so the policy places every row of every page)
-//   members      /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq <solution> and (objectid eq <id> or …)
+//   members      /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq <solution> and (objectid eq <id> or ...)
 const UNPUBLISHED = '/microsoft.dynamics.crm.retrieveunpublishedmultiple()';
 // The entity sets of those shapes: a continuation's first segment is compared in any case for these only (pageAfter).
 const SHAPE_SETS = new Set(['appmodules', 'settingdefinitions', 'appsettings', 'webresourceset', 'publishers', 'solutioncomponentdefinitions', 'solutioncomponents', 'solutions']);
@@ -83,17 +83,17 @@ const OPERATION = {
 // engine/gates/gate-run.js, and the ambient route keeps no record):
 //   required  every judged shape but `resource`. The SDK's theme code propagates their failure to its caller. Each is judged
 //             per LOGICAL read: one call of the client's `get`, with the re-sends the client makes inside it (a reset or a
-//             5xx it sends again, engine/transport/http-client.js) — a failure it recovers inside that call is no failure.
-//             A call that settles FAILED — answered a status that is not 2xx, rejected (a transport failure such as a reset,
+//             5xx it sends again, engine/transport/http-client.js) - a failure it recovers inside that call is no failure.
+//             A call that settles FAILED - answered a status that is not 2xx, rejected (a transport failure such as a reset,
 //             after the client's re-sends; a refusal of the gate or of its scope; a cancellation), or could not be read to
-//             its end (a malformed answer, a later page that failed) — is latched as the scope's failed read for the whole
+//             its end (a malformed answer, a later page that failed) - is latched as the scope's failed read for the whole
 //             capture: a capture that would conclude (captured, omitted) refuses APP_THEME_READ_INCOMPLETE instead, whatever
 //             is read after it; a refusal, an error that propagated out of the capture included, keeps its own code (the
-//             latch never changes the code of a refusal, and no error is compared with a failed read). Nothing recovers it — not
+//             latch never changes the code of a refusal, and no error is compared with a failed read). Nothing recovers it - not
 //             another page of the same query, not the same query read again, not an earlier request of it answering later:
 //             a capture never recovers a failed required read; its caller re-runs the capture, in a fresh scope.
-//   optional  `resource`, the web resource lookups. The SDK reports their failure IN its answer — the header logo check as a
-//             warning, the theme version's content as an `unreadable` diagnostic with no theme — and the operation judges
+//   optional  `resource`, the web resource lookups. The SDK reports their failure IN its answer - the header logo check as a
+//             warning, the theme version's content as an `unreadable` diagnostic with no theme - and the operation judges
 //             that answer: a version with no theme is not captured (captureAppTheme), and the logo is read again strictly
 //             (downloadAppTheme), that read's own failure refusing. Latched here they would refuse a capture the ambient
 //             route makes from that fresh lookup.
@@ -157,7 +157,7 @@ function apiParts(origin, pathname, select, filter) {
 }
 
 const HEX = /^[0-9a-f]{2}$/i;
-// The bytes of `text` with each `%` and two hex digits taken as the byte they name, and a `+` as a space — the
+// The bytes of `text` with each `%` and two hex digits taken as the byte they name, and a `+` as a space - the
 // application/x-www-form-urlencoded parser's percent-decode; a `%` without two hex digits is kept as it is.
 // https://url.spec.whatwg.org/#percent-decode
 function formDecode(text) {
@@ -212,7 +212,7 @@ function pageAfter(body, page, seen, start, partsOf, { samePath = false } = {}) 
   // under the same API root (getAbsolute in the SDK asserts the origin; the API root is checked here as well).
   if (!next || next.origin !== start.origin || next.root !== start.root) return { reason: 'answered a continuation link off this environment\'s API' };
   // The service builds a continuation on the request it continues: the same collection, the same options and a $skiptoken. A link
-  // naming another collection (or a Function) would have the next request read — and the policy judge — what was never asked for
+  // naming another collection (or a Function) would have the next request read - and the policy judge - what was never asked for
   // as if it were these rows, so it must name the first request's collection: compared on the text before anything is decoded, a
   // shape's entity set in any case and nothing else (support/continuation-link.js, the rule the read session's chains apply).
   // `start.url` is the first request's URL as it was sent.
@@ -399,7 +399,7 @@ async function judgeThemeAnswer(state, url, response, { partsOf, nextPage, makeE
     seen.add(after.next);
     // A later page that ANSWERS a status that is not 2xx latches the scope's incomplete read (LATER_PAGE_FAILED, below), on
     // both routes. Only one whose request REJECTS (it never answers: a dropped connection, a refusal by its scope) is the
-    // caller's to handle, with its cause intact, and is NOT latched as incomplete — as the ambient guard does; the explicit
+    // caller's to handle, with its cause intact, and is NOT latched as incomplete - as the ambient guard does; the explicit
     // route latches the whole logical read as failed instead (noteFailedRead), which nothing read after it recovers. The SDK
     // then answers no rows of this read at all, never a partial set: a read it reports only as a warning (the theme's header
     // logo) leaves the operation to read it again strictly, as downloadAppTheme does; a read it needs fails the operation.

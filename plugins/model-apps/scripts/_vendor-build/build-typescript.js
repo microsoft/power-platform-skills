@@ -52,7 +52,7 @@ if (!tarball) {
 
 const sha = (algo, bytes, enc = 'hex') => crypto.createHash(algo).update(bytes).digest(enc);
 
-// A minimal ustar reader for the four files this needs — npm tarballs are gzip'd ustar, entries under `package/`.
+// A minimal ustar reader for the four files this needs - npm tarballs are gzip'd ustar, entries under `package/`.
 // Header fields (POSIX ustar): name 0..100, size 124..136 (octal), typeflag 156, magic 257..263 ("ustar"), prefix 345..500.
 // A pax header (typeflag 'x'/'g') is skipped with its data: the names read here are short, never carried by one.
 function readTar(buffer) {

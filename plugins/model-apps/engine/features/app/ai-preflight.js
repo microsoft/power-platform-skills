@@ -33,8 +33,8 @@ function runPreflight(readiness, effective = {}) {
     const f = readiness[key];
     if (!f) continue;
     // Where a feature's readiness gate IS its own per-app setting (the form-fill toolbar,
-    // predictions, files, and M365), the SDK decides `enabled` with its own codec, which — as
-    // vendored — knows only the form-fill family's scale, so M365's Off (`1`) reads as enabled.
+    // predictions, files, and M365), the SDK decides `enabled` with its own codec, which - as
+    // vendored - knows only the form-fill family's scale, so M365's Off (`1`) reads as enabled.
     // Read that value through this plugin's codec instead. A gate that is a different row (NL search,
     // NL charts, smart paste, summaries) is a boolean the SDK already reads correctly, so it keeps
     // the SDK's answer.
@@ -43,13 +43,13 @@ function runPreflight(readiness, effective = {}) {
       : f.enabled;
     const eff = effective[key] || {};
     // Only a POSITIVE reading counts. `eff.error` (could not look, or the setting is not
-    // provisioned here) must never be read as "in effect" — that would suppress a real admin action.
+    // provisioned here) must never be read as "in effect" - that would suppress a real admin action.
     const inEffect = eff.on === true;
     // "Platform default" is a SPECIFIC state, not a synonym for "we could not decide". Only a
-    // codec-governed feature sitting at its own platform-default value ('0' for most, '1' — Auto —
+    // codec-governed feature sitting at its own platform-default value ('0' for most, '1' - Auto -
     // for charts) defers to the platform; an unrecognised value like '3' or 'yes' is simply
     // indeterminate, and calling that "the platform decides" would invent a fact. Both suppress the
-    // ✓/✗ claim, but only one earns the explanation.
+    // \u2713/\u2717 claim, but only one earns the explanation.
     const codec = AI_SETTING_CODEC[key];
     const effectiveDefault = eff.on === undefined && !eff.error && codec
       && eff.value !== undefined && String(eff.value).trim() === codec.platformDefault;
@@ -80,18 +80,18 @@ function featureLine(f) {
   const label = FEATURE_META[f.feature]?.label || f.feature;
   if (f.inEffect && !f.enabled) {
     // The distinction that matters: running, but not because of anything this app declares.
-    return `  ✓ ${label} (${f.setting}) — in effect via the ${f.effectiveScope} setting (value "${f.effectiveValue}"), though the readiness gate reads off\n`;
+    return `  \u2713 ${label} (${f.setting}) \u2014 in effect via the ${f.effectiveScope} setting (value "${f.effectiveValue}"), though the readiness gate reads off\n`;
   }
   if (f.effectiveDefault) {
     // "Platform default" is not off. `0` (Default) for most of these settings and `1` (Auto) for
-    // charts defer to the platform, so the feature may well be running; printing ✗ would assert
+    // charts defer to the platform, so the feature may well be running; printing \u2717 would assert
     // something we cannot see.
-    return `  ? ${label} (${f.setting}) — set to the platform default ("${f.effectiveValue}"), so whether it runs is decided by the platform, not by this environment\n`;
+    return `  ? ${label} (${f.setting}) \u2014 set to the platform default ("${f.effectiveValue}"), so whether it runs is decided by the platform, not by this environment\n`;
   }
   if (f.effectiveIndeterminate) {
-    return `  ? ${label} (${f.setting}) — holds an unrecognised value ("${f.effectiveValue}"), so its state cannot be determined from here\n`;
+    return `  ? ${label} (${f.setting}) \u2014 holds an unrecognised value ("${f.effectiveValue}"), so its state cannot be determined from here\n`;
   }
-  return `  ${f.enabled ? '✓' : '✗'} ${label} (${f.setting})\n`;
+  return `  ${f.enabled ? '\u2713' : '\u2717'} ${label} (${f.setting})\n`;
 }
 
 /**
@@ -106,8 +106,8 @@ async function readAiPreflight(environment, { app }) {
 
   // Resolve each feature's ACTUAL setting alongside the gate. The gate only decides whether a
   // build would write an app-scope override; the feature can already be switched on at
-  // environment scope (or on by default), in which case reporting it as disabled — and telling an
-  // admin to go enable it — is simply wrong. Best-effort: any lookup failure leaves the feature
+  // environment scope (or on by default), in which case reporting it as disabled - and telling an
+  // admin to go enable it - is simply wrong. Best-effort: any lookup failure leaves the feature
   // reported from the gate alone, which is the previous behaviour.
   const read = { queryRecords: (entity, opts) => environment.queryRecords(entity, opts) };
   // If `app` was supplied but the app cannot be resolved, the app-scope layer is UNKNOWN, not

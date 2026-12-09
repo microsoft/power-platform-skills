@@ -5,23 +5,23 @@
 //   the transport  `createCheckedTransport(client, { policy })` is the HttpClient the SDK is made over. Its `get` snapshots the
 //                  request (the options become frozen own data, read once; an accessor, a symbol key or an option other than
 //                  `headers` is refused), asks the session's read policy (read-policy.js `admitCall`) whether that snapshot is one
-//                  of the admitted read shapes, and hands the client the SNAPSHOT — so what the client signs and sends, on every
+//                  of the admitted read shapes, and hands the client the SNAPSHOT - so what the client signs and sends, on every
 //                  attempt, is what was screened. `post`, `patch` and `delete` stay present (the SDK refuses a client without them)
 //                  and refuse by name; `put`, `postRaw` and `patchRaw` are absent, so the SDK never plans a write it could only
 //                  attempt. The same policy is checked again on every attempt at the final send (run-transport.js `openSession`):
 //                  this layer gives the early, named refusal; that one is the authority. A continuation is followed only when the
 //                  page before it, of the same chain and logical call, issued it (continuation-chain.js), once.
 //   the facade     `readOnlyFacade(sdk)` is what the operation holds: a frozen, null-prototype object with exactly the approved
-//                  read surface (READ_MODEL_APP_SURFACE), each member bound at construction to the SDK's OWN data property —
+//                  read surface (READ_MODEL_APP_SURFACE), each member bound at construction to the SDK's OWN data property -
 //                  never an inherited one, never a getter. No `dataverse.post`, no `withTransport`, no `dispose`, no `then`. What a
 //                  member answers is handed over only as an OWNED COPY of plain data (objects, arrays, text, numbers, booleans,
 //                  null, bytes as a fresh Uint8Array): a function, an accessor, a Date, a class instance or any other object
 //                  anywhere in it is refused (SESSION_RESULT_UNAPPROVED), and a failure is handed over as an error made here with
-//                  the failure's primitive fields only — so no client, SDK or view can ride out on a result or an error. A surface
+//                  the failure's primitive fields only - so no client, SDK or view can ride out on a result or an error. A surface
 //                  other than the approved one is refused by name (SESSION_SURFACE_UNAPPROVED): a declaration cannot widen what it
 //                  is handed.
 //                  What a member is called WITH is admitted the same way, per member (ARGUMENT_SHAPES): text where it takes text,
-//                  and options only as an owned, frozen copy of this realm's plain data — no argument list is forwarded as it
+//                  and options only as an owned, frozen copy of this realm's plain data - no argument list is forwarded as it
 //                  came, and one of another shape is refused before the SDK is called (SESSION_ARGUMENT_UNAPPROVED).
 // The realm rule for the sdk port (ports/sdk.js) is what makes the owned copy possible: a member's answer is data of the engine's
 // realm, from an SDK in this realm or a host adapter that marshalled it. It is ENFORCED here, not assumed: the copy is made with
@@ -29,7 +29,7 @@
 // identity before any member of it is read (SESSION_RESULT_UNAPPROVED). The general clone, used where a host's plain data of
 // another realm is meant to be copied, is unchanged.
 // What this module assumes of an sdk-port object's identity, and why each holds under that rule: a member's answer is waited on
-// only when its prototype IS this realm's Promise.prototype (support/teardown.js isNativePromise) — a promise of another realm is
+// only when its prototype IS this realm's Promise.prototype (support/teardown.js isNativePromise) - a promise of another realm is
 // not awaited but copied, and so refused; a result's prototypes are compared with this realm's Object, Array and Uint8Array
 // prototypes, as above; nothing else (no `instanceof`, no `constructor`) is read of what the SDK answers. A failure is read
 // through its own descriptors only, whatever its realm, and only its primitive fields are kept.
@@ -63,7 +63,7 @@ const READ_MODEL_APP_SURFACE = Object.freeze({
   dataverse: Object.freeze(['apiUrl', 'get', 'getAbsolute']),
 });
 // What a theme capture's child scope is handed (engine/features/app/app-theme.js downloadAppTheme): the SDK's one theme read and
-// the strict logo lookup through the Dataverse client's `get` — seen through that scope, issued and revoked by it, and nothing else.
+// the strict logo lookup through the Dataverse client's `get` - seen through that scope, issued and revoked by it, and nothing else.
 const THEMED_READ_SURFACE = Object.freeze({
   members: Object.freeze(['getAppTheme']),
   dataverse: Object.freeze(['get']),
@@ -85,8 +85,8 @@ const OPERATION_SURFACES = Object.freeze(Object.assign(Object.create(null), {
 }));
 
 // What each member of the surfaces is called with, in order: `text` a string, required; `options` absent (undefined) or a plain
-// object of this realm's data — the query options of queryRecords, a list's filter, a page read's `{ overwrite }`, a Web API read's
-// `{ headers }` — copied, frozen and bounded (no bytes), so the SDK is handed the engine's own copy, read once. More arguments, a
+// object of this realm's data - the query options of queryRecords, a list's filter, a page read's `{ overwrite }`, a Web API read's
+// `{ headers }` - copied, frozen and bounded (no bytes), so the SDK is handed the engine's own copy, read once. More arguments, a
 // missing text or one of another shape is refused before the member is called.
 const TEXT = 'text';
 const OPTIONS = 'options';
@@ -150,7 +150,7 @@ function admitMeasured(rule, name, args, boundApp, makeError) {
   return null;
 }
 
-// The value of an own data property, or undefined — never a getter's answer, never an inherited value.
+// The value of an own data property, or undefined - never a getter's answer, never an inherited value.
 function ownValue(owner, name) {
   if (owner === null || (typeof owner !== 'object' && typeof owner !== 'function')) return undefined;
   const descriptor = Object.getOwnPropertyDescriptor(owner, name);
@@ -317,7 +317,7 @@ function createCheckedTransport(client, { makeError, policy, refusedRead, refuse
 // object is refused (SESSION_RESULT_UNAPPROVED), and so is anything a Proxy's trap throws while it is copied. Bounded, so a
 // result that never ends cannot hold the operation: no read of a model app comes near either bound. An object with NO prototype is
 // refused too (`nullPrototype: false`): nothing about it names its realm, so it cannot be proven to be data of this realm, which
-// the sdk port's realm rule requires (ports/sdk.js) — the SDK's results are JSON-shaped, and an adapter marshals into ordinary
+// the sdk port's realm rule requires (ports/sdk.js) - the SDK's results are JSON-shaped, and an adapter marshals into ordinary
 // objects. Only here: the clone keeps a null-prototype object everywhere else.
 const RESULT_BOUND = Object.freeze({ ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false });
 // The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a
@@ -334,7 +334,7 @@ function ownedResult(value, { marks, bound } = NOT_RAW) {
   if (Object.getPrototypeOf(value) !== Array.prototype) throw new TypeError('an Array subclass, or an array of another realm, is not plain data');
   const keys = Reflect.ownKeys(value);
   const { length } = value;
-  // Its indices, 'length' and the mark — and nothing else; the length is checked against the bound before anything is made of it.
+  // Its indices, 'length' and the mark - and nothing else; the length is checked against the bound before anything is made of it.
   if (!Number.isSafeInteger(length) || length > RESULT_BOUND.maxNodes || keys.length !== length + 2) throw new TypeError('an array with a hole or another property');
   const items = new Array(length);
   for (let i = 0; i < length; i += 1) {
@@ -348,7 +348,7 @@ function ownedResult(value, { marks, bound } = NOT_RAW) {
 }
 
 // What a failed read hands out: a fresh error made here, with the failure's code and message and its other own PRIMITIVE data
-// properties (the HTTP status, the Dataverse error code …) — never the error the SDK threw, whose `cause`, response or request
+// properties (the HTTP status, the Dataverse error code ...) - never the error the SDK threw, whose `cause`, response or request
 // may reach the client. Read through descriptors only (no getter runs, no toString is called); an error that cannot be read so,
 // a Proxy whose trap throws included, becomes a bare failure.
 const FAILURE_SKIPPED = new Set(['code', 'message', 'stack', 'cause']);
@@ -375,9 +375,9 @@ function ownedFailure(error, makeError) {
 
 // Calls an SDK member and answers a promise the session made, settled only with an owned copy or an owned error. Nothing the SDK
 // answered is assimilated: a promise's resolution reads `then` (a getter, a Proxy trap) and calls it, so an answer is waited on only
-// when it is a native promise of this realm — its prototype Promise.prototype, no own `then` or `constructor` (the two members
+// when it is a native promise of this realm - its prototype Promise.prototype, no own `then` or `constructor` (the two members
 // Promise.prototype.then would otherwise look up on it), and Promise.prototype.then applied to it by reference, which also checks it
-// is a real promise — and every other answer, a thenable included, is copied as it is (and so refused). Own symbol keys are allowed:
+// is a real promise - and every other answer, a thenable included, is copied as it is (and so refused). Own symbol keys are allowed:
 // the runtime marks promises with its own when async hooks are on. The copy is made before it is resolved, so what resolution
 // reads is the engine's own plain data. A synchronous throw is a failed read.
 //
@@ -478,7 +478,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
     return fn;
   };
   // Each member as the SDK `of` offers it: [function, receiver]. Read at construction from `sdk` (a member it lacks is refused now,
-  // and what is read then is what a call with no logical calls uses — a later swap changes nothing), and from each call's own SDK.
+  // and what is read then is what a call with no logical calls uses - a later swap changes nothing), and from each call's own SDK.
   const memberOf = (name) => (of) => [bind(of, name, name), of];
   // Bound from an OWN request port's client (dataverse-requests.js), else from its own `dataverse`; the raw member is checked first.
   const readerOf = (name) => (of) => {

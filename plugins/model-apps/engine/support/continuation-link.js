@@ -1,10 +1,10 @@
 'use strict';
-// Whether a continuation link names the collection the page that answered it was read from — compared LEXICALLY, on the text,
+// Whether a continuation link names the collection the page that answered it was read from - compared LEXICALLY, on the text,
 // before anything is decoded. Shared by the read-only session's continuation chains (transport/continuation-chain.js) and the
 // theme gate's page check (gates/theme-read.js pageAfter), so both judge a link by one rule:
 //   the pinned origin            exactly (`https://contoso.crm.dynamics.com`, as the run pinned it)
 //   the API root                 exactly (`/api/data/v9.2`; another version is another API)
-//   every path segment           exactly — a bound Function, a key, a navigation property included — but the FIRST one when it is
+//   every path segment           exactly - a bound Function, a key, a navigation property included - but the FIRST one when it is
 //                                a plain name the caller folds (an entity set it admits), compared in any case as the Web API
 //                                resolves an entity set's name
 //   the query                    never: the service puts its own `$skiptoken` on the options it continues
@@ -25,7 +25,7 @@ function collectionOf(url, origin) {
   const question = rest.indexOf('?');
   const path = question < 0 ? rest : rest.slice(0, question);
   if (NEVER_IN_PATH.test(path)) return null;
-  // ['', 'api', 'data', 'v9.2', <segment>, …]
+  // ['', 'api', 'data', 'v9.2', <segment>, ...]
   const parts = path.split('/');
   if (parts.length < 5 || parts[0] !== '') return null;
   const root = `/${parts[1]}/${parts[2]}/${parts[3]}`;

@@ -6,13 +6,13 @@
 // the copy this file was generated or downloaded from.
 //
 // The marker is a sibling dotfile of the code file, `<dir>/.<basename>.genpage-base.json`. It
-// stores hashes and ids only — never an environment URL — so a user may commit it with the page.
+// stores hashes and ids only - never an environment URL - so a user may commit it with the page.
 // `appId` is optional: a page created before any app held it (an upload with no --app-id) is recorded
-// with the page alone, and the first update that names the app the page was then placed in — which
-// proves its own membership first — goes ahead on that marker and records the app (compareWithMarker).
+// with the page alone, and the first update that names the app the page was then placed in - which
+// proves its own membership first - goes ahead on that marker and records the app (compareWithMarker).
 //
-// `unfinished` is optional too: an upload that CREATED the page records what is left of it — `publish` (the page was written and its publish failed) or `place` (it was
-// asked to place the page in an app, and that, with the publish, is not done) — until it is done. It says "this tool created this page, and its creation is not complete",
+// `unfinished` is optional too: an upload that CREATED the page records what is left of it - `publish` (the page was written and its publish failed) or `place` (it was
+// asked to place the page in an app, and that, with the publish, is not done) - until it is done. It says "this tool created this page, and its creation is not complete",
 // which is what lets exactly that page be completed by an upload that names it (`--page-id`), without the proof an ordinary update makes of the page's place in the app's
 // navigation: an unfinished page is not in the navigation yet, so that proof could never be made. It proves nothing else, and no other page. It is cleared when the page is
 // finished, so that the proof of the page's place in an app is made again for every update after it.
@@ -22,7 +22,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // download wrote (measured); the SDK stores a page's text exactly. A page uploaded as LF with no BOM
 // must hash equal to either, or every edit-flow update would look diverged. Trailing whitespace-only
 // lines are not content: that final CRLF is one of them. Whitespace inside a line, and blank lines
-// between content, stay — those are the page.
+// between content, stay - those are the page.
 
 const { sha256Of } = require('./hashing.js');
 
@@ -142,7 +142,7 @@ function deleteMarker(codeFile, ports) {
 
 function compareWithMarker(marker, { pageId, appId, deployedText, localText } = {}, ports) {
   if (!marker) return { marker: 'absent', deployed: 'unknown', local: 'no-base' };
-  // A marker recorded with an app is for that page in that app. One recorded with none — the page was created before any app held it —
+  // A marker recorded with an app is for that page in that app. One recorded with none - the page was created before any app held it -
   // is for the page alone: the update that names an app proves the page is in that app's navigation before it asks about the marker, so
   // the app adds nothing to what the marker has to match, and the update then records it (genpage-upload.js).
   const samePage = marker.pageId === String(pageId || '').toLowerCase()

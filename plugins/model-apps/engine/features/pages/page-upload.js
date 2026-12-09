@@ -1,13 +1,13 @@
 'use strict';
-// The page upload of scripts/genpage-upload.js — one generative page created, updated or completed, published unless it is a draft,
-// placed in an app's navigation when asked, and added to a solution — as rules over two ports (engine/contract/page-upload-ports.js):
+// The page upload of scripts/genpage-upload.js - one generative page created, updated or completed, published unless it is a draft,
+// placed in an app's navigation when asked, and added to a solution - as rules over two ports (engine/contract/page-upload-ports.js):
 // `environment`, the page backend the command line made, and `files`, the maker's disk with the stores kept on it (the base marker beside
 // the code file, the app folder's turn records). What the upload does, flag by flag, and why, is said in the command line's header.
 //
 // Two phases, each taking exactly its own members, once, before its first effect (the first is page-upload-checks.js, re-exported here):
 //   prepareUpload(flags, ports)  every check of the flags, the files and what the run is (a create, an update, a create its turn resumes, or
 //                                the completion of a page an earlier run left unfinished), before the environment is asked anything. It
-//                                answers `{ refused: payload }` — the printed refusal, nothing sent — or `{ prepared }`.
+//                                answers `{ refused: payload }` - the printed refusal, nothing sent - or `{ prepared }`.
 //   runUpload(prepared, ports)   under the app's pages lease when there is an app: what the run is, read again under a turn, then the
 //                                update's guards, the write, the base marker, the placement and the solution. It answers `{ ok, payload }`,
 //                                what to print; a throw is the command line's to report.
@@ -22,7 +22,7 @@ const { checkPageName } = require('./page-name-taken.js');
 const { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, linkProblemText, beforeDeployCode, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS } = require('./page-upload-checks.js');
 
 // Reads the deployed page once, for the update's guards: the base-marker comparison needs its source, and the Griffel check
-// compares a file with it. It never rejects — a page that cannot be read is `deployedError`, and one that is not there says
+// compares a file with it. It never rejects - a page that cannot be read is `deployedError`, and one that is not there says
 // so (`notFound`), so the caller reaches its verdicts in its own order. `page` is the SDK's projection of the page (its
 // `dataSources` are what an upload that names none leaves in place).
 async function probeDeployedPage(genpage, pageId) {
@@ -36,7 +36,7 @@ async function probeDeployedPage(genpage, pageId) {
 
 // After a successful upload, record the hash of the file we sent. A readback whose hash equals
 // that file (a BOM and a final CRLF are not a difference) confirms the service stored it:
-// source 'upload'. A readback that differs must not become the trusted deployed hash — a save
+// source 'upload'. A readback that differs must not become the trusted deployed hash - a save
 // can land between the upload and the readback, and recording it would make the next update
 // treat someone else's page as our base. Record the uploaded hash as 'upload-unverified', with
 // the line delta, so the next update refuses deployed-changed until genpage-base.js check. A
@@ -46,12 +46,12 @@ async function probeDeployedPage(genpage, pageId) {
 // stale base is worse than no base. Answers the marker it wrote, or null when it wrote none.
 //
 // `unfinished` marks a page this upload CREATED and has not finished: it is recorded with the marker (host/genpage-base.js) so that naming the page again completes it
-// (completionMarker) — and a marker that could not be written is no way to complete anything, which the caller has to know to say so (hence the answer).
+// (completionMarker) - and a marker that could not be written is no way to complete anything, which the caller has to know to say so (hence the answer).
 async function recordObservedBase(args) {
   try {
     return await writeObservedBase(args);
   } catch (e) {
-    args.warnings.push(`could not record a base marker (${(e && e.message) || e}) — a later update will refuse no-base until the page is recorded`);
+    args.warnings.push(`could not record a base marker (${(e && e.message) || e}) \u2014 a later update will refuse no-base until the page is recorded`);
     return null;
   }
 }
@@ -59,13 +59,13 @@ async function recordObservedBase(args) {
 async function writeObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished }) {
   const codeFile = flags['code-file'];
   // The marker sits beside the file the caller named, which must still be a regular file with one name: readPlainText refuses a link, or a file
-  // that is gone, as it always did. What the marker records is the hash of the bytes that were checked and sent (`checkedText`) — never a new
+  // that is gone, as it always did. What the marker records is the hash of the bytes that were checked and sent (`checkedText`) - never a new
   // read of the file, which may have been saved again since; a later check then sees that save as a local change, which it is.
   try {
     // On the store itself, as `base.readPlainText(path.resolve(codeFile))` always was: its method is looked up before the path is resolved.
     base.markerStore().readPlainText(base.resolve(codeFile));
   } catch (e) {
-    warnings.push(`could not read ${codeFile} to record a base marker (${e.message}) — a later update will refuse no-base until the page is recorded`);
+    warnings.push(`could not read ${codeFile} to record a base marker (${e.message}) \u2014 a later update will refuse no-base until the page is recorded`);
     try { base.deleteMarker(codeFile); } catch (del) {
       warnings.push(`the previous base marker could not be removed (${del.message})`);
     }
@@ -84,12 +84,12 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
       source = 'upload-unverified';
       deployedSha256 = localSha256;
       const lines = base.lineDelta(localText, downloaded);
-      warnings.push(`the deployed page differs from what was just uploaded (${lines.added} lines added, ${lines.removed} removed) — the service rewrote it or another save landed right after, so the base marker records the uploaded file's hash as unverified. The next update will refuse deployed-changed until the page is compared with genpage-base.js check`);
+      warnings.push(`the deployed page differs from what was just uploaded (${lines.added} lines added, ${lines.removed} removed) \u2014 the service rewrote it or another save landed right after, so the base marker records the uploaded file's hash as unverified. The next update will refuse deployed-changed until the page is compared with genpage-base.js check`);
     }
   } catch (e) {
     source = 'upload-unverified';
     deployedSha256 = localSha256;
-    warnings.push(`could not re-read the deployed page to confirm its hash (${(e && e.message) || e}), so the base marker records the uploaded file's hash as unverified — a later update may refuse deployed-changed if the service rewrote the page`);
+    warnings.push(`could not re-read the deployed page to confirm its hash (${(e && e.message) || e}), so the base marker records the uploaded file's hash as unverified \u2014 a later update may refuse deployed-changed if the service rewrote the page`);
   }
   try {
     return base.writeMarker(codeFile, {
@@ -104,7 +104,7 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
       ...(unfinished ? { unfinished } : {}),
     });
   } catch (e) {
-    warnings.push(`could not write the base marker (${e.message}) — a later update will refuse no-base until the page is recorded again`);
+    warnings.push(`could not write the base marker (${e.message}) \u2014 a later update will refuse no-base until the page is recorded again`);
     try { base.deleteMarker(codeFile); } catch (del) {
       warnings.push(`the previous base marker could not be removed (${del.message})`);
     }
@@ -114,7 +114,7 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
 
 // The upload itself, once `prepareUpload` answered `{ prepared }`: under the app's pages lease when there is an app (the caller holds it).
 // Answers { ok, payload }, what to print. The command line runs its steps itself, as it always ran them inside its lease: the ports taken
-// (takeRunPorts) before the lease, then under it `await classifyRun` when there is a turn, then deployUpload — so the deploy starts, and
+// (takeRunPorts) before the lease, then under it `await classifyRun` when there is a turn, then deployUpload - so the deploy starts, and
 // its answer settles, at the turn of the microtask queue it always did.
 async function runUpload(prepared, ports) {
   const taken = takeRunPorts(ports);
@@ -129,13 +129,13 @@ const takeRunPorts = (ports) => takePorts('page upload', ports, PAGE_UPLOAD_PORT
 function deployUpload(prepared, taken, now) {
   const { environment: genpage, files: base } = taken;
   const { flags, turnId, addToSitemap, draft, styleProblems, stylesRefusal } = prepared;
-  // Under the lease, a run under a turn reads what it IS again (classifyRun), and takes its obligations — finishing a placement an earlier run saved, proving the
-  // page live in the app that runs — from what is held NOW. What was read above was read before the lease, and another run of the same turn may have bound it in
+  // Under the lease, a run under a turn reads what it IS again (classifyRun), and takes its obligations - finishing a placement an earlier run saved, proving the
+  // page live in the app that runs - from what is held NOW. What was read above was read before the lease, and another run of the same turn may have bound it in
   // between: created the page, saved its placement, failed to publish the app and let the lease go. The backend reads the turn's record again when it writes and
-  // resumes THAT create; a run that still took itself for a fresh create would place the page as an ordinary placement does — the saved navigation already shows
-  // it, so nothing is written or published — and report the page finished while the app that runs does not show it. Every refusal that follows from what the run
-  // is is checked again too: nothing has been read for the deploy or written yet, so one is a refusal with nothing done. Without a turn nothing is read again — no
-  // other run binds anything for it — and its requests are as they were.
+  // resumes THAT create; a run that still took itself for a fresh create would place the page as an ordinary placement does - the saved navigation already shows
+  // it, so nothing is written or published - and report the page finished while the app that runs does not show it. Every refusal that follows from what the run
+  // is is checked again too: nothing has been read for the deploy or written yet, so one is a refusal with nothing done. Without a turn nothing is read again - no
+  // other run binds anything for it - and its requests are as they were.
   if (turnId) {
     if (now.refusal) return { ok: false, payload: { ok: false, ...now.refusal } };
     const kindNow = { flags, ...now, addToSitemap, draft };
@@ -150,10 +150,10 @@ function deployUpload(prepared, taken, now) {
   });
 }
 
-// What an upload's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never a message, a name or an id.
-//   ok           → success; page created | updated | unchanged, placedInApp, addedToSolution
-//   code griffel-shorthand, page-name-taken → invalid-input (the page was refused before anything was written)
-//   any other failed result → deploy-failed;   a throw → unexpected
+// What an upload's result says, in the closed vocabulary of lib/telemetry/skill-completed.js - never a message, a name or an id.
+//   ok           -> success; page created | updated | unchanged, placedInApp, addedToSolution
+//   code griffel-shorthand, page-name-taken -> invalid-input (the page was refused before anything was written)
+//   any other failed result -> deploy-failed;   a throw -> unexpected
 function uploadCompletion({ ok, payload, error } = {}) {
   const eventInfo = { operation: 'page-upload' };
   if (error) return { outcome: 'failure', errorClass: 'unexpected', eventInfo };
@@ -169,7 +169,7 @@ function uploadCompletion({ ok, payload, error } = {}) {
 }
 
 // Everything after the flags and the files have been read and checked: an update's guards, the write, the base marker and the placement in an
-// app. It RETURNS what to report — { ok, payload } — instead of reporting it, so that the command line can remove the backend's workspace first.
+// app. It RETURNS what to report - { ok, payload } - instead of reporting it, so that the command line can remove the backend's workspace first.
 async function deploy(context) {
   const { flags, genpage, base, completing, checkedText, styleProblems, griffelWords, stylesRefusal, prompt, agentMessage, pageName, bindings, clearDataSources, overwriteDeployed, addToSitemap, draft, turnId, updating, resumesCreate } = context;
   // A draft asks the backend for a save and no publish, of the page and of every placement this upload makes (see the header).
@@ -182,7 +182,7 @@ async function deploy(context) {
   // The page's own checks, before anything is written. A CREATE has none left (its file was refused above if it was bad); an UPDATE reads the deployed page and compares.
   let overwroteDeployed = false;
   let deployed = null; // what the update's probe read: the page as the SDK projects it
-  // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend — from its answer, or from the
+  // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend - from its answer, or from the
   // error it raises once it has sent (`pageId`). Whatever fails after that, the failure carries it.
   let knownPageId = flags['page-id'] || null;
   // The solution the page joins (--solution), read before anything is read for the update or written: a name that is no unmanaged solution, or an environment that
@@ -195,18 +195,18 @@ async function deploy(context) {
       return refuse({
         ok: false,
         ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),
-        error: `nothing was written: the solution ${JSON.stringify(flags.solution.trim())} the page is to join cannot be used — ${(e && e.message) || e}`,
+        error: `nothing was written: the solution ${JSON.stringify(flags.solution.trim())} the page is to join cannot be used \u2014 ${(e && e.message) || e}`,
       });
     }
   }
   if (updating) {
     // An UPDATE must have a target that EXISTS, and it must be in the app it names: updating a real page through the wrong app would write
-    // the page and attach its tables to an app that does not hold it. The page read is the existence proof — a page that is not there is a
-    // 404, and an update of it is refused (it would never become a create, as an unknown id once did) — and the app's navigation is the
+    // the page and attach its tables to an app that does not hold it. The page read is the existence proof - a page that is not there is a
+    // 404, and an update of it is refused (it would never become a create, as an unknown id once did) - and the app's navigation is the
     // membership proof, SAVED layer included (what the designer holds is the app's page set the maker sees). The two are independent reads, so
     // they run together; the VERDICTS are still reached in order, existence first: a page that does not exist is reported as absent even if
     // the app listing also broke, and a listing that throws surfaces only when its verdict is reached.
-    // A page this tool created and did not finish (`completing`) is not in the app's navigation yet — that is what is left to do — so for that page alone the base
+    // A page this tool created and did not finish (`completing`) is not in the app's navigation yet - that is what is left to do - so for that page alone the base
     // marker is the proof, and the navigation is not read. Everything else about the update is as for any page.
     const settle = (fn) => Promise.resolve().then(fn).then((value) => ({ value }), (error) => ({ failed: true, error }));
     const [probeResult, membership] = await Promise.all([
@@ -216,7 +216,7 @@ async function deploy(context) {
     const probe = probeResult.value;
     if (probe.notFound) {
       return refuse({
-        error: `page ${flags['page-id']} does not exist in this environment — refusing to "update" it. Check the id, or drop `
+        error: `page ${flags['page-id']} does not exist in this environment \u2014 refusing to "update" it. Check the id, or drop `
           + '--page-id to create a page deliberately.',
       });
     }
@@ -232,14 +232,14 @@ async function deploy(context) {
       const pages = Array.isArray(appPages.pages) ? appPages.pages : [];
       if (!pages.length) {
         return refuse({
-          error: `app ${flags['app-id']} has no generative pages, or could not be found — cannot verify `
+          error: `app ${flags['app-id']} has no generative pages, or could not be found \u2014 cannot verify `
             + `that page ${flags['page-id']} belongs to it`,
         });
       }
       const pageInApp = pages.some((p) => String(p && p.pageId || '').toLowerCase() === String(flags['page-id']).toLowerCase());
       if (!pageInApp) {
         return refuse({
-          error: `page ${flags['page-id']} is not in app ${flags['app-id']}'s navigation — updating it `
+          error: `page ${flags['page-id']} is not in app ${flags['app-id']}'s navigation \u2014 updating it `
             + 'with this app id would attach its tables to that app; use the id of the app the page belongs to',
         });
       }
@@ -247,7 +247,7 @@ async function deploy(context) {
 
     // The deployed page is read on EVERY update: the base-marker check needs its source, and so does the Griffel comparison. An unreadable
     // page is `deployed-unreadable`. `--overwrite-deployed` is the only bypass, and it is never the default. The read and the write are
-    // separate calls; a save that lands between them (seconds) is not detected here — the write itself refuses a page whose version
+    // separate calls; a save that lands between them (seconds) is not detected here - the write itself refuses a page whose version
     // moved after it was read.
     // An update that names no data sources, model, name or bindings leaves them as they are (the SDK writes only what differs), so nothing
     // of the page's own is read back and re-sent; `--clear-data-sources` unbinds on purpose.
@@ -258,16 +258,16 @@ async function deploy(context) {
         code: 'deployed-unreadable',
         pageId: flags['page-id'],
         appId: flags['app-id'],
-        error: `cannot read the deployed page ${flags['page-id']} (${probe.deployedError}) — refusing to update, `
+        error: `cannot read the deployed page ${flags['page-id']} (${probe.deployedError}) \u2014 refusing to update, `
           + 'because the page may have changed and this upload would replace it unseen. Pass --overwrite-deployed '
           + 'to replace it deliberately, or retry when the page can be read.',
       });
     }
     // The Griffel check for an UPDATE (see the create check above): what the deployed page already has ships nothing new. A file that IS the deployed page's text (a BOM and final
     // CRLF are not a difference) is a re-send as it is, so none of its problems is new; otherwise a key counts as already there when the deployed page has it (griffelProblemsNotIn).
-    // Only a key, or a call the checker cannot read, that the deployed page did not have stops the upload — and --overwrite-deployed is no way past it: that flag is about edits made
+    // Only a key, or a call the checker cannot read, that the deployed page did not have stops the upload - and --overwrite-deployed is no way past it: that flag is about edits made
     // to the deployed page, not about what this file writes. When the deployed page could not be read (possible only under --overwrite-deployed) nothing says which keys it had; the
-    // page exists, and the release before this check updated it as it was, so the update goes on with a warning — as the build does for a page it has no record of.
+    // page exists, and the release before this check updated it as it was, so the update goes on with a warning - as the build does for a page it has no record of.
     if (styleProblems.length) {
       if (probe.deployedText === null) {
         griffelWarnings = [describeGriffelWarning(styleProblems, flags['code-file'], { ...griffelWords, standing: 'undetermined' })];
@@ -298,7 +298,7 @@ async function deploy(context) {
           code: 'no-base',
           pageId: flags['page-id'],
           appId: flags['app-id'],
-          error: `${why} — refusing to update, because the deployed page may have changed since this file was downloaded or generated. `
+          error: `${why} \u2014 refusing to update, because the deployed page may have changed since this file was downloaded or generated. `
             + 'Record a base with genpage-base.js record, or pass --overwrite-deployed to replace the deployed page deliberately.',
         });
       }
@@ -321,7 +321,7 @@ async function deploy(context) {
           deployedCopy,
           lines,
           error: `the deployed page ${flags['page-id']} has changed since the base marker was recorded `
-            + `(${lines.added} lines added, ${lines.removed} removed versus ${flags['code-file']}) — refusing to update, `
+            + `(${lines.added} lines added, ${lines.removed} removed versus ${flags['code-file']}) \u2014 refusing to update, `
             + 'because this upload would discard those edits. '
             + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '')
             + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
@@ -335,8 +335,8 @@ async function deploy(context) {
   const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage: genpage.backend(), base: base.markerStore(), appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
   if (named.refusal) return refuse(named.refusal);
 
-  // Under a turn, everything this upload will do beyond the page — the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
-  // and language it writes — is frozen HERE, after every gate and before the write, and bound with the page (host/page-turn-intent.js turnContextOf): a retry that would
+  // Under a turn, everything this upload will do beyond the page - the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
+  // and language it writes - is frozen HERE, after every gate and before the write, and bound with the page (host/page-turn-intent.js turnContextOf): a retry that would
   // do any of it differently is another request and is refused with nothing written. The placement below uses these values and reads nothing again. The base
   // language a placement titles its entry in is read now, before the write, so a run that cannot read it writes nothing (without a turn it is read after the write).
   const tableList = dataSourcesOf(clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || [])) || [];
@@ -373,7 +373,7 @@ async function deploy(context) {
   // The write's answer, outside the try: a failure after it still reports the turn it was made under.
   let written;
 
-  // The page is written from the bytes checked above — `checkedText` is what the Griffel check, the comparison with the deployed page and the base marker's hash were made on —
+  // The page is written from the bytes checked above - `checkedText` is what the Griffel check, the comparison with the deployed page and the base marker's hash were made on -
   // and never from a new read of the file, which may have been saved again since. There is no copy of it to stage for a process to read: the SDK takes the text.
   try {
     written = updating
@@ -411,10 +411,10 @@ async function deploy(context) {
     // The page is written (and may be published): from here on a failure is reported WITH the page's id, so the caller can go on from it.
     // `pageId` is the one value a caller needs in order to continue (placing the page in an app, a follow-up edit).
     const failed = (error) => ({ ok: false, pageId, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}), ...(written && written.turn ? { turn: written.turn } : {}), error });
-    // An upload that CREATED the page, or is completing one that was created, is not finished until the page is published and — when it was asked to place it — placed.
+    // An upload that CREATED the page, or is completing one that was created, is not finished until the page is published and - when it was asked to place it - placed.
     // Until then the base marker says what is left (`unfinished`: `place`, or `publish`), and that is what lets the page be completed by naming it again (completionMarker).
     const creating = !updating;
-    // A draft is finished when it is saved, as asked: it is never an unfinished upload that naming the page again would complete — that completion publishes (prepareUpload refuses it).
+    // A draft is finished when it is saved, as asked: it is never an unfinished upload that naming the page again would complete - that completion publishes (prepareUpload refuses it).
     const finishing = !draft && (creating || !!completing);
     // What the page now is, for a sentence that goes on to say what else is or is not done.
     const writtenAs = `${creating ? 'created' : 'saved'} ${draft ? 'as a draft (not published)' : 'and published'}`;
@@ -428,24 +428,24 @@ async function deploy(context) {
     if (publishFailed) {
       const detail = written.publish.detail;
       if (!finishing) {
-        return done(false, failed(`page ${pageId} was updated and saved, but publishing it failed (${detail}) — `
+        return done(false, failed(`page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 `
           + `the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`));
       }
       // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.
       const way = recorded
-        ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the base marker beside ${flags['code-file']} records that this upload created the page and did not finish it, so that run publishes it${placementWanted ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again.`
-        : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user — it is permanent: node scripts/genpage.js delete --env ${flags.env} --page-id ${pageId} --allow-destructive) and create it again.`;
-      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but publishing it failed (${detail}) — it is not live yet. ${way}`));
+        ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the base marker beside ${flags['code-file']} records that this upload created the page and did not finish it, so that run publishes it${placementWanted ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
+        : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user \u2014 it is permanent: node scripts/genpage.js delete --env ${flags.env} --page-id ${pageId} --allow-destructive) and create it again.`;
+      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but publishing it failed (${detail}) \u2014 it is not live yet. ${way}`));
     }
     let placement = null;
     // Placing the page in an app is an edit of that app, which pac's `--add-to-sitemap` did with the upload: the page becomes a sub-area of the
     // app's navigation, and the default view of each table the page reads joins the app's components so the maker's "/" picker lists it.
-    // An upload that names an app but no placement pins the views alone (as pac did). A failed PLACEMENT is a failure — the page is written but not
-    // in the app — while failing to pin views is only a warning, since the page works without them. An upload with nothing to place and no table to pin
+    // An upload that names an app but no placement pins the views alone (as pac did). A failed PLACEMENT is a failure - the page is written but not
+    // in the app - while failing to pin views is only a warning, since the page works without them. An upload with nothing to place and no table to pin
     // does not touch the app at all: placing reads it, and a read that was not needed could only fail.
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     // Completing a placement an earlier run began: that run may have SAVED the navigation and failed to publish the app, which leaves nothing to write and the app
-    // still to publish — so the backend is told to finish it: publish the app, and check that the page shows in the navigation that runs. It throws when it cannot
+    // still to publish - so the backend is told to finish it: publish the app, and check that the page shows in the navigation that runs. It throws when it cannot
     // (the publish failed, or the published navigation does not show the page), and the marker is cleared only after it returns.
     const finishingPlacement = !!(completing && completing.unfinished === 'place' && addToSitemap && flags['app-id']);
     // A run that resumes a create under a turn with NO completion marker for its page cannot tell from the marker whether an earlier run left the placement saved and
@@ -457,21 +457,21 @@ async function deploy(context) {
     const provingPlacement = !!(resumesCreate && !draft && !completing && addToSitemap && flags['app-id']);
     if (pageId && flags['app-id'] && (addToSitemap || (dataSourcesOf(tables) || []).length)) {
       // The title of the page's entry in the navigation is written in the environment's BASE language: a title in a language the environment has not provisioned does not show, and the SDK
-      // writes one in its own default, 1033, when it is told nothing — an English entry in a German-only environment, reported as a success. `genpage.js add-to-app` reads the language for the
+      // writes one in its own default, 1033, when it is told nothing - an English entry in a German-only environment, reported as a success. `genpage.js add-to-app` reads the language for the
       // same reason, with the same operation, and so does the run that completes a placement an earlier one began: it is this placement again. An unreadable language fails the placement,
-      // nothing guessed in its place — as it fails `add-to-app`: the page is written and the marker says what is left. A pin has no title to write, so an upload that places no page asks the
+      // nothing guessed in its place - as it fails `add-to-app`: the page is written and the marker says what is left. A pin has no title to write, so an upload that places no page asks the
       // environment nothing.
       let languageCode;
       if (addToSitemap) {
         try {
           languageCode = turnContext ? envelopeLanguage : (named.languageCode ?? await genpage.baseLanguage());
         } catch (e) {
-          // The READ failed, not the placement: the app was never read or touched, so the only thing known of its navigation is that this run changed nothing in it, and that is all this says. "NOT added … add
+          // The READ failed, not the placement: the app was never read or touched, so the only thing known of its navigation is that this run changed nothing in it, and that is all this says. "NOT added ... add
           // the page in Maker" would be false for a page an earlier run already put in the app's saved navigation (its publish is what failed) or even in the published one, and it would send the user to add
           // a page the navigation holds. Only the run that completes a placement an earlier one began (`finishingPlacement`) can be in that case, so only it says it did not look at what that run left; a page
           // this run created is in no navigation, and one created with no app begins its first placement here. `saved` is not set: it claims a saved navigation, which on a first attempt does not exist.
           // The marker was written before this (`unfinished: 'place'`), so the same command completes the placement once the language can be read. The read's own words
-          // (`HTTP 503 from …/organizations?$select=languagecode: …`) do not say what was being read or why it matters here.
+          // (`HTTP 503 from .../organizations?$select=languagecode: ...`) do not say what was being read or why it matters here.
           const left = finishingPlacement ? ', and did not look at what an earlier run saved or published there, so the page may already be in it' : '';
           const verb = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`;
           const way = draft
@@ -495,7 +495,7 @@ async function deploy(context) {
         });
         for (const w of placement.warnings || []) warnings.push(w);
         // A resumed create's placement is finished only on proof that the app that RUNS shows the page. `placeInApp` publishes the app and then reads its published
-        // navigation; when that read fails it does not throw — it answers `provedPublished: false` with a warning (the publish was accepted and may yet take effect),
+        // navigation; when that read fails it does not throw - it answers `provedPublished: false` with a warning (the publish was accepted and may yet take effect),
         // which is enough for an ordinary completion but not for a turn, whose retry trusts that a finished answer is final. So under a resumed create that answer is an
         // unfinished placement: coded, the marker this run wrote left at `unfinished: 'place'`, and the same command again reads the published navigation once more.
         // An answer with no `provedPublished` at all is the backend's no-write return: it READ the published navigation and found the page there, which is the proof.
@@ -508,11 +508,11 @@ async function deploy(context) {
         }
       } catch (e) {
         if (addToSitemap) {
-          // Under a turn the failure carries the backend's code (`GENPAGE_APP_PUBLISH_FAILED`, `GENPAGE_APP_PUBLISH_UNPROVEN`, …), so a host that retries the turn can tell an
+          // Under a turn the failure carries the backend's code (`GENPAGE_APP_PUBLISH_FAILED`, `GENPAGE_APP_PUBLISH_UNPROVEN`, ...), so a host that retries the turn can tell an
           // unfinished placement from a finished one without reading the words. Without a turn the answer is as it was.
           const coded = turnContext && e && typeof e.code === 'string' ? { code: e.code } : {};
           // A placement the backend SAVED and could not publish, or whose publish it could not see in what runs (`saved: true`), did not fail: the page is in the app's saved navigation, and the app's publish
-          // is what is left. "NOT added … add the page in Maker" sent the user to add a page the navigation already holds.
+          // is what is left. "NOT added ... add the page in Maker" sent the user to add a page the navigation already holds.
           if (e && e.saved === true) {
             // Under a turn with no marker written, the same command still finishes it: the resumed create asks the app (`provingPlacement`) instead of the marker.
             const finish = recorded && finishing
@@ -534,11 +534,11 @@ async function deploy(context) {
     // Published, and placed where it was asked to be: the page is finished, and the marker stops saying it is not.
     if (recorded && recorded.unfinished) {
       try { base.markerStore().writeMarker(flags['code-file'], { ...recorded, unfinished: false }); } catch (e) {
-        warnings.push(`could not clear the base marker's unfinished state (${(e && e.message) || e}) — running the same command with --page-id ${pageId} completes the page again, which changes nothing`);
+        warnings.push(`could not clear the base marker's unfinished state (${(e && e.message) || e}) \u2014 running the same command with --page-id ${pageId} completes the page again, which changes nothing`);
       }
     }
     // The solution the page joins, last: the page is written, published and placed by now, so an add that fails leaves a page that works and is not in the
-    // solution. That is a failure, said with the one command that adds the page — never a second create, which would make a second page.
+    // solution. That is a failure, said with the one command that adds the page - never a second create, which would make a second page.
     let solutionFacts = {};
     if (solutionTarget) {
       const where = solutionTarget.uniqueName;
@@ -581,7 +581,7 @@ async function deploy(context) {
     });
   } catch (e) {
     // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code.
-    // The page's id is the one known BEFORE the try or learned in it — a failure after the write cannot drop it.
+    // The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
     return done(false, {
       error: e && e.message ? e.message : String(e),

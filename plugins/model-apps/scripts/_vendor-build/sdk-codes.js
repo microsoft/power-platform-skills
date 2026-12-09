@@ -32,8 +32,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The row fields, in the order the SDK's generator writes them. `status` — the catalog's status of the code,
-// e.g. 'refusal' or 'unknownOutcome' — is in every row of later SDK commits and in no row of earlier ones; both layouts are read.
+// The row fields, in the order the SDK's generator writes them. `status` - the catalog's status of the code,
+// e.g. 'refusal' or 'unknownOutcome' - is in every row of later SDK commits and in no row of earlier ones; both layouts are read.
 const ROW_FIELDS = ['message', 'thrown', 'status', 'phase', 'recoverable', 'transient', 'unknown'];
 const BOOLEAN_FIELDS = new Set(['thrown', 'recoverable', 'transient', 'unknown']);
 const EVIDENCE_FIELDS = ['phase', 'recoverable', 'transient', 'unknown'];

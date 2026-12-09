@@ -23,7 +23,7 @@ const CREATED = [200, 201, 204];
 // the shape of that code.
 const NOT_STARTED_WITH_CODE = [400, 403, 404, 412];
 const DATAVERSE_ERROR_CODE = /^0x[0-9a-f]{8}$/i;
-// The Web API's systemforms collection itself: an approved API root, and the collection — no navigation path and no prefix
+// The Web API's systemforms collection itself: an approved API root, and the collection - no navigation path and no prefix
 // before the root. The roots are exactly the ones the engine's own clients send under: the SDK's `/api/data/v9.0` and the
 // command line's and the session's `/api/data/v9.2` (engine/transport/dataverse-shim.js, engine/gates/session-root.js). Any
 // other version is no target the engine would make the receipt's create through, so it is not read as one: the receipt's

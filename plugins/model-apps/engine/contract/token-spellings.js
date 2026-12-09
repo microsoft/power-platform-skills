@@ -1,6 +1,6 @@
 'use strict';
-// The spellings of an access token a text may hold besides the token itself — base64 of it at each alignment, percent-encoded, HTML
-// escaped — for the redaction rule of host/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
+// The spellings of an access token a text may hold besides the token itself - base64 of it at each alignment, percent-encoded, HTML
+// escaped - for the redaction rule of host/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
 // that rule as its own responsibility; like it, nothing of Node: UTF-8 and base64 come from engine/support, which give Buffer's exact bytes.
 const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
 // The UTF-8 encoder loads at the first spelling, not with this module: the shape rule (contract/token-shapes.js) requires this module, an
@@ -12,11 +12,11 @@ const { encodeBase64 } = require('../support/base64.js');
 // What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.
 const MIN_TOKEN_LENGTH = 16;
 
-// The characters a percent-encoded text leaves as they are: the unreserved ones of https://www.rfc-editor.org/rfc/rfc3986#section-2.3 (`A-Z a-z 0-9 - . _ ~`). `encodeURIComponent` also leaves `! ' ( ) *` — none of
+// The characters a percent-encoded text leaves as they are: the unreserved ones of https://www.rfc-editor.org/rfc/rfc3986#section-2.3 (`A-Z a-z 0-9 - . _ ~`). `encodeURIComponent` also leaves `! ' ( ) *` - none of
 // which a base64 or base64url token holds, so the two agree on every token a service issues.
 const unreserved = (byte) => (byte >= 0x41 && byte <= 0x5a) || (byte >= 0x61 && byte <= 0x7a) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x2e || byte === 0x5f || byte === 0x7e;
 
-// `bytes` with `offset` zero bytes before them — Buffer.concat([Buffer.alloc(offset), bytes]), which this rule read before it was split
+// `bytes` with `offset` zero bytes before them - Buffer.concat([Buffer.alloc(offset), bytes]), which this rule read before it was split
 // from its Node binding: base64 of the result puts the needle's bits at each of the three alignments a longer value can give them.
 function behind(offset, bytes) {
   const out = new Uint8Array(offset + bytes.length);
@@ -24,8 +24,8 @@ function behind(offset, bytes) {
   return out;
 }
 
-// `text` percent-encoded (https://www.rfc-editor.org/rfc/rfc3986#section-2.1): every UTF-8 byte that is not unreserved as `%` and two hex digits — upper case, which the RFC asks for, or lower case, which some encoders
-// write (`%2b`). A standard-base64 token in a query string: `abc+def/ghi=` → `abc%2Bdef%2Fghi%3D`.
+// `text` percent-encoded (https://www.rfc-editor.org/rfc/rfc3986#section-2.1): every UTF-8 byte that is not unreserved as `%` and two hex digits - upper case, which the RFC asks for, or lower case, which some encoders
+// write (`%2b`). A standard-base64 token in a query string: `abc+def/ghi=` -> `abc%2Bdef%2Fghi%3D`.
 function percentSpelling(text, upper) {
   let out = '';
   for (const byte of encodeUtf8(text)) {

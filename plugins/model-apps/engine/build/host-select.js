@@ -17,10 +17,10 @@ const refused = (why) => Object.assign(new Error(`the build was not run: ${why}.
 // The host is chosen from the invocation alone, and nothing else (no environment variable, no setting): an apply without a push preview
 // runs on the engine host (host/engine-build-host.js), and a plan or a preview (no --apply) on the plan host, which reads through one
 // read-only session of the engine's transport (host/build-plan-host.js). There is no other build host and so no choice between routes: an
-// apply asking for a push preview — which the command line refuses before it gets here — is refused here too, before the sign-in check,
+// apply asking for a push preview - which the command line refuses before it gets here - is refused here too, before the sign-in check,
 // rather than run anywhere. `engine` and `plan` load their host lazily, so only the one chosen is required.
-// A caller that names a host (`input.host`, read once) may only name the engine host by identity, for an apply: anything else — a copy,
-// a look-alike, a host loaded over another socket — is refused, so no caller can hand the command a host of its own.
+// A caller that names a host (`input.host`, read once) may only name the engine host by identity, for an apply: anything else - a copy,
+// a look-alike, a host loaded over another socket - is refused, so no caller can hand the command a host of its own.
 function buildHostOf(input, { engine, plan }) {
   if (Object.prototype.hasOwnProperty.call(input, 'host')) {
     const host = input.host;

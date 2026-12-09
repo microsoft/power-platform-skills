@@ -1,34 +1,34 @@
 'use strict';
 // The operation registry: the one list of what the engine can do. Each entry declares
-//   id                       — stable name ('area.verb'); hosts, profiles and generated tool definitions key on it;
-//   summary                  — one sentence, written for the person or agent choosing an operation;
-//   input                    — the JSON-schema-like shape of its input (input-shape.js checks it);
-//   mutates                  — whether it can change an environment;
-//   publishes                — true when it writes files into a folder the caller owns (an App Spec, a page tree), replacing what
+//   id                       - stable name ('area.verb'); hosts, profiles and generated tool definitions key on it;
+//   summary                  - one sentence, written for the person or agent choosing an operation;
+//   input                    - the JSON-schema-like shape of its input (input-shape.js checks it);
+//   mutates                  - whether it can change an environment;
+//   publishes                - true when it writes files into a folder the caller owns (an App Spec, a page tree), replacing what
 //                              is there, through the publication the engine opens for it (native views 'staging.*'). Apart from
 //                              `mutates` so a host can tell "asks before it writes your files" from "changes the environment"; a
 //                              failed run's outcome is read from that publication's evidence, so it is not blind as a mutation is;
-//   capabilities             — the optional ports it always needs; conditionalCapabilities — those a given input adds
+//   capabilities             - the optional ports it always needs; conditionalCapabilities - those a given input adds
 //                              ({ capability, when, applies(input) }: `when` is the condition in words, for the catalogue);
-//   calls                    — the methods run() calls on a capability's port ({ capability: [method, …] }); a capability with
+//   calls                    - the methods run() calls on a capability's port ({ capability: [method, ...] }); a capability with
 //                              none listed is presence only. The engine reads each needed port and each listed method once, checks
-//                              them, and hands run() those pinned bindings — so what was checked is what is called;
-//   legacy                   — the members of the legacy port run() still delegates to while its logic lives in scripts/ (a
+//                              them, and hands run() those pinned bindings - so what was checked is what is called;
+//   legacy                   - the members of the legacy port run() still delegates to while its logic lives in scripts/ (a
 //                              migration seam, not a capability); an operation that lists none is never handed the port;
-//   native                   — true when its work runs in the engine over the host's per-call invocation ports (native-views.js)
+//   native                   - true when its work runs in the engine over the host's per-call invocation ports (native-views.js)
 //                              rather than a legacy port: it is admitted on what that invocation offers and handed views over it;
-//   views                    — a native operation's views ('<group>.<member>', contract/native-views.js): the members of the views it
-//                              is handed, and the only ones — a view it does not list is not there to call. Checked with the descriptor (below);
-//   services                 — the engine services (services.js: 'url', 'facts') it always needs; conditionalServices — those a
+//   views                    - a native operation's views ('<group>.<member>', contract/native-views.js): the members of the views it
+//                              is handed, and the only ones - a view it does not list is not there to call. Checked with the descriptor (below);
+//   services                 - the engine services (services.js: 'url', 'facts') it always needs; conditionalServices - those a
 //                              given input adds ({ services, when, applies(input) }). A run that needs one the host did not give
 //                              is refused at admission (SERVICE_UNAVAILABLE), and describe() offers no operation whose own are absent;
-//   uses                     — the views beyond its input, ports and services that run() is handed: 'warn', 'failure' (with
+//   uses                     - the views beyond its input, ports and services that run() is handed: 'warn', 'failure' (with
 //                              CODES), 'safe', 'wrote' (bindings.js operationContext);
-//   tokens                   — the capability whose port its run's tokens go to; only a run whose input needs that port reads the
+//   tokens                   - the capability whose port its run's tokens go to; only a run whose input needs that port reads the
 //                              token source, the identity or the redactor (bindings.js usesTokens);
-//   features                 — 'spec' when every App Spec feature the input spec uses must be allowed, 'none' when it only reads;
-//   run(ctx)                 — the work, handed a frozen context of exactly what it declares — never the mode name;
-//   result                   — the schema of its successful answer (result-schema.js): each field's type and text class, from which a
+//   features                 - 'spec' when every App Spec feature the input spec uses must be allowed, 'none' when it only reads;
+//   run(ctx)                 - the work, handed a frozen context of exactly what it declares - never the mode name;
+//   result                   - the schema of its successful answer (result-schema.js): each field's type and text class, from which a
 //                              safe answer is assembled. Checked here, when the descriptor is first asked for: an operation without
 //                              one, or with a broken one, is the engine's defect and throws there rather than inside a run.
 // Order is the catalogue order. The list itself is generated (./index.js) from one declaration file per operation,
@@ -39,14 +39,14 @@
 // a lookup) and checks it. Before this, loading the registry loaded every operation's file and whatever each requires at its top, in
 // every process that created an engine, to run one of them. What a descriptor's defect costs has moved with it: it throws when that
 // operation is first asked for, not when the engine loads, so the catalogue's check (scripts/tests/helpers/operations-catalog.js
-// --check, and the test of it) loads and checks every one — a defective descriptor never reaches a release unseen. What a descriptor
+// --check, and the test of it) loads and checks every one - a defective descriptor never reaches a release unseen. What a descriptor
 // declares of the engine's services and of a run's views is checked here too, against their names (index.js DECLARABLE, generated):
 // this folder requires nothing above it, and the engine's checkedOperation (create-with-profile.js) is this lookup.
 //
 // WHAT THAT KEEPS EQUAL to an engine that loaded every descriptor as it was made (the base). On an unmodified, complete
 // installation of the reviewed release, with ordinary plain-data requests and options, application outputs, exits, requests,
 // refusals and file effects match the base. Module-loader reads, module counts and startup timing are intentionally different.
-// On a DAMAGED installation — an operation's file, or one it requires, missing, unloadable or defective — they are not the same
+// On a DAMAGED installation - an operation's file, or one it requires, missing, unloadable or defective - they are not the same
 // and are not meant to be: the old engine failed as it was made, whatever was asked; this one fails the operation that needs the
 // file, when it is asked for, and runs the others. What is kept there: a failure loading or checking the named descriptor precedes
 // input inspection and, under safe diagnostics, names the operation and reports `nothing`. This does not cover dependencies first
@@ -66,7 +66,7 @@ const OPERATION_IDS = Object.freeze(Object.keys(DESCRIPTORS));
 // The declarations of a property's type that the engine's input check implements (engine/input-shape.js inputIssues), and no other:
 //   type: 'any'                      any value; nothing else is looked at, so an `enum` beside it would never be applied - refused here
 //   type: T  or  [T, ...] (not empty)  a value typeOf answers one of them for: 'string', 'boolean', 'number', 'object', 'array', 'null'
-//                                    ('any' in a list is compared as a name no value has — refused here)
+//                                    ('any' in a list is compared as a name no value has - refused here)
 //   enum: [ ... ]                      with a type other than 'any': the value is one of the list. Every slot holds a value the
 //                                    check both compares and prints: a string, a finite number or a Boolean
 // engine/tests/input-declarations.test.js walks every form through this check and through inputIssues and holds them to agree.
@@ -112,14 +112,14 @@ function inputPropertyProblem(property) {
 }
 
 // THE SINGLE READ. The engine goes by a record of the descriptor, not by the descriptor: each member it uses read ONCE into a local, in
-// this order — `id` (the lookup key, never a read: findChecked compared `op.id` with it, once), `input` and `run` as the descriptor
+// this order - `id` (the lookup key, never a read: findChecked compared `op.id` with it, once), `input` and `run` as the descriptor
 // HOLDS them (own data, never an accessor's answer or an inherited member), `result`, `admit`, `capabilities`,
 // `conditionalCapabilities`, `services`, `conditionalServices`, `uses`, `tokens`, `calls`, `legacy`, `admitTokens`, `native`,
-// `views`, `publishes`, `variants`, `features`, `summary` — and frozen. The check below, describe() and every run read only the
+// `views`, `publishes`, `variants`, `features`, `summary` - and frozen. The check below, describe() and every run read only the
 // record, so what was checked is what is described and run. `mutates` and `refusal` are not in it: admission reads them once, at its
 // end, in the order it documents (create-with-profile.js admit), and describe() reads `mutates` once.
-// THE RECORD OWNS WHAT IT HOLDS: nothing in it is, or shares structure with, an object reachable from the descriptor (a function —
-// `run`, `admit`, a row's `applies` — is code the engine calls, not data it reads, and is held as given).
+// THE RECORD OWNS WHAT IT HOLDS: nothing in it is, or shares structure with, an object reachable from the descriptor (a function -
+// `run`, `admit`, a row's `applies` - is code the engine calls, not data it reads, and is held as given).
 // - A member, and a member of a row, is the holder's OWN property, read once: a data property's value, or what its accessor answers
 //   at that one read. A member it merely inherits is not declared.
 // - A list is a genuine array (Array.isArray): anything else declared in its place is refused (left out, it is undeclared, which only
@@ -133,7 +133,7 @@ function inputPropertyProblem(property) {
 //   every shipped descriptor passing.
 function readDescriptor(op, id) {
   const refuse = (what) => { throw new TypeError(`operation '${id}': ${what}`); };
-  // source → { kind, copy }: an object met again as what it was first read as is that copy; met as something else, it would be read
+  // source -> { kind, copy }: an object met again as what it was first read as is that copy; met as something else, it would be read
   // a second time, so it is refused.
   const made = new Map();
   const once = (kind, source, copy) => {
@@ -208,7 +208,7 @@ function readDescriptor(op, id) {
   });
 }
 
-// What a schema copy holds once the checks have read it: plain data all the way down — every object plain or a genuine array, every
+// What a schema copy holds once the checks have read it: plain data all the way down - every object plain or a genuine array, every
 // member its own data under a name, every slot of a list its own. Answers where it is not, or null. Walks the copy, not the descriptor.
 function plainDataProblem(value, at, walked = new Set()) {
   if (typeof value === 'function') return `${at} is a function, not data`;
@@ -239,8 +239,8 @@ function checkDescriptor(descriptor, id = descriptor.id) {
   // (index.js PATH_TOKENS is generated from them). With every descriptor loaded as the engine was made, one without them stopped the
   // engine there; it is refused here, where every ask for the operation passes. Every member the engine reads off an input at a run
   // is checked: `properties` (input-shape.js inputIssues, safe-envelope.js: the names), `required` (inputIssues iterates it), and each
-  // property's `type` and `enum` (inputIssues) — so a request never makes the engine read a member that is not there.
-  // Each is read as the input HOLDS it (see inputPropertyProblem): its own data, never an accessor's answer or an inherited member —
+  // property's `type` and `enum` (inputIssues) - so a request never makes the engine read a member that is not there.
+  // Each is read as the input HOLDS it (see inputPropertyProblem): its own data, never an accessor's answer or an inherited member -
   // and so is the input itself, off the descriptor (readDescriptor): an `input` the descriptor inherits, or answers through an accessor, is refused.
   const { input } = op;
   const shape = isPlain(input) ? { type: held(input, 'type'), properties: held(input, 'properties'), required: held(input, 'required') } : null;
@@ -250,7 +250,7 @@ function checkDescriptor(descriptor, id = descriptor.id) {
   if (required === null || !required.every((name) => typeof name === 'string')) throw new TypeError(`operation '${op.id}': input.required must list the names a request must give (an empty list when none)`);
   const undeclared = required.filter((name) => !Object.prototype.hasOwnProperty.call(properties, name));
   if (undeclared.length) throw new TypeError(`operation '${op.id}': input.required names what input.properties does not declare: ${undeclared.join(', ')}`);
-  // EVERY property the input holds, by its own key — one hidden from a listing is still one a request is checked against (the
+  // EVERY property the input holds, by its own key - one hidden from a listing is still one a request is checked against (the
   // engine finds a property by name), so it is not skipped: a property is a name, listed, holding its declaration as data.
   if (Object.getOwnPropertySymbols(properties).length) throw new TypeError(`operation '${op.id}': input.properties holds a property under a symbol, which no request can name`);
   for (const name of Object.getOwnPropertyNames(properties)) {
@@ -260,7 +260,7 @@ function checkDescriptor(descriptor, id = descriptor.id) {
         : inputPropertyProblem(property.value);
     if (problem) throw new TypeError(`operation '${op.id}': input.properties.${name} ${problem}`);
   }
-  // What else the input holds is read too — describe() hands it out whole — so it is plain data like what was checked above.
+  // What else the input holds is read too - describe() hands it out whole - so it is plain data like what was checked above.
   const looseInput = plainDataProblem(input, 'input');
   if (looseInput) throw new TypeError(`operation '${op.id}': ${looseInput}`);
   if (op.admitTokens !== undefined && !(Array.isArray(op.admitTokens) && op.admitTokens.every((t) => typeof t === 'string'))) {
@@ -272,7 +272,7 @@ function checkDescriptor(descriptor, id = descriptor.id) {
   // inherits, is no method.
   // `run` must be an own data property holding a function with no own `prototype` or a writable own `prototype`.
   // A bound function's target is not examined.
-  // Why that rule: a class constructor — and a built-in one — holds its own `prototype` as a property that cannot be written
+  // Why that rule: a class constructor - and a built-in one - holds its own `prototype` as a property that cannot be written
   // (https://tc39.es/ecma262/#sec-runtime-semantics-classdefinitionevaluation), and a call of one throws; a plain function holds
   // one that can be written, and a method, an arrow and an async function hold none. It is read off the function itself, never off
   // its source text, so a method that is NAMED `class` is accepted. The rule is about that property and nothing more: a plain

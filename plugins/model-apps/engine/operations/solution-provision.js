@@ -1,5 +1,5 @@
 'use strict';
-// solution.provision — create a Dataverse solution under a publisher: the one named, else the environment's default. Writes one
+// solution.provision - create a Dataverse solution under a publisher: the one named, else the environment's default. Writes one
 // solution row; reads publishers and the Default solution first.
 //
 // The environment is the maker SDK's client surface: queryRecords and createSolution. On the command line that is the SDK itself
@@ -8,7 +8,7 @@
 // port, before any request.
 //
 // Refusals: an invalid unique name (INVALID_INPUT, at admission - admit, below - before any port is read), and no publisher to make
-// it under (INVALID_INPUT, after the reads only), each naming its input field as a finding — what the safe envelope keeps of an
+// it under (INVALID_INPUT, after the reads only), each naming its input field as a finding - what the safe envelope keeps of an
 // INVALID_INPUT, whose text it drops.
 // A failed request is the thrown error, which the dispatcher reports as OPERATION_FAILED with its text.
 const { R } = require('../contract/result-schema.js');

@@ -1,6 +1,6 @@
 'use strict';
 // A read-only preview of an artifact push: what pushing each prepared artifact would do, and what would stop it,
-// without writing anything — `build-model-app.js --preview-push` on a dry run.
+// without writing anything - `build-model-app.js --preview-push` on a dry run.
 //
 // Why a separate, isolated preparation. The bundled SDK's `previewPush(type, id)` answers for an artifact that is in
 // ITS workspace with the local edits that would be pushed. The build's own workspace holds the maker's real sync state,
@@ -21,7 +21,7 @@
 //     approval nor a lock.
 //
 // Transport: every SDK this module makes is given engine/support/readonly-operations.js's read-only client, so a write attempt -
-// a defect of the SDK or of this module — is refused before it is sent and shows up as `writeAttempts > 0`.
+// a defect of the SDK or of this module - is refused before it is sent and shows up as `writeAttempts > 0`.
 //
 // Cost: GETs proportional to the prepared artifacts, their dependencies and (with `layers`) one layer read per written
 // component. A build without `--preview-push` makes none of them. `gets` counts the GET calls the SDK made through the
@@ -30,7 +30,7 @@
 //
 // Coverage: a plan item with no typed artifact to name, or whose live state the dry run could not read (a schema item
 // included), and a prepared artifact a batch preview gave no answer for (`notInBatch`: the batch previews only
-// artifacts with local edits), is reported in `notEvaluated` with its reason — never dropped — and `allEvaluated` is
+// artifacts with local edits), is reported in `notEvaluated` with its reason - never dropped - and `allEvaluated` is
 // false while one remains. Failures are reported
 // as codes, HTTP statuses and fixed words only (engine/support/readonly-operations.js findingOf): a service's or the SDK's own
 // message can quote a record value.
@@ -50,7 +50,7 @@ const ITEM_KEYS = ['key', 'type', 'id', 'create', 'edits', 'liveEdits', 'require
 // Why a plan item is carried as not evaluated instead of previewed: the caller had no typed artifact to name for it
 // (`noTypedTarget`), or the dry run could not read its live state (`livePlanUnknown`). It is reported, never dropped:
 // a preview that silently left an item out would read as covering it. (A result's `notEvaluated` may also say
-// `notInBatch`, which the preview itself finds — see previewPreparedArtifacts; it is not an input reason.)
+// `notInBatch`, which the preview itself finds - see previewPreparedArtifacts; it is not an input reason.)
 const NOT_EVALUATED_REASONS = Object.freeze(['noTypedTarget', 'livePlanUnknown']);
 // The SDK names a command bar by its table's logical name (`fetchArtifact('command', 'account')`), not by a row GUID:
 // the bar is assembled from the table's appaction rows. A Dataverse logical name is lower case, starts with a letter
@@ -148,7 +148,7 @@ function validateEdit(edit, where, errors) {
 async function preparePushPreview(ports, { env, httpClient, items, solutionUniqueName, languageCode, deps = {} }) {
   const { errors } = validatePreviewItems(items);
   if (errors.length) {
-    // The errors name item positions, fields and the allowed values — the maker's own input — so they may be printed.
+    // The errors name item positions, fields and the allowed values - the maker's own input - so they may be printed.
     throw Object.assign(publicError('PREVIEW_ITEMS_INVALID', `push preview: ${errors.join('; ')}`), { errors });
   }
   const ro = readOnlyHttpClient(httpClient);
@@ -212,7 +212,7 @@ async function preparePushPreview(ports, { env, httpClient, items, solutionUniqu
         }
         handle.prepared.push({ key: item.key, type: item.type, id: String(id), create: !item.id });
       } catch (err) {
-        // A fetch that fails (a deleted row, no read right) or an edit the SDK refuses is a finding about THIS item —
+        // A fetch that fails (a deleted row, no read right) or an edit the SDK refuses is a finding about THIS item -
         // never a reason to call the others ready or to stop: they are still previewed.
         handle.notPrepared.push({ key: item.key, type: item.type, ...(item.id ? { id: item.id } : {}), ...findingOf(err, 'PREVIEW_PREPARE_FAILED') });
       }
@@ -261,7 +261,7 @@ async function previewPreparedArtifacts(handle, { layers = true, mode = 'each' }
       answered.add(id);
       previews.push(projectPreview(byKey.get(id), p));
     }
-    // The batch previews only DIRTY artifacts, so a prepared artifact with no local edit gets no answer from it — yet
+    // The batch previews only DIRTY artifacts, so a prepared artifact with no local edit gets no answer from it - yet
     // an actual push still writes it (and runs its concurrency and pre-write checks). It is reported, never counted
     // as covered.
     for (const prepared of handle.prepared) {
@@ -281,7 +281,7 @@ async function previewPreparedArtifacts(handle, { layers = true, mode = 'each' }
   return { previews, sharedRequests, notEvaluated };
 }
 
-// The SDK's PushPreview, projected to what a maker reads: no local-change VALUES (a pointer and its kind only — a
+// The SDK's PushPreview, projected to what a maker reads: no local-change VALUES (a pointer and its kind only - a
 // filter value or a script body is the maker's data), no tokens (concurrency is its verdict and the guards it compared),
 // and a refusal or warning as its code only: the SDK's message can quote the service's text or a value it refused, and
 // no scrubbing of free text can be trusted to take every value out (the same rule as findingOf).

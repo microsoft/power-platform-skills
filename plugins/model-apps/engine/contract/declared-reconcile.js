@@ -314,7 +314,7 @@ function rulesOf(err) {
 async function pushChecked(sdk, type, id) {
   try {
     const pushed = await sdk.pushArtifact(type, id);
-    // An SDK with typed outcomes says when a push wrote nothing — the row adopted as it stood, or already holding the change — and
+    // An SDK with typed outcomes says when a push wrote nothing - the row adopted as it stood, or already holding the change - and
     // that is no save (a create receipt would follow it) and no refusal: it is `unchanged`, at the id the SDK answered. A write the
     // workspace did not record is never unchanged (mayHaveWritten). No facts (the vendored bundle): as it always was.
     if (pushed && wroteNothing(pushFactsOf(pushed)) && !mayHaveWritten(pushed)) return { outcome: 'unchanged', code: '', id: pushed.id, sdkResult: pushed };
@@ -341,8 +341,8 @@ function withReceipt(answer, value) {
 }
 
 // The reader of that receipt: the unknown entry (or the stop) a reconciler reports for an answer carrying one gets it listed and, in
-// words, on its message — the ids written for certain, the write not known, whether the workspace recorded it, both causes — so a
-// halt that prints `code — message` names them. The words hold ids and codes only (writeReceiptWords), never a service message.
+// words, on its message - the ids written for certain, the write not known, whether the workspace recorded it, both causes - so a
+// halt that prints `code - message` names them. The words hold ids and codes only (writeReceiptWords), never a service message.
 // No receipt (the vendored bundle): the target is returned unchanged.
 function withWriteReceipt(target, answer) {
   const receipt = answer && answer.writeReceipt;
@@ -455,8 +455,8 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
     const ok = refused.length === 0 && unknown.length === 0;
     if (!ok && barrier) barrier.noteResult(r, artifactLabel);
     try {
-      for (const x of refused) markIncomplete(phase, `${artifactLabel}: ${x.code} — ${x.message}`, { code: x.code, remedy: remedyFor(x.code) });
-      for (const x of unknown) markIncomplete(phase, `${artifactLabel}: ${x.code} — ${x.message}`, { code: x.code, unknownOutcome: true, remedy: remedyFor(x.code) });
+      for (const x of refused) markIncomplete(phase, `${artifactLabel}: ${x.code} \u2014 ${x.message}`, { code: x.code, remedy: remedyFor(x.code) });
+      for (const x of unknown) markIncomplete(phase, `${artifactLabel}: ${x.code} \u2014 ${x.message}`, { code: x.code, unknownOutcome: true, remedy: remedyFor(x.code) });
     } finally {
       recordBindings(artifactLabel, r);
     }

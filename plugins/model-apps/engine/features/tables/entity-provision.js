@@ -4,8 +4,8 @@
 //
 // The engine's half of the table provisioning: it takes every wait, clock read, jitter draw, stderr line and language read from its
 // caller (the ports a function names in its requirePorts entry check), and reads nothing of the host itself. On Node the library
-// module scripts/host/entity-provision.js binds the real ones — the timer, the clock, Math.random, the process's stderr and the
-// language reads of dataverse-auth — exactly as this module used them before it took them as ports.
+// module scripts/host/entity-provision.js binds the real ones - the timer, the clock, Math.random, the process's stderr and the
+// language reads of dataverse-auth - exactly as this module used them before it took them as ports.
 //
 // makeRunner() owns the emit/counter/BuildHalt machinery so both consumers produce
 // identical { phase, status, label, n, total } event streams.
@@ -54,7 +54,7 @@ const { requirePorts } = require('../../support/required-ports.js');
 const { optionsOnce } = require('../../support/options-once.js');
 const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
-// refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
+// refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) - never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
 const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
@@ -80,7 +80,7 @@ const { lostUnknownWrite, markLostWriteStopped } = require('../../transport/writ
 const { readBackLostTable, lostTableStopNote } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
-// (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
+// (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
 
 
@@ -118,11 +118,11 @@ function entityHasLocalizedLabels(entity) {
 
 // Halt when a LOCALIZED label names a language the organization has not provisioned. AB#6686428.
 //
-// This is NOT a validation nicety — it is the difference between the feature working and the feature
+// This is NOT a validation nicety - it is the difference between the feature working and the feature
 // re-creating the exact bug it fixes. LIVE-MEASURED against a 1033-only organization: `createTable`
 // with `DisplayName: { 1033, 3082 }` returns SUCCESS and stores ONLY the 1033 label. Dataverse does
 // not warn, error, or report the drop anywhere. So without this check an author labels a table in
-// Spanish, gets a green build, and the Spanish is simply gone — "a successful build with the request
+// Spanish, gets a green build, and the Spanish is simply gone - "a successful build with the request
 // gone and nothing reporting the loss", which is the failure this whole feature exists to end.
 //
 // Distinct from `checkProvisioned` (engine/features/tables/language-code.js), which guards the single build-wide authoring language: that
@@ -146,7 +146,7 @@ async function checkLocalizedLabelLanguages(spec, provisionedLanguages) {
   throw new BuildHalt(
     `${missing.length} localized label language(s) are not provisioned in this organization: `
     + `${missing.map((m) => `${m.lcid} (first used by ${m.where})`).join('; ')}. `
-    + 'Dataverse would ACCEPT those labels and silently store only the provisioned one — live-measured: '
+    + 'Dataverse would ACCEPT those labels and silently store only the provisioned one \u2014 live-measured: '
     + 'a create carrying an unprovisioned LCID returns success and the label is simply absent afterwards, '
     + 'with nothing reporting the loss. Provisioned languages: '
     + `${list.join(', ')}. Provision the language in the organization first, or drop it from the labels.`,
@@ -161,7 +161,7 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
   const o = { schemaName: c.schemaName, displayName: c.displayName || c.schemaName, type: SDK_COLUMN_TYPE[c.type || 'Text'], required: REQUIRED(c), languageCode };
   // Description is the maker-facing "what is this column for". Written at CREATE time rather than
   // backfilled: `createColumn` accepts it, and a later PATCH is a second round trip that is easy to
-  // skip and easy to forget — so the only reliable moment is the one where the column is authored.
+  // skip and easy to forget - so the only reliable moment is the one where the column is authored.
   // Omitted when absent, so an existing column's description is never blanked by a rebuild.
   if (c.description) o.description = String(c.description);
   // Only `true` is sent: `false` is the platform default, and an omitted value must never be read as a request to unsecure. A secured
@@ -181,7 +181,7 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
       // Duration picker). Gated on the EXACT 'Integer' type, not the whole shared case: BigInt/
       // Decimal/Double/Money share this case only for min/max/precision, but the SDK's `integerFormat`
       // option is Integer-only and throws InvalidArgumentError for any of the others (app-spec.js's
-      // spec-gate validation rejects that combination earlier, so this should never fire in practice —
+      // spec-gate validation rejects that combination earlier, so this should never fire in practice -
       // but the gate is Integer-only for the same reason, so keep both narrow together).
       if (c.type === 'Integer' && c.integerFormat !== undefined) o.integerFormat = c.integerFormat;
       break;
@@ -195,11 +195,11 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
       if (c.trueLabel) o.trueLabel = c.trueLabel;
       if (c.falseLabel) o.falseLabel = c.falseLabel;
       // AB#6648523: an explicit `false` must reach the SDK exactly like an explicit `true` does.
-      // `!== undefined`, NOT a truthy check — `if (c.defaultValue)` would silently drop the one value
+      // `!== undefined`, NOT a truthy check - `if (c.defaultValue)` would silently drop the one value
       // (`false`) a maker-authored spec is most likely to set on purpose. Measured against the
       // vendored bundle: omitting the option sends no `DefaultValue` key different from an explicit
       // `false` (both resolve to the SDK's own `?? false`), so passing it through has no wire-visible
-      // effect on create today — but the SAME `!== undefined` guard is reused for the update reconcile
+      // effect on create today - but the SAME `!== undefined` guard is reused for the update reconcile
       // below, where a bare truthy check would be an outright bug (see the reconcile block).
       if (c.defaultValue !== undefined) o.defaultValue = c.defaultValue;
       break;
@@ -207,7 +207,7 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
       if (c.globalChoice && globalChoiceIds[c.globalChoice]) { o.globalChoiceMetadataId = globalChoiceIds[c.globalChoice]; }
       // Defensive fallback: the global choice exists but its metadataId wasn't captured. With the now
       // IDEMPOTENT createGlobalOptionSet (probe-then-reuse returns the existing id), the primary branch
-      // above normally fires on both a fresh build AND a re-run — a real create failure halts the phase
+      // above normally fires on both a fresh build AND a re-run - a real create failure halts the phase
       // before we get here. This branch is a belt-and-suspenders guard (e.g. a success that somehow
       // returned no id): a globalChoice column carries no inline options of its own, so fall back to the
       // global choice's DECLARED options (same values the engine assigns) so the column still builds.
@@ -218,14 +218,14 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
   }
   if (c.source === 'Calculated' || c.source === 'Rollup') { o.sourceType = c.source; if (c.formula) o.formulaDefinition = c.formula; }
   // AB#6651276: per-verb write/read permissions. Lives after the per-type switch, not inside it,
-  // because the SDK accepts these on every buildable column type — this function is simply never
+  // because the SDK accepts these on every buildable column type - this function is simply never
   // called for a Customer column (its caller routes those through createCustomerColumn instead,
   // whose options have no such fields; see the call site in provisionDataModel).
   //
   // `!== undefined`, NOT a truthy check, for each flag: measured against the vendored bundle, the
   // wire key is only sent when the option is explicitly set (unlike DefaultValue/Format above, which
-  // the SDK always sends with its own default). `isValidForUpdate: false` — making a column read-only
-  // after creation — is the ENTIRE POINT of this feature, so a naive `if (c.isValidForUpdate)` guard
+  // the SDK always sends with its own default). `isValidForUpdate: false` - making a column read-only
+  // after creation - is the ENTIRE POINT of this feature, so a naive `if (c.isValidForUpdate)` guard
   // would silently make every "lock this down" spec a no-op.
   if (c.isValidForCreate !== undefined) o.isValidForCreate = c.isValidForCreate;
   if (c.isValidForUpdate !== undefined) o.isValidForUpdate = c.isValidForUpdate;
@@ -237,24 +237,24 @@ function choiceOptions(col) {
   return choiceOptionsForSdk(col.options);
 }
 
-// What the table's create asks for as its primary name column's length when the spec gives none: 100 — what the previous release
+// What the table's create asks for as its primary name column's length when the spec gives none: 100 - what the previous release
 // always sent, for a plain and an auto-numbered name column alike. It is the SDK's own default for the option, sent explicitly here
 // so that a later change of that default cannot change what a spec without `primaryAttribute.maxLength` gets.
 //
 // What the platform makes of the length it is asked for depends on the environment. Measured on two, as the `MaxLength` of the
 // primary `StringAttributeMetadata` in the request that creates the table:
 //   a create with only the primary name attribute, plain text   one environment keeps the length asked (100 came back as 100);
-//                                                               another IGNORES it — 100 and 120 both came back as 850
+//                                                               another IGNORES it - 100 and 120 both came back as 850
 //                                                               characters (DatabaseLength 1700)
-//   the same, with an auto-numbered primary                     the length asked is kept — 100 came back as 100 (200)
+//   the same, with an auto-numbered primary                     the length asked is kept - 100 came back as 100 (200)
 //   a create that also carries other columns                    the length asked is kept, even on the environment that ignores it
-//                                                               for a create with only the primary attribute — 120 came back as 120
+//                                                               for a create with only the primary attribute - 120 came back as 120
 //   more than 850 (in a create that carried other columns)      refused, HTTP 400: "The maximum length of Primary attribute
 //                                                               'new_name' is 4000. The maximum allowed limit is 850."
-//   a PUT of the finished column (the SDK's updateColumn)       honored — 850 -> 120 -> 850, each answered 204; the
+//   a PUT of the finished column (the SDK's updateColumn)       honored - 850 -> 120 -> 850, each answered 204; the
 //                                                               DatabaseLength stays 1700
-// So the table is created exactly as the previous release created it — one request that carries ONLY the primary name attribute,
-// asking for 100 — which gives the previous release's result on every environment, whichever of the two behaviours it has; the
+// So the table is created exactly as the previous release created it - one request that carries ONLY the primary name attribute,
+// asking for 100 - which gives the previous release's result on every environment, whichever of the two behaviours it has; the
 // table's ordinary columns follow in a request of their own (createColumnsInOneRequest). A length the spec asks for is asked in that
 // same create; once the data-model phase has made its last labelled create, it is confirmed with one typed read and set with
 // updateColumn where the environment did not keep it (alignPrimaryNameLength, run last by provisionDataModel).
@@ -268,7 +268,7 @@ function primaryNameLength(primaryAttribute) {
   return asked !== undefined ? asked : DEFAULT_PRIMARY_NAME_LENGTH;
 }
 
-// A MetadataId as Dataverse writes one, in lower case — or undefined for anything else. The ids a debt is held to are compared in this form.
+// A MetadataId as Dataverse writes one, in lower case - or undefined for anything else. The ids a debt is held to are compared in this form.
 const GUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const guidOf = (value) => (typeof value === 'string' && GUID_RE.test(value) ? value.toLowerCase() : undefined);
 
@@ -279,7 +279,7 @@ function answerWhy(res) {
   return `HTTP ${res.status}${detail ? `: ${detail}` : ''}`;
 }
 
-// An answer that is not a success, as an error that carries what the SDK's own errors carry of it — made by serviceFailure (host/retry-policy.js), the engine's maker of the plugin's
+// An answer that is not a success, as an error that carries what the SDK's own errors carry of it - made by serviceFailure (host/retry-policy.js), the engine's maker of the plugin's
 // words around a failure of the service: the status, and the OData `error` of the answer (`answered`, recorded only when the body has one as an object), e.g.
 //   HTTP 500  { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }   ->   could not read the column's length (HTTP 500: SQL timeout expired.)
 // The build's retry reads them as it reads the same answer through the SDK's ConnectionError: a 429, 502, 503 or 504 is run again, and so is a condition the service names by
@@ -297,8 +297,8 @@ function statusError(what, res) {
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/retrieve-metadata-name-metadataid
 const metadataKey = (id, logical) => id || `LogicalName='${odataLit(logical)}'`;
 
-// The MaxLength of one text column — and the column's MetadataId, which the same answer carries — from ONE typed request: MaxLength is a
-// member of StringAttributeMetadata, so the attribute is addressed through that cast and nothing else is selected — no labels, the kind of
+// The MaxLength of one text column - and the column's MetadataId, which the same answer carries - from ONE typed request: MaxLength is a
+// member of StringAttributeMetadata, so the attribute is addressed through that cast and nothing else is selected - no labels, the kind of
 // narrow read the build keeps ahead of its labelled writes (findExistingColumns). Dataverse answers
 //   { "@odata.context": "...", "MaxLength": 850, "MetadataId": "..." }
 // The attribute of a table created a moment ago can trail the table (the lag confirmInlineColumns also waits out), so a 404 is
@@ -306,7 +306,7 @@ const metadataKey = (id, logical) => id || `LogicalName='${odataLit(logical)}'`;
 //
 // `bound` is `{ tableId, columnId? }`, the MetadataIds a debt an earlier attempt carried records, which the table was proved to have: the
 // request is then addressed by them (the column by name only where its id was not recorded, inside the table the id names), because nothing
-// may be resolved by name once the table is proved — a table made again under the name would answer to it (updateTextColumnLengthById). A 404 is
+// may be resolved by name once the table is proved - a table made again under the name would answer to it (updateTextColumnLengthById). A 404 is
 // then no lag, since the table is proved to have been there: it is the table or the column that is gone, and it is not asked again.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api#retrieve-attributes
 async function readTextColumn(provision, tableLogical, columnLogical, { sleep, bound = null } = {}) {
@@ -325,17 +325,17 @@ async function readTextColumn(provision, tableLogical, columnLogical, { sleep, b
     last = res;
     if (!res || res.status !== 404) break;
   }
-  // The status travels with the error, as it does on the SDK's own: a step that waits for this read — an alternate key, see
-  // provisionDataModel — stops the build the way this read failed, and the build retries a halt only when its status is a throttle or a timeout.
+  // The status travels with the error, as it does on the SDK's own: a step that waits for this read - an alternate key, see
+  // provisionDataModel - stops the build the way this read failed, and the build retries a halt only when its status is a throttle or a timeout.
   throw statusError('could not read the column\'s length', last);
 }
 
 // Sets the MaxLength of a text column that is addressed by the MetadataIds of its table and of itself. The SDK's updateColumn given NAMES
-// resolves the column by name (a read of `Attributes(LogicalName='…')`, whose answer's id the requests that follow use), so a build that
+// resolves the column by name (a read of `Attributes(LogicalName='...')`, whose answer's id the requests that follow use), so a build that
 // proved the table by its MetadataId and then called it would write to whichever table answers to the name at that moment: another maker can
 // delete the table and make it again in the few requests between the check and the write, and the build must never shorten a column of a
-// table it did not create — it may hold data. So the update is the SDK's updateColumn given the column's IDENTITY — both MetadataIds and both
-// logical names — which resolves nothing by name:
+// table it did not create - it may hold data. So the update is the SDK's updateColumn given the column's IDENTITY - both MetadataIds and both
+// logical names - which resolves nothing by name:
 //   GET /EntityDefinitions(<table id>)?$select=LogicalName                                   (must answer the table's logical name)
 //   GET /EntityDefinitions(<table id>)/Attributes(<column id>)?$select=LogicalName,AttributeType  (the column's name; String or Memo)
 //   GET /EntityDefinitions(<table id>)/Attributes(<column id>)/Microsoft.Dynamics.CRM.StringAttributeMetadata
@@ -359,7 +359,7 @@ async function updateTextColumnLengthById(sdk, { tableId, columnId, entityLogica
 // created, and a build retries after pausing for at least three seconds (build-model-app.js), which is longer than a table created
 // a moment ago takes to show.
 //
-// This is the one request that names the table by its NAME — the question is which table answers to it — and it is a check, not a guard: the
+// This is the one request that names the table by its NAME - the question is which table answers to it - and it is a check, not a guard: the
 // table can be replaced right after it answers. What the debt is paid with afterwards is addressed by the MetadataIds it records, which a
 // replacement cannot answer to (updateTextColumnLengthById), so the check's job is to say why a table is left alone in the common case, where
 // the replacement is already there.
@@ -383,16 +383,16 @@ const OWED_LENGTH = 'owed by the attempt that created the table';
 
 // The warning for a length the build owed and does not set, because it must not write to the table that answers to the name now
 // (checkOwedTable). `debt` is what was recorded: the column and the length asked, which is what the warning is about.
-const keptWarning = (logical, debt, why) => `did not set the length of the primary name column ${logical}.${debt.column} to ${debt.asked} — ${why}, so the column is left as it is (change it in Maker if the length matters)`;
+const keptWarning = (logical, debt, why) => `did not set the length of the primary name column ${logical}.${debt.column} to ${debt.asked} \u2014 ${why}, so the column is left as it is (change it in Maker if the length matters)`;
 
 // Whether the table that answers to a debt's name now is the table the debt was recorded for. A debt is paid to that table and to no other.
 // It records the names of the table and of its name column and the length asked, and the MetadataId of the table the attempt created (and
 // of its name column, when that attempt read it), because the same logical name can come to answer for another table: the build pauses
 // between two attempts, another maker can delete the table and make it again in that time, and the build never writes to the name column
-// of a table it did not create — a rebuild must not shorten a column that may hold data. A table that is not the one is left as it is.
+// of a table it did not create - a rebuild must not shorten a column that may hold data. A table that is not the one is left as it is.
 //
-// The answer is `{}` when the table is proved to be the one; `{ left: { step, why } }` when it is proved not to be — or cannot be: nothing
-// records which table the build created, or the spec no longer asks what the debt records — and the column is then left alone; and
+// The answer is `{}` when the table is proved to be the one; `{ left: { step, why } }` when it is proved not to be - or cannot be: nothing
+// records which table the build created, or the spec no longer asks what the debt records - and the column is then left alone; and
 // `{ unread }` when the read that would prove it failed: nothing is written, and it is a failed step, as an unreadable length is. The
 // column's own id is checked by the caller, once it has read the column, which carries it.
 //
@@ -415,16 +415,16 @@ async function checkOwedTable({ provision, debt, logical, primaryLogical, asked 
   return {};
 }
 
-// Sets the primary name column of a table THIS build created — in this attempt, or in an earlier attempt of the same build that did
-// not finish the step (`carried`, see provisionDataModel) — to the length the spec asks for. The table is created with a
+// Sets the primary name column of a table THIS build created - in this attempt, or in an earlier attempt of the same build that did
+// not finish the step (`carried`, see provisionDataModel) - to the length the spec asks for. The table is created with a
 // request that carries nothing but that column, and some environments ignore the length asked of a plain text name column in
-// such a request (see DEFAULT_PRIMARY_NAME_LENGTH), so the length is read back — one typed request — and only a column that is not
+// such a request (see DEFAULT_PRIMARY_NAME_LENGTH), so the length is read back - one typed request - and only a column that is not
 // already the asked length is updated, with the SDK's updateColumn (the documented PUT of the typed column). Exactly one narrated
 // step, a skip when nothing needed changing (an environment that keeps the length asked). A read or an update that fails is a
 // FAILED step that names the table, the length asked and the length the platform made, plus a warning, the way a failed column
 // update is reported elsewhere in this file: the build goes on, and the column is never left at the wrong length without saying so.
-// The answer is `{ ok: true }` when the column has the length now; `{ ok: false, error, columnId? }` when it could not be read or set —
-// which an alternate key over the column needs to know (provisionDataModel creates it only after a step that succeeded) — with the id of
+// The answer is `{ ok: true }` when the column has the length now; `{ ok: false, error, columnId? }` when it could not be read or set -
+// which an alternate key over the column needs to know (provisionDataModel creates it only after a step that succeeded) - with the id of
 // the column when the read before the update answered it, for the debt to keep; and `{ ok: false, left: true }` when the table is not
 // the one the debt was recorded for (checkOwedTable, or a request addressed by its ids that answered 404), which is left alone. A step the runner stopped before it began (`notStarted: true`, with the stop as `error`, and the column's
 // id as above) is neither a length that was set nor an update that failed: nothing was sent, and the table is owed the length as it was.
@@ -432,28 +432,28 @@ async function checkOwedTable({ provision, debt, logical, primaryLogical, asked 
 // This runs at the end of the phase, after tables, columns, new tables' status reasons, relationships and keys that need no length,
 // not immediately after each table. Deferred keys and existing tables' status reasons follow it. The SDK's updateColumn starts by reading the column
 // WITH its labels, and a label-bearing metadata read ahead of a labelled create is what makes Dataverse keep only the base-language
-// label of what is created (measured live — see findExistingColumns, which is why the reads that precede a create in this file are
+// label of what is created (measured live - see findExistingColumns, which is why the reads that precede a create in this file are
 // narrow). That read is inside the SDK and cannot be narrowed. Deferred keys have their own label/length ordering rules; status
 // reasons accept only a single label, with no other languages for this read to strip. The build runs a phase that halts on a
 // transient answer (a 429, a lock) again (build-model-app.js): the attempt that
-// created the table sets its length by then, because this runs after a halt too. When that step fails as well — the lock that
-// stopped the phase can still be held — the table is OWED its length: the halt carries a record of it (`owedLengths`, see
+// created the table sets its length by then, because this runs after a halt too. When that step fails as well - the lock that
+// stopped the phase can still be held - the table is OWED its length: the halt carries a record of it (`owedLengths`, see
 // runSdkBuild) the way it carries the publishes an attempt owes for the views it saved, and the retry, which finds the table, sets
-// the length at the end of its own phase and says why. What the retry creates — a column or a relationship the halt kept the
-// first attempt from — comes after the read of the attempt that set the length; the loss was measured only for a create straight
+// the length at the end of its own phase and says why. What the retry creates - a column or a relationship the halt kept the
+// first attempt from - comes after the read of the attempt that set the length; the loss was measured only for a create straight
 // after the read, so whether it reaches across the pause between two attempts is not known.
 //
 // `debt` is the record of what is owed for the table (see provisionDataModel). `carried` says an earlier attempt created the table: its
 // step is worded so, because a reader would otherwise take the length of a table that exists for one the build had no business to touch,
 // and the table is proved to be the one the debt was recorded for before anything is written. The proof is not a guard, because the table
 // can be replaced between the request that makes it and the one that writes: so what follows it is addressed by the MetadataIds the debt
-// records (`bound`) — the read of the length, the read of the definition and the update — and a table made again, whose ids are others,
+// records (`bound`) - the read of the length, the read of the definition and the update - and a table made again, whose ids are others,
 // cannot be the target of any of them; an id no table has any more answers 404, which leaves the column alone like the proof does. The SDK's
 // updateColumn is not used for that update because it resolves the column by name (updateTextColumnLengthById).
 // `halted` says the phase stopped before this step: the warning for a length that could not be set then cannot promise that the build
 // continues, and says what a re-run does instead (it finds the table and leaves an existing table's name column as it is).
-// `keys` are the alternate keys (the spec's entries) that wait for this step: where there are any, the warning is worded from them — the build
-// does not continue past a key it cannot create (createWaitingKeys) — and not from the best-effort case, where the rest of the build does. Of each
+// `keys` are the alternate keys (the spec's entries) that wait for this step: where there are any, the warning is worded from them - the build
+// does not continue past a key it cannot create (createWaitingKeys) - and not from the best-effort case, where the rest of the build does. Of each
 // it says what the build can tell at the length the spec asks (keyRoomAtAskedLength), in the words of the stop for that key: no claim about the
 // key at the length the column was left at, which the build did not ask the platform about, and no promise that setting the length makes room.
 async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical, asked, warn, sleep, halted = false, debt = null, carried = false, keys = [] }) {
@@ -464,12 +464,12 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
     if (typeof warn === 'function') warn(keptWarning(logical, { column: (debt && debt.column) || primaryLogical, asked: (debt && debt.asked) || asked }, why));
   };
   const leave = ({ step, why }) => {
-    runner.skip('data-model', `${label} (${step} — kept)`);
+    runner.skip('data-model', `${label} (${step} \u2014 kept)`);
     warnKept(why);
     return { ok: false, left: true };
   };
-  // What a request addressed by the debt's ids says by answering 404: the table (and with it its name column) the build created is gone —
-  // deleted, or deleted and made again, which has other ids — since the build proved it a moment ago. A table's primary name column is not
+  // What a request addressed by the debt's ids says by answering 404: the table (and with it its name column) the build created is gone -
+  // deleted, or deleted and made again, which has other ids - since the build proved it a moment ago. A table's primary name column is not
   // deleted on its own, so there is no telling the two apart, and none is needed: either way it is not the build's to write to.
   const gone = {
     step: 'the table the build created changed',
@@ -497,7 +497,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
     }
   }
   // The column the debt recorded, once the table is proved: the read of the column carries its id. A column whose id is not the one
-  // recorded — or cannot be read, so that it cannot be told — is not one the build may write to.
+  // recorded - or cannot be read, so that it cannot be told - is not one the build may write to.
   if (read && carried && debt && debt.columnId !== undefined && (!read.metadataId || read.metadataId !== guidOf(debt.columnId))) {
     return leave({ step: 'not the name column the build created', why: `${primaryLogical} is not the column this build created in ${logical}` });
   }
@@ -523,7 +523,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
     return keys.length > 1 ? `For alt key ${entity.schemaName}.${k.schemaName}, ${said}` : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
   }).join(' ');
   const afterwards = halted
-    ? `because the data-model phase stopped, and a run that finds the table already there leaves its name column as it is, change the length in Maker if it matters${waiting ? ` — ${waiting} ${be} over that column. ${verdicts} Why the length could not be set` : ''}`
+    ? `because the data-model phase stopped, and a run that finds the table already there leaves its name column as it is, change the length in Maker if it matters${waiting ? ` \u2014 ${waiting} ${be} over that column. ${verdicts} Why the length could not be set` : ''}`
     : waiting
       ? `the build stops at ${waiting}, which ${be} over that column and ${be} not asked for while the column is that long. ${verdicts} Why the length could not be set`
       : 'the rest of the build continues';
@@ -562,10 +562,10 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
       }
     },
     warn,
-    `could not set the length of the primary name column ${logical}.${primaryLogical} to ${asked} — it keeps the length the platform gave it, and ${afterwards}`,
+    `could not set the length of the primary name column ${logical}.${primaryLogical} to ${asked} \u2014 it keeps the length the platform gave it, and ${afterwards}`,
     // This step pays what the build owes for a table it created, which no later run can pay (a run that finds the table leaves its name column as it is), so it is never a step a refused budget stops (makeRunner): not in the settlement
     // of a halted phase, and not in the pass that completes one, where the refusal of one table's update must not keep the next table's from being set.
-    { skipIf: (err) => (err && err.leftAlone ? `${gone.step} — kept` : false), settling: true, onFailure: (err) => { stopped = err; } }
+    { skipIf: (err) => (err && err.leftAlone ? `${gone.step} \u2014 kept` : false), settling: true, onFailure: (err) => { stopped = err; } }
   );
   if (vanished) {
     warnKept(gone.why);
@@ -577,7 +577,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
 }
 
 // The primary name column of a table that was found after the create that made it: the answer to that create was lost, or somebody
-// else created the table first. Nothing shows that THIS build made it, so its column is never written — but the length the spec
+// else created the table first. Nothing shows that THIS build made it, so its column is never written - but the length the spec
 // asks for is compared with the one the table has, from one typed read, and a difference is said out loud instead of passing as a
 // bare skip. (Some environments make a plain text name column created with only that column 850 characters long whatever length
 // was asked, see DEFAULT_PRIMARY_NAME_LENGTH, which is the likely cause.) A read that fails is said too. One narrated step, always
@@ -585,14 +585,14 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
 async function reportFoundPrimaryNameLength({ runner, provision, entity, logical, asked, warn, sleep }) {
   const primaryLogical = String(entity.primaryAttribute.schemaName).toLowerCase();
   const label = `primary column length ${entity.schemaName}.${entity.primaryAttribute.schemaName}`;
-  const found = 'table found after its create — kept';
+  const found = 'table found after its create \u2014 kept';
   const why = 'the answer to that create was lost or another maker created the table first, so nothing shows that this build made it and its name column is left alone';
   let actual;
   try {
     actual = (await readTextColumn(provision, logical, primaryLogical, { sleep })).maxLength;
   } catch (err) {
     runner.skip('data-model', `${label} (${found}; its length could not be read)`);
-    if (typeof warn === 'function') warn(`could not read the length of the primary name column ${logical}.${primaryLogical} (${(err && err.message) || err}), so the ${asked} the spec asks for is not confirmed — the table was found after its create, and ${why}`);
+    if (typeof warn === 'function') warn(`could not read the length of the primary name column ${logical}.${primaryLogical} (${(err && err.message) || err}), so the ${asked} the spec asks for is not confirmed \u2014 the table was found after its create, and ${why}`);
     return;
   }
   if (actual === asked) {
@@ -600,10 +600,10 @@ async function reportFoundPrimaryNameLength({ runner, provision, entity, logical
     return;
   }
   runner.skip('data-model', `${label} (${found} at ${actual}, asked ${asked})`);
-  if (typeof warn === 'function') warn(`the primary name column ${logical}.${primaryLogical} is ${actual} characters long, not the ${asked} the spec asks for — the table was found after its create, and ${why}. Change the column in Maker if the length matters`);
+  if (typeof warn === 'function') warn(`the primary name column ${logical}.${primaryLogical} is ${actual} characters long, not the ${asked} the spec asks for \u2014 the table was found after its create, and ${why}. Change the column in Maker if the length matters`);
 }
 
-// The ordinary columns of a NEW table are created together, in ONE atomic change set, right after the table — instead of one
+// The ordinary columns of a NEW table are created together, in ONE atomic change set, right after the table - instead of one
 // request per column. A change set is an OData `$batch` whose operations are all POSTs to the table's `Attributes` collection (the
 // vendored SDK's createColumns): Dataverse runs them in the order given, and if any operation fails it rolls back the ones already
 // done, so a refused request has created nothing and the build can take the one-request-per-column path it always had. A batch may
@@ -611,19 +611,19 @@ async function reportFoundPrimaryNameLength({ runner, provision, entity, logical
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api#change-sets
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api#handling-errors
 //
-// Why a request of its own and not the table's create request, which Dataverse also accepts — columns may be posted in the
+// Why a request of its own and not the table's create request, which Dataverse also accepts - columns may be posted in the
 // `Attributes` array beside the primary name attribute
 // (https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-update-column-definitions-using-web-api#create-columns)?
 // Because a table create that carries columns is not a request the previous release ever sent, and what the platform makes of it is
 // not what it makes of the previous release's: an environment that ignores the length asked of a primary name column created alone
 // keeps it when the same create also carries other columns (DEFAULT_PRIMARY_NAME_LENGTH), so no one length asked of such a create
 // gives the previous release's result on every environment. The table is created exactly as before; only these columns are new.
-// Each operation's body is the SAME body createColumn posts — the SDK builds both with one function — and the
+// Each operation's body is the SAME body createColumn posts - the SDK builds both with one function - and the
 // table-columns-in-create test compares them column by column, so a column comes out as it always did.
 //
 // Only a column whose whole definition is ONE such body qualifies. Left to the per-column path, as they have always been, because
 // each needs something a request of its own provides:
-//   Customer               a lookup plus two relationships, made by their own action — not an `Attributes` POST at all
+//   Customer               a lookup plus two relationships, made by their own action - not an `Attributes` POST at all
 //   File, Image            each makes companion columns of its own (see inlineColumnsOf), and an Image column is checked against
 //                          the table's one-primary-image rule
 //   Calculated, Rollup     a formula may name a column that has not been created yet, so they are made in spec order
@@ -632,7 +632,7 @@ async function reportFoundPrimaryNameLength({ runner, provision, entity, logical
 // Text, Memo, the number types, DateTime and AutoNumber have no companion column at all, and the rest are listed there. (The order
 // rules in inlineColumnsOf do not rely on that list being complete.)
 const INLINE_COLUMN_TYPES = new Set(['Text', 'Memo', 'Integer', 'BigInt', 'Decimal', 'Double', 'Money', 'DateTime', 'Boolean', 'Choice', 'MultiChoice', 'AutoNumber']);
-// At most this many columns go in one change set, so the request — and the one-request-per-column fallback a refusal costs — stays
+// At most this many columns go in one change set, so the request - and the one-request-per-column fallback a refusal costs - stays
 // bounded however large a table is; the rest take the per-column path. (The platform allows 1,000 operations in a batch; this is the
 // build's own bound.)
 const INLINE_COLUMN_LIMIT = 25;
@@ -655,42 +655,42 @@ const isOrdinaryColumn = (c) => INLINE_COLUMN_TYPES.has(c.type || 'Text') && c.s
 
 // The ordinary columns of a NEW table that go in the change set, in spec order.
 //
-// A change set that creates an attribute twice is refused as a whole by the platform — error 0x80060304,
-// "Attribute {0} already exists for entity {1}." — where the one-by-one path meets the same collision in ONE column's
+// A change set that creates an attribute twice is refused as a whole by the platform - error 0x80060304,
+// "Attribute {0} already exists for entity {1}." - where the one-by-one path meets the same collision in ONE column's
 // own request and skips it. So a column stays out of the change set, and takes that path, when its name is one the
 // platform creates itself or an earlier column already has. Names compare without regard to case, because Dataverse
 // lower-cases logical names:
 //   the primary name column     the table already has it
 //   `<table>id`                 the table's own primary key
-//   a companion                 a name COLUMN_COMPANIONS lists for a column of the table — for EVERY such column, even one that
+//   a companion                 a name COLUMN_COMPANIONS lists for a column of the table - for EVERY such column, even one that
 //                               is past the limit or takes the per-column path (a choice bound to a global option set, a
 //                               Calculated Money column). Money: `<name>_base`, the hidden twin holding its value in the base
 //                               currency (download emits that twin as a column of its own when it could not read the Money
 //                               column). Choice, MultiChoice, Boolean: `<name>name`.
-//   a repeat of an earlier name in any case spelling — whatever type the earlier column is, because in spec order it
+//   a repeat of an earlier name in any case spelling - whatever type the earlier column is, because in spec order it
 //                               would have created the name first
 //   a name that EXTENDS the name of a column made by its own request   see below
-// and a column stays out when an EARLIER column has a name that extends its own — the last rule below.
+// and a column stays out when an EARLIER column has a name that extends its own - the last rule below.
 //
-// The extends rule cannot be a list. A column that takes the per-column path — Customer, File, Image, a Calculated or Rollup column,
-// a choice bound to a global option set — is made AFTER the change set, and the platform makes its companions at that moment,
+// The extends rule cannot be a list. A column that takes the per-column path - Customer, File, Image, a Calculated or Rollup column,
+// a choice bound to a global option set - is made AFTER the change set, and the platform makes its companions at that moment,
 // each named after it: `<name>name`, `<name>yominame` and `<name>idtype` beside a Customer column (measured on a polymorphic lookup:
 // each is a stored column marked `AttributeOf` the lookup), `<name>_name` beside a File column, `<name>id`, `<name>_timestamp` and
 // `<name>_url` beside an Image column, `<name>_date` and `<name>_state` beside a rollup column. A column of such a name inside the
 // change set would be made BEFORE its owner, and the owner's own create would then meet it: refused with "already exists",
-// which the build reads as a skip — the owner would vanish from the table without a word, where one by one the owner is made
+// which the build reads as a skip - the owner would vanish from the table without a word, where one by one the owner is made
 // first and the twin is the skip. The build does not claim to know everything the platform makes beside a column, so a column
 // whose name extends such an owner's stays out and is made in spec order, as it always was; for a column that merely happens to
 // start like its neighbour's name (`new_file` and `new_filename`) that costs one request. A column past the limit, or kept out by
 // another rule, is not an owner in this sense: its type has no companion that COLUMN_COMPANIONS does not list.
 //
 // The last rule is the mirror of those two, for the columns that go in the change set themselves. One by one, in spec order, the
-// first column to name something creates it and the next is skipped as already existing — so when a twin is listed BEFORE the column
+// first column to name something creates it and the next is skipped as already existing - so when a twin is listed BEFORE the column
 // that creates its name as a companion, the twin is the one that is kept and the OWNER is skipped. The change set runs before every
 // per-column create, so an owner in it would be made first and the twin skipped instead: the other column of the pair would vanish
 // from the table, without a word. So a column stays out of the change set when an earlier column of the table has a name that
-// EXTENDS its own — every name creating a column can take is named after it, the ones COLUMN_COMPANIONS lists (a Choice,
-// MultiChoice, Boolean or Money column's) and the ones the platform may make that the build does not know — and is made after that
+// EXTENDS its own - every name creating a column can take is named after it, the ones COLUMN_COMPANIONS lists (a Choice,
+// MultiChoice, Boolean or Money column's) and the ones the platform may make that the build does not know - and is made after that
 // column, in spec order. For a twin listed AFTER its owner nothing changes: the owner goes first either way, and the twin stays out
 // by the rules above. A column kept out for this is made by its own request like any other owner, so a LATER column whose name
 // extends its own stays out too; an earlier one is created before it either way and need not. Where an earlier column merely starts
@@ -714,7 +714,7 @@ function inlineColumnsOf(buildable, { primaryName, tableLogical }) {
       ownRequest.push({ name, after: -1 });
       return;
     }
-    // Every name a column's creation can take — a companion listed for it, or one the build does not know — is named after the column,
+    // Every name a column's creation can take - a companion listed for it, or one the build does not know - is named after the column,
     // so one test covers them all: an earlier column whose name extends this one's.
     if (names.slice(0, i).some((earlier) => earlier.length > name.length && earlier.startsWith(name))) {
       lateOwners.add(c);
@@ -733,7 +733,7 @@ function inlineColumnsOf(buildable, { primaryName, tableLogical }) {
   return inline;
 }
 
-// Creates the table with the primary name attribute and nothing else — the request the previous release sent. Its ordinary columns
+// Creates the table with the primary name attribute and nothing else - the request the previous release sent. Its ordinary columns
 // follow in a change set of their own (createColumnsInOneRequest).
 //
 // TABLE_METADATA_NOT_VISIBLE is the SDK's own statement that the table WAS created and must not be created again, so it is the
@@ -757,12 +757,12 @@ async function createNewTable(sdk, createOpts, { warn, askedLength } = {}) {
     if (typeof warn === 'function') {
       const primaryLogical = String(createOpts.primaryColumnSchemaName).toLowerCase();
       if (err && err.code === 'TABLE_METADATA_NOT_VISIBLE' && nameLengthMayBeIgnored(createOpts, askedLength)) {
-        warn(`table ${createOpts.schemaName} was created, but its metadata could not be read back yet, so the build stops here — the spec asks for a primary name column length of ${askedLength}, which may not have been applied (some environments make a name column created this way ${PRIMARY_NAME_MAX_LENGTH} characters long), and a re-run leaves an existing table's name column as it is: after the re-run, check ${primaryLogical} in Maker and set its length there if it matters`);
+        warn(`table ${createOpts.schemaName} was created, but its metadata could not be read back yet, so the build stops here \u2014 the spec asks for a primary name column length of ${askedLength}, which may not have been applied (some environments make a name column created this way ${PRIMARY_NAME_MAX_LENGTH} characters long), and a re-run leaves an existing table's name column as it is: after the re-run, check ${primaryLogical} in Maker and set its length there if it matters`);
       } else if (err && err.code === 'PRIMARY_COLUMN_REQUIRED_NOT_APPLIED') {
         const length = nameLengthMayBeIgnored(createOpts, askedLength)
           ? `; the spec also asks for a name column length of ${askedLength}, which may not have been applied either (some environments make a name column created this way ${PRIMARY_NAME_MAX_LENGTH} characters long) and a re-run leaves an existing table's name column length as it is: after the re-run, check it in Maker and set it there if it matters`
           : '';
-        warn(`table ${createOpts.schemaName} was created, but the required level (${createOpts.primaryColumnRequired}) of its primary name column ${primaryLogical} could not be confirmed, so the build stops here — the table exists: run the build again, which finds it, does not create it again, and sets that level on the column${length}`);
+        warn(`table ${createOpts.schemaName} was created, but the required level (${createOpts.primaryColumnRequired}) of its primary name column ${primaryLogical} could not be confirmed, so the build stops here \u2014 the table exists: run the build again, which finds it, does not create it again, and sets that level on the column${length}`);
       }
     }
     throw err;
@@ -788,8 +788,8 @@ function briefReason(err) {
 
 // Whether an error from the change set leaves what it did UNKNOWN, rather than saying it was refused: the answer never arrived (a
 // transport failure, which the SDK reports as a ConnectionError with status 0), was a server error, or could not be read although the
-// platform answered with a success status ("cannot be confirmed"). A change set can commit behind each of those. A 4xx is a refusal —
-// nothing was created — and so is anything the SDK raises before it sends (an error that is not a ConnectionError).
+// platform answered with a success status ("cannot be confirmed"). A change set can commit behind each of those. A 4xx is a refusal -
+// nothing was created - and so is anything the SDK raises before it sends (an error that is not a ConnectionError).
 function outcomeUnknown(err) {
   if (!err || err.code !== 'CONNECTION_ERROR') return false;
   const status = err.statusCode;
@@ -799,32 +799,32 @@ function outcomeUnknown(err) {
 // Creates a new table's ordinary columns in ONE atomic change set (the SDK's createColumns) and answers the ones the table is then
 // confirmed to have (confirmInlineColumns). `table` is `{ metadataId, logicalName }` as the SDK answered the create of the table.
 //
-// The change set is all or nothing, so an error means the request was refused and no column was created — and the build goes on the
+// The change set is all or nothing, so an error means the request was refused and no column was created - and the build goes on the
 // way it always did, one request per column, with `warn` saying why. The SDK itself refuses a transport that cannot send the body of
 // a change set verbatim (HttpClient.postRaw, which DataverseClient.supportsAtomicBatch reports; host/sdk-http-client.js has it),
-// before anything is sent: one more refusal of the same kind. An error is not always a refusal — a request whose answer was lost or
-// could not be read may have created the columns after all (outcomeUnknown) — so the table is read before anything is assumed: when
+// before anything is sent: one more refusal of the same kind. An error is not always a refusal - a request whose answer was lost or
+// could not be read may have created the columns after all (outcomeUnknown) - so the table is read before anything is assumed: when
 // it has every column the change set committed, and each column is answered as it would have been had the answer arrived, with its
 // id. A table that lacks any of them is treated as a refusal, and the one-by-one path covers every other case: a column that is
 // already there answers "already exists" and is skipped, so a lost answer costs requests, never a column or a duplicate.
-// The HTTP client sends this change set again only when the answer is a 429 — the platform refused it, so nothing in it committed (the
+// The HTTP client sends this change set again only when the answer is a 429 - the platform refused it, so nothing in it committed (the
 // change set is atomic)
-// (isColumnCreateBatch, host/sdk-http-client.js) — on the schedule of any other throttled write, honouring `Retry-After`: the table
+// (isColumnCreateBatch, host/sdk-http-client.js) - on the schedule of any other throttled write, honouring `Retry-After`: the table
 // was created a moment ago, and its customization lock can still be held, which one column's own POST rides out the same way. It
 // never sends it again after another transient status or a lost answer, because a change set can commit behind those. A change set
 // still refused with a 429 when that schedule is spent was not a defect of the request, so the warning says the table was throttled
 // instead of blaming the request, and the one-by-one path then takes its own turn at the lock.
 //
 // One more refusal is not the platform's: a run's throttle budget (engine/transport/throttle-budget.js) that had no room for the wait a throttled change set asks. The HTTP client hands the 429 back as it came
-// and tells the budget; the service has asked the run to hold back, so the columns are NOT then created one by one — each would be one more request to a service that said to wait — and the phase stops
+// and tells the budget; the service has asked the run to hold back, so the columns are NOT then created one by one - each would be one more request to a service that said to wait - and the phase stops
 // with the budget's halt. `stop`, when there is a budget, is the check that says so (the runner's `stopIfRefused`): it throws when the budget has refused, and does nothing otherwise, so a change
 // set that was refused by anything else, or whose sends ran out while the budget still had room, falls back exactly as it always did.
 //
-// And one refusal is the lag of the table itself (`lagTable`, a table this attempt has just created — see "The lag of a table this attempt just
+// And one refusal is the lag of the table itself (`lagTable`, a table this attempt has just created - see "The lag of a table this attempt just
 // created" below): the change set refused with HTTP 400 and `0x80040216` or `0x80090457` in its first part is not taken for an ordinary refusal.
 // The table's columns are read, and what follows depends on what that read PROVES (recoverRefusedBatch): every column there is adopted; every
 // missing one proved absent sends the change set once more, or creates the missing ones one by one; a column the read cannot place is read again,
-// within the table's budget; and a budget spent with a column still missing stops the build — `terminal` — before any further column is sent.
+// within the table's budget; and a budget spent with a column still missing stops the build - `terminal` - before any further column is sent.
 //
 // Answers { map, terminal?, fallback? }: `map` holds the columns confirmed, keyed by the column object, each with the id createColumn would have
 // answered; `terminal`, when there is one, is the failure the column loop stops with at the first column the map does not hold (it sends nothing
@@ -836,12 +836,12 @@ async function createColumnsInOneRequest({ sdk, provision, table, tableSchemaNam
     // on the per-column path, instead of failing the phase from here.
     await sdk.createColumns(table.logicalName, columns.map(optionsFor));
   } catch (err) {
-    // Since SDK commit 4e3a1001250e a 200 the SDK cannot read as a change-set answer is a write whose outcome is unknown — e.g. the
-    // platform's own multipart success bytes arriving without the envelope's `Content-Type: multipart/mixed; boundary=…` (the SDK
+    // Since SDK commit 4e3a1001250e a 200 the SDK cannot read as a change-set answer is a write whose outcome is unknown - e.g. the
+    // platform's own multipart success bytes arriving without the envelope's `Content-Type: multipart/mixed; boundary=...` (the SDK
     // reads no part of an answer whose boundary it was not told): SCHEMA_WRITE_UNKNOWN, or CHANGE_SET_OUTCOME_UNKNOWN for the set as a
     // whole. The bundle before it resolved that same answer as a success, so it takes exactly the confirmation a success takes below
     // (up to three reads a second apart, each column the table shows adopted with its id) and only a column still not read back is
-    // created one by one — never the read-once-or-nothing of a lost answer (afterRefusedBatch), which would send a committed column again.
+    // created one by one - never the read-once-or-nothing of a lost answer (afterRefusedBatch), which would send a committed column again.
     if (err && BATCH_OUTCOME_UNKNOWN_CODES.has(err.code)) return { map: await confirmInlineColumns(provision, table, columns, { warn, sleep }) };
     if (typeof stop === 'function') stop();
     const code = lagTable ? batchLagCodeOf(err) : null;
@@ -852,7 +852,7 @@ async function createColumnsInOneRequest({ sdk, provision, table, tableSchemaNam
 }
 
 // What follows a change set that was not created as sent, for every refusal but the lag of the table (above): the columns found when its answer was
-// lost and the table proves it committed, and otherwise none — the columns are then created one by one, with `warn` saying why.
+// lost and the table proves it committed, and otherwise none - the columns are then created one by one, with `warn` saying why.
 async function afterRefusedBatch(err, { provision, table, tableSchemaName, columns, warn, sleep }) {
   if (outcomeUnknown(err)) {
     // ONE read, and only an answer that shows EVERY column counts: the change set is atomic, so a table that has only some of them
@@ -868,7 +868,7 @@ async function afterRefusedBatch(err, { provision, table, tableSchemaName, colum
     const status = err && (err.statusCode || err.status || (err.cause && (err.cause.statusCode || err.cause.status)));
     warn(status === 429
       ? `table ${tableSchemaName} was throttled (${briefReason(err)}), so its ${columns.length} ordinary column(s) are created one by one instead of in one request`
-      : `could not create the ${columns.length} ordinary column(s) of table ${tableSchemaName} in one request (${briefReason(err)}) — creating them one by one`);
+      : `could not create the ${columns.length} ordinary column(s) of table ${tableSchemaName} in one request (${briefReason(err)}) \u2014 creating them one by one`);
   }
   return new Map();
 }
@@ -878,7 +878,7 @@ async function afterRefusedBatch(err, { provision, table, tableSchemaName, colum
 // Right after a table is created, a column create or a status-reason insert for it is intermittently refused, and the same create succeeds on a
 // re-run. Measured live on an environment whose only language is Spanish, in three of four first builds, the same way in two releases:
 //   POST $batch (the columns of a new table)  HTTP 400, first change-set part  {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
-//   POST …/Attributes (one column)             HTTP 400                         {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
+//   POST .../Attributes (one column)             HTTP 400                         {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
 //   POST /InsertStatusValue                    HTTP 400                         {"error":{"code":"0x80090457","message":"Component of type Entity with name  and id <id> does not exist."}}
 // Nothing retried them: a 400 is final to the HTTP client and to the build's own retry (host/retry-policy.js), and neither code means "already
 // exists" (ALREADY_EXISTS_CODES). Both codes are generic, so neither is ever read as a success or as a condition to run the build again; a create
@@ -886,18 +886,18 @@ async function afterRefusedBatch(err, { provision, table, tableSchemaName, colum
 //   - THIS attempt created the table (not a table that existed, not one found after a create whose answer was lost, not a later attempt);
 //   - the create is the column change set, one column's create, or a status reason's insert, for that table;
 //   - the answer is HTTP 400 with one of the two codes, read from the OData error of the answer (the change set's from its first part);
-//   - a read made after the refusal PROVES the thing absent: a list that holds the table's own stock entry — its primary name column, or the
-//     stock status reason 1 or 2 — and not the thing, every entry of which can be told apart (a column named with its id, an option with its
+//   - a read made after the refusal PROVES the thing absent: a list that holds the table's own stock entry - its primary name column, or the
+//     stock status reason 1 or 2 - and not the thing, every entry of which can be told apart (a column named with its id, an option with its
 //     value). A 404, a 400 `0x80090457`, an answer that is no list, one without the stock entry, or one with an entry that cannot be told apart
-//     — the thing itself named without its id, say — proves nothing and is read again; any other failure of the read stops the build with that
+//     - the thing itself named without its id, say - proves nothing and is read again; any other failure of the read stops the build with that
 //     failure; a column or a reason the read shows is ADOPTED, never sent again;
 //   - the table's budget still has room: 60 seconds of the time spent waiting for those reads, the waits between them and the check's own sends
-//     — the resends, and the one-by-one creates of the change set's columns that a read proved absent (time spent elsewhere is not counted) —
-//     at most 8 reads, at most 4 resends of one create or insert and 1 of the change set. A budget that runs out with the create still missing —
-//     proved absent or not — stops the build with the original refusal, before any further POST, and says the build may be run again.
-//     Why 60: the sends are charged, and measured live on that environment one resend took 7.9–47.2 s for a change set and 20.7–26.5 s for a
+//     - the resends, and the one-by-one creates of the change set's columns that a read proved absent (time spent elsewhere is not counted) -
+//     at most 8 reads, at most 4 resends of one create or insert and 1 of the change set. A budget that runs out with the create still missing -
+//     proved absent or not - stops the build with the original refusal, before any further POST, and says the build may be run again.
+//     Why 60: the sends are charged, and measured live on that environment one resend took 7.9-47.2 s for a change set and 20.7-26.5 s for a
 //     File column. With 20 s, the two recoveries a first build met on one new table (its change set's and a File column's) spent 36.7 s, and
-//     the status reason queued for the same table — which the platform had in fact committed — was never read: the build stopped, and only its
+//     the status reason queued for the same table - which the platform had in fact committed - was never read: the build stopped, and only its
 //     re-run went on. A minute holds two such recoveries and the read of a third; a lag that outlasts it still stops the build, as before.
 // The read of a status reason carries labels, and a label-bearing read ahead of a labelled create keeps only the base language of that create,
 // so a refused insert is not read in the table loop: it is queued, and read and sent again after every other labelled create of the phase
@@ -909,13 +909,13 @@ const LAG_PROBES = 8;
 const LAG_SINGLE_RESENDS = 4;
 const LAG_DELAYS_MS = Object.freeze([1000, 2000, 4000, 8000]);
 const LAG_JITTER = 0.25;
-const LAG_SKIP = 'refused just after the table was created — retrying after the other schema creates';
-const LAG_REMEDY = ' — the refusal persisted after the bounded check. The table was created. Run the build again to reconcile what is already there; a refusal that is not lag will persist';
+const LAG_SKIP = 'refused just after the table was created \u2014 retrying after the other schema creates';
+const LAG_REMEDY = ' \u2014 the refusal persisted after the bounded check. The table was created. Run the build again to reconcile what is already there; a refusal that is not lag will persist';
 // The refusals a budget ran out on: the halt the runner raises around one adds LAG_REMEDY (operatorRemedy). Kept beside the error and not in
 // its words, so that the error the step reports while it runs, and every rule that reads an error, see the SDK's error exactly as it was.
 // The set is the runner's (makeRunner keeps it under LAG_REFUSALS, not enumerable): the steps that raise these refusals run in the runner
 // provisionDataModel was handed, whose halt is the one that says the remedy. A run with a runner that has no set (a stand-in) keeps one of
-// its own, which no halt reads — such a runner raises no halt.
+// its own, which no halt reads - such a runner raises no halt.
 const LAG_REFUSALS = Symbol('lagRefusals');
 const persisted = (window, err) => { if (err && typeof err === 'object') window.lag.persisted.add(err); return err; };
 
@@ -980,7 +980,7 @@ function lagContext({ now, sleep, random, warn, runner }) {
   };
 }
 
-// The lag window of a table this attempt created: what a read of it needs — its MetadataId (a read by id answers for this table and no other
+// The lag window of a table this attempt created: what a read of it needs - its MetadataId (a read by id answers for this table and no other
 // that comes to hold its name), its schema name for the messages, and the logical name of the primary name column it was created with, the stock
 // entry whose presence makes a read's list complete enough to prove a column absent. No id, or no raw client to read with: no window, and every
 // create of the table is handled as it always was.
@@ -1004,8 +1004,8 @@ async function charged(window, fn) {
   }
 }
 
-// Waits before the `index`-th read or resend of one create: 1 s, 2 s, 4 s, 8 s, 8 s …, plus up to a quarter more, and never past what is left of
-// the table's budget — a wait that would run past it is not taken, and the answer is false (the budget is spent). True when the wait was taken
+// Waits before the `index`-th read or resend of one create: 1 s, 2 s, 4 s, 8 s, 8 s ..., plus up to a quarter more, and never past what is left of
+// the table's budget - a wait that would run past it is not taken, and the answer is false (the budget is spent). True when the wait was taken
 // and room is left after it.
 async function lagWait(window, index) {
   const base = LAG_DELAYS_MS[Math.min(index, LAG_DELAYS_MS.length - 1)];
@@ -1019,13 +1019,13 @@ async function lagWait(window, index) {
 function sayLagOnce(window, what, code) {
   if (window.budget.warned) return;
   window.budget.warned = true;
-  window.lag.warn(`creating ${what} was refused just after the table was created (HTTP 400 ${code}) — checking whether it exists before a bounded retry`);
+  window.lag.warn(`creating ${what} was refused just after the table was created (HTTP 400 ${code}) \u2014 checking whether it exists before a bounded retry`);
 }
 
 // What a read made during lag work says, before it is asked about any one thing: { kind: 'list', items } for an answer that can prove something,
-// { kind: 'unknown' } for one that proves nothing (the table is not visible to the read yet — a 404, or a 400 `0x80090457` — or a 2xx that is not
+// { kind: 'unknown' } for one that proves nothing (the table is not visible to the read yet - a 404, or a 400 `0x80090457` - or a 2xx that is not
 // the expected shape), or { kind: 'failed', error } for any other answer, which stops the build as that read's own failure, with its status and
-// code (statusError). A read that throws — a failure of the transport — is thrown as it is. Every read counts against the table's 8.
+// code (statusError). A read that throws - a failure of the transport - is thrown as it is. Every read counts against the table's 8.
 async function lagRead(window, url, itemsOf, what) {
   window.budget.probes += 1;
   const res = await charged(window, () => window.raw.get(url));
@@ -1038,14 +1038,14 @@ async function lagRead(window, url, itemsOf, what) {
   return { kind: 'failed', error: statusError(`could not read ${what} of table ${window.schemaName} to check whether a refused create landed`, res) };
 }
 
-// The table's columns, by its id: ids and logical names only — no labels, so the read may come before the phase's labelled creates.
-//   GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName   →   { "value": [{ "MetadataId": "…", "LogicalName": "new_name" }, …] }
+// The table's columns, by its id: ids and logical names only - no labels, so the read may come before the phase's labelled creates.
+//   GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName   ->   { "value": [{ "MetadataId": "...", "LogicalName": "new_name" }, ...] }
 // A `list` answer is turned into what it shows, row by row, and nothing in it is dropped unread: a row is USABLE when it names a column
 // (`LogicalName`, a non-empty string) and carries that column's id (`MetadataId`, a GUID), and only a usable row shows a column present.
-//   - `ids`: logical name → MetadataId, from usable rows;
-//   - `named`: every logical name a row names, usable or not — a column named without a usable id, or named twice with two ids, is in the list
+//   - `ids`: logical name -> MetadataId, from usable rows;
+//   - `named`: every logical name a row names, usable or not - a column named without a usable id, or named twice with two ids, is in the list
 //     and cannot be adopted (`unclear`), so it is neither present nor absent;
-//   - `complete`: the list can prove a column ABSENT — it holds the table's primary name column, and every row in it is usable. A row that names
+//   - `complete`: the list can prove a column ABSENT - it holds the table's primary name column, and every row in it is usable. A row that names
 //     no column, or names one without its id, could be the very column asked about, and a list that holds one proves no column absent.
 // Such a read is never permission to create: only `absent` is (columnState).
 async function readLagColumns(window) {
@@ -1067,7 +1067,7 @@ async function readLagColumns(window) {
   return { kind: 'list', ids, named, complete: usable && ids.has(window.primaryLogical) };
 }
 // One column against such a read: 'present' (a usable row names it, with its id), 'absent' (a complete list that does not name it at all), or
-// 'unknown' — which includes a column the list names without a usable id: it may well be there, and is read again rather than created again.
+// 'unknown' - which includes a column the list names without a usable id: it may well be there, and is read again rather than created again.
 function columnState(read, logical) {
   if (read.kind !== 'list') return { state: 'unknown' };
   if (read.ids.has(logical)) return { state: 'present', id: read.ids.get(logical) };
@@ -1079,15 +1079,15 @@ const adoptColumnWarning = (window, column, code) => `column ${window.schemaName
 
 // The change set of a table this attempt created, refused with the table's lag (createColumnsInOneRequest): read, and act on what the read proves.
 // Answers { map, terminal?, fallback? } as createColumnsInOneRequest does:
-//   - every column found: adopted — nothing is sent;
+//   - every column found: adopted - nothing is sent;
 //   - every missing column proved absent, none found and the change set not yet sent again: it is sent once more (after a wait); a refusal of that
 //     with the lag is read again, any other refusal is handled as every refused change set is (afterRefusedBatch), and a change set that commits is
 //     confirmed as every one is;
-//   - every missing column proved absent otherwise (some found, or the change set already sent again), with the budget not spent: `fallback` — the
+//   - every missing column proved absent otherwise (some found, or the change set already sent again), with the budget not spent: `fallback` - the
 //     found ones are adopted, and the column loop creates the missing ones one by one, each create gated on and charged to the table's budget
 //     (`fallback.columns` are those columns, `fallback.original` the refusal the loop stops with once the budget is spent);
 //   - a missing column the read cannot place: read again, after a wait;
-//   - the budget spent while a column is still missing — proved absent or not — or a read that failed: `terminal`, with the found ones in `map`.
+//   - the budget spent while a column is still missing - proved absent or not - or a read that failed: `terminal`, with the found ones in `map`.
 async function recoverRefusedBatch({ sdk, provision, table, tableSchemaName, columns, optionsFor, warn, sleep, stop, lagTable: window, original, code }) {
   sayLagOnce(window, `the ${columns.length} ordinary column(s) of table ${tableSchemaName} in one request`, code);
   const confirmed = new Map();
@@ -1131,12 +1131,12 @@ async function recoverRefusedBatch({ sdk, provision, table, tableSchemaName, col
 }
 
 // One column's create for a table this attempt created (`create` sends it): sent as always, and when its refusal is the table's lag, read, and acted
-// on as the read proves — a column found is adopted with the id the read gave it; one proved absent is sent again after a wait, up to 4 times; one
+// on as the read proves - a column found is adopted with the id the read gave it; one proved absent is sent again after a wait, up to 4 times; one
 // the read cannot place is read again. A resend refused with the lag is read again; refused otherwise, that failure is thrown as it is, and the step
 // handles it as any (an "already exists" answer is its skip). A budget that runs out with the column still missing throws the original refusal,
 // which the step's halt then says may be run again (LAG_REFUSALS); a read that failed throws that failure. `charge`: the first send is
-// itself one of the check's sends — a column of the lag's own fallback (recoverRefusedBatch), which the caller sends only while the budget has
-// room — and the time it takes is charged to the table's budget like every resend's.
+// itself one of the check's sends - a column of the lag's own fallback (recoverRefusedBatch), which the caller sends only while the budget has
+// room - and the time it takes is charged to the table's budget like every resend's.
 async function createInLagWindow(create, { window, column, stop, warn, charge = false }) {
   try {
     return await (charge ? charged(window, create) : create());
@@ -1171,14 +1171,14 @@ async function createInLagWindow(create, { window, column, stop, warn, charge = 
 }
 
 // Which of a new table's columns that went in the change set the table really has, with the MetadataId each createColumn answer
-// would have carried (a change set answers none), from ONE read of the table's `Attributes`, keyed by the column object — never
+// would have carried (a change set answers none), from ONE read of the table's `Attributes`, keyed by the column object - never
 // by its name, because two columns of a spec can share one and only the one that went in the request was created by it. `table` is
 // `{ metadataId, logicalName }`: a created table is read by its id, or by its logical name when the SDK's answer carries no id.
-// Only ids and names are selected — no labels, the kind of narrow read that already precedes labelled creates in this file
+// Only ids and names are selected - no labels, the kind of narrow read that already precedes labelled creates in this file
 // (findExistingColumns) because a label-bearing metadata read is what strips non-base languages.
 //
-// Nothing is assumed: a column this read does not show — it failed, or the answer lags the create, or the platform
-// ignored a posted column — is left out of the result and made by the column loop the per-column way, where an
+// Nothing is assumed: a column this read does not show - it failed, or the answer lags the create, or the platform
+// ignored a posted column - is left out of the result and made by the column loop the per-column way, where an
 // "already exists" answer is a skip. So a lagging read costs requests, never a missing column. Never throws.
 // A short answer is read again, up to `attempts` times (3 unless told otherwise, 1 second apart).
 async function confirmInlineColumns(provision, table, columns, { warn, sleep, attempts = 3 } = {}) {
@@ -1207,13 +1207,13 @@ async function confirmInlineColumns(provision, table, columns, { warn, sleep, at
     if (idByLogical.has(logicalName)) confirmed.set(c, { logicalName, metadataId: idByLogical.get(logicalName) });
   }
   if (confirmed.size < columns.length && typeof warn === 'function') {
-    warn(`${columns.length} column(s) were created in one request, but ${confirmed.size} could be read back — creating the other ${columns.length - confirmed.size} one by one`);
+    warn(`${columns.length} column(s) were created in one request, but ${confirmed.size} could be read back \u2014 creating the other ${columns.length - confirmed.size} one by one`);
   }
   return confirmed;
 }
 
 
-// The halt a run's throttle budget makes when it has refused to wait for a throttled request (engine/transport/throttle-budget.js, `declined`): the service asked for longer than the run may wait, so the run ends here and a later one goes on from where it stopped —
+// The halt a run's throttle budget makes when it has refused to wait for a throttled request (engine/transport/throttle-budget.js, `declined`): the service asked for longer than the run may wait, so the run ends here and a later one goes on from where it stopped -
 // a transient halt, which is what the build's retry loop reports as `throttle-budget-exhausted` (build-model-app.js) in the same words, instead of running the phases again to meet the same answer. See makeRunner.
 function budgetStop(throttle, phase) {
   return new BuildHalt(`${phase ? `${phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, throttle.declined())}`, { phase, code: 'throttle-budget-exhausted', recoverable: true, retry: RETRY.SERVICE, statusCode: 429 });
@@ -1224,7 +1224,7 @@ function budgetStop(throttle, phase) {
 // A phase-level `skipIf` predicate is handed whatever reached the runner, and that is NOT always the
 // SDK's own error: a failure the SDK reports BY VALUE goes through `requireSuccessfulPush`, which
 // wraps it in a `BuildHalt` carrying the SdkError as `cause`. A predicate that only reads `err.code`
-// therefore matches the thrown form and silently misses the returned form of the SAME condition —
+// therefore matches the thrown form and silently misses the returned form of the SAME condition -
 // which is exactly how a preview-gated capability turned from a clean skip into a build halt when
 // the SDK moved it from a throw to a return.
 //
@@ -1242,7 +1242,7 @@ function errorCodeChain(err, maxDepth = 5) {
   return codes;
 }
 
-// An error and what it was made from, outermost first — the chain `cause` links, which a step wraps an SDK error in once or twice
+// An error and what it was made from, outermost first - the chain `cause` links, which a step wraps an SDK error in once or twice
 // (a BuildHalt around the Error a step threw around the SDK's own, which carries the HTTP status). Bounded for the reason
 // errorCodeChain is.
 function causeChain(err, maxDepth = 6) {
@@ -1257,10 +1257,10 @@ function causeChain(err, maxDepth = 6) {
 //   HTTP 400 {"error":{"code":"0x80060893","message":"Ya existe una clave de entidad con el nombre contoso_codekey en la entidad contoso_project."}}
 // and the rebuild halted, because only the English words below were read. The code is the same in every language. A code is listed only
 // for the create that answers it, and only where the platform's reference gives it an "already exists" meaning for what that create
-// makes — never a generic code such as 0x80040216 ("An unexpected error occurred."), and never a neighbouring condition: a key over the
-// same columns under another name (0x80060894, EntityKeyWithSelectedAttributesExists — the declared key may not be there), a record that
-// already holds a key's values (0x80060892). Two codes are broader than the thing created — the name or the navigation property they speak
-// of can be held by something else — and each is listed for one create only, where a read that follows the refusal decides: 0x80044363
+// makes - never a generic code such as 0x80040216 ("An unexpected error occurred."), and never a neighbouring condition: a key over the
+// same columns under another name (0x80060894, EntityKeyWithSelectedAttributesExists - the declared key may not be there), a record that
+// already holds a key's values (0x80060892). Two codes are broader than the thing created - the name or the navigation property they speak
+// of can be held by something else - and each is listed for one create only, where a read that follows the refusal decides: 0x80044363
 // (SchemaNameisNotUnique) for the table create, 0x80072551 (NavigationPropertyAlreadyExists) for the 1:N relationship create. A listed
 // code is taken exactly as the English words of the same refusal are, and proves no more than they do: a status reason, a key or a column
 // is skipped on it (a column's code can name a companion the platform makes beside the column, as its words can), and for a table or a
@@ -1278,24 +1278,24 @@ const ALREADY_EXISTS_CODES = Object.freeze({
   // POST EntityDefinitions. Live-captured, the create of a table that exists (names replaced; the server's stack trace that follows cut):
   //   HTTP 400 {"error":{"code":"0x80044363","message":"Failed to create entity with logical name contoso_project and object type code -1.
   //   Exception: Microsoft.Crm.CrmException: The schema name contoso_project for type Entity is not unique. An contoso_project with same name
-  //   already exists.\r\n   at Microsoft.Crm.Metadata.SchemaNameValidator.ValidateSchemaNameIsUnique(…)…"}}
+  //   already exists.\r\n   at Microsoft.Crm.Metadata.SchemaNameValidator.ValidateSchemaNameIsUnique(...)..."}}
   // SchemaNameisNotUnique speaks of a schema name, which a component of another kind can hold too. Another environment answered the same
-  // create HTTP 400 {"error":{"code":"0x8009050d","message":"Entities already exist: contoso_Project."}} — a code the reference does not list —
+  // create HTTP 400 {"error":{"code":"0x8009050d","message":"Entities already exist: contoso_Project."}} - a code the reference does not list -
   // and the reference has InvalidSchemaName, 0x8004700b, "An entity with the specified name already exists. Please specify a unique name.".
   // None of them is a proof: the build reads the table again and takes it only when that read finds it (findExistingTable); a name held by
   // anything but a table finds no table there, and the create's own error stops the build.
   table: Object.freeze(new Set(['0x80044363', '0x8009050d', '0x8004700b'])),
-  // POST EntityDefinitions(…)/Attributes, and a Customer column's POST CreateCustomerRelationships: DuplicateAttributeSchemaName, 0x80047013 —
+  // POST EntityDefinitions(...)/Attributes, and a Customer column's POST CreateCustomerRelationships: DuplicateAttributeSchemaName, 0x80047013 -
   // live-captured, the same answer for each of 17 columns of 13 types (Text, Memo, Integer, Decimal, Double, Money, Boolean, DateTime, Choice,
   // MultiChoice, AutoNumber, File, Image; a Customer column's answer, to CreateCustomerRelationships, was not captured):
   //   HTTP 400 {"error":{"code":"0x80047013","message":"An attribute with the specified name contoso_code already exists for entity contoso_project."}}
-  // — and DuplicateAttributePhysicalName, 0x80060304, "Attribute {0} already exists for entity {1}.".
+  // - and DuplicateAttributePhysicalName, 0x80060304, "Attribute {0} already exists for entity {1}.".
   column: Object.freeze(new Set(['0x80060304', '0x80047013'])),
   // POST InsertStatusValue, which the build sends with the reason's pinned value: PicklistValueNotUnique, 0x80044310, "The picklist value already
   // exists. Picklist values must be unique." Live-captured: HTTP 400 {"error":{"code":"0x80044310","message":"The picklist or status value 100000000
   // is invalid for optionSet <id> because another picklist or status option for this optionSet already exists with that value"}}.
   statusReason: Object.freeze(new Set(['0x80044310'])),
-  // POST EntityDefinitions(…)/Keys: EntityKeyNameExists, 0x80060893, "An entity key with the name {0} already exists on entity {1}." — live-captured
+  // POST EntityDefinitions(...)/Keys: EntityKeyNameExists, 0x80060893, "An entity key with the name {0} already exists on entity {1}." - live-captured
   // in English and in Spanish (above).
   alternateKey: Object.freeze(new Set(['0x80060893'])),
   // POST RelationshipDefinitions of a 1:N. Live-captured, the create of a 1:N that exists (names replaced):
@@ -1318,20 +1318,20 @@ const ALREADY_EXISTS_CODES = Object.freeze({
 const NO_CODES = Object.freeze(new Set());
 
 // A metadata create that fails because the component already exists (the classic re-run
-// case). Used to make otherwise non-idempotent creates (e.g. alternate keys — the SDK has no
-// key lister — and a status reason's pinned value) safe to re-run: the build skips instead of
+// case). Used to make otherwise non-idempotent creates (e.g. alternate keys - the SDK has no
+// key lister - and a status reason's pinned value) safe to re-run: the build skips instead of
 // halting, or, for a table and a relationship, reads what exists. Such an answer is recognised by
-// an HTTP 409, by an OData `error.code` that is one of `codes` — the create's own list in
-// ALREADY_EXISTS_CODES — or by the English words below. The SDK keeps the OData answer as the
+// an HTTP 409, by an OData `error.code` that is one of `codes` - the create's own list in
+// ALREADY_EXISTS_CODES - or by the English words below. The SDK keeps the OData answer as the
 // `cause` of the ConnectionError it throws:
 //   ConnectionError {
 //     code: 'CONNECTION_ERROR', statusCode: 400, url: "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Keys",
 //     message: 'HTTP 400 from <url>: Ya existe una clave de entidad con el nombre contoso_codekey en la entidad contoso_project.',
 //     cause: { error: { code: '0x80060893', message: 'Ya existe una clave de entidad con el nombre contoso_codekey en la entidad contoso_project.' } } }
 // and serviceCodeOf reads that `error.code` of THIS error's own answer: never a code its message only quotes, and never one further
-// down a chain — an SDK error that wraps another failure (COLUMN_VISUALIZATION_BIND_FAILED around a binding that failed after the
+// down a chain - an SDK error that wraps another failure (COLUMN_VISUALIZATION_BIND_FAILED around a binding that failed after the
 // column WAS made) carries a code that is not the create's. The code only ADDS recognition: the 409 and English-word rules are
-// the ones this function always had, and they apply whatever code the answer carries — a code of another create, a generic code or
+// the ones this function always had, and they apply whatever code the answer carries - a code of another create, a generic code or
 // a code the message only quotes does not count by itself, and does not stop the words from counting either. Kept deliberately
 // narrow so a genuine failure (bad key attribute, etc.) still surfaces. A key create's 0x80060894 never reaches it: the key step
 // decides that answer by the table's keys (KEY_OVER_SAME_COLUMNS), because its English words would read as an already-exists one.
@@ -1348,7 +1348,7 @@ function isAlreadyExists(err, codes = NO_CODES) {
 
 
 function hasExplicitRequired(c) {
-  // `undefined` states nothing, like a missing key — validateAppSpec reads it that way (requiredValueProblem). A bare own-property test took it for an
+  // `undefined` states nothing, like a missing key - validateAppSpec reads it that way (requiredValueProblem). A bare own-property test took it for an
   // explicit None, which on an existing column writes None over a level a maker set. JSON cannot carry an undefined; a spec built in code can.
   return !!c && c.required !== undefined;
 }
@@ -1373,7 +1373,7 @@ function columnRequiredLevel(c) {
 // `createColumn` alone kept both languages 4/4; `findColumns` then `createColumn` kept both 0/4.
 //
 // This path matters MORE than the table one, not less: it is the table-REUSE branch, i.e. adding a
-// column to a table that already exists — which is exactly the scenario AB#6686428 was reported
+// column to a table that already exists - which is exactly the scenario AB#6686428 was reported
 // against ("adding a table to an existing app"). A fresh-table build never reaches it, which is why
 // the first round of this fix missed it and why the end-to-end verification did not catch it.
 //
@@ -1383,11 +1383,11 @@ function columnRequiredLevel(c) {
 // ON THE FAILURE PATH, and this is the subtle part: when the raw client is PRESENT but the read
 // fails or returns a non-2xx, we return `[]` rather than falling back to `findColumns`. Falling back
 // would re-introduce the exact poisoning this function exists to remove, silently, on the very
-// branch it targets — `createColumn` is guaranteed to run here for every column that looks new. An
+// branch it targets - `createColumn` is guaranteed to run here for every column that looks new. An
 // empty list instead makes every column look new, and `createColumn`'s `skipIf: isAlreadyExists`
 // de-duplicates the ones that already exist WITHOUT a poisoning pre-read. The cost is that the
 // required/capability reconcile degrades to best-effort for this table, which is the same
-// degradation a `readAttributeRequiredLevels` failure already produces — and it is warned about,
+// degradation a `readAttributeRequiredLevels` failure already produces - and it is warned about,
 // because a silent degradation is what this whole line of fixes is about.
 //
 // `findColumns` is therefore reserved for the one case where it cannot poison anything: no raw
@@ -1405,7 +1405,7 @@ async function findExistingColumns(provision, logical, warn) {
     }
     const why = err ? ((err && err.message) || String(err)) : `HTTP ${res && res.status}`;
     if (typeof warn === 'function') {
-      warn(`could not read existing columns for ${logical} (${why}) — treating every declared column as new. `
+      warn(`could not read existing columns for ${logical} (${why}) \u2014 treating every declared column as new. `
         + 'Existing ones are de-duplicated by the create\'s already-exists handling; required-level reconciliation '
         + 'is skipped for this table this run.');
     }
@@ -1424,26 +1424,26 @@ async function findExistingColumns(provision, logical, warn) {
 // `fetchEntityMetadata` then `createRelationship` kept it 0/2.
 //
 // The collection select is SchemaName plus the endpoint scalars (readRelationshipsOf). Still no
-// labels — a label-bearing select here is what strips every non-base language. Falls back to
+// labels - a label-bearing select here is what strips every non-base language. Falls back to
 // `fetchEntityMetadata` when the raw client is unavailable (unit-test doubles).
 //
 // Without `declared`, returns `true`/`false`/`null` (name-only; the live plan). With `declared`, a
 // name whose type or endpoints differ returns `{ mismatch: true, holder }` so the build halts
-// instead of skipping. `null` is still "could not tell" — the caller treats it as absent and lets
+// instead of skipping. `null` is still "could not tell" - the caller treats it as absent and lets
 // the create's own already-exists handling deal with it, because a table created moments ago
 // legitimately 404s here.
 //
 // A row that carries the name but does not state its whole identity (a collection row without its
-// referencing table or lookup, an N:N row without its intersect table, a projection row with an empty value —
+// referencing table or lookup, an N:N row without its intersect table, a projection row with an empty value -
 // and the SDK's projection of an N:N always, which has no intersect table to state) is `null` too: it is not the
 // declared relationship and it is not another's, so nothing is skipped on its name. The create then
-// collides, and its already-exists handling reads the relationship ITSELF — which is where it is
+// collides, and its already-exists handling reads the relationship ITSELF - which is where it is
 // reused, once that read states everything, or where the build halts (see compareRelationship).
 //
 // `hasLocalizedLabels` closes the same hole `findExistingTable` documents, for the same reason and
-// with the same rule. `fetchEntityMetadata` → `createRelationship` is one of the three broad-read →
+// with the same rule. `fetchEntityMetadata` -> `createRelationship` is one of the three broad-read ->
 // create pairs that makes Dataverse keep ONLY the base-language label (AB#6686428), so falling back
-// to it after an inconclusive narrow probe would silently reintroduce the bug on a transient 5xx —
+// to it after an inconclusive narrow probe would silently reintroduce the bug on a transient 5xx -
 // invisibly, because the request body is byte-identical either way and the relationship is still
 // created. For a localized lookup label the fallback is therefore skipped and `null` is returned:
 // "assume absent" costs at most a redundant create that already-exists handling absorbs, whereas the
@@ -1456,7 +1456,7 @@ async function relationshipExists(provision, entityLogical, schemaName, type, op
   const raw = provision && requestClientOf(provision);
   let probed = null;
   if (raw && typeof raw.get === 'function') {
-    // Same narrow collection read as before, now selecting the endpoint scalars too. Scalars only —
+    // Same narrow collection read as before, now selecting the endpoint scalars too. Scalars only -
     // readRelationshipsOf documents why a label-bearing select must not precede createRelationship.
     const read = await readRelationshipsOf(raw, entityLogical, collectionKind, opts.cache);
     if (read.ok) {
@@ -1474,7 +1474,7 @@ async function relationshipExists(provision, entityLogical, schemaName, type, op
       const hit = pickProjectionRow(meta && meta.relationships, schemaName);
       // A ManyToOne projection has no lookup (relatedAttribute is the parent key). Two
       // self-references can share a name and differ only by lookup, so an unknown lookup is not
-      // a match — return null and let the create's holder classification read the cast, which has it.
+      // a match - return null and let the create's holder classification read the cast, which has it.
       // Only an OneToMany projection row can decide a 1:N match from this fallback.
       const lookupUnknown = hit && hit.type === 'ManyToOne' && declared && declared.lookup && declared.lookup.schemaName;
       probed = !hit
@@ -1558,13 +1558,13 @@ async function runBestEffort(runner, phase, label, fn, warn, warning, options = 
 // identical { phase, status, label, n, total } event stream. `total` is supplied by the
 // consumer (each computes its own plan length), so counting stays consumer-scoped.
 //
-// `throttle` is the run's throttle budget (engine/transport/throttle-budget.js), for the runner of a build. Once it has refused to wait for a throttled request (`declined`) the run is over — the build's
-// retry loop stops with `throttle-budget-exhausted` rather than run the phases again to meet the same answer — but the refusal can be swallowed on its way up: a best-effort step reports a failure
+// `throttle` is the run's throttle budget (engine/transport/throttle-budget.js), for the runner of a build. Once it has refused to wait for a throttled request (`declined`) the run is over - the build's
+// retry loop stops with `throttle-budget-exhausted` rather than run the phases again to meet the same answer - but the refusal can be swallowed on its way up: a best-effort step reports a failure
 // and goes on, and a fallback answers a refused request with others (createColumnsInOneRequest). The run would then keep sending requests to a service that asked it to hold back, and could even end as a
 // success. So after a refusal no step STARTS: `run` and each item of `mapLimit` stop the phase with the budget's halt (budgetStop), and `stopIfRefused` is the same check for code that must decide before it
 // writes. A step that is already running finishes (a request is never cut off), and the step that pays what the run owes is let through (`settling`: the name column's length of a table the run created, in the settlement of a halted phase and in the
-// pass that completes one — no later run can set it, because a run that finds the table leaves its name column as it is, so a stop would leave the table at the platform's default for good). One runner is one run of the phases (runSdkBuild makes one for each), so only
-// refusals made after it was made count; a runner given no budget — or one that cannot say what it refused — never stops, as before.
+// pass that completes one - no later run can set it, because a run that finds the table leaves its name column as it is, so a stop would leave the table at the platform's default for good). One runner is one run of the phases (runSdkBuild makes one for each), so only
+// refusals made after it was made count; a runner given no budget - or one that cannot say what it refused - never stops, as before.
 function makeRunner({ emit, total, throttle }) {
   let n = 0;
   const lagRefusals = new WeakSet();
@@ -1572,7 +1572,7 @@ function makeRunner({ emit, total, throttle }) {
   const refusals = () => (budgeted ? throttle.declined().count : 0);
   const refusedBefore = refusals();
   const stopIfRefused = (phase) => { if (refusals() > refusedBefore) throw budgetStop(throttle, phase); };
-  // `again`: { n, replaces } takes up, later in its phase, a step that already has a number — a status reason its table's lag deferred to the end
+  // `again`: { n, replaces } takes up, later in its phase, a step that already has a number - a status reason its table's lag deferred to the end
   // of the data-model phase (drainLagStatuses). Every step is one item of the plan whose length `total` is, so the step keeps the number it was
   // deferred under, and its outcome names the outcome it replaces (`replaces`): a printer counts the step once, by the outcome it ended with.
   // `skipIf` is handed the step's number, for a skip that defers the step.
@@ -1587,13 +1587,13 @@ function makeRunner({ emit, total, throttle }) {
     try {
       const out = await fn();
       const reused = Boolean(reusedIf && reusedIf());
-      emit(outcome({ phase, status: reused ? 'skip' : 'ok', label: reused ? `${label} (exists — reuse)` : label, n: myN, total }));
+      emit(outcome({ phase, status: reused ? 'skip' : 'ok', label: reused ? `${label} (exists \u2014 reuse)` : label, n: myN, total }));
       return out;
     } catch (err) {
       // Idempotency escape hatch: a create that fails only because the component already
       // exists is a skip, not a halt (used where the SDK offers no check-first lister).
       //
-      // `skipIf` may answer `true` (the original contract — the reason is "exists") or a REASON
+      // `skipIf` may answer `true` (the original contract - the reason is "exists") or a REASON
       // STRING. The string form exists because not every recoverable skip is an already-exists
       // collision: an environment that does not declare a platform member cannot host the artifact
       // at all, and labelling that "(exists)" would tell the operator the exact opposite of what
@@ -1617,30 +1617,30 @@ function makeRunner({ emit, total, throttle }) {
 }
 
 
-// Some SDK refusals end with the SDK call that fixes them — `fetchArtifact(...)` — which an operator of this
+// Some SDK refusals end with the SDK call that fixes them - `fetchArtifact(...)` - which an operator of this
 // plugin cannot make. Where the operator's step is known, the halt names it too.
 //
 // ARTIFACT_PROJECTION_STALE: the SDK refuses to push a workspace copy projected by a different version of its
-// parsers — one an earlier version of this plugin saved. The build's plain fetch re-reads every CLEAN copy
+// parsers - one an earlier version of this plugin saved. The build's plain fetch re-reads every CLEAN copy
 // before it edits one, so the refusal is reached only by a copy still holding edits an earlier build never
 // pushed (an interrupted build, say): a plain fetch keeps those while the server has not moved. The edits
 // were projected from the spec, so the re-run after a reset re-applies them.
 //
 // The build does NOT reset the copy itself, although `fetchArtifact(..., { overwrite: true })` would. The
 // SDK's per-artifact lock is per process, so an overwrite here could replace the copy a second build on
-// the same workspace has just re-read and edited, and that build would then push without its edit —
+// the same workspace has just re-read and edited, and that build would then push without its edit -
 // reporting success. The manual reset starts by stopping every other run, which is what makes it safe.
 //
 // LOCAL_EDITS_WOULD_BE_LOST: a plain fetch keeps a copy holding unpushed edits only while the environment's
-// copy has NOT moved; once it has, the fetch refuses rather than discard the edits, and the SDK's advice —
-// "Push or discard your edits first, or pass { overwrite: true }" — is again an API call. Two things leave
+// copy has NOT moved; once it has, the fetch refuses rather than discard the edits, and the SDK's advice -
+// "Push or discard your edits first, or pass { overwrite: true }" - is again an API call. Two things leave
 // such a copy: an interrupted build (measured live on a 2.10.0 workspace, where the build then stopped at a
 // form's fetch, not its push), and a push refused as a concurrent edit (VERSION_CONFLICT), after which the
 // copy is KEPT on purpose as the fence that stops a blind re-run (see discardUnrecordedEdits, sdk-build.js).
 // Either way the environment has changed since, maybe by a maker, so clearing the copy and rebuilding the
 // same spec could overwrite that change: the navigation baseline covers nav chrome only, and not a field the
-// spec changed too. So the halt asks for the one step only a person can take first — look at the change and
-// put into the spec what should stay — and then the usual reset. A re-download is no substitute: it does not
+// spec changed too. So the halt asks for the one step only a person can take first - look at the change and
+// put into the spec what should stay - and then the usual reset. A re-download is no substitute: it does not
 // capture forms, views or charts, and the artifact may predate the app (an interrupted FIRST build leaves
 // views and forms before the app exists). Both codes are pinned against the real bundle in
 // workspace-projection-real-bundle.test.js.
@@ -1650,7 +1650,7 @@ function makeRunner({ emit, total, throttle }) {
 // is not created twice) and sets the level the way it does for any existing column with an explicit `required`.
 //
 // DATETIME_BEHAVIOR_MISSING: the bundled SDK's diagnosis of a column, lookup or relationship refused with 400 0x80048550 on a table whose Date
-// and Time columns have no behaviour — what Dataverse stores for such a column created INSIDE a table's create (this build never makes one
+// and Time columns have no behaviour - what Dataverse stores for such a column created INSIDE a table's create (this build never makes one
 // that way: it adds columns by their own request or in a change set, which the platform gives UserLocal). The SDK names the columns and its
 // own repair call (`updateColumn(..., { dateTimeBehavior: 'UserLocal' })`), which an operator of this plugin cannot make, so the halt names the
 // maker's step. A run again meets the same refusal (the error is typed: never retried). The build's own preflight (guardExistingTableDates)
@@ -1658,35 +1658,35 @@ function makeRunner({ emit, total, throttle }) {
 // behaviour, which the build then sets through that SDK call. DATETIME_BEHAVIOR_UNVERIFIED is that preflight when its read was not conclusive.
 //
 // COMMAND_IMMUTABLE_COLUMN_CHANGED: the bundled SDK refuses, before any request, to push a command row whose location or type changed (the
-// platform ignored such an update while reporting it saved). The build never pushes an existing command bar — a bar that exists is reused,
-// and button edits are not reapplied (sdk-build.js, commands) — so only a push of a bar this build is creating could meet it, which has no
+// platform ignored such an update while reporting it saved). The build never pushes an existing command bar - a bar that exists is reused,
+// and button edits are not reapplied (sdk-build.js, commands) - so only a push of a bar this build is creating could meet it, which has no
 // existing row; the remedy is said all the same, in case a later path pushes one.
 //
 // COMMAND_CHILD_LOCATION_MISMATCH (bundled from model-apps 2.21.0) has no remedy here: the SDK refuses, before any write, a NEW command that states a
-// Location other than its parent's, and the build states a Location only on a bar — every control, child or not, takes its bar's (sdk-build.js,
-// buildCommandControl) — so no build sends one. The SDK's own message names the fix if a later path ever does.
+// Location other than its parent's, and the build states a Location only on a bar - every control, child or not, takes its bar's (sdk-build.js,
+// buildCommandControl) - so no build sends one. The SDK's own message names the fix if a later path ever does.
 function operatorRemedy(err, lagRefusals) {
   // A create refused with the lag of a table this attempt just created, still refused when the bounded check ran out (createInLagWindow,
   // recoverRefusedBatch, drainLagStatuses). Recognised by the error object itself, never by its words: the event the step reported while the
-  // lease was held carries the SDK's message as it was, and only this halt — which the command prints after its lease is let go — says more.
+  // lease was held carries the SDK's message as it was, and only this halt - which the command prints after its lease is let go - says more.
   if (lagRefusals.has(err)) return LAG_REMEDY;
   if (err && err.code === 'PRIMARY_COLUMN_REQUIRED_NOT_APPLIED') {
-    return ' — the table exists. Run the build again: it finds the table, does not create it again, and sets the required level of its primary name column (the call the message names is made for you).';
+    return ' \u2014 the table exists. Run the build again: it finds the table, does not create it again, and sets the required level of its primary name column (the call the message names is made for you).';
   }
   if (err && err.code === 'ARTIFACT_PROJECTION_STALE') {
-    return ` — the workspace copy was saved by an earlier version of this plugin and still holds edits no build pushed (an interrupted build, say). To reset it, ${RESET_WORKSPACE}, and re-run: the build re-reads the copies and re-applies every edit from the spec.`;
+    return ` \u2014 the workspace copy was saved by an earlier version of this plugin and still holds edits no build pushed (an interrupted build, say). To reset it, ${RESET_WORKSPACE}, and re-run: the build re-reads the copies and re-applies every edit from the spec.`;
   }
   if (err && err.code === 'LOCAL_EDITS_WOULD_BE_LOST') {
-    return ` — the environment's copy changed after this workspace copy was fetched, and the workspace copy holds edits no build pushed (an interrupted build, or one halted by a concurrent edit). A re-run applies the spec over that change, so first look at it in Maker and put into the spec anything that should stay; then ${RESET_WORKSPACE}, and re-run.`;
+    return ` \u2014 the environment's copy changed after this workspace copy was fetched, and the workspace copy holds edits no build pushed (an interrupted build, or one halted by a concurrent edit). A re-run applies the spec over that change, so first look at it in Maker and put into the spec anything that should stay; then ${RESET_WORKSPACE}, and re-run.`;
   }
   if (err && err.code === 'DATETIME_BEHAVIOR_MISSING') {
-    return ' — nothing was created by the refused request. Those Date and Time columns were created without a behaviour (by a tool that put them in the table\'s own create), and Dataverse then refuses every new column or lookup on the table. To fix it, either declare each of them in the spec as a DateTime column with dateTimeBehavior \'UserLocal\' (the build then sets it) and run the build again, or do it by hand. Set the behaviour of each to User local — the one their values are already stored with — in the column\'s advanced options in Power Apps, then run the build again.';
+    return ' \u2014 nothing was created by the refused request. Those Date and Time columns were created without a behaviour (by a tool that put them in the table\'s own create), and Dataverse then refuses every new column or lookup on the table. To fix it, either declare each of them in the spec as a DateTime column with dateTimeBehavior \'UserLocal\' (the build then sets it) and run the build again, or do it by hand. Set the behaviour of each to User local \u2014 the one their values are already stored with \u2014 in the column\'s advanced options in Power Apps, then run the build again.';
   }
   if (err && err.code === 'DATETIME_BEHAVIOR_UNVERIFIED') {
-    return ' — nothing was changed on the table. The build reads the behaviour of the table\'s Date and Time columns before it adds a column, lookup or relationship to a table it did not create, and before it sets a behaviour the spec declares on a column the table has; that read gave no complete answer. Run the build again once the environment answers metadata reads.';
+    return ' \u2014 nothing was changed on the table. The build reads the behaviour of the table\'s Date and Time columns before it adds a column, lookup or relationship to a table it did not create, and before it sets a behaviour the spec declares on a column the table has; that read gave no complete answer. Run the build again once the environment answers metadata reads.';
   }
   if (err && err.code === 'COMMAND_IMMUTABLE_COLUMN_CHANGED') {
-    return ' — nothing was written. A command\'s location and type cannot be changed on a row that exists (the platform ignores the change). Remove the command in Power Apps, then run the build again to create it as the spec says.';
+    return ' \u2014 nothing was written. A command\'s location and type cannot be changed on a row that exists (the platform ignores the change). Remove the command in Power Apps, then run the build again to create it as the spec says.';
   }
   return '';
 }
@@ -1706,7 +1706,7 @@ async function provisionSolution({ sdk, provision, runner, solution }) {
   }, { recoverable: true, reusedIf: () => found });
 }
 
-// The table probe's request (findExistingTable): one narrow read of a table by its logical name — and, with `includeKeys`, the identity of
+// The table probe's request (findExistingTable): one narrow read of a table by its logical name - and, with `includeKeys`, the identity of
 // each of its alternate keys, its schema name and its columns, which are scalars, never a label:
 //   GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)
 //   -> { "LogicalName": "contoso_project", "EntitySetName": "contoso_projects",
@@ -1723,25 +1723,25 @@ function tableProbeUrl(logical, { includeKeys = false } = {}) {
 // and relationships (idempotent). Returns captured maps used by sample data + later phases.
 // Does this table already exist? Returns { logicalName, entitySetName } or null.
 //
-// Deliberately a NARROW `EntityDefinitions(LogicalName=…)` read rather than the SDK's `findTables`,
+// Deliberately a NARROW `EntityDefinitions(LogicalName=...)` read rather than the SDK's `findTables`,
 // and this is a correctness requirement rather than an optimisation. LIVE-MEASURED, order-controlled
 // (8 tables, sequence C,F,F,C,C,F,F,C so each arm appears early and late): calling `findTables`
-// before `createTable` makes Dataverse store ONLY the base-language label of a multi-language name —
+// before `createTable` makes Dataverse store ONLY the base-language label of a multi-language name -
 // `create only` kept both languages 4/4, `findTables + create` kept both 0/4. The outgoing
 // EntityDefinitions body is byte-identical in both cases, so the loss is caused by the preceding
 // unfiltered metadata read, not by the create payload.
 //
 // Without this the localized-label feature silently degrades to English-only on the real build path
-// while every unit test (which never issues the preceding read) passes — the exact silent-drop class
+// while every unit test (which never issues the preceding read) passes - the exact silent-drop class
 // of failure AB#6686428 exists to end.
 //
 // `dataverse.get` RESOLVES with `{ status }` on a 404 instead of throwing, so the status is checked
 // explicitly. Falls back to `findTables` when the raw client is unavailable (older callers and
-// unit-test doubles) or when the narrow read is INCONCLUSIVE — with one exception, below.
+// unit-test doubles) or when the narrow read is INCONCLUSIVE - with one exception, below.
 //
 // `hasLocalizedLabels` closes the gap that fallback would otherwise leave open. `findTables` can
 // safely prove PRESENCE (a hit means we reuse the table and no create follows, so nothing is
-// poisoned), but a MISS is followed immediately by `createTable` — with the poisoning read already
+// poisoned), but a MISS is followed immediately by `createTable` - with the poisoning read already
 // on the wire. So for an entity whose labels ARE localized, an inconclusive probe is never resolved
 // by `findTables`: the narrow read is retried, and if it stays inconclusive the build HALTS rather
 // than silently shipping an English-only table. Same fail-closed rule as the unprovisioned-language
@@ -1759,7 +1759,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
     // behaviour.
     const tries = hasLocalizedLabels ? Math.max(1, attempts) : 1;
     let lastWhy = 'unknown';
-    // What the last read was: the error it threw, or the status it answered. The halt below follows it — a 429 or a 503 is the service's to ride out, a refusal is not.
+    // What the last read was: the error it threw, or the status it answered. The halt below follows it - a 429 or a 503 is the service's to ride out, a refusal is not.
     let lastFailure;
     let lastStatus;
     for (let i = 0; i < tries; i += 1) {
@@ -1793,13 +1793,13 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
         },
       );
     }
-    // Any other status is inconclusive — fall through to findTables rather than assume "absent",
+    // Any other status is inconclusive - fall through to findTables rather than assume "absent",
     // because assuming absent turns a transient read failure into a duplicate-create attempt.
   }
   if (typeof (provision && provision.findTables) !== 'function') return null;
   // The fallback is a read of the whole table list, and its answer decides between "reuse" and "create": `findTables`
-  // reads a 2xx that is no list of tables (a sign-in or proxy page, `{}`, `null`) as "no tables", so — the narrow read
-  // having been inconclusive too — a table that exists would be created again. host/maker-sdk.js refuses such an answer
+  // reads a 2xx that is no list of tables (a sign-in or proxy page, `{}`, `null`) as "no tables", so - the narrow read
+  // having been inconclusive too - a table that exists would be created again. host/maker-sdk.js refuses such an answer
   // (TABLES_UNREADABLE), and that is as inconclusive as the narrow read was: the build stops here, before any create, as
   // it does for a localized table above; a plan reads it as `unknown`. Any other failure of the read is the read's own.
   let hits;
@@ -1807,14 +1807,14 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
     hits = await provision.findTables(schemaName, { top: 50 });
   } catch (err) {
     if (!unreadableAnswer(err)) throw err;
-    // `retry: NEVER`: the platform answered with a success that is no list of tables (a sign-in or proxy page, `{}`, `null`) — a verdict a run again a few seconds later reads
+    // `retry: NEVER`: the platform answered with a success that is no list of tables (a sign-in or proxy page, `{}`, `null`) - a verdict a run again a few seconds later reads
     // the same way, and the remedy, signing in again, is the maker's (the failure says so). The table's name is in the message, and is not what decides.
     throw new BuildHalt(`could not determine whether table '${logical}' already exists: ${err.message}`, { phase: 'data-model', code: 'table-list-unreadable', recoverable: true, cause: err, retry: RETRY.NEVER });
   }
   return (hits || []).find((t) => t.logicalName === logical) || null;
 }
 
-// The data-model phase (provisionDataModelSteps) and then — whatever the steps did, a halt included — the step that has to come after
+// The data-model phase (provisionDataModelSteps) and then - whatever the steps did, a halt included - the step that has to come after
 // every labelled create of it: setting the primary name column's length of each table the phase owes one (payOwedLengths) and, when
 // the steps did not halt, creating the alternate keys that were waiting for those lengths (createWaitingKeys).
 //
@@ -1823,22 +1823,22 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 //
 // What the phase owes is `owedLengths`, a Map from a table's logical name to
 //   { table, column, asked, tried, tableId, columnId? }
-// — the names, the length asked, and the MetadataId of the table the attempt created and, when that attempt read the column before its step
+// - the names, the length asked, and the MetadataId of the table the attempt created and, when that attempt read the column before its step
 // failed, of the column. The ids are what tell the table that was created from another that comes to answer to the same name: the build
 // pauses between two attempts, and another maker can replace the table in that time, which the build must not shorten. A debt an earlier attempt
 // carried is therefore proved to be this table's (checkOwedTable) and paid by requests addressed with those ids (alignPrimaryNameLength), which
 // a table made again under the name cannot answer to.
 // A table THIS run creates whose spec asks for a length goes in the Map the moment it exists and comes out once its length is right; a table
 // an earlier attempt of the same build created and did not finish is in it when the phase starts (runSdkBuild reads it from the halt of that
-// attempt, and the build's retry hands it on — the way what an attempt owes for the views it saved is carried, see build-model-app.js).
+// attempt, and the build's retry hands it on - the way what an attempt owes for the views it saved is carried, see build-model-app.js).
 // `tried` says that this attempt's step ran for the table and did not come right, so a build that stops for good does not try it
 // again (settleOwedLengths). A caller that passes no Map gets one of its own and throws it away: one attempt, and nothing to carry.
 //
 // Also on a halt, because the length is set only for a table the build created: a run in a new process finds the table and leaves an
 // existing table's name column as it is (a rebuild must not shorten a column that may hold data), so a table created by a run that
-// then halted — a relationship refused, a column rejected, a lock that outlasted the retries — would keep the length the environment
+// then halted - a relationship refused, a column rejected, a lock that outlasted the retries - would keep the length the environment
 // made of the create for good. A table this run did not create, or found after a create whose answer was lost, is never owed
-// (provisionDataModelSteps). alignPrimaryNameLength does not throw — a step that cannot set the length is a failed, warned step — so
+// (provisionDataModelSteps). alignPrimaryNameLength does not throw - a step that cannot set the length is a failed, warned step - so
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
@@ -1891,7 +1891,7 @@ async function guardExistingTableDates({ sdk, provision, runner, entity, logical
     if (plan.refused.length) {
       const why = plan.refused.map((r) => `${r.target}: ${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key})` : ''}`).join('; ');
       await runner.run('data-model', `date and time behaviour ${name}`, async () => {
-        throw refusal(`the declared Date and Time behaviour cannot be applied — ${why}. Nothing was changed.`, { code: plan.refused[0].code });
+        throw refusal(`the declared Date and Time behaviour cannot be applied \u2014 ${why}. Nothing was changed.`, { code: plan.refused[0].code });
       });
     }
     if (plan.unknown.length && (!gate || evidence.complete)) {
@@ -1936,7 +1936,7 @@ async function reconcileColumnSecurity({ sdk, provision, runner, name, logical, 
   }
   if (plan.refused.length) {
     await runner.run('data-model', `column security ${name}`, async () => {
-      throw refusal(`the declared column security cannot be applied — ${plan.refused.map((r) => `${r.target}: ${r.reason} (to make it, run the build again with --authorize ${r.key})`).join('; ')}. Nothing was changed.`, { code: plan.refused[0].code });
+      throw refusal(`the declared column security cannot be applied \u2014 ${plan.refused.map((r) => `${r.target}: ${r.reason} (to make it, run the build again with --authorize ${r.key})`).join('; ')}. Nothing was changed.`, { code: plan.refused[0].code });
     });
   }
   for (const op of plan.operations) {
@@ -1953,12 +1953,12 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
     warn(`could not read status reasons for ${logical} (${read.failed}); using the duplicate-protected insert instead`);
   }
   for (const { statusReason: sr, stateCode, value: pinned } of statusReasonTargets(entity)) {
-    // The table's reasons by LABEL — the maker's text, which can be `__proto__` or `constructor` — in a null-prototype map, so each label is
+    // The table's reasons by LABEL - the maker's text, which can be `__proto__` or `constructor` - in a null-prototype map, so each label is
     // an own entry (engine/support/own-keys.js). On a plain object the `__proto__` reason was never stored: its value object became the map's prototype.
     (result.statusReasonValues[logical] = result.statusReasonValues[logical] || Object.create(null))[sr.label] = { value: pinned, stateCode };
     const same = (read.options || []).some((o) => statusOptionIs(o, { pinned, stateCode, label: sr.label, color: sr.color, languageCode }));
     if (same) {
-      runner.skip('data-model', `status reason ${entity.schemaName}: ${sr.label} (exists — reuse)`);
+      runner.skip('data-model', `status reason ${entity.schemaName}: ${sr.label} (exists \u2014 reuse)`);
       continue;
     }
     await runner.run('data-model', `status reason ${entity.schemaName}: ${sr.label}`, async () => {
@@ -1969,7 +1969,7 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
       skipIf: (err, step) => {
         if (isAlreadyExists(err, ALREADY_EXISTS_CODES.statusReason)) return true;
         // A table this attempt created (`window`): the insert refused with the table's lag is not sent again here, and its options are not read
-        // here either — that read carries labels. It is queued for the end of the phase (drainLagStatuses), with the number of its step, which
+        // here either - that read carries labels. It is queued for the end of the phase (drainLagStatuses), with the number of its step, which
         // the drain takes up again; the step is a skip that says so.
         const code = window ? lagCodeOf(err) : null;
         if (!code) return false;
@@ -1982,25 +1982,25 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
 }
 
 // Whether a status option the environment holds is the status reason the spec declares: its pinned value, its state, its label in the authoring
-// language — and its colour, when the spec declares one.
+// language - and its colour, when the spec declares one.
 function statusOptionIs(o, { pinned, stateCode, label, color, languageCode }) {
   return !!o && o.Value === pinned && o.State === stateCode && labelsByLcid(o.Label)[languageCode] === label && (color === undefined || o.Color === color);
 }
 
 // The status reasons a table this attempt created refused with its lag (applyStatusReasons), after every labelled create of the phase: for each,
-// the step its insert was deferred under, taken up again — it keeps that step's number, so the phase's steps stay within the plan's total — which
-// reads the table's status options and acts on what the read proves —
+// the step its insert was deferred under, taken up again - it keeps that step's number, so the phase's steps stay within the plan's total - which
+// reads the table's status options and acts on what the read proves -
 //   - the pinned value there, with the declared state, label and colour: adopted, nothing sent;
 //   - the pinned value there with another state, label or a declared colour it does not have: the original refusal, and nothing is sent, adopted
-//     or updated — that option is not this reason;
+//     or updated - that option is not this reason;
 //   - the pinned value absent from a list that holds the stock reason 1 or 2, every option of which carries an integer value: sent again, after a
 //     wait, up to 4 times; a resend refused with the lag is read again, refused otherwise is that failure (an "already exists" answer is the
 //     step's skip);
-//   - a read that proves nothing — the pinned value held twice, an option without a value, no stock reason: read again, after a wait.
+//   - a read that proves nothing - the pinned value held twice, an option without a value, no stock reason: read again, after a wait.
 // The table's budget is the one its column work used, if any; a budget spent with the reason still missing stops the build with the original
 // refusal (LAG_REFUSALS), a read that failed with that failure. A step that throws stops the phase there: the reasons after it are not tried.
 //   GET /EntityDefinitions(<id>)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)
-//   → { "value": [{ "LogicalName": "statuscode", "OptionSet": { "Options": [{ "Value": 1, "State": 0, "Label": {…}, "Color": null }, …] } }] }
+//   -> { "value": [{ "LogicalName": "statuscode", "OptionSet": { "Options": [{ "Value": 1, "State": 0, "Label": {...}, "Color": null }, ...] } }] }
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/statusoptionmetadata
 async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
   for (const queued of lag.statuses.splice(0)) {
@@ -2014,7 +2014,7 @@ async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
           return status && status.OptionSet ? status.OptionSet.Options : undefined;
         }, 'the status reasons');
         if (read.kind === 'failed') throw read.error;
-        // An option is USABLE when it is an object with an integer `Value`; only a list of usable options proves the pinned value absent — an
+        // An option is USABLE when it is an object with an integer `Value`; only a list of usable options proves the pinned value absent - an
         // option without a value could be this very reason. Two options at the pinned value cannot both be it: that proves nothing either way.
         const options = read.kind === 'list' ? read.items : null;
         const atPinned = options ? options.filter((o) => o && o.Value === pinned) : [];
@@ -2039,16 +2039,16 @@ async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
           if (!lagCodeOf(again)) throw again;
         }
       }
-    // The same step as the insert the lag deferred — not one more: it keeps that step's number, and its outcome replaces the deferral's skip.
+    // The same step as the insert the lag deferred - not one more: it keeps that step's number, and its outcome replaces the deferral's skip.
     }, { recoverable: true, skipIf: (err) => isAlreadyExists(err, ALREADY_EXISTS_CODES.statusReason), again: { n: step, replaces: 'skip' } });
   }
 }
 
-// Sets the primary name column length of every table the phase owes one, in table order — the length steps are the last the phase
-// takes — and answers what each came to: `Map<logical name, { ok, error?, left? }>`, for the keys that wait for them. A table whose length
+// Sets the primary name column length of every table the phase owes one, in table order - the length steps are the last the phase
+// takes - and answers what each came to: `Map<logical name, { ok, error?, left? }>`, for the keys that wait for them. A table whose length
 // is right comes out of `owed`; so does one that turned out not to be the table the debt was recorded for (`left`: it is left alone, see
-// checkOwedTable — only a debt an earlier attempt carried is held to that); one whose step failed stays in it, marked `tried`, with the
-// id of the column when the step read it — and so does one whose step the runner stopped before it began, which is not `tried`: nothing has run for it. A debt for a table whose spec asks for no length (the spec cannot change within one build, so
+// checkOwedTable - only a debt an earlier attempt carried is held to that); one whose step failed stays in it, marked `tried`, with the
+// id of the column when the step read it - and so does one whose step the runner stopped before it began, which is not `tried`: nothing has run for it. A debt for a table whose spec asks for no length (the spec cannot change within one build, so
 // this is a record that does not match it) is dropped, and said if it was carried; one for a table the spec does not declare is left
 // alone: it is not this phase's. `waitingKeys` are the keys that wait for the steps, which the warning of a step that fails names.
 async function payOwedLengths({ runner, sdk, provision, spec, warn, sleep }, owed, carriedIn, { halted, waitingKeys }) {
@@ -2078,12 +2078,12 @@ async function payOwedLengths({ runner, sdk, provision, spec, warn, sleep }, owe
   return outcomes;
 }
 
-// The code of a key create the platform refuses because ANOTHER key of the table is over the same columns — it allows one key per set of
+// The code of a key create the platform refuses because ANOTHER key of the table is over the same columns - it allows one key per set of
 // columns: EntityKeyWithSelectedAttributesExists, in the reference's words
 //   HTTP 400 {"error":{"code":"0x80060894","message":"An entity key with the selected attributes already exists on entity."}}
 // That does not say the DECLARED key is there: the key over those columns may be another one. Its English words read as an already-exists
-// answer all the same (isAlreadyExists), so when the platform's message was in English the build skipped the key — which was then never
-// created, and the build's verification found it missing — while the same answer in another language stopped the build with the platform's
+// answer all the same (isAlreadyExists), so when the platform's message was in English the build skipped the key - which was then never
+// created, and the build's verification found it missing - while the same answer in another language stopped the build with the platform's
 // words. Which of the two happened depends on the language of the MESSAGE, not of the build or the environment: measured live, an environment
 // whose only language is Spanish answered this code in English. So the key step decides this code, whatever the language of the answer and
 // before any word is read, from the keys the table holds (keyOverSameColumns).
@@ -2092,12 +2092,12 @@ const KEY_OVER_SAME_COLUMNS = '0x80060894';
 
 // What the table's keys say of a key create refused with KEY_OVER_SAME_COLUMNS, read once, by the table probe's request (tableProbeUrl):
 //   { state: 'declared' }       a key of the declared schema name, in any case, over exactly the declared columns (alternateKeyMatches): the
-//                               declared key is there, and the step is a skip — as for a key the probe found before the create;
+//                               declared key is there, and the step is a skip - as for a key the probe found before the create;
 //   { state: 'other', holder }  a key of another name over exactly those columns (alternateKeyOverColumns): the table's key,
 //                               `{ SchemaName, KeyAttributes }`, beside which the declared key cannot be made;
 //   { state: 'unknown' }        the read failed, or showed no key over exactly those columns: nothing says which key the platform means, so
 //                               nothing is guessed, and the create's own error stops the build.
-// The read carries no label — it is the narrow read the build makes of a table ahead of its labelled creates — so a create in several
+// The read carries no label - it is the narrow read the build makes of a table ahead of its labelled creates - so a create in several
 // languages that follows it keeps its labels (findExistingTable). The client resolves a status that is not 2xx and throws only for a request
 // that got no answer; neither throws here.
 async function keyOverSameColumns(provision, logical, key) {
@@ -2114,12 +2114,12 @@ async function keyOverSameColumns(provision, logical, key) {
 
 // The stop for a key the platform refused because the key `holder` of the table is over the same columns: the declared key, the key the
 // table has (as the platform names it), the columns, and what to do. Which advice is right depends on what the spec says of the holder's name:
-//   - nothing: the holder is not the spec's — declare it under its own name, or delete it where nothing uses it;
+//   - nothing: the holder is not the spec's - declare it under its own name, or delete it where nothing uses it;
 //   - another of the table's keys under that name over the SAME columns: the spec itself asks for two keys over one set of columns, so deleting
-//     the holder is no way out (the next build makes it again) — one of the two has to go, or change its columns;
+//     the holder is no way out (the next build makes it again) - one of the two has to go, or change its columns;
 //   - another of the table's keys under that name over OTHER columns: the spec is valid, and the key in the environment drifted from it (the spec
 //     changed that key's columns, or the key was made otherwise). Its name exists, so the build skipped it (0x80060893) and does not change its
-//     columns; it has to be reconciled — deleted, where nothing relies on it as it is — before the declared key can be made. Asking to drop or
+//     columns; it has to be reconciled - deleted, where nothing relies on it as it is - before the declared key can be made. Asking to drop or
 //     change a declaration would be wrong here: keeping only that key leaves it skipped again, and verification still finds its columns wrong.
 function keyOverSameColumnsStop(entity, logical, key, holder) {
   const lower = (list) => (list || []).map((c) => String(c).toLowerCase());
@@ -2128,20 +2128,20 @@ function keyOverSameColumnsStop(entity, logical, key, holder) {
   const head = `alt key ${entity.schemaName}.${key.schemaName} was not created: the table ${logical} already has the key ${holder.SchemaName} over ${over}`;
   const named = (entity.alternateKeys || []).filter((k) => k && k !== key && String(k.schemaName).toLowerCase() === holder.SchemaName.toLowerCase());
   if (named.some((k) => sameKeyColumnSet(k.columns, key.columns))) {
-    return `${head}, and the spec declares both — Dataverse allows one key per set of columns. Keep one of them in the table's alternateKeys, or give the other different columns.`;
+    return `${head}, and the spec declares both \u2014 Dataverse allows one key per set of columns. Keep one of them in the table's alternateKeys, or give the other different columns.`;
   }
   if (named.length) {
     const declared = lower(named[0].columns);
     return `${head}, and Dataverse allows one key per set of columns. The spec declares ${holder.SchemaName} over other columns (${declared.join(', ')}): `
       + `the key in the environment is not the one the spec describes, and a build does not change the columns of a key that exists. `
-      + `Reconcile ${holder.SchemaName} first: if nothing relies on it as it is (an integration that writes records by it, say), delete it in Power Apps (the table's Keys) and run the build again — it then creates both keys as the spec declares them.`;
+      + `Reconcile ${holder.SchemaName} first: if nothing relies on it as it is (an integration that writes records by it, say), delete it in Power Apps (the table's Keys) and run the build again \u2014 it then creates both keys as the spec declares them.`;
   }
-  return `${head}, and Dataverse allows one key per set of columns. To keep that key, declare it as it is — set this key's schemaName to '${holder.SchemaName}' — `
+  return `${head}, and Dataverse allows one key per set of columns. To keep that key, declare it as it is \u2014 set this key's schemaName to '${holder.SchemaName}' \u2014 `
     + `or, if ${holder.SchemaName} is a leftover that nothing uses, delete it in Power Apps (the table's Keys) and run the build again.`;
 }
 
 // One alternate key: a narrated step. The SDK has no key lister, so a re-run that finds the key already there gets an
-// already-exists answer, which is a skip and not a halt. The same step wherever the key is made — with its table, ahead of the
+// already-exists answer, which is a skip and not a halt. The same step wherever the key is made - with its table, ahead of the
 // length of the table's name column (alternateKeyAheadOfLength), or after it (createWaitingKeys). A refusal because another key is over
 // the key's columns (KEY_OVER_SAME_COLUMNS) is decided by the table's keys instead: a skip where they show the declared key, a stop that
 // says what to do where they show another (a refusal: a run again meets the same key), and the create's own error otherwise. Either stop
@@ -2161,7 +2161,7 @@ function alternateKeyStep({ runner, sdk, provision, entity, logical, key, langua
   }, { recoverable: true, skipIf: (err) => (overSameColumns ? overSameColumns.state === 'declared' : isAlreadyExists(err, ALREADY_EXISTS_CODES.alternateKey)) });
 }
 
-// What the build can tell of an alternate key over a table's name column with that column at the length the spec asks — the one wording every
+// What the build can tell of an alternate key over a table's name column with that column at the length the spec asks - the one wording every
 // message about such a key uses: the warning for a key made ahead of the length step and refused (alternateKeyAheadOfLength), the warning of a
 // length step that failed while keys wait for it (alignPrimaryNameLength), and the stop for such a key (createWaitingKeys). It is decided from
 // the floor of the key's size, counted from its columns as the build creates them (keyBytesAtLeast).
@@ -2170,14 +2170,14 @@ function alternateKeyStep({ runner, sdk, provision, entity, logical, key, langua
 //   - otherwise nothing is proven either way: the floor counts a column that is not text, or that the spec does not describe, at one byte, which
 //     the platform may exceed (a name column of 849 characters beside an Integer column counts 1,699 bytes, and is refused), and an environment
 //     may allow less than the 1,700 bytes measured. So a message says a run MAY create the key, on that condition, why that is not certain, and
-//     what to compare when the next run is refused the same way — never that it will.
+//     what to compare when the next run is refused the same way - never that it will.
 // None of them offers a label in one language as a way out: that changes where a key is made, not its size.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/define-alternate-keys-entity#create-alternate-keys
 function keyRoomAtAskedLength(entity, key) {
   const column = String(entity.primaryAttribute.schemaName).toLowerCase();
   const asked = askedPrimaryNameLength(entity);
   const atLeast = keyBytesAtLeast(entity, key, asked);
-  const bytes = enUsNumber(atLeast); // written as toLocaleString('en-US') wrote it before the move, '2,000,000,000,000,000,000,000' and '∞' too
+  const bytes = enUsNumber(atLeast); // written as toLocaleString('en-US') wrote it before the move, '2,000,000,000,000,000,000,000' and '\u221e' too
   const limit = enUsNumber(KEY_BYTES_LIMIT);
   const size = `with ${column} at ${asked} characters the key's columns take at least ${bytes} bytes, and a key may hold at most ${limit}, 2 for each character of text`;
   const remedy = 'Take a column out of the key, or make its text columns shorter.';
@@ -2186,10 +2186,10 @@ function keyRoomAtAskedLength(entity, key) {
     size,
     remedy,
     // The stop for a key that waited, and the warning of the step it waited for, say this of a key proven too large, after "it".
-    provenTooLarge: `cannot fit once the length is set either: ${size} — so no run creates it as the spec has it. ${remedy}`,
+    provenTooLarge: `cannot fit once the length is set either: ${size} \u2014 so no run creates it as the spec has it. ${remedy}`,
     condition: `it does if ${column} at ${asked} characters leaves room for it`,
-    uncertain: `That is not certain: the build counts at least ${bytes} bytes for the key at that length — one byte for a column that is not text, `
-      + `or that the spec does not describe — and the platform may count more, or allow less than the ${limit} bytes measured.`,
+    uncertain: `That is not certain: the build counts at least ${bytes} bytes for the key at that length \u2014 one byte for a column that is not text, `
+      + `or that the spec does not describe \u2014 and the platform may count more, or allow less than the ${limit} bytes measured.`,
     nextRun: 'If the next run is refused the same way, compare the platform\'s error with the sizes of the key\'s columns, and take a column out of the key or make its text columns shorter.',
   };
 }
@@ -2197,15 +2197,15 @@ function keyRoomAtAskedLength(entity, key) {
 // An alternate key over the name column of a table whose length is still to be set that cannot wait for it, because its label goes out in
 // several languages (keyWaitsForNameLength): it is made where it always was, ahead of the length step, so that the read that carries
 // labels, which setting the length starts with, does not come before a create that carries several languages. Where the platform then
-// refuses it — a key may hold at most 1,700 bytes, which a name column of the 850 characters some environments give a new table fills by
-// itself — the build says why this key was made first and what to do, because the platform's refusal says nothing of the length. The build
+// refuses it - a key may hold at most 1,700 bytes, which a name column of the 850 characters some environments give a new table fills by
+// itself - the build says why this key was made first and what to do, because the platform's refusal says nothing of the length. The build
 // sets the length as the last step before it stops (provisionDataModel), so the run that follows finds the table with it, and makes the key
 // where that length leaves room for it.
 // Said only when the key fails: where the environment keeps the length asked the key is made, and nothing is wrong. What reaches here is
-// a key that was not known to be too large — a key over the name column alone fits even at 850 characters, and a read of the length that
-// failed leaves a key that would not fit as undecided (keyMustWaitForShorterNameColumn) — or one the platform refused for another reason.
+// a key that was not known to be too large - a key over the name column alone fits even at 850 characters, and a read of the length that
+// failed leaves a key that would not fit as undecided (keyMustWaitForShorterNameColumn) - or one the platform refused for another reason.
 // What the warning tells the reader to do follows from what the build can tell of the key at the length the spec asks (keyRoomAtAskedLength).
-// Proven too large, setting the length makes no room for it — which is why it was not made after the step (keyHasRoomOnlyAfterLength) — and the
+// Proven too large, setting the length makes no room for it - which is why it was not made after the step (keyHasRoomOnlyAfterLength) - and the
 // run that follows is refused as this one was, so the warning says that, with the bytes. Otherwise it promises nothing: a run again may create
 // the key, if the length the spec asks leaves room for it, and where that run is refused the same way, the platform's error and the sizes of
 // the key's columns say why.
@@ -2226,9 +2226,9 @@ async function alternateKeyAheadOfLength({ runner, sdk, provision, entity, logic
       const named = languages.length > 1 ? `in several languages (${languages.join(', ')})` : 'a language map that does not name exactly one language';
       const room = keyRoomAtAskedLength(entity, key);
       const whatToDo = room.proven
-        ? `It cannot fit at that length either: ${room.size} — so running the build again does not create it. ${room.remedy}`
-        : 'If the platform refused it for its size — a key may hold '
-          + 'at most 1,700 bytes, 2 for each character of text, so the 850 characters some environments make of a new name column fill it by themselves, and no other column fits beside it — '
+        ? `It cannot fit at that length either: ${room.size} \u2014 so running the build again does not create it. ${room.remedy}`
+        : 'If the platform refused it for its size \u2014 a key may hold '
+          + 'at most 1,700 bytes, 2 for each character of text, so the 850 characters some environments make of a new name column fill it by themselves, and no other column fits beside it \u2014 '
           + `the length is set as the build stops, so running the build again may create the key: ${room.condition}. ${room.uncertain} ${room.nextRun}`;
       warn(
         `alt key ${entity.schemaName}.${key.schemaName} was not created. It is over the name column ${column} of a table this build created, and its label is ${named}, `
@@ -2245,14 +2245,14 @@ async function alternateKeyAheadOfLength({ runner, sdk, provision, entity, logic
 // shortening the column is the one thing that changes its answer. The platform's refusal is HTTP 400, code 0x80060895, "Index size exceeded the size
 // limit of 1700 bytes" (KEY_BYTES_LIMIT, host/app-spec.js), and it stopped the first build at the key, for the run that followed to make it.
 //
-// Decided from the length the environment made of the column — 850 characters where it ignores the length asked of the table's create
-// (DEFAULT_PRIMARY_NAME_LENGTH), which is every byte a key may hold, the length asked where it keeps it — read with one typed request that selects MaxLength
+// Decided from the length the environment made of the column - 850 characters where it ignores the length asked of the table's create
+// (DEFAULT_PRIMARY_NAME_LENGTH), which is every byte a key may hold, the length asked where it keeps it - read with one typed request that selects MaxLength
 // and nothing else (readTextColumn): no labels, the kind of read this build keeps ahead of its labelled creates, which does not do to the key what the read that
 // carries labels, at the length step, would. A read is made only for a key that the spec shows can be in that position at all (keyHasRoomOnlyAfterLength): a
 // key over the name column alone fits even at 850 characters, and a key that cannot fit at the length asked either would be refused after the step as well.
 //
 // Nothing else changes for such a key: it is the one key labelled in several languages that is made after a read that carries labels, which is what the rule that
-// keeps the others ahead of the step avoids — and it is made there only because the platform leaves no other way to make it. Measured live, a key made right after
+// keeps the others ahead of the step avoids - and it is made there only because the platform leaves no other way to make it. Measured live, a key made right after
 // that read keeps both of its labels (the SDK's update of the column, then its create of the key).
 //
 // A read that fails answers no: the key is asked for where it always was, and the platform decides, as it did before the build read the column.
@@ -2268,7 +2268,7 @@ async function keyMustWaitForShorterNameColumn({ provision, entity, logical, key
 
 // The alternate keys that waited for their table's name column length (keyWaitsForNameLength, keyMustWaitForShorterNameColumn), in the order the phase met them, made
 // once every length step has run. A key whose table's step did not come right is not asked for: the platform may refuse it for the
-// length it is left at — a key may hold at most 1,700 bytes, which a name column of 850 characters fills by itself — in words that say
+// length it is left at - a key may hold at most 1,700 bytes, which a name column of 850 characters fills by itself - in words that say
 // nothing of the length, and the step that failed has already said why in its own. So the key is a failed step of its own, naming
 // both, and the build stops there as it does for a key the platform refuses. What the stop tells the reader to do follows from what the
 // build can tell of the key at the length the spec asks (keyRoomAtAskedLength), in the words of the step's warning: a key proven too large
@@ -2277,9 +2277,9 @@ async function keyMustWaitForShorterNameColumn({ provision, entity, logical, key
 // key is made as the key on any table the build found is, and the platform decides.
 //
 // That stop is retried when the step failed the way a build's retry rides out (a 429, a lock, a 503) and not otherwise: it is a halt
-// raised with the step's failure as its cause and the policy that failure gives (`retry: retryPolicyFor(…)`, host/retry-policy.js), so the
-// build's check (isTransientHalt, build-model-app.js) judges the failure of the step — the status it carries (and the status the step
-// failed with, which the halt declares), the code of the service's answer, a reset, an explicit "never retry" — and never the halt's own
+// raised with the step's failure as its cause and the policy that failure gives (`retry: retryPolicyFor(...)`, host/retry-policy.js), so the
+// build's check (isTransientHalt, build-model-app.js) judges the failure of the step - the status it carries (and the status the step
+// failed with, which the halt declares), the code of the service's answer, a reset, an explicit "never retry" - and never the halt's own
 // words or code. The retry then finds the length still owed (`owedLengths`), sets it, and asks for the key.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/define-alternate-keys-entity#create-alternate-keys
 async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcomes) {
@@ -2298,7 +2298,7 @@ async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcom
       const chain = causeChain(outcome.error);
       const status = chain.map((e) => e.statusCode || e.status).find(Boolean);
       const halt = new BuildHalt(
-        `alt key ${entity.schemaName}.${key.schemaName} was not created: it is over the name column ${column}, whose length the build could not set to ${asked} (${why}) — `
+        `alt key ${entity.schemaName}.${key.schemaName} was not created: it is over the name column ${column}, whose length the build could not set to ${asked} (${why}) \u2014 `
         + 'a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. '
         + `Nothing was sent for the key. ${whatToDo}`,
         { phase: 'data-model', code: 'alt-key-name-length-not-set', recoverable: true, cause: outcome.error, retry: retryPolicyFor(outcome.error), ...(Number.isInteger(status) ? { statusCode: status } : {}) },
@@ -2309,11 +2309,11 @@ async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcom
   }
 }
 
-// What a build that stops for good — no retry follows — still owes for name column lengths: the tables its attempts created, whose
+// What a build that stops for good - no retry follows - still owes for name column lengths: the tables its attempts created, whose
 // length no attempt got as far as setting (`debts`: the records a halt carries, see provisionDataModel; one with `tried` was set about
 // by an attempt, whose step has said what became of it, and is not repeated). One more try, best-effort: a step that cannot set the
 // length is a warning, the way it is in the phase, and never replaces the halt the caller is about to report. Not narrated, like the
-// publishes settled in the same place (settleOwedPublishes, sdk-build.js). Each debt is paid like the one the retry pays — to the table
+// publishes settled in the same place (settleOwedPublishes, sdk-build.js). Each debt is paid like the one the retry pays - to the table
 // it was recorded for and to no other (checkOwedTable): a table that turned out not to be that one is left as it is, and said.
 async function settleOwedLengths(options) {
   const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'spec', 'owed', 'warn', 'sleep']);
@@ -2338,10 +2338,10 @@ async function settleOwedLengths(options) {
 async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false }, { owed, carriedIn, waitingKeys, waitingStatuses, lag }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
-  // from it — an existing form's cell label — repairs it to what the column now says.
+  // from it - an existing form's cell label - repairs it to what the column now says.
   const result = { entities: {}, globalChoiceIds: {}, statusReasonValues: {}, columns: {}, relationships: [], lookupLabels: {} };
   // The CLI resolves the authoring LCID BEFORE constructing the SDK, because
-  // `MakerSdkOptions.languageCode` is a construction-time option (#455) — the App/Form/Dashboard
+  // `MakerSdkOptions.languageCode` is a construction-time option (#455) - the App/Form/Dashboard
   // adapters bake it in. Re-resolving here would repeat the org read and the provisioned-languages
   // probe, and could disagree with the value the SDK is already stamping into FormXML and sitemap
   // titles. So an already-resolved value wins outright. The self-resolving path stays for callers
@@ -2373,10 +2373,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     sdk, provision, runner, warn, entity: e, logical, existingCols, writes, preflight: dateBehaviorPreflight, authorizedDestructive, cache: dateEvidence, publication,
   });
 
-  // 2a. Global option sets (shared choices) — built before columns that bind to them. The SDK's
+  // 2a. Global option sets (shared choices) - built before columns that bind to them. The SDK's
   // createGlobalOptionSet is now IDEMPOTENT: it probes by Name and REUSES an existing set (returning
   // its MetadataId) instead of failing a duplicate-Name POST. So a rerun captures the existing set's
-  // id here — fixing the old bug where the catch swallowed "already exists" and left the id undefined,
+  // id here - fixing the old bug where the catch swallowed "already exists" and left the id undefined,
   // which forced every column on a rebuild to fall back to inline options (roadmap: global-choice
   // find-by-name). A GENUINE failure (400 validation / auth) now surfaces as a clean phase failure via
   // runner.run instead of being silently swallowed.
@@ -2391,7 +2391,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   for (const e of spec.entities) {
     const logical = e.schemaName.toLowerCase();
     // Whether THIS entity carries any localized label. It decides whether an inconclusive existence
-    // probe may be resolved by the broad `findTables` read — safe for a plain-label entity, poisoning
+    // probe may be resolved by the broad `findTables` read - safe for a plain-label entity, poisoning
     // for a localized one. See findExistingTable.
     const entityIsLocalized = entityHasLocalizedLabels(e);
     const hits = await findExistingTable(provision, e.schemaName, {
@@ -2412,17 +2412,17 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     let existingCols = new Set();
     let existingColRows = [];
     // The spec's primary name column length is asked in the table's own create. For a table THIS build creates (`createdTable`) it
-    // is then read back and set where the environment did not keep it — at the end of the phase, once nothing labelled is left to
-    // create (provisionDataModel, alignPrimaryNameLength) — and the table is owed that step until it is done, across the attempts
+    // is then read back and set where the environment did not keep it - at the end of the phase, once nothing labelled is left to
+    // create (provisionDataModel, alignPrimaryNameLength) - and the table is owed that step until it is done, across the attempts
     // of a build that retries (`owed`, `carriedIn`). It is never WRITTEN for a table the build did not create: an existing
     // table's column is left as it is, and so is one found after a create whose answer was lost, where nothing shows that this
-    // build, and not someone else, made it — but the length of that one is read, and a difference from the spec's is reported
+    // build, and not someone else, made it - but the length of that one is read, and a difference from the spec's is reported
     // (reportFoundPrimaryNameLength).
     let createdTable = null;
     let foundAfterCreate = false;
     const askedLength = askedPrimaryNameLength(e);
     if (existingTable) {
-      runner.skip('data-model', `table ${e.schemaName} (exists — reuse)`);
+      runner.skip('data-model', `table ${e.schemaName} (exists \u2014 reuse)`);
       reusedTables.add(logical);
       unprovenTables.add(logical);
       result.entities[e.schemaName] = { logicalName: logical, entitySetName: existingTable.entitySetName };
@@ -2432,17 +2432,17 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       await runner.run('data-model', `table ${e.schemaName}`, async () => {
         // `displayName` / `pluralName` / `primaryColumnDisplayName` are passed THROUGH unflattened: a
         // plain string emits one label at `resolvedLanguageCode`, and an LCID map emits one per
-        // language (AB#6686428 — measured on the wire against the vendored bundle). The English
+        // language (AB#6686428 - measured on the wire against the vendored bundle). The English
         // plural fallback is only reachable for a STRING displayName; validateAppSpec requires an
         // explicit `pluralName` beside a localized one, because appending "s" is not a plural rule
-        // outside English and would write "Línea base del proyectos" into Dataverse.
+        // outside English and would write "L\u00ednea base del proyectos" into Dataverse.
         //
-        // The schema-name fallback is NOT cosmetic. `displayName` is optional in the App Spec — the
-        // validator accepts an omitted or blank one, exactly as it does for a column — and every
+        // The schema-name fallback is NOT cosmetic. `displayName` is optional in the App Spec - the
+        // validator accepts an omitted or blank one, exactly as it does for a column - and every
         // other create site here already falls back (`c.displayName || c.schemaName` for columns,
         // customer columns and alternate keys). The table was the one that did not, and handing the
         // SDK `undefined` throws inside its label builder with `Cannot convert undefined or null to
-        // object` BEFORE any request is issued — an opaque failure with nothing naming the table or
+        // object` BEFORE any request is issued - an opaque failure with nothing naming the table or
         // the field. MEASURED against the real vendored bundle; `''` gets past it but would label the
         // table blank. A localized MAP must pass through untouched, so it is never routed through
         // `labelText`, which would flatten it to one language.
@@ -2450,10 +2450,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           ? e.displayName
           : (labelText(e.displayName, resolvedLanguageCode) || e.schemaName);
         // A table without `pluralName` gets the ONE derivation (derivedPluralName), which a download also uses to tell a plural it
-        // must keep from one a rebuild would write anyway — so the two cannot drift apart.
+        // must keep from one a rebuild would write anyway - so the two cannot drift apart.
         const createOpts = { schemaName: e.schemaName, displayName: tableDisplayName, pluralName: e.pluralName || derivedPluralName(e, resolvedLanguageCode),
           primaryColumnSchemaName: e.primaryAttribute.schemaName, primaryColumnDisplayName: e.primaryAttribute.displayName || 'Name', hasNotes: e.hasNotes === true, languageCode: resolvedLanguageCode,
-          // Always sent, so a later change of the SDK's own default cannot change what a spec without a length gets — see
+          // Always sent, so a later change of the SDK's own default cannot change what a spec without a length gets - see
           // DEFAULT_PRIMARY_NAME_LENGTH.
           primaryColumnMaxLength: primaryNameLength(e.primaryAttribute) };
         // AutoNumber the primary/title column when requested (the order number IS the identity).
@@ -2474,7 +2474,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
           if (createdTables instanceof Set) createdTables.add(logical);
         } catch (err) {
-          // The SDK says of this refusal that the table WAS created. What its cause carries — a 409 from the update, a word in the platform's reason —
+          // The SDK says of this refusal that the table WAS created. What its cause carries - a 409 from the update, a word in the platform's reason -
           // is no sign that the table's name is taken, so it is never taken for an already-exists answer and "rediscovered".
           if (err && err.code === 'PRIMARY_COLUMN_REQUIRED_NOT_APPLIED') throw err;
           // The answer to the create was lost after it may have been sent, and the SDK calls its outcome unknown and not to be sent again:
@@ -2485,7 +2485,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           if (!lost && !isAlreadyExists(err, ALREADY_EXISTS_CODES.table)) throw err;
           // First POST likely succeeded server-side; a transient-network retry hit "already exists".
           // Rediscover to capture entitySetName (required by later phases). No poisoning concern
-          // here whatever the labels are — the table now EXISTS, so no create follows this read.
+          // here whatever the labels are - the table now EXISTS, so no create follows this read.
           // The read-back is always the narrow read (as for a localized table), so the broad table list is never read before a re-run's create.
           const found = lost ? await readBackLostTable(() => findExistingTable(provision, e.schemaName, { hasLocalizedLabels: true, attempts: 1 }), { sleep }) : await findExistingTable(provision, e.schemaName);
           if (!found && lost && typeof warn === 'function') warn(lostTableStopNote(e.schemaName));
@@ -2506,7 +2506,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       }
     }
     // The primary name column's length, when the spec asks for one: one narrated step in every case (the plan counts it). For a
-    // table this build created the step is queued here and runs at the end of the phase (provisionDataModel) — a label-bearing
+    // table this build created the step is queued here and runs at the end of the phase (provisionDataModel) - a label-bearing
     // read must not come before a labelled create. The same for a table an EARLIER attempt of this build created and left
     // unset (`carriedIn`): the length is owed, and the step is the same one, said to be owed. For a table found after its create the
     // length is read and compared here, and for a table that existed before the step is a skip.
@@ -2525,12 +2525,12 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       } else if (carriedIn.has(logical)) {
         lengthPending = true;
       } else if (foundAfterCreate) await reportFoundPrimaryNameLength({ runner, provision, entity: e, logical, asked: askedLength, warn, sleep });
-      else runner.skip('data-model', `primary column length ${e.schemaName}.${e.primaryAttribute.schemaName} (table exists — kept)`);
+      else runner.skip('data-model', `primary column length ${e.schemaName}.${e.primaryAttribute.schemaName} (table exists \u2014 kept)`);
     }
     // Enable "Allow quick create" on the table when the spec opts in (explicit `entities[].quickCreate`
-    // OR an authored `formType: 'QuickCreate'` form — see quickCreateEnabledFor). Runs for BOTH a fresh
+    // OR an authored `formType: 'QuickCreate'` form - see quickCreateEnabledFor). Runs for BOTH a fresh
     // and an existing table and is idempotent: `IsQuickCreateEnabled` is a plain Edm.Boolean flag, so
-    // re-PUTting the same value is a Dataverse no-op. The flag alone does NOT author a form — a table
+    // re-PUTting the same value is a Dataverse no-op. The flag alone does NOT author a form - a table
     // with a Quick Create form (the build authors those via formType) needs this flag for the inline
     // "+ New" (from a lookup / sub-grid) to surface that form instead of coming up empty.
     if (quickCreateEnabledFor(spec, e)) {
@@ -2541,13 +2541,13 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // A table THIS build created gets its ordinary columns in one change set (createColumnsInOneRequest). A table found after its
     // create is not given one: nothing shows what it already holds, and the per-column path below skips what exists.
     // The same table is in its lag window (lagWindow): its column creates and status reason inserts refused with the table's lag are read and
-    // sent again within its budget. Every other table — one that existed, one found after its create — has none, and nothing changes for it.
+    // sent again within its budget. Every other table - one that existed, one found after its create - has none, and nothing changes for it.
     const window = createdTable ? lagWindow(lag, provision, e, createdTable) : null;
     // A change set whose bounded check ran out with a column still missing (`terminal`): the column loop sends no further column, and stops at
     // the first one the check did not confirm.
     let inlineTerminal = null;
     // A change set the table's lag refused, whose missing columns a read then proved absent (`fallback`): the column loop creates them one by one,
-    // but each of those creates is one of the check's own sends — made only while the table's budget has room, and charged to it — and once the
+    // but each of those creates is one of the check's own sends - made only while the table's budget has room, and charged to it - and once the
     // budget is spent, by them or by the reads and waits between them, the loop stops at the next column it has not confirmed, as `terminal` does.
     let inlineFallback = null;
     const stopIfRefused = typeof runner.stopIfRefused === 'function' ? () => runner.stopIfRefused('data-model') : undefined;
@@ -2577,7 +2577,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // takes a per-entity exclusive [EntityCustomization] lock, so two Attribute POSTs on the
     // same table collide with HTTP 429 ("Cannot start another [EntityCustomization]..."). The
     // outer entity loop is already sequential, so serial columns here means one metadata
-    // customization is in flight per entity at a time — the only order Dataverse permits. A column the change set above
+    // customization is in flight per entity at a time - the only order Dataverse permits. A column the change set above
     // created needs no request of its own: its step is narrated here, in spec order, with the id the read-back gave it.
     const requiredDeclared = [
       e.primaryAttribute,
@@ -2589,7 +2589,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     for (const c of buildable) if (existingCols.has(c.schemaName.toLowerCase())) runner.skip('data-model', `column ${e.schemaName}.${c.schemaName} (exists)`);
     const toCreate = buildable.filter((c) => !existingCols.has(c.schemaName.toLowerCase()));
     if (unprovenTables.has(logical)) await guardDates(e, logical, existingCols, toCreate.length > 0);
-    // A create the platform answers "already exists" for is skipped, not created — so it carried none of what the spec declares
+    // A create the platform answers "already exists" for is skipped, not created - so it carried none of what the spec declares
     // with it (a secured flag, a Date and Time behaviour). It happens when the table's columns could not be read, or another writer
     // added the column first. Each such column is reconciled below as a column the table already has.
     const skippedExisting = new Set();
@@ -2629,7 +2629,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           }
         } catch (err) {
           if (typeof warn === 'function') {
-            warn(`could not read required levels for ${logical}: ${(err && err.message) || err} — existing columns with explicit required values were left unchanged`);
+            warn(`could not read required levels for ${logical}: ${(err && err.message) || err} \u2014 existing columns with explicit required values were left unchanged`);
           }
         }
       }
@@ -2640,10 +2640,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         const current = requiredLevels.get(columnLogical);
         // Omitted `required` is intentionally NOT reconciled. REQUIRED(c) maps an absent property to
         // `None` for the CREATE payload, but applying that same default to an existing column would
-        // demote a maker-authored Business Required field on a rebuild — a destructive surprise. Only
+        // demote a maker-authored Business Required field on a rebuild - a destructive surprise. Only
         // an explicit spec value owns the existing column's RequiredLevel.
         if (!current) {
-          runner.skip('data-model', `required ${e.schemaName}.${c.schemaName} (current level unknown — skipped)`);
+          runner.skip('data-model', `required ${e.schemaName}.${c.schemaName} (current level unknown \u2014 skipped)`);
         } else if (current === desired) {
           runner.skip('data-model', `required ${e.schemaName}.${c.schemaName} (already ${desired})`);
         } else {
@@ -2656,7 +2656,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         `required ${e.schemaName}.${c.schemaName} -> ${c.required}`,
         () => sdk.updateColumn(logical, c.logicalName, { required: c.required }),
         warn,
-        `could not update required level for ${logical}.${c.logicalName} to ${c.required} — the rest of the build continues`
+        `could not update required level for ${logical}.${c.logicalName} to ${c.required} \u2014 the rest of the build continues`
       ));
       // AB#6648523 / AB#6648522 / AB#6651276: reconcile the three new column capabilities
       // (defaultValue, integerFormat, isValidForCreate/Update/Read) on an EXISTING table, so a
@@ -2671,7 +2671,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       // avoid writing an unchanged column on every download/rebuild.
       //
       // Customer columns are excluded outright, not merely skipped for these three fields:
-      // `updateColumn` refuses ANY change to a Customer column (measured — it throws "type
+      // `updateColumn` refuses ANY change to a Customer column (measured - it throws "type
       // 'Customer' not supported"), because Customer has no entry in the SDK's attribute-type ->
       // OData-cast table (it is created through the wholly separate createCustomerColumn instead).
       const capabilityTargets = capabilityDeclared.filter((c) => existingCols.has(c.schemaName.toLowerCase()));
@@ -2680,11 +2680,11 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         const opts = {};
         // Same type gates as columnOptions() above (Boolean-only / Integer-only): the SDK's update
         // path throws the identical InvalidArgumentError as create for a type mismatch, and
-        // app-spec.js's validation already rejects an impossible combination at the spec gate — this
+        // app-spec.js's validation already rejects an impossible combination at the spec gate - this
         // just keeps the two call sites from drifting off that shared rule.
         if (c.type === 'Boolean' && c.defaultValue !== undefined) opts.defaultValue = c.defaultValue;
         if (c.type === 'Integer' && c.integerFormat !== undefined) opts.integerFormat = c.integerFormat;
-        // `!== undefined`, not truthy — same reasoning as columnOptions(): an explicit `false` is the
+        // `!== undefined`, not truthy - same reasoning as columnOptions(): an explicit `false` is the
         // whole point of isValidForUpdate/Create/Read, and of `defaultValue` too.
         if (c.isValidForCreate !== undefined) opts.isValidForCreate = c.isValidForCreate;
         if (c.isValidForUpdate !== undefined) opts.isValidForUpdate = c.isValidForUpdate;
@@ -2707,11 +2707,11 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           `column capabilities ${e.schemaName}.${c.schemaName}`,
           () => sdk.updateColumn(logical, columnLogical, opts),
           warn,
-          `could not update column capabilities for ${logical}.${columnLogical} — the rest of the build continues`
+          `could not update column capabilities for ${logical}.${columnLogical} \u2014 the rest of the build continues`
         );
       });
     }
-    // An explicit `isSecured` on a column the table already has — one the read found, or one whose create was skipped because it
+    // An explicit `isSecured` on a column the table already has - one the read found, or one whose create was skipped because it
     // already existed (reconcileColumnSecurity). A secured column is secured in this phase, before any sample row is written. Never on a
     // Customer column (validation refuses it: updateColumn refuses every change to one), and the required and capability updates above
     // never carry it. A Lookup column is reconciled after the relationships that create it.
@@ -2719,9 +2719,9 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     await reconcileColumnSecurity({ sdk, provision, runner, name: e.schemaName, logical, columns: buildable.filter((c) => c.type !== 'Customer'), targets: securityTargets, authorizedDestructive });
     for (const c of requiredDeclared) {
       if (existingTable && existingCols.has(c.schemaName.toLowerCase())) continue;
-      // A column's level is part of its own create request — except the primary name column's: it is asked in the table's create, which
+      // A column's level is part of its own create request - except the primary name column's: it is asked in the table's create, which
       // does not keep it on a plain text name column, so a level other than None is applied only when the SDK says it read the level back
-      // (`primaryColumnRequired`). None has nothing to read back, so what shows it is the create itself — one this build saw succeed. A table
+      // (`primaryColumnRequired`). None has nothing to read back, so what shows it is the create itself - one this build saw succeed. A table
       // the build did not see made (found after its create, the answer being lost, or existing with columns that could not be read) shows
       // nothing about the level, None included: a maker may have set Business Required there. Neither that nor an SDK that answers nothing is
       // reported as applied; the re-run reconciles the level as it does an existing column's. Nothing is written blind.
@@ -2734,7 +2734,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
             ? 'the table exists but its columns could not be read, so its current level is unknown'
             : 'the table was found after its create, so nothing shows that the level was applied';
         await runBestEffort(runner, 'data-model', `required ${e.schemaName}.${c.schemaName} -> ${desired}`, async () => { throw refusal(why); },
-          warn, `could not confirm the required level of ${logical}.${String(c.schemaName).toLowerCase()} (${desired}) — a re-run sets it, and the rest of the build continues`);
+          warn, `could not confirm the required level of ${logical}.${String(c.schemaName).toLowerCase()} (${desired}) \u2014 a re-run sets it, and the rest of the build continues`);
         continue;
       }
       runner.skip('data-model', `required ${e.schemaName}.${c.schemaName} (applied on create)`);
@@ -2755,19 +2755,19 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         });
       }
     });
-    // Grid data visualization (preview) — render a column's value as a radial dial / line chart /
+    // Grid data visualization (preview) - render a column's value as a radial dial / line chart /
     // heat map / star rating instead of text. Applied HERE, with the columns, and not with views:
     // it is per-COLUMN metadata (a `controlconfiguration` row bound to the attribute), so the
     // platform honours it in EVERY grid and view that shows the column.
     //
     // Runs for pre-existing columns as well as freshly created ones. `setColumnVisualization` is
-    // idempotent — it PATCHes the single config row it finds and prunes duplicates — so re-asserting
+    // idempotent - it PATCHes the single config row it finds and prunes duplicates - so re-asserting
     // the spec on a rebuild converges rather than piling up rows. Serial for the same reason the
     // column loop is: these writes touch the same table's customizations.
     //
     // Deliberately a SEPARATE call rather than `createColumn`'s inline `visualization` option, for
-    // two reasons: (1) the inline option only ever fires for a column being created, so a rebuild —
-    // where every column already exists — would never re-assert the spec; (2) when the binding
+    // two reasons: (1) the inline option only ever fires for a column being created, so a rebuild -
+    // where every column already exists - would never re-assert the spec; (2) when the binding
     // fails, createColumn raises its own `..._BIND_FAILED` error wrapping the cause, which the
     // absent-preview check below cannot cleanly recognise. Calling it separately yields the raw 404
     // and lets an unprovisioned environment skip instead of halting.
@@ -2782,7 +2782,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         () => sdk.setColumnVisualization(logical, columnLogical, c.visualization),
         { recoverable: true, skipIf: isVisualizationUnsupported });
     }
-    // custom status reasons — capture the option value so sample data can set them. IDEMPOTENT:
+    // custom status reasons - capture the option value so sample data can set them. IDEMPOTENT:
     // insertStatusValue itself is not (with no explicit Value, Dataverse auto-assigns a NEW value
     // every call, duplicating the reason on a data-model re-run). So we PIN a deterministic value
     // (publisher range 100000000+i, matching how the engine assigns choice/global option values;
@@ -2802,8 +2802,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     //
     // A key over the name column of a table whose length is still to be set waits for that step when its label goes out in ONE language
     // (keyWaitsForNameLength): it is made at the end of the phase, once the length is right. A key over that column whose label goes out in
-    // several languages cannot wait — the read that sets the length carries labels — and is made here, ahead of the step, where the build says
-    // what to do if the platform refuses it (alternateKeyAheadOfLength) — unless the environment made the column too long for the key to fit
+    // several languages cannot wait - the read that sets the length carries labels - and is made here, ahead of the step, where the build says
+    // what to do if the platform refuses it (alternateKeyAheadOfLength) - unless the environment made the column too long for the key to fit
     // beside the others: the platform would refuse it here, so it waits too, whatever its label (keyMustWaitForShorterNameColumn).
     // Every other key is made here, with its table, as it always was.
     for (const k of e.alternateKeys || []) {
@@ -2827,7 +2827,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     }
   }
 
-  // 2c. Relationships — 1:N and N:N; skip those already present. The publisher prefix is threaded
+  // 2c. Relationships - 1:N and N:N; skip those already present. The publisher prefix is threaded
   //     into the schema-name defaulting so a relationship to a standard/system table gets a valid,
   //     prefixed name Dataverse accepts (see prefixedRelationshipName).
   //     A name that already exists is not enough to skip: Dataverse allows one relationship per
@@ -2835,13 +2835,13 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   //     halt rather than be reported as already created.
   const publisherPrefix = spec.solution && spec.solution.publisherPrefix;
   // Reads the display name of a parent table the spec cannot name, once per table (ADO 6691205). Null when
-  // there is no raw client to read with — callers then use the humanized name without pretending to have asked.
+  // there is no raw client to read with - callers then use the humanized name without pretending to have asked.
   const readParentLabel = makeTableLabelReader({ provision, languageCode: resolvedLanguageCode, warn });
   // Lookups this run CREATED, `<referencing>|<lookup logical>`: the rebuild repair below must not touch
   // (or even read) a column that was just given the right label.
   const createdLookups = new Set();
   // In the order relationshipsInCreateOrder gives: every relationship whose lookup label is LOCALIZED before any
-  // other. The parent-label read below carries labels — the read documented on relationshipExists as making
+  // other. The parent-label read below carries labels - the read documented on relationshipExists as making
   // Dataverse keep only the base-language label of a multi-language create that FOLLOWS it. Each read sits right
   // before its own single-language create, which is the create it can only harm harmlessly; but a localized create
   // later in this loop would still have a label-bearing read ahead of it. With every localized lookup created first,
@@ -2855,7 +2855,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       : `relationship N:N ${rel.entity1}<->${rel.entity2}`;
     const declared = Object.assign({}, rel, { schemaName: rel.schemaName || schema });
     // What the lookup column will be labelled. Decided BEFORE the existence probe because it decides how
-    // that probe may fall back: a LOCALIZED label — authored, or inherited from a localized parent table —
+    // that probe may fall back: a LOCALIZED label - authored, or inherited from a localized parent table -
     // must never be preceded by the broad metadata read (see relationshipExists).
     const lookupLabel = rel.type === 'OneToMany' ? lookupLabelFor(spec, rel) : null;
     const exists = await relationshipExists(provision, entityLogical, schema, rel.type, {
@@ -2869,10 +2869,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         { phase: 'data-model', code: 'relationship-name-taken', recoverable: false, retry: RETRY.NEVER },
       );
     }
-    // A parent whose name the spec cannot give — a table it does not declare (account, contact,
-    // systemuser…), or one it declares without a displayName that the build did not create (an
-    // `existing: true` incident is "Case", not "Incident") — is asked of the environment rather than
-    // guessed from the table's logical name. The read is made HERE — after the probe, immediately before
+    // A parent whose name the spec cannot give - a table it does not declare (account, contact,
+    // systemuser...), or one it declares without a displayName that the build did not create (an
+    // `existing: true` incident is "Case", not "Incident") - is asked of the environment rather than
+    // guessed from the table's logical name. The read is made HERE - after the probe, immediately before
     // the create it feeds, and only when a create is going to happen. It is label-bearing, which is the
     // read documented on relationshipExists as making Dataverse keep only the base-language label of the
     // create that follows; that create carries one single-language label, so nothing can be stripped, and
@@ -2914,7 +2914,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         if (!isAlreadyExists(err, alreadyExistsCodes)) throw err;
         // What the relationship held under this name says of itself decides the step. It is the declared one only when it states its whole
         // identity (compareRelationship): the create's own error is then rethrown, marked, which is how skipIf turns the step into a skip. One
-        // it contradicts is another relationship's, and the name has to change. One that leaves a part out is neither — it has not been shown
+        // it contradicts is another relationship's, and the name has to change. One that leaves a part out is neither - it has not been shown
         // to be the declared relationship, so nothing is skipped on its name, and the build stops.
         const unprovenHolder = (verdict) => refusal(`relationship schema name '${schema}' already exists, but ${describeIncomplete(verdict.missing)}, so the build cannot tell it from the declared ${describeRelationship(declared)} and does not reuse it. It was left as it is: run the build again, and if the answer stays incomplete, check this relationship in Power Apps (Solutions > the table > Relationships).`);
         const settle = (heldBy) => {
@@ -2942,7 +2942,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
             const wantLookup = String(rel.lookup.schemaName).toLowerCase();
             const owner = owned.ok && (owned.rows || []).find((row) => String(row.referencingAttribute || '').toLowerCase() === wantLookup);
             if (owner) {
-              // The row may have become visible on this read — the lag case. If it is the
+              // The row may have become visible on this read - the lag case. If it is the
               // relationship we declared, skip. Only a different owner (same lookup, other name) halts.
               // A row that holds the lookup but does not state enough to be called the declared relationship
               // is neither: it is not skipped, and it is not another relationship's to name.
@@ -2958,7 +2958,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           }
           // The create said the name is taken, but neither the case-sensitive key nor the endpoint
           // collections showed a row. A create the SDK retried after the server had already created
-          // it looks exactly like this until the metadata read catches up — the same lag family as
+          // it looks exactly like this until the metadata read catches up - the same lag family as
           // the view retry. Two more reads, ~2s then ~4s, before calling the name unidentified.
           const wait = sleep;
           const candidates = rel.type === 'ManyToMany' ? [rel.entity1, rel.entity2] : [rel.referenced, rel.referencing];
@@ -2972,7 +2972,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
             throw refusal(`relationship schema name '${schema}' is already used by a relationship the build could not identify. Give it an explicit "schemaName".`);
           }
         }
-        // What the read of the holder said — its status, the code of its answer (`answered`, which engine/features/tables/relationship-metadata.js carries beside the result) and its words — is what decides whether a
+        // What the read of the holder said - its status, the code of its answer (`answered`, which engine/features/tables/relationship-metadata.js carries beside the result) and its words - is what decides whether a
         // run again can help; the create's own refusal, and the name, do not.
         throw serviceFailure(`could not identify the relationship that already uses schema name '${schema}' (${holder.error || 'read failed'}); the create failed because it already exists: ${(err && err.message) || err}`, { status: holder.status, words: holder.error || '', answered: holder.answered });
       }
@@ -2990,7 +2990,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   }
 
   // A rebuild repairs a lookup column an older build labelled with its old default (opt-in: only the app
-  // build budgets the steps this emits — see planFor).
+  // build budgets the steps this emits - see planFor).
   if (reconcileLookupLabels) {
     await reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, languageCode: resolvedLanguageCode, createdLookups, readParentLabel, reusedTables, result, publicationBarrier });
   }
@@ -3001,10 +3001,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     if (!Object.keys(declaredTableFlags(e)).length) continue;
     const logical = e.schemaName.toLowerCase();
     const plan = planTableFlags(e, await readTableFlags(provision, logical), { authorizedDestructive });
-    for (const u of plan.unknown) if (typeof warn === 'function') warn(`could not read the current table flags of ${logical} — ${u.reason}`);
+    for (const u of plan.unknown) if (typeof warn === 'function') warn(`could not read the current table flags of ${logical} \u2014 ${u.reason}`);
     if (!plan.refused.length && !plan.operations.length) { runner.skip('data-model', `table flags ${e.schemaName} (already as declared)`); continue; }
     await runner.run('data-model', `table flags ${e.schemaName}`, async () => {
-      const refusedOf = (list) => refusal(`the declared table flags of ${logical} cannot be applied — ${list.map((r) => `${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key})` : ''}`).join('; ')}`, { code: list[0].code });
+      const refusedOf = (list) => refusal(`the declared table flags of ${logical} cannot be applied \u2014 ${list.map((r) => `${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key})` : ''}`).join('; ')}`, { code: list[0].code });
       // A refused flag stops the table before any of its flags is written, so a table is never left half as declared by this step.
       if (plan.refused.length) throw refusedOf(plan.refused);
       const applied = await applyTableFlags(plan, { sdk, provision, publication });
@@ -3027,17 +3027,17 @@ async function publishChangedDefinitions(client, tables, warn) {
   }
 }
 
-// The lookups whose label the build owns — the spec sets none (ADO 6691205). One predicate shared by
+// The lookups whose label the build owns - the spec sets none (ADO 6691205). One predicate shared by
 // the repair pass and planFor, so the steps the pass emits are exactly the steps the plan budgets.
 function lookupsWithDefaultLabel(spec) {
   return ((spec && spec.relationships) || []).filter((rel) => rel && rel.type === 'OneToMany' && rel.lookup && rel.lookup.schemaName
     && lookupLabelFor(spec, rel).source !== 'explicit');
 }
 
-// The relationships, in the order the data-model phase creates them: those whose lookup label is LOCALIZED —
-// an LCID map, authored or inherited from a localized parent table — first, every other relationship after
+// The relationships, in the order the data-model phase creates them: those whose lookup label is LOCALIZED -
+// an LCID map, authored or inherited from a localized parent table - first, every other relationship after
 // them, each group in declared order. A label that needs a read of the parent's name is never localized (it is
-// the environment's one string), so the reads that precede a create all belong to the second group — see the
+// the environment's one string), so the reads that precede a create all belong to the second group - see the
 // loop in provisionDataModel for why that matters. planFor lists the relationships in this order too, so the
 // plan shows what the build does.
 function relationshipsInCreateOrder(spec) {
@@ -3049,20 +3049,20 @@ function relationshipsInCreateOrder(spec) {
   return [...relationships.filter(localized), ...relationships.filter((rel) => !localized(rel))];
 }
 
-// Repair, on a REBUILD, a lookup column an older build labelled with the vendored SDK's default — the
+// Repair, on a REBUILD, a lookup column an older build labelled with the vendored SDK's default - the
 // referenced table's logical name (ADO 6691205).
 //
 // Only when ALL of these hold, so a label a maker chose is never touched:
 //   * the spec sets no `lookup.displayName` (an explicit label is the author's, and is never reapplied);
 //   * the relationship already existed (a column created this run already has the right label);
-//   * the column carries exactly ONE label — the old default was written in one language, so a second
-//     means somebody edited it since — and that language is the BUILD's own. An old default in another
+//   * the column carries exactly ONE label - the old default was written in one language, so a second
+//     means somebody edited it since - and that language is the BUILD's own. An old default in another
 //     language is left alone: the write below would add the build's language next to it, leaving two
 //     languages of which one is still an identifier, and every later rebuild would then see "several
 //     languages" and skip the column for good;
 //   * that label is exactly the old default: the lower-case logical name of the referenced table, case-sensitive
-//     (isOldLookupColumnLabel) — the only label a build ever wrote on a COLUMN.
-// The new label is the one a fresh build would write — lookupLabelFor — but written in ONE language
+//     (isOldLookupColumnLabel) - the only label a build ever wrote on a COLUMN.
+// The new label is the one a fresh build would write - lookupLabelFor - but written in ONE language
 // (the authoring one) even when the parent's name is localized: this is an UPDATE preceded by a
 // label-bearing read, and a multi-language write there is exactly the shape the documented base-language
 // hazard strips, so it is not risked for a repair. The other languages of a localized parent come with
@@ -3104,23 +3104,23 @@ async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, l
     const step = `lookup label ${child}.${rel.lookup.schemaName}`;
     const key = lookupKey(rel);
     if (createdLookups.has(key)) { runner.skip('data-model', `${step} (set when the relationship was created)`); continue; }
-    if (!client || typeof client.get !== 'function') { runner.skip('data-model', `${step} (no metadata client — left as it is)`); continue; }
+    if (!client || typeof client.get !== 'function') { runner.skip('data-model', `${step} (no metadata client \u2014 left as it is)`); continue; }
     const read = await labelsOfChild(child);
-    if (read.state === 'error') { runner.skip('data-model', `${step} (could not be read — left as it is)`); continue; }
+    if (read.state === 'error') { runner.skip('data-model', `${step} (could not be read \u2014 left as it is)`); continue; }
     const labels = read.state === 'ok' ? read.byColumn.get(lookupLogical) : undefined;
-    if (!labels) { runner.skip('data-model', `${step} (column not found — left as it is)`); continue; }
+    if (!labels) { runner.skip('data-model', `${step} (column not found \u2014 left as it is)`); continue; }
 
     const languages = Object.keys(labels);
     const only = languages.length === 1 ? languages[0] : null;
     const current = only ? labels[only] : undefined;
     const shown = labelText(labels, languageCode);
     if (current === undefined || !isOldLookupColumnLabel(rel, current)) {
-      runner.skip('data-model', `${step} (${languages.length > 1 ? 'labelled in several languages' : `labelled "${shown}"`} — left as it is)`);
+      runner.skip('data-model', `${step} (${languages.length > 1 ? 'labelled in several languages' : `labelled "${shown}"`} \u2014 left as it is)`);
       if (shown) result.lookupLabels[key] = { label: shown };
       continue;
     }
     if (only !== buildLanguage) {
-      runner.skip('data-model', `${step} (the old default "${current}" is in language ${only}, not the build's ${buildLanguage} — left as it is)`);
+      runner.skip('data-model', `${step} (the old default "${current}" is in language ${only}, not the build's ${buildLanguage} \u2014 left as it is)`);
       if (typeof warn === 'function') {
         warn(`lookup '${child}.${lookupLogical}' still carries the old default label "${current}" in language ${only}, and this build writes language ${buildLanguage}: relabelling it would leave two languages side by side, one of them still the old default, so it was left as it is. Rename the column in Maker to relabel it: a build changes an existing lookup's label only where it is the old default in the build's own language, and lookup.displayName names only a lookup the build creates.`);
       }
@@ -3142,7 +3142,7 @@ async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, l
       await sdk.updateColumn(child, lookupLogical, { displayName: next, languageCode });
       result.lookupLabels[key] = { label: next };
       relabelled.add(child);
-    }, warn, `could not relabel lookup '${child}.${lookupLogical}' from its old default "${current}" to "${next}" — the rest of the build continues`);
+    }, warn, `could not relabel lookup '${child}.${lookupLogical}' from its old default "${current}" to "${next}" \u2014 the rest of the build continues`);
   }
   const tables = publicationBarrier ? publicationBarrier.allowTables([...relabelled], 'lookup label repair') : [...relabelled];
   if (tables.length) await publishRelabelledTables(client, tables, warn);
@@ -3155,12 +3155,12 @@ async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, l
 // No metadata read shows the difference: measured live, RetrieveEntity returns the new label right after the PUT even
 // with RetrieveAsIfPublished=false, so a live check of this publish has to trace the request, not read the label.
 // Nothing else in the build is sure to publish the child table. Its other table publishes follow from what the spec
-// puts on a table — a form, view, chart or icon, or its enriched default views — and a downloaded spec, whose lookups
+// puts on a table - a form, view, chart or icon, or its enriched default views - and a downloaded spec, whose lookups
 // the download leaves without a label precisely so that this pass repairs them, need not carry forms, views, charts or
 // table icons and marks every table existing: true, whose default views the build leaves alone. A rebuild of one would
 // save the new label and leave it to whatever publishes that table next, while reporting the repair done; a re-run
-// finds the label already changed. So the pass publishes the tables it relabelled itself, in ONE envelope, at once —
-// with or without --publish, as the reconcile paths publish what they change — and in the data-model phase, before
+// finds the label already changed. So the pass publishes the tables it relabelled itself, in ONE envelope, at once -
+// with or without --publish, as the reconcile paths publish what they change - and in the data-model phase, before
 // anything publishes the app: a PublishXml naming only the app, sent after a form's label change and before its table's
 // own publish, leaves the form's labels unpublished for good (measured for forms; see publishReconciledTables,
 // sdk-build.js), and a relabelled table is published first here for the same reason.
@@ -3198,7 +3198,7 @@ function matchesRecord(rec, match) {
 }
 
 // Choose the seedRecordGraph idempotency key (matchOn) for an entity's sample rows, or refuse the rows. The SDK finds an existing row
-// ONLY by matchOn (it never falls back to the primary display name — Dataverse permits duplicate names), so a group without one is
+// ONLY by matchOn (it never falls back to the primary display name - Dataverse permits duplicate names), so a group without one is
 // inserted again by every build, and an insert whose answer was lost cannot be told apart from one that never happened.
 //
 // The decision is sampleRowKey's (app-spec.js), the same function validateAppSpec's sampleData gate calls, so this refuses exactly
@@ -3244,7 +3244,7 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
     }
     const body = Object.assign({}, resolved[i]);
     delete body.$parent; delete body.$parents; delete body.statusReason;
-    // Parent lookups — one (`$parent`) or many (`$parents`, e.g. a junction row binding both
+    // Parent lookups - one (`$parent`) or many (`$parents`, e.g. a junction row binding both
     // sides). Each resolves to the parent's index within its own sample-record list; the SDK maps
     // that index to the created id and emits `<lookup>@odata.bind`.
     const binds = [];
@@ -3258,7 +3258,7 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
       // lint time; this is the runtime backstop for a build that skipped validation. runner.run (the
       // caller) turns the throw into a clean sample-data phase failure.
       if (!rel || !parentEntity) {
-        throw refusal(`sample data for '${e.schemaName}' declares a parent on '${parent.entity}' with no OneToMany relationship to it — fix the spec's $parent/$parents`);
+        throw refusal(`sample data for '${e.schemaName}' declares a parent on '${parent.entity}' with no OneToMany relationship to it \u2014 fix the spec's $parent/$parents`);
       }
       const parentRecords = sampleRecordsFor(spec, parentEntity);
       const matchingParentIndexes = [];
@@ -3266,7 +3266,7 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
         if (matchesRecord(parentRecords[j], parent.match)) matchingParentIndexes.push(j);
       }
       if (matchingParentIndexes.length === 0) {
-        throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} found no '${String(parent.entity).toLowerCase()}' sample record — the '${rel.lookup.schemaName}' lookup would be left unset`);
+        throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} found no '${String(parent.entity).toLowerCase()}' sample record \u2014 the '${rel.lookup.schemaName}' lookup would be left unset`);
       }
       if (matchingParentIndexes.length > 1) {
         throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} matched ${matchingParentIndexes.length} '${String(parent.entity).toLowerCase()}' sample records, so '${rel.lookup.schemaName}' is ambiguous. Make the match unique (for example by matching an alternate-key column) or change the sample data.`);
@@ -3276,12 +3276,12 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
     }
     // Custom status reason -> statecode + the captured statuscode option value. The value is
     // captured during the data-model phase (insertStatusValue); if that phase was skipped this run
-    // the value is unknown — halt loudly instead of silently inserting a default status.
+    // the value is unknown - halt loudly instead of silently inserting a default status.
     if (raw && raw.statusReason) {
-      // An OWN entry of the captured values (engine/support/own-keys.js): a label such as `constructor` that was not captured — the data-model phase
-      // did not run — must halt here like any other, not read the inherited member as a captured value.
+      // An OWN entry of the captured values (engine/support/own-keys.js): a label such as `constructor` that was not captured - the data-model phase
+      // did not run - must halt here like any other, not read the inherited member as a captured value.
       const sv = ownValue(statusReasonValues[e.schemaName.toLowerCase()], raw.statusReason);
-      if (!sv) throw refusal(`record sets statusReason '${raw.statusReason}' on ${e.schemaName}, but its status value wasn't captured — include the data-model phase (don't --skip data-model) so the custom status reason is created and its option value captured`);
+      if (!sv) throw refusal(`record sets statusReason '${raw.statusReason}' on ${e.schemaName}, but its status value wasn't captured \u2014 include the data-model phase (don't --skip data-model) so the custom status reason is created and its option value captured`);
       body.statuscode = sv.value; body.statecode = sv.stateCode;
     }
     seedRecords.push({ body, binds });
@@ -3297,11 +3297,11 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
 // publishes the group's ids only once it completes. Topological ordering BETWEEN entities (which
 // provisionSampleData already does) therefore cannot help WITHIN one: a `$parent` pointing at the
 // row's own entity always resolves against an id that does not exist yet, and the whole sample-data
-// phase halts — several phases into a build that has already written data. The App Spec cannot work
+// phase halts - several phases into a build that has already written data. The App Spec cannot work
 // around it either, because the plugin, not the author, decides the grouping.
 //
 // So the plugin splits the group: wave N holds the rows whose self-parents all landed in an earlier
-// wave. Returns an array of waves, each an array of ORIGINAL record indices — original, because a
+// wave. Returns an array of waves, each an array of ORIGINAL record indices - original, because a
 // bind's `parentIndex` is an index into the entity's full sample list and that is what the SDK looks
 // up as `createdIds[entity][parentIndex]`.
 //
@@ -3319,10 +3319,10 @@ function selfReferenceWaves(entityLogical, records, labelFor) {
     const ready = remaining.filter((i) => selfParents[i].every((p) => waveOf[p] >= 0));
     if (!ready.length) {
       // Every remaining row is waiting on another remaining row: a cycle (including a row that is
-      // its own parent). Name the rows — "a cycle exists" is not actionable, and the author needs
+      // its own parent). Name the rows - "a cycle exists" is not actionable, and the author needs
       // to know WHICH records to break. Failing here also beats looping forever.
       const involved = remaining.map((i) => labelFor(i)).join(', ');
-      throw refusal(`sample data for '${entityLogical}' has a $parent cycle among its own rows (${involved}) — a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`);
+      throw refusal(`sample data for '${entityLogical}' has a $parent cycle among its own rows (${involved}) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`);
     }
     const readySet = new Set(ready);
     for (const i of ready) waveOf[i] = waves.length;
@@ -3353,7 +3353,7 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
-// Every table's key is decided before the first insert, so a table whose rows a re-run could not match is refused with nothing sent —
+// Every table's key is decided before the first insert, so a table whose rows a re-run could not match is refused with nothing sent -
 // not after the tables ahead of it were inserted. A caller that skipped validation (data.add and data.plan read their rows through a
 // port) is refused here, as a halt of the phase in the words a failed step's halt uses, but before any step starts; buildSeedGroup
 // decides the key again when it builds each group. The rows are resolved as the spec's validation resolves them (a Choice label is
@@ -3390,7 +3390,7 @@ async function provisionSampleData(options) {
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
   refuseUnmatchableSampleRows(spec);
   // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
-  // writes the step sends (one that sent none created nothing — the SDK returns a reused row's id as it returns a created one's), and
+  // writes the step sends (one that sent none created nothing - the SDK returns a reused row's id as it returns a created one's), and
   // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
   // here, with nothing written. The view shares the SDK's caches and connection and sends nothing itself, so the seed's requests are
   // the SDK's own. A test double that answers itself (`live` false) has no transport to read, and its steps report as they always have.
@@ -3409,7 +3409,7 @@ async function provisionSampleData(options) {
       keyFold = keyFoldOf(group, Object.keys(spec.sampleData).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName);
       const logical = e.schemaName.toLowerCase();
       // #544: seed in waves when rows reference their OWN entity. `waves` is [[0,1,2,...]] - one
-      // wave holding every row in order — unless a self-reference exists, so the common path below
+      // wave holding every row in order - unless a self-reference exists, so the common path below
       // is exactly the single call it has always been.
       const waves = selfReferenceWaves(logical, group.records, (i) => {
         const name = records[i] && records[i][e.primaryAttribute.schemaName];
@@ -3427,7 +3427,7 @@ async function provisionSampleData(options) {
         return;
       }
 
-      // Ids indexed by ORIGINAL record position — the index a bind's `parentIndex` carries, and the
+      // Ids indexed by ORIGINAL record position - the index a bind's `parentIndex` carries, and the
       // index the SDK reads as createdIds[entity][parentIndex]. A wave-local array would misresolve
       // every self-bind, silently linking rows to the wrong parents.
       const idsByIndex = new Array(group.records.length);
@@ -3436,7 +3436,7 @@ async function provisionSampleData(options) {
         const { createdIds: made } = await seed(waveGroup, {
           entitySetFor,
           // The SDK prefers ids created in the CURRENT call over these, but it publishes those only
-          // after a group completes — so during bind resolution this array is what a self-bind sees.
+          // after a group completes - so during bind resolution this array is what a self-bind sees.
           createdIds: { ...createdIds, [logical]: idsByIndex },
         }, wave);
         const madeIds = made[logical] || [];

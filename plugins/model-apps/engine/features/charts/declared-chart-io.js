@@ -133,8 +133,8 @@ function createDeclaredChartIo(ports) {
       if (!inverse.declaration) { left('unsupported', name); continue; }
       const declaration = inverse.declaration;
       if (chartReconcile.declaredChartKey(declaration) !== key) { left('key-mismatch', name); continue; }
-      // Verify's own checks on the published row (engine/features/charts/verify.js): anything the typed chart does not show — a filter, a join, an
-      // order, an element the verifier does not model — fails or is unverified, and either leaves the chart out.
+      // Verify's own checks on the published row (engine/features/charts/verify.js): anything the typed chart does not show - a filter, a join, an
+      // order, an element the verifier does not model - fails or is unverified, and either leaves the chart out.
       const content = chartContentChecks(declaration, layers.published, key);
       if (content.unverified.length || !content.checks.length || content.checks.some((c) => !c.present)) { left('unsupported', name); continue; }
       const { errors, intent } = chartReconcile.compileChartIntent(declaration);

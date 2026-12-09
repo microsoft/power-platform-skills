@@ -1,10 +1,10 @@
 'use strict';
 // The build root's dry create: the JSON body the SDK's push would send to create one view, chart or dashboard, worked out over a
-// throwaway workspace of the lease's own and never sent. The recipe — load the draft, push it, keep the first write as a snapshot
-// and check it is one create of the row — is create-request-body.js `captureCreateBody`, the one the ambient route runs too. It
+// throwaway workspace of the lease's own and never sent. The recipe - load the draft, push it, keep the first write as a snapshot
+// and check it is one create of the row - is create-request-body.js `captureCreateBody`, the one the ambient route runs too. It
 // and the throwaway workspace reach the root as the host's `readers` part `dryCreate` (engine-build-parts.js), so the root's own
 // modules reach no file system; this module owns what is left to an opener:
-//   - what the workspace's SDK is made with: the language and solution header of the SDK whose push is predicted — fixed by the
+//   - what the workspace's SDK is made with: the language and solution header of the SDK whose push is predicted - fixed by the
 //     root, never a caller; the part makes it in a fresh workspace for each call and ends it, then removes it, once;
 //   - the one path to the service: the lease's own GET-only client (apply-lease-ports.js `readerClient`), so each metadata read is
 //     an ordinary gated, evidenced read of the lease. The push's write never reaches it: the recipe's client keeps it and stops the
@@ -94,7 +94,7 @@ function createDryOpener({ env, closed, task, store, capture } = {}) {
       throw new TypeError('dryFor: the kinds a recipient may work out, the SDK whose push is predicted and any bound row are required');
     }
     // Checked in this order, each before anything after it is read, allocated or sent: the lease, the store, then the kind and
-    // the row — a primitive each, compared without running anything of the caller's. The draft is read only by the recipe.
+    // the row - a primitive each, compared without running anything of the caller's. The draft is read only by the recipe.
     return Object.freeze((kind, id, artifact) => {
       const why = closed();
       if (why) return Promise.reject(why);

@@ -3,7 +3,7 @@
 // Adds a connector-bound GenPage and its connection references to a solution so it
 // travels cross-environment. Verified live 2026-07-10 on a Dataverse test environment:
 //   - The appmodule (type 80, AddRequiredComponents=true) pulls the sitemap (62) and
-//     appmodulecomponent (10097) but does NOT pull the GenPage — so the GenPage's
+//     appmodulecomponent (10097) but does NOT pull the GenPage - so the GenPage's
 //     uxagentproject row MUST be added explicitly; adding it pulls its
 //     uxagentprojectfile children (incl. config.json with connectorBindings).
 //   - connectionreference is its own component and is added explicitly so
@@ -16,7 +16,7 @@
 //     (engine/features/pages/solution.js holds the read, and how a page is added, for every path that adds one).
 //
 // The app id is optional: with none, only the pages (and connection references) are added. That is how a page made into
-// an app that is not the run's own — or one whose add failed after it was made — joins a solution: a page is a component of
+// an app that is not the run's own - or one whose add failed after it was made - joins a solution: a page is a component of
 // its own, and an app is not one of its required components (the app's navigation names the page, not the reverse), so adding
 // the app too would put an app the maker did not ask for into the solution.
 //
@@ -27,7 +27,7 @@
 //
 // Output: { "ok": true, "added": [...] }
 //
-// The rules — which ids are refused, what is read before anything is written, the order of the writes — are the solution.addPage
+// The rules - which ids are refused, what is read before anything is written, the order of the writes - are the solution.addPage
 // operation's (engine/operations/solution-add-page.js), run through the engine. This is its command line: the arguments, the
 // environment port over this host's Dataverse transport, and the printing.
 
@@ -82,7 +82,7 @@ async function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   // The app is optional, but something has to be named to add: an app, pages, or connection references.

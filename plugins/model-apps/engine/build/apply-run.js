@@ -41,7 +41,7 @@ async function runApplyCommand(input, ports) {
   const signing = tokens ? Object.freeze({ tokens }) : undefined;
   const { buildModelApp, discoverOpDiffState } = environment;
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
-  // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(…)`
+  // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(...)`
   // read the writer before it evaluated its argument.
   const report = (line) => files.report(line);
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here.
@@ -61,15 +61,15 @@ async function runApplyCommand(input, ports) {
   const dataverseRead = (u, method, apiPath, body, options) => environment.dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
   const boot = engineBootstrap(dataverseRequest, () => environment.readProvisionedLanguages(env, dataverseRead));
   // #455: the App, Form and Dashboard adapters bake the authoring LCID in at CONSTRUCTION, so it has to be resolved before the SDK
-  // exists — which is why this reads over the transport hatch rather than through `provision.queryRecords`. Resolving here also means
+  // exists - which is why this reads over the transport hatch rather than through `provision.queryRecords`. Resolving here also means
   // the provisioned-language halt fires once, before anything is constructed or written.
   //
   // Resolution never guesses: an organization language it cannot read, or a missing value, stops the build before anything is written
   // (LANGUAGE_UNRESOLVED; no 1033 default), and only a failed probe is best-effort (it skips the check). It is deliberately NOT
-  // best-effort in one direction — an EXPLICIT `--language-code` / spec `languageCode` that the organization has not provisioned halts
+  // best-effort in one direction - an EXPLICIT `--language-code` / spec `languageCode` that the organization has not provisioned halts
   // here (#456), before the SDK is constructed and before any label is written: Dataverse would otherwise accept some labels under the
   // wrong language and reject others mid-build, phases away from the flag that caused it.
-  // AB#6686427 — prove the ambient Azure CLI identity can reach this org BEFORE anything else on an apply. Everything below (the
+  // AB#6686427 - prove the ambient Azure CLI identity can reach this org BEFORE anything else on an apply. Everything below (the
   // language read, the destructive-apply safety probe, every phase) authenticates through that identity, and when it is wrong they each
   // fail in their own vocabulary, none of which names the actual cause. An INCONCLUSIVE verdict never blocks; see preflightAuth.
   {
@@ -79,9 +79,9 @@ async function runApplyCommand(input, ports) {
     // genuine PARTIAL failure and summarises it as a COUNT, which would replace a message written to tell the operator which identity
     // to sign in as (the download command reports the identical failure the same way).
     if (!auth.ok && !auth.inconclusive) return { ok: false, payload: { ok: false, error: auth.error } };
-    if (auth.inconclusive) report(() => `⚠ ${auth.error}\n`);
+    if (auth.inconclusive) report(() => `\u26a0 ${auth.error}\n`);
   }
-  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `⚠ ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
+  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `\u26a0 ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
   // Reuse the SAME resolved value for the data-model phase instead of repeating the org read and the provisioned-languages probe: a
   // disagreement between the two would label columns in one language and FormXML / sitemap titles in another.
   opts.preResolvedLanguageCode = authoringLanguageCode;
@@ -100,15 +100,15 @@ async function runApplyCommand(input, ports) {
   // the files kept as they are); a proven-clean pair changes nothing.
   await files.assertLegacyConfigurationCopiesClean(workspaceDir);
   // #2 (content-aware diff): resolve a page codeFile / web-resource contentPath the SAME way the build engine does - relative to the
-  // app folder (opts.appDir) — confined to it.
+  // app folder (opts.appDir) - confined to it.
   const appDirAbs = files.resolvePath(() => opts.appDir || '.');
   const readContent = files.confinedReader(appDirAbs);
   // The environment and app a baseline must describe to count.
   const baselineIdentity = { environment: environment.dataverseOrigin(env), appUniqueName: environment.appUniqueName(spec) };
   // The run's budget for waiting out a throttled service (../transport/throttle-budget.js), made before anything that sends so that
   // every layer draws from the one: the HTTP client the SDK is made over, the page backend and the build's own retry loop
-  // (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
-  const throttle = makeThrottleBudget({ warn: (m) => report(() => `⚠ ${m}\n`) });
+  // (`deps.throttle`). A wait of more than a few seconds is announced on stderr - stdout carries the JSON result.
+  const throttle = makeThrottleBudget({ warn: (m) => report(() => `\u26a0 ${m}\n`) });
   const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap, ...(signing ? { tokens: signing.tokens } : {}) });
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
@@ -116,7 +116,7 @@ async function runApplyCommand(input, ports) {
   const net = settleNet(built, { report: (line) => report(() => line) });
   const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
-  if (folderNote) report(() => `⚠ ${folderNote}\n`);
+  if (folderNote) report(() => `\u26a0 ${folderNote}\n`);
   let r;
   try {
     // Durable build journal (apply runs only): a per-run record of steps + where a run halted, written to
@@ -126,7 +126,7 @@ async function runApplyCommand(input, ports) {
     // Surface the live-progress files so a long build is observable even if this process's stdout is buffered by the launching
     // shell: `build-status.json` holds the current step; `build-log.jsonl` is the full trace.
     if (journal && journal.statusPath) {
-      report(() => `▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
+      report(() => `\u25b8 live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
     }
     // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which replaces it on success; a missing
     // or mismatched one just means the spec wins and the build says so. Only what the build reads of it is held.
@@ -135,7 +135,7 @@ async function runApplyCommand(input, ports) {
     // successfully. Constructed here (not in the build) so the core stays free of SDK-reader wiring and fully injectable for tests.
     const deps = {
       log: (m) => report(() => m + '\n'),
-      warn: (m) => report(() => `⚠ ${m}\n`),
+      warn: (m) => report(() => `\u26a0 ${m}\n`),
       sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
       ...(commandStateClient ? { commandStateClient } : {}),
       ...(workflowEffectGate ? { workflowEffectGate } : {}),
@@ -145,8 +145,8 @@ async function runApplyCommand(input, ports) {
       // are present, and omitting them once degraded silently, so `--apply --verify` reported a clean PASS having never checked what
       // any persona's role grants. The reader takes its privilege read off the SDK, so there is nothing left to forget.
       verify: async (s, verifyOpts) => {
-        // The page reads go through a backend of their own, in a throwaway workspace — not the app folder's `.maker-workspace`, which
-        // would be left holding a copy of every page read — removed as soon as this verify ends.
+        // The page reads go through a backend of their own, in a throwaway workspace - not the app folder's `.maker-workspace`, which
+        // would be left holding a copy of every page read - removed as soon as this verify ends.
         const genpage = environment.makeGenpageSdk(env, { throttle, ...transport });
         try {
           return await environment.verifySpec(s, environment.inlineVerifyReader(made, s, { genpage, workspaceDir }), verifyOpts);
@@ -163,7 +163,7 @@ async function runApplyCommand(input, ports) {
       provisionedLanguages: () => environment.readProvisionedLanguages(env, dataverseRead),
       // The socket the pages phase's own page backend sends on.
       transport,
-      ...environment.engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState, journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) report(() => `⚠ ${w}\n`); },
+      ...environment.engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState, journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) report(() => `\u26a0 ${w}\n`); },
         verifyOver: (s, lease, genpage, verifyOpts, { isolateOnly, ...readers }) => environment.verifySpec(s, isolateOnly(environment.inlineVerifyReader(lease, s, { genpage, workspaceDir, ...readers })), verifyOpts) }),
     };
     // Protected configuration in play (the managed-create gate exists) takes no changed-only shortcut: its debt sweep, its
@@ -199,12 +199,12 @@ async function runApplyCommand(input, ports) {
       // `--stage data --apply`) mutates the app outside the changed-only flow, so a stale eligible snapshot would otherwise describe
       // pre-apply state.
       //
-      // FAIL CLOSED (#587 item 3): "the snapshot could not be invalidated" is not cosmetic — the snapshot is exactly what a later
+      // FAIL CLOSED (#587 item 3): "the snapshot could not be invalidated" is not cosmetic - the snapshot is exactly what a later
       // `--changed-only` run trusts to decide what it may SKIP. If a full apply mutates the environment while an ELIGIBLE snapshot
       // survives (lease contention from a concurrent run, an unwritable workspace), that later run certifies pre-apply state and can
       // skip work this apply just made necessary.
       files.invalidateSnapshot(workspaceDir);
-      if (changedOnly) deps.log(`▸ changed-only: FULL — ${files.protectedConfigurationFull()}`);
+      if (changedOnly) deps.log(`\u25b8 changed-only: FULL \u2014 ${files.protectedConfigurationFull()}`);
       r = await buildModelApp(spec, opts, deps);
       if (changedOnly && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: files.protectedConfigurationFull() } };
     }

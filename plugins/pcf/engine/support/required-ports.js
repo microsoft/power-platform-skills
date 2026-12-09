@@ -1,7 +1,7 @@
 'use strict';
 // The entry check of a module that takes its I/O as ports: every port it may touch is named, and refused when absent, BEFORE the
-// module does anything. Without it a missing port is met halfway through a run — after a token was fetched, a folder made or a
-// preflight spawned — and a `try` written for the port's own failures reads the TypeError as one of them: a folder listing that
+// module does anything. Without it a missing port is met halfway through a run - after a token was fetched, a folder made or a
+// preflight spawned - and a `try` written for the port's own failures reads the TypeError as one of them: a folder listing that
 // answers nothing, a lock wait that is never asked, a temp folder left behind by a run that reports success. A host that composes
 // the module wrongly must fail at once, by name, with nothing done.
 //
@@ -13,7 +13,7 @@
 // Each port and each method is read once; a read that throws (a getter, a revoked Proxy) counts as absent. No method is called, and a
 // port's shape is asked without letting a throw out (a revoked Proxy throws from Array.isArray): it is refused as absent. A function
 // port or method must also be callable: a Proxy of a function that is already revoked still answers typeof 'function', but would
-// fail only when first called — after the entry made its folder or read its source, inside a `try` written for the port's own
+// fail only when first called - after the entry made its folder or read its source, inside a `try` written for the port's own
 // failures. `callable` asks Array.isArray, which reads no property and fires no trap of a live function or Proxy (false) and throws
 // for a revoked one: refused as absent too. A Proxy revoked AFTER the check fails at its call; nothing at check time can see that.
 // A dotted name ('stores.pageOwnership') is a port kept in a group of ports (`ports.stores`): the group is read once, however many of its
@@ -21,17 +21,17 @@
 // ('stores.pageOwnership.readPageOwnership').
 //
 // `takePorts` checks the same way and answers what it read, so the module never reads a port again: a port set backed by getters, or one
-// that changes between reads, would otherwise pass the check and then fail AFTER I/O started — or, read again inside a `finally`, skip
+// that changes between reads, would otherwise pass the check and then fail AFTER I/O started - or, read again inside a `finally`, skip
 // a cleanup (a scratch folder left, a lease kept) while the run reports success. It answers a frozen object by port name: a port that is a
 // function (spec null) bound to the port set, as `ports.name()` called it; a port with methods as a frozen object of exactly those
 // methods, each bound to its port, as a call through `ports.name` made it; a port with no methods (spec []) as itself; a group as a
 // frozen object, by the group's name, of what was taken of the ports in it. "Bound" is a call with the same `this` and the same
-// arguments, made by an arrow of this module (one stack frame here): nothing of a handed-in function but the function itself is read —
+// arguments, made by an arrow of this module (one stack frame here): nothing of a handed-in function but the function itself is read -
 // not its `name` or `length`, which Function.prototype.bind reads and which a getter, or a Proxy's trap, could make throw a raw
 // error out of the check instead of letting the port through. An entry takes its ports first, before it reads its arguments or does any
 // I/O, and uses only what it took.
 // The refusal is a TypeError (a caller's mistake, as engine/transport/http-client.js refuses an incomplete host) whose `code` is
-// 'PORT_MISSING' — the code engine/ports/shape.js gives a required property that is absent — and whose `ports` lists what is missing,
+// 'PORT_MISSING' - the code engine/ports/shape.js gives a required property that is absent - and whose `ports` lists what is missing,
 // e.g. ['scratch.remove', 'loadMakerSdk'], in the order of `spec`. `port` and `member` name the first of them as a host reads it: the
 // port ('scratch', or a group's 'stores.pageOwnership') and the method it lacks ('remove'), or null for a port that is itself a
 // function, held whole or a marker. `transient` is false: a retry of the same composition cannot supply what the host did not hand
@@ -66,7 +66,7 @@ function read(get) {
 }
 
 // A function that can be called: not a Proxy already revoked. IsArray of a live Proxy asks its target, with no trap; of a revoked one it
-// throws (ECMA-262 IsArray, step 3: https://tc39.es/ecma262/#sec-isarray). Nothing of `fn` itself — no name, no length — is read.
+// throws (ECMA-262 IsArray, step 3: https://tc39.es/ecma262/#sec-isarray). Nothing of `fn` itself - no name, no length - is read.
 const callable = (fn) => typeof fn === 'function' && read(() => isArray(fn)) === false;
 
 // The one refusal of a missing port (see the head of this file). `names` the ordered list; `first`, the port and member of its first
@@ -153,7 +153,7 @@ function examine(where, ports, spec, take) {
 }
 
 // An optional port (a faster host hash, say) is taken the same way, once, but only whole: when it is absent, or any method it names is
-// not a callable function (callable above), it is left out — as if it had not been given — and nothing is refused.
+// not a callable function (callable above), it is left out - as if it had not been given - and nothing is refused.
 function takeOptional(ports, name, methods) {
   const port = ports === null || ports === undefined ? undefined : read(() => ports[name]);
   if (port === null || (typeof port !== 'object' && typeof port !== 'function')) return undefined;

@@ -1,5 +1,5 @@
 'use strict';
-// page.command — one command of the page command line: list the pages of the environment or of an app, download pages, write the
+// page.command - one command of the page command line: list the pages of the environment or of an app, download pages, write the
 // TypeScript declarations of tables, place a page in an app's navigation, take it out, delete a page, or prepare the compiler refresh
 // of a page. The command line's scripts/genpage.js, as an engine operation; add-to-app, remove-from-app and delete CHANGE the
 // environment.

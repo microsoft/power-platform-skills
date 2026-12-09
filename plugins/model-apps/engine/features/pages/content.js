@@ -1,5 +1,5 @@
 'use strict';
-// A page's content as a page write takes it — the source as text, the table list, the bindings — normalized as the write normalizes it, and hashed as ONE value
+// A page's content as a page write takes it - the source as text, the table list, the bindings - normalized as the write normalizes it, and hashed as ONE value
 // (contentFingerprint); and the error every page write raises (genpageError). Moved out of host/genpage-sdk.js unchanged, so that a caller that prepares a page
 // without deploying it (engine/features/pages/prepare-genpage.js) hashes it exactly as create and update do, and without the file system genpage-sdk.js needs for its workspace:
 // this module requires nothing but the engine's UTF-8 decoder, its byte views and SHA-256, and the SHA-256 only when no hash is handed in.
@@ -13,7 +13,7 @@ const { bytesView } = require('../../support/bytes.js');
 const defaultSha256 = (text) => require('../../support/sha256.js').sha256Hex(text);
 
 // An error that must never be answered by trying again. The build re-runs a whole phase when a failure looks transient (isTransientHalt in build-model-app.js, by the rule of host/retry-policy.js), and an error that says
-// `transient: false` — on itself or anywhere along its causes — is never run again, whatever its text quotes (the page's name is the maker's: "SQL Timeouts", "Concurrent Deletes"). So every error a page write raises says
+// `transient: false` - on itself or anywhere along its causes - is never run again, whatever its text quotes (the page's name is the maker's: "SQL Timeouts", "Concurrent Deletes"). So every error a page write raises says
 // so. A write that failed for a known reason would only fail again, and one whose outcome is not
 // known must not be sent by a re-run that does not know it: a create would mint a second page beside the first one if it landed,
 // and an update could record its turn twice. The one write that is NOT final is a throttle that outlasted every wait (throttledError): nothing was written, and the service's load is not the maker's to fix.
@@ -22,23 +22,23 @@ function genpageError(message, props = {}) {
   return Object.assign(new Error(message, cause === undefined ? undefined : { cause }), { transient: false }, rest);
 }
 
-// The page's source as TEXT — the one place bytes become text, and it runs ONCE. The caller that reads a file calls this on the bytes it
+// The page's source as TEXT - the one place bytes become text, and it runs ONCE. The caller that reads a file calls this on the bytes it
 // read, and then every check (the Griffel gate, the PAGEREF resolution), every hash and the write itself use that text unchanged:
 // text is never normalized again, so what was checked and hashed is what the SDK stores, whatever the file started with.
 //   - bytes (a Uint8Array): one leading UTF-8 byte order mark is dropped (the maker stores none; pac's download wrote one, so a file
-//     saved from a download has it), and bytes that are not valid UTF-8 are refused — the SDK writes a page's rows in one atomic
+//     saved from a download has it), and bytes that are not valid UTF-8 are refused - the SDK writes a page's rows in one atomic
 //     change set, whose body is UTF-8 text, and a decode that replaced a bad byte would send a page nobody checked. Anything else is
 //     kept as it is, line endings included (pac appended a CRLF; the SDK adds nothing).
-//   - text (a string): already canonical — returned exactly as given. A second BOM at its start is page content, not an encoding
+//   - text (a string): already canonical - returned exactly as given. A second BOM at its start is page content, not an encoding
 //     marker, and the BOM-strip that ran on its bytes must not run again on it: a file that starts with two of them would lose both.
 // create() and update() take either, through this function, so a caller that hands them the bytes is normalized once there instead.
 // `decodeFatal`, optional, is a host's fatal UTF-8 decoder (the writer's optional `utf8` port, engine/ports/writer.js: on Node
 // TextDecoder's fatal mode, one native call where the engine's decoder builds the text in JavaScript). It stands in only where it
 // answers what the engine's answers (hash-engine-parity.test.js, "the encoding share"): it is handed the bytes as bytes.js reads them,
 // after the same refusal of a view that is not bytes or is detached (decodeUtf8Fatal makes that read first, with the same words); a
-// text it answers is the text; anything else — null, a throw, a value that is not a string — is settled by the engine's decoder, so
+// text it answers is the text; anything else - null, a throw, a value that is not a string - is settled by the engine's decoder, so
 // every refusal and its error is the engine's own, as before.
-// (A default, so the function's length stays 1: scripts/host/genpage-sdk.js exports it, and its shape is pinned — old-path-esm-exports.test.js.)
+// (A default, so the function's length stays 1: scripts/host/genpage-sdk.js exports it, and its shape is pinned - old-path-esm-exports.test.js.)
 function sourceText(source, decodeFatal = undefined) {
   if (typeof source === 'string') {
     // A string with a lone surrogate cannot be encoded as UTF-8 without replacing it.
@@ -48,11 +48,11 @@ function sourceText(source, decodeFatal = undefined) {
     return source;
   }
   if (source instanceof Uint8Array) {
-    // A refused sequence is not replaced with U+FFFD; one leading BOM is dropped — TextDecoder('utf-8', { fatal: true })'s behaviour, without needing the global
+    // A refused sequence is not replaced with U+FFFD; one leading BOM is dropped - TextDecoder('utf-8', { fatal: true })'s behaviour, without needing the global
     // (engine/pages/utf8.js).
     const text = typeof decodeFatal === 'function' ? decodedBy(decodeFatal, source) : decodeUtf8Fatal(source);
     if (text === null) {
-      throw genpageError('the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again.', { code: 'GENPAGE_SOURCE_NOT_UTF8' });
+      throw genpageError('the page source is not valid UTF-8 \u2014 a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again.', { code: 'GENPAGE_SOURCE_NOT_UTF8' });
     }
     return text;
   }
@@ -78,7 +78,7 @@ function suppliedButBlank(value) {
 }
 
 // A table list as the SDK wants it: an array of logical names. A caller may hand the CSV it was typed as (`account,contact`); names
-// are trimmed and lower-cased — a logical name is always lower case, and the SDK looks the table up by it.
+// are trimmed and lower-cased - a logical name is always lower case, and the SDK looks the table up by it.
 function dataSourcesOf(value) {
   if (value === undefined || value === null) return undefined;
   // A blank CSV is "not given", the way a flag the caller did not pass is; an explicit empty ARRAY is the instruction to clear.
@@ -95,11 +95,11 @@ function bindingOf(value, label) {
   return value;
 }
 
-// The content a caller asks a page to hold, as ONE hash: the fields planEdits compares — the source, and the name, data sources, model and bindings the caller gave — after the same
+// The content a caller asks a page to hold, as ONE hash: the fields planEdits compares - the source, and the name, data sources, model and bindings the caller gave - after the same
 // normalization the write uses, so the same content hashes the same whether `create` or `update` was given it. A field left `undefined` is the page's own and is not part of it. The
 // caller that keeps this hash with a publish it saw take effect (the build does, in its workspace: host/page-publish-records.js) hands it back as `publishedFingerprint`, and an update
 // that finds the page already holding this content publishes it only if that hash is not the content's. The prefix is the definition's version: a later definition makes every earlier
-// hash unequal, and an unequal hash costs one publish, nothing worse. `hash`: the SHA-256 (text → lower-case hex) to name it with — a host's own where it has no Node
+// hash unequal, and an unequal hash costs one publish, nothing worse. `hash`: the SHA-256 (text -> lower-case hex) to name it with - a host's own where it has no Node
 // crypto (engine/support/sha256.js, loaded in that host's realm); the engine's otherwise, the same function.
 function contentFingerprint(fields, hash = defaultSha256) {
   const content = {};

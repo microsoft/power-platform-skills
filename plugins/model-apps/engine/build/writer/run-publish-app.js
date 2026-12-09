@@ -51,14 +51,14 @@ function setupPublishAndApp(run) {
 
   // Solution membership of the components this run REUSES (solution-membership.js): read once, at first use,
   // and a component the solution is PROVEN to hold is not added again. A component this run creates is added
-  // directly — a component made a moment ago cannot already be a member — with one exception: the page
+  // directly - a component made a moment ago cannot already be a member - with one exception: the page
   // manifest is persisted after every page create and once more at the end (persistPageManifest), so it always
   // goes through `ensureSolutionComponent`, and a build that deploys pages makes the read even when it is the
   // first. That costs a read and never an add: a manifest the solution lacks is still added.
   //
   // A reused view, chart or form is also proven by its TABLE: one the build created is held by the solution with
   // all its subcomponents, which the platform does not list one by one, so these three have no row of their own to
-  // find. The membership asks for the table's MetadataId — the `objectid` of the table's row — only when it needs
+  // find. The membership asks for the table's MetadataId - the `objectid` of the table's row - only when it needs
   // it, once per table, through the raw client the build already uses for table metadata (`tableRefs`). A client
   // without `get`, a table that does not resolve, any failure at all: no proof, and the component is added.
   const resolveTableId = async (logical) => (await tableRefs(requestClientOf(provision), [logical])).get(String(logical).toLowerCase()).metadataId;
@@ -117,14 +117,14 @@ function setupPublishAndApp(run) {
 
   // With --publish, phase 8 publishes the table of every view and form the reconcile paths touch (an entity
   // PublishXml ships every pending customization on that table), so a reconcile's own publish would only
-  // repeat it, one ~2.5 s PublishXml per artifact. It is deferred to phase 8 and recorded as owed — the same
-  // record the default-view enrichment (4b) keeps — so a build that halts first still gets it published by its
+  // repeat it, one ~2.5 s PublishXml per artifact. It is deferred to phase 8 and recorded as owed - the same
+  // record the default-view enrichment (4b) keeps - so a build that halts first still gets it published by its
   // caller (settleOwedPublishes); and the owed table is itself a phase 8 target, so deferring cannot leave an
   // entity out of it.
   //
   // One artifact publishes its whole table, so the record keeps the first artifact deferred onto the table as the
   // target and collects the NAMES of every one (`view Open Tickets`, `form Ticket events`, `default views of
-  // new_ticket`, …): when that publish fails — or cannot be confirmed — the line says which saved changes are not
+  // new_ticket`, ...): when that publish fails - or cannot be confirmed - the line says which saved changes are not
   // live, as the per-artifact publish it replaces did, instead of naming whichever form happened to stand for the
   // table (publishTargets). The reconcile paths and the default-view enrichment (4b) both owe through this, so the
   // record is the same whichever of them reaches the table first.
@@ -147,7 +147,7 @@ function setupPublishAndApp(run) {
   const reconciledTables = new Set();
   const publishReconciled = async (type, id, entityLogical, label) => {
     const logical = String(entityLogical || '').toLowerCase();
-    // A routed table: the managed publisher pays it — now, as this publish would have been, or with phase 8 (the plain
+    // A routed table: the managed publisher pays it - now, as this publish would have been, or with phase 8 (the plain
     // refusal below remembers it as wanted).
     if (logical && isRouted(logical)) {
       owed.barrier.allow(logical, label);
@@ -209,7 +209,7 @@ function setupPublishAndApp(run) {
     const { failed } = await tablePublication.sdk(targets, null, { tableOf, observed: 'sdk-before-app' });
     if (!failed.length) return;
     // A table whose publish the SDK refused (by value: it never throws for one) still holds its saved labels
-    // unpublished, and the app's publish below would strand them for good — so the build stops before it writes the
+    // unpublished, and the app's publish below would strand them for good - so the build stops before it writes the
     // app. Nothing is lost: the halt carries every table this run owes (runSdkBuild), the CLI re-runs a transient
     // refusal at once, and once no retry follows it publishes them without the app (settleOwedPublishes).
     throw reconciledPublishHalt(failed, { checked: tablePublication.checked });
@@ -217,13 +217,13 @@ function setupPublishAndApp(run) {
 
   // ...and the tables the app is PROVEN to hold a form or chart of, and the charts this run wrote. The measured strand follows from the order of the
   // publishes, not from who saved the label. The app's publish ships the forms it holds, so a label a maker saved in Maker and never published on one
-  // of them can be held back the same way by the app's publish — the sitemap finalize of every rebuild of an existing app, the create of a new one, the
+  // of them can be held back the same way by the app's publish - the sitemap finalize of every rebuild of an existing app, the create of a new one, the
   // hidden-table pin. The chart is the case 2.13.0 left unmeasured: its description is a PATCH of the saved row, made in the charts phase, and was
   // published only with phase 8, after the app's own publish; whether the platform holds that text back as it holds a form's labels was not measured,
   // so the table of a chart this run wrote is published before the app too. So the app step publishes, in ONE PublishXml before it writes the app, the
   // tables the reconcile published, the tables of the charts this run wrote, and the tables whose forms or charts the app holds once this build has
   // written it: those its component list on the server proves it holds (readAppFormChartTables), whether or not the spec names the table, and those whose
-  // Main forms the build's own write of the app adds (appPushTables: the tables of the Entity entries of the navigation that write SENDS, which the SDK expands when it writes the app) — the forms
+  // Main forms the build's own write of the app adds (appPushTables: the tables of the Entity entries of the navigation that write SENDS, which the SDK expands when it writes the app) - the forms
   // of the second kind are not in the component list yet, so no read could prove them, and an existing form that is live with a label saved and not
   // published would be pinned and published by this very write: the same strand, inside one build (preAppTables).
   // Only a form or chart the app holds, or is about to hold, counts, because a table's publish ships everything saved on it, whoever saved it: naming a
@@ -231,8 +231,8 @@ function setupPublishAndApp(run) {
   // only declared, nor the target of a lookup column, nor one only a page reads (the pages phase pins its default VIEW, which is no form or chart), nor one
   // that only `app.tables` pins (a table component: the SDK expands no form of it). The components are read for an EXISTING app, on every build that
   // publishes: a new app has nothing on the server to read, and what it is created with are the forms and charts this build creates or reconciles,
-  // which are covered above, and the Main forms its own write adds. The read is complete or it does not count — a component the lookup cannot place, or
-  // places ambiguously, and a row of the component list that cannot be placed, make it unreadable — and then the request names what the build changed and what its write
+  // which are covered above, and the Main forms its own write adds. The read is complete or it does not count - a component the lookup cannot place, or
+  // places ambiguously, and a row of the component list that cannot be placed, make it unreadable - and then the request names what the build changed and what its write
   // of the app adds, and the build says which proof failed (describeUnreadAppComponents). A write adds Main forms only when it PUSHES the app through the SDK, and then those of the
   // tables of the navigation IT sends, which is not always the spec's, so each writer says which tables its write adds forms of (`addedTables`): the spec's navigation for the writers that write
   // the spec's app (the create, the app step's push and the pages finalizer's: appWriteTables); the navigation the SERVER holds for the placement of a default view the app lost, which fetches
@@ -245,8 +245,8 @@ function setupPublishAndApp(run) {
   // publishes took 10-19 s, one envelope 3.6-3.8 s, as the SDK measured).
   //
   // EVERY write of the app asks for it (appWriters, below), and each asks for what ITS write needs: a build whose app step has made the request sends nothing more, because the
-  // later writers add only the tables it did not name, which on a full build is none; a run that reaches the app by another writer first — the changed-only re-upload of a page
-  // that has to pin a view the app lost has no app step at all — makes the request there, before that writer's first write. The tables a request named are remembered even when it
+  // later writers add only the tables it did not name, which on a full build is none; a run that reaches the app by another writer first - the changed-only re-upload of a page
+  // that has to pin a view the app lost has no app step at all - makes the request there, before that writer's first write. The tables a request named are remembered even when it
   // was refused: the refusal is said once, and a later writer does not send the same request again. Concurrent writers cannot interleave (`beforeApp` runs them one after the other).
   //
   // By name through the raw client rather than the SDK's artifact publish, which names a table only through a form, view or chart that
@@ -254,13 +254,13 @@ function setupPublishAndApp(run) {
   // It is the request the SDK's envelope sends for tables. What it does not do is re-baseline the workspace copies of the views and forms
   // it publishes (the SDK does, so that a push after a publish is not refused as stale): nothing pushes one again in this run, and the
   // next run fetches each one before it edits it. If the request is refused, nothing is assumed published: the reconciled tables go
-  // through the SDK as before, so a refusal of THEIRS still stops the build before the app, and the others — what this build saved on them, and
-  // what other people saved — only get a warning that says the protection did not apply and what that leaves open (describePreAppRefusal).
+  // through the SDK as before, so a refusal of THEIRS still stops the build before the app, and the others - what this build saved on them, and
+  // what other people saved - only get a warning that says the protection did not apply and what that leaves open (describePreAppRefusal).
   // Stopping every build over a table it did not change would be out of proportion, and the client has already re-sent a throttled request.
   // Only with --publish: without it nothing here publishes a table the build did not change, as `--publish` gates the bulk publish; and an
   // SDK with no raw client (a test double) publishes the reconciled tables as before. The gate is the flag and not the publish phase: a run that does not have the
   // phase (the changed-only re-upload of a page) and still writes the app is protected when it was asked to publish. It is checked FIRST: what a write adds (`addedTables`, a function
-  // for that reason) is worked out only once the request is going to be made, so a run that does not publish prepares nothing for it — and a writer that applies none of the spec's
+  // for that reason) is worked out only once the request is going to be made, so a run that does not publish prepares nothing for it - and a writer that applies none of the spec's
   // `app.mainForms` list never looks its names up, which would fail a repair over a form renamed on the server that the repair has no use for.
   const namedBeforeApp = new Set();
   let appHolds; // what the app holds, read by the first writer that finds the app on the server: { tables, forms }, or {} when it could not be read or there was nothing to read
@@ -286,7 +286,7 @@ function setupPublishAndApp(run) {
           }
         }
       };
-      // An app write or publish puts live the saved forms the app holds, ahead of their table's publish — which, for a table whose publish is withheld in this run (owed.barrier), would leave the
+      // An app write or publish puts live the saved forms the app holds, ahead of their table's publish - which, for a table whose publish is withheld in this run (owed.barrier), would leave the
       // forms' saved labels unpublished for good. So while a table is withheld, an app that holds, or whose write adds, a form of it is not written. A declared dashboard that did not settle or publish in
       // this run is withheld the same way (host/dashboard-reconcile.js): a new app pins every dashboard the build resolved (and names the ones its navigation shows), and its publish would put that
       // dashboard's saved layer live. Only a withheld id counts, so a build with no declared dashboard is checked as before; an existing app whose holdings are not read is held while any dashboard is withheld.
@@ -374,7 +374,7 @@ function setupPublishAndApp(run) {
       // refuses it without --allow-destructive; this stops a caller that skipped that gate before the push writes anything of the app.
       if (mainFormsOnUpdate === 'exact' && opts.allowDestructive !== true && !appsCreatedByThisRun.has(String(appId).toLowerCase())) {
         const tables = Object.keys((spec.app && spec.app.mainForms) || {}).map((table) => table.toLowerCase()).join(', ');
-        throw new BuildHalt(`app ${name}: "mainFormsOnUpdate": "exact" takes the other Main forms of ${tables} out of the existing app's membership (no form is deleted) — refusing without --allow-destructive`,
+        throw new BuildHalt(`app ${name}: "mainFormsOnUpdate": "exact" takes the other Main forms of ${tables} out of the existing app's membership (no form is deleted) \u2014 refusing without --allow-destructive`,
           { phase: 'app-shell', code: 'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', retry: RETRY.NEVER });
       }
       const mainFormsByTable = await run.resolvedMainForms();
@@ -424,7 +424,7 @@ function setupPublishAndApp(run) {
     // publication like any other app publish: an accepted one must prove an exact Main-form list again, and a failed one leaves it unproven. A placement that sent no publish
     // reports nothing, and an app with no exact list has nothing the report changes.
     // An app that holds an exact Main-form obligation is not published by the backend's SDK at all: that SDK does not hold the obligation, so it would send the PublishXml this
-    // build's SDK withholds. Its publish is handed back (`publishApp`) to appPublication.publishApp, which asks the build's SDK — sending nothing while it withholds — and reports the
+    // build's SDK withholds. Its publish is handed back (`publishApp`) to appPublication.publishApp, which asks the build's SDK - sending nothing while it withholds - and reports the
     // answer itself, so it is not reported a second time. An app without one is published by the backend exactly as before.
     async placeViews(genpage, appId, options) {
       const guarded = appPublication.holdsExact(appId);

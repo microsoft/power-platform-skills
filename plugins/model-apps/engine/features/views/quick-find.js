@@ -3,21 +3,21 @@
 //
 //   entities[].quickFind              { findColumns: ['name', 'emailaddress1'] }
 //   entities[].searchEnabled          true | false
-//   entities[].changeTrackingEnabled  true   (only `true` — tracking cannot be switched off)
+//   entities[].changeTrackingEnabled  true   (only `true` - tracking cannot be switched off)
 //
 // The Quick Find FIND columns are what a grid's search box (and a lookup's search) match typed
 // text against. They live in the table's Quick Find VIEW, in its `<filter isquickfindfields="1">`;
 // the SDK models that filter as `ViewArtifact.findColumns` (cds-maker-sdk.d.ts) and refuses a typed
 // write it cannot represent faithfully (`view-find-filter-unsupported`). This module:
-//   1. resolves the ONE Quick Find view by the SDK's exact-one rule — the single listed view with
+//   1. resolves the ONE Quick Find view by the SDK's exact-one rule - the single listed view with
 //      `queryType === 4 && isDefault` (a table can hold several querytype-4 views, and more than
 //      one default; zero or several is ambiguous, and nothing is guessed);
 //   2. fetches it, and writes `findColumns` only when the declared list differs from the stored
 //      one, so an ordinary rebuild sends nothing;
 //   3. records the Quick Find view's publication (Quick Find uses the list once the view is published;
 //      the view's publish publishes its table).
-// The rest of the view — its template conditions (`statecode eq 0`), columns, sort and the find
-// filter's own attributes — round-trips through the SDK's bags untouched.
+// The rest of the view - its template conditions (`statecode eq 0`), columns, sort and the find
+// filter's own attributes - round-trips through the SDK's bags untouched.
 //
 // Search (searchEnabled/changeTrackingEnabled) is a TABLE flag written by the table phase; this
 // module only checks the request against the table's live settings (`checkSearchRequest`): turning
@@ -134,7 +134,7 @@ async function planQuickFind({ entity, quickFind, sdk }, ctx = {}) {
   }
   const removed = plan.stored.filter((c) => !plan.desired.includes(c));
   if (plan.desired.length === 0 && !isAuthorized(ctx.authorizedDestructive, key)) {
-    // An empty list leaves the search box matching nothing — destructive, so it needs the build's
+    // An empty list leaves the search box matching nothing - destructive, so it needs the build's
     // normal plan authorization.
     plan.refused.push(refusal(key, 'quick-find-empty-not-authorized', 'an empty find list removes every Quick Find column; it needs approval'));
     return plan;
@@ -171,7 +171,7 @@ async function applyQuickFindPlan(plan, sdk) {
   try {
     await sdk.updateElement('view', plan.viewId, '/findColumns', plan.desired.slice());
   } catch {
-    // The SDK validates the list as it is written (a duplicate, a non-name) — a local refusal.
+    // The SDK validates the list as it is written (a duplicate, a non-name) - a local refusal.
     result.refused.push(refusal(plan.key, 'quick-find-rejected', 'the SDK refused the find list before anything was sent'));
     return result;
   }

@@ -414,7 +414,7 @@ function createLeaseThemes({ run, client } = {}) {
   if (!run || typeof run.themeRead !== 'function' || client === null || typeof client !== 'object') {
     throw notComposed('the theme runs need the build\'s run and the root\'s Dataverse session');
   }
-  // Each SDK a lease was handed → { base, view, ready, seen }: keyed by the very object the lease hands out, so a copy or a wrapper
+  // Each SDK a lease was handed -> { base, view, ready, seen }: keyed by the very object the lease hands out, so a copy or a wrapper
   // of it is no lease's SDK.
   const handed = new WeakMap();
   function readsOf(base) {

@@ -10,7 +10,7 @@
 //   createTerminalAuthority the two terminal continuations between the configuration and managed create families.
 //
 // Every refusal here is made BEFORE anything of the caller's (its URL, its options) is read, and is a plain Error with a `code`
-// — never the Power Apps client's own "no token" error. That matters to scripts/host/sdk-first.js: it sends a read to pac only for
+// - never the Power Apps client's own "no token" error. That matters to scripts/host/sdk-first.js: it sends a read to pac only for
 // a refusal the SDK raised about its ROUTE, or for that exact "no token" error (connectivityRefusal). A lease that was revoked is
 // neither, so a read on a finished lease is thrown to its caller and is never answered by pac instead.
 
@@ -89,14 +89,14 @@ function fallbackUnlessCancelled(cancelled, fromPac) {
   };
 }
 
-// ── Attempt leases ──
+// -- Attempt leases --
 // The build runs each attempt (and its pre- and post-work) inside ONE lease: a scope of the root's view held open for as long as
 // the work runs, through which every port, SDK and task of that work reaches the root. The lease is a state machine; each
 // operation answers from the state it finds, before it reads anything of its caller's:
 //
-//   idle | finished-ok ──withAttempt──▶ opening ──projection built──▶ ready ──work settles, or cancel()──▶ finishing ──▶ finished-ok
-//   opening ──make/init failure, or cancel()──▶ failed-open                                        finishing ──▶ finished-failed
-//   any ──settle()──▶ ended   (settle first lets an opening or a finishing lease complete)
+//   idle | finished-ok --withAttempt--> opening --projection built--> ready --work settles, or cancel()--> finishing --> finished-ok
+//   opening --make/init failure, or cancel()--> failed-open                                        finishing --> finished-failed
+//   any --settle()--> ended   (settle first lets an opening or a finishing lease complete)
 //
 //   withAttempt   idle, finished-ok: opens (from finished-ok after a NEW attempt of the run)   opening, ready, finishing: lease-busy
 //                 failed-open, finished-failed: lease-failed                                    ended: WRITE_ROOT_CLOSED
@@ -192,13 +192,13 @@ function createAttemptLeases(parts) {
 
   async function releaseAll(lease, step) {
     // Closed to adoption first: a thing made after this (a reader whose making outlived the lease) is refused by `adopt`, and its
-    // maker frees it — it is never pushed onto a list that has already been released.
+    // maker frees it - it is never pushed onto a list that has already been released.
     lease.drained = true;
     // Newest first, each once: the list is emptied before the first is called, so a second finish finds nothing to free.
     for (const release of lease.releases.splice(0).reverse()) await step('release', release);
   }
 
-  // The lease retires — its state decided and the next lease let in — only once BOTH its finish and its work have returned: a
+  // The lease retires - its state decided and the next lease let in - only once BOTH its finish and its work have returned: a
   // cancel finishes a ready lease (its scope sealed and closed) while its work may still be running, and a sibling opened then
   // would overlap it.
   function retire(lease) {
@@ -365,14 +365,14 @@ function createAttemptLeases(parts) {
 }
 
 
-// ── Terminal continuations (configuration ⇄ managed create) ──
+// -- Terminal continuations (configuration <-> managed create) --
 // Two operations cross from one family's scope into the other's, and each is a TERMINAL: it performs one fixed operation, bound
 // when it was minted, and nothing else.
 //
-//   C → M  a configuration variable's value row, claimed from the managed store (managed-create-context.js `claimValue`), is
+//   C -> M  a configuration variable's value row, claimed from the managed store (managed-create-context.js `claimValue`), is
 //          sent as ONE planned POST inside a managed create set: `claimValue` answers `{claimed, terminal}`, `valueWrite(claimed,
 //          terminal, {label})` performs it.
-//   M → C  a protected configuration create opens its managed set and, inside it, pushes the artifact the set was opened for:
+//   M -> C  a protected configuration create opens its managed set and, inside it, pushes the artifact the set was opened for:
 //          `creates.run(desc, work)` hands `work` a creation-bound writer; the set hands its send a grant; `writer.push(grant)`
 //          performs the one push `pushArtifact(kind, id)`.
 //
@@ -380,7 +380,7 @@ function createAttemptLeases(parts) {
 // by the fields of what it is handed: a copied record with equal fields, a writer spread into another object, a grant or a
 // terminal of another set, claim, lease or root is refused `continuation-refused` before either side is spent or marked, and
 // before anything else of the call (its label) is read. What is NOT claimed: a caller that forwards a whole matching pair
-// (claimed + terminal, writer + grant) can still perform that pair's own operation — exactly that one, once — and is not
+// (claimed + terminal, writer + grant) can still perform that pair's own operation - exactly that one, once - and is not
 // detected; JavaScript cannot tell a forwarded capability from its holder.
 const { createEditTerminals, EDIT_CODES, unsent } = require('./edit-writer.js');
 const TERMINAL_CODES = Object.freeze({
@@ -420,10 +420,10 @@ function createTerminalAuthority(parts) {
   const { postValue, deleteCode } = parts || {};
   if (typeof postValue !== 'function' || typeof deleteCode !== 'string') throw new TypeError('createTerminalAuthority: postValue and deleteCode are required');
   let entrance = null;
-  // claimed object → record, terminal → record: the two must lead to the SAME record (their mutual association).
+  // claimed object -> record, terminal -> record: the two must lead to the SAME record (their mutual association).
   const claims = new WeakMap();
   const terminals = new WeakMap();
-  // writer → creation, grant → set state.
+  // writer -> creation, grant -> set state.
   const writers = new WeakMap();
   const grants = new WeakMap();
   // The latest record claimed for each token, per lease: an older record of a token claimed again is no longer current. Keyed by
@@ -480,7 +480,7 @@ function createTerminalAuthority(parts) {
 
   function port(lease) {
     if (!lease || typeof lease.ready !== 'function' || typeof lease.store !== 'function' || typeof lease.open !== 'function') throw new TypeError('port: a lease with ready, store and open is required');
-    // Decided once per lease: `managed ⇒ bound protected writer or refusal` — a protected-eligible build whose store is not
+    // Decided once per lease: `managed => bound protected writer or refusal` - a protected-eligible build whose store is not
     // latched stops; it never falls to a plain push.
     const mode = lease.managed ? (lease.store() ? 'protected' : 'missing') : 'plain';
 
@@ -508,7 +508,7 @@ function createTerminalAuthority(parts) {
     }
 
     function valueWrite(claimed, terminal, opts) {
-      // (1) Both identities, their association, liveness — before either is spent and before `opts` is read.
+      // (1) Both identities, their association, liveness - before either is spent and before `opts` is read.
       const record = claims.get(claimed);
       if (!record || terminals.get(terminal) !== record || record.used || record.lease !== lease) return Promise.reject(refused('a value write'));
       if (!lease.ready()) return Promise.reject(refusal(TERMINAL_CODES.LEASE, 'a value write was refused unsent: its lease is not ready'));
@@ -549,7 +549,7 @@ function createTerminalAuthority(parts) {
           return { result, settled: edits.settled(creation) };
         }
         // The protected body gets a creation-bound `openSet` (no creation to substitute) and the wrapper that passes the
-        // writer to `work` — the body itself forwards only the grant.
+        // writer to `work` - the body itself forwards only the grant.
         const openSet = (args, send) => {
           if (!creation.live || creation.set !== null) return Promise.reject(refused('a managed set'));
           // The set is reserved before anything the caller handed over is read, and its target is read once: a second openSet

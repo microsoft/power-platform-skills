@@ -2,13 +2,13 @@
 // The SDK a verify reader reads through, with each table's first record read single-flighted (engine/verify/verify-reader.js). Pure.
 
 // The SDK resolves a table's EntitySetName with one metadata GET before the table's first record read, and
-// remembers only the ANSWER — so reads of one table that start together each ask for it. Verify's checks
+// remembers only the ANSWER - so reads of one table that start together each ask for it. Verify's checks
 // overlap, and many of them read the same table (every view reads `savedquery`, every persona `role`), so
 // the first read of each table goes by itself and the others start when its answer is cached: the same
 // requests as when the checks ran one after another, not one extra per overlapping read.
 //
 // A first read that FAILS cached nothing, so the next waiting read becomes the first and the failure is
-// never shared — each check still reports the outcome of its own read. Everything but `queryRecords`
+// never shared - each check still reports the outcome of its own read. Everything but `queryRecords`
 // is the SDK's own, bound to it.
 function singleFlightFirstReads(sdk) {
   if (!sdk || typeof sdk.queryRecords !== 'function') return sdk;

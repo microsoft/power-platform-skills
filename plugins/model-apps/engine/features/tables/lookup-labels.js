@@ -6,8 +6,8 @@
 // current labels of a table's lookup columns (so a rebuild can tell the build's old default from a maker's
 // label).
 //
-// These are deliberately NARROW reads on the SDK's own client (`sdk.dataverse`) — one keyed read of a
-// table's DisplayName, one `Attributes` read of a table's lookup columns — not
+// These are deliberately NARROW reads on the SDK's own client (`sdk.dataverse`) - one keyed read of a
+// table's DisplayName, one `Attributes` read of a table's lookup columns - not
 // `fetchEntityMetadata`/`findTables`: those are the broad reads documented on `relationshipExists`
 // (entity-provision.js) as the ones that make Dataverse keep only the base-language label of the create
 // that follows, they write the fetched table into the build's workspace, and `fetchEntityMetadata` costs
@@ -23,7 +23,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 //                          { "Label": "Compte",  "LanguageCode": 1036, ... } ],
 //     "UserLocalizedLabel": { "Label": "Compte", "LanguageCode": 1036, ... } }
 // `UserLocalizedLabel` is the label in the CALLING USER's language, which is not necessarily the
-// language the build stamps on the label it writes — so the labels are read by language code instead.
+// language the build stamps on the label it writes - so the labels are read by language code instead.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/label
 function labelsByLcid(label) {
   const out = {};
@@ -69,7 +69,7 @@ async function read(client, url) {
   return { state: 'ok', body: res.body };
 }
 
-// A table's logical name goes into a metadata PATH (`EntityDefinitions(LogicalName='…')`), where no percent-encoding is read as the
+// A table's logical name goes into a metadata PATH (`EntityDefinitions(LogicalName='...')`), where no percent-encoding is read as the
 // name (engine/transport/read-policy.js matches a path literally), so a name is sent only when it has a table name's shape
 // (TABLE_NAME, read without regard to case: letters, digits and `_`); any other is answered as a read that failed, without a request.
 const isTableName = (logical) => typeof logical === 'string' && TABLE_NAME.test(logical.toLowerCase());
@@ -82,7 +82,7 @@ const NOT_A_TABLE = Object.freeze({ state: 'error', why: 'the table name is not 
 // `label` is null when the table carries none (a table every label of which is blank).
 // The label is written to the lookup column the build creates (entity-provision.js), so it is taken only from an answer that names
 // the table asked for (sameODataString: letter case aside). An answer naming another table, or none, is a read that cannot be relied
-// on — an error, never that table's label — and the reason does not quote the answer, so nothing the service sent reaches a message.
+// on - an error, never that table's label - and the reason does not quote the answer, so nothing the service sent reaches a message.
 async function readTableLabel(client, logical, languageCode) {
   if (!isTableName(logical)) return NOT_A_TABLE;
   const got = await read(client, `/EntityDefinitions(LogicalName='${odataLit(logical)}')?$select=LogicalName,DisplayName`);
@@ -94,14 +94,14 @@ async function readTableLabel(client, logical, languageCode) {
 // The labels of some columns of ONE table, each in EVERY language it carries:
 //   GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,DisplayName
 //       &$filter=LogicalName eq 'contoso_projectid' or LogicalName eq 'contoso_ownerid'
-//   -> 200 { "value": [ { "LogicalName": "contoso_projectid", "DisplayName": <Label> }, … ] }     (see labelsByLcid)
+//   -> 200 { "value": [ { "LogicalName": "contoso_projectid", "DisplayName": <Label> }, ... ] }     (see labelsByLcid)
 // This is the read the vendored SDK itself makes for column hints (`readColumnHints`: one `Attributes`
 // request filtered by logical name, in batches of 40), so one request covers every lookup of a table where
 // a keyed read per lookup cost one each on every rebuild. `DisplayName` is declared on the base
 // AttributeMetadata type, so no cast is needed, and a column the table lacks is simply absent from `value`.
-// All languages, not one: the rebuild repair applies only to a label written in a single language — the old
-// default was — and must be able to see that a second one is there.
-// Returns { state: 'ok', byColumn: Map(logical -> { "1033": "…" }) } | { state: 'absent' } (the TABLE is not
+// All languages, not one: the rebuild repair applies only to a label written in a single language - the old
+// default was - and must be able to see that a second one is there.
+// Returns { state: 'ok', byColumn: Map(logical -> { "1033": "..." }) } | { state: 'absent' } (the TABLE is not
 // there) | { state: 'error', why }.
 const COLUMN_READ_BATCH = 40;
 async function readColumnLabels(client, entityLogical, columnLogicals) {
@@ -138,7 +138,7 @@ async function readColumnLabels(client, entityLogical, columnLogicals) {
 // A failed read is reported ONCE per table through `warn` and cached as "no label", so a lookup to a
 // table the environment would not answer for falls back to a humanized name rather than failing a
 // build over a label. An answer for another table is such a failed read: the lookup is labelled exactly as
-// for a table not found (the spec-derived name), with the warning — no label the service sent is written.
+// for a table not found (the spec-derived name), with the warning - no label the service sent is written.
 function makeTableLabelReader({ provision, languageCode, warn }) {
   const client = provision && requestClientOf(provision);
   if (!client || typeof client.get !== 'function') return null;

@@ -4,7 +4,7 @@
 // WHY this exists: `/app-builder` Phase 1.5 dispatches the SAME worker `/genpage` uses
 // (agents/genpage-page-builder.md). That worker's documented input contract is a plan document
 // (`## Per-Page Specifications` in references/plan-schema.md) plus an explicit Data mode, target
-// file, working directory and plugin root — it does NOT read an App Spec. Before this adapter,
+// file, working directory and plugin root - it does NOT read an App Spec. Before this adapter,
 // Phase 1.5 dispatched "the page-builder" with App Spec fragments, so the worker's required inputs
 // were never supplied and an intent page could silently never become `.tsx` (the deploy profile
 // then fails because `source.kind` is still `intent`). Rather than fork the worker, we project the
@@ -73,13 +73,13 @@ function mdText(value, fallback = '') {
 }
 
 // Identity values (page key, entity logical name) end up in `PAGEREF_<key>` tokens and in
-// `--data-sources`, so they must be strict identifiers — not merely escaped. A spec that violates
+// `--data-sources`, so they must be strict identifiers - not merely escaped. A spec that violates
 // this is a hard error rather than something we silently mangle, because a mangled key produces a
 // PAGEREF the build cannot resolve.
 const IDENT_RE = /^[A-Za-z0-9_-]+$/;
 function assertIdentitySafe(kind, value) {
   if (!IDENT_RE.test(String(value || ''))) {
-    throw new Error(`buildPagePlan: unsafe ${kind} "${value}" — must match ${IDENT_RE} (letters, digits, _ and -)`);
+    throw new Error(`buildPagePlan: unsafe ${kind} "${value}" \u2014 must match ${IDENT_RE} (letters, digits, _ and -)`);
   }
   return String(value);
 }
@@ -95,15 +95,15 @@ function pageKey(p) {
 
 function pageFile(p) {
   // A pinned codeFile (edit / download round-trip) is preserved so we write where the page really
-  // lives. It is NOT the identity — see pageKey().
+  // lives. It is NOT the identity - see pageKey().
   const existing = p.source && p.source.kind === 'tsx' && p.source.codeFile;
   return existing || `${pageKey(p)}.tsx`;
 }
 
 // Where the plan says a page lives. An intent page is written at pageFile(p). An implemented page is
 // listed for the navigation graph only (no worker writes it), and its codeFile is shown in the one
-// spelling the page-file rule accepts: `pages\home.tsx` and `pages/../pages/report.tsx` — which the
-// spec gate accepts — become `pages/home.tsx` and `pages/report.tsx`, so the plan still passes the
+// spelling the page-file rule accepts: `pages\home.tsx` and `pages/../pages/report.tsx` - which the
+// spec gate accepts - become `pages/home.tsx` and `pages/report.tsx`, so the plan still passes the
 // schema validator that polices this same rule.
 function normalizePageFile(f) {
   return normalizePath(String(f).trim().replace(/\\/g, '/'));
@@ -115,16 +115,16 @@ function planFile(p) {
 
 // The rule is the one host/page-file-targets.js applies, shared with /genpage's pre-dispatch gate and the plan
 // validator; its lexical half is engine/features/pages/page-file-rules.js. No disk check is handed in: this
-// module is PURE, so only the lexical and collision checks run here — the realpath check is I/O and belongs
+// module is PURE, so only the lexical and collision checks run here - the realpath check is I/O and belongs
 // to check-page-files.js, which the genpage flow runs before it dispatches workers. Collisions are named
 // apart because they involve two pages.
 //
 // Only a page a worker will WRITE (an intent page) is held to the whole rule. An implemented page is in
 // the plan for the navigation graph only, and its codeFile already passed the spec gate's own
 // confinement check (codeFileConfined, app-spec.js), which accepts the Windows spelling `pages\home.tsx`
-// — refusing that here blocked /app-builder for a spec the gate had accepted. Implemented files are
+// - refusing that here blocked /app-builder for a spec the gate had accepted. Implemented files are
 // passed as `built`: normalized, checked first by the lexical rules and for collisions, so a new page is
-// never written over one — but not by the write-target rules, such as the `.tsx` extension.
+// never written over one - but not by the write-target rules, such as the `.tsx` extension.
 function validatePageTargets(pages) {
   const targets = pages.map((p) => {
     const implemented = Boolean(p.source && p.source.kind === 'tsx' && p.source.codeFile);
@@ -133,9 +133,9 @@ function validatePageTargets(pages) {
   const [problem] = pageTargetProblems(targets.filter((t) => !t.implemented).map((t) => t.file),
     { built: targets.filter((t) => t.implemented).map((t) => t.file) });
   if (!problem) return;
-  if (problem.code === 'collision') throw new Error(`buildPagePlan: case-insensitive page file collision — ${problem.message}`);
+  if (problem.code === 'collision') throw new Error(`buildPagePlan: case-insensitive page file collision \u2014 ${problem.message}`);
   const owner = targets.find((t) => String(t.file).trim() === problem.file);
-  throw new Error(`buildPagePlan: unsafe page file for "${owner ? owner.key : problem.file}" — ${problem.message}`);
+  throw new Error(`buildPagePlan: unsafe page file for "${owner ? owner.key : problem.file}" \u2014 ${problem.message}`);
 }
 
 /** Entities a page reads, as the plan's comma-separated logical names (or the literal "mock data").
@@ -170,7 +170,7 @@ function navTargets(p) {
 //
 // The canonical field set is fixed and validated (app-spec.js rejects unknown keys):
 // `accentColor`, `density`, `cornerRadius`, `darkMode`, `layout`, `style`. The first five are tokens the user
-// approved during authoring, so every generated page must apply them — a page that ignores them is
+// approved during authoring, so every generated page must apply them - a page that ignores them is
 // visually inconsistent with the rest of the app and with the model-driven shell. `style` is the maker's own
 // look in words (AB#6320143): it leads the line as `Maker-requested:`, which the page-builder applies instead of
 // the default model-driven look (references/rules.md, "Maker-requested styling"); without it the pages keep that look.
@@ -188,12 +188,12 @@ function designPreferences(design) {
   const style = typeof d.style === 'string' ? mdText(d.style) : '';
 
   return {
-    // Always name Fluent UI V9 — it is the required component library, not a preference — then
+    // Always name Fluent UI V9 - it is the required component library, not a preference - then
     // append the approved tokens so the worker has a single authoritative styling line.
     styling: style
       ? `Maker-requested: ${style}${tokens.length ? ` (Fluent UI V9 components; also ${tokens.join('; ')})` : ' (Fluent UI V9 components)'}`
       : tokens.length
-        ? `Fluent UI V9 tokens — ${tokens.join('; ')}`
+        ? `Fluent UI V9 tokens \u2014 ${tokens.join('; ')}`
         : 'Fluent UI V9 defaults; clean, content-first layout',
     layout: d.layout ? `${mdText(d.layout)} layout, responsive` : null,
     features: 'Search, sorting and filtering where the page lists records',
@@ -250,10 +250,10 @@ function buildPagePlan(spec, opts = {}) {
   // /app-builder provisions the data model in Phase 1.5 step 1 (`--stage data --apply`) BEFORE the
   // workers run, so there is never entity work left for the entity-builder in this flow.
   out.push('## Entity Creation Required');
-  out.push('No entity creation required — all entities already exist.', '');
+  out.push('No entity creation required \u2014 all entities already exist.', '');
 
   // Every entity a page reads already exists by the time the workers run (see above), so the whole
-  // set is "existing" — this is what drives RuntimeTypes generation. "None" when every page is mock.
+  // set is "existing" - this is what drives RuntimeTypes generation. "None" when every page is mock.
   const existing = [...new Set(pages.flatMap((p) => (Array.isArray(p.dataSources) ? p.dataSources : [])).map(lc).filter(Boolean))];
   out.push('## Existing Entities');
   out.push(existing.length ? existing.join(', ') : 'None', '');
@@ -280,7 +280,7 @@ function buildPagePlan(spec, opts = {}) {
   out.push('| Page | Sample | Reason |');
   out.push('|------|--------|--------|');
   for (const p of pages) {
-    // Sample names are validated against samples/ by write-page-plan.js before the plan is written —
+    // Sample names are validated against samples/ by write-page-plan.js before the plan is written -
     // naming a file that does not exist makes the worker's Step 3 read fail.
     const mock = pageDataMode(p) === 'mock';
     const sample = mock ? '7-responsive-cards.tsx' : '9-list-with-caching.tsx';
@@ -302,13 +302,13 @@ function buildPagePlan(spec, opts = {}) {
     out.push(`- **Needs caching:** ${needsCaching(p)}`);
     out.push(`- **Key Features:** ${mdText(p.purpose, 'Present the page data and its primary actions')}`);
     out.push('- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)');
-    out.push(`- **Layout:** ${design.layout ? `${design.layout} — r` : 'R'}esponsive flexbox/grid with relative units (never 100vh/100vw)`);
+    out.push(`- **Layout:** ${design.layout ? `${design.layout} \u2014 r` : 'R'}esponsive flexbox/grid with relative units (never 100vh/100vw)`);
     out.push(`- **Data Binding:** ${pageDataMode(p) === 'mock' ? 'Inline mock arrays' : 'dataApi.queryTable / retrieveRow over the entities above'}`);
     out.push(`- **Interactions:** ${nav.length
       ? `Navigate to ${nav.map((k) => `"PAGEREF_${k}"`).join(', ')} via Xrm.Navigation.navigateTo (pageType "generative"); custom ids go in data:`
       : 'In-page interactions only (no cross-page navigation)'}`);
     // Gate on the DECLARED KEYS, not on `pageInput` being present. `pageInput: { data: {} }` is a
-    // page that takes no caller-supplied context, so "direct entry" is not a distinct mode for it —
+    // page that takes no caller-supplied context, so "direct entry" is not a distinct mode for it -
     // and App Spec validation only demands `directEntry` when at least one key is declared
     // (see app-spec.js, the `inputKeys.length` guard). Keying off presence alone made the plan
     // describe a direct-entry state the contract never required the author to answer for.
@@ -321,7 +321,7 @@ function buildPagePlan(spec, opts = {}) {
       const behavior = de.behavior === 'selector'
         ? 'render a picker/list so the user can choose the record, then show it'
         : 'render an explanatory empty state (do NOT render a broken/blank detail)';
-      out.push(`- **Direct entry (no input):** the page is in the sitemap, so it can be opened from the nav with no \`pageInput\` — ${behavior}.${de.note ? ` ${de.note}` : ''}`);
+      out.push(`- **Direct entry (no input):** the page is in the sitemap, so it can be opened from the nav with no \`pageInput\` \u2014 ${behavior}.${de.note ? ` ${de.note}` : ''}`);
     }
     out.push('');
   }

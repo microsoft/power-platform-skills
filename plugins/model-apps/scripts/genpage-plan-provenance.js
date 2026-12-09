@@ -10,8 +10,8 @@
 //      existing afterwards means this invocation wrote it.
 //   2. `verify` proves the written file targets exactly what the approved plan named and,
 //      for an edit, contains the same ordered change list.
-//   3. For a create plan, `verify` also compares the semantic records both documents carry — what was assumed, each page's
-//      relationship and filter decisions, the lookups it uses (host/genpage-plan-semantics.js) — and, with
+//   3. For a create plan, `verify` also compares the semantic records both documents carry - what was assumed, each page's
+//      relationship and filter decisions, the lookups it uses (host/genpage-plan-semantics.js) - and, with
 //      `--require-assumptions`, requires them of a newly authored plan; with `--lookup-metadata <file>` it checks the observed
 //      lookups against the saved metadata read, and with `--require-observed-lookups` no lookup may still be planned.
 //
@@ -22,7 +22,7 @@
 //   # Genpage Plan / ## User Requirements / ... / ## Pages / ... / ## Per-Page Specifications   (suffixes)
 // (agents/genpage-planner.md Steps 5 and 6; the edit planner likewise, Steps 3 and 4). No two such
 // documents hash equal, so a hash gate halted every approved run. What both documents DO state is
-// what the run will touch — the page files of a create, the page id and proposed changes of an edit.
+// what the run will touch - the page files of a create, the page id and proposed changes of an edit.
 // Compare those structured fields, not contextual text or the whole document.
 
 const fs = require('node:fs');
@@ -37,7 +37,7 @@ const { makeWritesBlocking } = require('./host/output-redaction.js');
 const NODE = Object.freeze({ fs, path, pagesTables });
 const host = () => require('./host/plan-provenance-node.js').planProvenanceHost(NODE);
 
-// What a plan document targets — the create plan's page files, or the edit plan's page id: { kind, targets } or null. `options`:
+// What a plan document targets - the create plan's page files, or the edit plan's page id: { kind, targets } or null. `options`:
 // { kind: 'create' | 'edit' | null, doc: 'preview' | 'written' | null }.
 function planTargets(text, options = {}) {
   return host().planTargets(text, options);
@@ -58,8 +58,8 @@ const VALUE_FLAGS = ['plan', 'approved', 'lookup-metadata'];
 const BOOLEAN_FLAGS = ['require-assumptions', 'require-observed-lookups'];
 
 // `prepare --plan <path>` / `verify --plan <path> --approved @<file> [--require-assumptions] [--require-observed-lookups]
-// [--lookup-metadata <path>]`. Every flag is declared: an unknown one — `--require-assumption`, a typo that would otherwise drop
-// the gate it names without a word — a stray word, or a boolean flag given a value is a usage error (`usage` set), never ignored.
+// [--lookup-metadata <path>]`. Every flag is declared: an unknown one - `--require-assumption`, a typo that would otherwise drop
+// the gate it names without a word - a stray word, or a boolean flag given a value is a usage error (`usage` set), never ignored.
 // A value flag takes the next word whatever it is, as before, so a missing --plan value still reads as "--plan is required".
 function parseArgv(argv) {
   const out = { command: argv[0] || '' };
@@ -84,7 +84,7 @@ function main() {
   let result;
   let usage = false;
   if (args.usage) {
-    result = { ok: false, error: `${args.usage} — ${USAGE}` };
+    result = { ok: false, error: `${args.usage} \u2014 ${USAGE}` };
     usage = true;
   } else if (args.command === 'prepare') {
     result = host().preparePlanProvenance({ planPath: args.plan });

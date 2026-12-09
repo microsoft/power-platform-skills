@@ -35,7 +35,7 @@ const gatesOf = ({ spec, env, workspaceDir, opts }, protectedConfigurationInPlay
 });
 
 // The validation every build runs on load, with the profile its caller asked for. An APPLY never validates under the structural profile: that profile
-// is for reading a spec (teardown, preview), and it takes the findings an earlier release accepted — an unknown key on a view, which the build drops —
+// is for reading a spec (teardown, preview), and it takes the findings an earlier release accepted - an unknown key on a view, which the build drops -
 // as warnings, so a build under it would write the view without that part. The same gate runs before a --changed-only apply may report a success
 // without building (see main), so a spec a build refuses is never certified by a no-op.
 function validateForBuild(spec, opts) {
@@ -62,7 +62,7 @@ function parseLanguageCode(value) {
 // what changed. Only on a real, successful, FULL apply, OR a changed-only fast apply (whose deployed
 // state matches the spec: unchanged artifacts persist idempotently and the changed pages were just
 // re-uploaded). A partial --stage data apply is NOT the whole desired state, so it must not overwrite
-// the snapshot. Gated on EFFECTIVE success (verify passed) — a build that applied but whose auto-verify
+// the snapshot. Gated on EFFECTIVE success (verify passed) - a build that applied but whose auto-verify
 // found a silent partial must NOT record its spec as the deployed baseline. Best-effort:
 // returns whether the baseline was written, and never throws.
 //
@@ -99,10 +99,10 @@ return Object.freeze({ gatePredicates, validateForBuild, parseLanguageCode, pers
 //
 // Extracted from main() so it can be tested by BEHAVIOUR. The first version of this guard was
 // covered only by a source-level test, which proved worthless: both
-// `if (false && …)` and a catch that manufactures `{ ok: true }` passed the whole file. A guard
+// `if (false && ...)` and a catch that manufactures `{ ok: true }` passed the whole file. A guard
 // whose test survives its own removal is not a guard.
 //
-// Throws on anything that is not a definite success — `{ ok: false }`, a thrown error, and a
+// Throws on anything that is not a definite success - `{ ok: false }`, a thrown error, and a
 // missing/malformed return alike. A MISSING snapshot is not one of those: invalidateSnapshot
 // reports `{ ok: true, reason: 'no snapshot to invalidate' }`, so an ordinary first build is
 // unaffected. Halting costs a retry; continuing costs a silently incomplete deployment.
@@ -124,13 +124,13 @@ function assertSnapshotInvalidated(store, workspaceDir) {
   return inv;
 }
 
-// What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never its messages.
-//   ok                                   → success
-//   thrown build-locked/pages-locked     → locked          (another build holds the app; nothing was sent)
-//   thrown BuildHalt with a phase        → halted, haltPhase
-//   { ok: false, error }                 → auth            (the identity preflight refused; runBuildCommand)
-//   { ok: true, verify.ok: false }       → verify-failed   (applied, but the auto-verify found it incomplete)
-//   { ok: false, errors } after a step failed → deploy-failed; before any step → halted at preflight (spec checks, approvals)
+// What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js - never its messages.
+//   ok                                   -> success
+//   thrown build-locked/pages-locked     -> locked          (another build holds the app; nothing was sent)
+//   thrown BuildHalt with a phase        -> halted, haltPhase
+//   { ok: false, error }                 -> auth            (the identity preflight refused; runBuildCommand)
+//   { ok: true, verify.ok: false }       -> verify-failed   (applied, but the auto-verify found it incomplete)
+//   { ok: false, errors } after a step failed -> deploy-failed; before any step -> halted at preflight (spec checks, approvals)
 function completionFor(run, { ok, payload, error }) {
   const steps = run.tally.snapshot();
   const stepErrors = Object.values(steps).some((row) => row.error > 0);
@@ -160,8 +160,8 @@ function completionFor(run, { ok, payload, error }) {
 
 // What the CLI prints for a failure: the error's message and then, for a halt that carries one, the display-only caption-sharing note
 // (engine/managed/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
-// captions, so it is never part of the message — the message is what buildModelApp's journal persists (build-log.jsonl and
-// build-status.json) — and is joined to it here, for the console only, after everything the message says.
+// captions, so it is never part of the message - the message is what buildModelApp's journal persists (build-log.jsonl and
+// build-status.json) - and is joined to it here, for the console only, after everything the message says.
 function haltDisplay(err) {
   const note = captionSharingNoteOf(err);
   return note && err instanceof Error ? new Error(`${err.message}\n${note}`) : err;

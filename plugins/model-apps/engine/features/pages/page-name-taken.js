@@ -1,16 +1,16 @@
 'use strict';
 // The name of a page that a create is about to place in an app, checked against the titles the app's navigation already has.
 //
-// WHY. A page that a create places in an app becomes an entry of that app's navigation, titled with the page's name. The same create run a second time — the way an
-// update is usually mistaken for a create: `--page-id` left out — made a second page and a second entry under the same title, and said nothing: the app then showed
+// WHY. A page that a create places in an app becomes an entry of that app's navigation, titled with the page's name. The same create run a second time - the way an
+// update is usually mistaken for a create: `--page-id` left out - made a second page and a second entry under the same title, and said nothing: the app then showed
 // two "Overview" entries, one of them stale. So a create that places its page asks first, and a title the navigation already has stops it with nothing written.
 //
-// What is compared is the TITLE of each page entry — what the app's users read in the navigation, which the new entry would repeat — in the app's SAVED navigation
+// What is compared is the TITLE of each page entry - what the app's users read in the navigation, which the new entry would repeat - in the app's SAVED navigation
 // (what the designer holds: an entry that was saved and is not published yet is as much in the way as a published one). Titles are compared as a person reads them:
 // case, and space at the ends or repeated inside, make no difference. An entry of another kind (a table, a dashboard) is not a page and is not compared.
 //
 // The titles are read in the environment's BASE language, which is read first: it is the language a placement writes a title in, and the SDK gives each entry the
-// title of one language only — its own default, 1033, when told nothing. Read that way, every entry of an environment whose base language is another has no title,
+// title of one language only - its own default, 1033, when told nothing. Read that way, every entry of an environment whose base language is another has no title,
 // and no name is ever taken.
 //
 // Cost: the environment's languages and one fetch of the app (several GET requests; the fetch an update makes to prove its page is in the app), and no write. A
@@ -18,7 +18,7 @@
 // is written and not placed.
 //
 // It is for a CREATE that places its page, and the caller decides that (scripts/genpage-upload.js). A run that names its page (`--page-id`: an update, or the
-// completion of a create that did not finish) and a create its turn resumes are about a page that exists — the entry with the title may be its own — and are not asked.
+// completion of a create that did not finish) and a create its turn resumes are about a page that exists - the entry with the title may be its own - and are not asked.
 
 const { requirePorts } = require('../../support/required-ports.js');
 
@@ -50,7 +50,7 @@ function unfinishedCreateOf(base, codeFile, pageId) {
  */
 async function checkPageName(args) {
   // Both collaborators are refused at entry, by name, before the environment is asked anything: a backend left out would otherwise
-  // reach the `try` below and read as an environment whose language could not be read — a fake refusal with a wrong remedy.
+  // reach the `try` below and read as an environment whose language could not be read - a fake refusal with a wrong remedy.
   requirePorts('page-name-taken checkPageName', args, { genpage: ['baseLanguage', 'enumeratePages'], base: ['readMarker'] });
   const { genpage, base, appId, title, codeFile, turnId } = args;
   const facts = { ok: false, outcome: 'nothing', appId, ...(turnId ? { turnId } : {}) };

@@ -1,5 +1,5 @@
 'use strict';
-// app.plan — the dry-run build plan: what a build of this spec would create, update or leave alone. Live (the default) it resolves
+// app.plan - the dry-run build plan: what a build of this spec would create, update or leave alone. Live (the default) it resolves
 // create-versus-reuse against the environment, read-only; with `options.livePlan: false` it is the offline, spec-only listing.
 //
 // The plan runs in the engine (engine/build/plan-run.js, plan-body.js): the configuration receipt and the legacy copies read as
@@ -56,7 +56,7 @@ module.exports = {
       changedOnly: { type: 'boolean', description: 'plan the changed-only fast path' },
       // The plan validates it as an apply would, so a dry run says whether the acknowledgment would let the apply through.
       acknowledgeQuarantined: { type: 'string', description: 'the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given' },
-      options: { type: 'object', description: 'the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false' },
+      options: { type: 'object', description: 'the build options of a dry run (phases, livePlan, approvals \u2026), a closed list; apply is absent or false' },
     },
   },
   admitTokens: ADMIT_TOKENS,
@@ -95,7 +95,7 @@ module.exports = {
   // The answer (result-schema.js), the dry-run payload of scripts/host/sdk-build.js runSdkBuildPhases and the configuration-create
   // summary build-model-app.js adds. What the plan lists is drawn from the spec (labels, descriptions, the app's name) and is
   // authored; phases, states and codes are engine values. Everything the environment, a read or the SDK said is a diagnostic: why a
-  // state is unknown (a failed read's message — sdk-build.js annotateLivePlan), a preview's error, the push preview's per-artifact
+  // state is unknown (a failed read's message - sdk-build.js annotateLivePlan), a preview's error, the push preview's per-artifact
   // lists (they carry live ids and captions), the command-state plan's rows and reason, a configuration unit's id and next step. The
   // preview's disclaimer is the engine's own sentence (PUSH_PREVIEW_DISCLAIMER), which push-preview.js takes from the engine.
   result: R.object({

@@ -52,7 +52,7 @@ function snapshotWithheld(read) {
 
 // The root's end with the clean-up failures met around it: `before` ahead of the root's own, `after` (the bases', then the withheld
 // snapshot's) behind. The root attached its own list to the failure it ended with; a list that grew is attached when that failure
-// has none yet and can take one — a frozen failure keeps its shape, and the outcome's `cleanup` carries the list either way.
+// has none yet and can take one - a frozen failure keeps its shape, and the outcome's `cleanup` carries the list either way.
 function joined(settled, before, after) {
   if (before.length === 0 && after.length === 0) return settled;
   const cleanup = Object.freeze([...before, ...settled.cleanup, ...after]);
@@ -94,7 +94,7 @@ function createRootEnd(leases, readWithheld = () => NOTHING_WITHHELD) {
     ended = (async () => {
       const failed = [];
       // The certification read runs in a post lease of its own while the root is still whole. Its failure does not stop the
-      // end — the bases must still be released — but the end is then not clean: an uncertified build is not a success.
+      // end - the bases must still be released - but the end is then not clean: an uncertified build is not a success.
       if (before !== undefined) {
         try {
           if (typeof before !== 'function') throw new TypeError('the read before the end is a function of its lease');

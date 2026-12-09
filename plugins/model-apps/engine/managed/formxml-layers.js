@@ -2,62 +2,62 @@
 // Whether the SAVED FormXML of a systemform is its PUBLISHED one, when the two reads carry the labels of different languages.
 //
 // verify reads a dashboard's tiles through the SDK, whose read is the saved layer (RetrieveUnpublished), and checks them only when that layer
-// IS the dashboard users see: the published row's FormXML (verify-model-app.js, readerFor → dashboardComponents). That comparison used to be
+// IS the dashboard users see: the published row's FormXML (verify-model-app.js, readerFor -> dashboardComponents). That comparison used to be
 // the two texts, byte for byte, and the two reads do not carry the same languages. Measured live, in an organization whose base language is
 // 1033 and which has Spanish (3082) provisioned too, on a dashboard nothing had written since its build created and published it, a cell read:
-//   published (a plain read of the row)  <cell id="{…}" colspan="1" rowspan="1" showlabel="true"><labels><label description="By Priority" languagecode="1033" /></labels><control …
-//   saved (RetrieveUnpublished)          <cell id="{…}" colspan="1" rowspan="1" showlabel="true"><labels><label description="By Priority" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels><control …
-// — a 3082 label in each of its four cells, in the saved read only, and nothing else: without them the saved read was the published FormXML
+//   published (a plain read of the row)  <cell id="{...}" colspan="1" rowspan="1" showlabel="true"><labels><label description="By Priority" languagecode="1033" /></labels><control ...
+//   saved (RetrieveUnpublished)          <cell id="{...}" colspan="1" rowspan="1" showlabel="true"><labels><label description="By Priority" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels><control ...
+// - a 3082 label in each of its four cells, in the saved read only, and nothing else: without them the saved read was the published FormXML
 // exactly. Compared as text, every dashboard of such an organization was "not published", and the jobs whose surface it is failed with it.
 // A form's published read does the same: it carries fewer languages than the form stores (verify-spec.js, "A language the form's read does not
 // carry"; AGENTS.md). See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 //
 // THE RULE. Two equal texts are the same document, as they always were, and nothing is parsed. Otherwise each must be ONE well-formed XML
-// document, read by the plugin's strict XML reader (strict-xml.js); a read that is not one is a difference — the verdict the texts gave before.
+// document, read by the plugin's strict XML reader (strict-xml.js); a read that is not one is a difference - the verdict the texts gave before.
 // The languages the published read CARRIES are the ones its labels name, anywhere in it. A label of the saved read in any other language is one
-// the published read could not show, so it is set aside: its own `<label … />` tag and nothing else, and only a label the platform writes —
+// the published read could not show, so it is set aside: its own `<label ... />` tag and nothing else, and only a label the platform writes -
 // an empty `<label>` of a `<labels>` element whose `languagecode` is a valid LCID (normalizeLanguageCode). Everything that is left is compared as
-// text, byte for byte, as before: a tile, a cell, any element, attribute or text, and a label in a language the published read carries — added,
-// removed or changed — is a change. A published read that carries no language at all sets nothing aside: it does not say which one it shows.
+// text, byte for byte, as before: a tile, a cell, any element, attribute or text, and a label in a language the published read carries - added,
+// removed or changed - is a change. A published read that carries no language at all sets nothing aside: it does not say which one it shows.
 //
 // What this cannot see is a change to a label in a language the published read does not carry (a translation saved and not published): no read
-// verify makes shows it, and it changes nothing verify proves of a dashboard — its tiles' tables, views and charts.
+// verify makes shows it, and it changes nothing verify proves of a dashboard - its tiles' tables, views and charts.
 //
 // THE ROW'S OWN VERSION. The rule above reads two texts, and a text is a PROJECTION for its reader. Measured live in the same organization, for a
 // user whose own language (usersettings.uilanguageid) is the second one, 3082, on a dashboard nothing had written since its publish, the published
-// read carried BOTH languages, the user's own first, and the saved read the stored order, base language first — in every cell:
+// read carried BOTH languages, the user's own first, and the saved read the stored order, base language first - in every cell:
 //   published  <labels><label description="Customers" languagecode="3082" /><label description="Gold Customers" languagecode="1033" /></labels>
 //   saved      <labels><label description="Gold Customers" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels>
 // (the other three cells differ in that order alone). Both languages are carried, so none is set aside, and the texts differ in an order and in one
 // caption's wording: "not published", for that user, on a dashboard that is. No rule over the two texts can say which of two captions is "the"
-// caption — the published reads of forms nobody had edited differed between the two users the same way — but the platform's version tokens say
+// caption - the published reads of forms nobody had edited differed between the two users the same way - but the platform's version tokens say
 // something the texts cannot. The published row and the saved read each answer an `@odata.etag`, the SAME token after a publish,
 // whoever reads; a write to the saved layer moves its token and not the row's, even a write that puts the content back (measured: four writes, four
 // new tokens, the row's unmoved; a publish moved both to one new token). That the saved layer's token moves with each write says nothing about
 // whether a write is guarded by it, and equal tokens cannot say when the saved layer last changed. The same token is not the same content: an app's publish (`<appmodules>`)
 // makes a dashboard's two tokens one WITHOUT copying its saved layer (live-verified: after a saved-only edit and the app's publish, the plain read
 // still answered the old FormXML, at the saved read's token). So when `versions` says the two reads answer the same token, only what the reader's
-// projection rewords is set aside: every caption but those in the ORGANIZATION's base language (`baseLanguage`, organizations.languagecode — the
-// caller's to read, never inferred from either text: a saved text can drop or reorder its base captions). The base captions — which the
-// second-language user's published read shows as stored — and a tile, a cell, an element, an attribute, any text and a comment are still
+// projection rewords is set aside: every caption but those in the ORGANIZATION's base language (`baseLanguage`, organizations.languagecode - the
+// caller's to read, never inferred from either text: a saved text can drop or reorder its base captions). The base captions - which the
+// second-language user's published read shows as stored - and a tile, a cell, an element, an attribute, any text and a comment are still
 // compared byte for byte, so a base caption saved and not published is a change at any token, removed or not. With no valid `baseLanguage` nothing
 // more is set aside: the reads differ. That is only for a published read that carries MORE THAN ONE language, which is what the platform gives a user
 // whose own language is not the base one (the user's own and the base): the rule above is premised on one language set whoever reads, and this is
-// for a read where that premise fails. With another token, with none, or for a published read of one language — the base-language user's — the
+// for a read where that premise fails. With another token, with none, or for a published read of one language - the base-language user's - the
 // texts decide as above, and the earlier results are as they were by construction: relative to the text rule this only adds a way for two reads
 // to be the same dashboard, never a way to differ. (Relative to the same-token rule before it, which set aside every caption, a base caption that
 // differs at the same token is now a difference.)
 //
 // THE LIMIT of the same token: it cannot prove a TRANSLATED caption is published. After a saved-only edit of a caption in a language other than the
-// base one and an app's publish, the two reads answer one token and differ only in that caption — exactly as a published dashboard read through
-// another user's projection does — so the change is set aside. Only the base-language captions are checked at the same token.
+// base one and an app's publish, the two reads answer one token and differ only in that caption - exactly as a published dashboard read through
+// another user's projection does - so the change is set aside. Only the base-language captions are checked at the same token.
 // See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 const { readXmlElements } = require('../codec/strict-xml.js');
 const { normalizeLanguageCode } = require('../contract/app-spec.js');
 
 const isLabel = (name) => name === 'label';
-// A caption is a <label> of a <labels> element (`path` is the names of its ancestors, so its parent is the last of them). A <label> anywhere else —
-// a control's parameter, say — is not one, and is compared like any other element.
+// A caption is a <label> of a <labels> element (`path` is the names of its ancestors, so its parent is the last of them). A <label> anywhere else -
+// a control's parameter, say - is not one, and is compared like any other element.
 const isCaption = (element) => element.path === 'labels' || element.path.endsWith('/labels');
 const languageOf = (caption) => normalizeLanguageCode(caption.attrs.languagecode);
 // The token is opaque text (W/"7067996"): equal or not, never parsed or ordered. A read that answers none, or an empty one, has no word to give.
@@ -69,7 +69,7 @@ function captionsOf(xml) {
   return read.ok ? read.elements.filter(isCaption) : null;
 }
 
-// `xml` without its captions in a language `carried` does not hold. Only an empty-element tag (`<label … />`) is taken out: the strict reader refuses
+// `xml` without its captions in a language `carried` does not hold. Only an empty-element tag (`<label ... />`) is taken out: the strict reader refuses
 // a "<" inside an attribute value, so a caption whose span holds no "<" after its own is one tag, with no content and no end tag.
 function withoutCaptionsOutside(xml, captions, carried) {
   let out = '';
@@ -131,7 +131,7 @@ function sameDashboardLayers(published, saved, versions, baseLanguage) {
   return typeof verdict === 'boolean' ? verdict : Promise.resolve(baseLanguage()).then((base) => baseVerdict(published, saved, verdict, base));
 }
 
-// The verdict of the texts as the rule above gives it, or — at the same token, for a published read of more than one language — the two reads'
+// The verdict of the texts as the rule above gives it, or - at the same token, for a published read of more than one language - the two reads'
 // captions, for the base-language comparison to decide.
 function textVerdict(published, saved, versions) {
   if (typeof published !== 'string' || typeof saved !== 'string') return false;
@@ -142,7 +142,7 @@ function textVerdict(published, saved, versions) {
   const carried = new Set(publishedCaptions.map(languageOf).filter((lcid) => lcid !== null));
   if (!carried.size) return false;
   // A read of one language is the base-language user's, and the texts alone decide it at any version; the token is for a published read that carries
-  // more than one language (the second-language user's), where the texts cannot. Set aside from both reads, as the rule says — the published read
+  // more than one language (the second-language user's), where the texts cannot. Set aside from both reads, as the rule says - the published read
   // has, by what `carried` is, no caption in another language to set aside.
   if (carried.size < 2 || !sameVersion(versions)) return withoutCaptionsOutside(published, publishedCaptions, carried) === withoutCaptionsOutside(saved, savedCaptions, carried);
   // At the same token nothing is set aside before the base is known: a language only the saved read holds may BE the organization's base (a base
@@ -224,7 +224,7 @@ function comparableSavedFormXml(saved, published) {
   return own ? withoutCaptionsOutside(saved, own.captions, kept) : saved;
 }
 
-// THE RULE of comparableSavedFormXml: { own, kept } — the saved text's captions (captionSetsOf) and the languages compared — or { own: null } when it
+// THE RULE of comparableSavedFormXml: { own, kept } - the saved text's captions (captionSetsOf) and the languages compared - or { own: null } when it
 // sets nothing aside (a saved text that is not text or not one document, or a published read that is not either, or no language on every <labels>).
 function captionsKeptOf(saved, published) {
   const nothing = { own: null, kept: null };

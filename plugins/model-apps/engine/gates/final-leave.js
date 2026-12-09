@@ -25,7 +25,7 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   // What of `out` (the request as it will leave, `read` its headers read once, canonical, and `headers` normalized) is not
   // what `admission` was admitted as ("its body changed"), or null: its target, its body, its mode (the port reads the
   // answer by it), and its headers held to the admitted and caller's ones for the ADMITTED mode (request-snapshot.js
-  // headersChange) — never the request's own flag, which a wrapper above the fence may set.
+  // headersChange) - never the request's own flag, which a wrapper above the fence may set.
   function changedFact(admission, out, read, headers) {
     if (String(out.method || '').toUpperCase() !== admission.method || String(out.url) !== admission.url) return 'its target changed';
     if (!sameBody(admission.body, out.body)) return 'its body changed';
@@ -35,7 +35,7 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
 
   // The run's last checks before a handoff, reading nothing of anyone else's: the attempt the request was admitted in, its
   // scope open, its call unsettled, the bound barrier not half changed and (inside a create set) the set open and unlatched.
-  // Asked after the last callback before each effect and each handoff — here, and by the dispatch facets after their
+  // Asked after the last callback before each effect and each handoff - here, and by the dispatch facets after their
   // screens and marks. A refusal for the attempt or the scope is marked here, where it is made, with the count of the scope
   // the request was admitted in: the push it interrupts may already have sent through that scope.
   function still(admission) {
@@ -47,13 +47,13 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   }
 
   // THE PHYSICAL HAND-OFF of a decided request, run by the decision's one-use `leave(prepared, word)` once the consumer
-  // prepared its port call (legacy-request.js `prepare`), so both forms — the gate's `expected` and the consumer's — exist
-  // first. Then, in one stack, nothing awaited: (1) the callbacks, each over a copy of its own — the consumer's
+  // prepared its port call (legacy-request.js `prepare`), so both forms - the gate's `expected` and the consumer's - exist
+  // first. Then, in one stack, nothing awaited: (1) the callbacks, each over a copy of its own - the consumer's
   // (`word.asks`: the session's policy, then its observers; for a WRITE, `word.decides` after them: the policy asked again,
   // the write's final decision, so what an observer changed is decided on), then the gate's (`rechecked`; a pin's reply is
   // the answer: a write the policy or a pin stops after an observer heard it is booked nowhere and never sent). A READ keeps
-  // the order of an ungated send — its policy before its observers, never asked again (a refused read notifies nobody);
-  // (2) after the last callback, ONE block over owned data — the consumer's pure checks (`word.holds`: closure, signature),
+  // the order of an ungated send - its policy before its observers, never asked again (a refused read notifies nobody);
+  // (2) after the last callback, ONE block over owned data - the consumer's pure checks (`word.holds`: closure, signature),
   // `still`, not handed and sent once, the derived headers held again to the credential issued (changedFact over the private
   // copy), the prepared call compared with the expected one (portCallChange): nothing encoded or normalised; (3) the books;
   // (4) the send captured with the check, called bare: the port is entered in this turn. A retry or a 401 re-send is a new
@@ -67,7 +67,7 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
     if (word !== null) word.asks(shown(d.copy()));
     if (word !== null && !READS.has(d.admission.method)) word.decides(shown(d.copy()));
     // `marked` is absent when the facets hand the request on with no store to hold it (none engaged any more, e.g. the
-    // last window ended during its own mark) — the fence's leave reads it so too (gate-run.js `handoff`).
+    // last window ended during its own mark) - the fence's leave reads it so too (gate-run.js `handoff`).
     if (facets !== null) return passed(conn, d, null, facets, (o, marked = []) => sealed(conn, d, expected, req, prepared, word, send, o, marked), word);
     const stopped = rechecked(conn, d);
     if (stopped) return Promise.resolve(stopped);
@@ -90,9 +90,9 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   }
 
   // THE BLOCK of a decided request's hand-off, after its last callback: the consumer's pure reads (`word.holds`), the run's
-  // last checks, then only the gate's comparisons over owned data, then the held leave — the send last. `o` is the request
+  // last checks, then only the gate's comparisons over owned data, then the held leave - the send last. `o` is the request
   // the books record as leaving: the decision's own copy, or the dispatch facets' copy of it, whose body must be the one
-  // admitted — a publish the barrier trimmed would leave as the call prepared BEFORE the trim, so it is refused, never sent
+  // admitted - a publish the barrier trimmed would leave as the call prepared BEFORE the trim, so it is refused, never sent
   // untrimmed (the call is prepared by the consumer from the decision, and a trim decided after it cannot reach it).
   function sealed(conn, d, expected, req, prepared, word, send, o, marked) {
     if (word !== null) word.holds(prepared);
@@ -108,7 +108,7 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   // The gate's callbacks at a handoff, each shown a frozen copy: the workflow recheck, the create pins (a write a pin stops is
   // answered 409, never sent) and a create set's recheck (open, unlatched, its seal the store's). The pin's reply, or null.
   // A pin's matcher is code outside the gate, and may place or release a pin (or a hold) while it answers: a read during
-  // which the barrier changed — a stop or a pass alike — is read again on the barrier as it is then, as every later pin read
+  // which the barrier changed - a stop or a pass alike - is read again on the barrier as it is then, as every later pin read
   // is (leave-loop.js), at most MAX_ROUNDS times, then refused with nothing sent.
   function rechecked(conn, d) {
     const { admission } = d;
@@ -135,7 +135,7 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
       throw handoffRefused('the publication barrier or the attempt windows changed while its stores held it');
     }
     // A decision (gate-run.js `handoff`) made with no dispatch facet engaged carries what was bound then (`d.screened`). A
-    // barrier bound or a window opened since — by a callback, or by code between the decision and its leave — was never
+    // barrier bound or a window opened since - by a callback, or by code between the decision and its leave - was never
     // screened or marked for this request: it would leave past a hold, or uncounted. Asked here, after every callback and
     // inside the stores' holds, so nothing bound later still rides the leave. (A decision made with them engaged runs them.)
     if (d.screened !== undefined && (d.screened.bound !== changes.bound || d.screened.windows !== changes.windows)) {
@@ -160,14 +160,14 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   }
 
   // Steps 3 and 4 of every hand-off, the fence's and a decision's alike: the books and the port call, held under the lease
-  // of each store the request was marked for — its create set's seal (create-facets.js `fences`) and the attempt windows
-  // that counted it (marked, dispatch-facets.js) — in the exact epoch it was marked under (epoch-hold.js). A store's hold
+  // of each store the request was marked for - its create set's seal (create-facets.js `fences`) and the attempt windows
+  // that counted it (marked, dispatch-facets.js) - in the exact epoch it was marked under (epoch-hold.js). A store's hold
   // is its code, so the run's last checks are asked again inside it, before the books, and the books refuse a request
   // whose barrier changed or whose run opened another attempt window meanwhile (`d.held`, the counts as the hold began:
   // the request was screened and marked on the state before); the lease is let go once the port call returns, before its
   // reply is awaited. The books count the hand-off before the call (a throw of the port's may follow bytes it wrote); that
   // the call returned without a throw is counted apart, once the hold let go, so the send stays the last thing done under
-  // it — it is not yet the port's acceptance, which also needs the port's reply (effect-handle.js acceptedOf).
+  // it - it is not yet the port's acceptance, which also needs the port's reply (effect-handle.js acceptedOf).
   // A decided request's consumer reads (`word.holds` over its prepared call: its session not closed nor cancelled, its
   // signature its own) are asked again there too, first: a store's hold is outside code, and the host session may be
   // cancelled in it. They are pure reads (run-transport.js `finalWord`), so no callback follows the last check.

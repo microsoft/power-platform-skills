@@ -104,7 +104,7 @@ function connectionsPart(env, { pacRead = listConnectionsWithPac } = {}) {
 // The organisation lookup the SDK sends first for `env` (its `readEnvironmentId`), with the alias's quotes as the SDK writes them
 // and as a client may have escaped them:
 //   https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
-//   …EndpointAccessType%27Default%27
+//   ...EndpointAccessType%27Default%27
 // Exact strings, not a pattern, so another org, version, alias or a suffix is no match.
 function discoveryLookups(env) {
   const base = `${String(env).replace(/\/+$/, '')}/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType`;
@@ -159,7 +159,7 @@ function dryCreateOver(get, env) {
   };
 }
 // A plain edit's row proof when its lease holds none (configuration-create-bindings.js readDefaultConfigurationRow, over the GET the
-// root hands it — the owning lease's fenced solution read): one exact-id read whose decoded answer alone decides. Only a present row
+// root hands it - the owning lease's fenced solution read): one exact-id read whose decoded answer alone decides. Only a present row
 // at this id answers 200 and only Dataverse's own "does not exist" answers 404; an unknown answer, a row that does not decode, a read
 // that failed or a target that is not a configuration row refuses `target-absent` (the edit writer's code), so no 404 is invented
 // and no row body leaves here.
@@ -181,7 +181,7 @@ async function exactRow(get, kind, id) {
 // readLocalCreateState over the create's own provision workspace, `{listArtifacts, diffArtifact}`, both local reads): true only for
 // a pending create whose draft hashes as `artifact` does (declared-reconcile.js intentSha256, the hash the default route pins its
 // draft check on). Read once; an unreadable workspace's own failure is thrown as it is. Nothing of the workspace or the draft leaves
-// here — only the answer.
+// here - only the answer.
 async function localDraft(local, kind, id, artifact) {
   const state = await localCreateState(local, kind, id);
   return state !== null && typeof state === 'object' && state.state === 'pending' && intentSha256(state.draft) === intentSha256(artifact);

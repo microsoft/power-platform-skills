@@ -65,7 +65,7 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
       // The service pages a projection like any collection: a table with many columns of one type gets some of their rows on a later
       // page behind @odata.nextLink. Reading the first page alone dropped those columns' options with "its row was missing". The first
       // page is read and judged as before; foldPages reads the rest (inside the Web API root). A later page it cannot read keeps every
-      // row already read — each column found keeps its options — and the type is reported as read short, as a failed type is (a
+      // row already read - each column found keeps its options - and the type is reported as read short, as a failed type is (a
       // WARNING). One reader for every page: a read-only session's chain makes them one logical call.
       const client = pagedReader(requestClientOf(sdk));
       const path = `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`;

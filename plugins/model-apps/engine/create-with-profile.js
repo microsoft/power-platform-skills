@@ -10,35 +10,35 @@
 //     each token once; each run sees it under the identity the host names when the run starts, and stops with IDENTITY_CHANGED
 //     rather than use a token the host says was issued to someone else;
 //   - each run has a reading (redaction.js): what the run hands back, and what it TELLS its host as it goes, is handed over through
-//     it — the engine's rule (every token the run obtained, every credential known by its shape), the host's redactor (`ports.redact`,
+//     it - the engine's rule (every token the run obtained, every credential known by its shape), the host's redactor (`ports.redact`,
 //     taken as the engine is made), the rule again over the whole hand-over. Every answer of run() is one such hand-over, a refusal
 //     before the operation ran too; a rejection is an error of the engine's making. What the run ASKS its host to do is not read.
 //     (The command line's host hands the internal factory its own reading, `internal.redaction`, which the public entry cannot reach.)
 //
 // `ports` is a plain object. `ports.legacy` holds the implementation functions the operations delegate to while their logic still
-// lives in scripts/ — a migration seam, not a capability, read only for an operation that lists the members it calls (`op.legacy`).
-// Every other key is an optional capability (CAPABILITIES). Which of them — and, outside `local`, whether it binds `legacy` — a
+// lives in scripts/ - a migration seam, not a capability, read only for an operation that lists the members it calls (`op.legacy`).
+// Every other key is an optional capability (CAPABILITIES). Which of them - and, outside `local`, whether it binds `legacy` - a
 // host supplies it says as inert metadata, the `capabilities` option (a list of their names), so neither construction nor admission
-// reads a property of the ports: the first port read of a run happens once the run is admitted — the bindings the operation
+// reads a property of the ports: the first port read of a run happens once the run is admitted - the bindings the operation
 // declared (bindings.js), and, only for a run that does credential work (an operation whose tokens go to a port this input needs),
-// `ports.redact` and on the instance's first such run `ports.tokens` — and then the operation itself.
+// `ports.redact` and on the instance's first such run `ports.tokens` - and then the operation itself.
 //
 // The ENGINE SERVICES are the `services` option (services.js): `url`, the host's synchronous URL parser, and `facts.pluginVersion`,
-// the running plugin's version — given once, at construction, checked there, and shared by every run of the instance. An operation
+// the running plugin's version - given once, at construction, checked there, and shared by every run of the instance. An operation
 // declares the services it needs; a run that needs one the host did not give is refused at admission with SERVICE_UNAVAILABLE.
 //
-// Run order (every step before the last reads the request's snapshot, the profile, the options and the hooks — never a port):
+// Run order (every step before the last reads the request's snapshot, the profile, the options and the hooks - never a port):
 //   1. the operation's name, the request's own data property `op` (no getter or trap is run), resolved: else OPERATION_NOT_CALLABLE (a
 //      policy-only name) or UNKNOWN_OPERATION, whatever the input holds;
 //   2. ONE owned, frozen, plain-data snapshot of the input (snapshot.js), in a request that is a plain object of data properties: an
 //      accessor, a custom prototype or a value that is not plain data is INVALID_INPUT, and an inherited property never counts;
 //   3. the input's shape (INVALID_INPUT; an array where an object is declared is the wrong type), then the operation's own option
-//      schema and cross-field rules (app.plan's closed options, spec.render's options that do not apply to the chosen view) — pure
+//      schema and cross-field rules (app.plan's closed options, spec.render's options that do not apply to the chosen view) - pure
 //      checks of the snapshot, so a misshapen request is INVALID_INPUT whatever the cell;
-//   4. the profile's operation cell, then the cells of the variants this input takes — before any hook is read or the spec looked at;
+//   4. the profile's operation cell, then the cells of the variants this input takes - before any hook is read or the spec looked at;
 //   5. the capabilities and engine services the input needs (CAPABILITY_UNAVAILABLE, SERVICE_UNAVAILABLE), before anything the host
-//      handed with the run is read — an option getter is host code. A profile refusal the snapshot alone decides still wins, as before;
-//   6. the per-call `enabledKinds` hook, read once and snapshotted — not for an author (AUTHORING_ONLY), which no kind constrains;
+//      handed with the run is read - an option getter is host code. A profile refusal the snapshot alone decides still wins, as before;
+//   6. the per-call `enabledKinds` hook, read once and snapshotted - not for an author (AUTHORING_ONLY), which no kind constrains;
 //      then the policy (policy.js gate()): the rules, each used feature's cell and rollout flag;
 //   7. the bindings the operation needs, each read once and checked (CAPABILITY_UNAVAILABLE; a read that throws is the operation's
 //      own failure); then, the request admitted in full, the `onWarning` hook, read once; the run's redaction scope and, for a run that does credential work, its tokens; for a native operation, the views over the host's
@@ -46,12 +46,12 @@
 //      frozen context of exactly the views it declares (bindings.js operationContext) and the frozen snapshot.
 //
 // What a run hands back depends on `diagnostics`:
-//   'safe' (the default, and the only choice under a profile other than `local`): a newly built envelope (safe-envelope.js) — a
-//     registered code, a fixed message, allow-listed details, a result assembled from its operation's result schema. Steps 1–7
+//   'safe' (the default, and the only choice under a profile other than `local`): a newly built envelope (safe-envelope.js) - a
+//     registered code, a fixed message, allow-listed details, a result assembled from its operation's result schema. Steps 1-7
 //     and the settlement run inside one guarded boundary: whatever throws in it (a host's identity read, its redactor, a result's accessor) is answered with a fixed fallback
 //     envelope built from literals, so run() never rejects and never hands back a raw error.
-//   'full' (the command line, the caller's own machine): the envelope as the engine has always answered it — the thrown text as the
-//     message and the thrown value as a non-enumerable cause, warnings delivered as they are given — so a CLI shim prints and rethrows
+//   'full' (the command line, the caller's own machine): the envelope as the engine has always answered it - the thrown text as the
+//     message and the thrown value as a non-enumerable cause, warnings delivered as they are given - so a CLI shim prints and rethrows
 //     exactly what it did before. A throw outside an operation rejects run(), as before. That is the command line's own engine. A
 //     host that embeds the engine and asks for 'full' is answered the same words, read (redaction.js): the cause only once the run
 //     obtained a token (before that, the code the engine's own code gave the failure), and a rejection in the engine's fixed words.
@@ -138,7 +138,7 @@ function projectFailure(op, cause, sdk, touch = () => {}, unread) {
   return engineError(CODES.OPERATION_FAILED, `operation '${op.id}' failed: ${PINNED[code].message}`, { outcome, details });
 }
 
-// What `diagnostics: 'full'` hands back for a throw: the error the engine returned before projections existed — the thrown text as
+// What `diagnostics: 'full'` hands back for a throw: the error the engine returned before projections existed - the thrown text as
 // the message and the thrown value itself as a non-enumerable cause, so a CLI shim prints and rethrows exactly what it always did.
 // A message that cannot be read is an embedding run's reading's failure (`unread`: redaction.js A FAILURE).
 function fullFailure(op, cause, sdk, touch, unread) {
@@ -277,13 +277,13 @@ function createEngineWithProfile(ports, profile, options, internal) {
   const refuse = (id, error, { fullOp = id } = {}) => ({ ok: false, op: full ? fullOp : id, result: null, warnings: [], error });
   const invalid = (op, message, problems, findings) => engineError(CODES.INVALID_INPUT, message, { details: { problems }, safe: { findings } });
 
-  // Steps 1–6 of the run order: the refusal, or what the run needs (the hooks object, whose listener step 7 reads).
+  // Steps 1-6 of the run order: the refusal, or what the run needs (the hooks object, whose listener step 7 reads).
   function admit(request, hooks, touch) {
     // The operation's name first: the request's own data property `op` (read without running a getter or a trap), resolved against
     // the registry. A policy-only (policy.js notCallable) or unknown name is the answer whatever the input holds: none of its input is read.
     const opId = request !== null && typeof request === 'object' ? ownData(request, 'op') : undefined;
     if (policyOnly.includes(opId)) return { refusal: refuse(opId, notCallable(opId, profile, callable)) };
-    // The descriptor, read once and checked, before the request is looked at. One that cannot be loaded, or is defective, is this operation's failure with nothing done: under 'full' thrown —
+    // The descriptor, read once and checked, before the request is looked at. One that cannot be loaded, or is defective, is this operation's failure with nothing done: under 'full' thrown -
     // the command line's host is handed its own error, as it always was, and an embedding run's hand-over (redaction.js finish) rejects with one of the engine's making; under 'safe' said so, by name (the fixed fallback is for a failure whose effects are not known).
     let found;
     try { found = typeof opId === 'string' ? findChecked(opId) : undefined; } catch (error) {
@@ -298,7 +298,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       return { refusal: refuse(null, engineError(CODES.UNKNOWN_OPERATION, message), { fullOp: typeof opId === 'string' ? opId : null }) };
     }
     // Then the input, for a known operation: the request must be a plain object whose own properties are data, and its `input` is
-    // copied once into the frozen snapshot (snapshot.js) — before its shape, the operation cell or anything else looks at it.
+    // copied once into the frozen snapshot (snapshot.js) - before its shape, the operation cell or anything else looks at it.
     const notPlain = (code, path) => {
       const where = path.length ? path.join('/') : 'the top';
       return { refusal: refuse(opId, invalid(op, `invalid input: the request is not plain data (${code} at ${where})`, [`${code} at ${where}`], [{ code, path }])) };
@@ -317,7 +317,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The operation's own option schema is part of the input's shape (pure: it reads only the snapshot), so it is checked with the
     // generic shape, before the operation cell: a misshapen request is INVALID_INPUT whatever the profile has for the operation.
     // op.admit answers a list of findings { code, path, problem } (worded generically here), or one refusal in the operation's own
-    // words { message, findings: [{ code, path }], details? } — spec.render's, which its command line has always printed as they are;
+    // words { message, findings: [{ code, path }], details? } - spec.render's, which its command line has always printed as they are;
     // `details` is what that command line printed for it (configuration.recover's printed object and stderr line).
     if (typeof op.admit === 'function') {
       const admitted = op.admit(input);
@@ -336,7 +336,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     const variants = (op.variants || []).filter((v) => v.applies(input)).map((v) => v.id);
     const variant = decideVariants(profile, op.id, variants);
     if (variant) return { refusal: refuse(opId, engineError(variant.code, variant.message, { details: variant.details })) };
-    // A capability or engine service the input needs and the host did not give is refused now, before any hook — host code — is read:
+    // A capability or engine service the input needs and the host did not give is refused now, before any hook - host code - is read:
     // the policy is decided first without the hooks (an absent `enabledKinds` constrains nothing), so its own refusal still wins.
     const lacking = capabilityRefusal(op, input, declared) || serviceRefusal(op, input, services.available);
     if (lacking) return { refusal: refuse(opId, gate({ op, input, profile, rollout, capabilities: declared, variants }).error || lacking) };
@@ -416,8 +416,8 @@ function createEngineWithProfile(ports, profile, options, internal) {
     const settleFull = (envelope) => reading.settleFull(envelope, refuseNotPlain);
     // Under 'safe': a new envelope. A warning is free text an operation wrote, so neither answer carries one: a failed answer has the
     // fixed note DROPPED_WARNINGS, a successful one WITHHELD_WARNINGS (delivered to the host now, once). A successful answer is
-    // assembled from its operation's declared result schema first (result-schema.js, through safe-envelope.js) — only declared fields,
-    // read from data descriptors, diagnostic lists counted and cut before anything walks them — and only that small new value is then
+    // assembled from its operation's declared result schema first (result-schema.js, through safe-envelope.js) - only declared fields,
+    // read from data descriptors, diagnostic lists counted and cut before anything walks them - and only that small new value is then
     // scrubbed. A failure the answer reports in its own domain (an invalid spec, a verify report with missing checks) is findings, as
     // a thrown one's is; an engine value outside its registry is a broken contract, which the boundary answers with the fixed envelope.
     const settleSafe = (envelope) => {
@@ -452,7 +452,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       }
       return answer;
     };
-    // A failure settled after the run's publication was dispatched says what it may have changed and carries its facts — on the way
+    // A failure settled after the run's publication was dispatched says what it may have changed and carries its facts - on the way
     // in, so the safe projection words it so, and (run's conclude) on the way out, as the projection keeps only what its code defines.
     const settle = (envelope) => {
       // A reading that failed (redaction.js: the host's redactor failed, or a text is past the reader's bound) is the run's
@@ -577,8 +577,8 @@ function createEngineWithProfile(ports, profile, options, internal) {
     }
     // The fixed envelope says the effect is not known, with the facts of a publication the run dispatched (staging-publish.js).
     const fallback = () => fallbackWithPublication(opId, () => evidence.published());
-    // An embedding host is handed every answer — an operation's, a refusal before it ran, a full rejection (an error of the engine's
-    // making, never what was thrown), a safe fallback — through ONE final hand-over (redaction.js finish), outside the try above so
+    // An embedding host is handed every answer - an operation's, a refusal before it ran, a full rejection (an error of the engine's
+    // making, never what was thrown), a safe fallback - through ONE final hand-over (redaction.js finish), outside the try above so
     // its own rejection is not answered again. The command line's host reads its own answers, as it always did.
     if (embedding) {
       return finish(outcome, thrown, {
@@ -591,8 +591,8 @@ function createEngineWithProfile(ports, profile, options, internal) {
     return fallback();
   }
 
-  // run's parameters stay simple: a default or rest parameter keeps the argument as it was given, so the request — and the snapshot it
-  // is adopted as — would stay live for as long as the operation runs. Its length is still the 1 that `hooks = {}` gave it.
+  // run's parameters stay simple: a default or rest parameter keeps the argument as it was given, so the request - and the snapshot it
+  // is adopted as - would stay live for as long as the operation runs. Its length is still the 1 that `hooks = {}` gave it.
   Object.defineProperty(run, 'length', { value: 1 });
   return Object.freeze({ describe, run });
 }

@@ -9,7 +9,7 @@
 // hand the child's own SDK (it is private to the host), so this re-bases the build's SDK on the child's client with
 // `sdk.withTransport(wrap)` (engine/transport/sdk-session.js `transportView`).
 //
-// `wrap` is called once per piece — the Dataverse client, each connectivity client, the session and every family — and each is
+// `wrap` is called once per piece - the Dataverse client, each connectivity client, the session and every family - and each is
 // answered with the child's Dataverse client, as the host binds every piece of a lease's SDK to its view's `dataverse` role
 // (engine/build/apply-root-leases.js `derive`). The view is made for one write, the call is the only thing sent through it.
 //

@@ -4,18 +4,18 @@
 //
 // A bound explicit gate asks the barrier to `watch` it, and then keeps the count of the barrier's changes in a number of
 // its own: when it compares that count, no barrier code runs and nothing can re-enter. A change is counted inside the
-// method that makes it — never by wrapping the methods, so they stay the very functions the barrier defines, with their
-// own names and arities — and is told once per outermost call that changed something: a hold that also registers its ids
+// method that makes it - never by wrapping the methods, so they stay the very functions the barrier defines, with their
+// own names and arities - and is told once per outermost call that changed something: a hold that also registers its ids
 // is one change; a release of a hold that is not there, or a block a table already has under that label, is none.
 //
 // A change is told twice: `tell('changing')` when the outermost call first changes something, `tell('changed')` when it
 // returns. Between the two the barrier is half changed (a hold has registered its ids, not yet its tables) and code that
-// is not the barrier's can still run inside it — an id's toString, a scope list's iterator — and start a send. A gate
+// is not the barrier's can still run inside it - an id's toString, a scope list's iterator - and start a send. A gate
 // told only at the return would decide that send on a count that has not moved; told 'changing', it refuses to decide
 // until 'changed' (engine/gates/leave-loop.js UNSETTLED). The watchers are told one after another, and a gate may bind in
 // the middle of a change, so a tell alone can come too late: an earlier watcher's callback runs before a later one is
 // told, and a watcher added during a change hears only its end. `watch` therefore answers the one cell a gate reads
-// itself — `open`, set before any watcher is told and cleared before 'changed' is — the same cell for every watcher.
+// itself - `open`, set before any watcher is told and cleared before 'changed' is - the same cell for every watcher.
 
 /** The tally: `changing(run)` runs one barrier method, `changed()` marks it as having changed something, `watch(tell)`. */
 function createChangeTally() {

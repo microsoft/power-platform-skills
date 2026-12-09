@@ -1,6 +1,6 @@
 'use strict';
 // Functions of a module that load the module at the first call of any of them. A caller names what it calls from a heavy module as
-// it would with a destructuring require — `const { a, b } = lazyFunctions(() => require('./x.js'));` — but the module, and
+// it would with a destructuring require - `const { a, b } = lazyFunctions(() => require('./x.js'));` - but the module, and
 // everything it requires, loads only when one of the names is first called: an entry script's `--help` and an engine operation's
 // descriptor load none of it. The `require` stays a literal inside the arrow, so the architecture graph and the hosted bundle
 // (scripts/host/bundle-engine.js resolves a literal require wherever it is) still follow it.

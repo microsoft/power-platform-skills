@@ -4,7 +4,7 @@
 // validates each part, never fills a default and never makes a stand-in: a part it would have to invent is a family of writes
 // reachable through something nobody composed.
 //
-// One validator decides whether the parts compose, and it runs when the host is created — before an input exists, so a refused
+// One validator decides whether the parts compose, and it runs when the host is created - before an input exists, so a refused
 // composition opens no transport, creates no workspace and asks nothing of the environment. The production factory and the
 // witness factory (engine/tests/helpers/build-host-for-test.js) both go through `composeBuildHost`; the witness differs in two
 // things: it may leave out the reader and connection parts, and it is not the engine command's construction (COMMAND_CONSTRUCTION,
@@ -40,27 +40,27 @@ const take = portsOnUse('createApplyRoot', host, HOST);
 const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CODES, ...SETTLE_CODES });
 
 // The parts, each read once from an own data property:
-//   makers            { configuration, managed, workflow, publication, theme, plain } — one maker per lease family, each asked
+//   makers            { configuration, managed, workflow, publication, theme, plain } - one maker per lease family, each asked
 //                     once per lease when it is minted, with an input of its own, for that family's port; the root checks each
 //                     port and seals the six as one bag (build-root-leases.js says how);
-//   readers           { isolatedReader(dataverseGet, env) → open(options?), genpage(pageClient, env) → Promise<backend>,
-//                     dryCreate(get, env) → (predicted, kind, id, artifact) → Promise<body>, exactRow(get, kind, id) →
-//                     Promise<{status: 200|404}>, localDraft(local, kind, id, artifact) → Promise<boolean>,
-//                     workflowReclaim(client, env, language) → {readBody, prepareDraft} } — the makers of the lease's isolated
+//   readers           { isolatedReader(dataverseGet, env) -> open(options?), genpage(pageClient, env) -> Promise<backend>,
+//                     dryCreate(get, env) -> (predicted, kind, id, artifact) -> Promise<body>, exactRow(get, kind, id) ->
+//                     Promise<{status: 200|404}>, localDraft(local, kind, id, artifact) -> Promise<boolean>,
+//                     workflowReclaim(client, env, language) -> {readBody, prepareDraft} } - the makers of the lease's isolated
 //                     reader, of its page backend and of its dry create's workspace and recipe, each handed only a client of the
 //                     lease's own session (build-root-leases.js says which) and the environment, the two readers the root itself
 //                     calls over what it hands them (a plain edit's exact-row proof, a view or chart create's local draft check),
 //                     and the private workspace an attempt lease's activation reclaim reads and replans in (GET-only, in memory);
 //                     the root owns the lease, the barrier and the adoption of what they make;
-//   connections       (t, task) => Promise<rows> — the connection read, run as a task of a pre-build lease (Built.connections) or
+//   connections       (t, task) => Promise<rows> - the connection read, run as a task of a pre-build lease (Built.connections) or
 //                     of the build attempt that asks for it (each lease's sealed reader, below);
 //   writeRoot(input)  the parts of the build's write root (engine/gates/write-root.js createBuildWriteRoot: transport, evidence,
-//                     sources) — the host's port and credentials, which a host-portable root cannot make;
-//   bases(input, client) the host's two SDK bases over the root's main session, `{ sdk, provisionSdk, release }` — their
+//                     sources) - the host's port and credentials, which a host-portable root cannot make;
+//   bases(input, client) the host's two SDK bases over the root's main session, `{ sdk, provisionSdk, release }` - their
 //                     workspaces are the host's storage (build-root-bases.js is the Node one);
 //   terminal          frozen { postValue(dataverse, planned), deleteCode, classifierFor(recorded), acceptValueResult(recorded),
 //                     runManagedFeature(featureArgs), protectedConfigurationFor(gate, store, {env, approvals, retirements}),
-//                     plainCreates() → frozen {run}, consumeOrdinaryClaim(claim, bound) → hold identity | false }:
+//                     plainCreates() -> frozen {run}, consumeOrdinaryClaim(claim, bound) -> hold identity | false }:
 //                     the planned value POST, the code a removal in a value set is refused with, the two per-record factories
 //                     of the value entrance, the managed feature runner each lease's managed lifecycle runs its attempts
 //                     through (engine/build/managed-lifecycle.js), the maker of the build's one protected configuration hookup,
@@ -306,10 +306,10 @@ async function make(composed, input, prepared, { createProtectedHookup, createRo
   });
 }
 
-// The page backend sends through the lease's own session, so the run's publication barrier — the one the write root binds to its
-// run, which screens every handoff of the run — decides its publishes as it decides every other; no maker is handed a barrier it
-// could leave out. Reader parts over a write root with none — or with one that lacks any of its functions, which
-// the write root would refuse only after it began to be made — would make a backend that publishes ungated, so they are refused
+// The page backend sends through the lease's own session, so the run's publication barrier - the one the write root binds to its
+// run, which screens every handoff of the run - decides its publishes as it decides every other; no maker is handed a barrier it
+// could leave out. Reader parts over a write root with none - or with one that lacks any of its functions, which
+// the write root would refuse only after it began to be made - would make a backend that publishes ungated, so they are refused
 // before the root is made; read once, from an own data property, because what is checked must be what is bound.
 const BARRIER_MEMBERS = Object.freeze(['publishScreen', 'pinScreen', 'pinCreate']);
 // A write root part as given, read from an own data property (never a getter), or null. The barrier: each lease's publication is
@@ -356,8 +356,8 @@ function withoutAvailability(writeParts) {
   const copy = Object.create(Object.getPrototypeOf(writeParts), descriptors);
   return Object.isFrozen(writeParts) ? Object.freeze(copy) : copy;
 }
-// One read's check: asks the write parts' check with nothing, and refuses as a cancellation once that read's lease is cancelled —
-// before it asks, and when the answer comes after — so a cancelled build never takes an absence of a credential for a reason to
+// One read's check: asks the write parts' check with nothing, and refuses as a cancellation once that read's lease is cancelled -
+// before it asks, and when the answer comes after - so a cancelled build never takes an absence of a credential for a reason to
 // start pac. It refuses the same way, asking nothing, once the read it was handed to has settled (`read.live`).
 function availabilityFor(check, t, read) {
   const cancelled = () => Object.assign(new Error('the build was cancelled while its Power Apps credential was being checked'), { name: 'CancelledError', code: 'CANCELLED' });

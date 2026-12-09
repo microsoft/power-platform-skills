@@ -5,15 +5,15 @@
 // download does:
 //
 //   write('pages/<id>/<file>')  the file is written into a hidden staging folder inside <out> (makePageStage), made at the first
-//                               page write — never at open, so a read refused before it stages a page has made nothing — and
+//                               page write - never at open, so a read refused before it stages a page has made nothing - and
 //                               every read, write and removal in it goes through that folder's guarded fs (generatedFolders);
 //   write('app-spec.json')      the spec's bytes are kept in memory, a copy;
 //   read(key)                   a page file is read back from the staging folder (through the guard, held to what was written
 //                               as the commit's read is, below), the spec from memory;
-//   commit()                    'checks': the staged tree is read back whole — each file held to what this host wrote there:
+//   commit()                    'checks': the staged tree is read back whole - each file held to what this host wrote there:
 //                               a plain file with one name, of the size and the bytes written (heldToWritten), so a file put in
 //                               a staged one's place after it was written (a hard link to a file outside, or one rewritten
-//                               in place) refuses the commit — and the staging folder removed (the download's
+//                               in place) refuses the commit - and the staging folder removed (the download's
 //                               WARNING lines when it cannot be), a folder found replaced by a link at any check refusing the
 //                               commit; then, holding the folder's publication lock (PUBLISH_LOCK) until the baseline is
 //                               written, the earlier app-spec.json held to what the run read of it (priorSpec, holdPriorSpec);
@@ -46,14 +46,14 @@ const { withRecordLease } = require('../record-lease.js');
 
 // The publication lock of one output folder: `<out>/.download-publish.lock`. Two downloads into the same folder each held the
 // earlier spec to what they read and then replaced pages/ and the spec in turn; one could pass that check after the other had
-// installed its pages and before it wrote its spec, and both answered published — the spec and the baseline of the one, the page
+// installed its pages and before it wrote its spec, and both answered published - the spec and the baseline of the one, the page
 // tree of the other. So the whole publication, from the earlier spec's last check through the fragments file, pages/, the spec
 // and the baseline, holds this lock. It lives in the folder itself, so every path that names the folder (an alias, a link above
 // it) takes the same file. It is the workspace records' lease (host/record-lease.js): taken over only from a download proven
 // gone, and waited for about a second; one still held after that (a download paused, or one whose death cannot be proven) refuses
 // this publication before it replaces anything, with the lock named, rather than blocking forever.
 const PUBLISH_LOCK = '.download-publish';
-const publishLocked = (reason) => Object.assign(new Error(`the download's publication lock was not taken: ${reason}. Another download into this folder may be publishing; nothing was replaced — run the same download again when it has finished (if none is running, delete that lock file first)`), { code: 'DOWNLOAD_LOCKED' });
+const publishLocked = (reason) => Object.assign(new Error(`the download's publication lock was not taken: ${reason}. Another download into this folder may be publishing; nothing was replaced \u2014 run the same download again when it has finished (if none is running, delete that lock file first)`), { code: 'DOWNLOAD_LOCKED' });
 
 // Far above any app's page tree; the download held everything in memory before it had bounds at all.
 const DEFAULT_LIMITS = Object.freeze({ maxEntries: 100000, maxTotalBytes: 1024 * 1024 * 1024 });
@@ -74,7 +74,7 @@ const PRIOR_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
 const sameEntry = (st, id) => st.dev === id.dev && st.ino === id.ino && st.size === id.size;
 
 // The earlier spec's last check, made just before the publication replaces anything: the name still holds what the run read
-// before sign-in (`prior`: { absent } | { identity, sha256 } | { identity, linked }) — nothing there when nothing was, the same
+// before sign-in (`prior`: { absent } | { identity, sha256 } | { identity, linked }) - nothing there when nothing was, the same
 // entry with the same bytes (read through ONE descriptor) when a file was, the same link when a link was. The run read the spec
 // once and kept its pins from that read; a spec put there, removed or rewritten since was never read, and publishing over it
 // would drop what it pins, so any difference refuses the publication (the older read re-read the file at this point instead).
@@ -92,7 +92,7 @@ function holdPriorSpec(file, prior, fsImpl) {
   if (!id || !sameEntry(st, id) || st.isSymbolicLink() !== id.link) throw priorChanged(file, 'it is not the file the download read');
   if (prior.linked) {
     // A link is not read through, so its own entry is all the run held. A hard link's entry is a regular file's: it holds the run
-    // to nothing unless it is still one (more than one name), which the spec's own write then refuses to replace (safe-fs.js) — a
+    // to nothing unless it is still one (more than one name), which the spec's own write then refuses to replace (safe-fs.js) - a
     // regular file with one name in its place was never read, and its hash is not skipped for a label.
     if (id.link || Number(st.nlink) > 1) return;
     throw priorChanged(file, 'it is not the link the download met');
@@ -116,9 +116,9 @@ function holdPriorSpec(file, prior, fsImpl) {
   }
 }
 
-// Every read of a staged page — the engine's and the commit's last one — held to what was written (`written`: its size and SHA-256): the name is a plain file with one name
-// (assertPlainFileTarget refuses a link, a non-file and a hard link), and the file read through ONE descriptor is still that — a
-// regular file, one name, the size written — and holds exactly the bytes written. Reading through the descriptor that was checked
+// Every read of a staged page - the engine's and the commit's last one - held to what was written (`written`: its size and SHA-256): the name is a plain file with one name
+// (assertPlainFileTarget refuses a link, a non-file and a hard link), and the file read through ONE descriptor is still that - a
+// regular file, one name, the size written - and holds exactly the bytes written. Reading through the descriptor that was checked
 // leaves no moment between the check and the read in which another file can be put in its place.
 function heldToWritten(stageFs, file, written) {
   assertPlainFileTarget(file, { fs: stageFs });
@@ -179,7 +179,7 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
   const fail = (step, subject, error) => { lastFailure = Object.freeze({ step, subject, error }); };
 
   function openSession() {
-    const staged = new Map(); // key → { kind, size, bytes (the spec's only) }, in the order first staged
+    const staged = new Map(); // key -> { kind, size, bytes (the spec's only) }, in the order first staged
     let total = 0;
     let state = 'open'; // 'open' | 'broken' (a write failed part way) | 'committed' | 'closed'
     let stage = null;
@@ -229,8 +229,8 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
         try { holdPriorSpec(specPath, priorSpec, fsImpl); } catch (e) { fail('checks', 'prior-spec', e); return REFUSED; }
       }
       // The managed download's order (download-model-app.js before the read moved): the binding store is held to the revision its
-      // restore first read, then the tree and the spec are checked as replaceable — the spec even with no tree, so that every
-      // refusal a look beforehand can make comes before the fragments file is written — and only then is the fragments file
+      // restore first read, then the tree and the spec are checked as replaceable - the spec even with no tree, so that every
+      // refusal a look beforehand can make comes before the fragments file is written - and only then is the fragments file
       // written, before the tree and the spec.
       if (managed) {
         try { managed.storeCheck(); } catch (e) { fail('checks', 'managed-store', e); return REFUSED; }
@@ -286,7 +286,7 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
         const over = stagingOverLimit(bounds, counts);
         if (over !== null) throw refusal('STAGING_LIMIT', `write: past the bound ${over}`);
         total = counts.bytes;
-        // A page is written as UTF-8 text (as the download writes it), so what is held for its last read is the bytes of that text — as
+        // A page is written as UTF-8 text (as the download writes it), so what is held for its last read is the bytes of that text - as
         // today's writer puts it on disk: writeFileSafe masks every token the process noted (host/output-redaction.js, the Node host's
         // tokens port notes the one it obtains), so a token a successful reply echoed into a page's source is masked here as the
         // download masks it, and the page's last read is held to the masked bytes, not refused for them.

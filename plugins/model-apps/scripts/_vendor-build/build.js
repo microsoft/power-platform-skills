@@ -162,7 +162,7 @@ const esbuild = require('esbuild');
  *
  * Without this the artifact is unreproducible in practice, and that is not hypothetical: the bundle
  * committed before this was built from a stale, gitignored `lib/` several commits behind its
- * nominal source, and nothing in the repo could reveal that. "Built from master" is not provenance —
+ * nominal source, and nothing in the repo could reveal that. "Built from master" is not provenance -
  * master moves, and `lib/` is a build output that can be arbitrarily old relative to `src/`.
  *
  * So capture the resolved SHA, and flag a dirty or stale checkout rather than silently baking it in.
@@ -190,12 +190,12 @@ function sdkProvenance(root) {
   // the two are recorded differently and treated differently below.
   const dirtyRaw = git(['status', '--porcelain', '--', FROM_SRC ? 'packages' : 'packages/cds-maker-sdk']);
   const entryMtime = fs.statSync(SDK_ENTRY).mtime.toISOString();
-  // A `lib/` older than the newest `src/` file means tsc was not re-run — the exact stale-build trap.
+  // A `lib/` older than the newest `src/` file means tsc was not re-run - the exact stale-build trap.
   //
   // LIMIT, stated because it is not obvious: mtime is a heuristic, not proof. A fresh clone or a
   // `git checkout` rewrites source mtimes to NOW, so an already-correct `lib/` will look stale and
-  // the build will refuse until the SDK is rebuilt. That is the SAFE direction — it costs one
-  // rebuild and never ships an unverified artifact — but it does mean the check is conservative
+  // the build will refuse until the SDK is rebuilt. That is the SAFE direction - it costs one
+  // rebuild and never ships an unverified artifact - but it does mean the check is conservative
   // rather than exact. It also cannot see a `lib/` that was copied in with a fresh mtime, so it
   // catches the accident (forgot to rebuild), not a determined mistake.
   let newestSrc = null;
@@ -259,7 +259,7 @@ if (prov.libIsStale) {
   process.exit(3);
 }
 // A bundle whose inputs cannot be identified is not reproducible, and a reviewer has no way to tell
-// that from one that is. So these FAIL rather than warn — `--allow-unreproducible` exists for the
+// that from one that is. So these FAIL rather than warn - `--allow-unreproducible` exists for the
 // legitimate "I am iterating locally" case and records the fact in the provenance file.
 const ALLOW_UNREPRODUCIBLE = process.argv.includes('--allow-unreproducible');
 if (prov.commit === null && !ALLOW_UNREPRODUCIBLE) {
@@ -278,7 +278,7 @@ if (prov.dirtySdkPackage !== 0 && !ALLOW_UNREPRODUCIBLE) {
   process.exit(5);
 }
 if (ALLOW_UNREPRODUCIBLE) {
-  console.warn('WARNING: --allow-unreproducible — this bundle must NOT be committed.');
+  console.warn('WARNING: --allow-unreproducible \u2014 this bundle must NOT be committed.');
 }
 
 // Transitive deps that are pulled in by the SDK's designer packages (which the headless SDK DOES
@@ -287,7 +287,7 @@ if (ALLOW_UNREPRODUCIBLE) {
 // at import, bloat the bundle by ~10x, and some embed ownership metadata that must not ship in a
 // public repo. Stub them to chainable no-ops (same mechanism the shell-auth stub always used). The
 // SDK's designer and API packages and the third-party libraries it calls (graphql, lodash, axios,
-// uuid, crypto-js, xmldom) are deliberately NOT stubbed — the headless path genuinely uses them.
+// uuid, crypto-js, xmldom) are deliberately NOT stubbed - the headless path genuinely uses them.
 // Which packages: sdk-package.js, which joins the stubbed names to the scope the checkout's SDK package has.
 const STUB_RE = stubFilter(sdkPackage.scope);
 const stubPlugin = {
@@ -301,8 +301,8 @@ const stubPlugin = {
       //   import { named } from 'pkg';                              (esbuild __copyProps named interop)
       // `chain` is a callable+constructable Proxy that returns itself for any property. The module's
       // export is a *function* whose [[Prototype]] is `chain`, so (a) it is itself callable/
-      // constructable and (b) any property access — including on __toESM's prototype-inheriting
-      // target — resolves through `chain`. `.default` (= the module export) stays constructable, so
+      // constructable and (b) any property access - including on __toESM's prototype-inheriting
+      // target - resolves through `chain`. `.default` (= the module export) stays constructable, so
       // `new x.default()` no longer throws "not a constructor".
       contents: `
         var chain = new Proxy(function () { return chain; }, {

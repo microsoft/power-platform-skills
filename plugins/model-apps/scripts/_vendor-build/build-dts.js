@@ -35,7 +35,7 @@ const NO_INPUTS = 18003;
  */
 function readSdkTsconfig(ts, file, host = ts.sys) {
   const fail = (diagnostics) => new Error(`REFUSING the SDK's tsconfig ${file}: ${diagnostics
-    .map((d) => `TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`).join('; ')} — install the checkout's packages, or build with --commit, which writes the chain it extends`);
+    .map((d) => `TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`).join('; ')} \u2014 install the checkout's packages, or build with --commit, which writes the chain it extends`);
   const parsed = ts.getParsedCommandLineOfConfigFile(file, {}, {
     ...host, onUnRecoverableConfigFileDiagnostic: (d) => { throw fail([d]); },
   });

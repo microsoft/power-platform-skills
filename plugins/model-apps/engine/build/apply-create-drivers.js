@@ -20,7 +20,7 @@
 //   the authority mints for each of a lease's creates, engine/gates/build-operations.js leaseParent, known here by the lease's own
 //   liveness `ready` and resolved to the bound view while the lease is ready) or a live set child (a protected push nests C under
 //   its own M child).
-//   Anything else — the lease, its view, another lease's token, a closed lease's — is refused unsent: there is no fallback.
+//   Anything else - the lease, its view, another lease's token, a closed lease's - is refused unsent: there is no fallback.
 // - open(fn): the same scope beneath the bound view, the family's unary open, which names no parent.
 //
 // The set drivers (createSetDrivers) run every managed set of a lease through the lease's managed create context's ONE checked run
@@ -29,21 +29,21 @@
 // is running. A caller never hands that view, and the context's ambient `ctx.run` (today's executor) is never called. The checked
 // run is taken when a checked driver is first used, not when the drivers are composed: without a context they compose, and each
 // checked driver refuses not-composed at use.
-// - valueSet(cv, args, send): C→M, the value path. One checked set beneath `cv` (a scope openC opened and still open); `send` is
-//   handed only the private fixed send, `{dataverse: {withoutSolution() → {post}}}` over the set child's headerless provision
+// - valueSet(cv, args, send): C->M, the value path. One checked set beneath `cv` (a scope openC opened and still open); `send` is
+//   handed only the private fixed send, `{dataverse: {withoutSolution() -> {post}}}` over the set child's headerless provision
 //   connection: configuration-create-bindings.js postPlannedVariableValue needs exactly `withoutSolution().post`, and the value
 //   row is never sent in the solution, so no solution header can be added on this path. `Prefer` and the payload pass unchanged.
-// - protectedDriver(op, openPushSet, enter): M→C, a protected create (or exact edit) is the SELECTED protected configuration
+// - protectedDriver(op, openPushSet, enter): M->C, a protected create (or exact edit) is the SELECTED protected configuration
 //   port's own body (configuration-protected-sets.js protectedOperationSeam), run once for the operation. Its set opens only for
 //   a target that is a GUID string. Before the family's entry runs, the ids it is handed are checked against the operation: the
-//   root id must be exactly (case and all) the target its set opened, and the child ids exactly the operation's own `childKeys` —
+//   root id must be exactly (case and all) the target its set opened, and the child ids exactly the operation's own `childKeys` -
 //   the seam passes the family's ids through unchecked. The entry is handed a frozen copy of the ids that were checked. The
 //   operation's `identity` is not compared: the ids carry none, so the root id and `childKeys` are what binds them to it.
 // - openManagedSet(op, args, inner): the operation's one primary set, `artifact` (the authority's link) stripped and the rest
 //   copied (an array one level deep), opened from the lease's view; only while its operation is live and in its protected driver,
 //   and spent only by a call that opens it. The membership a create still owes is an ordinary set of
 //   the managed port, never a second set of the operation.
-// - managedSet(args, inner): that ordinary set — the lease's `managedPort.set` binding of the port it selected — the same checked
+// - managedSet(args, inner): that ordinary set - the lease's `managedPort.set` binding of the port it selected - the same checked
 //   run opened from the lease's view while the lease is ready, over arguments admitted by their shape before any is read (no value
 //   terminal, no `artifact`, only claims: ordinaryClaims), and only for a call that binding admitted (the managed maker's `runSet`
 //   is never admitted); `inner` is handed only own `dataverse.post` / `patch` over the set
@@ -518,7 +518,7 @@ function createConfigurationInput(parts = {}) {
   });
   // The managed maker's `runSet`: the same set, never admitted. A family holds no ordinary claim of its own, and a value claim or a
   // copy of one has an ordinary claim's shape, so whatever it hands is refused unsent (after the lease's own refusals and the shape
-  // check) — a value is written only through valueWrite, its classifier and its pair.
+  // check) - a value is written only through valueWrite, its classifier and its pair.
   const runSet = (args, inner) => {
     try { opened(); } catch (error) { return Promise.reject(error); }
     return drivers.managedSet(args, inner);
@@ -540,7 +540,7 @@ function createConfigurationInput(parts = {}) {
 
 // Each configuration input's selection and checked set, for the root alone (selectedViewOf, managedSetOf): nothing on the input leads here.
 const INPUTS = new WeakMap();
-// Each port selectLeasePort made for a spec that opted in (configurationIdentity "stable-v1", own data, no getter run) → its `updates`,
+// Each port selectLeasePort made for a spec that opted in (configurationIdentity "stable-v1", own data, no getter run) -> its `updates`,
 // captured there only when it says `exact`: only such a lease edits exactly, and members swapped on the port later change nothing.
 const EXACT_UPDATES = new WeakMap();
 

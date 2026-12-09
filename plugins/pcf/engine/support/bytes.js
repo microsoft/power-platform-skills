@@ -22,7 +22,7 @@
 // Why bytesView answers the length it read beside the view, and every consumer iterates by that number and by index: the view is an
 // ordinary Uint8Array, so its own `length` is again a lookup on the shared prototype, which a script that runs after this module
 // loads can replace (a `length` getter answering 1 turned 'ABC' into 'A' in every helper that asked the view). For the same reason
-// no helper calls a typed-array method looked up when it runs — set, subarray, slice, the iterator (which destructuring and for…of
+// no helper calls a typed-array method looked up when it runs - set, subarray, slice, the iterator (which destructuring and for...of
 // call), Uint32Array.of: the bytes are copied with %TypedArray%.prototype.set captured here (it reads its source by internal slots
 // and consults no species constructor), and everything else is an indexed read or write, which no prototype can intercept.
 // The one prerequisite left is the global constructors: the helpers build their arrays with `new Uint8Array(n)` (and SHA's

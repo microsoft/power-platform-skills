@@ -18,13 +18,13 @@ async function webResourcesPhase(callInputs, attemptState) {
   const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
   const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
 
-  // 3b. Web resources (opt-in via spec.webResources) — JS/HTML/CSS shipped for form logic.
+  // 3b. Web resources (opt-in via spec.webResources) - JS/HTML/CSS shipped for form logic.
   //     Idempotent: an existing web resource of the same name is reused (and assumed already
   //     in the solution). Built before forms so a form event handler can bind its library.
   //     One that an earlier run of this build created or wrote and could not confirm was published (WEB_RESOURCE_UNVERIFIED,
   //     recorded in the workspace) is not reused: its content is written again by id (writeOwnedWebResource).
-  //     The reuse writes nothing — the phase is discover-then-skip, like charts, command bars and dashboards, whose lines say their
-  //     edits are not applied — but it is not silent about the content: the row's deployed (published) content is read with its id and
+  //     The reuse writes nothing - the phase is discover-then-skip, like charts, command bars and dashboards, whose lines say their
+  //     edits are not applied - but it is not silent about the content: the row's deployed (published) content is read with its id and
   //     compared with what the spec would write (webResourceContentState), and a difference is said in the skip line and as a warning.
   //     An `external` web resource is a shared one the build reuses as it finds it, so its content is not the spec's to compare.
   {
@@ -78,20 +78,20 @@ async function webResourcesPhase(callInputs, attemptState) {
       }
       // The row as a plain read answers it (its published layer):
       //   GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_/scripts/form.js'&$top=1
-      //   { "value": [ { "webresourceid": "…", "content": "dmFyIEZvcm0gPSB7…" } ] }
+      //   { "value": [ { "webresourceid": "...", "content": "dmFyIEZvcm0gPSB7..." } ] }
       const existing = await provision.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(wr.name)}'`, top: 1 });
       if (existing && existing[0] && existing[0].webresourceid) {
         result.created.webResources[wr.name] = existing[0].webresourceid;
         const compared = wr.external === true ? null : webResourceContentState(wr, opts.appDir, existing[0].content);
         if (compared && compared.state === 'differs') {
-          runner.skip('web-resources', `web resource ${wr.name} (exists — reuse; its deployed content differs from the spec's: content edits aren't applied on rebuild, recreate to change)`);
+          runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse; its deployed content differs from the spec's: content edits aren't applied on rebuild, recreate to change)`);
           if (typeof opts.warn === 'function') {
-            opts.warn(`web resource ${wr.name}: its deployed content differs from the spec's and is left as it is — a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy the spec's content`);
+            opts.warn(`web resource ${wr.name}: its deployed content differs from the spec's and is left as it is \u2014 a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy the spec's content`);
           }
         } else if (compared && compared.state === 'unknown') {
-          runner.skip('web-resources', `web resource ${wr.name} (exists — reuse; its content was not compared: ${compared.reason})`);
+          runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse; its content was not compared: ${compared.reason})`);
         } else {
-          runner.skip('web-resources', `web resource ${wr.name} (exists — reuse)`);
+          runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse)`);
         }
         continue;
       }
@@ -99,11 +99,11 @@ async function webResourcesPhase(callInputs, attemptState) {
         await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, webResourceOpts(wr, opts.appDir)), (id) => { result.created.webResources[wr.name] = id; });
       });
     }
-    // 3c. Table icons — set each entity's OWN icon to a declared web resource (SVG -> IconVectorName
+    // 3c. Table icons - set each entity's OWN icon to a declared web resource (SVG -> IconVectorName
     //     for the modern designer/nav; raster -> IconMediumName). Runs here (after web resources
     //     exist) so the referenced web resource is present + published before we point the table at
     //     it. Skipped for a table not built/reused this run, or an icon whose web resource wasn't
-    //     created/reused (e.g. its phase was skipped) — with a clear message rather than a hard fail.
+    //     created/reused (e.g. its phase was skipped) - with a clear message rather than a hard fail.
     const builtWrNames = new Set(Object.keys(result.created.webResources).map((n) => n.toLowerCase()));
     for (const e of spec.entities || []) {
       if (!e.icon && !e.vectorIcon) continue;

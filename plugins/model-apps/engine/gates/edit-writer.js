@@ -1,19 +1,19 @@
 'use strict';
 // The edit terminal of a build's configuration port: `edits.run(target, work)` hands `work` ONE writer fixed to an existing row,
-// whose `push(grant)` performs that row's one push `pushArtifact(kind, id)` and nothing else. An edit push is still a push — a
-// push of a row the server lacks creates it — so it goes through a terminal of the same authority as a create's push
+// whose `push(grant)` performs that row's one push `pushArtifact(kind, id)` and nothing else. An edit push is still a push - a
+// push of a row the server lacks creates it - so it goes through a terminal of the same authority as a create's push
 // (build-ports.js `createTerminalAuthority`), never through a member of the configuration scope's child.
 //
 // What the writer answers is decided by identities minted here, as for a creation writer: a writer spread into another object
 // (`{...w}` keeps the function, not the receiver) or rebound is refused, a second push is refused `edit-writer-spent`, and the
 // grant must be the one of the protected set that encloses the edit (none when no set does). A row nobody proved exists is
 // refused `target-absent` before any push: proof is a read of that id by this root in this attempt (`lease.rowSeen`), else ONE
-// keyed GET by id (`lease.readRow`), made before `work` runs. That GET exists only on the engine's route — today's route pushes
-// without it — and is counted with the edit's other requests.
+// keyed GET by id (`lease.readRow`), made before `work` runs. That GET exists only on the engine's route - today's route pushes
+// without it - and is counted with the edit's other requests.
 //
 // A child created inside an edit (a new condition of a duplicate rule) never pushes its own writer: the parent's edit push
 // carries it. Such a creation is COVERED when an edit of its parent's row is run while it is live and unpushed, and it then
-// settles as that edit push ended: answered → `done`, refused before sending (or never made) → `nothing`, anything else →
+// settles as that edit push ended: answered -> `done`, refused before sending (or never made) -> `nothing`, anything else ->
 // `unknown`. A creation that neither pushed nor was covered settles `nothing`: nothing was sent for it. Coverage is decided by
 // liveness, not by call nesting: ANY live, unpushed creation of the same lease whose parent is the edited row is covered, whatever
 // the parent's kind. That is exact while a build runs its configuration operations one after another, as it does today; a build
@@ -75,7 +75,7 @@ const follow = (promise, record, field) => promise.then(() => { record[field] = 
 function createEditTerminals(parts) {
   const { refusal, refused, grants, leaseCode, composeCode, leaseParent, mintOperation } = parts;
   const editors = new WeakMap();
-  // lease → its live creations, in the order they were entered; the leases an exact edit's work is running on (an edit entered
+  // lease -> its live creations, in the order they were entered; the leases an exact edit's work is running on (an edit entered
   // from inside it would open a second set inside the first), released however the work ends: `await` settles even an overridden `then`.
   const live = new WeakMap(), driving = new WeakSet();
   // No proof is kept here: the lease's `rowSeen` is the one record of what it proved (its fallback reads included), so a newer read

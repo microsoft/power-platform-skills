@@ -1,28 +1,28 @@
 'use strict';
 // Narrow relationship metadata reads shared by the build and by verify.
 //
-// These selects are scalars only — no DisplayName / LocalizedLabels — so they do not trip the
-// broad-read → labelled-create hazard documented on relationshipExists (AB#6686428). A label-bearing
+// These selects are scalars only - no DisplayName / LocalizedLabels - so they do not trip the
+// broad-read -> labelled-create hazard documented on relationshipExists (AB#6686428). A label-bearing
 // read immediately before createRelationship makes Dataverse keep only the base-language label.
 //
 // Live response shapes (measured; names shown with a contoso placeholder):
 //   GET RelationshipDefinitions(SchemaName='contoso_project_contoso_task')?$select=SchemaName,RelationshipType
-//   → 200 {"@odata.type":"#Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+//   -> 200 {"@odata.type":"#Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
 //          "SchemaName":"contoso_project_contoso_task","RelationshipType":"OneToManyRelationship"}
 //   N:N uses ManyToManyRelationshipMetadata / RelationshipType "ManyToManyRelationship".
-//   Cast …/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute → 200
-//   Cast …/Microsoft.Dynamics.CRM.ManyToManyRelationshipMetadata?$select=SchemaName,Entity1LogicalName,Entity2LogicalName → 200
-//   Unknown name → 404 {"error":{"code":"0x80060888","message":"RelationshipMetadataBase With Id = SchemaName='…' does not exist."}}
-//   Wrong cast → 404 {"error":{"code":"0x80060888","message":"OneToManyRelationshipMetadata With Id = SchemaName='…' does not exist."}}
+//   Cast .../Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute -> 200
+//   Cast .../Microsoft.Dynamics.CRM.ManyToManyRelationshipMetadata?$select=SchemaName,Entity1LogicalName,Entity2LogicalName -> 200
+//   Unknown name -> 404 {"error":{"code":"0x80060888","message":"RelationshipMetadataBase With Id = SchemaName='...' does not exist."}}
+//   Wrong cast -> 404 {"error":{"code":"0x80060888","message":"OneToManyRelationshipMetadata With Id = SchemaName='...' does not exist."}}
 //   The SchemaName alternate key is CASE-SENSITIVE: a differently-cased spelling of an existing name is a 404.
-//   A derived property in $select without the matching cast → 400, which is why each collection select
+//   A derived property in $select without the matching cast -> 400, which is why each collection select
 //   below omits the entity the collection is already scoped to and the caller stamps that end.
 // Some Web API surfaces capitalize the error envelope as "Error", so both spellings are read.
 //
-// An N:N is read with three properties more than the three measured above — IntersectEntityName, Entity1IntersectAttribute and Entity2IntersectAttribute —
+// An N:N is read with three properties more than the three measured above - IntersectEntityName, Entity1IntersectAttribute and Entity2IntersectAttribute -
 // because its identity is not its two tables: it is the table that holds the links and the column each table has in it (MANY_TO_MANY_SELECT).
 // They are documented properties of ManyToManyRelationshipMetadata, in the collection and in the cast alike, and are read here like the others (scalars):
-//   …/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute → 200
+//   .../ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute -> 200
 //   {"value":[{"SchemaName":"contoso_project_contoso_task","Entity1LogicalName":"contoso_project","Entity2LogicalName":"contoso_task",
 //              "IntersectEntityName":"contoso_project_task_links","Entity1IntersectAttribute":"contoso_projectid","Entity2IntersectAttribute":"contoso_taskid"}]}
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/manytomanyrelationshipmetadata
@@ -30,8 +30,8 @@
 
 const { odataLit } = require('../../contract/odata.js');
 
-// The properties that say which N:N a row is. The name and the two tables alone do not say it: the create names the intersect table too — `relationships[].intersectEntityName`,
-// or the lower-cased schema name when the spec names none — so a relationship under the same name and tables with another intersect table is not the one the spec asked
+// The properties that say which N:N a row is. The name and the two tables alone do not say it: the create names the intersect table too - `relationships[].intersectEntityName`,
+// or the lower-cased schema name when the spec names none - so a relationship under the same name and tables with another intersect table is not the one the spec asked
 // for. The two columns are the key each table has in the intersect table (typically `<table>id`).
 const MANY_TO_MANY_SELECT = 'SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute';
 
@@ -51,14 +51,14 @@ const COLLECTION = {
 };
 
 // The lookup-details read of a table's ManyToOne relationships (scripts/get-lookup-metadata.js, engine/read/lookup-metadata.js): the
-// default select plus the two scalars that say how a page reaches each target of a lookup — the target's key and the
+// default select plus the two scalars that say how a page reaches each target of a lookup - the target's key and the
 // navigation property of the referencing table. Still scalars only (no DisplayName / LocalizedLabels), and still no derived
 // ReferencingEntity (the collection is scoped to it; selecting it without a cast is a 400):
 //   GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,
 //       ReferencedAttribute,ReferencingEntityNavigationPropertyName
-//   → 200 { "value": [ { "SchemaName": "opportunity_customer_accounts", "ReferencedEntity": "account", "ReferencingAttribute": "customerid",
-//            "ReferencedAttribute": "accountid", "ReferencingEntityNavigationPropertyName": "customerid_account" }, … ],
-//           "@odata.nextLink": "…" (when the platform pages the answer) }
+//   -> 200 { "value": [ { "SchemaName": "opportunity_customer_accounts", "ReferencedEntity": "account", "ReferencingAttribute": "customerid",
+//            "ReferencedAttribute": "accountid", "ReferencingEntityNavigationPropertyName": "customerid_account" }, ... ],
+//           "@odata.nextLink": "..." (when the platform pages the answer) }
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/onetomanyrelationshipmetadata
 // The SDK's fetchEntityMetadata projection keeps ReferencedEntity and ReferencedAttribute of these rows but neither the source
 // lookup column nor the navigation property, so this supplemental read exists; an SDK projection that carried both would retire it.
@@ -76,7 +76,7 @@ function errorMessage(res) {
   return `HTTP ${res && res.status}`;
 }
 
-// A failed read is reported by value — `{ ok: false, status, error }`, `{ found: null, status, error }` — and the halt the relationship step raises around it (host/entity-provision.js) hands the
+// A failed read is reported by value - `{ ok: false, status, error }`, `{ found: null, status, error }` - and the halt the relationship step raises around it (host/entity-provision.js) hands the
 // service's code to the build's retry, as the SDK's ConnectionError does (host/retry-policy.js, serviceFailure's `answered`). So the OData `error` of the answer rides along:
 //   HTTP 500  { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }
 // on the result as `answered`, NOT enumerable, so a result prints, caches and compares as it did; only an `error` that is an object is one, and the rule reads nothing of it but its code and message.
@@ -163,7 +163,7 @@ async function readRelationshipsOf(client, entityLogical, kind, cache, options) 
   }
   // A collection read is `{ "value": [ ... ] }`, and an empty collection is `"value": []`. A 200
   // whose body is not that shape (a table read that happened to share the URL prefix, a truncated
-  // body) is not "this table has no relationships" — reporting it as empty would skip the
+  // body) is not "this table has no relationships" - reporting it as empty would skip the
   // fetchEntityMetadata fallback and recreate a relationship that already exists.
   const value = res.body && res.body.value;
   if (!Array.isArray(value)) return finish({ ok: false, status: res.status, error: 'relationship collection response had no value array' });
@@ -173,7 +173,7 @@ async function readRelationshipsOf(client, entityLogical, kind, cache, options) 
 // readRelationshipsOf's lookup-details mode, for lookup discovery only. Differences from the default read, each deliberate:
 //   - every page of the collection is read (engine/managed/app-components.js collectionRows: absolute continuations through getAbsolute, a
 //     repeated or malformed link and a failed or malformed page refused), because a lookup's candidate paths are proven complete
-//     only by the whole answer — one failed page fails the read, never a shorter list;
+//     only by the whole answer - one failed page fails the read, never a shorter list;
 //   - a 404 for the table is a FAILURE (`tableMissing: true` beside `ok: false`): the default read's "no such table, no
 //     relationships" answer would let discovery report a lookup with no targets;
 //   - every row must state the two added scalars, as non-empty strings: a service that omitted them would otherwise shrink the
@@ -244,7 +244,7 @@ function castKind(body) {
 
 function holderFromCast(body, kind) {
   // The body is taken as it is. A 200 that carries none of the selected properties (`{}`) gives a holder with nothing stated:
-  // the name is known to be held, and nothing about whose it is — which compareRelationship reads as unproven, never as the declared one.
+  // the name is known to be held, and nothing about whose it is - which compareRelationship reads as unproven, never as the declared one.
   if (kind === 'ManyToMany') {
     return {
       schemaName: body && body.SchemaName,
@@ -279,7 +279,7 @@ async function readExact(client, schemaName) {
   const cast = await get(client, `${key}/Microsoft.Dynamics.CRM.${castName}?$select=${select}`);
   if (!cast.status || cast.status < 200 || cast.status >= 300) {
     // The name exists (the base read succeeded). A failed cast means we could not read the
-    // endpoints, not that the name is free — do not report found:false.
+    // endpoints, not that the name is free - do not report found:false.
     return withAnswer({ found: null, status: cast.status, error: errorMessage(cast) }, answeredOf(cast));
   }
   return { found: true, holder: holderFromCast(cast.body, kind) };
@@ -321,7 +321,7 @@ async function findRelationshipHolder(client, schemaName, opts) {
 
 // The SDK fetchEntityMetadata projection is not the Web API row. OneToMany carries the lookup
 // (relatedAttribute = ReferencingAttribute). ManyToOne carries the parent's primary key
-// (relatedAttribute = ReferencedAttribute) — treating that as the lookup makes a self-reference
+// (relatedAttribute = ReferencedAttribute) - treating that as the lookup makes a self-reference
 // look like a different relationship. Prefer OneToMany, then ManyToMany, among same-name rows.
 function projectionRank(type) {
   if (type === 'OneToMany') return 0;
@@ -341,7 +341,7 @@ function projectionHolder(row, probedEntity) {
   const probed = lc(probedEntity);
   if (!row) return null;
   // A row with no type (a test double that lists names) says nothing of its ends. Inventing OneToMany
-  // ends from the probed entity made that row a false conflict, so only its name is kept — which
+  // ends from the probed entity made that row a false conflict, so only its name is kept - which
   // compareRelationship reads as unproven, neither the declared relationship nor another's. The
   // vendored projection always sets type.
   if (row.type !== 'OneToMany' && row.type !== 'ManyToOne' && row.type !== 'ManyToMany') {
@@ -383,7 +383,7 @@ function sameTables(a, b) {
   return x[0] === y[0] && x[1] === y[1];
 }
 
-// Is this holder — what the environment says a schema name belongs to — the relationship the spec declares?
+// Is this holder - what the environment says a schema name belongs to - the relationship the spec declares?
 //
 //   { state: 'same',       missing: [] }       every part of its identity is stated, and equals the declaration
 //   { state: 'different',  missing: [] }       a part it states contradicts the declaration, whatever else it states or leaves out
@@ -393,13 +393,13 @@ function sameTables(a, b) {
 // table and the column each table has in it. The holder has to STATE all of them: a part that is absent from a successful answer (a
 // collection row without its ReferencingAttribute, a typed read that answers 200 with `{}`, the empty string the vendored SDK's
 // projection writes for a value it lacked) is a part nobody checked.
-// Reading "absent" as "nothing contradicts" certified a relationship on its name alone — the build skipped the create of a
-// relationship it could not identify, and verify passed it — and the name is the one thing a different relationship can share: a 1:N
+// Reading "absent" as "nothing contradicts" certified a relationship on its name alone - the build skipped the create of a
+// relationship it could not identify, and verify passed it - and the name is the one thing a different relationship can share: a 1:N
 // and an N:N between the same two tables derive the same one, and two lookups of a self-reference differ only in the column.
 // So an incomplete holder is UNPROVEN: neither reused nor refused as another's, but looked at again, and reported as it is.
 //
 // The declaration is compared on the parts it states (the build's and verify's declared relationships always state all of them, except
-// the intersect table of an N:N, which a spec may leave to the platform — see below).
+// the intersect table of an N:N, which a spec may leave to the platform - see below).
 function compareRelationship(declared, holder) {
   const d = declared && typeof declared === 'object' ? declared : {};
   const h = holder && typeof holder === 'object' ? holder : {};
@@ -432,8 +432,8 @@ function compareRelationship(declared, holder) {
       if (declaredTables.some((table) => !holderTables.includes(table))) differs = true;
     }
     // The table that holds the links is part of what an N:N is, and the answer has to state it (and the column each table has in it) like the
-    // tables. It is compared only with what the spec states: `intersectEntityName` is optional — the reference calls an unnamed one "auto-named",
-    // a download never writes it, and a relationship adopted from the environment (`existing: true`) has the intersect table its maker chose — so a
+    // tables. It is compared only with what the spec states: `intersectEntityName` is optional - the reference calls an unnamed one "auto-named",
+    // a download never writes it, and a relationship adopted from the environment (`existing: true`) has the intersect table its maker chose - so a
     // spec that names none is held to none, and a spec that names one is held to it (without regard to case, as every name compared here). The two
     // columns are the key each table has in the intersect table: the spec cannot say them and the platform derives them, so they are required,
     // not compared.
@@ -469,7 +469,7 @@ function describeRelationship(r) {
   if (kindOf(r) === 'nn') {
     const a = r.entity1 || r.Entity1LogicalName || r.entity1LogicalName;
     const b = r.entity2 || r.Entity2LogicalName || r.entity2LogicalName;
-    // The intersect table when there is one to name — the declaration's when the spec names it, the holder's when its answer stated it — so a
+    // The intersect table when there is one to name - the declaration's when the spec names it, the holder's when its answer stated it - so a
     // refusal that is only about the intersect table does not read as two identical relationships.
     const intersect = lc(r.intersectEntityName || r.IntersectEntityName);
     return intersect ? `N:N ${lc(a)} <-> ${lc(b)} (intersect ${intersect})` : `N:N ${lc(a)} <-> ${lc(b)}`;
@@ -482,7 +482,7 @@ function describeRelationship(r) {
 }
 
 // What to tell the maker when the name is held by an N:N that is the declared one in every part but the intersect table the spec names. Reusing it is
-// one edit away — name its intersect table, or name none — and so is making another (an explicit schema name), which is why the generic "give it an
+// one edit away - name its intersect table, or name none - and so is making another (an explicit schema name), which is why the generic "give it an
 // explicit schemaName" is not enough here. '' for any other difference: another table or another type cannot be reused by changing the intersect table.
 function intersectRemedy(declared, holder) {
   const d = declared && typeof declared === 'object' ? declared : {};

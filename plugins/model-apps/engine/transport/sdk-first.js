@@ -1,8 +1,8 @@
 'use strict';
-// SDK first, pac as the fallback — the rule list-connections.js, connector.js and solution-settings.js share.
+// SDK first, pac as the fallback - the rule list-connections.js, connector.js and solution-settings.js share.
 //
-// Each of them reads through the bundled SDK. The SDK refuses, with a typed code, what its route does not serve — an environment in a
-// cloud it has no route for, a token the route refused, a package it cannot read — and for those, and only those, the script
+// Each of them reads through the bundled SDK. The SDK refuses, with a typed code, what its route does not serve - an environment in a
+// cloud it has no route for, a token the route refused, a package it cannot read - and for those, and only those, the script
 // asks pac the same question instead. Any other failure is a failure of a route that DOES serve (an HTTP 5xx or 404, a refused Dataverse call, an answer
 // the SDK cannot read, a bad argument) and is thrown to the caller with the SDK's own code: it is never answered by pac, because an answer
 // that comes from somewhere else when the first source is broken hides that it is broken. The SDK never falls back by itself, and this
@@ -16,8 +16,8 @@
 //   url                 the engine's url port (engine/ports/url.js): `parse(text)` gives the URL Standard's facts, or null
 //   auth                { getAuthTokenAsync, getPowerAppsTokenAsync, powerAppsTokenFailureMessage }, each read when it is called
 //   createAzHttpClient  the az-token client for an origin
-//   scratch             { make(prefix) → a fresh folder, remove(dir) it and all it holds, a folder already gone included }
-//   loadMakerSdk()      the module that makes the SDK and knows its errors — loaded only when it is needed: the bundle is large
+//   scratch             { make(prefix) -> a fresh folder, remove(dir) it and all it holds, a folder already gone included }
+//   loadMakerSdk()      the module that makes the SDK and knows its errors - loaded only when it is needed: the bundle is large
 // scripts/host/sdk-first.js binds them to Node (host/dataverse-auth.js, host/sdk-http-client.js, host/temp-workspace.js, fs.rmSync,
 // host/maker-sdk.js), so its callers keep the functions they had.
 const { disposeSdk } = require('./sdk-lifetime.js');
@@ -25,7 +25,7 @@ const { TOKEN_UNAVAILABLE, PowerAppsClientError } = require('./power-apps-servic
 const { requirePorts } = require('../support/required-ports.js');
 
 // The whole port set, checked when the API is made: a port found missing inside a read would be met after the preflight's two Azure CLI
-// processes or after the throwaway folder was made — and inside the guarded block it would be handed to `plan.refusal` as if the SDK had
+// processes or after the throwaway folder was made - and inside the guarded block it would be handed to `plan.refusal` as if the SDK had
 // failed, or (`scratch.remove`) swallowed with the folder left behind.
 const PORTS = Object.freeze({
   url: ['parse'],
@@ -38,7 +38,7 @@ const PORTS = Object.freeze({
 // The codes with which the SDK's connection and connector reads (the connectivity API of the bundled SDK, declared in
 // scripts/vendor/cds-maker-sdk.d.ts) say "this route does not serve this cloud, token or connector". Each is an answer about the ROUTE, and
 // leaves nothing half done (the reads write nothing):
-//   CONNECTIVITY_NOT_CONFIGURED          the org's cloud is read only through a client the host did not give — a Test org, through the Power Platform API
+//   CONNECTIVITY_NOT_CONFIGURED          the org's cloud is read only through a client the host did not give - a Test org, through the Power Platform API
 //                                        (see "No Power Platform API client", below): nothing was requested
 //   CONNECTIVITY_CLOUD_UNSUPPORTED       the org is not in the Public or Test cloud (GCC, GCC High, DoD, China, a custom domain or a port):
 //                                        nothing was requested
@@ -47,19 +47,19 @@ const PORTS = Object.freeze({
 //   CONNECTIVITY_ROUTE_DECOMMISSIONED    HTTP 410 `ServiceDecommissioned` from the Power Apps host: that service has been switched off
 //   CONNECTIVITY_UNAUTHORIZED            HTTP 401 or 403 from the Business Application Platform or the Power Apps host: the token the route was given was refused
 //   CONNECTOR_SWAGGER_UNSUPPORTED        this connector's definition has a form the SDK does not project (an OpenAPI 3 document, a path item with a `$ref`)
-// and one of this plugin's own: POWER_APPS_TOKEN_UNAVAILABLE — no Azure CLI token for the Power Apps service could be had, so the SDK
+// and one of this plugin's own: POWER_APPS_TOKEN_UNAVAILABLE - no Azure CLI token for the Power Apps service could be had, so the SDK
 // route cannot be used on this machine (pac signs in by itself).
 //
-// CONNECTIVITY_UNAUTHORIZED is a refusal, not a failure, for three reasons. The SDK itself says what to do with it — its message ends "Supply a valid token for
-// this route, or fall back to pac" — and the plugin has no other token to supply (the Azure CLI's is the one it hands the SDK), so falling back is the half of that
+// CONNECTIVITY_UNAUTHORIZED is a refusal, not a failure, for three reasons. The SDK itself says what to do with it - its message ends "Supply a valid token for
+// this route, or fall back to pac" - and the plugin has no other token to supply (the Azure CLI's is the one it hands the SDK), so falling back is the half of that
 // advice open to it. A tenant can refuse the Azure CLI's client (by conditional access, say) and still allow pac's own, so a 401 or 403 here is an answer about THIS
 // client's access to the route and says nothing about whether the signed-in identity may read the connections. And the fallback is never silent: the output carries the
-// code and the SDK's words, and a pac that cannot read them either fails the read with its own failure. Only the two connectivity routes raise it — a 401 or 403 from
+// code and the SDK's words, and a pac that cannot read them either fails the read with its own failure. Only the two connectivity routes raise it - a 401 or 403 from
 // Dataverse itself (the org read) stays a CONNECTION_ERROR, a failure.
 //
 // Left out on purpose, each a failure to report: CONNECTIVITY_RESPONSE_UNREADABLE (the service answered a shape the SDK does not read:
 // a changed service must not be papered over), CONNECTOR_OPERATION_NOT_FOUND, CONNECTOR_SCHEMA_TOO_LARGE, INVALID_ARGUMENT, and every
-// CONNECTION_ERROR — a 404 or 5xx from a route that serves, or any status from Dataverse.
+// CONNECTION_ERROR - a 404 or 5xx from a route that serves, or any status from Dataverse.
 const NOT_CONFIGURED = 'CONNECTIVITY_NOT_CONFIGURED';
 const CLOUD_UNSUPPORTED = 'CONNECTIVITY_CLOUD_UNSUPPORTED';
 const ROUTE_REFUSALS = Object.freeze([
@@ -72,17 +72,17 @@ const ROUTE_REFUSALS = Object.freeze([
 ]);
 const CONNECTIVITY_REFUSALS = Object.freeze([...ROUTE_REFUSALS, TOKEN_UNAVAILABLE]);
 
-// `{ code, message }` when `error` is one of the SDK's connectivity refusals, else null — the failure is then thrown, not answered by pac.
+// `{ code, message }` when `error` is one of the SDK's connectivity refusals, else null - the failure is then thrown, not answered by pac.
 //
 // Only what the SDK itself raised counts, and the check is on WHAT the error is, not on any `code` it carries: an error that is an `SdkError` of the bundle with one of the
 // SDK's refusal codes, or the one wrapped refusal below. The SDK's `ConnectionError` also keeps the HTTP response BODY of a failed request as its `cause`
 // (the connectivity reads' `send` and the SDK's error types), so a service answering 404 or 500 with a body that says `{ "code": "CONNECTIVITY_CLOUD_UNSUPPORTED" }` has a body with a refusal's
-// code on it — which is data from the network, and must stay a failure, not send the read to pac. (A 401 or 403 from the Power Apps host is different: the SDK answers it
+// code on it - which is data from the network, and must stay a failure, not send the read to pac. (A 401 or 403 from the Power Apps host is different: the SDK answers it
 // with its own CONNECTIVITY_UNAUTHORIZED, an error it raised, whose code is the SDK's and never the body's.)
 //
 // The wrapped refusal: the Power Apps client's own rejections (a missing token, say) are not SDK errors, so the SDK wraps a rejection of the client as a ConnectionError with
-// status 0 and keeps the original as its `cause`. It counts as "no token" only when it is exactly that — a transport failure (status 0) whose cause is this plugin's own
-// client error, with the token-unavailable code — and then the code and the words that explain it are the original's.
+// status 0 and keeps the original as its `cause`. It counts as "no token" only when it is exactly that - a transport failure (status 0) whose cause is this plugin's own
+// client error, with the token-unavailable code - and then the code and the words that explain it are the original's.
 function connectivityRefusal(error, ports) {
   // Loaded here, for a failure only: the bundle is large, and a read that succeeds never needs its classes.
   const { SdkError } = ports.loadMakerSdk();
@@ -95,15 +95,15 @@ function connectivityRefusal(error, ports) {
   return ROUTE_REFUSALS.includes(error.code) ? { code: error.code, message: String(error.message) } : null;
 }
 
-// The cloud an org is in, from its host, as the SDK decides it before it sends anything — `connectivityCloudOf` in the bundled SDK, which the
+// The cloud an org is in, from its host, as the SDK decides it before it sends anything - `connectivityCloudOf` in the bundled SDK, which the
 // bundle does not export. So the rule is written out here again, and pinned to the bundle by tests/connectivity-real-bundle.test.js (a table of hosts, each given to the real SDK,
 // which refuses before any request or sends one): a re-vendored SDK that changes the rule fails there, not in front of a user.
 //   <name>.crmtest.dynamics.com            Test
-//   <name>.crm<N>.dynamics.com             Public — N is a number or nothing (crm, crm4, crm11) — except N = 9, which is GCC
+//   <name>.crm<N>.dynamics.com             Public - N is a number or nothing (crm, crm4, crm11) - except N = 9, which is GCC
 //   anything else                          Unsupported: GCC High, DoD, China, a custom domain, a port
 // What is read is the HOST, lower-cased, as the URL Standard's `host` gives it: a port is part of it, so it never matches. `crm9` is a comparison of
 // the digits as TEXT, so `crm09` is Public to the SDK and to this. The families are Dataverse's own, which dataverseOrigin (host/dataverse-auth.js) lists with their source.
-// Before this rule the SDK refuses, when it is made (INVALID_ARGUMENT), an instance URL that is not an absolute http(s) origin — credentials, a trailing dot, text that is
+// Before this rule the SDK refuses, when it is made (INVALID_ARGUMENT), an instance URL that is not an absolute http(s) origin - credentials, a trailing dot, text that is
 // not a URL. dataverseOrigin rejects every one of those first, so the plugin never hands the SDK one, and this rule is not asked about them.
 const PUBLIC_ORG_HOST = /^[a-z0-9-]+\.crm(\d*)\.dynamics\.com$/;
 const TEST_ORG_HOST = /^[a-z0-9-]+\.crmtest\.dynamics\.com$/;
@@ -123,7 +123,7 @@ function connectivityCloudOf(instanceUrl, ports) {
 // permissions; the token the Azure CLI gives for that API carries environment-management and app-read scopes and neither of those, and the route answers such a token 403
 // (CONNECTIVITY_UNAUTHORIZED). pac signs in with a client of its own whose token that API accepts, so pac answers what the SDK has no route for here.
 //
-// And it answers at once. The SDK would refuse a Test org, or any org outside the Public cloud, before sending anything — it reads no token and makes no request to say so — so
+// And it answers at once. The SDK would refuse a Test org, or any org outside the Public cloud, before sending anything - it reads no token and makes no request to say so - so
 // asking it first only costs two Azure CLI processes (powerAppsPreflight, seconds each on a cold Windows machine) and a throwaway workspace. The refusal is decided here
 // from the host instead, with the code the SDK would give (NOT_CONFIGURED for Test, CLOUD_UNSUPPORTED for the rest) so the output reads the same either way, and the
 // SDK is never made.
@@ -146,7 +146,7 @@ function connectivityRouteRefusal(env, ports) {
   return cloud === 'Public' ? null : { ...OUTSIDE_PUBLIC[cloud] };
 }
 
-// Whether a Power Apps token can be had at all, before an SDK is made — read beside the Dataverse token the SDK's first request needs
+// Whether a Power Apps token can be had at all, before an SDK is made - read beside the Dataverse token the SDK's first request needs
 // (both start an Azure CLI process, seconds each on a cold Windows machine, and are kept for the rest of the run). Without one the
 // route cannot be used on this machine, and a machine with no Azure CLI is told so here, not after a throwaway workspace and an org read.
 // Either read that outlasts its timeout ends its Azure CLI's whole tree (host/dataverse-auth.js). With `deps.onProcessEnd` (host/node/exit-cleanup.js's,
@@ -218,7 +218,7 @@ async function sdkFirst(env, plan, deps = {}, ports) {
     } catch (error) {
       refused = plan.refusal(error);
       if (!refused) throw error;
-      // The refusal is kept as `{ code, message }` and the error is let go — and with it what the SDK attached to it: the warnings of what it could not clean up before it refused (a staged copy of the
+      // The refusal is kept as `{ code, message }` and the error is let go - and with it what the SDK attached to it: the warnings of what it could not clean up before it refused (a staged copy of the
       // package it could not delete, with its upload id: `readCleanupWarnings`). They say what the maker has left in the environment, so they are read here, before the error is gone, and carried to the end.
       carried = cleanupWarningsOf(error, deps, ports);
     } finally {

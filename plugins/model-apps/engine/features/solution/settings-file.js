@@ -2,7 +2,7 @@
 // A deployment-settings file and what may be shown of it: its shape (settingsProblem, parseSettings), the names of what it fills
 // (filledNames), what a package's own definitions say is a secret (secrecyOf, recordStagedTypes) and the sanitizer that takes every
 // filled value out of another party's text (sanitizer). The `solution.settings` operation's (engine/operations/solution-settings.js);
-// scripts/solution-settings.js exports the same functions for its callers. Pure: no Node built-in and no ambient read — the file's bytes
+// scripts/solution-settings.js exports the same functions for its callers. Pure: no Node built-in and no ambient read - the file's bytes
 // come through the operation's `files` port, and a `%XX` run decodes through engine/support/utf8.js, as Buffer#toString('utf8') did.
 const { decodeUtf8, UTF8_MODES } = require('../../support/utf8.js');
 
@@ -12,16 +12,16 @@ const MAX_SETTINGS_BYTES = 5 * 1024 * 1024;
 
 const REDACTED = '<redacted>';
 // The length from which a value is looked for as text. A value that is KNOWN not to be a secret and is shorter than this is not hidden from a message: it would be taken out of ordinary words
-// ("1", "true"), and a message with every digit blanked explains nothing — by the package's own definition there is nothing in it to protect. A value whose type is NOT known is looked for as a
-// secret from this length on (what a Secret-type variable holds is the location of a Key Vault secret — a subscription id, a resource group, a vault and a secret name — never a short string; and a text of
+// ("1", "true"), and a message with every digit blanked explains nothing - by the package's own definition there is nothing in it to protect. A value whose type is NOT known is looked for as a
+// secret from this length on (what a Secret-type variable holds is the location of a Key Vault secret - a subscription id, a resource group, a vault and a secret name - never a short string; and a text of
 // plain words does not hold a string of six characters or more that it does not quote) and, below it, as a whole word. A SECRET is hidden whatever its length (secrecyOf), and so is every connection id
 // (every id there is, is longer than this).
 // See: https://learn.microsoft.com/power-apps/maker/data-platform/environmentvariables-azure-key-vault-secrets
 const MIN_HIDDEN_LENGTH = 6;
-// The most of one text the sanitizer reads — a message, a few lines of a log; pac's own stderr can be megabytes. A text longer than this is withheld whole, not cut: a value that
+// The most of one text the sanitizer reads - a message, a few lines of a log; pac's own stderr can be megabytes. A text longer than this is withheld whole, not cut: a value that
 // straddled the cut would leave its first half in what is shown.
 const MAX_SANITIZED_CHARS = 1024 * 1024;
-// `environmentvariabledefinition.type` option 100000005, "Secret" — what pac and the SDK write as `TypeId` in a settings file for a variable that holds a secret.
+// `environmentvariabledefinition.type` option 100000005, "Secret" - what pac and the SDK write as `TypeId` in a settings file for a variable that holds a secret.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/environmentvariabledefinition (the `type` choices)
 const SECRET_TYPE_ID = 100000005;
 
@@ -55,9 +55,9 @@ function settingsProblem(settings) {
       if (typeof name !== 'string' || name === '') return `${at}.${nameKey} must be a non-empty string`;
       if (name.trim() !== name) return `${at}.${nameKey} must not begin or end with white space`;
       const value = entry[valueKey];
-      if (typeof value !== 'string') return `${at}.${valueKey} must be a string — empty to leave the entry unset`;
-      // A connection id is an identifier, and the SDK refuses white space around one. An environment variable's value is TEXT — a JSON document that ends in a
-      // newline, a string with leading spaces, one made of white space alone — and the SDK sends it as it is (readOverrides in the vendored SDK bundle checks only that it is
+      if (typeof value !== 'string') return `${at}.${valueKey} must be a string \u2014 empty to leave the entry unset`;
+      // A connection id is an identifier, and the SDK refuses white space around one. An environment variable's value is TEXT - a JSON document that ends in a
+      // newline, a string with leading spaces, one made of white space alone - and the SDK sends it as it is (readOverrides in the vendored SDK bundle checks only that it is
       // a string), so it is passed through byte for byte: what the file holds is what the environment gets.
       if (valueIsIdentifier && value.trim() !== value) return `${at}.${valueKey} must not begin or end with white space`;
     }
@@ -79,12 +79,12 @@ function parseSettings(text, where) {
 }
 
 // The settings file as the run reads it, ONCE: the parsed object and the BYTES it was parsed from (`bytes`, what the `files` port read).
-// Everything later — the SDK's import, the sanitizer, `applied`, and the copy pac is given — is bound to this one reading, never to the path,
+// Everything later - the SDK's import, the sanitizer, `applied`, and the copy pac is given - is bound to this one reading, never to the path,
 // which a maker or a deployment may save again while the run waits for the platform. UTF-8 with each ill-formed run replaced, as
 // Buffer#toString('utf8') read it (UTF8_MODES.REPLACE).
 // The port answers the bytes, or `{ bytes, text }` where the host decoded them itself (a Node host: in one native call, a file of only
 // ASCII outside the heap). The text is then the host's: this decoder builds it in JavaScript and needs about twice its size in heap while
-// it does, so a settings file of a few MiB — JSON may be mostly white space — would otherwise abort a run in a heap the file fits.
+// it does, so a settings file of a few MiB - JSON may be mostly white space - would otherwise abort a run in a heap the file fits.
 function settingsOf(read, settingsPath) {
   const decoded = read !== null && typeof read === 'object' && Object.prototype.hasOwnProperty.call(read, 'text');
   const bytes = decoded ? read.bytes : read;
@@ -108,8 +108,8 @@ function filledNames(settings) {
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// A variable's type as a number: the number itself, or its decimal text — the two forms the settings file's `TypeId` and a staged definition's `type` come in
-// (readTypeId in the vendored SDK bundle) — else undefined.
+// A variable's type as a number: the number itself, or its decimal text - the two forms the settings file's `TypeId` and a staged definition's `type` come in
+// (readTypeId in the vendored SDK bundle) - else undefined.
 function typeIdOf(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return value;
   if (typeof value === 'string' && /^\d{1,15}$/.test(value)) return Number(value);
@@ -132,16 +132,16 @@ function secrecyOf(entry, packageType) {
   return packageType === undefined ? 'unknown' : 'plain';
 }
 
-// What the StageSolution reply says each environment variable of the package is, by lower-cased schema name — the reply the SDK stages the package with before an import that fills
+// What the StageSolution reply says each environment variable of the package is, by lower-cased schema name - the reply the SDK stages the package with before an import that fills
 // anything in (readStagedPackage in the vendored SDK bundle), recorded as it passes through solutionHttpClient. Its shape, as the SDK reads it (measured):
 //   { "StageSolutionResults": { "StageSolutionStatus": "Passed", "SolutionComponentsDetails": [
 //       { "ComponentTypeName": "EnvironmentVariableDefinition",
-//         "Attributes": { "Count": 3, "Keys": ["schemaname", "type", "defaultvalue"], "Values": ["new_Secret", "100000005", ""] } }, … ] } }
-// Read leniently and never thrown from — what cannot be read is simply not recorded, and a variable with no recorded type is one the package's definition is not known for (secrecyOf) — and whatever the
+//         "Attributes": { "Count": 3, "Keys": ["schemaname", "type", "defaultvalue"], "Values": ["new_Secret", "100000005", ""] } }, ... ] } }
+// Read leniently and never thrown from - what cannot be read is simply not recorded, and a variable with no recorded type is one the package's definition is not known for (secrecyOf) - and whatever the
 // status: the types a failed staging still lists are as true as a passed one's. The SDK matches a settings entry to a definition by the lower-cased schema name too, so a name is recorded that way.
 // A name the reply lists more than once is the one case where a reply contradicts itself. The SDK refuses such a reply (SOLUTION_STAGING_UNREADABLE, "listed twice") and pac imports instead, so this
 // reader is the one whose record decides how pac's echo of a value is treated. Evidence only ever RAISES secrecy: Secret wins whatever else is said of the name, and when the types differ and none is
-// Secret nothing is known of it — it is kept in the map with no type, which reads as 'unknown', and stays so if a later reply lists it again.
+// Secret nothing is known of it - it is kept in the map with no type, which reads as 'unknown', and stays so if a later reply lists it again.
 function recordStagedTypes(definitions, body) {
   let parsed;
   try {
@@ -180,10 +180,10 @@ function mergedType(types) {
 }
 
 // ---- Decoded views of a text -----------------------------------------------------------------------------------------
-// A message that quotes a value rarely quotes it as it is: an error that includes JSON.stringify(value) writes a quote as `\"` — or, as any JSON encoder may, `\u0022` —, an XML log
+// A message that quotes a value rarely quotes it as it is: an error that includes JSON.stringify(value) writes a quote as `\"` - or, as any JSON encoder may, `\u0022` -, an XML log
 // writes it `&quot;`, a URL `%22`, and any of these can sit inside another. A finite list of the spellings a value can take is a list whose missing entry someone finds (`\u0022`, the standard
-// JSON escape of a double quote, is easy to leave out), so the TEXT is decoded instead and looked at in each decoded form — JSON string escapes, XML character references,
-// percent-encoding — and in every combination of them a few levels deep; a value found in any of those views is found.
+// JSON escape of a double quote, is easy to leave out), so the TEXT is decoded instead and looked at in each decoded form - JSON string escapes, XML character references,
+// percent-encoding - and in every combination of them a few levels deep; a value found in any of those views is found.
 
 // A JSON string's escapes (https://www.rfc-editor.org/rfc/rfc8259#section-7): `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX` in either hex case (Newtonsoft writes `\u003c`,
 // System.Text.Json `\u003C`; a surrogate pair is two escapes, which joined are the character). `\'` and `\xHH` are not JSON but are how other serializers write a quote and a byte.
@@ -245,13 +245,13 @@ function decodedViews(text) {
 
 const collapseWhite = (text) => text.replace(/\s+/g, ' ');
 
-// The characters of a WORD: letters, digits, combining marks and connector punctuation (so `_` is part of one) — the Unicode general categories L, N, M and Pc, which is what `\w` and `\b` are for a
-// pattern that knows more than ASCII. A mark counts so that `e` is not found in `é` written as `e` and a combining accent.
+// The characters of a WORD: letters, digits, combining marks and connector punctuation (so `_` is part of one) - the Unicode general categories L, N, M and Pc, which is what `\w` and `\b` are for a
+// pattern that knows more than ASCII. A mark counts so that `e` is not found in `\u00e9` written as `e` and a combining accent.
 // See: https://www.unicode.org/reports/tr44/#General_Category_Values and https://tc39.es/ecma262/#sec-runtime-semantics-unicodematchproperty-p (the `\p{...}` escapes)
 const WORD_CLASS = '\\p{L}\\p{N}\\p{M}\\p{Pc}';
 const WORD_CHARACTER = new RegExp(`^[${WORD_CLASS}]$`, 'u');
 
-// The pattern that finds `needle` — in the case the views are in — only where it is a whole word, in the sense a word boundary has: a side needs a non-word neighbour (or the end of the text) only
+// The pattern that finds `needle` - in the case the views are in - only where it is a whole word, in the sense a word boundary has: a side needs a non-word neighbour (or the end of the text) only
 // where the needle's OWN edge character is a word character. So `x` is not in `new_Text` or `box` but is in `'x'` and in `a x b`, and `-x-` IS in `a-x-b`: its edges are not word characters, so the
 // text around it cannot glue it to a word. `u` makes the pattern read code points, so a letter outside the Basic Multilingual Plane is one character and not two halves.
 function wholeWordPattern(needle) {
@@ -261,8 +261,8 @@ function wholeWordPattern(needle) {
   return new RegExp(`${before}${escapeRegExp(needle)}${after}`, 'u');
 }
 
-// Whether a value is in any of `views`, as a substring (`substring`) or only as a whole word (`token`: see wholeWordPattern). Case does not matter — a service may normalise it (a GUID is quoted
-// in lower case, an identifier in the case it is stored in), and a value is not less a secret for being written in another case: both look in the same lower-cased views — and, for a value that
+// Whether a value is in any of `views`, as a substring (`substring`) or only as a whole word (`token`: see wholeWordPattern). Case does not matter - a service may normalise it (a GUID is quoted
+// in lower case, an identifier in the case it is stored in), and a value is not less a secret for being written in another case: both look in the same lower-cased views - and, for a value that
 // holds white space, runs of white space are made one on both sides (a service may join the lines of a value or collapse its spaces).
 function quoter(views) {
   const lower = views.map((view) => view.toLowerCase());
@@ -288,7 +288,7 @@ function quoter(views) {
 //   secrets  looked for as a SUBSTRING of a text, in every decoded view; a text that holds one is withheld whole. A secret, at any length; a value whose type is not known, from MIN_HIDDEN_LENGTH on.
 //   tokens   looked for as a WHOLE WORD, in the same views; a text that holds one is withheld whole. A value whose type is not known and is shorter than MIN_HIDDEN_LENGTH: a substring test would find "x"
 //            in every message that has an x in it, and withhold the SDK's own account of which entry is wrong; the whole-word test finds it where it stands alone. (A secret that is not known to be one and
-//            is that short is rare — a Key Vault reference, which a secret holds, is long — and this is what protects it.)
+//            is that short is rare - a Key Vault reference, which a secret holds, is long - and this is what protects it.)
 //   others   REPLACED by `<redacted>` where a text spells them: a connection id and a value that is known not to be a secret, from MIN_HIDDEN_LENGTH on; a shorter value of that kind is left to ordinary words.
 // A value is looked for as it is and trimmed (a service may trim it); one of white space alone has nothing in it to repeat.
 function filledValues(settings, definitions) {
@@ -353,7 +353,7 @@ function sanitizer(settings, definitions = new Map()) {
     if (others.size === 0) return whole;
     // Longest first inside one alternation, so a value that contains another is taken out whole; and one pass, so what replaces a value is never searched again; in either case, as the
     // search above is. `split` leaves the text between the values: joined by the marker it is what is shown; joined by a NUL, which stands in for a removed value without being able to
-    // complete another one, it is what is checked again in its decoded views — so the marker (a value may be a piece of the word "redacted") is never taken for a value that was left behind.
+    // complete another one, it is what is checked again in its decoded views - so the marker (a value may be a piece of the word "redacted") is never taken for a value that was left behind.
     const alternation = [...others].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|');
     const between = whole.split(new RegExp(alternation, 'i'));
     if ([...others].some(quoter(decodedViews(between.join('\u0000'))).substring)) return withheld('it repeated a value from the settings file');
@@ -364,9 +364,9 @@ function sanitizer(settings, definitions = new Map()) {
 // ConnectionError's own words for an answer that is not a success, and for a request that got none (as the vendored SDK bundle words them):
 //   HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: <what the service said>
 //   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: <what the transport said>
-// What comes before the colon is made of the request the SDK sent — the status and the URL, which are fields of the error — so it holds nothing from the file; what follows is another
+// What comes before the colon is made of the request the SDK sent - the status and the URL, which are fields of the error - so it holds nothing from the file; what follows is another
 // party's text. The lead is REBUILT from the error's own `statusCode` and `url` and kept only when the message really begins with it; it is never read out of the message's text,
-// so no text — a job log's, pac's, a warning, or the rest of the message itself — can declare a piece of itself to be the SDK's.
+// so no text - a job log's, pac's, a warning, or the rest of the message itself - can declare a piece of itself to be the SDK's.
 function sdkLead(error) {
   if (!(error instanceof Error) || typeof error.url !== 'string' || !Number.isInteger(error.statusCode) || typeof error.message !== 'string') return '';
   const lead = error.statusCode > 0 ? `HTTP ${error.statusCode} from ${error.url}: ` : `Transport failure reaching ${error.url}: `;

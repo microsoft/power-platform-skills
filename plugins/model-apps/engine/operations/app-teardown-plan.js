@@ -1,16 +1,16 @@
 'use strict';
-// app.teardown.plan — what a teardown of an App Spec WOULD remove, read from the environment and never changed: the command line's
+// app.teardown.plan - what a teardown of an App Spec WOULD remove, read from the environment and never changed: the command line's
 // teardown without --apply (scripts/teardown-model-app.js, scripts/host/sdk-teardown.js runTeardown), as an engine operation.
 //
 // A NATIVE operation (`native: true`): its work runs here, over the host's invocation ports (native-views.js), and all it is handed
-// is its declared views — a read session bound to the host's app selection, and a READ-ONLY view of the page-ownership records the
+// is its declared views - a read session bound to the host's app selection, and a READ-ONLY view of the page-ownership records the
 // workspace keeps (live only while that session runs). It is handed no delete, publish, staging, lease or record write, and its
 // scratch is a private in-memory store: it changes nothing anywhere. The order is the command line's:
 //   1. the spec, migrated, is validated at the structural profile; an invalid one is SPEC_INVALID, nothing read;
 //   2. the configuration kinds and field security profiles a teardown never deletes are named, as warnings;
 //   3. in the read session: the app the spec names is bound to the host's selection (another app is refused, nothing read), then
 //      the preview (engine/teardown/preview.js) is read: each step's label, the pages a step would remove resolved from the
-//      environment and the page-ownership records — incomplete ownership evidence is a FAILED step, never an empty one — and the
+//      environment and the page-ownership records - incomplete ownership evidence is a FAILED step, never an empty one - and the
 //      forms that still embed them;
 //   4. a session that did not close clean answers nothing; a preview with a failed step is a failed preview (`ok: false`, its errors
 //      named), which under safe diagnostics is the refusal OPERATION_FAILED and under full the command line's own answer.
@@ -61,7 +61,7 @@ module.exports = {
     const pageNames = pageNamesOf(spec);
     // `sdkFacts.guardedDeletes`: whether the SDK this session reads with deletes guarded (native-views.js). The command line's dry run
     // judges its plan by its guarded handlers (host/sdk-teardown.js teardownHandlers); this preview, handed no handlers, by the same
-    // kinds' flags (run-guard.js guardedFlags), so both plan one order — on such an SDK the page manifest moves after the last step.
+    // kinds' flags (run-guard.js guardedFlags), so both plan one order - on such an SDK the page manifest moves after the last step.
     const use = async (sessions, themes, bindApp, origin, sdkFacts) => {
       if (!bindApp({ uniqueName })) return { refusal: nothing(`app '${uniqueName}' is not the app the host opened this preview for, so nothing was read`) };
       const lines = [];
@@ -93,7 +93,7 @@ module.exports = {
     if (errors === null) return null;
     return engineError(CODES.OPERATION_FAILED, `the teardown preview failed at ${errors} step(s), so what a teardown would remove is not known`, { outcome: 'nothing', details: { errors } });
   },
-  // The answer (result-schema.js): the verdict, the plan's lines (each phase an engine value, each label the spec's names — a code),
+  // The answer (result-schema.js): the verdict, the plan's lines (each phase an engine value, each label the spec's names - a code),
   // the failed steps counted, and the survivors a refused plan names, counted.
   result: R.object({
     ok: R.boolean,

@@ -1,8 +1,8 @@
 'use strict';
 // The `hash` key of the Node ports (scripts/host/node/ports.js composes it): `sha256Hex(text | bytes)`, the engine's sha256 over
-// Node's native digest (engine/support/hash.js sha256With). The engine decides what is hashed — String() of a value that is not
+// Node's native digest (engine/support/hash.js sha256With). The engine decides what is hashed - String() of a value that is not
 // bytes, encoded by its own UTF-8 encoder (a lone surrogate as U+FFFD); exactly the bytes of a view; the empty message for a view
-// whose bytes are gone — and hands node:crypto only those bytes, so the digest is the one the engine's plain-JavaScript SHA-256
+// whose bytes are gone - and hands node:crypto only those bytes, so the digest is the one the engine's plain-JavaScript SHA-256
 // answers (scripts/tests/hash-engine-parity.test.js). On bytes that is well over ten times the portable digest's speed (about 0.06 of
 // its time); on text, which the engine encodes first on both sides, about twice (about 0.5 of its time), and about six times for an
 // ASCII-only text, which hash.js writes in one pass. A module given no hash port (a bare V8 host) keeps the engine's own.
@@ -12,7 +12,7 @@
 // of 2 GiB or more ("data is too long"), and SHA-256 is a stream, so the pieces answer the digest of the whole. A piece size of 2^31 or
 // more is refused, so no setting brings that failure back. The pieces are cut by the view's intrinsic length (bytes.js bytesView), never
 // by a `length` property an object could redefine, and each is built over the view's own buffer at its byte offset, both read by the
-// %TypedArray%.prototype getters captured when this module loads — never by calling `subarray` through Uint8Array.prototype, which a
+// %TypedArray%.prototype getters captured when this module loads - never by calling `subarray` through Uint8Array.prototype, which a
 // script that runs later can replace (bytes.js says why the engine's helpers read bytes the same way).
 const crypto = require('node:crypto');
 const { sha256With } = require('../../../../engine/support/hash.js');

@@ -200,7 +200,7 @@ const CREATE_FAMILIES = Object.freeze({
 });
 
 // Load the draft into the throwaway workspace and push it, so its first write is captured (and none is sent). A push that
-// fails after that write is expected — the write was refused to it — and only one that fails before it is an error.
+// fails after that write is expected - the write was refused to it - and only one that fails before it is an error.
 // Made by a factory so its frame is anonymous, as the inline callback it replaced was: the route recordings pin the call
 // stack under each push (frame names included), and a named frame here would change them.
 const pushDraft = draftPusher();

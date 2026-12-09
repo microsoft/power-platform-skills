@@ -2,26 +2,26 @@
 
 // Read-only destructive-operation classifier for the app-builder safety gate. Given the spec plus
 // READ-ONLY discovered state (collision result, deployed explicit-layout forms, deployed app sitemap)
-// and — for teardown — the steps of the teardown plan, it classifies the ops an apply WOULD perform and
+// and - for teardown - the steps of the teardown plan, it classifies the ops an apply WOULD perform and
 // surfaces the DESTRUCTIVE ones so the caller can fail closed unless --allow-destructive is set. This
 // module performs NO I/O and holds NO SDK handle: the caller fetches state read-only and passes it in,
-// keeping classification pure and offline-testable. See docs/app-builder-design.md §11
-// (safety/autopilot) and §14 (additive commands/dashboards).
+// keeping classification pure and offline-testable. See docs/app-builder-design.md section 11
+// (safety/autopilot) and section 14 (additive commands/dashboards).
 //
 // It REUSES the existing single sources of truth rather than reimplementing them:
-//   - formFieldLogicals (artifact-intent.js) — the exact field-logical set a form places, so a removal
+//   - formFieldLogicals (artifact-intent.js) - the exact field-logical set a form places, so a removal
 //     here is the same set reconcileForm prunes (sdk-build.js:707-733).
-//   - planTeardown (engine/teardown/apply.js) — the ordered destructive delete plan, reused verbatim as the
+//   - planTeardown (engine/teardown/apply.js) - the ordered destructive delete plan, reused verbatim as the
 //     teardown op set (so the gate and the engine can never disagree about what will be deleted). A teardown-mode
 //     caller hands its steps in as `opts.teardownPlan`; the teardown operation (engine/operations/app-teardown.js) does.
 const { formFieldLogicals } = require('../forms/artifact-intent.js');
 
-// Walk a sitemap CONTAINER ({ areas: [{ groups: [{ subAreas: [...] }] }] }) — the shape both the spec's
+// Walk a sitemap CONTAINER ({ areas: [{ groups: [{ subAreas: [...] }] }] }) - the shape both the spec's
 // `appShell` and a deployed app's structured `.siteMap` use (built by appDef, sdk-build.js:486-527, and
 // fetched+rewritten by the app-shell reconcile, sdk-build.js:999-1010). Return the id-comparable
 // navigation targets only: entity subareas as `entity:<logical>` and URL subareas as `url:<url>`.
-// Dashboard / generative-page subareas are OMITTED in v1 — they have no stable pre-deploy identity to
-// compare read-only, so a spec/deployed diff on them would be noise (design §11 v1 scope).
+// Dashboard / generative-page subareas are OMITTED in v1 - they have no stable pre-deploy identity to
+// compare read-only, so a spec/deployed diff on them would be noise (design section 11 v1 scope).
 function sitemapTargets(container) {
   const out = [];
   for (const area of (container && container.areas) || []) {
@@ -56,17 +56,17 @@ function formRemovals(deployedForm, def) {
 
 // Classify the destructive ops an apply WOULD perform against the discovered state. Returns
 // { destructive: [{ kind, label, detail }], hasDestructive }. `kind` is one of:
-//   'app-collision'      — an app already exists under our unique name. Reusing it rewrites its sitemap
-//                          and components (sdk-build.js:999-1010) — a destructive overwrite the caller
-//                          must authorize when unattended (design §11). Solution existence is NORMAL and
+//   'app-collision'      - an app already exists under our unique name. Reusing it rewrites its sitemap
+//                          and components (sdk-build.js:999-1010) - a destructive overwrite the caller
+//                          must authorize when unattended (design section 11). Solution existence is NORMAL and
 //                          never flagged here.
-//   'form-field-removal' — an explicit-layout form would prune fields off the deployed form.
-//   'sitemap-removal'    — the app sitemap rewrite would drop an entity/URL subarea present today.
-//   'app-main-forms-removal' — app.mainFormsOnUpdate "exact" on an app that exists today: the push takes the
+//   'form-field-removal' - an explicit-layout form would prune fields off the deployed form.
+//   'sitemap-removal'    - the app sitemap rewrite would drop an entity/URL subarea present today.
+//   'app-main-forms-removal' - app.mainFormsOnUpdate "exact" on an app that exists today: the push takes the
 //                          table's other Main forms out of the app's membership (no form is deleted). One op
 //                          per table listed in app.mainForms; nothing is read to list them, so the op names
 //                          the scope, not the forms.
-//   'teardown'           — a planTeardown delete step (opts.teardown mode only).
+//   'teardown'           - a planTeardown delete step (opts.teardown mode only).
 // `opts.teardown === true` switches to teardown mode: every step of `opts.teardownPlan` is destructive.
 function classifyOps(spec, discovered = {}, opts = {}) {
   const destructive = [];
@@ -74,7 +74,7 @@ function classifyOps(spec, discovered = {}, opts = {}) {
   if (opts.teardown) {
     // A teardown mode without the plan cannot classify anything, and an empty answer would read as "nothing destructive".
     if (!Array.isArray(opts.teardownPlan)) throw new TypeError('classifyOps: teardown mode needs opts.teardownPlan, the steps of planTeardown(spec)');
-    // Teardown is wholly destructive by construction — reuse the pure plan verbatim.
+    // Teardown is wholly destructive by construction - reuse the pure plan verbatim.
     for (const step of opts.teardownPlan) {
       destructive.push({ kind: 'teardown', label: step.label, detail: step.phase });
     }

@@ -1,10 +1,10 @@
 'use strict';
 // The input of an app.plan the dispatcher (scripts/modelapps.js) reads off a command line. Three sources, each over the one before:
-//   1. the spec's defaults — the build's dry-run options (planOptions), only when --spec names the spec, as before;
+//   1. the spec's defaults - the build's dry-run options (planOptions), only when --spec names the spec, as before;
 //   2. the --input file's own values;
 //   3. the flags the command line gives explicitly.
 // Each flag is written at BOTH levels of the input it fills (`env` and `options.env`, `workspaceDir` and `options.workspaceDir`, ...):
-// the engine reads the options, and a value left behind at either level would let an input file outvote the command line — an
+// the engine reads the options, and a value left behind at either level would let an input file outvote the command line - an
 // explicitly offline plan (--no-live-plan) over a file that says `livePlan: true` would otherwise run live reads.
 
 const path = require('node:path');
@@ -67,7 +67,7 @@ const COMMON_KEYS = ['env', 'workspaceDir', 'languageCode'];
 
 /** `input` (the --input file's values, the --spec spec already in it) -> the app.plan input, layered as the header says. */
 function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError }) {
-  // A malformed options is refused here, before it is merged: spread into an object, `[]` would become `{}` — a LIVE plan — and the
+  // A malformed options is refused here, before it is merged: spread into an object, `[]` would become `{}` - a LIVE plan - and the
   // engine would never see what the file said. The message is the engine's own, as an unmerged input got it before.
   if (Object.prototype.hasOwnProperty.call(input, 'options')) {
     const given = input.options;
@@ -84,8 +84,8 @@ function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError })
     : undefined;
   const request = specPath ? { options: planned.options, ...file } : { ...file };
   const options = specPath || fileOptions ? { ...(specPath ? planned.options : {}), ...fileOptions } : {};
-  // Each common value is decided ONCE, in precedence order — the explicit flag, then the file (its top level, then its options), then
-  // the spec's default (only with --spec) — and that one answer is written at both levels. Resolving the levels separately let a
+  // Each common value is decided ONCE, in precedence order - the explicit flag, then the file (its top level, then its options), then
+  // the spec's default (only with --spec) - and that one answer is written at both levels. Resolving the levels separately let a
   // file's top-level workspace stand beside the spec folder's in options, and left opts.env empty while the top level named one.
   const fileValue = (key) => (file[key] !== undefined ? file[key] : fileOptions ? fileOptions[key] : undefined);
   const flagValue = { env: flags.env, workspaceDir: flags.workspace !== undefined ? workspaceDir : undefined, languageCode: languageFlag !== undefined ? planned.languageCode : undefined };

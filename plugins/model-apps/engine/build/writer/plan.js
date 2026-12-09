@@ -3,7 +3,7 @@
 // Moved from host/sdk-build.js unchanged.
 
 // normalizePageSource: read the page source from the discriminated `source` field (v2) or the
-// legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list — imported
+// legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list - imported
 // here so the engine and the stage layer can never drift.
 const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../../features/tables/relationship-metadata.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
@@ -74,14 +74,14 @@ function planFor(spec, opts) {
   if (has('data-model')) {
     // The relationship probe identity must match the one the APPLY path uses, or an existing
     // relationship reads as `create`. `provisionDataModel` queries the REFERENCED (parent) entity's
-    // OneToManyRelationships — the child's collection does not contain it — and builds the schema
+    // OneToManyRelationships - the child's collection does not contain it - and builds the schema
     // name WITH the publisher prefix. Getting either wrong is invisible for a self-referencing
     // relationship (referenced === referencing), which is exactly the shape this was first tested on.
     const relPrefix = spec.solution && spec.solution.publisherPrefix;
     for (const gc of spec.globalChoices || []) items.push({ phase: 'data-model', label: `global choice ${gc.name}` });
     for (const e of spec.entities) {
       // `labelText` returns "" for an absent displayName, or for a localized map with nothing usable
-      // — which rendered a dry-run line as `table new_order ("")`, an empty quoted string the reader
+      // - which rendered a dry-run line as `table new_order ("")`, an empty quoted string the reader
       // has to decode. Fall back to the schema name, which is what the CREATE itself falls back to
       // (`displayName || schemaName`), so the plan says what the build will actually do.
       const shown = labelText(e.displayName, spec && spec.languageCode) || e.schemaName;
@@ -133,7 +133,7 @@ function planFor(spec, opts) {
         // declares without a displayName) is named by the environment at build time; the spec cannot say how.
         if (lookupParentNeedsEnvironment(spec, r)) shown = `the display name of ${parent}`;
         // A declared table with no displayName that is not flagged: the build creates it, or finds it already
-        // there and takes its label from the environment — which the plan cannot know, so it says both.
+        // there and takes its label from the environment - which the plan cannot know, so it says both.
         else if (entityByLogical(spec, r.referenced)) shown = `${humanized}, or the label from the environment if ${parent} is already there`;
       }
       items.push({ phase: 'data-model', label: `lookup label ${String(r.referencing).toLowerCase()}.${r.lookup.schemaName} (default ${shown})` });
@@ -148,7 +148,7 @@ function planFor(spec, opts) {
     // (keyWaitsForNameLength, which depends on what the key's label is sent as and not on the language the build writes in, so the plan and the
     // apply cannot disagree about it). The plan lists it
     // where a table the build creates has it; a table that already exists is not written to, and
-    // its keys are made with the table — the same steps, in another place, so the count holds. The same goes for a key labelled in several
+    // its keys are made with the table - the same steps, in another place, so the count holds. The same goes for a key labelled in several
     // languages that the environment made the name column too long to fit beside (keyMustWaitForShorterNameColumn, host/entity-provision.js):
     // only the environment can say, so the plan lists such a key with its table, and the apply makes it after the length step.
     for (const e of spec.entities) {
@@ -156,8 +156,8 @@ function planFor(spec, opts) {
         if (keyWaitsForNameLength(e, k)) items.push({ phase: 'data-model', label: `alt key ${e.schemaName}.${k.schemaName}` });
       }
     }
-    // The table flags last (provisionDataModel's step 2d): exactly one step for a table that declares one — run, or skipped as already
-    // declared — so it is countable from the spec. Then each field security profile, after its columns are secured and before any sample
+    // The table flags last (provisionDataModel's step 2d): exactly one step for a table that declares one - run, or skipped as already
+    // declared - so it is countable from the spec. Then each field security profile, after its columns are secured and before any sample
     // data; the preview names who the profile will be given to, or says that no one is named.
     for (const e of spec.entities) if (Object.keys(declaredTableFlags(e)).length) items.push({ phase: 'data-model', label: `table flags ${e.schemaName}` });
     for (const p of spec.fieldSecurityProfiles || []) items.push({ phase: 'data-model', label: fieldSecurityProfileLabel(p) });
@@ -179,7 +179,7 @@ function planFor(spec, opts) {
     const ft = f.formType || 'Main';
     const subs = (f.subgrids || []).map((s) => s.childEntity).join(', ');
     // The form's Dataverse NAME is whatever compileFormIntent derives (the author may omit `name`),
-    // and that is the name the reuse lookup keys on — so derive it the same way rather than guessing.
+    // and that is the name the reuse lookup keys on - so derive it the same way rather than guessing.
     // Wrapped because planFor must stay total: a spec shape compileFormIntent rejects should still
     // produce a plan LINE (it just cannot be probed live), never crash the dry run.
     let formKey;
@@ -193,7 +193,7 @@ function planFor(spec, opts) {
     if ((f.events || []).length) items.push({ phase: 'forms', label: `wire ${f.events.length} event handler(s) on ${f.entity}` });
     if ((f.quickViews || []).length) items.push({ phase: 'forms', label: `place ${f.quickViews.length} quick-view(s) on ${f.entity}` });
   }
-  // AB#6736948: one step per table with Main forms, after all of them exist — it sets the table's Main
+  // AB#6736948: one step per table with Main forms, after all of them exist - it sets the table's Main
   // Form Set order, or keeps it (a form new on a table the spec orders nothing on goes after the others).
   // None where the author orders the forms by hand (`securityRoles.order`).
   if (has('forms')) {
@@ -221,19 +221,19 @@ function planFor(spec, opts) {
   if (has('pages') && (spec.pages || []).length) items.push({ phase: 'pages', label: `page manifest ${appUniqueName(spec)}_pagemanifest` });
   // Budgeted whenever the pages phase runs, NOT only when the spec has page subareas. The runtime
   // finalizes on `appHasPageSubareas(spec) || appWasExisting`, and `appWasExisting` is a LIVE fact
-  // planFor cannot see — so gating the plan on the spec alone under-counted every rebuild against an
+  // planFor cannot see - so gating the plan on the spec alone under-counted every rebuild against an
   // app that already existed, and the run overran its own denominator ([37/36], live-reproduced on a
   // page-less spec). The runner's total is fixed at construction from plan.length, so the only way to
   // stay in step is to budget the step and have the runtime emit an explicit `skip` when it does not
-  // fire — the same shape as the existing-column "applied on create" skips.
+  // fire - the same shape as the existing-column "applied on create" skips.
   if (has('pages')) items.push({ phase: 'pages', label: 'finalize sitemap (genpage subareas)' });
   // Budgeted only for a spec that embeds a page on a form; the runtime then runs it, or emits an explicit skip (a content-only re-upload).
   if (has('pages') && hasFormPageEmbeds(spec)) items.push({ phase: 'pages', label: 'embed generative pages on forms' });
   if (has('ai-features') && specOptsIntoAi(spec)) {
     items.push({ phase: 'ai-features', label: 'enable app AI features' });
     // Do NOT short-circuit on `summaries.default === 'off'`. `selectSummaryTables` already implements
-    // the documented semantics — `default` is the app-level DEFAULT and `tables[x].enabled: true` is
-    // a per-table OVERRIDE that wins over it — and bailing here made that opt-in branch unreachable,
+    // the documented semantics - `default` is the app-level DEFAULT and `tables[x].enabled: true` is
+    // a per-table OVERRIDE that wins over it - and bailing here made that opt-in branch unreachable,
     // silently dropping a summary the author explicitly asked for.
     for (const logical of selectSummaryTables(spec)) {
       items.push({ phase: 'ai-features', label: `row summary for ${logical}` });
@@ -250,7 +250,7 @@ function planFor(spec, opts) {
     items.push({ phase: 'security', label: `grant privileges on ${n} table${n === 1 ? '' : 's'} to existing role ${roleGrantLabel(g)}` });
   }
   // Form role assignment is planned under `security` (not `forms`) because it can only run once the
-  // roles exist — see the 7b block in the engine for why.
+  // roles exist - see the 7b block in the engine for why.
   if (has('security')) for (const f of spec.forms || []) {
     if (f && f.securityRoles) items.push({ phase: 'security', label: `form roles for ${f.name || f.formType || 'Main'} on ${f.entity}` });
   }
@@ -280,7 +280,7 @@ function keepLiveId(item, present) {
 // when the build cannot state that change without running (the preview then lists the item as
 // `noTypedTarget`). Never the live artifact alone for an item the build may edit: an unedited fetch
 // previews as noChange/ready, which would answer for a different push from the one the apply sends.
-//   - a REUSED view: its live id and the build's own reconcile edits (viewReconcileEdits — the spec
+//   - a REUSED view: its live id and the build's own reconcile edits (viewReconcileEdits - the spec
 //     columns it lacks and the description), computed over the copy the preview fetches. Its columns
 //     and description come from the spec alone; the live label resolution `viewDef` takes is for
 //     filters, which an existing view does not reapply;
@@ -323,11 +323,11 @@ function previewItemsForPlan(plan, spec, previewItemsFromPlan) {
 //
 // The dry run used to print `planFor`'s static, spec-derived listing and exit before any discovery,
 // so the identical plan appeared for a spec whose every artifact already exists and for one that
-// would create everything from nothing. A caller could not tell CREATE from REUSE — which is the one
+// would create everything from nothing. A caller could not tell CREATE from REUSE - which is the one
 // question a dry run exists to answer before a production apply.
 //
-// This deliberately reuses the BUILD'S OWN discovery — `findExistingTable`, `findExistingColumns`,
-// `relationshipExists` and the shared `artifactIdentityQuery` — rather than re-implementing a
+// This deliberately reuses the BUILD'S OWN discovery - `findExistingTable`, `findExistingColumns`,
+// `relationshipExists` and the shared `artifactIdentityQuery` - rather than re-implementing a
 // parallel "does it exist?" pass. A second implementation would drift from the one that actually
 // decides at apply time, and a dry run that confidently disagrees with the apply is worse than one
 // that says nothing.
@@ -335,11 +335,11 @@ function previewItemsForPlan(plan, spec, previewItemsFromPlan) {
 // Read-only: every call here is a GET/query. Nothing is created, updated or published.
 //
 // Three states, because two would have to lie:
-//   create   — probed, not present: the apply will create it.
-//   reuse    — probed, present: the apply will discover and skip/reconcile it.
-//   unknown  — probed and the read FAILED. Never collapsed into create or reuse: guessing "create"
+//   create   - probed, not present: the apply will create it.
+//   reuse    - probed, present: the apply will discover and skip/reconcile it.
+//   unknown  - probed and the read FAILED. Never collapsed into create or reuse: guessing "create"
 //              overstates the work and guessing "reuse" understates it, and both read as certainty.
-// An item with no `key` is left unprobed (`state` absent) — the plan line still prints.
+// An item with no `key` is left unprobed (`state` absent) - the plan line still prints.
 async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   // Localization is decided PER ITEM, because that is how the apply path decides it (per entity in
   // entity-provision.js, per relationship lookup label). A spec-wide flag would push a plain-label
@@ -352,7 +352,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   //
   // The previous spec-wide read also called `localizedLabelLcidsInSpec` without importing it. It
   // lives in entity-provision.js, not app-spec.js, so the identifier was undeclared and the
-  // `typeof … === 'function'` guard silently evaluated to false on every run — the flag was never
+  // `typeof ... === 'function'` guard silently evaluated to false on every run - the flag was never
   // once true.
   const localizedByEntity = new Map();
   for (const e of (spec && spec.entities) || []) {
@@ -365,7 +365,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   const relationshipReads = new Map();
 
   // `findExistingColumns` is written for the APPLY path, where a failed read is safe to treat as
-  // "assume every column is new" — the create's own already-exists handling absorbs the duplicates.
+  // "assume every column is new" - the create's own already-exists handling absorbs the duplicates.
   // A dry run has no create to absorb anything, so the same `[]` would print `+ create` for columns
   // that exist. The helper calls `warn` exactly when it is returning that fallback, so the warning
   // is the signal that the answer was not conclusive.
@@ -393,14 +393,14 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   const relReader = { dataverse: provision && requestClientOf(provision) };
 
   // ADO 6691114: a view the build would CREATE writes its filter labels as option values, so say now when
-  // one cannot be resolved — the apply would halt on it. A dry run writes nothing, so it is asked exactly what the
+  // one cannot be resolved - the apply would halt on it. A dry run writes nothing, so it is asked exactly what the
   // build's pre-flight is asked (engine/features/tables/filter-labels.js `checkViewFilterLabelsBeforeBuild`): only a DEFINITE
   // answer is reported, and a label that depends on something the build is about to create (a status reason it
   // inserts, a table it makes) is not. It only HALTS for a view that is `create`: an existing view's filters are
   // never reapplied, so for one the apply only says (see below). One reader, one read per table. The reader writes
   // nothing, which is why it is not `fetchEntityMetadata`.
   const labelReaders = viewLabelReaders(spec, provision);
-  // `wouldHalt` marks the answer as DEFINITE — the environment was asked and the label matches no option — so the
+  // `wouldHalt` marks the answer as DEFINITE - the environment was asked and the label matches no option - so the
   // dry run's summary does not count it among the items it "could not read". The mark stays `? unknown`: the
   // view's state is still not `create`, since the apply would stop before writing it.
   //
@@ -411,7 +411,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   // An EXISTING view is judged too, for what the apply will SAY about it: the views phase resolves every label the
   // spec filters on, so it gives the same warning whether or not the view is already there, and for a label that
   // names no option it says the view's filters are left as they are and verify will report it. The view stays
-  // `reuse` — the apply does not stop on it — so only the words differ from a view it would create.
+  // `reuse` - the apply does not stop on it - so only the words differ from a view it would create.
   const saidViewLabels = new Set();
   const sayOnce = (message) => {
     if (saidViewLabels.has(message)) return;
@@ -436,7 +436,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
         tableCache.set(logical, { found: !!hit });
       } catch (err) {
         // Includes the BuildHalt findExistingTable raises for a LOCALIZED spec whose probe is
-        // inconclusive — which is precisely an "unknown", not an absence.
+        // inconclusive - which is precisely an "unknown", not an absence.
         //
         // `why` is kept SHORT because it is printed once per plan line, and every column, view and
         // form on the table inherits it: the BuildHalt text is a ~390-character remediation
@@ -452,14 +452,14 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   // Resolve view/chart/form/app the way the BUILD resolves them, so the plan cannot claim a state
   // the apply then contradicts:
   //   - forms go through `resolveExistingFormId`, which validates a pinned `formId` (a stale or
-  //     foreign pin makes the apply HALT — reporting that as create/reuse would hide it) and throws
+  //     foreign pin makes the apply HALT - reporting that as create/reuse would hide it) and throws
   //     on two same-(entity,type,name) forms;
   //   - views/charts go through `provision.findArtifact`, which raises on an ambiguous identity;
   //   - the app is keyed by its deterministic unique name.
   // Anything thrown becomes `unknown` with the resolver's own message, which is the actionable one.
   //
   // Answers `{ id }` when present (the id the probe already read: a form's formid, a view's or chart's
-  // id, the app's appmoduleid — absent from a hand-made reader's row), `false` when absent, and `null`
+  // id, the app's appmoduleid - absent from a hand-made reader's row), `false` when absent, and `null`
   // when the kind has no identity query. The id is kept as the item's `liveId` (keepLiveId) for
   // `--preview-push`, at no extra read.
   const artifactPresent = async (kind, def) => {
@@ -492,7 +492,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
       } else if (k.kind === 'column') {
         const logical = String(k.entity).toLowerCase();
         const t = await tableState(logical);
-        // A column on a table that does not exist is unambiguously a create — and asking Dataverse
+        // A column on a table that does not exist is unambiguously a create - and asking Dataverse
         // for the attributes of a non-existent table only produces a metadata-cache error.
         if (t.found === false) { item.state = 'create'; continue; }
         if (t.found === null) { item.state = 'unknown'; item.stateWhy = t.why; continue; }
@@ -503,7 +503,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
         // Tri-state: `null` means the probe could not tell. The apply path treats that as absent
         // (its create absorbs the race); a plan has nothing to absorb it, so it must say so.
         // The localized-label flag is deliberately NOT threaded here. Its only effect inside
-        // `relationshipExists` is to suppress the `fetchEntityMetadata` fallback — and `relReader`
+        // `relationshipExists` is to suppress the `fetchEntityMetadata` fallback - and `relReader`
         // has no `fetchEntityMetadata` at all (see above), so an inconclusive probe already returns
         // `null` either way. Passing it would be inert code that reads as though it decides
         // something.
@@ -516,7 +516,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
           item.stateWhy = `schema name '${k.name}' is already used by ${describeRelationship(present.holder)}, not the declared relationship`;
         } else if (present === false) {
           // The typed collection of this end cannot see a holder of the other type (an N:N name
-          // held by a 1:N). One exact-name read, no collection scan — the plan stays cheap.
+          // held by a 1:N). One exact-name read, no collection scan - the plan stays cheap.
           const exact = await readExact(provision && requestClientOf(provision), k.name);
           const declared = Object.assign({}, k.declared, { schemaName: (k.declared && k.declared.schemaName) || k.name });
           // A holder that exists is reused only when it states its whole identity. Otherwise the item is unknown, and the reason says
@@ -559,12 +559,12 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
         keepLiveId(item, present);
       } else if (k.kind === 'view' || k.kind === 'chart' || k.kind === 'form') {
         // A form/view/chart on a table that does not exist yet cannot exist either, and the filter
-        // would 400 on the metadata cache — so answer from the table, as the build's own lookup does.
+        // would 400 on the metadata cache - so answer from the table, as the build's own lookup does.
         const t = await tableState(String(k.entity).toLowerCase());
         if (t.found === false) { item.state = 'create'; await judgeViewLabels(item, k); continue; }
-        // …and if the TABLE probe was inconclusive, nothing about its artifacts is knowable either.
-        // Without this the plan contradicts itself in adjacent lines — `? unknown` for the table and
-        // a confident `+ create` for every view and form on it — and the apply never gets that far:
+        // ...and if the TABLE probe was inconclusive, nothing about its artifacts is knowable either.
+        // Without this the plan contradicts itself in adjacent lines - `? unknown` for the table and
+        // a confident `+ create` for every view and form on it - and the apply never gets that far:
         // findExistingTable raises BuildHalt for exactly this state, outside any runner.run, so the
         // build aborts in `data-model`. The form arm is the worst of the three, because
         // resolveExistingFormId by default swallows the MetadataCache 400 and returns null, which

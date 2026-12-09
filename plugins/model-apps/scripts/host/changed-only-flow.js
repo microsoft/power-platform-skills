@@ -43,7 +43,7 @@ const {
   },
   generations: {
     newGeneration: (...args) => snap.newGeneration(...args),
-    // The maker is read off the module before the identity is built, as `snap.makeEnvelope({ … })` read it (flow.js passes a producer).
+    // The maker is read off the module before the identity is built, as `snap.makeEnvelope({ ... })` read it (flow.js passes a producer).
     makeEnvelope: (identity) => {
       const make = snap.makeEnvelope;
       return Reflect.apply(make, snap, [identity()]);

@@ -1,12 +1,12 @@
 'use strict';
 // The refusal witness of a declared view's own create (dispatch-facets.js runDashboardReceipt with `view: true`, whose create
 // receipt-evidence.js ownsReceipt reads by VIEW_CREATE): the receipt scope a stable view create's push runs in on the engine
-// route (engine/build/managed-lifecycle.js stableApply). That scope records no dispatch and no acknowledgement — a view
-// create has no receipt notes in the store — it only lets a service protection 429 to that exact create be noted not started
+// route (engine/build/managed-lifecycle.js stableApply). That scope records no dispatch and no acknowledgement - a view
+// create has no receipt notes in the store - it only lets a service protection 429 to that exact create be noted not started
 // on the window of its own attempt (receipt-evidence.js notStartedEvidence), as host/managed-feature-contract.js receiptOwns
 // reads it on today's route with `scope.view`.
 //   POST https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid
-//   {"savedqueryid":"bd34…","name":"Open Projects","returnedtypecode":"contoso_project","fetchxml":"<fetch …>",…}
+//   {"savedqueryid":"bd34...","name":"Open Projects","returnedtypecode":"contoso_project","fetchxml":"<fetch ...>",...}
 // Service protection limits: https://learn.microsoft.com/power-apps/developer/data-platform/api-limits
 
 const { normalizeGuid } = require('../contract/canonical.js');

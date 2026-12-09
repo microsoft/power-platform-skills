@@ -20,7 +20,7 @@
 //         "CanChangeDateTimeBehavior": { "Value": false, "CanBeChanged": false } },
 //       { "LogicalName": "new_due", "DateTimeBehavior": null, "CanChangeDateTimeBehavior": { "Value": true } } ] }
 // `null` is a column with no behaviour (the blocker). A row that does not carry the property at all, or carries something that is
-// not one of the three values, is UNKNOWN — never null, never safe. An answer without a `value` array, or one that advertises a next
+// not one of the three values, is UNKNOWN - never null, never safe. An answer without a `value` array, or one that advertises a next
 // page (`@odata.nextLink`), is incomplete: the build halts as unverified rather than send a second diagnostic request.
 
 const { odataLit } = require('../../contract/odata.js');

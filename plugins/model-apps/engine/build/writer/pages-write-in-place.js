@@ -10,7 +10,7 @@ const { detachAdvice } = require('./page-commands.js');
 function setupWritesInPlace(pagesRun) {
   const { opts, keyToId, scanShared, keyOf, implemented, selectedKeys, mintedKeys } = pagesRun;
 
-      // (4) UPLOAD-ONCE — exactly one runner.run/skip per page. A non-nav page already minted in step 2 is
+      // (4) UPLOAD-ONCE - exactly one runner.run/skip per page. A non-nav page already minted in step 2 is
       //     final (skip). Every UPDATE asserts the returned id matches the requested id. Persist the
       //     manifest immediately after each create.
       //
@@ -21,11 +21,11 @@ function setupWritesInPlace(pagesRun) {
       // changed page that navigates to an unchanged page still resolves its target without re-uploading it.
       // (`selectedKeys` is the one read above, ahead of the scan.)
       //
-      // The pages the loop writes IN PLACE — a page id the build began with, which it now overwrites; never one this run created (step 2's
-      // navigation targets included), which no other app could have held when the build began — are checked for sharing once more right
+      // The pages the loop writes IN PLACE - a page id the build began with, which it now overwrites; never one this run created (step 2's
+      // navigation targets included), which no other app could have held when the build began - are checked for sharing once more right
       // before the first of them is written, and once after the last (see "The scan is a snapshot" above). A halt there comes before any page
       // the build began with is written in place, so it says so. `transient: false`: another app's navigation still holds the page, so the build's own re-run of a
-      // halt it takes for transient (isTransientHalt, build-model-app.js, which reads the message) would only halt again — marked outright,
+      // halt it takes for transient (isTransientHalt, build-model-app.js, which reads the message) would only halt again - marked outright,
       // since the message quotes other apps' names, which no transient pattern should ever be able to turn into a re-run.
       const writesInPlace = new Set(implemented.filter((p) => {
         const key = keyOf(p);

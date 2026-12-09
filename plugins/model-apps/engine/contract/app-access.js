@@ -1,13 +1,13 @@
 'use strict';
-// What an App Spec says about two different questions the plugin used to answer as one ("no personas[] → the app opens only for administrators", AB#6770008):
+// What an App Spec says about two different questions the plugin used to answer as one ("no personas[] -> the app opens only for administrators", AB#6770008):
 //
 //   1. Who can open the APP? The security roles ASSOCIATED WITH THE APP (the `appmoduleroles` relationship) decide which users see it in the app list.
 //      The build writes that association in exactly two places: the SDK gives a NEW app the System Administrator role when it creates it, and the security
 //      phase associates each persona's role (unless `appAccess: false`). It never changes the roles of an app that already exists, other than for the
-//      personas it authors. So a spec with no personas[] says nothing about who can open an app that already exists — and the spec alone cannot say whether
+//      personas it authors. So a spec with no personas[] says nothing about who can open an app that already exists - and the spec alone cannot say whether
 //      the app exists (existingAppMarkers).
 //   2. Who can use a TABLE? Privileges, from personas[] (roles the spec owns: the build converges them to exactly the declared set, and refuses a role it did
-//      not author) and roleGrants[] (privileges ADDED to roles it does not own — which does not associate the role with the app). A table the spec creates is
+//      not author) and roleGrants[] (privileges ADDED to roles it does not own - which does not associate the role with the app). A table the spec creates is
 //      held by no role it does not grant it to.
 //
 // A user needs both: a role associated with the app to open it, and privileges on a table in a role to work with that table's records in it, as
@@ -15,8 +15,8 @@
 // System Customizer, Environment Maker) can open every app without an association: https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/app-visibility-privileges
 //
 // PURE: no I/O. The lint (spec-lint.js), the design document (app-spec-doc.js) and its warnings (write-app-spec-doc.js) all read the spec through here,
-// so they cannot disagree about which tables nothing grants, or which marks say an app already exists. The environment's side — the roles an app
-// has — is read by features/app/app-roles.js and arrives here as `appAccess`.
+// so they cannot disagree about which tables nothing grants, or which marks say an app already exists. The environment's side - the roles an app
+// has - is read by features/app/app-roles.js and arrives here as `appAccess`.
 const { canonicalPersonaName, roleGrantEntryLabel, roleGrantIdentityErrors } = require('./app-spec.js');
 
 // Every collection read here is shape-guarded: the lint and the document run on specs still being typed, and a crash kills the authoring flow.
@@ -164,7 +164,7 @@ function appAccessCondition(spec) {
   else if (optedOut.length) personas = `No persona gets the app: a build removes the app from ${rolesOfPersonas(optedOut)} (\`appAccess: false\`) if it has it.`;
   let rest;
   if (marks.length) {
-    const download = `It carries ${list(marks)}, which a download writes, so it most likely edits an app that already exists — and a build`;
+    const download = `It carries ${list(marks)}, which a download writes, so it most likely edits an app that already exists \u2014 and a build`;
     rest = hasPersonas
       ? `${download} changes the roles associated with an existing app only for its personas: who else can open the app is decided by the environment, not by this spec.`
       : `${download} leaves the roles associated with an existing app as they are: who can open the app is decided by the environment, not by this spec.`;
@@ -181,7 +181,7 @@ function noPersonasWarning(spec) {
   const advice = existingAppMarkers(spec).length
     ? 'Add personas[] only for roles this spec should own (a persona\'s role is converged to exactly the privileges declared, and the build refuses a role it did not author); to give an existing role access to a new table, add a roleGrants[] entry.'
     : 'Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.';
-  return `no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. ${appAccessCondition(spec)} ${advice}`;
+  return `no personas[] \u2014 no jobs-to-be-done are recorded and this spec authors no security role. ${appAccessCondition(spec)} ${advice}`;
 }
 
 // The table names a sentence shows: up to five, then a count.

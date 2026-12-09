@@ -3,8 +3,8 @@
 //
 // The store is the caller's, not the page's: it says "under this turn id, this complete request was intended for this page" (host/page-turn-intent.js), and the first record
 // written for an id wins. Two runs that race to bind one id both read the winner back, so the loser compares against the winner rather than its own wish. A record this code
-// cannot read as a complete current one (an earlier format, a hand-edited or truncated file) is left exactly where it is and refused — never overwritten, never taken as "no
-// record" — because the attempt that wrote it may have been an unfinished create.
+// cannot read as a complete current one (an earlier format, a hand-edited or truncated file) is left exactly where it is and refused - never overwritten, never taken as "no
+// record" - because the attempt that wrote it may have been an unfinished create.
 //
 // A host that keeps turns elsewhere (a database, its own workspace) passes an adapter with the same two methods; the SDK holds what it returns to the same closed record
 // shape, so an adapter cannot widen what a record means.
@@ -47,8 +47,8 @@ function makeTurnBindingStore(folder, { files, redact }) {
     const valid = validateTurnRecord(record, id);
     files.mkdirp(root);
     try {
-      // `exclusive`: created by a hard link from a finished sibling, so the file either appears whole or not at all, and a name that is taken — by a racing run's record or
-      // anything else — is never replaced. A file system without hard links fails here (reason 'no-hard-links') rather than lose that promise.
+      // `exclusive`: created by a hard link from a finished sibling, so the file either appears whole or not at all, and a name that is taken - by a racing run's record or
+      // anything else - is never replaced. A file system without hard links fails here (reason 'no-hard-links') rather than lose that promise.
       files.writeSafe(file, redact.text(`${JSON.stringify(valid, null, 2)}\n`), { exclusive: true });
     } catch (e) {
       if (!(e && e.reason === 'exists')) throw e;

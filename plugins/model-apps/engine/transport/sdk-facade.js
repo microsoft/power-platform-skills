@@ -1,5 +1,5 @@
 'use strict';
-// THE RETIRED SDK'S CALL SHAPE OVER THE SDK — the engine's SDK facade, the one call shape every engine caller uses.
+// THE RETIRED SDK'S CALL SHAPE OVER THE SDK - the engine's SDK facade, the one call shape every engine caller uses.
 //
 // The retired SDK's facade, `createMakerSdk(options)`, was one object: every method on it, a solution header applied to every
 // write, a default label language of 1033, and a private `dataverse` client the plugin reads through. The SDK splits that into

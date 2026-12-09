@@ -1,6 +1,6 @@
 'use strict';
 
-// systemform-published.js — read the saved and the published layer of one systemform row (a form or a dashboard)
+// systemform-published.js - read the saved and the published layer of one systemform row (a form or a dashboard)
 // and say whether they differ. A managed form or dashboard owes a publish only while they differ: a saved change
 // that is already live needs no publish, and a publish of a row whose layers cannot be read is never guessed at.
 //
@@ -13,7 +13,7 @@
 // A type-0 dashboard, live-verified on 9.2.26102.148 and 9.2.26115.1: its Web API create publishes its identity and token
 // at once (both reads answer the same token, so no 404 follows a create). Its captions on 9.2.26102.148 too; on 9.2.26115.1
 // the plain read answered every caption blank for a period after the create, at an unchanged token, and filled them later
-// with nothing published — so a created dashboard can differ here for a while (host/dashboard-plain-publication.js settles
+// with nothing published - so a created dashboard can differ here for a while (host/dashboard-plain-publication.js settles
 // it). After a saved-only edit the plain read answers the OLD content and its unmoved token; a publish naming the
 // dashboard copies the saved layer, while an app's publish moves its token and copies non-label FormXML only.
 // The `never-published` classification below stays for a row that reaches the service another way.

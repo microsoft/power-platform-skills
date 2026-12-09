@@ -72,7 +72,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   if (!apply) {
     // #559: resolve create-vs-reuse against the live environment before printing the plan. Opt out
     // with `livePlan: false` for an offline/spec-only listing (the old behaviour). Probing is
-    // skipped silently when the caller supplied no reader — a dry run must still work without one.
+    // skipped silently when the caller supplied no reader - a dry run must still work without one.
     const canProbe = opts.livePlan !== false && provision && typeof provision.queryRecords === 'function';
     if (canProbe) {
       try {
@@ -80,7 +80,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       } catch (err) {
         // The plan itself is still worth printing; say the states are missing rather than implying
         // every item is a create.
-        emit({ phase: 'plan', status: 'warn', label: `live plan unavailable (${(err && err.message) || err}) — showing the spec-derived plan only`, n: 0, total: plan.length });
+        emit({ phase: 'plan', status: 'warn', label: `live plan unavailable (${(err && err.message) || err}) \u2014 showing the spec-derived plan only`, n: 0, total: plan.length });
       }
     }
     const appSeen = { reuse: true, create: false }[(plan.find((p) => p.key && p.key.kind === 'app') || {}).state]; if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn }); // read before the check can mark the app line
@@ -106,7 +106,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
           phase: 'app-shell',
           label: appIsNew
             ? `${op.label} (exact): the app is new, so no Main form is taken out`
-            : `${op.label} (exact): ${op.detail}${appItem && appItem.state === 'reuse' ? '' : ', if the app exists'} — needs --allow-destructive`,
+            : `${op.label} (exact): ${op.detail}${appItem && appItem.state === 'reuse' ? '' : ', if the app exists'} \u2014 needs --allow-destructive`,
           op: op.kind,
           destructive: !appIsNew,
           description: op.detail,
@@ -116,7 +116,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     }
     plan.forEach((p, i) => emit({ phase: p.phase, status: p.state === 'reuse' ? 'skip' : 'skip', label: p.label, state: p.state, stateWhy: p.stateWhy, n: i + 1, total: plan.length }));
     // --preview-push: what a push of each planned artifact would do, read-only (host/push-preview.js). Only on a
-    // live plan — it names the artifacts the probe found — and only when asked: a dry run without it loads
+    // live plan - it names the artifacts the probe found - and only when asked: a dry run without it loads
     // neither module and sends nothing more.
     let preview;
     if (opts.previewPush === true && canProbe) {
@@ -129,7 +129,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       })();
       const { findingOf } = require('../../support/readonly-operations.js');
       // A preview failure never fails the dry run: it is reported, and the plan stands. It is reported by its code,
-      // HTTP status and fixed words only — a service's or the SDK's own text can quote a record value.
+      // HTTP status and fixed words only - a service's or the SDK's own text can quote a record value.
       try {
         const items = previewItemsForPlan(plan, spec, previewItemsFromPlan);
         preview = await runPushPreview({ env: opts.env, httpClient: opts.httpClient, items,
@@ -260,7 +260,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
         return unconfirmed(key, [selectedRoot, rootId], `its dashboard ${rootId} read as gone from both layers, but the binding store did not confirm the retirement (${failure(err)})`);
       }
       if (typeof opts.warn === 'function') {
-        opts.warn(`declared dashboard "${key}": managed-dashboard-retired — its dashboard ${rootId} is gone from both the saved and the published layer, and the spec no longer declares it, so its managed record was retired${publication && publication.state === 'owed' ? ' with its unpublished change, which was never published' : ''}. Nothing was sent for it; a dashboard declared under this key again is a new one.`);
+        opts.warn(`declared dashboard "${key}": managed-dashboard-retired \u2014 its dashboard ${rootId} is gone from both the saved and the published layer, and the spec no longer declares it, so its managed record was retired${publication && publication.state === 'owed' ? ' with its unpublished change, which was never published' : ''}. Nothing was sent for it; a dashboard declared under this key again is a new one.`);
       }
       return true;
     };
@@ -352,8 +352,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.unconfirmedWebResources = unconfirmedWebResources;
 
   // ADO 6691114: a view-filter label the environment already shows to be wrong stops the build here, before it
-  // writes anything — in any apply that writes the solution or the data model, whether or not it also builds the
-  // views, so the staged flow's data run fails first too — unless the spec carries a localized label, whose
+  // writes anything - in any apply that writes the solution or the data model, whether or not it also builds the
+  // views, so the staged flow's data run fails first too - unless the spec carries a localized label, whose
   // creation no label-bearing read may precede (preflightViewLabels). The views phase checks again once the data
   // model exists (the final answer, with the values). A note both of them would make is made once.
   const warnedViewLabels = new Set();
@@ -397,7 +397,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     const BUCKET_LABELS = {
       notPersisted: ['NOT PERSISTED', 'Dataverse accepted the write but no app-scope override holding the requested value was observed'],
       // Distinct wording from NOT PERSISTED on purpose: both mean the override row is absent, but
-      // `skipped` carries a diagnosis the operator can ACT on — an environment admin has to turn the
+      // `skipped` carries a diagnosis the operator can ACT on - an environment admin has to turn the
       // feature on before any app can. The SDK's own per-feature `reason` names the gate and its
       // value, and it is preferred over this text wherever it is present.
       skipped: ['ADMIN GATE OFF', 'the write was issued, no app-scope override appeared, and the feature\u2019s org readiness gate reads off \u2014 an environment admin must enable it first'],
@@ -408,11 +408,11 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       pendingPublish: ['NOT YET PUBLISHED', 'the override is saved but not in force: it takes effect once the app is published, and the published row could not be read back'],
     };
     // Replicate the sequence proven to work live, in order: fetch the app (so the workspace holds the
-    // server's copy), publish it, then write. Each step is best-effort — a failure here must not fail
+    // server's copy), publish it, then write. Each step is best-effort - a failure here must not fail
     // the build, it just leaves the original non-success verdict standing and reported.
     //
     // A feature the SDK SAVED but flagged `pendingPublish` is not written again: its row is already in the
-    // unpublished layer, so a second write would only save it again. It needs the publish — and not even that
+    // unpublished layer, so a second write would only save it again. It needs the publish - and not even that
     // when the publish phase has published the app this run. The proof below reads the row where the runtime
     // does, so whatever the publish did not put in force is reported, never claimed.
     const retryApplied = new Set();
@@ -493,7 +493,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     if (af && reproven.length) {
       af.applied = [...(af.applied || []), ...reproven];
       // `skipped` is cleaned up like every other non-success bucket. It used to be exempt, back when
-      // the SDK pre-empted a gated write and `skipped` therefore meant "never attempted" — a state
+      // the SDK pre-empted a gated write and `skipped` therefore meant "never attempted" - a state
       // no retry could change. Since AB#6688904 the write IS attempted, so a feature can genuinely
       // move from `skipped` to `applied`, and leaving it listed in both would make
       // `created.ai.appFeatures` contradict itself for any `--json` consumer.
@@ -507,7 +507,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       af.pendingPublish = [...(af.pendingPublish || []), ...movedToPending];
       for (const o of af.outcomes || []) if (movedToPending.includes(o.feature)) { o.status = 'pendingPublish'; o.appOverrideExists = true; o.pendingPublish = true; o.reason = retryPending.get(o.feature); }
     }
-    // `runner.skip` renders as `⊘ <label>` — the closest thing the narrator has to a warning — and
+    // `runner.skip` renders as `\u2298 <label>` - the closest thing the narrator has to a warning - and
     // advances the step counter correctly, which a hand-built `runner.emit` did not.
     const byLabel = new Map();
     for (const b of stillBad) {
@@ -551,7 +551,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     }
     if (!proof || !proof.ok) {
       const state = proof ? `${proof.state}${proof.code ? ` (${proof.code})` : ''}${proof.reasons && proof.reasons.length ? ` [${proof.reasons.join(', ')}]` : ''}` : 'no answer';
-      markIncomplete({ phase: 'app-shell', code: 'APP_THEME_UNVERIFIED', message: `app.theme: the theme was saved and the app was published, but the app did not read back with the declared theme (${state}); what was saved is kept — check it with --verify, and re-run the build if it still differs` });
+      markIncomplete({ phase: 'app-shell', code: 'APP_THEME_UNVERIFIED', message: `app.theme: the theme was saved and the app was published, but the app did not read back with the declared theme (${state}); what was saved is kept \u2014 check it with --verify, and re-run the build if it still differs` });
     }
   }
   // Exact obligations not proven from the published layer (APP_MAIN_FORMS_NOT_EXACT) and queued scopes nothing can

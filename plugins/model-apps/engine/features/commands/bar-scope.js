@@ -12,7 +12,7 @@
 //
 // The two reads can disagree: a row bound by name only (no table id), a row of a same-named table that was re-created (another id),
 // a button nested under a row outside the bar, or one added after the dry run. A delete of either set alone then removes rows the
-// other did not name — rows the preview never showed — so commandBarScope refuses unless both reads, read to their last page, agree
+// other did not name - rows the preview never showed - so commandBarScope refuses unless both reads, read to their last page, agree
 // with each other AND with the snapshot the maker reviewed: the same table (name and metadata id), the same rows at the same versions.
 // Not one row more (added since), not one fewer (gone or moved since), no row twice, no row the two reads describe differently, no row
 // whose version is a wildcard (`*`) or no ETag, and no row whose parent or table reference is not an id (a malformed row is never
@@ -21,7 +21,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { concreteVersion } = require('../../contract/row-version.js');
 
-const FOREIGN_BAR_REASON = "command bar on an existing/external table is not deleted — the SDK deletes the whole bar and cannot scope to this spec's buttons (per-button delete unsupported); remove it manually if intended";
+const FOREIGN_BAR_REASON = "command bar on an existing/external table is not deleted \u2014 the SDK deletes the whole bar and cannot scope to this spec's buttons (per-button delete unsupported); remove it manually if intended";
 
 const MISMATCH_WORDS = {
   onlyByName: 'bound to the table by name only',
@@ -38,10 +38,10 @@ const MISMATCH_WORDS = {
 const EMPTY_MISMATCH = () => Object.fromEntries(Object.keys(MISMATCH_WORDS).map((k) => [k, []]));
 const idOf = (value) => (typeof value === 'string' && value ? value.toLowerCase() : null);
 // A row's version: the concrete OData ETag its read answered (engine/contract/row-version.js). Null for none, a wildcard (`*`) or a
-// non-string (a bare versionnumber is no ETag) — and then no delete of it can be conditional, so it is never in an approved scope.
+// non-string (a bare versionnumber is no ETag) - and then no delete of it can be conditional, so it is never in an approved scope.
 const versionOf = (row) => concreteVersion(row && row['@odata.etag']);
 const scopeInput = (message) => Object.assign(new Error(message), { scopeInput: true });
-// The field each read selects by, which every row it answers must carry as a non-empty string — an explicit null there is a row the
+// The field each read selects by, which every row it answers must carry as a non-empty string - an explicit null there is a row the
 // filter did not select by what it says: the name read's `contextvalue`, the table-id read's `_contextentity_value`.
 const BOUND_BY = { name: 'contextvalue', 'table id': '_contextentity_value' };
 const nullOrId = (v) => v === null || v === undefined || (typeof v === 'string' && v !== '');
@@ -58,7 +58,7 @@ const sameRow = (a, b) => idOf(a._parentappactionid_value) === idOf(b._parentapp
 // Findings: 'bad-input', 'not-owned' (FOREIGN_BAR_REASON: an existing table's bar is never deleted), 'incomplete' (a read not to its last
 // page), 'unreviewed' (no complete snapshot), 'table-changed' (another table, or one whose identity is unknown, than the one reviewed),
 // 'scope-mismatch' (`mismatch`: each list row ids, in first-read order). `members` is the agreed set, children first by real ancestor
-// depth (ties in read order) — the order a parent with children left is never deleted in — each { id, version }. Total: any input
+// depth (ties in read order) - the order a parent with children left is never deleted in - each { id, version }. Total: any input
 // answers, and a shape it cannot read is `bad-input`.
 function commandBarScope(input) {
   const refuse = (finding, detail) => ({ ok: false, finding, detail, members: [], mismatch: EMPTY_MISMATCH() });
@@ -150,13 +150,13 @@ function describeMismatch(table, mismatch) {
 }
 
 // The dry run's line for a command bar step: what today's apply deletes, said as it does it (host/sdk-teardown.js KIND_HANDLERS.commands:
-// one listing of at most 200 rows by name, deleted children first, a listing that fails read as none, then the SDK's bar delete) — not
+// one listing of at most 200 rows by name, deleted children first, a listing that fails read as none, then the SDK's bar delete) - not
 // a promise that every row is found. Text only: the dry run sends no read for it. `target` is the plan step's ({ entity, ownsTable }).
 // Before it, the line was the bare label: "command bar for <table>".
 function commandBarPreview(label, target) {
-  if (!target || target.ownsTable !== true) return `${label} (kept — ${FOREIGN_BAR_REASON})`;
+  if (!target || target.ownsTable !== true) return `${label} (kept \u2014 ${FOREIGN_BAR_REASON})`;
   const table = String(target.entity);
-  return `${label} (would delete — the command bar of ${table}, a table this spec creates: first the command rows a listing finds bound to it (contextvalue eq '${odataLit(table)}', at most 200, children first; a listing that fails deletes none of them), then the bar; buttons on other tables are not touched)`;
+  return `${label} (would delete \u2014 the command bar of ${table}, a table this spec creates: first the command rows a listing finds bound to it (contextvalue eq '${odataLit(table)}', at most 200, children first; a listing that fails deletes none of them), then the bar; buttons on other tables are not touched)`;
 }
 
 module.exports = { FOREIGN_BAR_REASON, commandBarScope, commandBarPreview };

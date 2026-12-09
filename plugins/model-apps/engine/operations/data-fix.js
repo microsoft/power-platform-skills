@@ -1,5 +1,5 @@
 'use strict';
-// data.fix — the bulk data repair of existing rows as an engine operation: the command line's `data-fix.js plan|apply|resume|revert`.
+// data.fix - the bulk data repair of existing rows as an engine operation: the command line's `data-fix.js plan|apply|resume|revert`.
 // A plan reads only (GET) and records the plan privately under `<appDir>/.data-fix/<planId>/`; an apply or a resume WRITES the rows the
 // approved plan names, and a revert writes back what an apply changed. What a data fix writes, records and refuses, and why, is said in
 // engine/data/fix-runner.js, which this operation runs unchanged: the operation only hands it its ports and picks the verb.
@@ -7,11 +7,11 @@
 // Its I/O is its three ports, each method pinned once by the engine before run() (bindings.js pinPorts) and handed to the runner's
 // factory once, before anything is read (createDataFixRunner reads each method once through takePorts): a host that lacks one is
 // refused CAPABILITY_UNAVAILABLE, naming it, before any file is read or any request is sent.
-//   environment — withSession(work): runs `work({ origin, httpClient, makeSdk })` over the host's connection to the environment and
+//   environment - withSession(work): runs `work({ origin, httpClient, makeSdk })` over the host's connection to the environment and
 //     ends that connection after (the command line's throwaway SDK workspace); `makeSdk(httpClient)` builds a Maker SDK over a client;
 //     planRequest(): a plan's request, { table, filter, set, maxRows } or { table, rows }, the host's own object (read by `plan` only);
-//   files — the operation folder's paths and reads: join, resolve, basename, dirname, readText, readdir, mkdirp;
-//   journal — the operation's private files and leases: exists, mkdirNew, createPrivate, acquireLease, releaseLease, withAppBuildLease,
+//   files - the operation folder's paths and reads: join, resolve, basename, dirname, readText, readdir, mkdirp;
+//   journal - the operation's private files and leases: exists, mkdirNew, createPrivate, acquireLease, releaseLease, withAppBuildLease,
 //     applyWorkspaceOf, platform; and now() (ms), the clock the recorded times are read from.
 //
 // A plan's request is read through the environment port, by reference, and is not in the input: a plan of named rows can name 50,000 of

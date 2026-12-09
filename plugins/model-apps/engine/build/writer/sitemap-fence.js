@@ -40,14 +40,14 @@ async function assertAuthorizedSitemapRewrite(provision, appId, nextSiteMap, aut
 
 // The sitemap to write over an EXISTING app: `desired` re-attached to the live nodes it corresponds
 // to, so each keeps its live id and everything the App Spec cannot describe (AB#6726727; see
-// sitemap-merge.js). The live tree is the workspace copy, which the caller has just fetched — and
-// the removal fence may have re-fetched with overwrite — so it is exactly what this write replaces.
+// sitemap-merge.js). The live tree is the workspace copy, which the caller has just fetched - and
+// the removal fence may have re-fetched with overwrite - so it is exactly what this write replaces.
 // `opts.baselineSpec` is the spec last applied to, or downloaded from, this environment; with it a
 // nav-entry change made in the designer since then is kept rather than reverted by a stale spec.
 async function siteMapOverLive(provision, appId, desired, opts, created) {
   const live = await provision.getArtifact('app', appId) || {};
   const baseChrome = opts.baselineSpec ? chromeByTargetKey(opts.baselineSpec, created) : undefined;
-  // The LCID the SDK was constructed with — the one it reads and writes sitemap titles in.
+  // The LCID the SDK was constructed with - the one it reads and writes sitemap titles in.
   const lcid = opts.preResolvedLanguageCode || opts.languageCode || undefined;
   const { siteMap, notes } = adoptLiveSitemap(desired, live.siteMap, { baseChrome, lcid });
   if (typeof opts.warn === 'function') for (const line of describeSitemapNotes(notes)) opts.warn(line);

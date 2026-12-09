@@ -8,7 +8,7 @@
 //   absolutePathname(url)   the pathname of an absolute URL; throws for anything that is not one.
 // Which bodies are bytes is decided here, the same on every host: any Uint8Array (a Node Buffer is one), whatever realm made it.
 // A host's own test (Buffer.isBuffer on Node) would let the same bytes be read as bytes on one host and as a bare object on the
-// other — owning a receipt's create on one and not the other, or acknowledging an answer whose body names another row because
+// other - owning a receipt's create on one and not the other, or acknowledging an answer whose body names another row because
 // nothing in it was read. A body that is neither text nor bytes is taken as the object it is.
 
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
@@ -20,14 +20,14 @@ const typedArrayKind = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uin
 const isBytes = (value) => value !== null && typeof value === 'object' && typedArrayKind.call(value) === 'Uint8Array';
 
 // The answers that say the service did not carry the request out, so a mutation answered with one is not counted as
-// possibly applied (createAttemptSendObserver). Narrow on purpose: everything else — a success, a 5xx or 429 (a gateway
+// possibly applied (createAttemptSendObserver). Narrow on purpose: everything else - a success, a 5xx or 429 (a gateway
 // or a lock may answer in front of a write that ran; the client's publish rule measured exactly that), a 408, a lost or
-// cut-off answer, any answer to a `$batch` — leaves the mutation possibly applied. So does an answer the client itself
+// cut-off answer, any answer to a `$batch` - leaves the mutation possibly applied. So does an answer the client itself
 // answers by sending again (host/sdk-http-client.js: a 401 is re-sent with a fresh token, 429/500/502/503/504 on its
 // transient schedule): that answer ends nothing, because the logical operation it belongs to is still dispatching.
-//   412 to an `If-Match` request  the precondition was false, so the method was not applied (RFC 9110 §13.1.1, §15.5.13;
+//   412 to an `If-Match` request  the precondition was false, so the method was not applied (RFC 9110 section 13.1.1, section 15.5.13;
 //                                https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api);
-//   400, 403, 404, 412           only with a Dataverse error in the body, `{ "error": { "code": "0x80040203", … } }`, so
+//   400, 403, 404, 412           only with a Dataverse error in the body, `{ "error": { "code": "0x80040203", ... } }`, so
 //                                the platform itself refused the one operation (an intermediary answers no Dataverse
 //                                code), and a single Dataverse operation that fails is rolled back whole
 //                                (https://learn.microsoft.com/power-apps/developer/data-platform/event-framework).
@@ -81,7 +81,7 @@ function createDashboardCreateAnswers(host) {
 
   // The operation path a request names, as the service resolves it: the URL's path percent-decoded once. `/%24batch` is
   // `/$batch` there (a URL parser or proxy in front of the service may decode it), so the spelling of the URL must not decide
-  // whether an answer is one operation's. Answers null — so no answer of it ends anything — for a URL that does not parse,
+  // whether an answer is one operation's. Answers null - so no answer of it ends anything - for a URL that does not parse,
   // a malformed escape (`%zz`, a lone `%`), or a `%` still left after the decoding (`%2524batch`: whether another layer
   // decodes it again is not known here).
   function canonicalOperationPath(url) {
@@ -121,7 +121,7 @@ function createDashboardCreateAnswers(host) {
   // Is `req` the receipt's own create? Only a direct POST to the systemforms collection (a view witness's: savedqueries; no `$batch`, the path
   // read as the service reads it: canonicalOperationPath) whose body names the root in `formid` (`savedqueryid`) and hashes to the recorded body, e.g.
   //   POST https://contoso.crm.dynamics.com/api/data/v9.2/systemforms
-  //   {"formid":"0b7c…","name":"Declared Dashboard","type":0,"objecttypecode":"none","formxml":"<form …>",…}
+  //   {"formid":"0b7c...","name":"Declared Dashboard","type":0,"objecttypecode":"none","formxml":"<form ...>",...}
   function receiptOwns(scope, req) {
     const path = canonicalOperationPath(req && req.url);
     if (path === null || /\$batch/i.test(path) || !(scope.view ? /\/savedqueries\/?$/i : /\/systemforms\/?$/i).test(path)) return false;
@@ -134,7 +134,7 @@ function createDashboardCreateAnswers(host) {
   // `error` / `incompleteResponse` on a cut-off one): 200, 201 or 204, complete; an empty body, or a JSON object with no
   // `error` whose `formid`, if any, is the root; an `OData-EntityId` header, if any, naming the root, e.g.
   //   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(0b7c...)
-  // Anything else — a 202, a duplicate key, a timeout, another row's id — acknowledges nothing.
+  // Anything else - a 202, a duplicate key, a timeout, another row's id - acknowledges nothing.
   function createAnswered(res, rootId) {
     if (!res || res.error || res.incompleteResponse || ![200, 201, 204].includes(res.statusCode)) return false;
     const raw = res.body;

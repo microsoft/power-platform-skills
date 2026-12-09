@@ -1,7 +1,7 @@
 'use strict';
 // SHA-256 (FIPS 180-4, https://csrc.nist.gov/pubs/fips/180-4/upd1/final) in plain JavaScript, for a host with no crypto API: a bare V8 isolate has neither Node's
 // `crypto` nor the web's SubtleCrypto (which is asynchronous, and the page preparation is not). The hashes a page preparation answers are the ones the Node path
-// answers with `crypto.createHash('sha256')` (engine/support/hash.js) — an approval recorded against one is compared with the other — so this must be the same function,
+// answers with `crypto.createHash('sha256')` (engine/support/hash.js) - an approval recorded against one is compared with the other - so this must be the same function,
 // byte for byte: a string is hashed as its UTF-8 bytes, a lone surrogate as U+FFFD, exactly as Buffer.from(text, 'utf8') encodes it.
 //
 // A Uint8Array from any realm, any view of one and a Buffer are hashed as the bytes they hold (bytes.js bytesView): the brand is read
@@ -40,7 +40,7 @@ const K = Uint32Array.of(
  */
 function sha256Hex(data) {
   const { view, length } = bytesView(isBytes(data) ? data : encodeUtf8(data), 'the message');
-  // Filled and read by index, not with Uint32Array.of, destructuring or for…of, which look up typed-array methods when they run (bytes.js).
+  // Filled and read by index, not with Uint32Array.of, destructuring or for...of, which look up typed-array methods when they run (bytes.js).
   const h = new Uint32Array(8);
   for (let i = 0; i < 8; i += 1) h[i] = H0[i];
   const w = new Uint32Array(64);

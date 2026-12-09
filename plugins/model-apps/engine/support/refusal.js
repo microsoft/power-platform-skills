@@ -1,12 +1,12 @@
 'use strict';
-// The build's deterministic refusal, moved unchanged out of host/retry-policy.js (which re-exports both): a module that only refuses —
-// the phase list (support/stages.js), read by every entry script — takes it from here without loading the retry policy and the HTTP
+// The build's deterministic refusal, moved unchanged out of host/retry-policy.js (which re-exports both): a module that only refuses -
+// the phase list (support/stages.js), read by every entry script - takes it from here without loading the retry policy and the HTTP
 // client the policy reads answers through.
 
-// THE CODES A FAILURE KEEPS for a host that embeds the engine. Such a host is not handed what was thrown — the engine does not look
-// into a thrown value it did not always read (engine/redaction.js) — so a failure's machine-readable code would be lost with it.
+// THE CODES A FAILURE KEEPS for a host that embeds the engine. Such a host is not handed what was thrown - the engine does not look
+// into a thrown value it did not always read (engine/redaction.js) - so a failure's machine-readable code would be lost with it.
 // A code is carried when it is one of the codes on THIS list: each a fixed word of this repository's, given a failure at a site of
-// the engine's that names it — `refusal` below; a data fix's refusal (data/fix-runner.js); a build halt (transport/halt.js); a
+// the engine's that names it - `refusal` below; a data fix's refusal (data/fix-runner.js); a build halt (transport/halt.js); a
 // create stop (contract/creates-identity.js); the Power Apps client's refusals (transport/power-apps-service-client.js); a
 // promotion plan's input (read/promotion-plan.js); a missing port's refusal (support/required-ports.js PORT_MISSING, read from
 // that module's source by the generator, as another plugin ships the module byte for byte). The list is generated from those

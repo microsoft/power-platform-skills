@@ -22,14 +22,14 @@ async function aiFeaturesPhase(callInputs, attemptState) {
     // app is published. The SDK proves it where it is and reports it `applied` with `pendingPublish`
     // (rebucketPendingPublish moves that to a bucket of its own; before the SDK could read that layer, the
     // same write came back `notPersisted`). This phase runs moments after `app-shell` created the app, and
-    // the `publish` phase is later and opt-in — so what is not in force yet is put there after publish by
+    // the `publish` phase is later and opt-in - so what is not in force yet is put there after publish by
     // the block at the end of this function: a saved override only needs the publish (which the publish
     // phase has already done, when it ran) and is then PROVED, while one the SDK did not save at all is
-    // re-issued by the fetch → publish → write sequence measured to work live. An ALREADY-published app —
-    // the common case on a rebuild/edit — applies immediately and needs neither.
+    // re-issued by the fetch -> publish -> write sequence measured to work live. An ALREADY-published app -
+    // the common case on a rebuild/edit - applies immediately and needs neither.
     await runner.run('ai-features', 'enable app AI features', async () => {
       // The SDK confirms each app-scope write by polling for its `appsettings` override row, keyed by
-      // appmoduleid. That id is normally resolved from the app's unique NAME — but a freshly created
+      // appmoduleid. That id is normally resolved from the app's unique NAME - but a freshly created
       // appmodule is not readable until it is PUBLISHED (Dataverse omits it from list queries and 404s
       // the by-id retrieve), and this phase runs moments after `app-shell` created it. The by-name
       // lookup is the ONLY piece that fails pre-publish; the `appsettings` proof query itself works
@@ -54,28 +54,28 @@ async function aiFeaturesPhase(callInputs, attemptState) {
       // override row is proven present holding the requested value. Every other bucket is a
       // non-success the build must surface, because reporting them as plain success was the
       // false-PASS half of ADO 6603383 (features were pushed onto `applied` while writing nothing):
-      //   pendingPublish — the plugin's own bucket (rebucketPendingPublish): the SDK proved the row in
+      //   pendingPublish - the plugin's own bucket (rebucketPendingPublish): the SDK proved the row in
       //                  the app's UNPUBLISHED layer, so it is saved and takes effect once the app is
       //                  published. Deferred like the rest: the publish phase puts it in force when the
-      //                  build publishes, and otherwise the post-publish pass publishes the app — it is
+      //                  build publishes, and otherwise the post-publish pass publishes the app - it is
       //                  not written again, its row is already saved.
-      //   notPersisted — the write returned 204 but no override was observed for the whole retry
+      //   notPersisted - the write returned 204 but no override was observed for the whole retry
       //                  budget; Dataverse can accept an app-scope write and store nothing.
-      //   skipped      — as notPersisted, PLUS the feature's org readiness gate reads off, which is
+      //   skipped      - as notPersisted, PLUS the feature's org readiness gate reads off, which is
       //                  offered as the explanation. Since AB#6688904 the SDK ATTEMPTS every write
-      //                  and reads the gate only afterwards, to explain a failure that happened —
+      //                  and reads the gate only afterwards, to explain a failure that happened -
       //                  it no longer pre-empts the write, so this bucket is now evidence, not a
       //                  prediction. Only a request that turns the feature ON keeps this bucket:
       //                  rebucketNonEnablingSkips moves any other to notPersisted (the SDK's own
       //                  test for "turns on" is wrong for grid search and M365).
-      //   unverified   — the write was issued but the proof could not be READ (no access to
+      //   unverified   - the write was issued but the proof could not be READ (no access to
       //                  appsettings/settingdefinitions/appmodules, or a transport error).
-      //   failed       — the write threw. The SDK keeps going so the rest of the batch still
+      //   failed       - the write threw. The SDK keeps going so the rest of the batch still
       //                  reports, so this arrives as data, never as an exception.
       //
       // RE-CONFIRMATION (safety net): with `appModuleId` supplied above, the SDK can prove the
       // override row here, pre-publish, so the normal path decides the verdict in this phase. The
-      // deferral below remains for the residual cases the proof genuinely cannot settle yet — a
+      // deferral below remains for the residual cases the proof genuinely cannot settle yet - a
       // transient read failure, or a row that has not materialized inside the retry budget. Deciding
       // "NOT PERSISTED" on those would print a scary and WRONG verdict that `--verify` then
       // contradicts in the same run, so the buckets are recorded and re-proved after publish (see
@@ -84,12 +84,12 @@ async function aiFeaturesPhase(callInputs, attemptState) {
       //
       // `skipped` is deferred WITH the rest, and that is the plugin half of AB#6688904. On a freshly
       // created app NO app-scope write persists until the app is published, so the SDK's post-write
-      // gate read fires for every feature — and for the ones that happen to have a distinct org gate
+      // gate read fires for every feature - and for the ones that happen to have a distinct org gate
       // (`nlSearch`, `nlChart`, `formFillSmartPaste`) an org-wide `false` then labels them `skipped`.
       // Treating that as a final answer would abandon them before the one sequence measured to work,
       // and `--verify` would then fail on an override row the build gave up on writing. The reported
       // environment ran a working app at `NLGridSearchSetting = 2` with `EnableNLGridSearch` off, so
-      // a gate reading off is not proof the app-scope write cannot land — only the retry can settle
+      // a gate reading off is not proof the app-scope write cannot land - only the retry can settle
       // it. Anything still `skipped` after the retry is reported as an admin action, not a defect.
       //
       // Derive the non-success buckets from the RESULT, not a fixed list: a bucket added by a future
@@ -118,19 +118,19 @@ async function aiFeaturesPhase(callInputs, attemptState) {
     //   {"operationStatus":"Error","error":{"type":"Error","code":"ModelNotSupported",
     //     "message":"This scenario is not supported in this environment.",
     //     "properties":{"exceptionStackTrace":"   at Microsoft.PowerAI...LicenseChecker..."}}}
-    // — i.e. a licence check, reported as a 6 KB .NET stack trace the operator can do nothing with.
+    // - i.e. a licence check, reported as a 6 KB .NET stack trace the operator can do nothing with.
     //
     // Halting there abandons a build that already created the solution, tables, columns, views, the
     // app and its AI feature settings, for a reason no change to the spec can fix. So degrade the way
     // business rules and `app.newLook` already do: skip the artifact, say so specifically, and let the
-    // rest of the build finish. Nothing wrong is written — the summary simply does not exist, and the
+    // rest of the build finish. Nothing wrong is written - the summary simply does not exist, and the
     // skip is recorded on the result so the run summary reports it instead of implying it was created.
     let aiSummaryGateWarned = false;
     const pendingAiSummaryReports = [];
     // `tables` keys are documented as entity schemaNames matched CASE-INSENSITIVELY, and
     // `selectSummaryTables` honours that when deciding what to build. Looking the override back up by
     // exact (or merely lower-cased) key therefore selected the table but dropped its `instruction` and
-    // `columns` whenever the author's spelling differed from the entity's — silently substituting the
+    // `columns` whenever the author's spelling differed from the entity's - silently substituting the
     // generated default prompt for the one they wrote. Build the same case-folded index the selector
     // uses so the two agree.
     const summaryOverrides = new Map();
@@ -140,10 +140,10 @@ async function aiFeaturesPhase(callInputs, attemptState) {
     const DUPLICATE_MODEL_REASON = 'a model with this name already exists';
     // An org without the AI template a row summary is built from. The SDK reads the template before its first write and refuses with its own
     // code (`configureRowSummary`: ROW_SUMMARY_TEMPLATE_NOT_FOUND, "Nothing was written"), where it used to publish a model that named no template and let the
-    // platform answer. It is the same kind of environment gate as the licence refusal below — nothing in the spec can fix it — so it skips the same way.
+    // platform answer. It is the same kind of environment gate as the licence refusal below - nothing in the spec can fix it - so it skips the same way.
     // The code is the SDK's word for an EMPTY template list and for nothing else (cds-maker-sdk 9a0c9f03):
     //   GET /msdyn_aitemplates?$select=msdyn_aitemplateid&$filter=msdyn_uniquename eq 'GptPowerPrompt'&$top=1   ->   { "value": [] }    the org has no template: this code
-    // Every other answer it cannot read as a template — no `value` list, a first row that is no row (`[ null ]`), a row without a GUID `msdyn_aitemplateid` (`[ {} ]`) — is a
+    // Every other answer it cannot read as a template - no `value` list, a first row that is no row (`[ null ]`), a row without a GUID `msdyn_aitemplateid` (`[ {} ]`) - is a
     // ConnectionError, which stops the build like any read that failed (and is run again when it was the service that failed it, host/retry-policy.js). So the code needs no
     // confirming read of the build's own: before that SDK it was raised for `[ {} ]` and `[ null ]` as well, and 2.16.0 read the list a second time to tell them apart.
     const NO_TEMPLATE_REASON = 'no row-summary AI template in this environment';
@@ -153,7 +153,7 @@ async function aiFeaturesPhase(callInputs, attemptState) {
       // Match the platform's own error CODE, not the prose: the message is localized and the status
       // alone (403/400) is also what a plain privilege or validation failure returns, which must
       // still halt. `err.cause` carries the parsed error BODY (where `code` lives) while `err.message`
-      // carries only the localized text, so both are searched — on a non-English org the code is
+      // carries only the localized text, so both are searched - on a non-English org the code is
       // reachable only through `cause`.
       //
       // `DuplicateRecordKey` is in this set for a specific, measured reason. `configureRowSummary`
@@ -218,7 +218,7 @@ async function aiFeaturesPhase(callInputs, attemptState) {
               } else if (reason === NO_TEMPLATE_REASON) {
                 opts.warn(`AI row summaries were NOT created: this environment has no 'GptPowerPrompt' AI template, which a row summary is built from (AI Builder provides it), so none can be authored here, and nothing was written for them. Everything else in the app was built normally. Re-run once the environment has the template, or set ai.summaries.default to "off" (with no per-table enabled:true) to stop requesting them.`);
               } else {
-                opts.warn(`AI row summaries were NOT created: this environment does not license the row-summary (AI Builder) capability, so there is no supported way to author them here — the org's 'EnableFormInsights' setting can read ON and the publish still be refused. Everything else in the app was built normally. Re-run against a licensed environment, or set ai.summaries.default to "off" (with no per-table enabled:true) to stop requesting them.`);
+                opts.warn(`AI row summaries were NOT created: this environment does not license the row-summary (AI Builder) capability, so there is no supported way to author them here \u2014 the org's 'EnableFormInsights' setting can read ON and the publish still be refused. Everything else in the app was built normally. Re-run against a licensed environment, or set ai.summaries.default to "off" (with no per-table enabled:true) to stop requesting them.`);
               }
             }
             return reason;

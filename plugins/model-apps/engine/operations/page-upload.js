@@ -1,5 +1,5 @@
 'use strict';
-// page.upload — one generative page created, updated or completed from its source file, published unless it is a draft, placed in an
+// page.upload - one generative page created, updated or completed from its source file, published unless it is a draft, placed in an
 // app's navigation when asked, and added to a solution. The command line's scripts/genpage-upload.js, as an engine operation; it
 // CREATES and UPDATES pages in the environment.
 //
@@ -14,7 +14,7 @@
 // The input is the command line's flags under camelCase names (`codeFile` for --code-file); a switch is a boolean, and false is the
 // switch left out. Every outcome the command line prints is the run's answer: a success is the result; a refusal of the checks is
 // OPERATION_FAILED with nothing done ('nothing'), a refused lease or fence the same, and a failed write is OPERATION_FAILED with the
-// printed outcome (what it left: the failure's own `outcome`, else 'unknown') — each carrying the printed payload as `details.outcome`.
+// printed outcome (what it left: the failure's own `outcome`, else 'unknown') - each carrying the printed payload as `details.outcome`.
 // A throw of the deploy is reported by the dispatcher as OPERATION_FAILED and kept as the cause under full diagnostics.
 const { R } = require('../contract/result-schema.js');
 const { PAGE_UPLOAD_PORTS } = require('../contract/page-upload-ports.js');
@@ -28,8 +28,8 @@ const SWITCHES = ['add-to-sitemap', 'clear-data-sources', 'overwrite-deployed', 
 const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 const LEFT = new Set(['nothing', 'partial', 'unknown']);
 
-// The flags the command line would have parsed: a value as given; a switch as given — `true`, or the text after its `=`
-// (`--draft=false` is the string 'false') — and one that is `false` not there. The checks read each switch as the command line's are
+// The flags the command line would have parsed: a value as given; a switch as given - `true`, or the text after its `=`
+// (`--draft=false` is the string 'false') - and one that is `false` not there. The checks read each switch as the command line's are
 // read (page-upload-checks.js finishUpload): on only for `true` or 'true', and a --draft that is neither 'true' nor 'false' refused, so a
 // draft never publishes and a published create never becomes a draft.
 function flagsOf(input) {
@@ -136,7 +136,7 @@ module.exports = {
     const left = result.nothingWritten === true ? 'nothing' : LEFT.has(result.payload.outcome) ? result.payload.outcome : 'unknown';
     return failure(CODES.OPERATION_FAILED, String(result.payload.error), { outcome: left, details: { outcome: result.payload } });
   },
-  // The answer (result-schema.js): the page as written — its id and the app's as present or not; what the upload did as engine values;
+  // The answer (result-schema.js): the page as written - its id and the app's as present or not; what the upload did as engine values;
   // a draft's state, the solution's spelling and the turn as the backend answered them, as present or not.
   result: R.object({
     ok: R.boolean,

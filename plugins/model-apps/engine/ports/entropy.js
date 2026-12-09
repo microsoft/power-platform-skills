@@ -1,7 +1,7 @@
 'use strict';
 // The `entropy` port: the engine's only source of randomness (ids, the jitter that spreads retries).
-//   uuid() → a version-4 (random) UUID in canonical lower-case text (8-4-4-4-12 hexadecimal digits, RFC 9562 variant);
-//   bytes(n) → a Uint8Array of exactly n bytes.
+//   uuid() -> a version-4 (random) UUID in canonical lower-case text (8-4-4-4-12 hexadecimal digits, RFC 9562 variant);
+//   bytes(n) -> a Uint8Array of exactly n bytes.
 // Both SYNCHRONOUS: the engine allocates ids inside synchronous callbacks. A host whose randomness is asynchronous fills a pool
 // before the run. Secure in every real host; seeded only in tests.
 
@@ -13,7 +13,7 @@ const { encodeHex } = require('../support/hex.js');
  * @typedef {{ uuid(): string, bytes(n: number): Uint8Array }} EntropyPort
  */
 
-// RFC 9562 §5.4: a random UUID has version 4 in the 13th digit and variant 10xx (8, 9, a, b) in the 17th. Only version 4 is
+// RFC 9562 section 5.4: a random UUID has version 4 in the 13th digit and variant 10xx (8, 9, a, b) in the 17th. Only version 4 is
 // accepted: an id the engine mints must be unguessable, and every other version carries a time, a counter or a name instead.
 // https://www.rfc-editor.org/rfc/rfc9562#section-5.4
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

@@ -1,7 +1,7 @@
 'use strict';
 // The provenance gate of planner-authored markdown (the entry is scripts/genpage-plan-provenance.js, whose header says why it is a
 // script): `prepare` quarantines the earlier plan before the planner runs again, and `verify` proves the written plan targets what the
-// approved preview named — and, for an edit, holds the same change list; for a create, the same semantic records.
+// approved preview named - and, for an edit, holds the same change list; for a create, the same semantic records.
 //
 // Pure: the plan's folder is the `files` port, the Pages-table reader `pagesTables` and the host's string collation `collate`
 // (engine/contract/plan-provenance-ports.js), each taken once before anything is read; the Node host is
@@ -27,14 +27,14 @@ const { PLAN_PROVENANCE_PORTS } = require('../../contract/plan-provenance-ports.
 //
 // The written edit plan states the id ONCE, structurally, in `## File Being Edited`
 // (agents/genpage-edit-planner.md), and only that section is read. Earlier plans copied page context
-// into `## Original Page Context`, and a label quoted there — "(**Page ID:** …)",
-// "Show the **Page ID:** in the footer" — blocked every later edit of that page. Within the section every
+// into `## Original Page Context`, and a label quoted there - "(**Page ID:** ...)",
+// "Show the **Page ID:** in the footer" - blocked every later edit of that page. Within the section every
 // label must hold the same well-formed id: a malformed one makes the plan name NOTHING and is never
 // rescued by an id found elsewhere, since the edit worker reads that very label.
 //
 // The approval PREVIEW has no such section. It names its page in its own `- **File:** <guid>/page.tsx`
 // line under `### Current State`. Earlier previews quoted a prompt snippet there, so a label read
-// anywhere came out of that quote and decided the approved target — the same page halting on every
+// anywhere came out of that quote and decided the approved target - the same page halting on every
 // edit. Context is still untrusted even without that snippet, so a
 // preview is read by the File line in its Current State block ALONE: a block whose File line is missing
 // or names another file is a broken preview, and reading on found a label or a path quoted from the
@@ -54,10 +54,10 @@ function labelledPageIds(text, { lineStart = false } = {}) {
 // different file, and since an edit's provenance compares only the GUID, an approval naming it certified a
 // written plan for the real page. What goes on naming a file is a letter or digit in any script, one of
 // `_ - ~ + # $ @ % & =`, an opening bracket, or a path separator (`page.tsx/old.tsx` is a file in a FOLDER
-// of that name) — or a `.` or `:` before one of those (`page.tsx.bak`, the NTFS stream `page.tsx:alt`).
+// of that name) - or a `.` or `:` before one of those (`page.tsx.bak`, the NTFS stream `page.tsx:alt`).
 // Anything else ends it: a blank, the end, sentence punctuation, a quote, a dash or a closing mark in any
-// script (`”`, `»`, `<br>`). The rule says what CONTINUES a name, not what ends one, because a path the
-// fallback cannot end is skipped and the next one in the document wins — which may be a path quoted in the
+// script (`\u201d`, `\u00bb`, `<br>`). The rule says what CONTINUES a name, not what ends one, because a path the
+// fallback cannot end is skipped and the next one in the document wins - which may be a path quoted in the
 // page's own prompt.
 const NAME_GOES_ON = String.raw`[\p{L}\p{N}_\-~+#$@%&=(\[{/\\]`;
 const PAGE_END = `(?!${NAME_GOES_ON}|[.:]+${NAME_GOES_ON})`;
@@ -75,9 +75,9 @@ function currentStateBlock(src) {
   const next = /^#{1,3}[ \t]+\S/m.exec(rest);
   return next ? rest.slice(0, next.index) : rest;
 }
-// `kind` is what the flow says the document is ('create' | 'edit' — see planKindOf), or null to read it from
+// `kind` is what the flow says the document is ('create' | 'edit' - see planKindOf), or null to read it from
 // the document itself. With a kind, only that kind's target is read. `doc` says which of the two documents
-// this is — the approval 'preview' or the 'written' plan — and each is then read by its own authoritative
+// this is - the approval 'preview' or the 'written' plan - and each is then read by its own authoritative
 // part alone; null reads either way, as before.
 function readTargets(pagesTables, text, { kind = null, doc = null } = {}) {
   const src = String(text || '');
@@ -87,7 +87,7 @@ function readTargets(pagesTables, text, { kind = null, doc = null } = {}) {
     // as an edit target. Each file is compared in the page-file rule's own spelling, `.` segments dropped:
     // `./overview.tsx` in the preview and `overview.tsx` in the written plan name the same page.
     // Read by the page-file gate's own rule, `## Pages` in the written plan and `### Pages (N total)` in the
-    // preview alike. More than one table with a File column names nothing — a Pages table quoted in the
+    // preview alike. More than one table with a File column names nothing - a Pages table quoted in the
     // requirements used to stand in for the real one (host/page-file-targets.js pagesSections).
     const { tables, unreadable } = pagesTables(src);
     if (unreadable || tables.length > 1) return null;
@@ -102,7 +102,7 @@ function readTargets(pagesTables, text, { kind = null, doc = null } = {}) {
   // written plan's `- **Absolute path:** <working-dir>/<guid>/page.tsx` carry.
   //
   // The approval preview names its page in its own Current State block, and nowhere else: contextual text
-  // may quote anything — a `## File Being Edited` section included, which, read first, named another page.
+  // may quote anything - a `## File Being Edited` section included, which, read first, named another page.
   if (doc === 'preview') {
     const state = currentStateBlock(src);
     const file = state === null ? null : FILE_LINE.exec(state);
@@ -166,7 +166,7 @@ function planTargets(text, options, ports) {
   return readTargets(pagesTables, text, options);
 }
 
-// What is AT `p` — lstat, not an exists that follows links. That answers false for a DANGLING link, so a planted link at the plan path
+// What is AT `p` - lstat, not an exists that follows links. That answers false for a DANGLING link, so a planted link at the plan path
 // read as "no plan here" and stayed in place for the planner to write through. null when there is nothing there at all.
 function entryAt(files, p) {
   try { return files.lstat(p); } catch (e) { if (e && e.code === 'ENOENT') return null; throw e; }
@@ -192,36 +192,36 @@ function preparePlanProvenance({ planPath }, ports) {
   const absPlanPath = files.resolve(planPath);
   const refuse = (error) => ({ ok: false, action: 'prepare', planPath: absPlanPath, error });
   try {
-    // The working directory ITSELF must not be a link — the rule the page-file gate and the manifest generator apply to the same
+    // The working directory ITSELF must not be a link - the rule the page-file gate and the manifest generator apply to the same
     // directory. With the plan absent this returned ok at once, and the planner then wrote the plan, and the orchestrator its approval
     // sidecar, wherever a link planted there points. A linked ANCESTOR is still followed, a normal setup (macOS temp dirs sit under a
     // symlinked /var).
     const workingDir = files.parentOf(absPlanPath);
     const dir = entryAt(files, workingDir);
     if (dir && dir.isSymbolicLink()) {
-      return refuse(`${workingDir} is a symbolic link or junction — pass the directory it points to as the working directory`);
+      return refuse(`${workingDir} is a symbolic link or junction \u2014 pass the directory it points to as the working directory`);
     }
     // The approval sidecar the skill has the orchestrator write next to the plan (`.approved-genpage-plan.md`,
-    // `.approved-genpage-edit-plan.md`) is written IN PLACE after this runs, so a link there — or a hard link, whose other name the
-    // write would rewrite — puts the approved body wherever it points. Refused here, before anything is written, like a link at the plan
+    // `.approved-genpage-edit-plan.md`) is written IN PLACE after this runs, so a link there - or a hard link, whose other name the
+    // write would rewrite - puts the approved body wherever it points. Refused here, before anything is written, like a link at the plan
     // path.
     const sidecarPath = files.join(files.parentOf(absPlanPath), `.approved-${files.baseName(absPlanPath)}`);
     const sidecar = entryAt(files, sidecarPath);
     if (sidecar && (!sidecar.isFile() || sidecar.nlink > 1)) {
-      return refuse(`${sidecarPath} is not a plain file (a link, junction, hard link or folder) — remove it and re-run; the approved plan would be written through it`);
+      return refuse(`${sidecarPath} is not a plain file (a link, junction, hard link or folder) \u2014 remove it and re-run; the approved plan would be written through it`);
     }
     const plan = entryAt(files, absPlanPath);
     if (!plan) return { ok: true, action: 'prepare', planPath: absPlanPath, quarantinedPath: null };
-    if (plan.isSymbolicLink()) return refuse(`${absPlanPath} is a symbolic link or junction — remove it and re-run; the planner would write the plan through it`);
-    if (!plan.isFile()) return refuse(`${absPlanPath} is not a regular file — remove it and re-run`);
+    if (plan.isSymbolicLink()) return refuse(`${absPlanPath} is a symbolic link or junction \u2014 remove it and re-run; the planner would write the plan through it`);
+    if (!plan.isFile()) return refuse(`${absPlanPath} is not a regular file \u2014 remove it and re-run`);
     // A HARD link is a plain file to lstat, yet quarantining it only renames this name: the plan stays reachable through its other
-    // names, outside the working directory included — the sidecar rule, here.
-    if (plan.nlink > 1) return refuse(`${absPlanPath} is a hard link (${plan.nlink} names for one file) — remove it and re-run`);
+    // names, outside the working directory included - the sidecar rule, here.
+    if (plan.nlink > 1) return refuse(`${absPlanPath} is a hard link (${plan.nlink} names for one file) \u2014 remove it and re-run`);
     const quarantineDir = files.join(files.parentOf(absPlanPath), '.genpage-provenance');
     const quarantine = entryAt(files, quarantineDir);
     // lstat never reports a link as a directory, so this refuses a link, a junction and a file alike.
     if (quarantine && !quarantine.isDirectory()) {
-      return refuse(`${quarantineDir} is not a plain directory (a link, junction or file) — remove it and re-run`);
+      return refuse(`${quarantineDir} is not a plain directory (a link, junction or file) \u2014 remove it and re-run`);
     }
     if (!quarantine) files.makeFolder(quarantineDir);
     const stale = files.readText(absPlanPath);
@@ -248,12 +248,12 @@ function planKindOf(files, planPath) {
 }
 
 // The semantic records of a create plan (references/plan-schema.md: ## Assumptions, and per page Data semantics and Lookup metadata),
-// compared between the approved preview and the written plan by genpage-plan-semantics.js — structured fields by id, never a
+// compared between the approved preview and the written plan by genpage-plan-semantics.js - structured fields by id, never a
 // whole-document hash, for the reason in the entry's header. Same page files are not enough: a changed assumption, decision or lookup
 // scope is something the maker did not approve. Returns { problems, hash }.
 //   - Either document carrying any part of the contract requires its counterpart in the other: one-sided is never "older plan".
 //   - requireAssumptions (a newly authored plan): both documents carry Assumptions and, for every page, Data semantics and Lookup
-//     metadata — so leaving the contract out of both cannot evade the comparison.
+//     metadata - so leaving the contract out of both cannot evade the comparison.
 //   - lookupMetadataPath: the successful get-lookup-metadata.js answer saved after provisioning. Every `observed` lookup of the written
 //     plan must match it, and only with it may a lookup approved as `planned` be written `observed` with its measured paths (the
 //     post-provision reconciliation). It is read here, never fetched: this gate does no network I/O.
@@ -276,7 +276,7 @@ function createSemanticsProblems(files, collate, { approvedPlan, written, target
     problems.push(...requiredContractProblems(writtenRead, targets, 'the written plan').map((p) => p.message));
   }
   // "Read" and "valid" are kept apart from the value: a file holding JSON `null` (or `false`, `0`, `[]`) was read and is validated like
-  // any other answer — it is not "no evidence supplied". Only evidence that validated authorizes a `planned` → `observed` promotion, and
+  // any other answer - it is not "no evidence supplied". Only evidence that validated authorizes a `planned` -> `observed` promotion, and
   // --require-observed-lookups needs exactly that, not merely a path.
   let evidence;
   let evidenceRead = false;
@@ -324,7 +324,7 @@ function verifyPlanProvenance({ planPath, approvedPlan, requireAssumptions = fal
       ok: false,
       action: 'verify',
       planPath: absPlanPath,
-      error: 'the approved plan body names no pages — save the plan body the planner returned for approval (its Pages table, or the Current State file of an edit) as the --approved file',
+      error: 'the approved plan body names no pages \u2014 save the plan body the planner returned for approval (its Pages table, or the Current State file of an edit) as the --approved file',
     };
   }
   // The semantic records are a create plan's; an edit plan keeps its own change-list comparison and is never verified against them.
@@ -346,10 +346,10 @@ function verifyPlanProvenance({ planPath, approvedPlan, requireAssumptions = fal
   if (!entry) {
     return { ok: false, action: 'verify', planPath: absPlanPath, approvedTargets: approved.targets, error: `planner did not write ${absPlanPath}` };
   }
-  // lstat reports a link as a link, never as a file, so this refuses links and folders alike — and a hard link, whose other names the
+  // lstat reports a link as a link, never as a file, so this refuses links and folders alike - and a hard link, whose other names the
   // planner's write would have rewritten too.
   if (!entry.isFile() || entry.nlink > 1) {
-    return { ok: false, action: 'verify', planPath: absPlanPath, approvedTargets: approved.targets, error: `${absPlanPath} is not a plain file (a link, junction, hard link or folder) — the plan must be written in place` };
+    return { ok: false, action: 'verify', planPath: absPlanPath, approvedTargets: approved.targets, error: `${absPlanPath} is not a plain file (a link, junction, hard link or folder) \u2014 the plan must be written in place` };
   }
   let written;
   try { written = files.readText(absPlanPath); } catch (e) {
@@ -407,13 +407,13 @@ function verifyPlanProvenance({ planPath, approvedPlan, requireAssumptions = fal
   };
 }
 
-// The approved body comes from a file the orchestrator wrote (`@<file>`). It must be that file, written in place — a link would have the
+// The approved body comes from a file the orchestrator wrote (`@<file>`). It must be that file, written in place - a link would have the
 // gate compare against whatever it points at. Any other value is the body itself.
 function readApprovedPlan(value, ports) {
   const { files } = takePorts('readApprovedPlan', ports, PLAN_PROVENANCE_PORTS.approved);
   if (!(value && value.startsWith('@'))) return value;
   const file = files.resolve(value.slice(1));
-  if (!files.lstat(file).isFile()) throw new Error(`${file} is not a regular file (a link, junction or folder) — the approved plan must be written in place`);
+  if (!files.lstat(file).isFile()) throw new Error(`${file} is not a regular file (a link, junction or folder) \u2014 the approved plan must be written in place`);
   return files.readText(file);
 }
 

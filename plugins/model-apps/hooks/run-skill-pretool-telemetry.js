@@ -29,7 +29,7 @@ const PLUGIN_ROOT = path.resolve(__dirname, "..");
 const TELEMETRY_DIR = path.join(PLUGIN_ROOT, "scripts", "lib", "telemetry");
 
 // Master kill-switch: MODEL_APPS_DISABLE_HOOKS=1 disables every model-apps hook
-// (validators + telemetry emit) — an operator escape hatch. Checked before any
+// (validators + telemetry emit) - an operator escape hatch. Checked before any
 // requires/stdin/work so it is a clean no-op (exit 0). Telemetry also has its own
 // finer-grained opt-out (ikey.json disabled, /model-apps:telemetry off, *_OPTOUT).
 if (process.env.MODEL_APPS_DISABLE_HOOKS === "1" || process.env.MODEL_APPS_DISABLE_HOOKS === "true") {
@@ -77,7 +77,7 @@ function readIkey() {
     const cfg = JSON.parse(fs.readFileSync(ikeyPath, "utf8"));
     return { cfg, ikeyPath, eventStreamName: cfg.event_stream_name || "", disabled: cfg.disabled === true };
   } catch {
-    // ikey.json missing/unreadable → fail CLOSED (disabled: true), matching the
+    // ikey.json missing/unreadable -> fail CLOSED (disabled: true), matching the
     // dispatcher's kill-switch semantics so a missing/corrupt config can't be
     // bypassed into an emit attempt.
     return { cfg: null, ikeyPath, eventStreamName: "", disabled: true };
@@ -129,12 +129,12 @@ function readStdin() {
         // Tier-1 static-key fallback (no resolver): a real key must be present AND
         // must not be the shipped placeholder sentinel. Without the sentinel check,
         // flipping `disabled:false` before replacing the key would still be treated
-        // as provisioned — incurring the pac shellouts and a local-mirror write even
+        // as provisioned - incurring the pac shellouts and a local-mirror write even
         // though the dispatcher can never POST a placeholder key. Matches the
         // dispatcher's own PLACEHOLDER_IKEY guard.
         : !!(cfg && cfg.instrumentationKey && cfg.instrumentationKey !== "PLACEHOLDER_REPLACE_BEFORE_SHIPPING");
   } catch {
-    // A plugin resolver threw — treat as not provisioned so a bad resolver can't
+    // A plugin resolver threw - treat as not provisioned so a bad resolver can't
     // crash the pretool hook and impact the tool run (fail closed).
     provisioned = false;
   }
@@ -174,7 +174,7 @@ function readStdin() {
   if (pacAuth && pacAuth.orgId) fields.orgId = pacAuth.orgId;
   if (pacAuth && pacAuth.tenantId) fields.tenantId = pacAuth.tenantId;
   // model-apps intentionally does NOT send the Entra directory object id
-  // (aadObjectId) that power-pages attaches as eventInfo — no user-level
+  // (aadObjectId) that power-pages attaches as eventInfo - no user-level
   // identifier reaches telemetry. Org/tenant GUIDs (org-level) still flow.
   if (agentInfo.aiAgentName) fields.aiAgentName = agentInfo.aiAgentName;
   if (agentInfo.aiAgentVersion) fields.aiAgentVersion = agentInfo.aiAgentVersion;
@@ -185,8 +185,8 @@ function readStdin() {
       cloud: (pacAuth && pacAuth.cloud) || "",
       configDir,
       fakeProbe,
-      // Point the dispatcher at the same ikey.json readIkey() used — the override
-      // seam when set, otherwise this plugin's real config — so a bundled library
+      // Point the dispatcher at the same ikey.json readIkey() used - the override
+      // seam when set, otherwise this plugin's real config - so a bundled library
       // copy never falls back to shared/telemetry's placeholder ikey.json.
       ikeyJsonPath: ikeyPath,
     });

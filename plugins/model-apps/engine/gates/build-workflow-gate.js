@@ -48,7 +48,7 @@ function createDeferredBuildGate({ makeGate } = {}) {
   let latched = null;
   let bound = null;
   // Held while the latch reads the groups it is handed, and while the bind makes its gate: a call re-entered from that read or
-  // from `makeGate` finds the transition taken and is refused — the first store is kept and one gate is made.
+  // from `makeGate` finds the transition taken and is refused - the first store is kept and one gate is made.
   const LATCHING = Object.freeze({});
   let binding = false;
 

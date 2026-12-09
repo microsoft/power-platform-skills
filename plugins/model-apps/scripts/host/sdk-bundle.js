@@ -1,13 +1,13 @@
 'use strict';
-// The SDK bundle the plugin runs on: the vendored SDK — the hosted core (vendor/cds-maker-sdk.v2.core.cjs, which requires
-// nothing) and its Node adapters (vendor/cds-maker-sdk.node.cjs: the file-system workspace store and the compiler loader) —
+// The SDK bundle the plugin runs on: the vendored SDK - the hosted core (vendor/cds-maker-sdk.v2.core.cjs, which requires
+// nothing) and its Node adapters (vendor/cds-maker-sdk.node.cjs: the file-system workspace store and the compiler loader) -
 // with the retired SDK's call shape the plugin's callers still use, `createMakerSdk(options)`, rebuilt over it by the compatibility entry
 // (engine/transport/sdk-facade.js).
 //
 // Load order matters under Node: the core reads `window` while it loads (the core expects its host to put a headless `window` on the
 // host), and the adapters file installs that `window` before it requires the core. So the adapters are required FIRST.
 //
-// Every other export is the core's or the adapters' own — the error classes above all — so an `instanceof SdkError` in the plugin
+// Every other export is the core's or the adapters' own - the error classes above all - so an `instanceof SdkError` in the plugin
 // and the errors the SDK throws come from the same file (the adapters re-use the core's errors). The retired v1 bundle is no longer
 // vendored, and nothing may load an SDK bundle of that name; scripts/tests/sdk-retired-bundle-not-loaded.test.js fails if a module does.
 //
@@ -17,7 +17,7 @@
 //
 // No SDK host functions (engine/transport/sdk-host.js) are handed over here, on purpose: an embedding host's native run, which may have
 // no URL, crypto or timer global, is handed all four (engine/index.js passes their maker to the factory, engine/native-views.js hands
-// them to each connection), but on Node each one would change what the command line does — nor does the command line's own native run
+// them to each connection), but on Node each one would change what the command line does - nor does the command line's own native run
 // get them (scripts/host/engine-node-core.js makes its engine with no maker; tests/cli-sdk-defaults.test.js holds it). An injected
 // `randomUUID` becomes the source of EVERY id the SDK mints, the form model's internal ids too (it otherwise draws those from
 // Math.random), so a build draws more ids from crypto; the clock port's `sleep` ends at a wall-clock deadline where the SDK's own timer

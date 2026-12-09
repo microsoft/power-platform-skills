@@ -5,14 +5,14 @@
 // An engine reads everything it hands a host that embeds it with its own rule (engine/redaction.js): every token the run obtained in
 // every spelling it knows, every credential's shape, a copy in place of the value. The command line is not such a host. Each of its
 // processes guards what it WRITES (output-redaction.js: stdout, stderr, the files, by token and by shape, in the order each sink
-// reads), and its commands also USE what a run answers before anything is written — the download opens its read again for the app
+// reads), and its commands also USE what a run answers before anything is written - the download opens its read again for the app
 // name a refusal names, a shim throws the run's own Error again, a printer cuts a text to length. Reading those values a second
 // time in the engine changes requests, exit codes and bytes (a stand-in in a name; a plain object where an Error was; a shape taken
 // out before the sink strips a URL's query). So the command line keeps, to the letter, the composition it has always run:
 //   - a run that does credential work is read with the redactor the host handed (the dispatcher hands output-redaction.js
 //     redactTokens), and only once the run has obtained a token;
-//   - a run with no redactor — a command of one process, and the download's and the teardown plan's native reads, whose tokens
-//     come through their invocation — has each token it obtained replaced where it stands WHOLE, by `[REDACTED]`;
+//   - a run with no redactor - a command of one process, and the download's and the teardown plan's native reads, whose tokens
+//     come through their invocation - has each token it obtained replaced where it stands WHOLE, by `[REDACTED]`;
 //   - a run that obtained no token is handed back the very values it gave: the result, and the Error as the cause.
 // Nothing here is reachable from the engine's public entry (engine/index.js) or its hosted bundle: the engine is handed this
 // reading through the internal factory alone (engine/create-with-profile.js, its fourth argument).
@@ -29,7 +29,7 @@ const plainReplace = (text, secrets) => secrets.reduce((out, secret) => out.spli
 
 // Plain data in any realm: a host may hand the engine values made in another one (a `vm` context, a worker's structured clone), and
 // there `Object.prototype` is a different object. So the test is the shape, not the identity: an object whose prototype is null or is
-// a root prototype (one with no prototype of its own), and whose built-in tag is `Object` — which a Map, a Date or a boxed String is not.
+// a root prototype (one with no prototype of its own), and whose built-in tag is `Object` - which a Map, a Date or a boxed String is not.
 function isPlainObject(value) {
   if (value === null || typeof value !== 'object' || Object.prototype.toString.call(value) !== '[object Object]') return false;
   const proto = Object.getPrototypeOf(value);
@@ -47,7 +47,7 @@ function kindOf(value) {
 }
 
 // An Error's fields that are kept apart from its own enumerable ones: `stack` is dropped (it names the host's files and repeats the
-// message — a diagnostic of the host, not data of the answer), and the others are written in this order.
+// message - a diagnostic of the host, not data of the answer), and the others are written in this order.
 const ERROR_FIELDS = new Set(['name', 'message', 'stack', 'cause', 'errors']);
 /** @param {(text: string, secrets: string[]) => string} [redact] */
 function createRedactionScope(redact) {
@@ -59,12 +59,12 @@ function createRedactionScope(redact) {
   }
 
   // An operation answers JSON-serializable data, so the value is held to that whether or not a secret was noted: a defect then fails
-  // in a run with no token (every test) just as it would in a live one. With no secret noted the check is all — the value itself is
+  // in a run with no token (every test) just as it would in a live one. With no secret noted the check is all - the value itself is
   // returned, so such a run hands back the very values it was given. Otherwise the answer is a copy with every secret taken out:
   //   - strings (and object keys) are scrubbed; numbers, booleans, null and undefined are kept; arrays and plain objects are copied;
   //   - an Error becomes a plain object: { name, message, ...its own enumerable fields, cause?, errors? }, each scrubbed in turn (an
   //     HTTP failure often carries the request it failed on, headers and all, in such a field or in its cause);
-  //   - anything else — a Map, a Set, a Buffer or another typed array, a Date, a class instance, a function, a symbol, a bigint, a cycle —
+  //   - anything else - a Map, a Set, a Buffer or another typed array, a Date, a class instance, a function, a symbol, a bigint, a cycle -
   //     is refused: a copy could not see into it, and handing it back as it is would hand back whatever secret it holds. The throw
   //     carries `code: NOT_PLAIN_DATA` and says where the value sat (`where` names the root), never what it held.
   // `{ copy: true }` asks for the copy even with no secret noted: a safe answer (safe-envelope.js) hands back only values the engine
@@ -72,7 +72,7 @@ function createRedactionScope(redact) {
   function scrub(value, where = 'the value', { copy: always = false } = {}) {
     const list = [...secrets];
     // The host's redactor must answer a string: anything else (an Error, an object) would be handed back as the scrubbed value or used
-    // as a key, carrying whatever it holds. That is a broken contract, not an answer — it throws, and a safe run answers its fixed
+    // as a key, carrying whatever it holds. That is a broken contract, not an answer - it throws, and a safe run answers its fixed
     // failure (create-with-profile.js run) without the value.
     const clean = (text) => {
       if (!list.length) return text;
@@ -150,7 +150,7 @@ function openCommandLineReading({ redactor, credentialed, full, onWarning }) {
     // Under 'full' a warning reaches the host as it is given, as it always has; under 'safe' only once the run is known to succeed.
     if (full && onWarning) onWarning(clean);
   }
-  // The envelope, held to plain data and scrubbed of every token this run obtained — including one obtained after a warning was
+  // The envelope, held to plain data and scrubbed of every token this run obtained - including one obtained after a warning was
   // already kept. A run that obtained no token is handed back as it is, the cause the very Error a CLI shim throws again. Otherwise
   // the non-enumerable cause is scrubbed too: the implementation's own Error becomes a plain object of its scrubbed fields.
   function settleFull(envelope, refuseNotPlain) {

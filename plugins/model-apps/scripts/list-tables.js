@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 'use strict';
 // list-tables: the tables of an environment, optionally the ones named by a search - through the vendored SDK. It does what
-// `pac model list-tables [--search <terms>]` does — the generative-page planner and `/app-builder` use that to find out which tables exist —
+// `pac model list-tables [--search <terms>]` does - the generative-page planner and `/app-builder` use that to find out which tables exist -
 // without the Power Platform CLI.
 //
-// The SDK's `findTables(term)` reads the environment's table definitions once —
+// The SDK's `findTables(term)` reads the environment's table definitions once -
 //   GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity
-// — and keeps the tables whose logical name, schema name or display name contains the term, whatever the letter case. That is `pac`'s
+// - and keeps the tables whose logical name, schema name or display name contains the term, whatever the letter case. That is `pac`'s
 // --search too (a substring over those three names, so `account` also finds `accountleads` and `msdyn_accountkpiitem`): measured against
 // `pac model list-tables`, the same tables for the whole list and for each of five searches.
 //
-// --search takes one term or several, comma-separated, as `pac` did. Each term is one `findTables(term)` — a read of the whole list, which the
-// SDK does not cache — and the reads run a few at a time (at most READ_CONCURRENCY in flight, so a search for many terms is not one long
+// --search takes one term or several, comma-separated, as `pac` did. Each term is one `findTables(term)` - a read of the whole list, which the
+// SDK does not cache - and the reads run a few at a time (at most READ_CONCURRENCY in flight, so a search for many terms is not one long
 // queue and is not a burst either); the answers are joined, a table once (by logical name), in the order of the terms and, within a term, as
 // the SDK returns them. Without --search every table is listed: about 200 KB of JSON for an environment with 1,700 tables, so a caller that
 // wants a few tables searches for them.
@@ -21,7 +21,7 @@
 // not applied for it, so it cannot differ from, or have to be kept in step with, that rule.
 // --type custom|standard|all (default all) is `pac`'s own: only the custom tables, or only the standard ones. It is what keeps the answer short for
 // the planner's dominant-prefix step, which reads every table and keeps the custom ones. `custom` is the SDK's own option,
-// `findTables(term, { customOnly: true })`, which keeps the tables the platform flags `IsCustomEntity` — the read is the same one — so what counts as
+// `findTables(term, { customOnly: true })`, which keeps the tables the platform flags `IsCustomEntity` - the read is the same one - so what counts as
 // custom is the SDK's and `pac`'s (every table a managed solution brought counts as custom) and never decided here. The SDK has no option for the
 // other kind, so `standard` is the rows its answer flags as not custom. With --exact, a term that names a table of the other kind is `missing`.
 //
@@ -33,7 +33,7 @@
 //   --exact   with --search: only the tables whose logical name equals a term; `missing` names the terms with no table
 //   --type    only the custom tables, only the standard ones, or all (the default), in any letter case
 //
-// Output (stdout, one pure-ASCII JSON line — every character beyond ASCII is a \uXXXX escape any JSON parser reads back), exit 0:
+// Output (stdout, one pure-ASCII JSON line - every character beyond ASCII is a \uXXXX escape any JSON parser reads back), exit 0:
 //   { "ok": true, "search": ["incident", "cr_ticket"], "exact": true, "type": "custom", "count": 1,
 //     "tables": [ { "logicalName": "cr_ticket", "displayName": "Support Ticket", "schemaName": "cr_Ticket", "isCustom": true } ],
 //     "missing": ["incident"] }
@@ -41,7 +41,7 @@
 //   `isCustom` is what `pac` printed as Type `Custom` (true) or `Standard` (false); every table a managed solution brought counts as custom. A table with
 //   no display name has "".
 //   A failed read: { "ok": false, "error": "<message>", "code": "<SDK error code, when it has one>" } on stdout and the message on stderr.
-//   An answer that is not a list of tables is a failed read too, with code TABLES_UNREADABLE: the platform answered a 2xx whose body has no `value` list — a sign-in or proxy page, `{}`, `null`. The SDK
+//   An answer that is not a list of tables is a failed read too, with code TABLES_UNREADABLE: the platform answered a 2xx whose body has no `value` list - a sign-in or proxy page, `{}`, `null`. The SDK
 //   reads such an answer as "no tables" (`value ?? []`), which `--exact` would report as every searched table `missing` and the planner read as "create it"; host/maker-sdk.js holds that one answer to being
 //   a list (engine/transport/collection-answers.js), so the read fails, and only `{ "value": [] }` is an empty answer.
 //
@@ -74,7 +74,7 @@ async function readTables(env, args = {}, httpClient) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
   process.exit(1);
 }
 

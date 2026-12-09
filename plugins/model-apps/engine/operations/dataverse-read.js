@@ -1,5 +1,5 @@
 'use strict';
-// dataverse.read — one Dataverse Web API GET to a path under the Web API root: the read-only half of the general request tool, for a
+// dataverse.read - one Dataverse Web API GET to a path under the Web API root: the read-only half of the general request tool, for a
 // caller that may read the environment but must never change it. dataverse.request (dataverse-request.js) stays the tool that sends
 // any method; this operation is a separate descriptor so that it can say `mutates: false` truthfully, and a profile can offer reads
 // without offering writes. No command line runs it: scripts/dataverse-request.js keeps calling dataverse.request.
@@ -17,8 +17,8 @@
 //            (https://learn.microsoft.com/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api).
 //            Both checks sit inside the general request's own target check (web-api-request.js webApiTarget `readOnly`), after the
 //            environment, the length limit and the parse, so a path is refused in the order dataverse.request refuses one.
-//   attempt  one physical send. The port's retries — a 401 answered by reading a token afresh and sending again, a 429 or 5xx
-//            waited out, a failed connection sent again — are the general request's and stay its own; this operation asks the
+//   attempt  one physical send. The port's retries - a 401 answered by reading a token afresh and sending again, a 429 or 5xx
+//            waited out, a failed connection sent again - are the general request's and stay its own; this operation asks the
 //            port for one attempt (`once`), so a refused, throttled or failed read is answered as it came. No port follows a
 //            redirect for either operation: one is answered with its status and headers.
 // Every other rule is dataverse.request's own, run by the same code (engine/transport/web-api-request.js) on this input: the

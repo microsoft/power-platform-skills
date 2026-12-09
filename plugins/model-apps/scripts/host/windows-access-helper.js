@@ -3,10 +3,10 @@
 // replacement of a folder's access list, and how the machine writes an account.
 //
 // ONE PER THREAD THAT USES IT. This module's state is a thread's: a second thread that loads it and asks has a helper of its own, with the same bounds, which ends with that thread. The
-// plugin's own callers — the import of scripts/solution-settings.js and the data fix of scripts/data-fix.js, through host/private-folder.js — run on the main thread and nowhere else, so
+// plugin's own callers - the import of scripts/solution-settings.js and the data fix of scripts/data-fix.js, through host/private-folder.js - run on the main thread and nowhere else, so
 // a process of the plugin's has one. (There is no broker that would give several threads one program.)
 //
-// WHY IT IS KEPT. Windows PowerShell takes about a second to start, and a path the fast programs cannot take — one outside ASCII, which is any path under a profile like `C:\Users\José` —
+// WHY IT IS KEPT. Windows PowerShell takes about a second to start, and a path the fast programs cannot take - one outside ASCII, which is any path under a profile like `C:\Users\Jos\u00e9` -
 // needs it for every read: started once per call it cost two to three seconds a private file. Kept, it costs that start once, and a request after it some tens of milliseconds.
 //
 // WHAT IS KEPT ACROSS REQUESTS, AND WHAT NEVER IS. The helper is kept, and nothing else: it holds no folder, no file, no list and no verdict. Every request names its path and is answered from the
@@ -14,28 +14,28 @@
 //
 // HOW IT IS ASKED. The callers are synchronous (a private file is made before the next line runs), and a thread that is blocked cannot read a pipe. So a second thread owns the program
 // (windows-access-helper-worker.js) and this one sleeps on a shared signal until that thread has an answer, or the time is up:
-//   request   `<n> read <path>`  ·  `<n> replace <path> <list>`  ·  `<n> spell <list>`        one line; n counts the requests of this thread
-//   answer    `<n> ok <value> [<value>]`  ·  `<n> no`                                          one line: the request's own number, then what it asked for — or that it could not be done
+//   request   `<n> read <path>`  -  `<n> replace <path> <list>`  -  `<n> spell <list>`        one line; n counts the requests of this thread
+//   answer    `<n> ok <value> [<value>]`  -  `<n> no`                                          one line: the request's own number, then what it asked for - or that it could not be done
 // A value is base64 of its UTF-16 text (`-` for an empty text), so a line is ASCII whatever the path: a program's output crosses the console's code page, in which another character does not
-// arrive as it was. Each answer is checked WHOLE — its number, its word, how many values it has, each value's encoding — and anything else is a protocol error.
+// arrive as it was. Each answer is checked WHOLE - its number, its word, how many values it has, each value's encoding - and anything else is a protocol error.
 //
 // ITS BOUNDS.
 //   time      it is started on the first request, and has START_TIMEOUT_MS to say `ready`; a request has REQUEST_TIMEOUT_MS.
 //   output    a line it prints may be LINE_BYTES long, and QUEUED_MESSAGES may wait to be taken: its thread enforces both BEFORE a byte is kept or a message handed over (see the thread's file).
 //   its end   a time-out, a protocol error, an answer after the program has gone: the helper is ENDED and the request has no answer (the caller takes the folder for not certified, and
 //             refuses what it cannot then make private); the next request starts another. MORE OUTPUT THAN ITS BOUNDS is not "no answer": the request FAILS, with an error (code
-//             HELPER_OVERFLOW) that the caller cannot take for a folder that is not certified — the lock-down ends there, and nothing is changed by a second helper. The thread marks the
+//             HELPER_OVERFLOW) that the caller cannot take for a folder that is not certified - the lock-down ends there, and nothing is changed by a second helper. The thread marks the
 //             overflow where this thread reads it at once, not behind the lines that are still waiting. A helper is ended THROUGH THE PROGRAM'S OWN HANDLE, which its thread holds: the
-//             thread is asked to end it, the wait — bounded — is for the thread to ACKNOWLEDGE that request (not for the program's exit), and then the thread is terminated. A process number is never signalled — by the time a number is used it may be another process's — and nothing is left listening on the process.
+//             thread is asked to end it, the wait - bounded - is for the thread to ACKNOWLEDGE that request (not for the program's exit), and then the thread is terminated. A process number is never signalled - by the time a number is used it may be another process's - and nothing is left listening on the process.
 //   the end of the thread and of the process   need nothing of this module, and so hold for a process that is KILLED, which runs nothing: the program's standard input is a pipe of this
-//             process, which closes with the thread that owns it and with the process, and the program's loop ends when its input does (pinned by tests that kill the process — after a
-//             request, while the helper starts, while a request is blocked — and wait for the program to go). Neither the thread nor its port keeps the process from ending.
+//             process, which closes with the thread that owns it and with the process, and the program's loop ends when its input does (pinned by tests that kill the process - after a
+//             request, while the helper starts, while a request is blocked - and wait for the program to go). Neither the thread nor its port keeps the process from ending.
 // Where Windows PowerShell cannot be started, is blocked, or restricts its language, no request has an answer: that is the stated limit of host/private-folder.js.
 const path = require('node:path');
 
 const START_TIMEOUT_MS = 30 * 1000;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
-// A line is an answer: a path (at most 32,767 characters) and an access list (at most 64 KiB as the system holds it), each as base64 of UTF-16 — far below this.
+// A line is an answer: a path (at most 32,767 characters) and an access list (at most 64 KiB as the system holds it), each as base64 of UTF-16 - far below this.
 const LINE_BYTES = 1024 * 1024;
 // A request has one answer; the thread hands over its start and that. More than this many messages waiting is a program that prints what nobody asked for.
 const QUEUED_MESSAGES = 16;
@@ -44,7 +44,7 @@ const END_WAIT_MS = 5 * 1000;
 
 // The program: a loop over its standard input. Every statement is a constant of this file; what a request names arrives as data on a line and is never read as script. It stops at a request's
 // first error and answers `no` for it. `read` answers the name PowerShell took the path for and the access section of its descriptor as Windows serialises it (empty for a path with no list at
-// all); `replace` looks at the folder first and does nothing to a link or to what is not a folder, then writes the list through that very item — the access list and nothing else, in one write
+// all); `replace` looks at the folder first and does nothing to a link or to what is not a folder, then writes the list through that very item - the access list and nothing else, in one write
 // (not Set-Acl, which asks for the audit privilege when the folder's list is protected: measured); `spell` gives a list back as the system writes it.
 // See: https://learn.microsoft.com/dotnet/api/system.io.directoryinfo.setaccesscontrol and https://learn.microsoft.com/dotnet/api/system.security.accesscontrol.rawsecuritydescriptor
 const SCRIPT = [
@@ -71,15 +71,15 @@ function decoded(value) {
   return bytes.length === 0 || bytes.length % 2 !== 0 || bytes.toString('base64') !== value ? null : bytes.toString('utf16le');
 }
 
-// The bounds and the program, as one object — so that the tests of the bounds can have a start that never comes and an answer that is none.
+// The bounds and the program, as one object - so that the tests of the bounds can have a start that never comes and an answer that is none.
 const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, script: SCRIPT };
 
 let helper = null;
 let requests = 0;
 
-// The next message of the helper's thread, waited for — this thread sleeps meanwhile — for at most `ms`; null when the time is up. The thread sets the signal after every message, so a message
+// The next message of the helper's thread, waited for - this thread sleeps meanwhile - for at most `ms`; null when the time is up. The thread sets the signal after every message, so a message
 // is either there to take or announced by the signal: it is cleared BEFORE the port is looked at again, and so no announcement is lost. A message taken is one fewer waiting (the thread's
-// count of them), and the last message of a helper — that its program has ended — is remembered.
+// count of them), and the last message of a helper - that its program has ended - is remembered.
 function next(started, ms) {
   const { receiveMessageOnPort } = require('node:worker_threads');
   const until = Date.now() + ms;
@@ -97,7 +97,7 @@ function next(started, ms) {
   }
 }
 
-// The helper is ended — at a time-out, a protocol error, more output than its bounds: its thread, which holds the program's handle, is asked to end the program, and acknowledges the
+// The helper is ended - at a time-out, a protocol error, more output than its bounds: its thread, which holds the program's handle, is asked to end the program, and acknowledges the
 // request; then the thread is terminated, which closes the program's input should it still be there. No process number is signalled.
 function end(started = helper) {
   if (!started || started.ended) return;
@@ -116,7 +116,7 @@ function end(started = helper) {
   started.worker.terminate().catch(() => {});
 }
 
-// Whether the helper's thread found more output than a helper has — and the error a request then fails with. It is the request's END, and not "no answer": see the top of this file.
+// Whether the helper's thread found more output than a helper has - and the error a request then fails with. It is the request's END, and not "no answer": see the top of this file.
 const overflowed = (started) => Atomics.load(started.signal, 2) === 1;
 function overflow(started) {
   end(started);
@@ -161,7 +161,7 @@ function start(env) {
  * answer is not exactly an answer to this request.
  */
 function ask(verb, values, count, env = process.env) {
-  // What the helper said that no request asked for — that its program has exited — is the end of that helper: the request is made of a new one.
+  // What the helper said that no request asked for - that its program has exited - is the end of that helper: the request is made of a new one.
   if (helper && overflowed(helper)) throw overflow(helper);
   if (helper && next(helper, 0) !== null) endWithoutAnswer(helper);
   if (!helper) helper = start(env);

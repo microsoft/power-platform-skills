@@ -1,6 +1,6 @@
 'use strict';
 // Credentials: who signs a send, and for whom. The invocation pins a credential BINDING per audience -
-// { tenant, subject, generation }, where `generation` names the sign-in, not a token renewal — and every send is made for that
+// { tenant, subject, generation }, where `generation` names the sign-in, not a token renewal - and every send is made for that
 // binding only, never for whoever happens to be signed in when the request leaves.
 //
 // The http port declares one of two shapes in `http.credentials`:
@@ -10,13 +10,13 @@
 //             sends again by itself.
 //   'engine'  The host hands the engine a `tokens` port, exactly the one engine/tokens.js defines and caches (that module is
 //             the definition; this one only checks the shape):
-//               identity() → an opaque string naming who the host would sign in as now, or null;
-//               read({ resource, identity }) → { token, expiresOn?, identity? } | { token: null, failure }
+//               identity() -> an opaque string naming who the host would sign in as now, or null;
+//               read({ resource, identity }) -> { token, expiresOn?, identity? } | { token: null, failure }
 //             both synchronous, because the client that asks for a token asks synchronously. A hosted acquisition proves its pinned
 //             binding. A local bridge to a command-line sign-in cannot prove one: it reports the key it reads from each acquired
-//             token's own claims (tenant and subject, unverified — the download's, scripts/host/node/engine-node-tokens.js), or, for the
+//             token's own claims (tenant and subject, unverified - the download's, scripts/host/node/engine-node-tokens.js), or, for the
 //             dispatcher, the profile key it observes AFTER acquiring. The engine compares that key with its pinned one on every
-//             acquisition, before use, and uses it as a cache key for the run only — a comparison key, never an authenticated
+//             acquisition, before use, and uses it as a cache key for the run only - a comparison key, never an authenticated
 //             subject (the service verifies the token).
 // Only the trusted signer, or the engine's token adapter, sets the authorization header (http.js forbiddenHeaders).
 

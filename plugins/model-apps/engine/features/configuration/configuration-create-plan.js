@@ -35,7 +35,7 @@
 // kept).
 
 //
-// The rules are made over a host (createConfigurationCreatePlan), whose members are taken when the instance is made — the
+// The rules are made over a host (createConfigurationCreatePlan), whose members are taken when the instance is made - the
 // moment the module took them when it loaded:
 //   artifacts            the configuration artifacts module, held whole: its members are read off it at each use, as they were
 //   bindings             the configuration create bindings module, held whole the same way (its KINDS read once, here)
@@ -253,7 +253,7 @@ function publicPlanSha256(unit) {
 
 // The public projection of one decoded row (configuration-create-bindings.js decode): its semantic fields (semanticOf:
 // a condition's comparable form, a Key Vault secret store read as empty), picked by the kind's closed field list. Anything
-// semanticOf adds that is not a public field — a connection reference's `connected`, derived from its private connection —
+// semanticOf adds that is not a public field - a connection reference's `connected`, derived from its private connection -
 // is never picked. Answers null when a field is missing or of the wrong type.
 function publicOf(tag, decoded, mode, parentId) {
   const k = CONFIGURATION_CREATE_KIND_TABLE[tag];

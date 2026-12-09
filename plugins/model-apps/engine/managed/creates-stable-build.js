@@ -15,15 +15,15 @@
 //                             reads that row as unbound, so changing it needs the adoption approval and binding an equal row needs
 //                             it too (see below).
 //   settle         with a store: one declared view or chart, through the managed settlement (managed-feature-contract.js
-//                  runManagedFeature) — see SETTLEMENT below.
+//                  runManagedFeature) - see SETTLEMENT below.
 //   recoverUndeclared  with a store: the pending view and chart attempts whose declaration the spec no longer carries, recovered
 //                  against the expectation each recorded (see SETTLEMENT); the build runs it before its views.
 //   recordBinding  the settlement's binding hook (reconcile-common.js createFeatureSettlement). With a store, the binding was
 //                  committed by `settle`, so this only accepts the binding the store already holds.
 //   protects       whether (kind, key) is one of the protected creates.
 //
-// WHY THE LOOKUP IS BY ID. A create whose answer was lost made the row at the derived id. A rerun — from the same workspace or a
-// fresh one — reads that id first and finds the row, so it never creates a second one. A row with the declared name at any other id
+// WHY THE LOOKUP IS BY ID. A create whose answer was lost made the row at the derived id. A rerun - from the same workspace or a
+// fresh one - reads that id first and finds the row, so it never creates a second one. A row with the declared name at any other id
 // is a namesake: the planner's name lookup finds it, and the existing adoption approval decides, never a create.
 //
 // WHY AN OBSERVATION IS NOT A BINDING. Nothing about a row at the derived id proves that this build made it or that the maker
@@ -43,7 +43,7 @@
 //   apply       sends the change once, through the store's send observer when the build installed one. A create is
 //               pinned at the transport (publication-barrier.js pinCreate): the build serialises the body the local draft it
 //               made must produce, and the actual POST at that id is refused unsent (create-local-draft-changed) unless it
-//               is exactly that body — another local process editing the draft before the push cannot change what is sent.
+//               is exactly that body - another local process editing the draft before the push cannot change what is sent.
 //               The build never removes a local draft: one a lost or refused create leaves stays (create-local-draft-kept),
 //               its attempt stays pending, and the next build stops at it until the maker removes or refreshes it;
 //   prove       a fresh read must hold exactly the expected projection; the saved layer is read with the shared reader
@@ -53,7 +53,7 @@
 //   commit      one atomic write; a create no answer acknowledged is bound only with the adoption approval.
 // An attempt an earlier run left sending is recovered against the expectation it recorded, before any planning of the current
 // spec: continued when its send window proves nothing left, resent as the same create when the row is absent from both layers,
-// else proved — never re-baselined from today's declaration. A mismatch stays pending and its table withheld. Once recovered,
+// else proved - never re-baselined from today's declaration. A mismatch stays pending and its table withheld. Once recovered,
 // the current spec is planned and settled as usual. An attempt whose declaration was removed is recovered the same way, by its
 // recorded expectation alone (recoverUndeclared): proved and committed, or retired when it was only prepared; leaving the
 // declaration out never releases its hold.
@@ -150,7 +150,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   const acknowledged = new Set();
 
   // Each create runs in its own pin scope (runCreate): the pins its `materialised` sets belong to it alone and are released when
-  // its own run ends — after its push and every retry the push awaits — whatever another create running alongside does. The
+  // its own run ends - after its push and every retry the push awaits - whatever another create running alongside does. The
   // build runs creates in parallel (the engine's concurrency, and charts through mapLimit), so a pin shared across creates
   // would let one create's end release another's pin while that one's push was still to dispatch.
   // `enter(own, work)` carries the scope (`runScoped`: nothing, `bind` hands it, `fence` ends its late pushes: fenceLate). `run` has no
@@ -236,8 +236,8 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   //      The workspace is a file a second local process can write at any moment (the build's lease does not exclude another
   //      SDK), so no read of it before the push can show what the push will read; the barrier compares the request the push
   //      actually dispatches (publication-barrier.js pinCreate) and refuses anything else before it reaches the transport.
-  // A draft that cannot be pinned — no gated transport, no SDK connection to serialise with, a serialisation that does not
-  // answer exactly one create of this row — is refused the same way: the build never sends a draft it cannot show is its own.
+  // A draft that cannot be pinned - no gated transport, no SDK connection to serialise with, a serialisation that does not
+  // answer exactly one create of this row - is refused the same way: the build never sends a draft it cannot show is its own.
   // A throw from here is a local refusal (reconcile-common.js createThroughPort); `apply` reports it as create-local-draft-changed.
   async function materialised({ kind, id, artifact }, createRun) {
     // Without a store there is no managed attempt to tie the create to, and the request vectors stay as they were.
@@ -281,7 +281,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   }
 
   // A create this run made at the stable `id` and never had acknowledged (a refusal, or an answer that was lost) leaves a local
-  // draft. It is never removed here — `deleteArtifact` is not conditional, so whatever check came before it, a draft another
+  // draft. It is never removed here - `deleteArtifact` is not conditional, so whatever check came before it, a draft another
   // process edited in between would be erased with it. Answers the `create-local-draft-kept` finding for the halt when a draft
   // is (or may be) there, null when the workspace holds none.
   async function keptOwnDraft(kind, key, id, stop = null) {
@@ -569,7 +569,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
         if (!err || !err[stopped] || (runFeature && err.recoveryCode === 'not-composed')) throw err;
         const cause = err.recoveryCause;
         const why = diagnosticText((cause && cause.message) || err.recoveryCode || err.message).replace(/\s+/g, ' ').slice(0, 400);
-        if (typeof warn === 'function') warn(`${label}: ${err.recoveryCode} — ${why}. Its earlier change stays pending and table ${table || '(unknown)'} stays unpublished; restore its declaration and build again (or give the adoption approval it names).`);
+        if (typeof warn === 'function') warn(`${label}: ${err.recoveryCode} \u2014 ${why}. Its earlier change stays pending and table ${table || '(unknown)'} stays unpublished; restore its declaration and build again (or give the adoption approval it names).`);
       }
     }
     return recovered;

@@ -14,13 +14,13 @@ const absent = (value) => value === undefined || value === null;
 
 function profileNamed(requested) {
   if (typeof requested !== 'string' || !Object.prototype.hasOwnProperty.call(PROFILES, requested)) {
-    throw new TypeError(`createEngine: unknown profile ${JSON.stringify(typeof requested === 'object' && requested !== null ? '(an object)' : requested)} — pass the name of a registered profile (known: ${Object.keys(PROFILES).join(', ')})`);
+    throw new TypeError(`createEngine: unknown profile ${JSON.stringify(typeof requested === 'object' && requested !== null ? '(an object)' : requested)} \u2014 pass the name of a registered profile (known: ${Object.keys(PROFILES).join(', ')})`);
   }
   return PROFILES[requested];
 }
 
 // The one object, taken: every member read once, here, by name. The holder the runs read their ports from is the engine's own frozen
-// object, and the capability names are the members present — one source, so the names and the ports cannot disagree. The port
+// object, and the capability names are the members present - one source, so the names and the ports cannot disagree. The port
 // members go through the one port check (support/required-ports.js takePorts, each HELD whole): a revoked Proxy, a list or a
 // primitive is a PORT_MISSING naming every such member, here, rather than a failure inside a run. The check is loaded only for a
 // host that hands a port, so an engine composed for the views alone loads no more than it did.

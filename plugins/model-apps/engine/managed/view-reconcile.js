@@ -1,5 +1,5 @@
 'use strict';
-// Declared view reconciliation — `views[].reconcile: "declared"`.
+// Declared view reconciliation - `views[].reconcile: "declared"`.
 //
 // The legacy path (sdk-build reconcileView) only UNIONS new columns into an existing view and
 // warns that authored filters and sort are not reapplied. A declared view instead converges the
@@ -7,7 +7,7 @@
 //   * columns, in the declared order (a column may come from a joined table);
 //   * the base filter (with `activeOnly`, as viewDef builds it) and filters on joined tables;
 //   * sort, including sort on a joined table;
-//   * joins — `linkEntities: [{ name, from, to, alias?, linkType?, filters? }]`;
+//   * joins - `linkEntities: [{ name, from, to, alias?, linkType?, filters? }]`;
 //   * the description, when the spec sets one.
 // Everything else round-trips through the SDK's lossless bags (ViewArtifact `fetchBag`/
 // `layoutBag`): per-cell attributes, link-entity options, the Quick Find filter, undeclared joins.
@@ -15,12 +15,12 @@
 // Two things the typed layer cannot carry are REFUSED rather than written over:
 //   * a base filter the typed tree cannot represent (multi-<value> `in` conditions, a link-entity
 //     inside a filter). MEASURED on the bundle: such a view reads back with an EMPTY typed filter,
-//     and writing a typed filter then emits a SECOND <filter> beside the untouched original — the
+//     and writing a typed filter then emits a SECOND <filter> beside the untouched original - the
 //     view would AND both instead of replacing the old one, so the edit is refused;
 //   * a live joined-table column the bundle reads back without its join (a layout cell
 //     `acct.name` whose <attribute> carries no alias). MEASURED: any columns write re-emits such
-//     a cell as `<attribute name="acct.name" />` on the BASE table — an attribute that does not
-//     exist — so a declared columns change on that view is refused.
+//     a cell as `<attribute name="acct.name" />` on the BASE table - an attribute that does not
+//     exist - so a declared columns change on that view is refused.
 //
 // Identity: an existing managed binding is the authority - a bound view is edited by its bound id
 // and nothing else (a same-name replacement is never followed; a pin that names another view is a
@@ -31,7 +31,7 @@
 // sends nothing.
 //
 // The baseline a binding records is the FULL ownable projection (all columns, filters, sort, every
-// join, the description) — not only the parts the spec declares today — so starting or stopping to
+// join, the description) - not only the parts the spec declares today - so starting or stopping to
 // declare a join or a description is an edit, never drift. Drift is judged on the parts this run
 // writes (reconcile-common partsDriftVerdict).
 //
@@ -297,7 +297,7 @@ async function readBaseline(sdk, id) {
 // A view or chart create run on a managed create port (see applyViewCreate). The port and its child must be complete for this
 // route, checked as own data members before anything is pinned: the port's `creates` holding a `run` function, the child's
 // `materialised` and `pushArtifact` functions. Anything else is refused, typed (`creation-port-incomplete`), with nothing
-// pinned or sent and never the build's own SDK instead — whatever the port made of the throw. A throw once the push has
+// pinned or sent and never the build's own SDK instead - whatever the port made of the throw. A throw once the push has
 // started is the push's unknown outcome, never a refusal. The draft is made by the build's own SDK (createArtifact) and
 // pinned and pushed by the child, so the port must hand a child over that same workspace. chart-reconcile.js holds the
 // same function.
@@ -329,7 +329,7 @@ async function applyViewCreate(plan, sdk, ctx, result) {
     // The stable port pins the create request to the draft it made (creates-stable-build.js materialised): the push may then
     // send only the body that draft produces, and a draft edited meanwhile is refused unsent and kept as it is. A managed create
     // port the build root handed (`ctx.managedPort.creates`, on its own key: the context's `managed` is the bindings) runs
-    // the pin and the push itself, on the child it hands the work — `materialised` and `pushArtifact` only, so nothing of it
+    // the pin and the push itself, on the child it hands the work - `materialised` and `pushArtifact` only, so nothing of it
     // goes through the build's own SDK (createOnPort). Without one, the create runs as it always has.
     const port = ctx.managedPort;
     if (port) return createOnPort(port, { kind: 'view', key: plan.key, id }, art);
@@ -341,8 +341,8 @@ async function applyViewCreate(plan, sdk, ctx, result) {
   });
   const id = created.id ? normalizeGuid(created.id) || String(created.id) : null;
   if (created.status === 'created' || created.status === 'matched') {
-    // 'matched' (the stable port only): the push found the row already at the reserved id. It is handled as a create —
-    // saved, joined to the solution, published once — but bound as adopted: this push is no receipt that this run made it.
+    // 'matched' (the stable port only): the push found the row already at the reserved id. It is handled as a create -
+    // saved, joined to the solution, published once - but bound as adopted: this push is no receipt that this run made it.
     const origin = created.status === 'created' ? 'created' : 'adopted';
     const scope = { type: 'view', id, table: plan.intent.entity };
     result.saved.push({ key: plan.key, kind: 'view', id, created: true, parts: PARTS.slice() });

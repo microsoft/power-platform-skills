@@ -1,26 +1,26 @@
 'use strict';
 
-// form-caption-diagnostics.js — name the form cells whose caption reads one way in a form's saved layer and another
+// form-caption-diagnostics.js - name the form cells whose caption reads one way in a form's saved layer and another
 // way in its published layer, for the message of a publish that a fresh read did not prove live.
 //
 // DIAGNOSTIC ONLY. This module decides nothing. Its answer is never hashed, never compared for a publication decision,
 // never written to the binding store, and never makes a publish confirmed. A saved layer has no version, so the same
-// observed pair — saved "Inspections", published "Issues" in one cell — is what a platform read that projects the two
+// observed pair - saved "Inspections", published "Issues" in one cell - is what a platform read that projects the two
 // layers apart shows AND what a maker's unpublished caption edit shows; nothing read here tells them apart. The answer
 // only tells the maker WHERE to look. Every caller treats a throw or an unusable answer as "no diagnostic"
 // (systemform-published.js readSystemFormLayers, managed-feature-contract.js), so nothing here can change a stop.
 //
 // What is compared, in each layer's form XML (strict-xml.js; a document it does not read answers no diagnostic):
-//   <tab id="{…}"> … <section id="{…}"> … <cell id="{0f3c…}">
+//   <tab id="{...}"> ... <section id="{...}"> ... <cell id="{0f3c...}">
 //                                            <labels><label description="Inspections" languagecode="1033" /></labels>
-//                                            <control id="subgrid_inspections" … />
+//                                            <control id="subgrid_inspections" ... />
 //                                          </cell>
-// A cell is matched across the layers by its id (a GUID, in any spelling) only — never by its caption, its position or
-// a name — and only when the tab and section that contain it and the control it holds have the same ids in both
+// A cell is matched across the layers by its id (a GUID, in any spelling) only - never by its caption, its position or
+// a name - and only when the tab and section that contain it and the control it holds have the same ids in both
 // layers. Within a matched cell, a caption is compared only for a language code that has exactly ONE label on each
 // side; a language present on one side only is not reported (no base language is inferred from label order). Any
-// ambiguity — a cell id twice in one layer, a language code twice in one cell, a language code that is not a whole
-// number — answers no diagnostic at all rather than a guess.
+// ambiguity - a cell id twice in one layer, a language code twice in one cell, a language code that is not a whole
+// number - answers no diagnostic at all rather than a guess.
 
 const { readXmlElements } = require('../codec/strict-xml.js');
 const { normalizeGuid } = require('../contract/reconcile-common.js');

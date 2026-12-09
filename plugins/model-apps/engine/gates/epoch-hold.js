@@ -1,7 +1,7 @@
 'use strict';
 // The store epochs a request is held to through its physical hand-off (engine/gates/final-leave.js). A request marked for a
-// managed attempt — sealed in a create set (managed-create-set.js), or counted on an attempt's send window
-// (dispatch-facets.js) — may leave only while the store still holds that attempt sending in the exact epoch it was marked
+// managed attempt - sealed in a create set (managed-create-set.js), or counted on an attempt's send window
+// (dispatch-facets.js) - may leave only while the store still holds that attempt sending in the exact epoch it was marked
 // under, `null` included (an attempt with no window: one opened since is another run's). A reread of the store is only a
 // pre-check: another run can claim the attempt between that read and the socket. So each store is asked to hold its
 // epoch under its own lease (host/managed-bindings.js `holdEpoch`) around the books and the port call, and lets go as soon
@@ -34,7 +34,7 @@ function holdThrough(fences, refuse, fn) {
     try {
       // The hand-off answers the store nothing: what it returned (the port's reply, unsettled) stays the run's. A store that
       // was handed the reply could observe it before the attempt's own settlement does (effect-handle.js attemptReply) and
-      // edit the very object the service answered — a 204 turned 412 would make an effect that may have been written
+      // edit the very object the service answered - a 204 turned 412 would make an effect that may have been written
       // sendable again.
       store.holdEpoch(token, epoch, () => {
         if (!live) throw refuse('a store ran its hand-off after it had answered');

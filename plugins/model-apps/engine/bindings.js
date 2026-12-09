@@ -1,6 +1,6 @@
 'use strict';
 // What an admitted operation is handed: the port bindings it declared, read once and checked (pinPorts), and the frozen context its
-// run() receives (operationContext) — exactly the views its descriptor declares and nothing else. Split from create-with-profile.js,
+// run() receives (operationContext) - exactly the views its descriptor declares and nothing else. Split from create-with-profile.js,
 // which decides WHEN these are made (after admission, before dispatch); this file decides WHAT they hold.
 
 const { requiredCapabilities, capabilityUnavailable, LEGACY } = require('./policy.js');
@@ -15,7 +15,7 @@ const USES = Object.freeze(['warn', 'failure', 'safe', 'wrote']);
 const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe', 'wrote', 'stockBuildCliPlan']);
 
 // The legacy port as an operation sees it: the members it declares and nothing else, frozen. Each member is read where the
-// operation reaches it (`ports.legacy.<member>(…)`), as when the operation read the host's port itself, so a run that fails
+// operation reaches it (`ports.legacy.<member>(...)`), as when the operation read the host's port itself, so a run that fails
 // early never reads a later member and which failure it answers is unchanged; a function is still called on the host's object (its
 // `this` unchanged). A port or member that is not callable is handed on as read, so it fails as it did.
 const pinLegacy = (legacy, members) => {
@@ -36,7 +36,7 @@ const pinLegacy = (legacy, members) => {
 // A capability the host declared (its inert metadata, checked by gate()) must also be bound: a port by that name that is an object
 // or a function, with every method the operation calls on it (op.calls) a function. This is the first read of a capability's port,
 // made only once the request is admitted and before anything is dispatched, so a declaration the host's bindings do not back is
-// refused as unavailable — never a late OPERATION_FAILED from inside the operation. Each port and each listed method is read ONCE
+// refused as unavailable - never a late OPERATION_FAILED from inside the operation. Each port and each listed method is read ONCE
 // and the operation is handed exactly those values (a port's method still called on its port), so a getter that answers differently
 // the second time cannot make what was checked differ from what is called. A capability with no listed method is presence only (a
 // marker such as 'files', which the delegates use themselves): its bound value is handed on as it is. `legacy`, the implementation
@@ -45,17 +45,17 @@ const pinLegacy = (legacy, members) => {
 //
 // A read that THROWS is not a missing binding: the binding is there and failed to initialize (a lazy adapter whose loader throws).
 // That is the operation's own failure, as it was when the operation read the port itself, so its exception is kept (`thrown`) and
-// settled through the usual failure path at the point the operation would have started — never reported as CAPABILITY_UNAVAILABLE.
+// settled through the usual failure path at the point the operation would have started - never reported as CAPABILITY_UNAVAILABLE.
 // Only an absent or mistyped value is unavailable. A capability refusal still wins: it is checked for every capability first.
 //
 // The legacy port an operation delegates to is judged after the capabilities, from the one read already made of it: a host that
-// bound none (absent, null, not an object or a function) is refused as lacking the delegates — nothing of the operation has run —
+// bound none (absent, null, not an object or a function) is refused as lacking the delegates - nothing of the operation has run -
 // rather than failing inside it on `undefined.<member>`. `checkMembers` (every profile but the command line's) also reads each
 // listed member once, here, refuses one that is not a function, and hands the run those very functions. The command line keeps the
 // lazy members of pinLegacy: its host always binds them, and when a run reads which member decides which failure it answers.
 //
 // Every read made here is contact, told to `touch` before it is made: the port set and each member are the host's values, and a read
-// of one can run the host's code — a getter, a Proxy's trap — which nothing the engine can ask, without running more of the host's code,
+// of one can run the host's code - a getter, a Proxy's trap - which nothing the engine can ask, without running more of the host's code,
 // rules out (a descriptor is itself a trap on a Proxy). A failure that says only that what changed is not known is 'nothing' when no
 // such contact was made (create-with-profile.js conclude); a refusal made here says 'nothing' itself, as it always has.
 function pinPorts(ports, op, input, checkMembers = false, touch = () => {}) {

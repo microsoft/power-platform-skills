@@ -6,7 +6,7 @@
 // (host/sdk-http-client.js createAzHttpClient). A declared business rule or process flow needs that client's every request
 // screened by the gate of the store that holds its effects (`makeGate`, on Node host/workflow-effect-context.js
 // createWorkflowEffectGate), so the client is given this stand-in, and the build binds it to the store once the store is open:
-//   - unbound, it passes every request untouched — except a write whose scope carries a workflow effect, which it refuses
+//   - unbound, it passes every request untouched - except a write whose scope carries a workflow effect, which it refuses
 //     unsent: an effect is only ever run against a bound gate, so a context here means the wiring is wrong, and sending
 //     the write without its persisted record would lose the send-once guarantee;
 //   - bound, it is exactly the store's gate.

@@ -1,14 +1,14 @@
 'use strict';
 // Change classifier for `--changed-only` (changed-only design, deliverable #5 decision core, PURE).
 //
-// Given the CURRENT spec and the LAST-APPLIED spec — BOTH annotated with on-disk content hashes by
-// content-hash.js (so .tsx/contentPath byte edits are visible) — decide whether the diff can be applied
+// Given the CURRENT spec and the LAST-APPLIED spec - BOTH annotated with on-disk content hashes by
+// content-hash.js (so .tsx/contentPath byte edits are visible) - decide whether the diff can be applied
 // via the fast path, and if not, WHY (and what debt to record). FAIL-CLOSED: a change is fast-eligible
 // ONLY if it is PROVABLY one of the four convergent shapes; anything else forces a full build. The build
 // engine is ADDITIVE, not convergent (existing chart/command/dashboard defs and web-resource CONTENT are
 // SKIPPED on rebuild; views only UNION columns; forms reconcile fields but not placement), so an edit to
-// such an artifact does not converge even under a FULL build — those edits record sticky DEBT that blocks
-// snapshot eligibility until a proven-fresh recreation clears it (design §"Eligibility state machine").
+// such an artifact does not converge even under a FULL build - those edits record sticky DEBT that blocks
+// snapshot eligibility until a proven-fresh recreation clears it (design section "Eligibility state machine").
 //
 // The four convergent shapes (the ONLY fast-path edits in v1):
 //   #1 page     - .tsx byte change to an EXISTING page, key->pageId map + name/nav/semantics unchanged.
@@ -37,7 +37,7 @@ const identityOf = {
   form: (f) => `${low(f.entity)}|${f.formType || 'Main'}|${f.name || ''}`,
   page: (p) => `${p.key || p.name}`,
   webResource: (w) => `${w.name}`,
-  // A rule and a flow are both identified by (entity, name) — the same pair the build's reuse query
+  // A rule and a flow are both identified by (entity, name) - the same pair the build's reuse query
   // and the teardown resolver use, so the classifier cannot disagree with them about which is which.
   businessRule: (r) => `${low(r.entity)}|${r.name}`,
   businessProcessFlow: (p) => `${low(p.entity)}|${p.name}`,
@@ -89,15 +89,15 @@ function alignByIdentity(curArr, priorArr, keyFn) {
 // ---- per-phase detectors. Each returns { fast:[shapes], full:[reasons], debt:[entries] }. ----
 
 // #1 pages: every changed page must be CONTENT-ONLY (same key, same pageId, same name/nav/semantics; only
-// __contentSha differs). An added page (full build creates it — no debt), a removed page (removal
-// convergence unproven — debt), or a structural page edit (name/nav/pageId changed → possibly a sitemap
+// __contentSha differs). An added page (full build creates it - no debt), a removed page (removal
+// convergence unproven - debt), or a structural page edit (name/nav/pageId changed -> possibly a sitemap
 // change) forces a full build.
 function classifyPages(cur, prior) {
   const out = { fast: [], full: [], debt: [] };
   const { added, removed, common } = alignByIdentity(cur.pages, prior.pages, identityOf.page);
-  if (added.length) out.full.push(`pages: ${added.length} new page(s) added (${added.map((a) => a.id).join(', ')}) — a new artifact needs a full build`);
+  if (added.length) out.full.push(`pages: ${added.length} new page(s) added (${added.map((a) => a.id).join(', ')}) \u2014 a new artifact needs a full build`);
   for (const r of removed) {
-    out.full.push(`pages: page '${r.id}' removed — removal is not a convergent fast shape`);
+    out.full.push(`pages: page '${r.id}' removed \u2014 removal is not a convergent fast shape`);
     out.debt.push({ artifactType: 'page', identity: r.id, reason: 'page-removed' });
   }
   for (const c of common) {
@@ -106,17 +106,17 @@ function classifyPages(cur, prior) {
     if (structuralSame && contentDiffers) {
       out.fast.push({ shape: 'page', phase: 'pages', identity: c.id, detail: 'tsx content changed (re-upload only)' });
     } else if (!structuralSame) {
-      // name / navigatesTo / pageId / semantics changed — not a pure content re-upload.
-      out.full.push(`pages: page '${c.id}' changed structurally (name/nav/pageId/semantics) — not a content-only re-upload`);
+      // name / navigatesTo / pageId / semantics changed - not a pure content re-upload.
+      out.full.push(`pages: page '${c.id}' changed structurally (name/nav/pageId/semantics) \u2014 not a content-only re-upload`);
     }
-    // structuralSame && !contentDiffers => in the diff for another reason (or a hash tie) → ignore.
+    // structuralSame && !contentDiffers => in the diff for another reason (or a hash tie) -> ignore.
   }
   return out;
 }
 
 // #3 views: every changed view must be a PURE COLUMN APPEND (prior columns are an exact prefix of current;
 // everything else identical). A removed/reordered/edited column set does NOT converge (the engine only
-// UNIONS columns and never removes/reorders) → full build + debt. A new view → full build creates it.
+// UNIONS columns and never removes/reorders) -> full build + debt. A new view -> full build creates it.
 //
 // #845: two declared views may share one name on one table under two keys (views[].key). Aligned by `entity|name` alone, the
 // later of the two takes the place of the earlier on both sides (indexBy keeps the last), so an edit of the earlier one was not
@@ -128,25 +128,25 @@ function classifyViews(cur, prior) {
   const { alignKey, label, debtIdentity, unalignable } = viewAlignment(cur.views, prior.views);
   for (const [id, sides] of unalignable) {
     if (stableStringify(sides.cur) === stableStringify(sides.prior)) continue;
-    out.full.push(`views: the views named '${id}' share their name on the table without a key of their own each, and one of them changed — which one cannot be told, so it is not convergent`);
+    out.full.push(`views: the views named '${id}' share their name on the table without a key of their own each, and one of them changed \u2014 which one cannot be told, so it is not convergent`);
     out.debt.push({ artifactType: 'view', identity: id, reason: 'view-nonappend-edit' });
   }
   const alignable = (arr) => (Array.isArray(arr) ? arr.filter((v) => !(v && typeof v === 'object' && unalignable.has(identityOf.view(v)))) : arr);
   const aligned = alignByIdentity(alignable(cur.views), alignable(prior.views), alignKey);
   const named = (e) => ({ ...e, id: label(e.cur || e.prior), debtId: debtIdentity(e.cur || e.prior) });
   const [added, removed, common] = [aligned.added.map(named), aligned.removed.map(named), aligned.common.map(named)];
-  if (added.length) out.full.push(`views: ${added.length} new view(s) added — a new artifact needs a full build`);
+  if (added.length) out.full.push(`views: ${added.length} new view(s) added \u2014 a new artifact needs a full build`);
   for (const r of removed) { out.full.push(`views: view '${r.id}' removed`); out.debt.push({ artifactType: 'view', identity: r.debtId, reason: 'view-removed' }); }
   for (const c of common) {
     const restSame = equalExcept(c.cur, c.prior, ['columns']);
     const colsSame = stableStringify(c.cur.columns || []) === stableStringify(c.prior.columns || []);
-    if (restSame && colsSame) continue; // some other slice noise — nothing to do for this view
+    if (restSame && colsSame) continue; // some other slice noise - nothing to do for this view
     if (restSame && isColumnPrefix(c.prior.columns, c.cur.columns) && (c.cur.columns || []).length > (c.prior.columns || []).length) {
       out.fast.push({ shape: 'view', phase: 'views', identity: c.id, detail: `append ${(c.cur.columns || []).length - (c.prior.columns || []).length} column(s)` });
     } else {
-      // width/order/filter/sort change, a non-append column edit, or a removal/reorder — the additive
+      // width/order/filter/sort change, a non-append column edit, or a removal/reorder - the additive
       // engine only unions columns, so this cannot be converged incrementally.
-      out.full.push(`views: view '${c.id}' changed beyond a pure column-append (reorder/remove/width/filter/sort) — not convergent`);
+      out.full.push(`views: view '${c.id}' changed beyond a pure column-append (reorder/remove/width/filter/sort) \u2014 not convergent`);
       out.debt.push({ artifactType: 'view', identity: c.debtId, reason: 'view-nonappend-edit' });
     }
   }
@@ -186,8 +186,8 @@ function viewAlignment(curViews, priorViews) {
 }
 
 // #4 app-shell: fast ONLY when the SITEMAP structure (appShell) changed but the app object is
-// byte-identical. The object is compared WHOLE, so a change to any app field — name, description,
-// routing description, icon — is not a sitemap-only edit.
+// byte-identical. The object is compared WHOLE, so a change to any app field - name, description,
+// routing description, icon - is not a sitemap-only edit.
 function classifyAppShell(cur, prior) {
   const out = { fast: [], full: [], debt: [] };
   const appSame = stableStringify(cur.app || null) === stableStringify(prior.app || null);
@@ -195,7 +195,7 @@ function classifyAppShell(cur, prior) {
   if (appSame && !shellSame) {
     out.fast.push({ shape: 'app-shell', phase: 'app-shell', identity: 'sitemap', detail: 'sitemap structure changed (app object unchanged)' });
   } else if (!appSame) {
-    out.full.push('app-shell: the app object changed — not a sitemap-only edit');
+    out.full.push('app-shell: the app object changed \u2014 not a sitemap-only edit');
   }
   return out;
 }
@@ -205,19 +205,19 @@ function classifyAppShell(cur, prior) {
 // deletion is unproven (debt). Always full build (never a fast shape in v1).
 function classifyAdditive(cur, prior, phase, type, arrKey, opts = {}) {
   // `convergedKeys` names the fields the ENGINE reconciles on an existing artifact. An edit confined
-  // to them still needs a full build, but it is applied — so recording it as permanent debt claims a
+  // to them still needs a full build, but it is applied - so recording it as permanent debt claims a
   // divergence that will not exist after the rebuild. Business rules and business process flows both
   // converge `status` (each reuse branch flips statecode in both directions), so a Draft->Active edit
   // must not be filed as `-edit-not-convergent`.
   const convergedKeys = opts.convergedKeys || [];
   // `appliedEdit` is the same idea for a field the engine applies only SOMETIMES: { keys, applies(cur, prior) }. An edit confined to
-  // `convergedKeys` plus `keys` is applied when `applies` says so — a business process flow's `stages`, where an edit that leaves
+  // `convergedKeys` plus `keys` is applied when `applies` says so - a business process flow's `stages`, where an edit that leaves
   // every deployed stage in place is written in place and one that would remove or move a stage or a step is refused.
   const appliedEdit = opts.appliedEdit || null;
   const reconciledKeys = [...convergedKeys, ...(appliedEdit ? appliedEdit.keys : [])];
   const out = { fast: [], full: [], debt: [] };
   const { added, removed, common } = alignByIdentity(cur[arrKey], prior[arrKey], identityOf[type]);
-  if (added.length) out.full.push(`${phase}: ${added.length} new ${type}(s) added — full build`);
+  if (added.length) out.full.push(`${phase}: ${added.length} new ${type}(s) added \u2014 full build`);
   for (const r of removed) { out.full.push(`${phase}: ${type} '${r.id}' removed`); out.debt.push({ artifactType: type, identity: r.id, reason: `${type}-removed` }); }
   for (const c of common) {
     if (stableStringify(c.cur) !== stableStringify(c.prior)) {
@@ -227,8 +227,8 @@ function classifyAdditive(cur, prior, phase, type, arrKey, opts = {}) {
       // the kind of small inaccuracy that makes a reader stop trusting the whole report.
       const changed = reconciledKeys.filter((k) => stableStringify(c.cur && c.cur[k]) !== stableStringify(c.prior && c.prior[k]));
       out.full.push(applied
-        ? `${phase}: ${type} '${c.id}' ${(changed.length ? changed : convergedKeys).join('/')} changed — reconciled by a full build`
-        : `${phase}: ${type} '${c.id}' edited — the additive build engine skips edits to an existing ${type}`);
+        ? `${phase}: ${type} '${c.id}' ${(changed.length ? changed : convergedKeys).join('/')} changed \u2014 reconciled by a full build`
+        : `${phase}: ${type} '${c.id}' edited \u2014 the additive build engine skips edits to an existing ${type}`);
       if (!applied) out.debt.push({ artifactType: type, identity: c.id, reason: `${type}-edit-not-convergent` });
     }
   }
@@ -237,17 +237,17 @@ function classifyAdditive(cur, prior, phase, type, arrKey, opts = {}) {
 
 // forms: conservatively full build. An ADDED form is created by a full build (no debt). An EDITED existing
 // form records a debt-candidate: a pure field-ADD converges (engine appends to the first section) but a
-// placement/subgrid/event/quickView edit does NOT — which is which can only be proven at build time
+// placement/subgrid/event/quickView edit does NOT - which is which can only be proven at build time
 // against the deployed form projection, so the classifier records the debt and the build-time verifier
-// clears it iff convergence is proven (design §"Eligibility state machine").
+// clears it iff convergence is proven (design section "Eligibility state machine").
 function classifyForms(cur, prior) {
   const out = { fast: [], full: [], debt: [] };
   const { added, removed, common } = alignByIdentity(cur.forms, prior.forms, identityOf.form);
-  if (added.length) out.full.push(`forms: ${added.length} new form(s) added — full build`);
+  if (added.length) out.full.push(`forms: ${added.length} new form(s) added \u2014 full build`);
   for (const r of removed) { out.full.push(`forms: form '${r.id}' removed`); out.debt.push({ artifactType: 'form', identity: r.id, reason: 'form-removed' }); }
   for (const c of common) {
     if (stableStringify(c.cur) !== stableStringify(c.prior)) {
-      out.full.push(`forms: form '${c.id}' edited — full build (placement convergence verified at build time)`);
+      out.full.push(`forms: form '${c.id}' edited \u2014 full build (placement convergence verified at build time)`);
       out.debt.push({ artifactType: 'form', identity: c.id, reason: 'form-edit-verify-at-build' });
     }
   }
@@ -263,23 +263,23 @@ function classifyCommandStates(cur, prior) {
   const now = byRow(cur.commandStates);
   const before = byRow(prior.commandStates);
   for (const [id, entry] of now) {
-    if (!before.has(id)) out.full.push(`commands: command state of row '${id}' added — applied by a full build`);
-    else if (stableStringify(entry) !== stableStringify(before.get(id))) out.full.push(`commands: command state of row '${id}' changed — applied by a full build`);
+    if (!before.has(id)) out.full.push(`commands: command state of row '${id}' added \u2014 applied by a full build`);
+    else if (stableStringify(entry) !== stableStringify(before.get(id))) out.full.push(`commands: command state of row '${id}' changed \u2014 applied by a full build`);
   }
   for (const id of before.keys()) {
-    if (!now.has(id)) out.full.push(`commands: command state of row '${id}' no longer declared — a build leaves the row's flags as they are`);
+    if (!now.has(id)) out.full.push(`commands: command state of row '${id}' no longer declared \u2014 a build leaves the row's flags as they are`);
   }
   return out;
 }
 
 // THE classifier. `current` / `prior` are ANNOTATED specs. Returns:
 //   { verdict:'noop'|'fast'|'full', changedPhases, fastChanges, fullReasons, debt }
-// verdict 'fast' ⇒ every changed phase yielded a convergent shape (fastChanges) and there are no
+// verdict 'fast' => every changed phase yielded a convergent shape (fastChanges) and there are no
 // fullReasons; the caller may take the fast path (after the snapshot-eligibility + live drift gates).
 function classifyChanges(current, prior) {
   const cur = current || {};
   if (!prior) {
-    return { verdict: 'full', changedPhases: diffPhases(cur, null), fastChanges: [], fullReasons: ['no prior snapshot — a first/foreign build is always full'], debt: [] };
+    return { verdict: 'full', changedPhases: diffPhases(cur, null), fastChanges: [], fullReasons: ['no prior snapshot \u2014 a first/foreign build is always full'], debt: [] };
   }
   const changedPhases = diffPhases(cur, prior);
   if (changedPhases.length === 0) {
@@ -290,12 +290,12 @@ function classifyChanges(current, prior) {
 
   for (const phase of changedPhases) {
     if (FULL_BUILD_PHASES.has(phase)) {
-      fullReasons.push(`${phase}: changed — always a full build`);
+      fullReasons.push(`${phase}: changed \u2014 always a full build`);
       continue;
     }
     // Every changed phase must account for its change: a fast shape or a reason for a full build. A phase whose slice changed
     // while its detectors found nothing (a change they do not look at, or an entry hidden by another of the same identity, #845)
-    // would otherwise ride along with another phase's fast shape — a pages-only run would then skip it and record the new spec
+    // would otherwise ride along with another phase's fast shape - a pages-only run would then skip it and record the new spec
     // as applied. So it is a full build, as it already is when no phase found anything (below).
     const before = fastChanges.length + fullReasons.length;
     switch (phase) {
@@ -314,7 +314,7 @@ function classifyChanges(current, prior) {
       // exception, but only for the edits the build applies in place (below).
       case 'business-rules': merge(classifyAdditive(cur, prior, 'business-rules', 'businessRule', 'businessRules', { convergedKeys: ['status'] })); break;
       // `securityRoles` converges too, and for a stronger reason than `status`: a BPF grant always
-      // targets a PERSONA role, which the security phase applies with `ReplacePrivilegesRole` — so a
+      // targets a PERSONA role, which the security phase applies with `ReplacePrivilegesRole` - so a
       // rebuild both ADDS a newly-declared persona and REMOVES one that was dropped. Filing it as
       // permanent debt disabled every later fast apply over a divergence that a full build erases.
       // (`roleGrants[]` would NOT qualify: it is additive and cannot revoke.)
@@ -329,9 +329,9 @@ function classifyChanges(current, prior) {
       })); break;
       default:
         // An unrecognized changed phase must never silently pass as fast (fail-closed).
-        fullReasons.push(`${phase}: changed — no fast-path shape recognized`);
+        fullReasons.push(`${phase}: changed \u2014 no fast-path shape recognized`);
     }
-    if (fastChanges.length + fullReasons.length === before) fullReasons.push(`${phase}: changed, but no change in it could be classified — full build (fail-closed)`);
+    if (fastChanges.length + fullReasons.length === before) fullReasons.push(`${phase}: changed, but no change in it could be classified \u2014 full build (fail-closed)`);
   }
 
   // Dedup debt (a phase can push the same identity twice across detectors is unlikely, but be safe).
@@ -342,7 +342,7 @@ function classifyChanges(current, prior) {
   // Fail-closed: if a phase reported changed but no detector produced a shape OR a reason (a hash tie or
   // annotation artifact), fall to a full build with an explicit reason rather than a silent pass.
   if (verdict === 'full' && fullReasons.length === 0 && fastChanges.length === 0) {
-    fullReasons.push('changed phase(s) produced no recognized fast shape — full build (fail-closed)');
+    fullReasons.push('changed phase(s) produced no recognized fast shape \u2014 full build (fail-closed)');
   }
   return { verdict, changedPhases, fastChanges, fullReasons, debt: dedupDebt };
 }

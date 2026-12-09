@@ -1,5 +1,5 @@
 'use strict';
-// Which culture an environment language is, and which way it is written — the host's half of the SDK's
+// Which culture an environment language is, and which way it is written - the host's half of the SDK's
 // `getEnvironmentLanguages()`. Pure: no host API is read here. A language's English NAME is the one thing the table cannot hold, so
 // it comes from a `names` port the caller hands in (`{ of(code) -> string|undefined }`, the shape of an Intl.DisplayNames); without
 // one there is no name (null), and the code and direction never depend on it. scripts/host/lcid-cultures.js is the Node binding: it
@@ -7,7 +7,7 @@
 //
 // The SDK answers LCIDs only ("culture names, display names and text direction are NOT SDK output"): `pac`
 // printed them from .NET's `CultureInfo`, and no Intl API maps an LCID to a locale. So the mapping lives here, as
-// data, and an LCID it does not name STAYS NUMERIC — `cultureForLcid` answers null, never a neighbouring language's
+// data, and an LCID it does not name STAYS NUMERIC - `cultureForLcid` answers null, never a neighbouring language's
 // code or a guessed direction. A page that keys its translations by culture code, and sets `dir` from the
 // direction, must not be handed a wrong answer in place of an unknown one.
 //
@@ -152,7 +152,7 @@ function describeLanguage(lcid, names) {
  */
 function languageLine(language) {
   const direction = language.rtl === null ? 'unknown' : language.rtl ? 'Yes' : 'No';
-  return `${language.lcid} ${language.code === null ? 'unknown' : language.code} — RTL: ${direction}`;
+  return `${language.lcid} ${language.code === null ? 'unknown' : language.code} \u2014 RTL: ${direction}`;
 }
 
 /**

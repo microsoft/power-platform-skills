@@ -10,7 +10,7 @@ function odataLit(v) {
 
 // The one form a requested name is sent in and compared in: the padding a command line trims taken off both ends (String.prototype.trim,
 // which also takes a no-break space), and the text in Unicode NFC, so a decomposed spelling (`e` + U+0301) is the composed name it
-// spells (`é`). No logical, unique or web resource name holds a space at either end, so the padding is never part of a name. A caller that
+// spells (`\u00e9`). No logical, unique or web resource name holds a space at either end, so the padding is never part of a name. A caller that
 // refuses control characters checks the raw text first (engine/operations/solution-add-page.js), as a tab or line break at either end
 // would otherwise be trimmed away here. A value that is not a string is handed back as it is.
 // See https://unicode.org/reports/tr15/#Norm_Forms
@@ -20,10 +20,10 @@ function canonicalODataString(v) {
 
 // An OData string literal as it is written into a URL query value, quotes included: the name in its canonical form
 // (canonicalODataString), the quote doubled (odataLit), then the text between the quotes percent-encoded, because the query has a syntax
-// of its own that OData quoting does not reach — `&` starts another query option, `#` ends the query, `+` is read as a space and `%41`
+// of its own that OData quoting does not reach - `&` starts another query option, `#` ends the query, `+` is read as a space and `%41`
 // as an escape. The rest of a filter is the code's own text. encodeURIComponent leaves letters, digits and `-_.!~*'()` as they are, so
 // a literal of letters, digits and `_` is the text it always was, and the quote that closes it cannot be forged (a quote in the value is
-// doubled first, and stays a quote). A `/` is put back as it was: a query may carry it as itself (RFC 3986 §3.4), it neither ends the
+// doubled first, and stays a quote). A `/` is put back as it was: a query may carry it as itself (RFC 3986 section 3.4), it neither ends the
 // query nor separates its options, and a web resource is named like a path (`contoso_/scripts/form.js`), so those names reach the wire
 // exactly as they always did.
 //   odataFilterLiteral("contoso_ref")  -> 'contoso_ref'
@@ -41,7 +41,7 @@ function odataFilterLiteral(v) {
 // Whether the string a row answered names the one a filter asked for: both in their canonical form (canonicalODataString, the form the
 // filter sent), then compared without regard to letter case, as Dataverse compares string values (`eq 'Contoso_Ref'` finds
 // `contoso_ref`). Anything that is not a string names nothing, and a blank request names nothing either. A row the service matched on a
-// looser rule (an accent-insensitive collation: `cafe` for `café`) is not the same here: such a row is refused, never used.
+// looser rule (an accent-insensitive collation: `cafe` for `caf\u00e9`) is not the same here: such a row is refused, never used.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/filter-rows#comparison-operators
 function sameODataString(answered, requested) {
   if (typeof answered !== 'string' || typeof requested !== 'string') return false;

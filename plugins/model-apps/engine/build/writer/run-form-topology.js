@@ -23,7 +23,7 @@ function setupFormTopology(run) {
   // Converge an EXISTING form's CONTAINER topology (tabs, form-columns, sections) onto the spec's
   // explicit layout, before any field is placed.
   //
-  // Why this exists: the reconcile used to flatten an explicit layout entirely — every field was
+  // Why this exists: the reconcile used to flatten an explicit layout entirely - every field was
   // appended to `firstSectionRowsPointer`, i.e. the first section of the first tab, and no tab or
   // section was ever created or reshaped. Because declaring explicit `tabs` ALSO switches pruning
   // on, an author who moved to an explicit two-column layout to reorganize a deployed form got the
@@ -33,8 +33,8 @@ function setupFormTopology(run) {
   // follows. Adding a tab with its compiled cells intact would duplicate any field already on the
   // form elsewhere, and would leave two code paths that can each place a control.
   //
-  // Existing containers are UPDATED IN PLACE rather than replaced, so ids — and any control a maker
-  // added to a section by hand — survive. `updateElement` merges when both sides are objects, so
+  // Existing containers are UPDATED IN PLACE rather than replaced, so ids - and any control a maker
+  // added to a section by hand - survive. `updateElement` merges when both sides are objects, so
   // patching only the differing keys preserves everything else in the container.
   //
   // Returns the desired-section-name -> deployed-section locator map the field pass places through.
@@ -47,11 +47,11 @@ function setupFormTopology(run) {
     const stripRows = (section) => (isEngineOwnedSection(section) ? Object.assign({}, section) : Object.assign({}, section, { rows: [] }));
     // Null-prototype, because this map is keyed by AUTHOR-CONTROLLED section names. On a plain
     // object a section legitimately named `__proto__` would mutate the prototype instead of becoming
-    // an own enumerable property, so it would be invisible to `Object.values` — and the
+    // an own enumerable property, so it would be invisible to `Object.values` - and the
     // vacated-section sweep would then treat a section the layout explicitly claimed as unclaimed.
     //
     // Only AUTHORED wants are recorded: the map routes the author's fields. The compiler's notes section
-    // is also named `section_notes`, and an authored section may be too — recording the engine's want
+    // is also named `section_notes`, and an authored section may be too - recording the engine's want
     // after the author's replaced the author's target, and the field pass then poured the author's fields
     // into the timeline and the sweep removed the emptied authored section. An engine section routes no
     // field, and the sweep never removes a section that still holds its control.
@@ -59,14 +59,14 @@ function setupFormTopology(run) {
     const wantTabs = def.tabs || [];
     // The section names the AUTHOR declared, computed by the compiler from the spec with the same
     // function verify uses, so the label and position passes cannot hand one want's named section to
-    // another (see claimedByAuthoredName) — and build and verify skip the same containers.
+    // another (see claimedByAuthoredName) - and build and verify skip the same containers.
     const authoredSectionNames = new Set(def.__authoredSectionNames || []);
-    // …and the subset the author NAMED. Only those are looked for across the form (see the form-wide
+    // ...and the subset the author NAMED. Only those are looked for across the form (see the form-wide
     // lookup below): a generated name encodes the section's place.
     const namedSectionNames = new Set(def.__namedSectionNames || []);
     // A section MOVE shifts its siblings: the ones after it in the source column slide up one. Every
     // recorded target pointer there is corrected, not only the name-less ones resolveSectionPointer
-    // falls back to — the vacated-section sweep also treats recorded pointers as claims, and a stale
+    // falls back to - the vacated-section sweep also treats recorded pointers as claims, and a stale
     // one would spare a section it should reclaim. Nothing recorded can sit at or after the INSERTION
     // point: the target column's own matches all precede it, and every other column's matches live in
     // that column (an authored name hit in another column is moved, never recorded in place; an engine
@@ -85,12 +85,12 @@ function setupFormTopology(run) {
     const claimedSections = new Map(); // column pointer -> Set(index)
     const claimedIn = (key) => { if (!claimedSections.has(key)) claimedSections.set(key, new Set()); return claimedSections.get(key); };
     const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
-    // Every tab is matched — or created — before any section is touched, so that the tabs can be put in
+    // Every tab is matched - or created - before any section is touched, so that the tabs can be put in
     // the layout's order first: the section pass records section pointers under their tab's index, and
     // ordering the tabs after it would shift those.
     const tabIndexOf = []; // want index -> deployed tab index (a hole when the tab could not be placed)
     // A tab another tab of the layout claims by NAME is matched only by that name (claimedByAuthoredName)
-    // — the rule sections follow, and verify's rule.
+    // - the rule sections follow, and verify's rule.
     const tabSkip = claimedByAuthoredName(new Set(def.__authoredTabNames || []));
     for (let ti = 0; ti < wantTabs.length; ti++) {
       const wantTab = wantTabs[ti];
@@ -102,11 +102,11 @@ function setupFormTopology(run) {
         // A new tab is added with EMPTY form-columns, and its sections then go through the same
         // per-section pass as an existing tab's: a section the deployed form already carries elsewhere
         // is MOVED in, and only a genuinely new one is created. Adding the tab with its sections created
-        // a same-named DUPLICATE of any section it relocated — the field pass then emptied the original,
+        // a same-named DUPLICATE of any section it relocated - the field pass then emptied the original,
         // which the vacated-section sweep spared for its claimed name.
         //
-        // It goes where the layout places it — right after the furthest tab already matched, the rule a
-        // new section follows — rather than last, where a tab declared mid-layout used to land for good.
+        // It goes where the layout places it - right after the furthest tab already matched, the rule a
+        // new section follows - rather than last, where a tab declared mid-layout used to land for good.
         // Every tab matched so far sits before that index, so inserting there shifts none of them.
         const at = Math.min((form.tabs || []).length, claimedTabs.size ? Math.max(...claimedTabs) + 1 : 0);
         await provision.addElement('form', formId, '/tabs', Object.assign({}, wantTab, {
@@ -122,7 +122,7 @@ function setupFormTopology(run) {
       if (Object.keys(tabPatch).length) await provision.updateElement('form', formId, '/tabs/' + tabMatch.index, tabPatch);
     }
     // The tabs in the layout's order. The build used to leave every existing tab where it was, so a
-    // reordered layout deployed in the old order, and verify — which checked no order — passed it.
+    // reordered layout deployed in the old order, and verify - which checked no order - passed it.
     // Like a section's width or label, the spec wins over a tab a maker dragged: reported, never silent.
     const placedTabs = wantTabs.map((_, ti) => ti).filter((ti) => Number.isInteger(tabIndexOf[ti]));
     const tabPlan = planOrderMoves(placedTabs.map((ti) => tabIndexOf[ti]));
@@ -146,7 +146,7 @@ function setupFormTopology(run) {
         let liveTab = (form.tabs || [])[tabIndex];
         if (!liveTab) break; // defensive: the tab vanished mid-reconcile
         if (ci >= (liveTab.columns || []).length) {
-          // A tab that gained a form-column — e.g. a single-column form widened into two. Added EMPTY,
+          // A tab that gained a form-column - e.g. a single-column form widened into two. Added EMPTY,
           // for the same reason as a new tab: its sections go through the per-section pass below.
           await provision.addElement('form', formId, tabPointer + '/columns', Object.assign({}, wantColumns[ci], { sections: [] }));
           form = await provision.getArtifact('form', formId) || {};
@@ -171,10 +171,10 @@ function setupFormTopology(run) {
           const liveList = ((liveSections || {}).sections) || [];
           // An AUTHORED want never takes an engine HOST (the notes timeline, a sub-grid host, still under
           // the name the compiler gave it) by name, here or anywhere below. An authored section may legally
-          // carry the name the engine gives its host — `section_notes` is a natural name for a section
-          // holding a notes field — and taking the host MOVED it into the author's column and poured
+          // carry the name the engine gives its host - `section_notes` is a natural name for a section
+          // holding a notes field - and taking the host MOVED it into the author's column and poured
           // authored fields into it. Such a host is simply not a candidate: the want is matched or created
-          // like any other authored section — and a host a maker added a field to is still one, since it
+          // like any other authored section - and a host a maker added a field to is still one, since it
           // still holds its control. A section a maker filled with a control but that carries an AUTHORED
           // name stays a candidate: the name is the evidence it is the author's (see isEngineHostSection). An ENGINE want, in turn, takes only a section holding its own control
           // (the notes timeline's class id): its name is shared with any authored `section_notes`, and taking
@@ -185,10 +185,10 @@ function setupFormTopology(run) {
           const candidate = (s) => (authoredWant ? !isEngineHostSection(s) : engineHost(s));
           const sameName = (s) => !!(s && s.name) && String(s.name).toLowerCase() === String(wantSection.name).toLowerCase() && candidate(s);
           const inColumn = wantSection.name ? liveList.findIndex((s, i) => !claimedHere.has(i) && sameName(s)) : -1;
-          // The form-wide lookup is for a section the author NAMED — and for an engine want, whose host a
+          // The form-wide lookup is for a section the author NAMED - and for an engine want, whose host a
           // maker may have moved. A GENERATED name (`section_<tab>[_<column>]_<index>`) encodes the
-          // section's place, so a section of that name elsewhere — dragged there in Maker, or another one
-          // that carries it after a reorder — is not taken from there: as documented for a generated
+          // section's place, so a section of that name elsewhere - dragged there in Maker, or another one
+          // that carries it after a reorder - is not taken from there: as documented for a generated
           // section (app-spec-schema.md, "Moving a section"), it is created where the layout places it,
           // its fields follow, and the emptied original is removed. The in-column hit above still finds it
           // where it belongs, so an unchanged layout converges.
@@ -197,14 +197,14 @@ function setupFormTopology(run) {
             : (lookFormWide ? findSectionLocation(form, wantSection.name, candidate) : null);
           // A named section the spec places in THIS column but that lives elsewhere is MOVED here: the
           // same node, so its id, name, rows and any maker-set properties travel with it. It used to be
-          // reused in place — its attributes patched, its location left alone — so the build reported
+          // reused in place - its attributes patched, its location left alone - so the build reported
           // success, the section stayed in the wrong tab, and verify, which checks placement, failed.
-          // It lands right after the furthest section this column has already matched — exactly the
-          // sections the layout places before it here — so it follows all of them (or goes first when
+          // It lands right after the furthest section this column has already matched - exactly the
+          // sections the layout places before it here - so it follows all of them (or goes first when
           // there are none) and stays ahead of any sub-grid host appended after them.
           //
           // An ENGINE-owned want (the notes section, a sub-grid host) is never moved: the author did
-          // not place it — the compiler appends it to the first tab — so a maker who moved the
+          // not place it - the compiler appends it to the first tab - so a maker who moved the
           // timeline elsewhere keeps it there, and nothing verifies its placement either.
           if (global && !isEngineOwnedSection(wantSection) && !global.pointer.startsWith(columnPointer + '/sections/')) {
             const liveCount = liveList.length;
@@ -217,7 +217,7 @@ function setupFormTopology(run) {
             await provision.moveElement('form', formId, global.pointer, columnPointer + '/sections', { index });
             shiftRecordedSectionPointers(global.pointer);
             // Moving a section a maker may have dragged there on purpose is the spec winning, as it does
-            // for a section's columns and label — so it is reported, never silent.
+            // for a section's columns and label - so it is reported, never silent.
             if (typeof opts.warn === 'function') {
               opts.warn(`form ${def.name}: moved section '${wantSection.name}' from tab '${fromTab}' (form-column ${fromColumn}) `
                 + `to tab '${liveTab.name || `#${tabIndex + 1}`}' (form-column ${ci + 1}), where the layout places it.`);
@@ -228,17 +228,17 @@ function setupFormTopology(run) {
           }
           // An ENGINE want has no label or position to go on: its evidence is its name and its own control,
           // both weighed above. Running it through the label and position passes let the notes section, when
-          // no host qualified, take whatever maker section sat at its index — relabelled "Notes", re-flowed
+          // no host qualified, take whatever maker section sat at its index - relabelled "Notes", re-flowed
           // to one column, and still no timeline.
           const local = (global || !authoredWant) ? null : matchContainer((liveSections || {}).sections, wantSection, si,
             { claimed: claimedHere, skip: (s) => isEngineOwnedSection(s) || isEngineHostSection(s) || claimedByAuthoredName(authoredSectionNames)(s), nameSkip: (s) => !candidate(s) });
           if (!global && !local) {
             // The Notes host carries the control id Dynamics renders a timeline under, so it is not added to a
-            // form that already has a control by that id — a second `notescontrol` would be a duplicate.
+            // form that already has a control by that id - a second `notescontrol` would be a duplicate.
             if (!authoredWant && timelineInSection(wantSection) && run.timelineCreationBlocked(form, def.name)) continue;
             // An authored section is created where the layout places it: right after the furthest section this
             // column has already matched, the index the move above uses. Appended, it landed after every
-            // section still to come — a new one declared mid-column, or a generated one recreated after a
+            // section still to come - a new one declared mid-column, or a generated one recreated after a
             // drag in Maker. Nothing recorded sits at or after that index, so no recorded pointer shifts.
             // An ENGINE want is still appended: the compiler puts the notes section last.
             const at = authoredWant ? Math.min(liveList.length, claimedHere.size ? Math.max(...claimedHere) + 1 : 0) : null;
@@ -264,15 +264,15 @@ function setupFormTopology(run) {
           // `columns` is the key that matters most: it is what makes a section render as two
           // columns rather than one, and it was previously unreachable on an existing form.
           const patch = diffPatch(live, wantSection, ['columns', 'label', 'showLabel', 'visible']);
-          // The engine's own timeline host keeps the width a maker gave the timeline. The spec says nothing about it —
-          // the compiler writes one column — so a maker who widened the timeline (a cell of `colspan` 2 in a
+          // The engine's own timeline host keeps the width a maker gave the timeline. The spec says nothing about it -
+          // the compiler writes one column - so a maker who widened the timeline (a cell of `colspan` 2 in a
           // 2-column section, as the platform's Contact form has it) must not have the section narrowed under it: a
           // cell wider than its section is not a layout, and the re-flow that would clamp it never runs on a host
           // (repackSectionRows). A host whose cell still fits the one column is narrowed as before.
           if (!authoredWant && patch.columns !== undefined && !fitsGrid(live.rows || [], Number(patch.columns))) delete patch.columns;
           // NARROWING the grid overflows rows that no cell changed. Three unit-width cells sit
           // legally in a 4-column row and illegally in a 1-column one, so a width change alone can
-          // invalidate the layout — and the span-change repack never fires, because no span changed.
+          // invalidate the layout - and the span-change repack never fires, because no span changed.
           // Live-reproduced: occupancy 3 in width 1, on both applies.
           //
           // Only a NARROWING needs this. Widening cannot overflow a row that already fitted, and
@@ -281,7 +281,7 @@ function setupFormTopology(run) {
           let reflow = narrowing;
           if (narrowing && reflowBreaksReservation(live.rows)) {
             // A reflow here would move a cell into a row-spanning cell's reservation, so it cannot
-            // run — and the decision has to be made BEFORE the width is written. Writing the width
+            // run - and the decision has to be made BEFORE the width is written. Writing the width
             // and then refusing the reflow left rows overflowing the new grid for good: the next
             // apply sees the width already applied and has nothing to do.
             const width = Number(patch.columns);
@@ -292,7 +292,7 @@ function setupFormTopology(run) {
                 + `to ${width} would overflow rows that cannot be re-flowed without moving a cell into a row-spanning `
                 + 'cell\'s reservation. Adjust the layout in the maker.');
             }
-            // …otherwise every row already fits the narrower grid: the width is written and nothing
+            // ...otherwise every row already fits the narrower grid: the width is written and nothing
             // is moved, because a reflow would only reshuffle cells that are already valid.
           }
           if (Object.keys(patch).length) await provision.updateElement('form', formId, pointer, patch);
@@ -328,7 +328,7 @@ function setupFormTopology(run) {
   // back to the recorded pointer for a section that carries no name at all.
   const resolveSectionPointer = (form, target) => {
     if (!target) return null;
-    // The recorded pointer, when the section there still carries the recorded name, is EXACT — and
+    // The recorded pointer, when the section there still carries the recorded name, is EXACT - and
     // only it can tell two same-named sections apart (a real one and an empty twin an older build left
     // in another tab), where a name search always returns the first in document order. Section indices
     // do not move under the field pass (it mutates rows and cells; the topology pass corrects them
@@ -359,7 +359,7 @@ function setupFormTopology(run) {
   // A new field is not written when it is queued: it is held until every positioning step is done (see
   // appendCellPacked), and the sub-grids are placed in between. A grid section added to a column, taken out of it
   // or moved within it changes the index of every section behind it, so the pointer recorded when the field was
-  // queued can address the grid's section by then — the field lands in the grid — or none at all. The section is
+  // queued can address the grid's section by then - the field lands in the grid - or none at all. The section is
   // therefore found again by what it is: its id, the one identity a move leaves alone, else (a form whose sections
   // carry none) its recorded name and place, as every other recorded section is (resolveSectionPointer).
   const queuedSectionPointer = (form, queued) => {
@@ -382,8 +382,8 @@ function setupFormTopology(run) {
     const form = await provision.getArtifact('form', formId) || {};
     const section = sectionAt(form, sectionPointer);
     if (!section) return;
-    // An engine host is never re-flowed. The timeline's rows are the empty rows its cell spans — which a
-    // re-flow would delete as "beyond the new count" — and a host holds a single control, so there is
+    // An engine host is never re-flowed. The timeline's rows are the empty rows its cell spans - which a
+    // re-flow would delete as "beyond the new count" - and a host holds a single control, so there is
     // nothing for a narrower grid to re-pack.
     if (isEngineHostSection(section)) return;
     const liveRows = section.rows || [];
@@ -392,7 +392,7 @@ function setupFormTopology(run) {
     // spanning cell instead of under it. Live shape, narrowed 4 -> 2, before this guard:
     //     [A rowspan=2] [spacer, B] [C, D]   became   [A rowspan=2, spacer] [B, C] [D]
     // i.e. B took the reserved position. `rowsFromCells` models width only, so it cannot express
-    // that reservation — and the authored-rowspan restriction does not help, because the span
+    // that reservation - and the authored-rowspan restriction does not help, because the span
     // belongs to the fetched MAKER form, not to the spec.
     //
     // REFUSE rather than guess. Leaving a maker's valid arrangement alone is the recoverable
@@ -401,7 +401,7 @@ function setupFormTopology(run) {
     // future caller that does not.
     if (reflowBreaksReservation(liveRows)) {
       reportLayoutSkip(`form section at ${sectionPointer}: its rows were left as they are rather than re-flowed to `
-        + `${width} column(s) — re-flowing them would move a cell into a row-spanning cell's reservation. `
+        + `${width} column(s) \u2014 re-flowing them would move a cell into a row-spanning cell's reservation. `
         + 'Adjust the layout in the maker if it no longer fits.');
       return;
     }
@@ -409,7 +409,7 @@ function setupFormTopology(run) {
     if (!cells.length) return;
     const packed = rowsFromCells(cells, width);
     const live = liveRows;
-    // Nothing to do only when the existing rows match the packing the new width implies — INCLUDING
+    // Nothing to do only when the existing rows match the packing the new width implies - INCLUDING
     // each cell's span. Comparing field names alone discarded exactly the change this exists to make:
     // `rowsFromCells` clamps a too-wide cell without moving it, so a section narrowed to 1 while
     // holding a colspan-4 cell had identical row membership and was judged unchanged. The stale
@@ -434,7 +434,7 @@ function setupFormTopology(run) {
   };
 
   // Re-laying rows by reading order is unsafe exactly when a cell FOLLOWS a row-spanning one. That
-  // later cell — or the empty spacer holding a covered slot — has a position only relative to the
+  // later cell - or the empty spacer holding a covered slot - has a position only relative to the
   // span above it, and `rowsFromCells` models WIDTH only, so a reflow can move it into the reserved
   // slot. A section whose row spans are all TRAILING reflows safely: nothing comes after the span to
   // land in its reservation. Stock account and contact Main forms put `rowspan` on the last cell of
@@ -476,13 +476,13 @@ function setupFormTopology(run) {
     return Math.max(0, (rows || []).length);
   };
   run.firstAppendRowThatFits = firstAppendRowThatFits;
-  // Whether any cell — a field or an empty spacer — comes after (rowIndex, cellIndex) in reading order.
+  // Whether any cell - a field or an empty spacer - comes after (rowIndex, cellIndex) in reading order.
   const cellFollows = (rows, rowIndex, cellIndex) => (rows || []).some((r, ri) => ri >= rowIndex
     && ((r && r.cells) || []).some((_, ci) => ri > rowIndex || ci > cellIndex));
   run.cellFollows = cellFollows;
 
   // A layout change the build declined to make. Reported, AND recorded on the result: a stderr line
-  // alone is invisible to a non-interactive run, and `--verify` does not check every route — an
+  // alone is invisible to a non-interactive run, and `--verify` does not check every route - an
   // auto layout's topology is never verified, so a skipped `fieldOptions` span would pass silently.
   const reportLayoutSkip = (message) => {
     result.skipped.layout.push(message);

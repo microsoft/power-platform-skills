@@ -1,6 +1,6 @@
 'use strict';
-// How the `solution.settings` operation sends the platform's three long-running solution actions — ExportSolution, StageSolution and
-// ImportSolution — and the one answer for which an import is sent again (sendImport): the refusals that prove an import did not start,
+// How the `solution.settings` operation sends the platform's three long-running solution actions - ExportSolution, StageSolution and
+// ImportSolution - and the one answer for which an import is sent again (sendImport): the refusals that prove an import did not start,
 // the request the client is handed (longActionHandlers), and what the SDK's refusals mean for pac (templateRefusal, importRefusal).
 // Pure: the send, the clock, the wait, a new job id, the read of an import job and the URL parser are the host's, handed in as
 // functions (scripts/host/solution-settings-node.js binds them to Node); nothing here reads the world itself.
@@ -8,45 +8,45 @@ const { retryAfterMs } = require('../../transport/http-client.js');
 const { scrubBearer } = require('../../support/token-scrub.js');
 const { proveRefusedImport } = require('./import-job-proof.js');
 // How long ExportSolution, StageSolution and ImportSolution may stay silent. They are the platform's long-running actions: an import of a
-// real solution takes minutes, and the HTTP client's usual five-minute limit would end the wait — and, were they not sent once (solutionHttpClient), SEND IT
+// real solution takes minutes, and the HTTP client's usual five-minute limit would end the wait - and, were they not sent once (solutionHttpClient), SEND IT
 // AGAIN: a second import of the same job id, or a second staging copy left behind. pac's own longest wait for an import is 60 minutes (`--max-async-wait-time`).
 const ACTION_TIMEOUT_MS = 60 * 60 * 1000;
 const LONG_ACTION = /\/(ExportSolution|StageSolution|ImportSolution)$/;
 
 // The ONE exception to "sent exactly once" (solutionHttpClient): an ImportSolution that the platform REFUSED TO START is sent again, under a new import job id. The refusal is HTTP 429 with one of
-// these Dataverse error codes — matched as the code the Web API gives, never as English text. The answer has the Web API's error shape; this is the DOCUMENTED form for an import sent during a
-// publish (measured on a Public-cloud environment, the platform answered such an import with 0x80071151 instead — see below):
+// these Dataverse error codes - matched as the code the Web API gives, never as English text. The answer has the Web API's error shape; this is the DOCUMENTED form for an import sent during a
+// publish (measured on a Public-cloud environment, the platform answered such an import with 0x80071151 instead - see below):
 //   { "error": { "code": "0x8004F064", "message": "Cannot start the requested operation [Import] because there is another [Publish] running at this moment. Use Solution History for more details." } }
-// The codes are the customization-lock codes of the platform's error reference whose DOCUMENTED text says the operation could not be STARTED — "Cannot start …" — so that what the code means is what the platform
+// The codes are the customization-lock codes of the platform's error reference whose DOCUMENTED text says the operation could not be STARTED - "Cannot start ..." - so that what the code means is what the platform
 // says it means, and not what a run of live answers suggests (https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes):
 //   0x8004F061  CustomizationLockEx_BothUnknown       "Cannot start the requested operation because there is a customization running at this moment. Use Solution History for more details."
 //   0x8004F062  CustomizationLockEx_BlockedUnknown    "Cannot start the requested operation because there is another [{0}] running at this moment. Use Solution History for more details."
 //   0x8004F063  CustomizationLockEx_BothKnownSame     "Cannot start another [{0}] because there is a previous [{1}] running at this moment. Use Solution History for more details."
 //   0x8004F064  CustomizationLockEx_BothKnownDifferent "Cannot start the requested operation [{0}] because there is another [{1}] running at this moment. Use Solution History for more details."
 //   0x8004F067  CustomizationLockEx_BlockingUnknown   "Cannot start the requested operation [{0}] because there is a customization running at this moment. Use Solution History for more details."
-// Left out of the list on purpose — an answer with one of these is sent once, and reported as every answer to an import was before this retry existed — the first of them with ONE exception (concurrencyRefusalOf):
+// Left out of the list on purpose - an answer with one of these is sent once, and reported as every answer to an import was before this retry existed - the first of them with ONE exception (concurrencyRefusalOf):
 //   0x80071151  SolutionConcurrencyFailure  "The solution installation or removal failed due to the installation or removal of another solution at the same time. Please try again later." An operation that
 //               failed is not one the platform says it refused to start, so the code alone sends nothing again. Measured on a Public-cloud environment, though, this is the code an import that meets another import
 //               or a publish is refused with, and its message begins "Cannot start another [Import] because there is a previous [Import] running at this moment" (a publish: "Cannot start the requested operation
-//               [Import] because there is another [Publish] running"): an answer with this code AND those words is looked into — the refused send's job is read once, at once, and sent again when it proves that
+//               [Import] because there is another [Publish] running"): an answer with this code AND those words is looked into - the refused send's job is read once, at once, and sent again when it proves that
 //               nothing was applied (engine/features/solution/import-job-proof.js has the rule and the measurements: a job that never existed, or one whose log says the import was refused at the lock before it processed anything).
 //               The words alone prove nothing; the job does. Any other words under this code are sent once.
 //   0x80071154  ConcurrentOperationFailure  "The current {0} operation failed due to another concurrent operation running at the same time": an operation that failed had started.
 //   0x8004F077, 0x80090412 (the customization lock of other services) and the service protection limits 0x80072321, 0x80072322, 0x80072326: a 429 of another kind, with another remedy.
 // A code in this list says the import was refused; it is the job that proves it (importJobIsAbsent), because a refusal is what the platform SAYS and a gateway can say a good deal.
 const LOCK_REFUSAL_CODES = Object.freeze(['0x8004F061', '0x8004F062', '0x8004F063', '0x8004F064', '0x8004F067']);
-// How many times one import is sent in all — the first send and up to four more — and how long the run waits before each of those: 10 s, 20 s, 40 s and 60 s, or the platform's `Retry-After` when that is longer
+// How many times one import is sent in all - the first send and up to four more - and how long the run waits before each of those: 10 s, 20 s, 40 s and 60 s, or the platform's `Retry-After` when that is longer
 // (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations), WHOLE: a send before the time the platform asked for is a send it has said it will refuse.
 const IMPORT_MAX_SENDS = 5;
 const IMPORT_RESEND_WAITS_MS = Object.freeze([10 * 1000, 20 * 1000, 40 * 1000, 60 * 1000]);
-// And one budget of elapsed time for the whole retry: from the moment the first refusal arrives to the moment the last send leaves — every wait and every read of a refused send's job in between — not a
+// And one budget of elapsed time for the whole retry: from the moment the first refusal arrives to the moment the last send leaves - every wait and every read of a refused send's job in between - not a
 // second more than five minutes. Before each wait the run asks whether it fits in what is left; when it does not (a `Retry-After` of ten minutes, say) the retry ENDS there and the platform's refusal is the
-// failure — the import is never sent early to make it fit. And it asks again when the wait is over, before the send: what a timer is asked for is the least it takes (a busy machine, a laptop that was suspended
+// failure - the import is never sent early to make it fit. And it asks again when the wait is over, before the send: what a timer is asked for is the least it takes (a busy machine, a laptop that was suspended
 // resumes it later), so a wait that fitted can still end past the five minutes, and a send then is one the budget does not allow. What is not in the budget is the time an import that the platform ACCEPTED
 // takes: it runs for as long as it runs (ACTION_TIMEOUT_MS), and a send the
 // platform refuses is answered in moments. A publish of all customizations, the usual holder of the lock, is over in a minute or two; an import that holds it can run much longer, and the run then ends as it
 // always did, with the platform's refusal. The same sends, waits and budget serve both kinds of refusal (a lock code, and 0x80071151 with its job read at once): they are one lock, and the measured holders are
-// short — a publish of six tables took 3–12 s, an import of a package of six tables 48–127 s — against the 130 s the four waits add up to; the budget is never the limit of the default schedule, only of a
+// short - a publish of six tables took 3-12 s, an import of a package of six tables 48-127 s - against the 130 s the four waits add up to; the budget is never the limit of the default schedule, only of a
 // `Retry-After`. At most four reads of a refused send's job are made for the retry, one for each refusal that is not the last.
 const IMPORT_RETRY_BUDGET_MS = 5 * 60 * 1000;
 
@@ -64,12 +64,12 @@ function templateRefusal(error) {
 }
 
 // The features of pac's settings file that the SDK does not apply (UNAPPLIED_LISTS and readOverrides in the vendored SDK bundle). It accepts `Workflows`, `CanvasApps` and
-// `CopilotAgents` only as EMPTY lists — which is what pac itself writes into a template, so an ordinary file passes — and refuses a `ConnectionInstance`
+// `CopilotAgents` only as EMPTY lists - which is what pac itself writes into a template, so an ordinary file passes - and refuses a `ConnectionInstance`
 // in a connection reference. A file that holds one is one pac can import and the SDK cannot, and the SDK finds it before it sends anything ("Nothing was imported").
 const PAC_LIST_FEATURES = ['Workflows', 'CanvasApps', 'CopilotAgents'];
 const FEATURE_LIST_PROBLEM = 'is a pac feature this SDK does not apply: only an empty list is accepted';
 const FEATURE_INSTANCE_PROBLEM = "is pac's connection-instance feature, which this SDK does not apply";
-const featureSentence = (where, problem) => `importSolution: deploymentSettings is not a deployment-settings file this SDK applies — deploymentSettings.${where} ${problem}. Nothing was imported.`;
+const featureSentence = (where, problem) => `importSolution: deploymentSettings is not a deployment-settings file this SDK applies \u2014 deploymentSettings.${where} ${problem}. Nothing was imported.`;
 
 /**
  * The sentences the SDK refuses `settings` with, one for each feature of pac's that the FILE holds - a non-empty list under `Workflows`, `CanvasApps` or
@@ -93,8 +93,8 @@ function pacOnlyFeatureMessages(settings) {
 }
 
 // Why `error` is not the end of an import: `{ code, message }` when the SDK could not read the package's staging reply (SOLUTION_STAGING_UNREADABLE), or refused a
-// feature that the `settings` file holds and pac applies. Anything else — the package did not pass staging (the platform said it cannot go in there, and pac would
-// not import it either), a settings file that is merely wrong, a failed request — is a failure of the import.
+// feature that the `settings` file holds and pac applies. Anything else - the package did not pass staging (the platform said it cannot go in there, and pac would
+// not import it either), a settings file that is merely wrong, a failed request - is a failure of the import.
 // The wording is pinned against the real bundle in tests/solution-settings-real-bundle.test.js, so a re-vendored SDK that rephrases it fails there.
 function importRefusal(error, settings) {
   if (!error) return null;
@@ -120,11 +120,11 @@ const COMPOSED_MESSAGE = Object.freeze({
   has: (error) => error !== null && (typeof error === 'object' || typeof error === 'function') && error[COMPOSED] === true,
 });
 
-// The Dataverse error code of the generic solution-concurrency failure (`SolutionConcurrencyFailure`). It is what the platform was MEASURED to answer an import that meets another import or a publish — never one of
-// LOCK_REFUSAL_CODES — with "Cannot start …" words; see concurrencyRefusalOf for why the words matter and engine/features/solution/import-job-proof.js for what decides.
+// The Dataverse error code of the generic solution-concurrency failure (`SolutionConcurrencyFailure`). It is what the platform was MEASURED to answer an import that meets another import or a publish - never one of
+// LOCK_REFUSAL_CODES - with "Cannot start ..." words; see concurrencyRefusalOf for why the words matter and engine/features/solution/import-job-proof.js for what decides.
 const CONCURRENCY_REFUSAL_CODE = '0x80071151';
-// How the message of such a refusal begins: "Cannot start another [Import] because there is a previous [Import] running at this moment. …", or "Cannot start the requested operation [Import] because there is
-// another [Publish] running …". The documented text of the code alone ("The solution installation or removal failed due to …") does not begin so.
+// How the message of such a refusal begins: "Cannot start another [Import] because there is a previous [Import] running at this moment. ...", or "Cannot start the requested operation [Import] because there is
+// another [Publish] running ...". The documented text of the code alone ("The solution installation or removal failed due to ...") does not begin so.
 const CANNOT_START = /^\s*Cannot start\b/i;
 
 /**
@@ -167,9 +167,9 @@ function concurrencyRefusalOf(res) {
     : null;
 }
 
-// The job id an ImportSolution request carries, and the same request under another one. The body is the SDK's JSON text, and the package — a base64 string, up to ~170 MB — is nearly all of it, so the id is
-// found and swapped as TEXT: parsing that body and writing it again would hold it twice more in memory. Every other byte stays what it was. The key appears once — the package is base64, and every other
-// string in the body has its quotes escaped, so no text can spell `"ImportJobId":"` — and a body that has it any other number of times has no id, and so is never sent again.
+// The job id an ImportSolution request carries, and the same request under another one. The body is the SDK's JSON text, and the package - a base64 string, up to ~170 MB - is nearly all of it, so the id is
+// found and swapped as TEXT: parsing that body and writing it again would hold it twice more in memory. Every other byte stays what it was. The key appears once - the package is base64, and every other
+// string in the body has its quotes escaped, so no text can spell `"ImportJobId":"` - and a body that has it any other number of times has no id, and so is never sent again.
 const IMPORT_JOB_ID = /"ImportJobId":"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/g;
 function importJobIdOf(body) {
   if (typeof body !== 'string') return null;
@@ -244,7 +244,7 @@ async function sendImport(send, options, { now, parseDate, sleep, newId, readJob
     if (!refusedId) return { res, sent };
     if (sends === IMPORT_MAX_SENDS) {
       // The sends have run out, so this refusal is the failure and its job is not read (the reads are for the refusals that can still be sent again): nothing proves that this send applied nothing, whatever the
-      // four before it proved of their own jobs. The listener is told which refusal it was, so that the failure ends with the advice that fits it (exhaustedSentence) — for SolutionConcurrencyFailure, never a
+      // four before it proved of their own jobs. The listener is told which refusal it was, so that the failure ends with the advice that fits it (exhaustedSentence) - for SolutionConcurrencyFailure, never a
       // manual retry that nothing has shown to be safe.
       onExhausted({ importJobId: refusedId, status: refusal.status, code: refusal.code });
       return { res, sent };
@@ -270,7 +270,7 @@ async function sendImport(send, options, { now, parseDate, sleep, newId, readJob
     }
     await sleep(waitMs);
     if (lockRefusal && !(await importJobIsAbsent(readJob, refusedId))) return { res, sent };
-    // The budget is asked again AFTER the wait, for either refusal: the length a wait was asked for is the least it takes — a delayed timer, a busy machine, a laptop that was suspended resumes it later — and the check
+    // The budget is asked again AFTER the wait, for either refusal: the length a wait was asked for is the least it takes - a delayed timer, a busy machine, a laptop that was suspended resumes it later - and the check
     // before the wait cannot know that. For a lock code the read of its job (its own timeout is a minute) has been made by now and took time too; for 0x80071151 the job was read before the wait and says nothing
     // of the time the wait took. A send is not made after the five minutes.
     const spentAfterMs = clock() - firstRefusedAt;
@@ -332,7 +332,7 @@ function longActionHandlers(host, observe = {}) {
         // The body is the SDK's own JSON; had it not parsed there would be no id to name.
       }
       // The transport's words (`res.error`: "Request timed out", a socket error) are another party's text and are looked at here, where they are read; the sentence around them is the plugin's own.
-      // They may repeat the request that failed — a socket error that holds its `Authorization` header — so the access token is taken out first, as the client does for a failure it handles itself:
+      // They may repeat the request that failed - a socket error that holds its `Authorization` header - so the access token is taken out first, as the client does for a failure it handles itself:
       // this function throws for the client, so what the client scrubs never reaches it.
       // The SDK wraps what a client throws and keeps it as the `cause` of its own error, which is how importFailure knows this message again (isComposed) without reading it.
       const words = scrubBearer(String(res.error), sent.headers);

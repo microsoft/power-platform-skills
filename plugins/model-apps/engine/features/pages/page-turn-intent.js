@@ -1,10 +1,10 @@
 'use strict';
-// The COMPLETE intended request a caller-held page turn id (`turnId`) is bound to, normalized and hashed — pure: no file system, no network.
+// The COMPLETE intended request a caller-held page turn id (`turnId`) is bound to, normalized and hashed - pure: no file system, no network.
 //
 // A turn id names one intended edit of a generative page. The SDK derives the ids of the turn's two message rows from it (GenPageAdapter), so a send a later run repeats
 // under the same id addresses the same message rows, and the SDK leaves out a message it finds already recorded (or refuses one recorded with other text). That dedupes the
-// CONVERSATION only. Everything else a write does — the source, the name, the data sources, the model, the binding lists, whether a stated binding list is merged into the
-// page's entries or replaces them, whether the page is published, the receipt that can skip a publish, the compiler, and (for an upload) the solution and app effects — is
+// CONVERSATION only. Everything else a write does - the source, the name, the data sources, the model, the binding lists, whether a stated binding list is merged into the
+// page's entries or replaces them, whether the page is published, the receipt that can skip a publish, the compiler, and (for an upload) the solution and app effects - is
 // bound here: the caller's store keeps one record per turn id (host/page-turn-store.js), and any later use of the id that asks for anything else is refused before a write.
 //
 // Two digests make up the record, because not every input is known before the page is read:
@@ -32,7 +32,7 @@ const CANONICAL_GUID_RE = new RegExp(`^${GUID}$`);
 const TURN_ID_RE = new RegExp(`^(?:\\{(${GUID})\\}|(${GUID}))$`, 'i');
 
 // The words every refusal of a record that cannot establish the original request ends with. An earlier attempt under the id may have been an unfinished create, and a new id
-// minted just to get past this refusal could create the page a second time — so the advice is to look first.
+// minted just to get past this refusal could create the page a second time - so the advice is to look first.
 const MIGRATION_ADVICE = 'This turn record cannot establish the complete original request. Nothing was changed by this attempt. Keep the record and inspect the page and any unfinished create before starting a new approved edit with a new turn ID. Do not use a new ID merely to retry an unresolved create.';
 
 // Only `undefined` means "no turn id": a caller that meant to pass one and lost it (null, '', blanks) must not silently get the default identity.
@@ -49,8 +49,8 @@ const argumentError = (message) => genpageError(`${message}. Nothing was changed
 const incompleteError = (turnId, detail) => genpageError(`the record of turn ${turnId} is not a complete turn record (${detail}). ${MIGRATION_ADVICE}`, { code: 'GENPAGE_TURN_STATE_INCOMPLETE', outcome: 'nothing', turnId });
 
 // A deep, frozen copy of a value JSON can carry EXACTLY. `JSON.stringify` drops or rewrites what it cannot say (an `undefined` member, a hole in an array, a function,
-// NaN, a getter's current value, a Map), so a hash of its text could name two different writes alike; each of those is refused instead. The copy — not the caller's
-// object — is what is hashed AND what is sent, so a caller that changes its object while the write awaits cannot send something other than what was bound.
+// NaN, a getter's current value, a Map), so a hash of its text could name two different writes alike; each of those is refused instead. The copy - not the caller's
+// object - is what is hashed AND what is sent, so a caller that changes its object while the write awaits cannot send something other than what was bound.
 const MAX_JSON_DEPTH = 64;
 function strictJsonCopy(value, label, seen = new Set(), depth = 0) {
   const refuse = (why) => { throw genpageError(`${label} ${why}, so it cannot be bound to a turn exactly. Nothing was changed.`, { code: 'GENPAGE_BINDING_INVALID', outcome: 'nothing' }); };
@@ -103,7 +103,7 @@ function canonicalJson(value) {
 // An input the caller left out and one it gave are different requests (an update with no data-source list keeps the page's own; `[]` clears it), so absence is tagged.
 const tagged = (value) => (value === undefined ? { present: false } : { present: true, value });
 
-// The environment a turn is scoped to, as a hash of its HTTPS origin — read from the URL the backend was made for, with no call to the service.
+// The environment a turn is scoped to, as a hash of its HTTPS origin - read from the URL the backend was made for, with no call to the service.
 // `urls` is the host's URL parser (the engine's `url` port): parse(text) answers the parts of the URL, or null where it is not one.
 function environmentFingerprint(environment, urls) {
   // The conversion is inside the failure boundary, as it was before the split: a value whose conversion throws is the same
@@ -184,9 +184,9 @@ const valueOf = (resolved) => (resolved === null ? null : resolved.value);
 //   operation    'create' | 'update' (the core verb; an upload says which of its own it is in `args.turnContext`)
 //   environment  the URL the backend was made for
 //   pageId       an update's page id (a create's explicit one is `args.pageId`); never part of requestSha256
-//   compilerIdentity  { kind: 'bundled', … } | { kind: 'host', value } — what compiles the page
+//   compilerIdentity  { kind: 'bundled', ... } | { kind: 'host', value } - what compiles the page
 // Returns { operation, request, requestSha256, contentSha256, environmentFingerprint, explicitPageId, args } where `args` is the frozen normalized argument object the
-// write continues with — the same values that were hashed.
+// write continues with - the same values that were hashed.
 function normalizeTurnRequest({ operation, environment, args = {}, compilerIdentity }, urls) {
   if (operation !== 'create' && operation !== 'update') throw argumentError(`unknown page operation ${JSON.stringify(operation)}`);
   const creating = operation === 'create';
@@ -289,8 +289,8 @@ function makeTurnRecord({ turnId, operation, environmentFingerprint: environment
   return validateTurnRecord({ formatVersion: TURN_RECORD_FORMAT, intentVersion: TURN_INTENT_DOMAIN, ...fields, intentSha256: finalTurnIntent(fields) }, turnId);
 }
 
-// A record as a store hands it back (the file store's, or a host's own adapter's), held to the closed v2 shape and its own digest. Anything else — a record of the
-// earlier format (which held no binding mode, publication, scope or effects), a member missing or unknown, a value of the wrong form, a digest that does not add up —
+// A record as a store hands it back (the file store's, or a host's own adapter's), held to the closed v2 shape and its own digest. Anything else - a record of the
+// earlier format (which held no binding mode, publication, scope or effects), a member missing or unknown, a value of the wrong form, a digest that does not add up -
 // cannot establish the original request, and is NEVER read as a free id: GENPAGE_TURN_STATE_INCOMPLETE, nothing changed, the record left as it is.
 function validateTurnRecord(record, turnId) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) throw incompleteError(turnId, 'it is not a JSON object');

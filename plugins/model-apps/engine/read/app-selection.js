@@ -7,15 +7,15 @@
 //
 // The request's `app` (an id, a unique name or a display name) is what the read resolves; the selection is what the host will
 // record the read as. The two must name one app, or a maker's folder could hold one app's spec beside a baseline that names
-// another. So the read binds what it resolves to the selection AS SOON AS each part is known — the id right after the app is
-// resolved, the unique name as soon as a lookup has it — and a part that names another app refuses the run (`bind` answers false,
+// another. So the read binds what it resolves to the selection AS SOON AS each part is known - the id right after the app is
+// resolved, the unique name as soon as a lookup has it - and a part that names another app refuses the run (`bind` answers false,
 // and keeps answering false). A part a lookup did not have (no row, an empty name: a draft app's published projection) is ABSENT,
 // not another app: it binds nothing and refuses nothing, so the saved layer's name can still be read and bound. The id is the
 // authority; the unique name first read for it binds, and a later answer naming another unique name for the same app is refused
 // like any other mismatch (app-read.js reports it as APP_IDENTITY_CHANGED). The engine, not the operation, holds the publication to it: a publication is committed only once
 // the unique name (and the id, when the host named one) matched (`bound`), so an operation that never binds cannot publish.
 //
-// Unique names and ids compare case-insensitively, as Dataverse matches them (`uniquename eq '…'` finds the app in any case).
+// Unique names and ids compare case-insensitively, as Dataverse matches them (`uniquename eq '...'` finds the app in any case).
 
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const SELECTION_KEYS = Object.freeze(['uniqueName', 'appId']);

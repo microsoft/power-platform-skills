@@ -17,17 +17,17 @@ const { bindWriteOutcome, bundleOutcomeReader } = require('./write-outcome.js');
 // commit:
 //   - URLs are `<instanceUrl>/api/data/v9.0<path>` (the retired client took the version from a shared constant: 'api/data/v9.0');
 //   - a METADATA read (EntityDefinitions, RelationshipDefinitions, GlobalOptionSetDefinitions, relative or absolute) carries
-//     `Consistency: Strong` unless the caller set that header — the platform serves stale metadata after a write otherwise;
+//     `Consistency: Strong` unless the caller set that header - the platform serves stale metadata after a write otherwise;
 //   - every write carries `MSCRM.SolutionUniqueName` when a solution is configured, merged over the caller's headers;
 //   - a read that lost a SQL deadlock is NOT re-sent here: the retired client re-sent it 1 s, 2 s and 4 s apart, but the host's transport already
 //     re-sends every 5xx read, so this layer would only multiply its attempts (the connection below is made with
-//     `deadlockResend: false` for the same reason — one layer, the host's, owns the re-send of a deadlock victim);
+//     `deadlockResend: false` for the same reason - one layer, the host's, owns the re-send of a deadlock victim);
 //   - an absolute GET (an @odata.nextLink) must be same-origin, because the transport attaches the bearer token to every request;
 //   - a transport rejection becomes the SDK's ConnectionError (status 0), an SdkError passes through unchanged.
 const METADATA_COLLECTIONS = new Set(['entitydefinitions', 'relationshipdefinitions', 'globaloptionsetdefinitions']);
 
-// Whether a Web API path's first resource segment is a metadata collection: `/EntityDefinitions(…)` or, from an absolute URL,
-// `/api/data/v9.0/EntityDefinitions?…`. The name must be the whole segment up to its key — `EntityDefinitionsX` is not one.
+// Whether a Web API path's first resource segment is a metadata collection: `/EntityDefinitions(...)` or, from an absolute URL,
+// `/api/data/v9.0/EntityDefinitions?...`. The name must be the whole segment up to its key - `EntityDefinitionsX` is not one.
 function isMetadataPath(path) {
   const segments = String(path).split('?')[0].split('/').filter((s) => s !== '');
   const versioned = (segments[0] || '').toLowerCase() === 'api' && (segments[1] || '').toLowerCase() === 'data' && /^v\d/i.test(segments[2] || '');
@@ -58,13 +58,13 @@ function withMetadataConsistency(path, options) {
 //   SDK      message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations.
 //            diagnosticMessage  (the retired message)
 // The SDK does that because a host's transport text can carry request details. The plugin's transport (scripts/host/sdk-http-client.js)
-// words its own failures for the maker — "Run 'az login' first", "this conditional PATCH was not re-sent … Re-run to reconcile" —
+// words its own failures for the maker - "Run 'az login' first", "this conditional PATCH was not re-sent ... Re-run to reconcile" -
 // scrubs what it quotes, and the plugin prints `message`: hidden, a maker who must sign in would see a bare URL. So the SDK's error is made
-// with the retired message (class, code, status 0, url and `cause` as the SDK sets them — what the plugin's retry policy reads).
+// with the retired message (class, code, status 0, url and `cause` as the SDK sets them - what the plugin's retry policy reads).
 //
 // The cause is attached AFTER construction, as the same non-enumerable, read-only property the SDK's constructor gives it: handed to the
 // constructor, the SDK reads the cause's `message` a second time to decide whether to hide it, and the transport's text is read here once,
-// as the retired SDK read it (a host error whose `message` is an accessor — one that can compute a token-bearing text — runs it once).
+// as the retired SDK read it (a host error whose `message` is an accessor - one that can compute a token-bearing text - runs it once).
 function transportFailure(core, url, err) {
   const text = err instanceof Error ? err.message : String(err);
   const error = new core.ConnectionError(url, 0, text);
@@ -75,7 +75,7 @@ function transportFailure(core, url, err) {
 }
 
 // A gate run's refusal of a call before the socket (engine/gates/refusal-count.js): a plain Error the run marked, under this
-// registered key, with `{ sentBefore }` — how many mutations the refusing scope had handed on. It is final and nothing of it
+// registered key, with `{ sentBefore }` - how many mutations the refusing scope had handed on. It is final and nothing of it
 // left, so it is re-typed as the SDK's own `GATE_SCOPE_REFUSED` (today's bundle's push hands it through; a typed one's as an
 // `unknown` push the adapter hands on as itself, push-result.js outcomeUnknown; the retry policy never re-runs it), marker kept for
 // the configuration classifier, instead of being worded as a lost answer. Recognised by the marker alone, never by a code or a word
@@ -98,7 +98,7 @@ function gateRefusal(core, err) {
 }
 
 // The host's HttpClient as the SDK is given it: each verb it has, with a transport rejection turned into that retired-worded ConnectionError
-// here — the SDK passes an SdkError from the transport through unchanged and wraps anything else itself. Only the verbs are carried: the
+// here - the SDK passes an SdkError from the transport through unchanged and wraps anything else itself. Only the verbs are carried: the
 // SDK's binding reads nothing else from the client. An optional verb the host lacks stays absent (the SDK checks put/postRaw/patchRaw only
 // when present). A REQUIRED verb the host lacks is the SDK's refusal at construction, where the retired SDK took any client and failed only the call
 // that needed the missing verb: such a verb is given here as one that refuses that call, so a host that reads through a client with `get` alone
@@ -109,7 +109,7 @@ function gateRefusal(core, err) {
 // the same way, with only the verbs they have: the SDK asks nothing more of them, and the retired SDK quoted their transport's text as it did
 // the Dataverse client's.
 const REQUIRED_HTTP_VERBS = new Set(['get', 'post', 'patch', 'delete']);
-// A required verb, called as the expression `httpClient.verb(...args)` calls it — the one form every call site used: the method is read
+// A required verb, called as the expression `httpClient.verb(...args)` calls it - the one form every call site used: the method is read
 // once, then the arguments are made (`args()`: the caller's options are read there), then a method that is not a function fails, and
 // one that is is called on the client itself. Only that failure is different: the typed refusal instead of the TypeError
 // (transport/request-port.js verbRefusal). Nothing is read earlier, later or more often, so a getter, a Proxy and the caller's options
@@ -215,13 +215,13 @@ function createDataverseShim(core, { instanceUrl, httpClient, solutionUniqueName
   // client's method before it reads the caller's options (`httpClient.post(url, body, withSolutionHeader(options))` names the
   // method first), so a client whose methods are getters, or a Proxy, sees what it always saw.
   //
-  // A client only a gate run's calls may enter — a transport view (engine/context/scope-lineage.js bindView), or a client behind
-  // the run's entry check — has a call entry. Only the gated composition knows that, and says so: it makes the SDK with
-  // `callEntryOf`, its own reader of a client's entry. Without it nothing is looked up here at all — an ordinary client (every one
+  // A client only a gate run's calls may enter - a transport view (engine/context/scope-lineage.js bindView), or a client behind
+  // the run's entry check - has a call entry. Only the gated composition knows that, and says so: it makes the SDK with
+  // `callEntryOf`, its own reader of a client's entry. Without it nothing is looked up here at all - an ordinary client (every one
   // the command line makes, any host's) is touched by the SDK exactly as before there was a gate, a Proxy that answers only its
   // verbs included. With an entry, the members are made over it instead (gatedMembers): each opens its call there FIRST, before
   // it reads anything of the caller's (its options' headers, its URL through the URL port), so the call is claimed while that
-  // code runs — or, when the entry refuses the call (its scope closed, its attempt over, no claim of the run to give), answers
+  // code runs - or, when the entry refuses the call (its scope closed, its attempt over, no claim of the run to give), answers
   // that refusal at once, having read nothing.
   const entry = callEntryOf ? callEntryOf(httpClient) : undefined;
   if (entry !== undefined) Object.assign(shim, gatedMembers(entry, { core, httpClient, apiUrl, send, missing, assertSameOrigin, withSolutionHeader }));
@@ -229,8 +229,8 @@ function createDataverseShim(core, { instanceUrl, httpClient, solutionUniqueName
 }
 
 // The `dataverse` members of a client that carries a call entry (createDataverseShim): the same requests, each opened at the entry
-// first. `entry.open(verb)` answers a door — `send(fn)` runs `fn` (which calls the client's `verb` first thing) as the call it
-// opened, `close()` ends it when the member returns or throws — or a refusal, `refuse(target)`, which answers the call's rejected
+// first. `entry.open(verb)` answers a door - `send(fn)` runs `fn` (which calls the client's `verb` first thing) as the call it
+// opened, `close()` ends it when the member returns or throws - or a refusal, `refuse(target)`, which answers the call's rejected
 // promise and is told the request's target for its words (the URL as given, or the API URL made of it: no URL port, no option is
 // read). An entry that answers neither refuses the call too. A missing optional verb is the same InvalidArgumentError as above.
 function gatedMembers(entry, { core, httpClient, apiUrl, send, missing, assertSameOrigin, withSolutionHeader }) {
@@ -339,8 +339,8 @@ const PLACEMENT = {
 // The retired SDK wrote a plain-string label in LCID 1033 when a schema call named no language. The SDK refuses such a call before sending anything
 // (INVALID_ARGUMENT: "writes a plain-string label, so it needs a languageCode"). This entry does NOT restore the hard-coded 1033:
 // on an organization whose base language is not English that stamps labels in a language the maker did not choose (or one the
-// organization has not provisioned). The language a call leaves out is the SDK's own `languageCode` — the language the caller
-// resolved for this SDK (the organization's base language, or the one the maker asked for) — and when the caller gave the SDK
+// organization has not provisioned). The language a call leaves out is the SDK's own `languageCode` - the language the caller
+// resolved for this SDK (the organization's base language, or the one the maker asked for) - and when the caller gave the SDK
 // none, the call goes to the SDK as it is, which refuses a label with no language. Only the OUTER record of createTable is filled: its
 // inline columns inherit the table's language in the SDK, as they did in the retired one. Every plugin write that carries a label already names its
 // language (entity-provision.js resolves it once and passes it on each call), so the fill only reaches label-free updates.
@@ -357,7 +357,7 @@ function labelledFor(lcid) {
     insertStatusValue: (args) => [args[0], withLanguage(args[1]), ...args.slice(2)],
     updateTable: (args) => [args[0], withLanguage(args[1]), ...args.slice(2)],
     createColumns: (args) => [args[0], Array.isArray(args[1]) ? args[1].map(withLanguage) : args[1], ...args.slice(2)],
-    // updateColumn(entity, column, options) — the retired shape; the SDK's by-identity overload (column, options) is passed through untouched.
+    // updateColumn(entity, column, options) - the retired shape; the SDK's by-identity overload (column, options) is passed through untouched.
     updateColumn: (args) => (typeof args[0] === 'string' ? [args[0], args[1], withLanguage(args[2]), ...args.slice(3)] : args),
   };
 }

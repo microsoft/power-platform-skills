@@ -29,13 +29,13 @@ function setupFormGrids(run) {
   // upstream "300s cache staleness with async revalidating reads" change: getArtifact, addElement,
   // updateElement, removeElement, moveElement, findElements and queryTree all return Promises now
   // (a read may re-fetch from the server before serving a cached copy). Dropping an `await` here
-  // does NOT throw — a Promise is truthy, so the `|| {}` fallbacks stay dormant and the pure
+  // does NOT throw - a Promise is truthy, so the `|| {}` fallbacks stay dormant and the pure
   // helpers below silently see a Promise instead of an artifact (hasSubgrid -> false -> duplicate
   // sub-grid; findFieldCellPointer -> null -> the field is never pruned). That silence is why
   // scripts/tests/sdk-async-surface.test.js scans this file for bare calls.
 
   // Create a NEW form body: create a MINIMAL form (the adapter seeds one default tab), append each
-  // compiled tab (addElement recursively mints cell/section/tab ids — updateElement does NOT, so a
+  // compiled tab (addElement recursively mints cell/section/tab ids - updateElement does NOT, so a
   // coarse whole-tab insert is the adapter-blessed path), then drop the seed tab at index 0. Every
   // intermediate state keeps >=1 tab, so the structural validator never rejects an empty form.
   const createFormShell = async (def) => {
@@ -46,7 +46,7 @@ function setupFormGrids(run) {
     const tabs = def.tabs || [];
     // Sequential (not Promise.all): tab ORDER is the on-form order, and addElement appends.
     for (const tab of tabs) await provision.addElement('form', art.id, '/tabs', tab);
-    // Drop the adapter's seed tab (my tabs were appended after it) — but ONLY if I actually added at
+    // Drop the adapter's seed tab (my tabs were appended after it) - but ONLY if I actually added at
     // least one tab, so a degenerate spec with an empty `tabs: []` still leaves the valid seed tab
     // rather than a tab-less form the designer can't open.
     if (tabs.length > 0) await provision.removeElement('form', art.id, '/tabs/0');
@@ -74,7 +74,7 @@ function setupFormGrids(run) {
   //
   // A grid that declares no placement (`tab` / `column` / `after` / `before`) goes where it always has: the end
   // of the first tab's first form-column, and is never moved. One that does is put where it says, and a rebuild
-  // CONVERGES it there — see placeGridSection below. `ctx` carries what the topology pass
+  // CONVERGES it there - see placeGridSection below. `ctx` carries what the topology pass
   // resolved on an existing explicit layout ({ topology, sectionTargets }); a form this run created, or an auto
   // layout, has none and resolves the layout's names on the form itself.
   //
@@ -120,7 +120,7 @@ function setupFormGrids(run) {
     return (tab && (tab.columns || [])[Number(t[3])]) || null;
   };
   const columnPointerOfSection = (pointer) => String(pointer).replace(/\/sections\/\d+$/, '');
-  // `/tabs/<ti>/columns/<ci>` → the two indices, for naming the tab and form-column in a report.
+  // `/tabs/<ti>/columns/<ci>` -> the two indices, for naming the tab and form-column in a report.
   const columnIndicesOf = (columnPointer) => {
     const t = String(columnPointer).split('/').filter(Boolean);
     return { ti: Number(t[1]), ci: Number(t[3]) };
@@ -161,8 +161,8 @@ function setupFormGrids(run) {
     return (form.tabs || []).findIndex((t) => String((t && t.name) || '').toLowerCase() === name);
   };
 
-  // The live section a layout section name stands for: the section the topology pass matched it to — which can
-  // carry another name, matched by label or position — else the section of that name, never an engine host that
+  // The live section a layout section name stands for: the section the topology pass matched it to - which can
+  // carry another name, matched by label or position - else the section of that name, never an engine host that
   // shares it. `{ pointer, section }`, or null.
   const deployedSectionByName = (form, name, ctx) => {
     const targets = ctx && ctx.sectionTargets;
@@ -176,8 +176,8 @@ function setupFormGrids(run) {
     return loc ? { pointer: loc.pointer, section: loc.section } : null;
   };
 
-  // The form-column a placed grid belongs in on the live form — where its anchor is, or the tab (and column) it
-  // names — or null when the layout name it is placed by cannot be found there.
+  // The form-column a placed grid belongs in on the live form - where its anchor is, or the tab (and column) it
+  // names - or null when the layout name it is placed by cannot be found there.
   const gridDestination = (form, def, sg, ctx) => {
     const resolved = sg.placement.resolved;
     if (resolved.anchor) {
@@ -191,8 +191,8 @@ function setupFormGrids(run) {
     return { columnPointer: `/tabs/${ti}/columns/${ci}`, tabIndex: ti, anyColumn: resolved.columnIndex === undefined, anchored: false };
   };
 
-  // The live index, in the column at `columnPointer`, of one token of a column's sequence — a section of the
-  // layout or an engine grid section — or undefined when it is not in that column.
+  // The live index, in the column at `columnPointer`, of one token of a column's sequence - a section of the
+  // layout or an engine grid section - or undefined when it is not in that column.
   const tokenIndexIn = (form, columnPointer, token, ctx) => {
     if (token.grid !== undefined) {
       const hit = findGridSection(form, token.grid);
@@ -211,7 +211,7 @@ function setupFormGrids(run) {
   };
 
   // Where an ANCHORED grid goes in its column right now: DIRECTLY beside the nearest token of its sequence toward
-  // its anchor that is already in the column (neighbourOf) — right after it for an `after` grid, right before it
+  // its anchor that is already in the column (neighbourOf) - right after it for an `after` grid, right before it
   // for a `before` grid. `gap` is the insertion point in the column as it stands, i.e. the index the grid would
   // be inserted before. That is where a fresh build puts the grid, so a rebuilt form and a new one agree.
   const anchoredPosition = (form, columnPointer, seq, gridKey, ctx) => {
@@ -222,13 +222,13 @@ function setupFormGrids(run) {
   };
 
   // Put ONE placed grid where the spec says: add its section when it has none, and when the build's own section
-  // for it is somewhere else — the end of the first tab, where an earlier build appended it, behind the Notes
-  // section, in another form-column — MOVE that same section: its id, its control, anything a maker set on it
+  // for it is somewhere else - the end of the first tab, where an earlier build appended it, behind the Notes
+  // section, in another form-column - MOVE that same section: its id, its control, anything a maker set on it
   // travel with it. An anchored grid ends DIRECTLY beside its anchor (anchoredPosition); a grid that names only a
   // tab (and column) is put at the end of that column and, once in it, left where it is.
   //
   // Only the grid moves. The fewest-moves planner the topology pass orders sections with (planOrderMoves) is NOT
-  // used here because it moves whichever section is cheapest — and where the Notes section sits between the
+  // used here because it moves whichever section is cheapest - and where the Notes section sits between the
   // anchor and a grid an older build appended after it, that is the authored section or the timeline, leaving the
   // Notes section in the middle of the form. What a placement never does: touch a grid in a section the build did
   // not create, or move one the spec does not place.
@@ -239,11 +239,11 @@ function setupFormGrids(run) {
     const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
     const shown = `the sub-grid for '${sg.targetEntity}'`;
     if (!dest) {
-      // The tab or section the layout names is not on this form — the spec gate cannot see a deployed form. The
+      // The tab or section the layout names is not on this form - the spec gate cannot see a deployed form. The
       // grid is still added where it always goes, so it is never lost to an unresolvable placement.
       const r = sg.placement.resolved;
       run.reportLayoutSkip(`form ${def.name}: ${shown} was not placed ${r.anchor ? `${r.anchor.side} section '${r.anchor.name}'` : `in tab '${(def.__subgridLayout[r.tabIndex] || {}).name}'`}`
-        + ' — the deployed form has no such section or tab to place it by'
+        + ' \u2014 the deployed form has no such section or tab to place it by'
         + `${existing ? '; it stays where it is' : ', so it was added at the end of the first tab'}. Adjust the layout in the maker.`);
       if (existing) return;
       const sectionsPtr = firstColumnSectionsPointer(form);
@@ -263,7 +263,7 @@ function setupFormGrids(run) {
     if (existing) {
       const name = existing.section.name || `#${existing.si + 1}`;
       const sameColumn = existing.listPointer === listPointer;
-      // Already where the spec puts it — directly beside its neighbour, or in the tab (and form-column) it names:
+      // Already where the spec puts it - directly beside its neighbour, or in the tab (and form-column) it names:
       // nothing to write, and nothing to report either. The report below is advice for a grid that is NOT in place
       // ("move that section"); one that already is has nothing to move, and a notice that repeats on every rebuild
       // is one a maker learns to ignore.
@@ -349,24 +349,24 @@ function setupFormGrids(run) {
   // race. AB#6688905.
   //
   // `buildArtifact` resolves once the form ROW exists, but the SDK persists the workspace copy as two
-  // files — `.maker-workspace/forms/<id>.json` and `.maker-workspace/.metadata/forms/<id>.meta.json`
-  // — and `fetchArtifact` reads the metadata one. Under `mapLimit` several forms are written
+  // files - `.maker-workspace/forms/<id>.json` and `.maker-workspace/.metadata/forms/<id>.meta.json`
+  // - and `fetchArtifact` reads the metadata one. Under `mapLimit` several forms are written
   // concurrently, and the reporter hit the window between them:
   //   UNKNOWN: unknown error, open '...\.maker-workspace\.metadata\forms\<id>.meta.json'
   // with the sibling `.json` already on disk. `UNKNOWN` (not ENOENT) is what Windows reports for a
   // concurrent-access/sharing violation, which is why this matches on the PATH rather than the code
-  // — matching only ENOENT would miss the shape that was actually observed.
+  // - matching only ENOENT would miss the shape that was actually observed.
   //
   // A retry is the correct remedy rather than a workaround: the reporter's second identical run
   // succeeded, so the state is transient by construction, and the build is idempotent. Bounded and
-  // narrow on purpose — a form whose metadata never lands still fails, with a message that names the
+  // narrow on purpose - a form whose metadata never lands still fails, with a message that names the
   // race instead of the bare `UNKNOWN` the operator could do nothing with.
   //
-  // ⚠ THE SDK NOW RETRIES TOO, and this is deliberately kept as a SECOND layer rather than deleted.
+  // \u26a0 THE SDK NOW RETRIES TOO, and this is deliberately kept as a SECOND layer rather than deleted.
   // The vendored `WorkspaceManager` retries `EPERM`/`EACCES`/`EBUSY`/`UNKNOWN` on its own and treats a
   // file deleted between its `exists` probe and its open as absent. Two reasons this outer retry still
   // earns its place: the SDK's authors explicitly decline to call that fix MEASURED (a two-process
-  // harness never reproduced the failure, so the trigger is environmental — an AV scanner or indexer
+  // harness never reproduced the failure, so the trigger is environmental - an AV scanner or indexer
   // holding a handle), and an exhausted SDK budget rethrows the bare `UNKNOWN` unchanged, which is the
   // message the operator could do nothing with. The layering costs nothing on the happy path. Delete
   // this only against evidence that the SDK's budget is sufficient, not merely because it exists.
@@ -384,14 +384,14 @@ function setupFormGrids(run) {
         last = err;
         if (!isWorkspaceMetadataRace(err) || i === attempts - 1) break;
         // Linear, not exponential: the writer is a local file flush, so the wait needed is
-        // milliseconds — a doubling backoff would spend seconds waiting for something already done.
+        // milliseconds - a doubling backoff would spend seconds waiting for something already done.
         // The wait goes through the run's clock; nothing cancels it (the timer it replaced could not be cleared), so its signal is never cancelled.
         await clock.sleep(150 * (i + 1), { cancel: createCancelController().signal });
       }
     }
     if (isWorkspaceMetadataRace(last)) {
       throw refusal(`form ${f && (f.name || f.entity)}: the workspace metadata for this form was still not readable after ${attempts} attempts `
-        + `(${(last && last.message) || last}). The form row itself was created — this is a local workspace write race, not a Dataverse failure. `
+        + `(${(last && last.message) || last}). The form row itself was created \u2014 this is a local workspace write race, not a Dataverse failure. `
         + 'Re-run the same command: the build is idempotent and the metadata will exist on the next run.');
     }
     throw last;

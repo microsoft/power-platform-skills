@@ -63,7 +63,7 @@ function materialise({ root, rev, dest, paths }) {
   const tar = `.${commit}.tar`;
   try {
     git(root, ['archive', '--format=tar', '-o', path.join(dest, tar), commit, '--', ...paths]);
-    // Relative to dest, the working folder: GNU tar (Git for Windows ships one) reads "D:\…" as a remote host "D".
+    // Relative to dest, the working folder: GNU tar (Git for Windows ships one) reads "D:\..." as a remote host "D".
     runSync('tar', ['-xf', tar], { cwd: dest, stdio: ['ignore', 'pipe', 'pipe'] });
   } finally {
     fs.rmSync(path.join(dest, tar), { force: true });

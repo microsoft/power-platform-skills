@@ -15,7 +15,7 @@
 // link included, is passed over first; and a link put there between that look and the open (it would have to guess the random name)
 // is caught by comparing what was opened with what the name holds, before a byte is written.
 //
-// `fs` is the module object and each member is looked up AT CALL (tests replace `fs.openSync`, … with `t.mock.method`); `redact` is
+// `fs` is the module object and each member is looked up AT CALL (tests replace `fs.openSync`, ... with `t.mock.method`); `redact` is
 // the output guard every guarded writer writes through (host/output-redaction.js redactFileData), handed in by the caller, so the
 // caller decides when it was taken. The calls and their order are the ones host/managed-fragments.js made before it moved:
 // lstat, open 'wx', fstat (bigint), lstat (bigint), write, fsync, close.

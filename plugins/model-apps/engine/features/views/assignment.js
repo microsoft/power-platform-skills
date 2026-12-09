@@ -4,11 +4,11 @@
 // performs the reads and the content evaluation and hands their results here.
 //
 // Two kinds of answer are kept strictly apart:
-//   - an OWNER: a declaration whose row is known by an id it holds itself — its managed binding, its viewId pin, or the row read
+//   - an OWNER: a declaration whose row is known by an id it holds itself - its managed binding, its viewId pin, or the row read
 //     at its stable create identity. Exactly one declaration may own a physical row (savedqueryid); two owners of one id is a
 //     conflict, whichever sources the two claims came from.
 //   - a WITNESS: a one-to-one matching of the declarations nobody can attribute onto distinct, unclaimed rows of that name. It proves
-//     that distinct rows COULD satisfy those declarations; it never says which row is whose, so it is never used as an identity —
+//     that distinct rows COULD satisfy those declarations; it never says which row is whose, so it is never used as an identity -
 //     not to edit, adopt, pin, or compare a sub-grid's target against.
 //
 // SavedQuery's physical identity is its savedqueryid, not its name:
@@ -215,8 +215,8 @@ function matchDistinctRows(leftCount, edges, { fixed = [] } = {}) {
   for (const [r, l] of owner) witness[l] = r;
   const size = taken.size + owner.size;
   if (size === leftCount) return { covered: true, size, witness, deficient: null };
-  // König/Hall: from every unmatched declaration, follow any edge to a row and that row's matching back to its declaration.
-  // The declarations reached have, as all their rows, exactly the rows reached — each of them matched — so there is one row fewer
+  // Koenig/Hall: from every unmatched declaration, follow any edge to a row and that row's matching back to its declaration.
+  // The declarations reached have, as all their rows, exactly the rows reached - each of them matched - so there is one row fewer
   // than declarations for every unmatched start.
   const reachedLeft = new Set();
   const reachedRight = new Set();

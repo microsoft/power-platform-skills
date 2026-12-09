@@ -1,9 +1,9 @@
 'use strict';
-// app.verify — read the environment and report which of the spec's artifacts are deployed as declared. Read-only.
+// app.verify - read the environment and report which of the spec's artifacts are deployed as declared. Read-only.
 //
 // The spec is migrated and validated here first, with verification's own leniency (VERIFY_LENIENCY: rules an earlier release did
 // not enforce are warnings, so an app it built can still be verified). A spec that still fails is SPEC_INVALID; its warnings are
-// reported first. Warnings are streamed through `warn` as they are found — a CLI prints them as they happen, a hosted caller reads
+// reported first. Warnings are streamed through `warn` as they are found - a CLI prints them as they happen, a hosted caller reads
 // `warnings`.
 
 const { R } = require('../contract/result-schema.js');
@@ -19,7 +19,7 @@ const { verifyDeployment } = lazyFunctions(() => require('../verify/verify-run.j
 // of an app an earlier release built must still reach its deployment. Every other entry point keeps each of them an error.
 // `relationshipCollisions`: a spec built before the collision gate; the endpoint check names the holder.
 // `columnValues`: the two column rules (an AutoNumber column needs a format; `required` is true, false or "recommended"). They keep a
-// BUILD from misreading a column's declaration, and verification only reads whether each column exists — so the spec of an app built
+// BUILD from misreading a column's declaration, and verification only reads whether each column exists - so the spec of an app built
 // from a value they refuse (an AutoNumber column made as plain text, a `required: "true"` made not required) must still be verified.
 // The warning names the column and the fix for the next build. Not the structural profile: that would also skip the checks of pages
 // and forms that verification relies on.
@@ -33,7 +33,7 @@ const { verifyDeployment } = lazyFunctions(() => require('../verify/verify-run.j
 // --authorize adopt:/overwrite: approval would name both, but verification takes no approval and only reads what was deployed.
 // `sampleDataKeys`: a table's sample rows with no key a re-run can find them by (no unique primary name and no single-column alternate
 // key every row fills), or a key value the same as another's only to Dataverse's collation. A build refuses them, because it could add
-// such a row again on every re-run, but an earlier release built them — and verification reads no sample rows at all. A repeated value
+// such a row again on every re-run, but an earlier release built them - and verification reads no sample rows at all. A repeated value
 // in the chosen key was refused before and stays an error.
 const VERIFY_LENIENCY = Object.freeze({
   profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn', sampleDataKeys: 'warn',
@@ -71,7 +71,7 @@ module.exports = {
   },
   // `input` is the engine's frozen snapshot. The command line's own environment (named read-only by its host, support/local-inputs.js:
   // its stock deployment check stands beside the members) is handed the spec as it is, with the migration and the validator, which only
-  // read it — a second copy of a large spec would only double what the run holds — and its answer is made the caller's own (snapshot.js
+  // read it - a second copy of a large spec would only double what the run holds - and its answer is made the caller's own (snapshot.js
   // `copy.owned`), so nothing in it is a frozen piece of the snapshot. Any other environment is handed, as it always was, copies it may
   // change: the spec copied once before the migration, and the rest of the input.
   async run({ input, ports, warn, failure, CODES, tokens, copy, facts }) {
@@ -107,7 +107,7 @@ module.exports = {
   },  // The answer (result-schema.js): the report of the verify pass and the component inspection (engine/verify/verify-run.js). A
   // check's kind is an engine value (VERIFY_CHECK_KINDS, every kind the checkers emit); its name is what the spec declared, except for
   // the kinds whose name the environment supplied (a page the spec does not list, a managed record's key), which are withheld. A
-  // check's detail and note, a reason, an error and a component problem are diagnostics — a reader's exception text among them.
+  // check's detail and note, a reason, an error and a component problem are diagnostics - a reader's exception text among them.
   result: R.object({
     report: R.object({
       ok: R.boolean,

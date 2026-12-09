@@ -12,7 +12,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 // A dashboard's only identity in an App Spec is its name, and Dataverse neither keeps names unique nor
 // compares them exactly (it ignores case, most accents and trailing spaces), so a lookup by name can
 // return other apps' dashboards too. Every dashboard the build creates is added to the app's solution
-// (the dashboards phase below) — which makes membership the evidence of ownership that the name alone
+// (the dashboards phase below) - which makes membership the evidence of ownership that the name alone
 // cannot give. Used by the build (which of several matches to reuse) and by teardown (which to delete).
 //
 // Returns a Set of bare lower-case ids, or null when there is no solution to ask: none named, a
@@ -26,7 +26,7 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
   if (!solId) return null;
   const wanted = [...new Set((ids || []).map(bare).filter(Boolean))];
   const members = new Set();
-  // In chunks, so the OR-list — and the URL — stays bounded however many name matches there are
+  // In chunks, so the OR-list - and the URL - stays bounded however many name matches there are
   // (findDashboardsByName reads them all). A component appears once per solution, so a chunk of 25
   // ids answers at most 25 rows and `top: 50` never truncates.
   for (let i = 0; i < wanted.length; i += 25) {
@@ -46,7 +46,7 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
 
 // Every dashboard whose name matches `name` (Dataverse's comparison: case, most accents and trailing
 // spaces ignored), as `[{ id, name }]`. The vendored `resolveArtifact('dashboard', { name })` reads ONE
-// page — `top: 10` with no `$orderby`, so the server picks which ten — and with more matches than that
+// page - `top: 10` with no `$orderby`, so the server picks which ten - and with more matches than that
 // the app's own dashboard can sort beyond it, leaving every ownership decision (reuse, check, delete)
 // made without it. So a full page is re-read in full. A reader without resolveArtifact (verify's)
 // always reads in full. This shared identity lookup can find a type-0 dashboard before its first publish (live-verified).
@@ -60,7 +60,7 @@ async function findDashboardsByName(sdk, name) {
   return rows.map((r) => ({ id: String(r.formid), name: String(r.name) }));
 }
 
-// The dashboard a downloaded spec's `dashboards[].dashboardId` pins — the one it was read from — as
+// The dashboard a downloaded spec's `dashboards[].dashboardId` pins - the one it was read from - as
 // `{ id, name }`, or null when this environment has no row with that id (a spec downloaded from another
 // environment, or a dashboard deleted since). A row that exists but is not a dashboard (systemform
 // `type` 0) is a wrong pin and throws: pointing a nav entry at a form would break it. Shared by build,
@@ -72,7 +72,7 @@ async function findPinnedDashboard(sdk, pin) {
   const row = rows && rows[0];
   if (!row) return null;
   if (row.type !== undefined && row.type !== null && Number(row.type) !== 0) {
-    throw refusal(`dashboardId ${id} is a type-${row.type} form, not a dashboard — correct the id, or remove it to find the dashboard by name`);
+    throw refusal(`dashboardId ${id} is a type-${row.type} form, not a dashboard \u2014 correct the id, or remove it to find the dashboard by name`);
   }
   return { id: String(row.formid), name: String(row.name === undefined || row.name === null ? '' : row.name) };
 }

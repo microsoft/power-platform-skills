@@ -4,20 +4,20 @@
 // Why: the copy of the settings file that `pac solution import` is given (solution-settings.js importThroughPac) holds the values the maker filled in - a secret among them - and it is made in the temporary
 // folder, which is the least private place there is: what the folder grants other accounts is INHERITED by everything made inside it, and a shared temporary folder (C:\Windows\Temp, a CI machine's, a
 // remote desktop host's) grants a good deal. The file's own mode does not help on Windows, where Node reads 0o600 as "not read-only" and nothing else. A data fix keeps its plan, its review and its
-// results — business data — in a folder made the same way.
+// results - business data - in a folder made the same way.
 //
-//   POSIX    the folder is opened without following a link, and through that one handle it is looked at, set to 0700 and read back: its mode — every bit of it — and its owner; then its name must still be that
+//   POSIX    the folder is opened without following a link, and through that one handle it is looked at, set to 0700 and read back: its mode - every bit of it - and its owner; then its name must still be that
 //            folder. The file is created exclusively as 0600 (and set to it, which a umask cannot undo), and read back: its mode, its owner, and that it is not a link or a second name of another file.
-//   Windows  the folder's access list is made exactly one entry — full control for the current user — and read back; the file made in it inherits that entry alone, and is read back too. The folder's
+//   Windows  the folder's access list is made exactly one entry - full control for the current user - and read back; the file made in it inherits that entry alone, and is read back too. The folder's
 //            list is set before any file exists and the file's is read before any byte is written, so no value is ever in a place others can read.
 //
-// FAIL CLOSED: anything that cannot be set, or does not read back as it was set — a file system with no access lists (FAT), a tool that cannot be started, another list — is an error with a `reason`,
+// FAIL CLOSED: anything that cannot be set, or does not read back as it was set - a file system with no access lists (FAT), a tool that cannot be started, another list - is an error with a `reason`,
 // and nothing is written. The caller does not run pac then. The error's `reason` is the plugin's own words (a tool, a step, a number) and never a path or a value, so it can be shown as it is.
 //
 // NEVER WIDER, and why. A private folder is locked down again for every file put in it (a data fix writes its plan, its review, its journal and its results into one folder), so the lock-down also runs on
 // a folder that already holds business data. `icacls /reset` gives a folder the list its parent hands down, which is wider than the private one it replaces and which the files inside take on at once,
 // and a process stopped between two steps leaves the folder in a state between. So NOTHING HERE RESETS A LIST, and no list is changed in two steps: a folder that is already the user's alone is not
-// touched, and any other is given the user's list in ONE write — before it, the list it had; after it, the user's alone; at no moment, and after no stop, one that grants any account more than the
+// touched, and any other is given the user's list in ONE write - before it, the list it had; after it, the user's alone; at no moment, and after no stop, one that grants any account more than the
 // list before. What is looked at before a change is also whether the name is a plain folder: a link there is refused, and no call follows one, so no other folder's rules can be changed by putting a
 // link in this one's place. And nothing is written into the folder before it is private.
 //
@@ -25,95 +25,95 @@
 //   E    D:PAI(A;OICI;FA;;;<the user>)    the one text that means "this folder is the user's alone": protected (P: it takes nothing from its parent), one entry, allow (A), handed to the files
 //                                         and folders made inside (OICI), full control (FA), the user. (AI is a marker the system keeps.)
 //   Ef   D:AI(A;ID;FA;;;<the user>)       what a file made in such a folder has: that one entry, handed down (ID).
-// A folder or a file is the user's alone when the WHOLE reply of the program that was asked is exactly the record expected — the path that was asked and E (Ef), character for character. No function
+// A folder or a file is the user's alone when the WHOLE reply of the program that was asked is exactly the record expected - the path that was asked and E (Ef), character for character. No function
 // here takes a list apart, classifies an entry or judges whether a text is a well-formed list: text that Windows writes in a way this did not foresee is then simply "not E", and never a list that
 // was misread as private, nor one that is refused for its looks.
 //   the folder                                   what is done to it                         what is read back, and what follows
-//   made here by non-recursive mkdir, with       ONE `icacls` call: inheritance off and     E: private. Anything else — the folder was made where there is nothing to inherit, and was given
-//   a known identity and a name `cacls` and      the user's grant, in one write             the default list of whoever makes a folder; the call did not work — the EXACT REPLACEMENT
+//   made here by non-recursive mkdir, with       ONE `icacls` call: inheritance off and     E: private. Anything else - the folder was made where there is nothing to inherit, and was given
+//   a known identity and a name `cacls` and      the user's grant, in one write             the default list of whoever makes a folder; the call did not work - the EXACT REPLACEMENT
 //   `icacls` take
-//   any other: it was there already, or its      nothing                                    E: private, and NOTHING IS CHANGED — a second file in the folder, and every folder an earlier
+//   any other: it was there already, or its      nothing                                    E: private, and NOTHING IS CHANGED - a second file in the folder, and every folder an earlier
 //   name is one those programs cannot take                                                  release made private. Anything else: the EXACT REPLACEMENT
 //   first look refused (EPERM)                  verify the parent listing twice, then      first successful look gives the folder's identity; as for any other exact replacement, read back E
 //                                                the EXACT REPLACEMENT
-//   the EXACT REPLACEMENT                        the folder is given exactly E, by its      E: private. Anything else: REFUSED — `the folder's access list is not the current user's alone`.
-//                                                literal path, in one write                 Where it cannot be done: REFUSED — `the folder's access list could not be replaced`
+//   the EXACT REPLACEMENT                        the folder is given exactly E, by its      E: private. Anything else: REFUSED - `the folder's access list is not the current user's alone`.
+//                                                literal path, in one write                 Where it cannot be done: REFUSED - `the folder's access list could not be replaced`
 //   a file made in the folder                    nothing                                    Ef: its bytes are written. Anything else: REFUSED, and the file stays empty
-// WHY THE ONE `icacls` CALL IS ONLY FOR A FOLDER MADE HERE. A folder that this lock-down's own mkdir has just made holds what its parent handed down and nothing of its own — or, where the parent
-// hands nothing down, its maker's default list — and for both, taking inheritance off and granting the user in one write is never wider. A folder that was THERE can hold anything: an inherited deny
+// WHY THE ONE `icacls` CALL IS ONLY FOR A FOLDER MADE HERE. A folder that this lock-down's own mkdir has just made holds what its parent handed down and nothing of its own - or, where the parent
+// hands nothing down, its maker's default list - and for both, taking inheritance off and granting the user in one write is never wider. A folder that was THERE can hold anything: an inherited deny
 // beside an allow of its own for an overlapping account, which that call would turn into the allow alone. Such a folder is never given a call that depends on what it holds: its list is replaced
-// whole, by a write that is the same whatever was there. So what a program REPLIES can never cause a wrong change — a reply is compared, and is used for nothing else.
-//   whoami /user /fo csv /nh              the current user's SID — never the account NAME, which is localised and not always unique
+// whole, by a write that is the same whatever was there. So what a program REPLIES can never cause a wrong change - a reply is compared, and is used for nothing else.
+//   whoami /user /fo csv /nh              the current user's SID - never the account NAME, which is localised and not always unique
 //   icacls <dir> /inheritance:r /grant:r *<SID>:(OI)(CI)F /L
 //                                         THE ONE CALL (measured: a reader polling the list across some 400 calls saw the list before and the list after, never one between). `/inheritance:r`
 //                                         removes every inherited entry and stops the folder inheriting; `/grant:r` gives the user full control that a file made in the folder inherits (`*` makes
 //                                         icacls read the SID as a SID); `/L` keeps it off a link's target. A call that did not work changed nothing, and is not the end: the replacement follows.
 //   cacls <path> /S /L                    WHERE A LIST IS READ: from the STANDARD OUTPUT of the program that reads it, as SDDL. Nothing about a list is written to disk, so there is no file
 //                                         another account could rewrite before it is read, and none a stopped run leaves behind. `icacls` prints a list only in the words of the system's language
-//                                         and writes SDDL only to a file (`/save`); `cacls /S` is the one program of the system's that PRINTS it (some 15–40 ms): the path, a space, the list in
+//                                         and writes SDDL only to a file (`/save`); `cacls /S` is the one program of the system's that PRINTS it (some 15-40 ms): the path, a space, the list in
 //                                         double quotes, CR LF and an empty line. It prints the name it FOUND (asked for `C:\work\plan.` or `C:\work\PLAN` it prints `C:\work\plan`), so a reply
-//                                         about another name is not the record expected. It is DEPRECATED — its own page says so and names icacls — so where it cannot be started, the lists are
+//                                         about another name is not the record expected. It is DEPRECATED - its own page says so and names icacls - so where it cannot be started, the lists are
 //                                         read through the helper below, for the rest of the process.
-//   A PATH `cacls` CANNOT TAKE (namedForFastPath, asked for every path named to a program — the folder's, and a file's just the same): one Win32 spells another way, or one that is not ASCII. Node
-//                                         opens a path as it is written — it makes a folder named `plan.` beside `plan` — while Win32, and so `cacls` and `icacls`, drop a name's trailing dots
+//   A PATH `cacls` CANNOT TAKE (namedForFastPath, asked for every path named to a program - the folder's, and a file's just the same): one Win32 spells another way, or one that is not ASCII. Node
+//                                         opens a path as it is written - it makes a folder named `plan.` beside `plan` - while Win32, and so `cacls` and `icacls`, drop a name's trailing dots
 //                                         and spaces and take a device's name for the device. And a name outside ASCII does not come back from `cacls` as it went in (the console's code page:
-//                                         `café` as other bytes, a name outside it as `??`), so its reply cannot be compared. Such a path — every path under a profile like `C:\Users\José` — is
+//                                         `caf\u00e9` as other bytes, a name outside it as `??`), so its reply cannot be compared. Such a path - every path under a profile like `C:\Users\Jos\u00e9` - is
 //                                         read through the helper, by its literal name.
-//   THE HELPER                            host/windows-access-helper.js: ONE Windows PowerShell per thread that uses it — the plugin's own callers are on the main thread, so one per process —
+//   THE HELPER                            host/windows-access-helper.js: ONE Windows PowerShell per thread that uses it - the plugin's own callers are on the main thread, so one per process -
 //                                         started when it is first needed and bounded (a time-out for its start and for every request, a limit on what it may print, ended on any answer
 //                                         that is not one, and with its thread and the process). It does three things: it reads the access section of a path's descriptor by the
-//                                         path's literal name (`\\?\C:\work\plan.`, the form Node itself opens) — the reply certifies only when it names that very path and its access section is
-//                                         exactly E (Ef), which is never empty; it does THE EXACT REPLACEMENT — the folder, looked at first (a link, or what is not a folder, is left alone), is
+//                                         path's literal name (`\\?\C:\work\plan.`, the form Node itself opens) - the reply certifies only when it names that very path and its access section is
+//                                         exactly E (Ef), which is never empty; it does THE EXACT REPLACEMENT - the folder, looked at first (a link, or what is not a folder, is left alone), is
 //                                         given the list `D:PAI(A;OICI;FA;;;<SID>)` through that very item, in one write (measured with a polling reader and with a stop after every step: the
 //                                         list before or the user's alone, never one between; the files in the folder take on the entry the new list hands down); and it says how the machine
 //                                         writes an account. What is kept between two requests is the helper, and how the machine writes the user: NEVER what a folder or a file was found to be
-//                                         — each private file reads its folder, and itself, again.
-//   HOW E IS WRITTEN FOR THE USER         with the user's SID in full, as `whoami` gave it — which is what the three calls of the releases before this left on a folder, as `cacls` prints it
+//                                         - each private file reads its folder, and itself, again.
+//   HOW E IS WRITTEN FOR THE USER         with the user's SID in full, as `whoami` gave it - which is what the three calls of the releases before this left on a folder, as `cacls` prints it
 //                                         (pinned with the real programs: private-folder-lockdown.test.js), so a folder such a release made private is found private and not touched. Five accounts
-//                                         the system writes by a two-letter name instead: the three service accounts (SY, LS, NS: S-1-5-18, -19, -20 — a CI agent running as LocalSystem) and the
-//                                         machine's OWN Administrator and Guest (LA, LG: the RIDs 500 and 501 of the machine's own account domain — the account a virtual machine or a CI runner is
-//                                         made with). A RID proves nothing — every domain has an Administrator 500, written in full — so for a SID that COULD be one of the five the machine is
+//                                         the system writes by a two-letter name instead: the three service accounts (SY, LS, NS: S-1-5-18, -19, -20 - a CI agent running as LocalSystem) and the
+//                                         machine's OWN Administrator and Guest (LA, LG: the RIDs 500 and 501 of the machine's own account domain - the account a virtual machine or a CI runner is
+//                                         made with). A RID proves nothing - every domain has an Administrator 500, written in full - so for a SID that COULD be one of the five the machine is
 //                                         asked, once per process and without a file, how it writes E for that SID. Its answer is taken only when it is E with the SID in full, or E with the ONE
 //                                         name the table below gives for that SID; any other answer is not kept, and the folder is refused.
 // See: https://learn.microsoft.com/windows-server/administration/windows-commands/icacls , https://learn.microsoft.com/windows-server/administration/windows-commands/cacls (deprecated),
 //      https://learn.microsoft.com/windows-server/administration/windows-commands/whoami , https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format ,
 //      https://learn.microsoft.com/windows/win32/secauthz/sid-strings and https://learn.microsoft.com/windows/win32/fileio/naming-a-file
 //
-// A FOLDER THAT CANNOT BE LOOKED AT. The name is looked at before anything else (identity first), and Node 20 opens a folder to look at it — which a list that lets the user in nowhere refuses
+// A FOLDER THAT CANNOT BE LOOKED AT. The name is looked at before anything else (identity first), and Node 20 opens a folder to look at it - which a list that lets the user in nowhere refuses
 // (EPERM): an empty list, as the three calls of an earlier release left behind when they were stopped between the second and the third. (Node 22 and later ask the folder's parent, and can
-// look.) The look is then made by other means, which need nothing of the folder: its PARENT is listed, and the name must be there exactly once, as a directory — a junction and a symbolic link
+// look.) The look is then made by other means, which need nothing of the folder: its PARENT is listed, and the name must be there exactly once, as a directory - a junction and a symbolic link
 // are both listed as links (measured on Node 20, 22 and 26), and are refused. The parent is listed again right before the folder is given the user's list whole by the helper, which looks at the item itself and leaves a
-// link or what is not a folder alone — after which it can be looked at, and everything goes on as for any folder: its identity, the read-back. A parent that cannot be listed, a name that is
+// link or what is not a folder alone - after which it can be looked at, and everything goes on as for any folder: its identity, the read-back. A parent that cannot be listed, a name that is
 // not listed as a plain directory: refused, with the look's own failure, and nothing changed.
 // After `EPERM` on the first look, another plain directory can take the name before the first successful look after replacement because the parent listing supplies no file ID, the same window the base had.
 //
 // WHAT THIS CANNOT BIND (stated limits). Node gives no handle on a folder to read its rules through, to make a file relative to, or to learn its owner from:
 //   - the folder is named by its PATH in every call. The name is looked at before every change and before and after every read (a plain folder, and the same one: device and file number), and `/L`
-//     keeps every call off a link's target — but an account that may rename entries in the folder's PARENT can put another folder at the name between two looks, or after the last. The file is then
+//     keeps every call off a link's target - but an account that may rename entries in the folder's PARENT can put another folder at the name between two looks, or after the last. The file is then
 //     made in that folder (pinned for POSIX, where it is the same: private-folder-lockdown.test.js). The lock-down protects a folder whose parent other accounts cannot write; a workspace whose parent
 //     they can is not refused, because nearly every temporary folder is one.
-//   - Windows: THE OWNER IS NOT READ. "Never wider" is about what the access list grants to accounts other than the user. A folder's owner other than the user — a folder made by an elevated user is
-//     owned by Administrators, so requiring the user as owner would refuse what earlier releases made private — keeps an owner's implicit rights: to read the list and to rewrite it, whatever it says.
+//   - Windows: THE OWNER IS NOT READ. "Never wider" is about what the access list grants to accounts other than the user. A folder's owner other than the user - a folder made by an elevated user is
+//     owned by Administrators, so requiring the user as owner would refuse what earlier releases made private - keeps an owner's implicit rights: to read the list and to rewrite it, whatever it says.
 //     And replacing a list that held an OWNER RIGHTS entry, which is how those implicit rights are taken away, gives them back. POSIX reads the owner (uid) through the handle.
-//   - Windows: WHERE WINDOWS POWERSHELL CANNOT BE USED — it cannot be started, is blocked, or is restricted in its language — there is no exact replacement and no helper. A folder that
+//   - Windows: WHERE WINDOWS POWERSHELL CANNOT BE USED - it cannot be started, is blocked, or is restricted in its language - there is no exact replacement and no helper. A folder that
 //     is already E is found private there as anywhere (what a folder made here needs is said below). REFUSED there, where the releases before this made the folder private in three steps: a folder that was there
 //     already and is not E, a folder made here that the one call of icacls does not leave certified as E (below), a path `cacls` cannot take, and a user the machine writes by a two-letter name. And a folder asked for in another letter case than it is stored in: `cacls` prints the stored spelling, so it is read by its literal name, which is the helper's.
 //     WHEN THE PLUGIN'S OWN FOLDERS NEED IT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder, makePrivateTempFolder). THE
 //     RULE: after the one call of icacls, the folder is read back. Where that read certifies it as exactly E, it needs NO REPLACEMENT - even where certifying it asked the helper how the machine
 //     writes a user the table has a two-letter name for (the machine's own Administrator, `LA`: whoami, icacls, cacls, helper.spell, cacls), or read through the helper a path `cacls` cannot take.
 //     Where the read finds a list that is not E, or finds NO list (`cacls` exits with a failure, or the helper reads nothing), the list is replaced whole through the helper and read back again,
-//     and a folder that then reads back E is private. Where any step fails — the helper gives no usable answer to how the user is written, prints more than an answer can be, or does
-//     not replace (as where it cannot be started), or the read-back is not E — the folder is REFUSED, and NOTHING IS ROLLED BACK: a write that completed before the failure (the one call of
+//     and a folder that then reads back E is private. Where any step fails - the helper gives no usable answer to how the user is written, prints more than an answer can be, or does
+//     not replace (as where it cannot be started), or the read-back is not E - the folder is REFUSED, and NOTHING IS ROLLED BACK: a write that completed before the failure (the one call of
 //     icacls, the replacement) stays as it was written. (makePrivateTempFolder then removes the empty folder it made, where the name is still that folder; makePrivateFolder leaves it.)
 //     Nothing about the parent is read to decide this: only what the folder
 //     reads back. What the one call leaves depends on what the folder holds and on the file system, so the following are OBSERVATIONS, measured for the lists tested
 //     (private-folder-lockdown.test.js, helpers/windows-parent-kinds.js), and not guarantees that follow from a parent's flags alone:
-//       - under a parent whose list is auto-inherited (`D:AI(…)`, `D:PAI(…)`, as icacls, .NET and Explorer write a list — an app folder's usually is), the new folder held the entries handed
+//       - under a parent whose list is auto-inherited (`D:AI(...)`, `D:PAI(...)`, as icacls, .NET and Explorer write a list - an app folder's usually is), the new folder held the entries handed
 //         down as inherited ones, the call took them all away, and the folder read back E: no helper;
-//       - under a parent whose list is NOT auto-inherited (`D:(…)`, `D:P(…)`: a user profile's own folder is written so, and with it the profile's default temporary folder,
-//         `%LOCALAPPDATA%\Temp` — a hosted Windows runner's temporary folder among them) handing down SYSTEM, Administrators and the user: on NTFS the call kept those entries, protected
+//       - under a parent whose list is NOT auto-inherited (`D:(...)`, `D:P(...)`: a user profile's own folder is written so, and with it the profile's default temporary folder,
+//         `%LOCALAPPDATA%\Temp` - a hosted Windows runner's temporary folder among them) handing down SYSTEM, Administrators and the user: on NTFS the call kept those entries, protected
 //         (never wider than the folder was made), so the folder did not read back E and was replaced whole; on ReFS the call took them away, and the folder read back E. A parent whose
-//         list is not auto-inherited and hands down another list — the user's own full grant alone, say — is not covered by these observations: what the folder reads back decides.
+//         list is not auto-inherited and hands down another list - the user's own full grant alone, say - is not covered by these observations: what the folder reads back decides.
 //     A folder made where its parent hands nothing down holds its maker's default list as entries of its own, which the call keeps. The helper is needed too when the call fails, when the
 //     folder's path is one `cacls` cannot take or is given in another letter case than stored, when the first look returns EPERM, and for a user the machine writes by a two-letter name.
 //   - nothing here keeps out another program that runs as the same user.
@@ -151,9 +151,9 @@ function parseUserSid(output) {
 const folderList = (account) => `D:PAI(A;OICI;FA;;;${account})`;
 const fileList = (account) => `D:AI(A;ID;FA;;;${account})`;
 
-// THE TABLE: the ONE two-letter name the system may write for a SID a user can have — or null, which is every ordinary user: a domain's, a local one, an Azure AD one.
+// THE TABLE: the ONE two-letter name the system may write for a SID a user can have - or null, which is every ordinary user: a domain's, a local one, an Azure AD one.
 //   S-1-5-18, -19, -20                the three service accounts: the same SID on every machine
-//   S-1-5-21-<a>-<b>-<c>-500, -501    "Local administrator" and "Local guest" — of THIS machine's own account domain only, which the machine knows and the SID does not say
+//   S-1-5-21-<a>-<b>-<c>-500, -501    "Local administrator" and "Local guest" - of THIS machine's own account domain only, which the machine knows and the SID does not say
 // See: https://learn.microsoft.com/windows/win32/secauthz/sid-strings and https://learn.microsoft.com/windows/win32/secauthz/well-known-sids
 const SERVICE_NAMES = Object.freeze({ 'S-1-5-18': 'SY', 'S-1-5-19': 'LS', 'S-1-5-20': 'NS' });
 function twoLetterName(sid) {
@@ -162,7 +162,7 @@ function twoLetterName(sid) {
   return account ? (account[1] === '500' ? 'LA' : 'LG') : null;
 }
 
-// What answers nothing: the helper of a caller that gave its own programs (`deps.run`, a test's stand-in) and no helper — the machine's own is never asked on behalf of a stand-in.
+// What answers nothing: the helper of a caller that gave its own programs (`deps.run`, a test's stand-in) and no helper - the machine's own is never asked on behalf of a stand-in.
 const NO_HELPER = Object.freeze({ read: () => null, replace: () => false, spell: () => null });
 
 // Where the tools are looked up: the Windows folder's System32, and nowhere else. The Windows folder is what the environment names (SystemRoot, else windir); a PATH is never consulted, since a folder
@@ -179,7 +179,7 @@ function windowsTools(deps) {
   tools.runner = run;
   const own = deps.run ? NO_HELPER : require('./windows-access-helper.js');
   const given = deps.helper || own;
-  // A helper that printed more than its bounds is not a helper without an answer: that request FAILS (host/windows-access-helper.js), and the lock-down ends with it — a folder is not taken
+  // A helper that printed more than its bounds is not a helper without an answer: that request FAILS (host/windows-access-helper.js), and the lock-down ends with it - a folder is not taken
   // for "not the user's alone" on the strength of it, so nothing is replaced and no file is made.
   const asked = (request) => {
     try {
@@ -193,7 +193,7 @@ function windowsTools(deps) {
   return tools;
 }
 
-// What a tool that did not do its work says: which tool, and the code or the status — never what the tool printed, which can name a path or an account.
+// What a tool that did not do its work says: which tool, and the code or the status - never what the tool printed, which can name a path or an account.
 function toolFailure(tool, result) {
   if (!result || result.error) return privateError(`${tool} could not be started: ${(result && result.error && (result.error.code || result.error.name)) || 'Error'}`);
   return privateError(`${tool} exited ${result.status}`);
@@ -208,16 +208,16 @@ function currentUserSid(tools) {
   return sid;
 }
 
-// Whether Win32 — and so `cacls` and `icacls` — names something else by `dir` than Node does. Node opens a path as it is written (it adds the `\\?\` prefix, under which nothing is spelled another
-// way); Win32 drops the dots and spaces a name ends in, and takes a name that is a device's — NUL, COM1, `aux.txt` — for the device. A path that already has that prefix, or is of the device namespace
+// Whether Win32 - and so `cacls` and `icacls` - names something else by `dir` than Node does. Node opens a path as it is written (it adds the `\\?\` prefix, under which nothing is spelled another
+// way); Win32 drops the dots and spaces a name ends in, and takes a name that is a device's - NUL, COM1, `aux.txt` - for the device. A path that already has that prefix, or is of the device namespace
 // (`\\.\`), is not one to hand to those programs either. https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions
 const DEVICE_NAME = /^(?:CON|PRN|AUX|NUL|COM[0-9\u00b9\u00b2\u00b3]|LPT[0-9\u00b9\u00b2\u00b3]|CONIN\$|CONOUT\$)(?:[ .:].*)?$/i;
 function win32Respells(dir) {
   const text = String(dir);
   return /^[\\/]{2}[?.][\\/]/.test(text) || text.split(/[\\/]/).some((part) => part !== '.' && part !== '..' && (/[. ]$/.test(part) || DEVICE_NAME.test(part)));
 }
-// Whether `target` — the folder, or a file in it — may be named to `cacls` and `icacls`: Win32 spells it as Node does, AND it is ASCII. A name outside ASCII does not come back from `cacls` as it
-// went in: a program started here writes in the console's code page (measured, code page 437: `café` comes back as the bytes 63 61 66 82, and a name outside the Latin range as `??`), so its reply
+// Whether `target` - the folder, or a file in it - may be named to `cacls` and `icacls`: Win32 spells it as Node does, AND it is ASCII. A name outside ASCII does not come back from `cacls` as it
+// went in: a program started here writes in the console's code page (measured, code page 437: `caf\u00e9` comes back as the bytes 63 61 66 82, and a name outside the Latin range as `??`), so its reply
 // cannot be compared with the path that was asked. Asked before EVERY call of those programs, for the path that call names.
 const namedForFastPath = (target) => !/[^\x20-\x7e]/.test(String(target)) && !win32Respells(target);
 
@@ -229,7 +229,7 @@ function machineOf(key) {
 }
 
 // How this machine writes the user in a list, for a SID the table gives a two-letter name: the SID in full, or that name. The machine is asked once per process, and what it answers is never
-// put into a text: it only says WHICH of the two texts made here is the machine's. No usable answer — no Windows PowerShell, or an answer that is neither text — is the end of the lock-down.
+// put into a text: it only says WHICH of the two texts made here is the machine's. No usable answer - no Windows PowerShell, or an answer that is neither text - is the end of the lock-down.
 function writtenAs(tools, sid, name) {
   const known = machineOf(tools.helper.key).written;
   if (!known.has(sid)) {
@@ -240,8 +240,8 @@ function writtenAs(tools, sid, name) {
   return known.get(sid);
 }
 
-// Whether `target` has EXACTLY the list `list` makes for the current user — E for a folder, Ef for a file. THE SID IN FULL IS TRIED FIRST, for every user: a list that holds it so is the user's
-// alone, and nobody is asked anything — so a user whose SID the table has a name for but which Windows prints in full (another domain's Administrator) needs no Windows PowerShell. Only when
+// Whether `target` has EXACTLY the list `list` makes for the current user - E for a folder, Ef for a file. THE SID IN FULL IS TRIED FIRST, for every user: a list that holds it so is the user's
+// alone, and nobody is asked anything - so a user whose SID the table has a name for but which Windows prints in full (another domain's Administrator) needs no Windows PowerShell. Only when
 // that is not what is there, and the SID is one of the table's, is the machine asked how it writes the user; a name it gives is then tried, and is tried first from then on. `read` is the
 // exact comparison, between two looks at the folder.
 function userAlone(tools, sid, target, list, read) {
@@ -252,12 +252,12 @@ function userAlone(tools, sid, target, list, read) {
   return writtenAs(tools, sid, name) === name && read(target, list(name));
 }
 
-// Whether the access list of `target` — the folder, or a file in it — is EXACTLY `expected`: the whole reply of the program asked is the record for that path with that list, and nothing else.
+// Whether the access list of `target` - the folder, or a file in it - is EXACTLY `expected`: the whole reply of the program asked is the record for that path with that list, and nothing else.
 //   C:\work\plan "D:PAI(A;OICI;FA;;;S-1-12-1-1111111111-2222222222-3333333333-4444444444)"      what `cacls C:\work\plan /S /L` prints, then CR LF and an empty line
 // THE PATH IS NAMED, AND COMPARED, IN ITS ABSOLUTE FORM (path.resolve: a step on the text, and no call to the file system): `cacls` prints the absolute path for a relative one. And it prints
-// the name as it is STORED — asked for `C:\WORK\PLAN` it prints `C:\work\plan` — so a reply that does not begin with the path as it was asked is no record of it, whatever it holds: the
-// list is then read by the path's literal name, through the helper, whose answer is compared as exactly. Every other reply — another list, no list (`D:NO_ACCESS_CONTROL`), two records, a
-// status — is "no", and is looked at no further.
+// the name as it is STORED - asked for `C:\WORK\PLAN` it prints `C:\work\plan` - so a reply that does not begin with the path as it was asked is no record of it, whatever it holds: the
+// list is then read by the path's literal name, through the helper, whose answer is compared as exactly. Every other reply - another list, no list (`D:NO_ACCESS_CONTROL`), two records, a
+// status - is "no", and is looked at no further.
 function certified(tools, target, expected) {
   const asked = path.resolve(target);
   const machine = machineOf(tools.runner);
@@ -272,7 +272,7 @@ function certified(tools, target, expected) {
       machine.noCacls = true;
     }
   }
-  // The form of the path Node's own file calls open: `\\?\C:\work\plan.` — a name as it is written.
+  // The form of the path Node's own file calls open: `\\?\C:\work\plan.` - a name as it is written.
   const literal = path.toNamespacedPath(asked);
   const read = tools.helper.read(literal);
   return Boolean(read) && read.name === literal && read.access === expected;
@@ -296,7 +296,7 @@ function plainFolder(fsx, dir) {
   return `${at.dev}:${at.ino}`;
 }
 
-// The same look, made through the folder's PARENT — for a folder that cannot be looked at itself (see the top of this file): whether the parent lists the name exactly once, as a directory
+// The same look, made through the folder's PARENT - for a folder that cannot be looked at itself (see the top of this file): whether the parent lists the name exactly once, as a directory
 // that is not a link. A listing names an entry's kind from the entry itself, so it needs nothing of the folder; a junction and a symbolic link are listed as links. Names are compared without
 // their case, as the file system compares them, and two entries that differ only in case (a folder that tells them apart) are not one entry. A parent that cannot be listed is a "no".
 function listedAsPlainFolder(fsx, dir) {
@@ -333,14 +333,14 @@ function lockDownWindows(dir, deps, creation = null) {
   const tools = windowsTools(deps);
   const sid = currentUserSid(tools);
   if (first === null) {
-    // Its list lets the user in nowhere, so no list is narrower: the folder is given the user's list whole — looked at through its parent once more, right before — and can then be looked
+    // Its list lets the user in nowhere, so no list is narrower: the folder is given the user's list whole - looked at through its parent once more, right before - and can then be looked
     // at as any folder is. What follows is what follows for any folder: its identity from here on, and the read-back.
     if (!listedAsPlainFolder(fsx, dir)) throw unseen;
     if (!tools.helper.replace(path.toNamespacedPath(path.resolve(dir)), folderList(sid))) throw privateError("the folder's access list could not be replaced");
     first = plainFolder(fsx, dir);
     if (creation) creation.identity = first;
   }
-  // IDENTITY FIRST. What is at the name NOW must still be the plain folder that was looked at first. Asked before every change, and before AND after every read — of the folder's list and of a
+  // IDENTITY FIRST. What is at the name NOW must still be the plain folder that was looked at first. Asked before every change, and before AND after every read - of the folder's list and of a
   // file's: a list read while a link, or another folder, stood at the name is the list of that. A look that fails is the end of the lock-down: nothing is changed after it, whatever was read.
   const same = () => {
     if (plainFolder(fsx, dir) !== first) throw lostFolder('the folder is not the folder that was looked at');
@@ -399,10 +399,10 @@ function asked(what, call) {
 function lockDownPosix(dir, deps, made = null) {
   const fsx = deps.fs || fs;
   const uid = posixUser(deps);
-  // Whose the folder is cannot be checked where the system does not say who the current user is: that is refused, not skipped — a folder that is somebody else's stays theirs to open whatever its mode.
+  // Whose the folder is cannot be checked where the system does not say who the current user is: that is refused, not skipped - a folder that is somebody else's stays theirs to open whatever its mode.
   if (uid === undefined || uid === null) throw privateError("the folder's owner cannot be checked on this system");
   // ONE handle (see the top of this file). A look at the name followed by a change by name are two steps, and a link put at the name between them makes chmod change what the link points at. The folder
-  // is opened instead — as a folder, and never through a link: the open itself refuses one — and what is looked at, changed and read back is what that handle is on, whatever the name leads to meanwhile.
+  // is opened instead - as a folder, and never through a link: the open itself refuses one - and what is looked at, changed and read back is what that handle is on, whatever the name leads to meanwhile.
   const { O_RDONLY, O_DIRECTORY, O_NOFOLLOW } = fsx.constants || {};
   if (![O_RDONLY, O_DIRECTORY, O_NOFOLLOW].every(Number.isInteger)) throw privateError('this system cannot open a folder without following a link');
   let fd;
@@ -423,7 +423,7 @@ function lockDownPosix(dir, deps, made = null) {
     asked("the folder's permissions could not be set", () => fsx.fchmodSync(fd, 0o700));
     const after = asked('the folder could not be looked at', () => fsx.fstatSync(fd));
     if (!after.isDirectory()) throw privateError('the folder is not a plain folder');
-    // Every permission bit, the set-user-id, set-group-id and sticky bits too (0o7000): a folder that keeps one of them is not 0700 — a set-group-id folder hands its group to what is made in it.
+    // Every permission bit, the set-user-id, set-group-id and sticky bits too (0o7000): a folder that keeps one of them is not 0700 - a set-group-id folder hands its group to what is made in it.
     if ((after.mode & 0o7777) !== 0o700) throw privateError("the folder's permissions are not 0700 after they were set");
     if (after.uid !== uid) throw privateError("the folder is not the current user's");
     // The file is made by NAME, so the name must still be the folder that was set: the same device and file number, and not a link. (What a name can become AFTER this look is the limit the top of
@@ -502,7 +502,7 @@ function makePrivateFolder(dir, deps = {}) {
 }
 
 // Windows: `C:\work\plan\` and `C:\work\plan/` -> `C:\work\plan` (both characters separate names there). Elsewhere only `/` does: `/tmp/plan//` -> `/tmp/plan`, and `/tmp/plan\` is left as it
-// is — a backslash is a character of a name, and `plan\` is another folder than `plan`. A root (`/`, `C:\`) is left as it is: without its separator it is another path, or none.
+// is - a backslash is a character of a name, and `plan\` is another folder than `plan`. A root (`/`, `C:\`) is left as it is: without its separator it is another path, or none.
 function withoutTrailingSeparators(dir, windows) {
   const bare = String(dir).replace(windows ? /[\\/]+$/ : /\/+$/, '');
   return bare === '' || (windows && /^[A-Za-z]:$/.test(bare)) ? dir : bare;
@@ -512,7 +512,7 @@ function withoutTrailingSeparators(dir, windows) {
 const TEMP_NAME_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const TEMP_NAME_TRIES = 10;
 
-// Which folder is at a name — its full device and file numbers — or null for a link, for what is not a folder, and for what cannot be looked at.
+// Which folder is at a name - its full device and file numbers - or null for a link, for what is not a folder, and for what cannot be looked at.
 const lostFolder = (reason) => Object.assign(privateError(reason), { identityLost: true });
 const notTheFolderMade = () => lostFolder('the folder is not the folder that was made');
 function folderAt(fsx, dir) {
@@ -563,7 +563,7 @@ function makePrivateTempFolder(start, deps = {}) {
   }
 }
 
-// A file created EXCLUSIVELY under its name (`wx`: a name that is already there — a file, a link — is never written through) and EMPTY, checked before its first byte, and then written in one go.
+// A file created EXCLUSIVELY under its name (`wx`: a name that is already there - a file, a link - is never written through) and EMPTY, checked before its first byte, and then written in one go.
 function writeExclusive(fsx, folder, file, bytes) {
   const fd = fsx.openSync(file, 'wx', 0o600);
   try {

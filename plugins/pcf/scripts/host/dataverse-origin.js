@@ -8,18 +8,18 @@
 const { dataverseOrigin, requireDataverseOrigin } = require('../../engine/contract/dataverse-origin.js');
 
 // Every path handed to `dataverseRequest` must stay under this root. `dataverse-request.js` is an
-// escape hatch an agent drives with free text, so a path such as "../../../XRMServices/…" must not
+// escape hatch an agent drives with free text, so a path such as "../../../XRMServices/..." must not
 // reach another endpoint with the user's token. The origin cannot move: the validated origin is
-// followed by `/api/…`, so everything the caller adds is path, query or fragment (an absolute URL
+// followed by `/api/...`, so everything the caller adds is path, query or fragment (an absolute URL
 // passed as the path stays text under the root). The path can move, in two places:
 //   1. The client. `makeRequest` sends the WHATWG-parsed `pathname`, and the parser resolves `.` and
 //      `..` segments, their percent-encoded spellings (`%2e%2e`, `.%2E`) and, for https, `\` as `/`.
 //      See https://url.spec.whatwg.org/#double-dot-path-segment
 //   2. The server. Measured on a live environment: Dataverse decodes `%2F` and `%5C` (either case)
 //      into separators once, then resolves dot segments again:
-//        "..%2Fv9.0%2FWhoAmI"  → served /api/data/v9.0/WhoAmI (200)
-//        "..%5Cv9.0%5CWhoAmI"  → served /api/data/v9.0/WhoAmI (200)
-//        "%252e%252e/…"        → 404 (decoded once only)
+//        "..%2Fv9.0%2FWhoAmI"  -> served /api/data/v9.0/WhoAmI (200)
+//        "..%5Cv9.0%5CWhoAmI"  -> served /api/data/v9.0/WhoAmI (200)
+//        "%252e%252e/..."        -> 404 (decoded once only)
 //      `%u002f`, an overlong `%c0%af` and a fullwidth solidus were not read as separators, and a `..`
 //      followed by `%00`, `%09`, `%20` or `;` was not read as `..` (400 or 404, never the parent).
 // So both readings are checked. A leading slash stays allowed: Dataverse answers

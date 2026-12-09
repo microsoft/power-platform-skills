@@ -1,12 +1,12 @@
 'use strict';
 // The engine's own URL parser: the `url` port (engine/ports/url.js) for a host that has no parser of its own, such as a bare V8
 // isolate, which has no URL global. It is the WHATWG URL Standard's basic URL parser (https://url.spec.whatwg.org/#concept-basic-url-parser)
-// cut down to the URLs the engine judges — `http` and `https` — and it answers the eleven facts engine/support/url-facts.js defines,
+// cut down to the URLs the engine judges - `http` and `https` - and it answers the eleven facts engine/support/url-facts.js defines,
 // or null where the Standard says parsing fails, exactly as Node's `new URL(text, base)` does
 // (url-parse.test.js holds it to engine/support/url-facts.corpus.json and to Node's URL over a generated set).
 //
 // Its grammar, and what lies outside it:
-//   scheme    http and https. Any other scheme, of the input or of the base, is outside (file, ws, ftp, mailto, javascript, …):
+//   scheme    http and https. Any other scheme, of the input or of the base, is outside (file, ws, ftp, mailto, javascript, ...):
 //             each has rules of its own (an opaque path, a drive letter, another default port) this parser does not carry.
 //   host      an ASCII domain or an IPv4 address in any of the forms the Standard reads (dotted, fewer parts, hex `0x`, octal `0`).
 //             Outside: a bracketed IPv6 address (any `[` or `]` in the host), any non-ASCII code point in the host, any byte at
@@ -32,7 +32,7 @@ const { encodeUtf8 } = require('./utf8.js');
 const SCHEMES = Object.freeze({ http: '80', https: '443' });
 const EOF = '';
 
-// A code point is in a percent-encode set when the set's predicate holds for it (URL Standard §1.3). Code points above U+007E
+// A code point is in a percent-encode set when the set's predicate holds for it (URL Standard section 1.3). Code points above U+007E
 // are in every set; each set adds ASCII ones. Lists: https://url.spec.whatwg.org/#percent-encoded-bytes
 const inC0Control = (cp) => cp < 0x20 || cp > 0x7e;
 const inFragment = (cp) => inC0Control(cp) || cp === 0x20 || cp === 0x22 || cp === 0x3c || cp === 0x3e || cp === 0x60;
@@ -42,7 +42,7 @@ const inPath = (cp) => inQuery(cp) || cp === 0x3f || cp === 0x5e || cp === 0x60 
 const inUserinfo = (cp) => inPath(cp) || cp === 0x2f || cp === 0x3a || cp === 0x3b || cp === 0x3d || cp === 0x40
   || (cp >= 0x5b && cp <= 0x5e) || cp === 0x7c;
 
-// Forbidden domain code points (URL Standard §3.2): a control U+0000–U+001F, space, # % / : < > ? @ [ \ ] ^ | and U+007F.
+// Forbidden domain code points (URL Standard section 3.2): a control U+0000-U+001F, space, # % / : < > ? @ [ \ ] ^ | and U+007F.
 const FORBIDDEN_DOMAIN = /[\u0000-\u0020#%/:<>?@[\\\]^|\u007f]/;
 const HEX = '0123456789ABCDEF';
 
@@ -73,8 +73,8 @@ const isAsciiDigit = (c) => c >= '0' && c <= '9';
 const isAsciiAlpha = (c) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 const isHexDigit = (c) => isAsciiDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 
-// The IPv4 number parser (URL Standard §3.5): decimal, `0x` hex, or `0` octal; '' after the `0x` prefix is 0. The value is
-// capped once it passes 2^32 — every part that large is refused by the IPv4 parser — so the arithmetic stays exact.
+// The IPv4 number parser (URL Standard section 3.5): decimal, `0x` hex, or `0` octal; '' after the `0x` prefix is 0. The value is
+// capped once it passes 2^32 - every part that large is refused by the IPv4 parser - so the arithmetic stays exact.
 function ipv4Number(text, tally) {
   if (text === '') return null;
   let radix = 10;
@@ -97,7 +97,7 @@ function ipv4Number(text, tally) {
   return value;
 }
 
-// "Ends in a number" (URL Standard §3.5): the last label, a trailing empty one dropped, is all digits or an IPv4 number.
+// "Ends in a number" (URL Standard section 3.5): the last label, a trailing empty one dropped, is all digits or an IPv4 number.
 function endsInNumber(domain, tally) {
   // The split and the all-digits test of the last label: two built-in passes, at most the domain each.
   tally.charged += 2 * domain.length;
@@ -111,7 +111,7 @@ function endsInNumber(domain, tally) {
   return ipv4Number(last, tally) !== null;
 }
 
-// The IPv4 parser (URL Standard §3.5), serialized as four decimal octets; null where it fails.
+// The IPv4 parser (URL Standard section 3.5), serialized as four decimal octets; null where it fails.
 function ipv4(domain, tally) {
   tally.charged += domain.length;
   const parts = domain.split('.');
@@ -135,8 +135,8 @@ function ipv4(domain, tally) {
   return octets.join('.');
 }
 
-// The host parser for a special URL (URL Standard §3.5), narrowed to ASCII: the text is percent-decoded, and with no non-ASCII
-// code point and no `xn--` label, domain to ASCII is ASCII lower-casing (the Standard says so of such a domain, §3.5 step 1 of
+// The host parser for a special URL (URL Standard section 3.5), narrowed to ASCII: the text is percent-decoded, and with no non-ASCII
+// code point and no `xn--` label, domain to ASCII is ASCII lower-casing (the Standard says so of such a domain, section 3.5 step 1 of
 // "domain to ASCII"). Then a forbidden code point fails, and a domain that ends in a number must be an IPv4 address.
 function parseHost(text, tally) {
   // Five built-in passes, each over at most the host once: the two unanchored one-character tests below, the split into labels
@@ -165,7 +165,7 @@ function parseHost(text, tally) {
 }
 
 // The text as a sequence of Unicode scalar values: each lone surrogate replaced with U+FFFD. `new URL` takes a USVString, so WebIDL
-// has made this replacement before the parser sees the text (https://webidl.spec.whatwg.org/#es-USVString) — and so BEFORE the
+// has made this replacement before the parser sees the text (https://webidl.spec.whatwg.org/#es-USVString) - and so BEFORE the
 // parser removes tabs and newlines. A pair split by a TAB, LF or CR (`\uD83C\t\uDF3F`) is therefore two U+FFFD; removing the TAB
 // first would join the halves into one code point that Node never sees. One pass, each code unit read once; the copying of the
 // text between replacements, a built-in pass, is charged at the text's length.
@@ -190,8 +190,8 @@ function toScalarValues(text, tally) {
   return from === 0 ? text : out + text.slice(from);
 }
 
-// The text the state machine walks (URL Standard §4.4 steps 1–3): lone surrogates replaced first (toScalarValues), then leading
-// and trailing controls and spaces (U+0000–U+0020) removed, then every TAB, LF and CR. The trim is two index scans, one from each end, so a run
+// The text the state machine walks (URL Standard section 4.4 steps 1-3): lone surrogates replaced first (toScalarValues), then leading
+// and trailing controls and spaces (U+0000-U+0020) removed, then every TAB, LF and CR. The trim is two index scans, one from each end, so a run
 // of spaces INSIDE the text is read once: an end-anchored pattern (`/[\u0000-\u0020]+$/g`) is tried again at each position of such
 // a run and reads to its end each time, which is quadratic in the run.
 function prepared(raw, tally) {
@@ -221,7 +221,7 @@ const isDoubleDot = (s) => {
   return t === '..' || t === '.%2e' || t === '%2e.' || t === '%2e%2e';
 };
 
-// The basic URL parser (URL Standard §4.4) for http and https, without state override. `base` is a record this function
+// The basic URL parser (URL Standard section 4.4) for http and https, without state override. `base` is a record this function
 // answered, or null. The answer is a record { scheme, username, password, host, port, path, query, fragment }, or null.
 function basicParse(raw, base, tally) {
   const prep = prepared(raw, tally);
@@ -324,9 +324,9 @@ function basicParse(raw, base, tally) {
         }
         break;
       case 'host':
-        // The Standard tracks `[` … `]` here so that an IPv6 address's colons do not end the host. A bracket in a host is outside
+        // The Standard tracks `[` ... `]` here so that an IPv6 address's colons do not end the host. A bracket in a host is outside
         // the grammar, so it is refused where it is read: every host that holds one reached parseHost's refusal of it before, and
-        // nothing ends this state with no URL once a bracket is in its buffer, so the answer is the same — reached without
+        // nothing ends this state with no URL once a bracket is in its buffer, so the answer is the same - reached without
         // searching the growing buffer again at each colon.
         if (c === '[' || c === ']') throw outside('an IPv6 address, or any "[" or "]" in a host, is outside the engine URL grammar', 'ipv6');
         if (c === ':') {
@@ -456,7 +456,7 @@ function basicParse(raw, base, tally) {
   return url;
 }
 
-// The facts of a record (URL Standard §4.5 and §6.1): every record here is special and has a host, so its origin is a tuple.
+// The facts of a record (URL Standard section 4.5 and section 6.1): every record here is special and has a host, so its origin is a tuple.
 function factsOf(url) {
   const protocol = `${url.scheme}:`;
   const port = url.port === null ? '' : url.port;
@@ -494,7 +494,7 @@ function parseUrl(text, base) {
 
 // parseUrl, keeping in `tally` a count of its input-sized scanner loops and selected built-in passes, which url-parse.test.js holds
 // to the input's length. It is a regression signal for a scan made quadratic again, not a complete count of the parser's work:
-//   visits   one for each turn of the input-sized scanner loops — the state machine's pointer steps, the surrogate, trim and
+//   visits   one for each turn of the input-sized scanner loops - the state machine's pointer steps, the surrogate, trim and
 //            removal scans, the host's percent-decoding, the digits of a port or an IPv4 part, the code points of userinfo and of a
 //            query. These are counted as they happen, so such a loop that walks a buffer again (a rescan) is counted at what it does.
 //            Loops bounded by a constant are not counted: a code point's UTF-8 bytes (encodeCodePoint), the at most four IPv4 parts

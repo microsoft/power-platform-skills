@@ -12,7 +12,7 @@ const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 // leave with one. (Every header it was admitted with must leave as it was screened; see normalizedHeaders.)
 const CONDITIONS = ['if-match', 'if-none-match', 'content-type'];
 
-// The Content-Type the client adds to a request whose caller gave none, by the body it sends — mirroring
+// The Content-Type the client adds to a request whose caller gave none, by the body it sends - mirroring
 // engine/transport/http-client.js `call`: a body of bytes (`patchRaw`, a Uint8Array) gets application/octet-stream, any
 // other non-empty body application/json; charset=utf-8, and no body none. The client tests the exact key `Content-Type`
 // and an empty value as absent, so a caller's empty `Content-Type` is replaced by the default too.
@@ -51,7 +51,7 @@ function sameHeaderValue(a, b) {
   return a.length === b.length && a.every((v, i) => typeof v === 'string' && v === b[i]);
 }
 
-// Why `v`, a header's value, is not one the gate can own — a line of text, or a list of lines of text — or null. A value of
+// Why `v`, a header's value, is not one the gate can own - a line of text, or a list of lines of text - or null. A value of
 // any other type (a number, a boolean, an object with a toString) would be turned into text by whoever writes it, so the
 // gate could not say which text leaves.
 function notText(v) {
@@ -61,7 +61,7 @@ function notText(v) {
 }
 
 // A caller's header list as ONE list of its own: its length read once, then each index read once, in order, into a fresh plain
-// array — dense (a hole is read as the undefined it is), so the copy is what is checked as text and what is kept. Checking the
+// array - dense (a hole is read as the undefined it is), so the copy is what is checked as text and what is kept. Checking the
 // caller's list (`every`, which skips holes and may be the list's own) and then copying it (`Array.from`, a second read of each
 // item, through the list's iterator) could check one list and keep another. A length that no list can have is no list.
 function ownedList(list) {
@@ -73,7 +73,7 @@ function ownedList(list) {
 }
 
 // `read` (from readOnce) as the headers a request carries: a fresh frozen object with ONE entry per case-insensitive name,
-// under its spelling above, the value as read — a line of text, or a list of them copied into a frozen list of its own
+// under its spelling above, the value as read - a line of text, or a list of them copied into a frozen list of its own
 // (ownedList), so the snapshot shares nothing with the caller or with any wrapper that holds the list it read (owned: a later
 // change to theirs is not this). A value of any other type is refused (`fail(why)`, notText, on the owned copy). A name with no
 // value (undefined, null) is not sent, so it is absent. A name given in several spellings is one header when they
@@ -96,7 +96,7 @@ function canonicalHeaders(read, fail) {
   return Object.freeze(out);
 }
 
-// `headers` (canonical) as a fresh map whose lists are fresh too — frozen with it when `frozen`: each copy that leaves
+// `headers` (canonical) as a fresh map whose lists are fresh too - frozen with it when `frozen`: each copy that leaves
 // or is shown is its own, so nothing done to one (a pin's matcher, a socket) reaches another.
 function headerCopy(headers, frozen) {
   const out = {};
@@ -130,7 +130,7 @@ function normalizedHeaders(read, fail) {
   return Object.freeze(out);
 }
 
-// The headers a request is admitted with — screened with, and held to at its handoff: the caller's snapshot
+// The headers a request is admitted with - screened with, and held to at its handoff: the caller's snapshot
 // (canonicalHeaders), with the Content-Type the client adds the way it adds it (when the snapshot's `Content-Type` is
 // missing or empty), keyed by the lowercase name. `fail(why)` makes the refusal of a name spelled twice.
 function admittedHeaders(snapshot, snap, fail) {
@@ -167,11 +167,11 @@ function sameBody(snap, body) {
 // THE CLOSED LIST of the headers the client derives itself, beside the caller's (engine/transport/http-client.js `call`),
 // each held, on EVERY request and whether or not the caller also named it, to what the gate itself knows (one line of text,
 // never a list):
-//   - Authorization — present, and EQUAL to `Bearer <token>` for the token the client was issued for this attempt (the one
+//   - Authorization - present, and EQUAL to `Bearer <token>` for the token the client was issued for this attempt (the one
 //     it told the run's `noteIssued`, with this request's scope, just before it built the attempt's headers; gate-run.js
 //     `decisions`), spent by the attempt's hand-off. A caller's own
 //     Authorization overrides the client's, so it leaves only when it is that very credential;
-//   - Content-Length — present exactly when the client frames a body of bytes (bytes mode, a body of bytes), and equal to
+//   - Content-Length - present exactly when the client frames a body of bytes (bytes mode, a body of bytes), and equal to
 //     the owned body's length; absent otherwise (the host frames a text body itself);
 // and its defaults, required unless the caller named the header (then it is an admitted header, held as admitted), each as
 // the client writes it for the mode it sends in: Accept (`*/*` in bytes mode, `application/json` otherwise),
@@ -200,12 +200,12 @@ function defaultChange(name, value, binary) {
 }
 
 // What of the headers a request is about to leave with (`read` read once, canonical; `headers` the same normalized) is not
-// what it was admitted with — `admitted` (admittedHeaders) and `caller` (the caller's canonicalHeaders) — for a body `snap`
+// what it was admitted with - `admitted` (admittedHeaders) and `caller` (the caller's canonicalHeaders) - for a body `snap`
 // (bodySnapshot) sent `binary` (the client's bytes mode, as it was admitted; a body of bytes is sent in no other) with
 // the credential `bearer` the client was issued, or null: every admitted header as it was screened (one the client added,
 // its Content-Type, as one line of text), every caller's header of the same shape, its name in any case (sameHeaderValue: a
 // list stays the same list, a value one value), no condition besides, no other header but the closed list above, and that
-// list as the gate derives it — the derived pair always, the defaults the caller did not name present.
+// list as the gate derives it - the derived pair always, the defaults the caller did not name present.
 function headersChange(admitted, caller, read, headers, snap, binary, bearer) {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const leaving = new Map(Object.entries(read).map(([k, v]) => [k.toLowerCase(), v]));
@@ -241,7 +241,7 @@ const PORT_CALL = Object.freeze(['method', 'url', 'headers', 'body']);
 const sameLines = (a, b) => (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((v, i) => typeof v === 'string' && v === b[i]) : typeof a === 'string' && a === b);
 
 // The port call the gate expects for `shown` (its own private frozen copy of what may leave), made by the transport's own
-// rules when the request is DECIDED — before any callback of the hand-off runs, so the hand-off itself only compares: the
+// rules when the request is DECIDED - before any callback of the hand-off runs, so the hand-off itself only compares: the
 // method upper-cased, the target without its fragment (requestTarget), the headers in Node's form (requestHeaders: one entry
 // per name, in order, Content-Length left to the host, which frames the bytes), the body as its UTF-8 bytes (a text, encoded
 // as the transport encodes it) or its bytes, null for none (makeRequest writes a body only when it is truthy: '' and null
@@ -251,9 +251,9 @@ function portCallOf(shown) {
   return Object.freeze({ method: String(shown.method || 'GET').toUpperCase(), url: requestTarget(String(shown.url)), headers: Object.freeze(requestHeaders(shown.headers)), body });
 }
 
-// What of `prepared` — the port call a transport made of the request the gate decided (legacy-request.js `prepare`'s frozen
-// view) — is not `expected` (portCallOf), or null: a comparison of owned data, nothing encoded or normalised here. So a step
-// between the decision and the port that changed the call — an encoder, a header rewrite, another target, a member besides —
+// What of `prepared` - the port call a transport made of the request the gate decided (legacy-request.js `prepare`'s frozen
+// view) - is not `expected` (portCallOf), or null: a comparison of owned data, nothing encoded or normalised here. So a step
+// between the decision and the port that changed the call - an encoder, a header rewrite, another target, a member besides -
 // is refused before anything is booked or sent.
 function portCallChange(expected, prepared) {
   if (prepared === null || typeof prepared !== 'object' || !Object.isFrozen(prepared)) return 'its port call is not a prepared one';

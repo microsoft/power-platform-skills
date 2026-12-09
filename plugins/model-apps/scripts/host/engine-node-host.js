@@ -3,10 +3,10 @@
 // environment methods and the Azure CLI token source the one-process dispatcher (scripts/modelapps.js) is given when it names none.
 //
 // Two ways in:
-//   createNodeEngine({ env, legacy, environment }) — the host over the caller's own ports, exactly as host/engine-node-core.js makes
+//   createNodeEngine({ env, legacy, environment }) - the host over the caller's own ports, exactly as host/engine-node-core.js makes
 //     it. A CLI shim that wants no defaults requires engine-node-core.js itself, so it does not load this file, which names the
 //     command-line scripts.
-//   createNodeEngine({ env, defaults: true }) — for the one-process dispatcher: every default port is loaded here, lazily, on first
+//   createNodeEngine({ env, defaults: true }) - for the one-process dispatcher: every default port is loaded here, lazily, on first
 //     use, so `--describe` loads none of the build engine.
 
 const core = require('./engine-node-core.js');
@@ -17,7 +17,7 @@ const { VERIFY_RUN_PORTS } = require('../../engine/contract/app-verify-ports.js'
 // Nothing loads until the plan first calls a method. The run's tokens, when the engine hands them over, become the plan host's token
 // source there: without them a batch's second live plan would sign with the token the process memo kept for the first plan's account.
 // app.build's files (applyForwarders) are beside them. The four members both name are the plan's: three are the same guard functions
-// over the same bindings, and `report` is told apart by its argument — a plan hands the text, an apply a function that makes the line
+// over the same bindings, and `report` is told apart by its argument - a plan hands the text, an apply a function that makes the line
 // (engine/contract/app-apply-ports.js), each as its command writes it.
 function defaultFiles() {
   const { planPortsOver, hostCaptures } = require('./build-plan-ports.js');
@@ -56,7 +56,7 @@ function defaultEnvironment() {
     // app.verify's members (engine/contract/app-verify-ports.js): the command's own environment (host/verify-node.js), which loads the command
     // at the first call, as the dispatcher's verify always did. The run's tokens become the HTTP client's `getToken` here, in the
     // dispatcher's own module, where its verify always made that getter (outside what the command itself reads): at clientAuth, which the
-    // run calls once the command is loaded and before the workspace check — where the dispatcher made it before it called the command.
+    // run calls once the command is loaded and before the workspace check - where the dispatcher made it before it called the command.
     ...Object.fromEntries(VERIFY_RUN_PORTS.map((member) => [member, (...args) => commandVerifyEnvironment()[member](...args)])),
     clientAuth: (auth) => legacyAuth(auth),
     ...recoveryEnvironment(),
@@ -101,7 +101,7 @@ function createNodeEngine(options) {
 }
 
 // What the dispatcher asks of the registry before it runs anything, so that an installation that cannot load an operation it was
-// asked for, or holds a defective descriptor of one, says so first — as when every descriptor and implementation loaded, and was
+// asked for, or holds a defective descriptor of one, says so first - as when every descriptor and implementation loaded, and was
 // checked, with the engine. Only the named operations load; an id the registry does not know is left to the engine, which refuses
 // it in its own envelope. A load failure throws the module's own error (class and code).
 //   checkOperationsOf       each named descriptor, loaded and checked in full (operations/registry.js findOperation): for the one

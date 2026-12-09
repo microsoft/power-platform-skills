@@ -1,6 +1,6 @@
 'use strict';
 // A deliberately small checker for the JSON-schema-like `input` shape each operation declares. It covers only what the
-// registry uses — an object with named properties, `required`, a primitive `type` (or 'any') and `enum` — so the shape stays
+// registry uses - an object with named properties, `required`, a primitive `type` (or 'any') and `enum` - so the shape stays
 // readable as data (render-catalog.js prints it, and a tool definition could be generated from it) without a schema library.
 // Unknown properties are refused: a misspelt option must not be dropped silently and the operation run without it.
 

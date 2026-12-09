@@ -1,18 +1,18 @@
 'use strict';
-// The captions of a solution's forms, in EVERY provisioned language, from ONE translation export — what `--verify` reads a tab's or a section's caption from
+// The captions of a solution's forms, in EVERY provisioned language, from ONE translation export - what `--verify` reads a tab's or a section's caption from
 // in a language the form's own read cannot show (host/verify-spec.js, `labelProblem`).
 //
 // WHY AN EXPORT. The platform decides which languages' labels go into the FormXML a caller reads, and it returns fewer than the form stores: measured live, a
-// form built and published with Spanish (3082) captions in an English-language (1033) organization keeps both languages, and its published FormXML —
-// with or without an Accept-Language for the other language, unpublished or published — carries every label in 1033 alone. Neither does `RetrieveLocLabels` read
+// form built and published with Spanish (3082) captions in an English-language (1033) organization keeps both languages, and its published FormXML -
+// with or without an Accept-Language for the other language, unpublished or published - carries every label in 1033 alone. Neither does `RetrieveLocLabels` read
 // them (a form's `formxml` "does not support localized labels": HTTP 400), nor any other column of the form row. A translation export is the one read that does:
 //
-//   POST {env}/api/data/v9.0/solutions/Microsoft.Dynamics.CRM.ExportTranslation   { "SolutionName": "<uniquename>" }   ← v9.0: every route posts it under the SDK's own API root
-//   → 200 { "@odata.context": "…#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
+//   POST {env}/api/data/v9.0/solutions/Microsoft.Dynamics.CRM.ExportTranslation   { "SolutionName": "<uniquename>" }   <- v9.0: every route posts it under the SDK's own API root
+//   -> 200 { "@odata.context": "...#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
 //
-// The action is BOUND to the `solutions` collection: the unbound `POST …/ExportTranslation` answers 404. It exports the PUBLISHED layer (a caption changed in a
-// draft and not published is not in it, which is the layer `--verify` checks), for the tables of the solution — Microsoft Learn: even a solution that holds
-// one form exports the labels of every form of its table — and Learn documents it for an unmanaged solution, which is what the build makes. It costs ONE request that took 7.5–11.2 s for a solution of
+// The action is BOUND to the `solutions` collection: the unbound `POST .../ExportTranslation` answers 404. It exports the PUBLISHED layer (a caption changed in a
+// draft and not published is not in it, which is the layer `--verify` checks), for the tables of the solution - Microsoft Learn: even a solution that holds
+// one form exports the labels of every form of its table - and Learn documents it for an unmanaged solution, which is what the build makes. It costs ONE request that took 7.5-11.2 s for a solution of
 // one table (a 5 KB zip, 44 KB of XML) and grows with the solution, because it exports every label of it.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/exporttranslation
 //      https://learn.microsoft.com/en-us/power-apps/maker/data-platform/export-customized-entity-field-text-translation
@@ -20,39 +20,39 @@
 // THE ARCHIVE holds `CrmTranslations.xml` and `[Content_Types].xml` (engine/codec/zip-read.js reads it, inflating through the host's codec). The first is an Excel 2003 XML spreadsheet
 // (https://learn.microsoft.com/en-us/previous-versions/office/developer/office-xp/aa140066(v=office.10)), shortened here to what matters:
 //
-//   <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" …>
-//     <Worksheet ss:Name="Information">…</Worksheet>          the organization, the base language, the solution — read by nobody here
-//     <Worksheet ss:Name="Display Strings">…</Worksheet>
+//   <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" ...>
+//     <Worksheet ss:Name="Information">...</Worksheet>          the organization, the base language, the solution - read by nobody here
+//     <Worksheet ss:Name="Display Strings">...</Worksheet>
 //     <Worksheet ss:Name="Localized Labels"><Table>
 //       <Row><Cell><Data ss:Type="String">Entity name</Data></Cell><Cell><Data ss:Type="String">Object ID</Data></Cell><Cell><Data ss:Type="String">Object Column Name</Data></Cell>
-//            <Cell><Data ss:Type="Number">1033</Data></Cell><Cell><Data ss:Type="Number">3082</Data></Cell></Row>              ← the header: one column per language
+//            <Cell><Data ss:Type="Number">1033</Data></Cell><Cell><Data ss:Type="Number">3082</Data></Cell></Row>              <- the header: one column per language
 //       <Row><Cell><Data ss:Type="String">new_ticket</Data></Cell><Cell><Data ss:Type="String">11111111-2222-3333-4444-555555555555</Data></Cell>
 //            <Cell><Data ss:Type="String">displayname</Data></Cell><Cell><Data ss:Type="String">Tab One</Data></Cell><Cell><Data ss:Type="String">Pestana Uno</Data></Cell></Row>
 //     </Table></Worksheet>
 //   </Workbook>
 //
-// A tab's or a section's caption is a row of `Localized Labels` whose `Object ID` is the `id` the element has in the form's FormXML — not the form's id, and with no
-// label id of its own — and whose `Object Column Name` is `displayname`. An empty cell is `<Data ss:Type="String"></Data>`: the row says the element has NO caption in
+// A tab's or a section's caption is a row of `Localized Labels` whose `Object ID` is the `id` the element has in the form's FormXML - not the form's id, and with no
+// label id of its own - and whose `Object Column Name` is `displayname`. An empty cell is `<Data ss:Type="String"></Data>`: the row says the element has NO caption in
 // that language. A form's own name is a row with the column `name`, keyed by the form's id; an attribute's, a view's and a field's caption on a form are rows of their
 // own (`DisplayName`, `displayname` keyed by the cell's id). Only the rows of the column `displayname` are read, and they are looked up by (table, id).
 //
 // THE READ IS STRICT, because a pass is decided from it: the document must be one well-formed XML document of the plugin's strict reader (engine/codec/strict-xml.js: no
 // document type declaration, no entity but the predefined ones, nothing it would read differently from the SDK's parser), the workbook must be the platform's
-// (its namespace, its sheet, its header), and a row, a cell or a type this does not understand makes the WHOLE export unreadable — never a skipped row, because the row
+// (its namespace, its sheet, its header), and a row, a cell or a type this does not understand makes the WHOLE export unreadable - never a skipped row, because the row
 // skipped could be the one that was needed. What `--verify` does with an export it cannot read is leave the captions UNVERIFIED, where they were before it read exports.
 //
-// THE SHEET IS VALIDATED WHOLE, BEFORE ANYTHING IS READ FROM IT. The strict reader does not resolve namespaces — `ss:Row` is a name to it, not the `Row` of the
-// spreadsheet namespace that it means to Excel — so a reader that picked out `Table`, `Row`, `Cell` and `Data` by name would pass over a row written `<ss:Row>`
+// THE SHEET IS VALIDATED WHOLE, BEFORE ANYTHING IS READ FROM IT. The strict reader does not resolve namespaces - `ss:Row` is a name to it, not the `Row` of the
+// spreadsheet namespace that it means to Excel - so a reader that picked out `Table`, `Row`, `Cell` and `Data` by name would pass over a row written `<ss:Row>`
 // (a second, conflicting caption) or a sheet that declares another namespace, and settle a caption from what is left. So every element of `Localized Labels` is
-// one of the platform's, by its name as written, in the place the platform puts it, with the attributes it writes — and the one namespace declaration in the sheet
+// one of the platform's, by its name as written, in the place the platform puts it, with the attributes it writes - and the one namespace declaration in the sheet
 // is the one the platform writes (Excel's, on WorksheetOptions). The platform writes the sheet that way (measured: no prefix on any element, `ss:` on every
 // attribute, the `ss` prefix and the default namespace bound once, on the root), and a sheet written any other way is not one this reads. The worksheets are found
 // the same way: any element whose name ends in `Worksheet`, with or without a prefix and wherever it is, must be a plain `<Worksheet>` child of the root that declares
 // no namespace, and no prefix but `ss` may name the spreadsheet namespace.
 //
 // THE COST IS BOUNDED BEFORE IT IS PAID. The strict reader gives each element it answers the names of its ancestors, so a document of a few hundred kilobytes that
-// nests deep, or under ancestors with long names, would cost gigabytes: such a document is refused while it is read — by its depth, by the length of a name, and by the
-// number of elements answered — not after, when the process may already have run out of memory.
+// nests deep, or under ancestors with long names, would cost gigabytes: such a document is refused while it is read - by its depth, by the length of a name, and by the
+// number of elements answered - not after, when the process may already have run out of memory.
 const { readXmlElements, XML_PREDEFINED } = require('../codec/strict-xml.js');
 const { readZipEntry } = require('../codec/zip-read.js');
 const { decodeBase64 } = require('../support/base64.js');
@@ -70,7 +70,7 @@ const EXPORT_PATH = /\/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/;
 const MAX_LANGUAGE_COLUMNS = 512;
 // What one read may cost. Measured on a made-up workbook of 100,000 caption rows (41 MB of XML): 4.5 s and about 630 MB of memory, because the strict reader holds an
 // object for every row, cell and cell text of the sheet. So the workbook is read up to 32 MiB of XML (some 75,000 rows, which no app's solution comes near), and an export
-// that is larger is left unread — its captions stay unverified, with that said — rather than risk the memory of the process that is running the build.
+// that is larger is left unread - its captions stay unverified, with that said - rather than risk the memory of the process that is running the build.
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const MAX_WORKBOOK_BYTES = 32 * 1024 * 1024;
 // Cell attributes of a spreadsheet that make a cell something other than its own text.
@@ -100,10 +100,10 @@ const HOLDS_ELEMENTS_ONLY = new Set(['Worksheet', 'Table', 'Column', 'Row', 'Cel
 const WORKSHEET_ATTRIBUTES = SHEET_SHAPE.get('Worksheet').attributes;
 
 // Bounds of the read, each checked WHILE the strict reader reads, so that a hostile workbook costs no more than they allow (see the header). The platform's workbook
-// nests 6 deep (Workbook/Worksheet/Table/Row/Cell/Data), and its sheet 5 (the same, from the Worksheet) — the sheet's bound is one more, so that an element inside a
+// nests 6 deep (Workbook/Worksheet/Table/Row/Cell/Data), and its sheet 5 (the same, from the Worksheet) - the sheet's bound is one more, so that an element inside a
 // cell's Data is refused as the markup in a cell it is; its longest element name is 19 characters; it has 3 worksheets; and a sheet at the byte limit holds about
 // 1.1 million elements (a row of five short cells is some 330 bytes and 11 elements). Measured: a sheet of 1.6 million empty rows (9 MB) is refused at the element
-// budget after 2 s and 530 MB of heap — about what a legitimate 29 MB workbook of 70,000 rows costs to read (410 MB) — where 32 MB of such rows would take some 2 GB.
+// budget after 2 s and 530 MB of heap - about what a legitimate 29 MB workbook of 70,000 rows costs to read (410 MB) - where 32 MB of such rows would take some 2 GB.
 const MAX_WORKBOOK_DEPTH = 16;
 const MAX_SHEET_DEPTH = 6;
 const MAX_NAME_LENGTH = 64;
@@ -113,7 +113,7 @@ const MAX_SHEET_ELEMENTS = 1500000;
 class Unreadable extends Error {}
 const refuse = (message) => { throw new Unreadable(message); };
 
-// A GUID as FormXML and the export both write them — with or without braces, in either case — as the one form the lookup is made by; null for anything else.
+// A GUID as FormXML and the export both write them - with or without braces, in either case - as the one form the lookup is made by; null for anything else.
 function guidOf(value) {
   if (typeof value !== 'string') return null;
   const bare = value.trim().replace(/^\{(.*)\}$/, '$1').toLowerCase();
@@ -121,7 +121,7 @@ function guidOf(value) {
 }
 const keyOf = (entity, id) => (typeof entity === 'string' && entity !== '' && id ? `${entity.toLowerCase()}|${id}` : undefined);
 
-// The text of a <Data> element — `<Data ss:Type="String">Tab One</Data>`, or `<Data ss:Type="String"/>` — whose place in `sheet` the strict reader gave (`spans`).
+// The text of a <Data> element - `<Data ss:Type="String">Tab One</Data>`, or `<Data ss:Type="String"/>` - whose place in `sheet` the strict reader gave (`spans`).
 // The strict reader has checked every reference in it is a predefined entity or a character reference to a character XML allows, so they are decoded here and nothing
 // else is: markup in a cell (a child element, a CDATA section, a comment) is not text this reads. Line ends are read as an XML parser reads them (a CR LF and a lone CR
 // are a line feed, and `&#13;` stays a carriage return), so a caption compares as the SDK's own FormXML parser gives it.
@@ -174,7 +174,7 @@ function cellsOf(sheet, row, number, limit) {
 }
 
 // The rows of the sheet, each with its cells and their Data elements, from EVERY element of the sheet, in document order (the strict reader has answered them all,
-// and refused any name SHEET_SHAPE does not have) — once each one is found where the platform puts it, with only the attributes the platform writes on it, in the
+// and refused any name SHEET_SHAPE does not have) - once each one is found where the platform puts it, with only the attributes the platform writes on it, in the
 // platform's order: one Table, its Columns before its Rows, then at most one WorksheetOptions, in Excel's namespace. An element is only ever the child of the last one
 // opened at the place its path names, so a Cell belongs to the last Row and a Data to the last Cell.
 function rowsOf(elements) {
@@ -403,7 +403,7 @@ async function readTranslationLabels({ codec, utf8 }, client, solutionUniqueName
       return { ok: false, reason: `the archive of the export is not readable: ${said(err)}` };
     }
     // TextDecoder('utf-8', { fatal: true })'s reading: one leading byte order mark dropped, and null (not a U+FFFD) for bytes that are
-    // not UTF-8 — through the host's decoder, so Node holds a large workbook once, as before (see createTranslationLabels).
+    // not UTF-8 - through the host's decoder, so Node holds a large workbook once, as before (see createTranslationLabels).
     const xml = utf8.decodeFatal(bytes);
     if (xml === null) return { ok: false, reason: 'the workbook of the export is not valid UTF-8' };
     // The bytes were read as UTF-8, so a document that says it is in another encoding is not the one that was read.

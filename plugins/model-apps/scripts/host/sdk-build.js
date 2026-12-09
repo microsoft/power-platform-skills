@@ -1,13 +1,13 @@
 'use strict';
 // SDK build engine: turn a validated App Spec into ordered @maker-studio/cds-maker-sdk
 // calls, emitting granular progress events the orchestrator narrates. Deterministic and
-// IDEMPOTENT — every table/column/relationship/solution is checked-then-created, so new,
+// IDEMPOTENT - every table/column/relationship/solution is checked-then-created, so new,
 // existing, and mixed environments all work (create-table is automatically optional).
 // All Dataverse access goes through the SDK (findTables/findColumns/fetchEntityMetadata for
 // discovery, create* for writes), so the workspace ends up holding the metadata for reuse.
 //
-// Phases (ordered): solution · data-model · sample-data · views · charts · forms · app-shell
-//   · publish.  Select a subset with opts.phases (see resolvePhases).
+// Phases (ordered): solution - data-model - sample-data - views - charts - forms - app-shell
+//   - publish.  Select a subset with opts.phases (see resolvePhases).
 // emit(event): { phase, status:'start'|'ok'|'skip'|'error', label, n, total, detail? }
 // On an SDK error, throws a BuildHalt the orchestrator can gate on (AskUserQuestion).
 
@@ -107,7 +107,7 @@ const managedBindingsStore = managedBindingsPort();
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
-// The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
+// The managed settlements (WRITER_DEFAULTS managedContract ... stableCreates) are the library bindings' own, each made once per process
 // over the one managed feature contract (host/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
 // one loads nothing (a build that settles no declared rule loads no rule settlement, creates-port.test.js), the module is loaded where
@@ -210,7 +210,7 @@ function nodeWriterPorts() {
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
     // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
-    // library binding (host/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
+    // library binding (host/entity-provision.js) hands it - Date.now, a plain setTimeout and Math.random - each looked up when called,
     // since the build's replay and frozen-clock helpers patch exactly these three after this module loads. Not `clock` and `entropy`:
     // the clock's sleep needs a cancel and re-arms until its own now() passes, which a frozen Date.now never lets happen, and taking the
     // jitter from `entropy` would draw from the crypto stream and shift every id and nonce after it.

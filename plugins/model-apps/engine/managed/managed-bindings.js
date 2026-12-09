@@ -13,8 +13,8 @@
 // older root can never authorize a plan that ignores an interrupted change.
 //
 // FAIL CLOSED. A missing file is an empty store (it is not evidence that nothing was ever sent). A file that cannot be
-// read whole and valid — corrupt JSON, a foreign header, an unexpected key, a link or hard-link alias, an over-size file
-// — is `managed-binding-store-unreadable`: the build stops before a protected write, and the file is never replaced
+// read whole and valid - corrupt JSON, a foreign header, an unexpected key, a link or hard-link alias, an over-size file
+// - is `managed-binding-store-unreadable`: the build stops before a protected write, and the file is never replaced
 // with an empty store. One invalid group makes only that group unusable (`managed-binding-group-invalid`); it is kept
 // on disk exactly as it was.
 //
@@ -32,8 +32,8 @@
 // Nothing in the shipped build calls this module yet: a build whose spec has no managed feature never opens it.
 //
 // THE CUT. This module is the store's RULES: what a record is, how it is read, joined, validated, upgraded and decided on, and the
-// texts of its refusals. It touches no file. Every file effect — the folder, the inspection and read of the file, the atomic write,
-// the lease — and every ambient source (the clock, random ids, the digest, the URL parser, the output redaction, the process's one
+// texts of its refusals. It touches no file. Every file effect - the folder, the inspection and read of the file, the atomic write,
+// the lease - and every ambient source (the clock, random ids, the digest, the URL parser, the output redaction, the process's one
 // epoch-hold registry) is a member of the store it is made over: createManagedBindings(store), the `stores.managedBindings` port
 // (engine/ports/writer.js). Its Node supplier is scripts/host/node/managed-bindings-store.js and the old path
 // scripts/host/managed-bindings.js binds these rules over it. The rules call the store in exactly the order the module made its file
@@ -43,7 +43,7 @@ const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile
 const { utf8ByteLength } = require('../support/utf8.js');
 const { takePorts } = require('../support/required-ports.js');
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-store.js');
-// What the store's records say — the classification of a group, the proofs of an attempt, the declaration rule, the codes — reads
+// What the store's records say - the classification of a group, the proofs of an attempt, the declaration rule, the codes - reads
 // nothing but what it is handed, so it is kept apart from the file it is read from (engine/managed/binding-facts.js). This file is the
 // store, and hands each of those on as it is.
 const {
@@ -83,7 +83,7 @@ function createManagedBindings(port) {
   // Sized for the declarations the file keeps. A group can hold its declaration up to three times: the committed
   // `originalDeclaration`, a copy the feature keeps in its consumer state (a process flow's `declaration.flow`), and a
   // pending attempt's `declaration`. A declaration at DECLARATION_MAX_BYTES is up to about 1.4 MiB once indented, so one
-  // group at the cap takes about 4.2 MiB, and 32 MiB holds six such groups beside the reserve below — or about 18
+  // group at the cap takes about 4.2 MiB, and 32 MiB holds six such groups beside the reserve below - or about 18
   // process flows at the documented ceiling (30 stages of 30 steps; about 1.5 MiB for all three copies). Every open reads
   // and checks the whole file, so the bound stays well short of what would make a run slow.
   const MAX_BYTES = 32 * (1 << 20);
@@ -93,8 +93,8 @@ function createManagedBindings(port) {
   // room for the writes that follow a publish (notePublishOutcome, confirmPublished) and for the rest of the store's
   // own bookkeeping, which no attempt owns.
   const PREPARE_RESERVE_BYTES = 4 * (1 << 20);
-  // How deep a feature's consumer state keeps its copy of the declaration in the file (env → groups → [i] →
-  // consumerState → declaration → flow → …), so the copy's indentation is counted; deeper than any family nests it.
+  // How deep a feature's consumer state keeps its copy of the declaration in the file (env -> groups -> [i] ->
+  // consumerState -> declaration -> flow -> ...), so the copy's indentation is counted; deeper than any family nests it.
   const CONSUMER_COPY_DEPTH = 8;
   const CHECKED_READ = Symbol('checked read'); // a change's answer that it found its note already held: mutate then writes nothing
   // The reservation for an attempt: its `completionBytes`, never less than the base plus one indented copy of its
@@ -466,7 +466,7 @@ function createManagedBindings(port) {
     }
     validatePublication(a.publication, a.family, `${where}.publication`, { attempt: true });
     // The send window (markSending with an observer; host/managed-feature-contract.js createAttemptSendObserver). Absent on
-    // an attempt sent without one — nothing then says what reached the service, and recovery only proves.
+    // an attempt sent without one - nothing then says what reached the service, and recovery only proves.
     //   { possible: 0, notStarted: 2, epoch: 3 }
     //     possible    mutations that reached the transport in the attempt's windows and were not answered by a
     //                 not-started rejection (sent, answer pending or lost, or applied);
@@ -508,7 +508,7 @@ function createManagedBindings(port) {
     };
   }
 
-  // The record of `rec`'s attempt that already reached `rec`'s target — a state change of the same row to the same state —
+  // The record of `rec`'s attempt that already reached `rec`'s target - a state change of the same row to the same state -
   // without this attempt sending it (fulfilled), or, with `confirmedToo`, by a send a read proved (confirmed).
   function fulfilledTarget(env, rec, confirmedToo = false) {
     if (rec.effect !== 'state') return null;
@@ -1224,7 +1224,7 @@ function createManagedBindings(port) {
    * `deps`, for tests: `writeFileAtomic(path, text)` and `lease` (the record-lease.js deps).
    */
   // Charge one write's growth to SEVERAL attempts' reservations (a set mutation: mutate's `spend` named more than one).
-  // Each participant first pays its own positive growth — the bytes of its attempt as this write leaves it against the
+  // Each participant first pays its own positive growth - the bytes of its attempt as this write leaves it against the
   // bytes it had on disk, its reservation left out so the charge does not chase itself. What the file grew by beyond
   // those (the envelope's own fields, indentation, the digits the charges add) is then given out in the order the
   // participants were named, each up to what is left of its reservation, and the text is settled again until the charges
@@ -1571,7 +1571,7 @@ function createManagedBindings(port) {
       holdEpoch(token, epoch, handOff, grant, key) { return store.epochHold().holdAttemptEpoch({ root: store.workspaceRoot(workspaceDir, false), ctx, read: readStoreFile, error: storeError, CODES }, token, epoch, handOff, deps.lease, grant, key); },
       lookup(kind, key) {
         // Which group a record belongs to is the caller's business: any group that holds (kind, key) answers, but only
-        // when that group has no pending attempt — an older root must not authorize a plan past an interrupted change.
+        // when that group has no pending attempt - an older root must not authorize a plan past an interrupted change.
         for (const unit of unitsOf(state.envelope, state.invalidGroups)) {
           const rec = unit.group && !unit.invalid ? unit.group.records.find((r) => r.kind === kind && r.key === key) : null;
           const isRoot = unit.attempt && unit.attempt.root.kind === kind && unit.attempt.root.key === key;
@@ -2903,7 +2903,7 @@ function createManagedBindings(port) {
    */
   function isStoreEnvironment(environment) {
     // The store's parser answers null for a text that is not a URL, as `new URL` throws for one; and the whole check answers false when the
-    // parse or a property of its answer throws, as the store module's `try { new URL(…) } catch { return false; }` did.
+    // parse or a property of its answer throws, as the store module's `try { new URL(...) } catch { return false; }` did.
     try {
       const url = store.parseUrl(environment);
       return !!url && url.protocol === 'https:' && !url.username && !url.password;

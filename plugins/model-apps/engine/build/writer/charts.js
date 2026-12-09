@@ -68,7 +68,7 @@ async function chartsPhase(callInputs, attemptState) {
       // Read through readFresh: this lookup runs outside runner.run, so its failure reaches the build's retry check as it is.
       const existingId = await readFresh(def.entityLogicalName, () => provision.findArtifact('chart', { name: def.name, entity: def.entityLogicalName }));
       if (existingId) {
-        // The chart DEFINITION is still not reconciled — but its description is (#496), because a
+        // The chart DEFINITION is still not reconciled - but its description is (#496), because a
         // description is the one thing an AI agent inspecting this app later reads, and it reached
         // Dataverse only on create.
         //
@@ -77,7 +77,7 @@ async function chartsPhase(callInputs, attemptState) {
         // existing view (for columns), so that round trip is proven in production, whereas the chart
         // phase has NEVER pushed an existing chart. A push regenerates `datadescription` and
         // `presentationdescription` from the deserialized model, so it would newly expose every
-        // maker-customized chart to a serialize round trip — the same class of risk as #478. A
+        // maker-customized chart to a serialize round trip - the same class of risk as #478. A
         // single-column PATCH cannot disturb the chart definition at all.
         //
         // Same two guards as views: only when the spec EXPLICITLY sets a description (chartDef emits
@@ -88,7 +88,7 @@ async function chartsPhase(callInputs, attemptState) {
           try {
             // Read through the SDK's artifact surface, NOT `queryRecords`. Measured live: a chart
             // description PATCH lands on the UNPUBLISHED layer, while a plain/filtered GET returns
-            // the PUBLISHED row. Reading the published value would compare across layers — the guard
+            // the PUBLISHED row. Reading the published value would compare across layers - the guard
             // would see a difference on every rebuild and re-issue the identical PATCH forever, which
             // is non-convergence, not a blank. `chartApi.get` uses
             // `Microsoft.Dynamics.CRM.RetrieveUnpublished()`, which is exactly the layer the PATCH
@@ -109,7 +109,7 @@ async function chartsPhase(callInputs, attemptState) {
               noteDescribed(def.entityLogicalName, def.name);
             }
           } catch (err) {
-            // Best-effort — a description is an inspection aid and must not fail a build. But it must
+            // Best-effort - a description is an inspection aid and must not fail a build. But it must
             // not be SILENT either: the skip line below says "chart edits aren't applied on rebuild",
             // so an operator whose write was rejected would read that as expected and never look.
             // Silence here would recreate the exact non-convergence #496 exists to remove, one layer
@@ -121,14 +121,14 @@ async function chartsPhase(callInputs, attemptState) {
         }
         // The label reports what actually happened, so "description written" and "nothing to do" are
         // not the same line.
-        runner.skip('charts', `chart "${def.name}" (exists — ${reconciled ? 'description reconciled; other ' : ''}chart edits aren't applied on rebuild; recreate to change)`);
-        // An existing chart the spec claims is still a component of this solution — otherwise it is
+        runner.skip('charts', `chart "${def.name}" (exists \u2014 ${reconciled ? 'description reconciled; other ' : ''}chart edits aren't applied on rebuild; recreate to change)`);
+        // An existing chart the spec claims is still a component of this solution - otherwise it is
         // absent from the exported solution. (It was always visible to TEARDOWN, which resolves
         // charts by name from `spec.charts` rather than by solution membership.) Previously this
         // branch returned without adding it; the create path below and reconcileView both add theirs.
         try {
           await ensureInSolution(existingId, COMPONENT_TYPE.chart, def.entityLogicalName);
-        } catch { /* already a component, or not ours to add — never fail a build over it */ }
+        } catch { /* already a component, or not ours to add - never fail a build over it */ }
         return existingId;
       }
       return runner.run('charts', `chart "${def.name}"`, async () => {

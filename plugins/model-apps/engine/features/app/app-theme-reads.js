@@ -5,7 +5,7 @@
 //   - its setting-definition read drops a row with no `uniquename` and lets a second row of one name overwrite the first;
 //   - its setting-row read accepts a definition id the read did not ask for, and turns a value that is not text into '';
 //   - its web resource lookup by name takes the FIRST matching row of the FIRST page and reads a match with no id as
-//     "no such resource" — so a lookup that says "absent" can hide a real row.
+//     "no such resource" - so a lookup that says "absent" can hide a real row.
 // A build that turns such a read into a write (set the theme, keep a version, add a member) must never act on a row it
 // could not place. So the answers are judged here, at the HTTP client the SDK is given, BEFORE the SDK filters them:
 // every returned row is placed against what the read asked for, or the read fails with APP_THEME_READ_INCOMPLETE and the
@@ -25,13 +25,13 @@
 //
 // Scope. The policy judges an answer only while a theme operation of THIS client is running: each operation sends through a
 // theme read view (themeReadView, the command line's ambientThemeReads port) whose requests carry its scope, and a read made
-// outside every scope — any other feature's read, through the same client — is passed through untouched. Inside a scope only
+// outside every scope - any other feature's read, through the same client - is passed through untouched. Inside a scope only
 // the read shapes the SDK's theme code sends (listed at READ_SHAPES) are judged; every other request is the client's own.
 //
 // Pages. A judged collection is read to its end here, through the original client: every `@odata.nextLink` is followed
 // (same origin and API root only, never a link seen before, at most MAX_PAGES pages), every page must carry a `value`
 // list, and a page that says more rows exist without a link is incomplete. The SDK is handed ONE answer: the first
-// page's status and headers with every row, and no continuation — so it never reads a partial set as a whole one. These
+// page's status and headers with every row, and no continuation - so it never reads a partial set as a whole one. These
 // continuation GETs are the only requests the policy adds; it never changes or adds a write.
 //
 // Writes. While a scope is open the policy also COUNTS the writes sent through the client (it never changes one). A
@@ -47,7 +47,7 @@ const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, runScoped, NO_A
 // is NO ambient scope (engine/context/run-scope-gates.js NO_AMBIENT_SLOT): a request is judged by the theme scope it carries
 // alone (none: used as it is), and withThemeReadScope outside a view refuses before its work runs, nothing sent.
 
-// The rules — the read shapes, how each shape's rows are placed, the page checks, the failure's words — are the engine's
+// The rules - the read shapes, how each shape's rows are placed, the page checks, the failure's words - are the engine's
 // (engine/gates/theme-read.js), shared with the explicit `themeRead` facet of the gate run; this module is the command line's
 // route over them: the theme read view and the delegating Proxy.
 const T = require('../../gates/theme-read.js');
@@ -247,7 +247,7 @@ function openThemeScope(token, descriptor) {
   // decides after every read it started, even one the SDK left unawaited. A read started while waiting is waited for too.
   const join = async () => { while (pending.size) await Promise.allSettled([...pending]); };
   // `seal()`: join, then refuse every later request of the scope in the same turn as the last empty check, and answer the
-  // counters and the first incomplete read as they stood then — a final verdict's evidence, which no later read can change.
+  // counters and the first incomplete read as they stood then - a final verdict's evidence, which no later read can change.
   // Only the download's capture seals; the build and verify never do, so their scopes behave as they always have.
   const seal = async () => {
     while (pending.size) await Promise.allSettled([...pending]);

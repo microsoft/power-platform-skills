@@ -89,7 +89,7 @@ const REFUSED_CODE = 'create-refused';
 // valueRefusedStop): the attempt stays pending, and only its value may be sent later (completeValueOnce).
 const VALUE_REFUSED_CODE = 'create-value-refused';
 // A local workspace copy that differs from the server's: the declared views' and charts' stop (sdk-build.js
-// refuseUnsentCopy), with the same way on — keep what you want in the App Spec, then approve replacing the copy.
+// refuseUnsentCopy), with the same way on - keep what you want in the App Spec, then approve replacing the copy.
 const DRAFT_CODE = 'workspace-copy-unsent-edits';
 // The store's own code for a group whose attempt is not settled yet: PENDING_CODE, the host's pendingCode (taken above).
 
@@ -128,7 +128,7 @@ const KINDS = new Set(LISTS.map(([kind]) => kind));
 
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // The deployment-settings bindings (configuration-artifacts.js readDeploymentBindings) hold { value: null } for a clear,
-// keyed by the lower-case schema name — the same key as the variable's plan.
+// keyed by the lower-case schema name - the same key as the variable's plan.
 const clearsValue = (bindings, key) => {
   const got = bindings && bindings.environmentVariables instanceof Map ? bindings.environmentVariables.get(key) : undefined;
   return !!got && got.value === null;
@@ -254,7 +254,7 @@ async function locateItem(env, kind, key, sink) {
   };
   const bases = new Map([[rootId, await read(root)]]);
   // Only the children the declaration still names are bound children of the plan; a bound child it no longer names is
-  // left to the complete child graph (editShapeOf), where it is a removal — never deleted, never adopted. The one
+  // left to the complete child graph (editShapeOf), where it is a removal - never deleted, never adopted. The one
   // exception is a variable's bound value its deployment settings do not name this run (and do not clear): it is still
   // the variable's own row, so the plan keeps it at its bound id, sends nothing for it, and an edit of the definition is
   // not judged a conflict over it. A kept value read absent is no longer there to keep (it was deleted outside the
@@ -291,7 +291,7 @@ async function locateItem(env, kind, key, sink) {
     const row = planned.rows.find((x) => x.kind === r.kind && x.key === r.key);
     if (row && row.id !== normalizeGuid(r.id)) throw stop(UNVERIFIED_CODE, `the binding of ${kind} "${fresh.key}" names another ${r.kind} than the declaration derives`, { kind, key: fresh.key });
   }
-  // A pending EDIT is located like the bound item it edits — at the exact ids its binding holds — and is then decided
+  // A pending EDIT is located like the bound item it edits - at the exact ids its binding holds - and is then decided
   // from the expectation the attempt itself persisted (recoverPending), never from this plan's.
   if (group.pending) return { state: 'pending', planned, token: group.pending.token, edit: true, attempt: group.pending, declaredKey: key };
   return { state: 'bound', planned };
@@ -592,8 +592,8 @@ function asIsReason(asIs, observation) {
 }
 
 // The preflight stop of a namesake (firstCreateVerdict) with what adoptionOf found: today's sentence first, unchanged,
-// then how it can be adopted or why it cannot be. An adoptable one carries `adoption` — its id, the fields the build would
-// then change and its exact printed approvals — which configuration-build.js renders for EVERY such item of the stop, so
+// then how it can be adopted or why it cannot be. An adoptable one carries `adoption` - its id, the fields the build would
+// then change and its exact printed approvals - which configuration-build.js renders for EVERY such item of the stop, so
 // no approval is printed without the rows and the change it approves.
 function adoptionHalt(verdict, adoption) {
   if (!adoption) return verdict;
@@ -654,8 +654,8 @@ async function adoptNamesake(env, ctx, item, declaredKey) {
   }
 }
 
-// An adoption attempt (locateItem `adoption`) that provably sent nothing — only prepared, or marked sending with nothing
-// dispatched (managed-bindings.js attemptProvenUnsent) — can be retired and the adoption made again; anything else is
+// An adoption attempt (locateItem `adoption`) that provably sent nothing - only prepared, or marked sending with nothing
+// dispatched (managed-bindings.js attemptProvenUnsent) - can be retired and the adoption made again; anything else is
 // state this build cannot explain, never recovered as a create.
 const adoptionUnsent = (store, attempt) => attempt.phase === 'prepared' || (typeof store.snapshot === 'function' && attemptProvenUnsent(attempt, store.snapshot().envelope.workflowEffects));
 const adoptionStuck = (kind, key) => stop(UNVERIFIED_CODE, `the ${kind} "${key}" has a pending adoption this build cannot retire; nothing is sent for it`, { kind, key });
@@ -802,7 +802,7 @@ function unsentPublication(ctx, item, rec) {
 
 // The publish job is asynchronous: the rule reads Publishing (statecode 0, statuscode 1, neither state) until it ends.
 // The rule's own state is what proves it, so it is read again a bounded number of times (reads only); a rule still not
-// published then keeps its owed state, and a later build commits it once a read finds it published — never sending again.
+// published then keeps its owed state, and a later build commits it once a read finds it published - never sending again.
 const PUBLISH_READS = 10;
 const PUBLISH_READ_INTERVAL_MS = 3000;
 
@@ -839,7 +839,7 @@ async function publishOnce(env, ctx, item, scope = null, lease = undefined) {
 }
 
 // #847: the value row of a protected variable create, sent after its definition. The real SDK sends a variable with a
-// value as TWO requests — the definition's POST, then the value's own POST outside the solution — so the service can
+// value as TWO requests - the definition's POST, then the value's own POST outside the solution - so the service can
 // accept the first and refuse the second (a Key Vault reference this environment cannot read, say). The attempt then
 // holds a definition that may have been made and a value that its own record proves never left (the transport reset it
 // to `dispatched: false` from a definite unstarted refusal). That one value is the only thing such a build may still send.
@@ -867,7 +867,7 @@ function variableRowsOf(attempt) {
 
 // How a fresh read (B.observe) finds the prepared root `root` (#847): 'exact' (present at its id, no parent, its planned
 // projection over a complete child graph), 'contradicted' (present, but at another id, under a parent, or with other
-// public content or an unexpected child — observe folds the graph into the root's projection), 'absent', or 'unread'
+// public content or an unexpected child - observe folds the graph into the root's projection), 'absent', or 'unread'
 // (missing from the read, unknown, or a graph observe could not read completely). Only 'contradicted' is a positive fact
 // against the root; an unreadable or absent root is no proof either way.
 function rootReadOf(root, observation) {
@@ -995,7 +995,7 @@ async function completeValueOnce(env, ctx, item, lease = undefined) {
 }
 
 // The stop for a variable whose value request the service refused before it started, the definition sent before it
-// (#847). Unlike refusedStop, the attempt is NOT released — its definition may be there — so it routes as unknown
+// (#847). Unlike refusedStop, the attempt is NOT released - its definition may be there - so it routes as unknown
 // (configuration-artifacts.js UNKNOWN_PORT_CODES). It carries only the answer's validated Dataverse code and the attempt's
 // own token (never service text), which the halt line spells into the retire approval (A.valueRefusedHint).
 function valueRefusedStop(kind, key, id, fact, token) {
@@ -1471,7 +1471,7 @@ function protectedConfigurationPort(options, leaseGiven = undefined) {
       const released = !pushed.checked && ctx.release(attempt);
       if (refused && released) throw refusedStop(kind, planned.key, id, refused, 'create');
       // #847: an original variable create whose run was not checked - its value request was refused unstarted, its answer
-      // was lost, or anything after the definition's own acknowledged answer failed — is proved by a fresh exact read when
+      // was lost, or anything after the definition's own acknowledged answer failed - is proved by a fresh exact read when
       // this process holds that genuine answer (ctx.hasPartialRoot: the context kept the candidate only for a current-scope
       // acknowledgement with no conflicting fact and no local failure). An exact root is receipted, so a later build needs
       // no ownership approval for the definition; the value's possibly-sent flag is never touched, so a value that may
@@ -1559,8 +1559,8 @@ function protectedConfigurationPort(options, leaseGiven = undefined) {
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null && r.mode === 'create').map((r) => [r.slot, r.id]));
       const rootId = planned.plan.rows[0].id;
       const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), ...batch, artifact: { kind, id: rootId } }), (g) => fn({ childIds }, g)) : scope((view) => fn({ childIds }, undefined, view), B.acceptResultFor(planned)));
-      // As in run(): an edit the SDK refused before its first request — a Custom API label cleared to empty on an environment
-      // with more than one language (CUSTOM_API_LABELS_UNSUPPORTED) — is released, so the next build plans from the committed
+      // As in run(): an edit the SDK refused before its first request - a Custom API label cleared to empty on an environment
+      // with more than one language (CUSTOM_API_LABELS_UNSUPPORTED) - is released, so the next build plans from the committed
       // group whatever it declares; kept, it held the group for a declaration that is never sent.
       // And as in run(): an edit whose every request created a new child (a variable's first value) and was refused
       // unstarted is released too (#847); a refused PATCH of a row that exists stays owed (managed-create-transport.js).
@@ -1910,7 +1910,7 @@ async function restoreProofOf({ spec, manifest, dataverse, solution, kind, key, 
     if (!proved) return { ok: false, code: 'changed' };
   }
   // A committed row the plan does not hold is a child the declaration no longer derives: the graph changed. A variable's committed
-  // value removed outside the plugin is the one exception — it held nothing a declaration says, and its absence is counted above.
+  // value removed outside the plugin is the one exception - it held nothing a declaration says, and its absence is counted above.
   for (const c of committed) {
     if (c.kind === 'environmentVariableValue') continue;
     if (!planned.rows.some((r) => sameRow(c, r))) return { ok: false, code: 'changed' };

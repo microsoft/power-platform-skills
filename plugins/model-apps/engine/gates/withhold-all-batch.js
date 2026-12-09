@@ -36,7 +36,7 @@ const MAX_BATCH_TEXT = 8 * 1024 * 1024;
 // which is the service's limit of 1,000 requests per batch
 // (https://learn.microsoft.com/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api).
 const MAX_BATCH_PARTS = 1000;
-// The most XML elements one screen walks — a lone PublishXml, or every PublishXml part of one batch together — counted as
+// The most XML elements one screen walks - a lone PublishXml, or every PublishXml part of one batch together - counted as
 // openings (a `<` not followed by `/`: comments, CDATA and declarations count too) in one linear pass BEFORE the strict reader
 // walks any of them, so the work a screen may spend is bounded by its input's element count, not only by its length. A
 // teardown's reset publish names a few tables (two openings in the committed recordings); 2,048 is room for the 1,024 names

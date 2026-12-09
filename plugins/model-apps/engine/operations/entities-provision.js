@@ -1,5 +1,5 @@
 'use strict';
-// entities.provision — provision a set of Dataverse tables from a provisioning document: the solution (and its publisher), then the
+// entities.provision - provision a set of Dataverse tables from a provisioning document: the solution (and its publisher), then the
 // data model (global choices, tables, columns, status reasons, alternate keys, relationships), then sample rows when asked. The
 // command line's scripts/provision-entities.js, as an engine operation; with `apply` it CREATES tables, columns and rows in the
 // environment, and without it answers the plan only.
@@ -68,7 +68,7 @@ module.exports = {
     };
     return entitiesProvisionRun({ environment }).provision({ document: copy(input.document), sampleData: opts.sampleData, languageCode: input.languageCode });
   },
-  // The answer (result-schema.js): a dry run's plan, in the document's own words; or what was provisioned — names as asked, the ids
+  // The answer (result-schema.js): a dry run's plan, in the document's own words; or what was provisioned - names as asked, the ids
   // and logical names the environment answered as present or not, and the sample rows made (the ids by table) as present or not.
   result: R.object({
     ok: R.boolean,

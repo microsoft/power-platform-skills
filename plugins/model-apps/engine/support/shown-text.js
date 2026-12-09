@@ -1,9 +1,9 @@
 'use strict';
-// Text from outside the code — a caller's name, a field of a service's answer — as a message shows it. A message is printed to a
-// terminal and read into logs, so what it quotes must not be able to act there: a control character (U+0000-U+001F, DEL, U+0080-U+009F — whose CSI and
+// Text from outside the code - a caller's name, a field of a service's answer - as a message shows it. A message is printed to a
+// terminal and read into logs, so what it quotes must not be able to act there: a control character (U+0000-U+001F, DEL, U+0080-U+009F - whose CSI and
 // NEL a terminal or a log reader acts on), a line or paragraph separator, or an unpaired surrogate is shown as its `\uXXXX` escape,
 // and a backslash as `\\`, so an escape in the text cannot pass for one of these. What is shown is bounded: the first SHOWN_MAX code
-// points, then `…`. A name never needs more to be recognised, and a reply can carry anything, of any length.
+// points, then `...`. A name never needs more to be recognised, and a reply can carry anything, of any length.
 //   shownText('contoso_ref')        -> contoso_ref
 //   shownText('a\u001b[2Jb\nc')     -> a\u001b[2Jb\u000ac
 //   shownValue('new_other')         -> "new_other"

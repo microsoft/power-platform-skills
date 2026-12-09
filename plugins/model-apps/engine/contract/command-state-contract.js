@@ -266,7 +266,7 @@ class CommandStateError extends Error {
 //   status         an HTTP status, an integer
 //   dataverseCode  `0x` and 8 hex digits, said in lower case: https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
 //   systemCode     a system error code of a read with no answer at all (ECONNRESET), upper case letters, digits and `_`
-//   field          the NAME of a field the answer got wrong, one of SERVICE_FIELDS — never its value
+//   field          the NAME of a field the answer got wrong, one of SERVICE_FIELDS - never its value
 //   problem        one of SERVICE_PROBLEMS
 // Every CommandStateError that says something about an answer is worded here; every other one is fixed text and values the feature checked
 // itself (a row id, a table name, a bar), so a CommandStateError's message is safe to journal. tests/command-state-taint.test.js plants a
@@ -321,8 +321,8 @@ function serviceAnswerText({ problem = 'failed', status, dataverseCode, systemCo
 }
 
 // What a halt says about an error a build with commandStates caught at a table publication (sdk-build.js createTablePublication) and
-// threw on unchanged. The error stays the one thrown — its message, code, cause and status are what decide a retry (retry-policy.js
-// judgeFailure reads its words), so none of them is rewritten — and this mark beside it is what the runner that turns it into a halt
+// threw on unchanged. The error stays the one thrown - its message, code, cause and status are what decide a retry (retry-policy.js
+// judgeFailure reads its words), so none of them is rewritten - and this mark beside it is what the runner that turns it into a halt
 // (entity-provision.js makeRunner) says instead: the checked text (serviceAnswerText) and a code that is the error's own only when it has a
 // system code's shape (an SDK's CONNECTION_ERROR, ARTIFACT_NOT_FOUND), else the runner's own `sdk-error`. An error carries no mark in a
 // build without commandStates, so there the halt is the one 2.23.0 made. Non-enumerable, so nothing that copies or serialises the error

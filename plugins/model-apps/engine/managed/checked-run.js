@@ -5,7 +5,7 @@
 // context (`ctx.run` takes no executor), so only a module that holds this registry reaches it: the protected configuration
 // step and the root's create drivers (pinned by a test). Every answer it gives is exactly the run's five fields, frozen,
 // and remembered for its context, so the protected configuration's operation seam takes only a result that this
-// context's own checked run produced — never a look-alike, a copy, or another context's.
+// context's own checked run produced - never a look-alike, a copy, or another context's.
 //
 // The registry is a brand, so it must be ONE per process: a context sealed in one registry is unknown to another. The engine
 // holds no module state, so this module only makes a registry; the host makes the one its process shares and hands it on

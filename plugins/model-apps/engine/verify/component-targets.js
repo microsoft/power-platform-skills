@@ -1,19 +1,19 @@
 'use strict';
 // The pure half of verify's `--inspect-components` (scripts/verify-model-app.js inspectComponents): a spec's command controls as the
-// targets engine/verify/feature-verify.js inspects. It reads nothing — the inspection's reads are the caller's SDK.
+// targets engine/verify/feature-verify.js inspects. It reads nothing - the inspection's reads are the caller's SDK.
 const { uniqueKeys } = require('../support/unique-keys.js');
 
 // `--inspect-components`: the spec's command controls as engine/verify/feature-verify.js targets, one per table. Each control is asked
-// about on the surface its `location` deploys to — the SDK's own mapping (its command adapter: MainTab → Form, HomeTab →
-// HomePageGrid, ContextualTab → SubGridStandard) — and a flyout's or split button's children under its caption (the
+// about on the surface its `location` deploys to - the SDK's own mapping (its command adapter: MainTab -> Form, HomeTab ->
+// HomePageGrid, ContextualTab -> SubGridStandard) - and a flyout's or split button's children under its caption (the
 // inspection walks through the group the adapter puts between them).
 //
 // Identity. The build records no row id for a control, so every target here is DISCOVERY by caption: the inspection still
 // tells a missing, misplaced, hidden, disabled or duplicated control apart, but one it finds is `unverified` (CAPTION_ONLY)
-// and never a pass — a caption cannot tell the build's row from another solution's. That is deliberate, not a gap to
+// and never a pass - a caption cannot tell the build's row from another solution's. That is deliberate, not a gap to
 // paper over: a control becomes verifiable only once its row id is recorded, and until then the flag answers what it can
 // and fails the run rather than pass on a caption. No `appModuleId` either: the build binds a command bar to its table,
-// not to an app. A key is the table and caption, made unique over the whole spec (engine/support/unique-keys.js: `#2`, `#3`, … on a
+// not to an app. A key is the table and caption, made unique over the whole spec (engine/support/unique-keys.js: `#2`, `#3`, ... on a
 // repeat, never a key another control already carries), so a line names the button the maker declared.
 const INSPECT_SURFACE = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
 const INSPECT_KIND = { Button: 'button', FlyoutAnchor: 'flyout', SplitButton: 'split' };

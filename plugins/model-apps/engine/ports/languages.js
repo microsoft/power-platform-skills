@@ -2,16 +2,16 @@
 // The `languages` port: the two reads of an environment's languages that a run needs BEFORE the maker SDK exists. The SDK takes its
 // authoring language as a construction-time option, so the reads that find that language cannot go through the SDK
 // (host/entity-provision.js resolveAuthoringLanguage):
-//   orgLanguageCode(envUrl, failed?) → Promise<LCID | null>: the organization's base language
+//   orgLanguageCode(envUrl, failed?) -> Promise<LCID | null>: the organization's base language
 //     (`GET organizations?$select=languagecode&$top=1`, engine/features/tables/org-language.js orgLanguageCode);
-//   provisionedLanguages(envUrl) → Promise<LCID[] | null>: every language the organization has provisioned
+//   provisionedLanguages(envUrl) -> Promise<LCID[] | null>: every language the organization has provisioned
 //     (`GET RetrieveProvisionedLanguages`, https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages).
-// An LCID is a whole number 1–65535, the range engine/contract/app-spec.js normalizeLanguageCode accepts.
+// An LCID is a whole number 1-65535, the range engine/contract/app-spec.js normalizeLanguageCode accepts.
 //
 // Both FAIL SOFT, and never reject: a read that could not be made, or whose answer is not understood, answers null ("unknown").
 // A null base language is refused by the caller before anything is written; a null provisioned list turns off a diagnostic, and
-// a build never breaks because a diagnostic could not run. `failed(why)`, when the caller gives it, is told — once, before the
-// read settles — why no organization row was read (the transport's error, `HTTP <status>`): a refusal is not the service being
+// a build never breaks because a diagnostic could not run. `failed(why)`, when the caller gives it, is told - once, before the
+// read settles - why no organization row was read (the transport's error, `HTTP <status>`): a refusal is not the service being
 // down, and a caller says which. A row that was read, whatever it holds, is no failed read and is not reported.
 // A provisioned list is all-or-nothing: a list with one entry the host could not read as an LCID is null, not the subset it could,
 // because the caller treats a list as COMPLETE and would refuse a language the organization has.

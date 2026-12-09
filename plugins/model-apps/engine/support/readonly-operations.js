@@ -1,7 +1,7 @@
 'use strict';
-// Shared pieces of the plugin's read-only diagnostics — the push preview (engine/build/push-preview.js), component inspection
+// Shared pieces of the plugin's read-only diagnostics - the push preview (engine/build/push-preview.js), component inspection
 // (engine/verify/feature-verify.js), solution inventory (engine/read/solution-inventory.js), promotion coverage planning
-// (engine/read/promotion-plan.js) — and of the data-repair runner's planning step (engine/data/fix-runner.js).
+// (engine/read/promotion-plan.js) - and of the data-repair runner's planning step (engine/data/fix-runner.js).
 //
 // Each of them promises the maker that it READS ONLY. The bundled SDK makes the same promise for the calls these
 // helpers use (previewPush, inspectArtifact, planDataFix, planPromotion), and it enforces it with its own guard. A
@@ -10,7 +10,7 @@
 // write landing. The wrapper refuses before anything is sent and counts the refusal, so a test (and the result) can
 // show that zero writes were attempted, not merely that none succeeded.
 //
-// Results carry codes, HTTP statuses and fixed or plugin-written messages only — never a response body, a header, a
+// Results carry codes, HTTP statuses and fixed or plugin-written messages only - never a response body, a header, a
 // token, a URL, a service's error text or a record value (findingOf; a structured SDK finding is projected to its code).
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,7 +51,7 @@ function readOnlyHttpClient(client) {
     },
   };
   // Optional methods are offered only when the wrapped client has them: the SDK decides what it may do from whether a
-  // method exists (no `postRaw` → no atomic change sets), and a reader must not look more capable than its client.
+  // method exists (no `postRaw` -> no atomic change sets), and a reader must not look more capable than its client.
   for (const method of WRITE_METHODS) {
     if (method === 'post' || method === 'patch' || method === 'delete' || typeof client[method] === 'function') wrapped[method] = refuse(method);
   }

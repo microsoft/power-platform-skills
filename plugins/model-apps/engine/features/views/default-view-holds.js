@@ -72,7 +72,7 @@ function createDefaultViewHolds(ports) {
   function recordDefaultViewHold(workspaceDir, environment, logical, ids) {
     const root = workspaceRoot(workspaceDir, true);
     if (!comparesAndSets) {
-      // The released read-merge-write: one read, one atomic replace — the same file calls, bytes and errors as before the split. Two
+      // The released read-merge-write: one read, one atomic replace - the same file calls, bytes and errors as before the split. Two
       // builds of different apps in one workspace that merge at the same moment can still lose one's hold (the later replace wins); that
       // needs a lock design of its own, and is not patched here.
       const all = readAll(root);

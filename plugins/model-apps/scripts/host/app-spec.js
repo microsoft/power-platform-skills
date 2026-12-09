@@ -1,6 +1,6 @@
 'use strict';
 // The App Spec contract (engine/contract/app-spec.js) as Node callers use it: everything it exports, with the facts it cannot know
-// by itself supplied here through engine/contract/app-spec-host.js — this plugin's own version, read from its manifest, and Node's
+// by itself supplied here through engine/contract/app-spec-host.js - this plugin's own version, read from its manifest, and Node's
 // URL parser (contract-host.js). The contract itself reads no file and keeps nothing between calls.
 const contract = require('../../engine/contract/app-spec.js');
 const { hostAppSpec } = require('../../engine/contract/app-spec-host.js');

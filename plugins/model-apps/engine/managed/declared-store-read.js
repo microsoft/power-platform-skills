@@ -12,7 +12,7 @@
 // a discovery of the store, not an open store.
 //
 // The store-file reader and the verify manifest serve every declared family; a family's own read and restore is beside its feature
-// (engine/features/forms/declared-form-io.js, engine/features/dashboards/declared-dashboard-io.js, …).
+// (engine/features/forms/declared-form-io.js, engine/features/dashboards/declared-dashboard-io.js, ...).
 const { takePorts } = require('../support/required-ports.js');
 
 const FORM = 'form';

@@ -1,8 +1,8 @@
 /* The vendor build's SDK half (build.js): one SDK commit becomes three committed files.
  *
  *   ../vendor/cds-maker-sdk.v2.core.cjs   the HOSTED core: exactly the graph the SDK's own `npm run hosting` evaluates
- *                                         (its hosted bundle entry — the root entry's values and the `./dataverse` exports
- *                                         — with browser export conditions and the package redirects the SDK's hosting guide lists).
+ *                                         (its hosted bundle entry - the root entry's values and the `./dataverse` exports
+ *                                         - with browser export conditions and the package redirects the SDK's hosting guide lists).
  *                                         CommonJS so `require` loads it, but it requires NOTHING: no Node built-in, no
  *                                         package. The same file is meant for the CLI skill, PCF and a hosted service.
  *   ../vendor/cds-maker-sdk.node.cjs      the Node adapters: the package's `./node` entry (the file-system workspace store
@@ -138,12 +138,12 @@ function moduleLoads(ts, text) {
 
 const COPYRIGHT = `/*!
  * Copyright (C) Microsoft Corporation. All rights reserved.
- * Vendored build of the Maker SDK (v2). Generated — do not edit by hand;
+ * Vendored build of the Maker SDK (v2). Generated \u2014 do not edit by hand;
  * rebuild via scripts/_vendor-build/build.js --v2.
  */`;
 
-// The Node host's half of the documented bootstrap. The SDK's hosting guide names three LOAD obligations — setTimeout, window and
-// process — and Node supplies two. This installs a headless `window` (and the `navigator`/`document`/`self` aliases the
+// The Node host's half of the documented bootstrap. The SDK's hosting guide names three LOAD obligations - setTimeout, window and
+// process - and Node supplies two. This installs a headless `window` (and the `navigator`/`document`/`self` aliases the
 // bundled shell packages read) before the adapters file requires the core, so `require(NODE_FILE)` first is the Node way
 // to load the pair. It is NOT in the core: a non-Node host installs its own before evaluating the core.
 const NODE_HOST_BOOTSTRAP = `(function(){
@@ -232,7 +232,7 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
   const duplicated = [...relInputs(node.metafile, srcDir)]
     .filter((m) => coreModules.has(m) && !privateCopies.has(m));
   if (duplicated.length) {
-    throw new Error(`the Node adapters would carry a second copy of core module(s): ${duplicated.join(', ')} — serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it with --adapter-private-copy`);
+    throw new Error(`the Node adapters would carry a second copy of core module(s): ${duplicated.join(', ')} \u2014 serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it with --adapter-private-copy`);
   }
   return { coreFile: path.join(outDir, CORE_FILE), nodeFile: path.join(outDir, NODE_FILE), coreMeta: core.metafile, nodeMeta: node.metafile };
 }
@@ -247,8 +247,8 @@ function textRecord(text) {
   return { sha256: require('node:crypto').createHash('sha256').update(normalised).digest('hex'), bytes: normalised.length };
 }
 
-// The record of a file without its leading `/*! … */` banner (COPYRIGHT above), so a check can tell a rebuild that differs only in the
-// banner — whose wording this repository changes without a rebuild — from one whose code differs. A plain `/* … */` is not a banner.
+// The record of a file without its leading `/*! ... */` banner (COPYRIGHT above), so a check can tell a rebuild that differs only in the
+// banner - whose wording this repository changes without a rebuild - from one whose code differs. A plain `/* ... */` is not a banner.
 function bodyRecord(text) {
   return textRecord(text.replace(/\r\n/g, '\n').replace(/^\/\*![\s\S]*?\*\/\n?/, ''));
 }
@@ -354,7 +354,7 @@ function codeListText(commit, codes) {
   return `${JSON.stringify({ sdkCommit: commit, codes }, null, 2)}\n`;
 }
 
-// The engine's pin is refreshed as its own reviewed change (`node sdk-codes.js --table … --catalog … --pin …` lists what to change),
+// The engine's pin is refreshed as its own reviewed change (`node sdk-codes.js --table ... --catalog ... --pin ...` lists what to change),
 // not by the build: a changed message or a new thrown code changes what a safe envelope says. So the build only names the differences.
 function reportPinDifferences(codes) {
   const pinFile = path.resolve(__dirname, '..', '..', 'engine', 'sdk-safe-codes.json');

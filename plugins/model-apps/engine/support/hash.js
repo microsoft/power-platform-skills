@@ -1,7 +1,7 @@
 'use strict';
 // Canonical content hash shared by the projection/verifier framework (projection.js) and the
 // content-aware phase diff (content-hash.js). One definition so a page's `sourceSha` in the apply
-// snapshot, the diff's content hash, and the post-apply verifier all agree byte-for-byte — a drift
+// snapshot, the diff's content hash, and the post-apply verifier all agree byte-for-byte - a drift
 // between two copies of "how we hash a page" would let a changed artifact read as unchanged.
 //
 // PURE + I/O-free, and free of Node: the digest is engine/support/sha256.js, the plain-JavaScript SHA-256 a bare V8 isolate runs, so
@@ -26,8 +26,8 @@
 // settlements take the host's digest through the `hash` port (below; scripts/host/node/ports/hash.js).
 //
 // A host with a faster SHA-256 of its own (Node's crypto, a hosting worker's native digest bound through its bridge) binds it with
-// `sha256With(digestBytes)`, and answers exactly what `sha256` answers: everything above — the String() coercion, the brand read
-// from the slot, exactly the view's bytes, a view whose bytes are gone as the empty message — is decided HERE, and the host's
+// `sha256With(digestBytes)`, and answers exactly what `sha256` answers: everything above - the String() coercion, the brand read
+// from the slot, exactly the view's bytes, a view whose bytes are gone as the empty message - is decided HERE, and the host's
 // function is handed only this realm's plain Uint8Array of the message's bytes. Text is encoded by the engine's own UTF-8 encoder
 // (utf8.js encodeUtf8, a lone surrogate as U+FFFD) before the host sees it, so the two digests read the same bytes whatever the
 // host's own encoder would do with a lone surrogate. The digest must be synchronous: every caller hashes on a synchronous path

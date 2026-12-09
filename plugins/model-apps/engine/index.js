@@ -1,14 +1,14 @@
 'use strict';
 // The model-apps engine: one entry point for every host (the CLI shims, the one-process dispatcher, a hosted service).
 //
-//   const engine = createEngine({ profile: 'hosting', environment, url, pluginVersion, rollout: { 'declared:forms': true, … } });
-//   engine.describe()                         → what this host may do, under this profile, with these capabilities
-//   await engine.run({ op, input }, { onWarning }) → { ok, op, result, warnings, error?, policyNotices? }
+//   const engine = createEngine({ profile: 'hosting', environment, url, pluginVersion, rollout: { 'declared:forms': true, ... } });
+//   engine.describe()                         -> what this host may do, under this profile, with these capabilities
+//   await engine.run({ op, input }, { onWarning }) -> { ok, op, result, warnings, error?, policyNotices? }
 //
 // A host hands the engine ONE capability object. Each member below is read once, by name, in this order, before createEngine returns;
 // a member the engine does not name is never read. Absent is undefined or null:
 //   profile            required: the name of a registered profile (below);
-//   diagnostics        'safe' (the default) or 'full' — thrown text and causes as they are, for the `local` profile only;
+//   diagnostics        'safe' (the default) or 'full' - thrown text and causes as they are, for the `local` profile only;
 //   rollout            the feature and rollout flags, copied and frozen;
 //   sdk                the maker SDK's { SdkError, toSafeError };
 //   url, pluginVersion the engine services (below): the URL service, and the version that is the `facts` service;
@@ -18,11 +18,11 @@
 //                      any run hands back or tells: taken as the engine is made, asked in addition to the engine's rule, never
 //                      in its place, so a host may hand none (redaction.js);
 //   inputs             the local host's LocalInputs (engine/support/local-inputs.js).
-// The port members (legacy … redact) are taken through support/required-ports.js takePorts, each held whole: a member that is not a
+// The port members (legacy ... redact) are taken through support/required-ports.js takePorts, each held whole: a member that is not a
 // callable function or an object other than a list (a revoked Proxy, an array, a primitive) is one PORT_MISSING TypeError, thrown
 // here, naming every such member.
 // An operation is offered, and runs, only when the members it declares are present: a run that needs an absent one is refused by
-// name — CAPABILITY_UNAVAILABLE with details.capability, SERVICE_UNAVAILABLE with details.service — before any effect, and before
+// name - CAPABILITY_UNAVAILABLE with details.capability, SERVICE_UNAVAILABLE with details.service - before any effect, and before
 // anything handed with the run (an option or input getter beyond the request's own snapshot) is read. What is taken is
 // held by the engine, so no run reads the host's object again. A port's methods are pinned inside each run (bindings.js), only those
 // the running operation calls: composing reads, and loads, nothing that an operation which never runs would need.
@@ -32,11 +32,11 @@
 // Two consequences of that order, both intended:
 //   - an ACCESSOR inside a request's input is INVALID_INPUT at admission, before the capability gate: the input's shape is checked
 //     first, from its own descriptors, so the getter never runs (a request is plain data);
-//   - a capability member whose GETTER throws while the object is taken propagates the host's own error, as it is — the provider's
-//     fault, not a typed refusal listing every bad member — and a capability's METHOD is bound lazily, at the first run that calls
+//   - a capability member whose GETTER throws while the object is taken propagates the host's own error, as it is - the provider's
+//     fault, not a typed refusal listing every bad member - and a capability's METHOD is bound lazily, at the first run that calls
 //     it (bindings.js), so a method that is missing or throws is that run's answer, not createEngine's.
-// A raw Dataverse request (`dataverse.request`) is on when the host hands `environment` — its `origin()` and its
-// `request(request, { tokens })` — and the `url` service; there is no separate `http` or `dataverse` member. Its `hosting` cell is
+// A raw Dataverse request (`dataverse.request`) is on when the host hands `environment` - its `origin()` and its
+// `request(request, { tokens })` - and the `url` service; there is no separate `http` or `dataverse` member. Its `hosting` cell is
 // `off`: it sends any method a caller names, so a hosted call is refused NOT_ENABLED_IN_PROFILE by that cell before any port is read.
 //
 // The two-argument form `createEngine(ports, { profile, capabilities, rollout, diagnostics, sdk, services, ownedInputs })` is the
@@ -51,13 +51,13 @@
 // throws at construction.
 // What pinning a service guarantees is METHOD IDENTITY, not behaviour: the `parse` checked at construction is the one every run
 // calls, and each answer is checked to be consistent facts, but whether the answers are right is the host's. Its parser must be
-// deterministic, synchronous, bounded, and free of caller state and I/O — the engine cannot check that, and relies on it.
+// deterministic, synchronous, bounded, and free of caller state and I/O - the engine cannot check that, and relies on it.
 // The URL verdict is the same on every host except where conformant parsers legitimately differ. The engine settles one such class
 // itself (an ACE `xn--` label that does not decode is refused, engine/contract/punycode-label.js), but not whether a label that
 // decodes is valid IDNA: that depends on the parser's Unicode tables, so for local runs the verdict is Node's, as it always was. A host
 // with another parser must reproduce engine/support/url-facts.corpus.json. A host with NO parser (a bare V8 isolate has no URL global)
 // hands the engine's own: `createEngineUrl()` answers a url port over support/url-parse.js, which answers http and https URLs as
-// Node does and refuses (SUPPORT_URL_OUTSIDE_GRAMMAR) the classes on which conformant parsers differ — IDNA, IPv6, other schemes.
+// Node does and refuses (SUPPORT_URL_OUTSIDE_GRAMMAR) the classes on which conformant parsers differ - IDNA, IPv6, other schemes.
 // It is loaded only when asked for, so a host that brings its own parser (the command line brings Node's) never loads it.
 // A native run's SDK connection is handed the SDK's four host functions made from this host's ports (transport/sdk-host.js: the URL
 // parser, randomUUID, now and sleep), so the SDK reads no global for them; they are loaded when a native run opens, through EMBEDDING

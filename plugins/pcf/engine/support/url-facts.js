@@ -2,20 +2,20 @@
 // The contract of the URL capability a host gives the engine. A host's parse takes a text and an optional base and answers the facts of
 // the WHATWG URL (https://url.spec.whatwg.org/) it names, or null where the URL Standard says parsing fails (where Node's
 // `new URL(text, base)` throws); a host with no parser of its own hands the engine's (url-parse.js), which answers the same or refuses.
-// What each fact must be, for each kind of input that matters — network-path references, backslashes, credentials, encoded
-// separators, ports, IDN and IP hosts, relative input, whitespace and control characters, non-special schemes — is
+// What each fact must be, for each kind of input that matters - network-path references, backslashes, credentials, encoded
+// separators, ports, IDN and IP hosts, relative input, whitespace and control characters, non-special schemes - is
 // engine/support/url-facts.corpus.json, recorded from Node's URL; a host's parse is conformant when it answers every case there
 // (and, for a case under `unsettled`, one of the answers listed).
 //
 // This module checks the shape of an answer, not its truth: the eleven facts are strings, and they agree with one another as every
-// URL record serialised by the URL Standard does —
+// URL record serialised by the URL Standard does -
 //   protocol   a scheme, lower-case, and ':' ('https:', 'a+b.c-d:');
-//   port       '' or a decimal 0–65535 with no leading zero (a default port is '');
+//   port       '' or a decimal 0-65535 with no leading zero (a default port is '');
 //   host       hostname, then ':' and the port when there is one;
 //   search     '' or '?' and at least one more character (a lone '?' is ''), and hash the same with '#';
 //   origin     'null' (an opaque origin) or scheme '://' host, no path ('https://a.example:8443');
 //   href       the protocol, then the rest, ending with search then hash ('?' and '#' alone stand for an empty search and hash).
-// For a special scheme with a tuple origin — http, https, ws, wss, ftp (URL Standard §4.1 and §6.2 'origin') — the facts must also be
+// For a special scheme with a tuple origin - http, https, ws, wss, ftp (URL Standard section 4.1 and section 6.2 'origin') - the facts must also be
 // the one serialization they describe, so that a same-origin or same-URL decision made from one fact holds for the others:
 //   hostname   not empty;
 //   pathname   starts with '/';
@@ -25,7 +25,7 @@
 // Without this, Node's facts for https://outside.example.com/actual with origin and pathname taken from another URL passed.
 // Agreeing by concatenation is not enough, since a delimiter can move from one fact into its neighbour and the string still adds up
 // ('https://contoso.example@fabrikam.example/a' read with an empty username and the host 'contoso.example@fabrikam.example'). So each fact of
-// such a URL must also stop at its delimiters, and be in the canonical form a conformant parser leaves (URL Standard §3.5 and §4.4):
+// such a URL must also stop at its delimiters, and be in the canonical form a conformant parser leaves (URL Standard section 3.5 and section 4.4):
 //   username, password   none of ':' '@' '/' '?' '#' '\\' (the parser percent-encodes them in userinfo);
 //   hostname             lower case (ASCII), with no forbidden domain code point (a control or space, # % / : < > ? @ [ \\ ] ^ |),
 //                        or an IPv6 address in brackets, '[' hex digits, ':' and '.' ']', which host and origin then carry too;
@@ -75,7 +75,7 @@ const USERINFO_DELIMITER = /[:@/?#\\]/;
 const DOMAIN = /^[^\u0000-\u0020\u007f#%/:<>?@[\\\]^|A-Z]+$/;
 const BRACKETED_IPV6 = /^\[[0-9a-f:.]+\]$/;
 
-// What href must be for a special URL with these facts: the URL Standard's serializer (§4.5) for a URL with a host.
+// What href must be for a special URL with these facts: the URL Standard's serializer (section 4.5) for a URL with a host.
 function serializedTuple(facts, search, hash) {
   const { protocol, username, password, host, pathname } = facts;
   const credentials = username !== '' || password !== '' ? `${username}${password !== '' ? `:${password}` : ''}@` : '';
@@ -137,7 +137,7 @@ function checkUrlFacts(value) {
   if (search !== '' && (search[0] !== '?' || search.length < 2)) throw refuse('search is "" or "?" and more', 'search');
   if (hash !== '' && (hash[0] !== '#' || hash.length < 2)) throw refuse('hash is "" or "#" and more', 'hash');
   if (origin !== 'null' && !ORIGIN.test(origin)) throw refuse('origin is "null" or scheme://host', 'origin');
-  // The serialiser writes '?' and '#' for an empty query and fragment too, which search and hash report as '' (URL Standard §6.1).
+  // The serialiser writes '?' and '#' for an empty query and fragment too, which search and hash report as '' (URL Standard section 6.1).
   let rest = href;
   if (hash !== '' ? rest.endsWith(hash) : rest.endsWith('#')) rest = rest.slice(0, rest.length - Math.max(hash.length, 1));
   else if (hash !== '') rest = null;

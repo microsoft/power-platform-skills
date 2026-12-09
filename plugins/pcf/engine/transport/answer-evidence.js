@@ -6,16 +6,16 @@
 // The answer shape (legacy-request.js) carries a failure as words: `{ error, code?, incompleteResponse?, statusCode? }`. Those
 // words are what the older socket (host/dataverse-auth.js makeRequest) said, and the loops re-send by them: the raw loop re-sends
 // every failure but a POST cut off after its status, the policy every failure its words call transient. That was right for the
-// older socket, whose every failure was one Node reported. The port can also end a send on a verdict of its own — an answer it
-// cannot read under its limits, an outcome that broke the port's contract, a deadline — and words alone cannot tell such a
+// older socket, whose every failure was one Node reported. The port can also end a send on a verdict of its own - an answer it
+// cannot read under its limits, an outcome that broke the port's contract, a deadline - and words alone cannot tell such a
 // failure from one Node reported. So legacy-request.js stamps every failure it answers with the port's evidence:
 //   { kind: 'not-sent' | 'no-answer', cause, phase?, status?, diagnosed }
 // `diagnosed` is true when the words are the ones the host's socket gave the failure (describeFailure), so the older socket
 // would have said the same and its retry rule still holds; false when the port decided it alone.
 //
 // mayResend is the rule both loops apply on top of their own: a failure may be sent again only when nothing was dispatched
-// (not-sent), or when Node reported it (diagnosed) — then exactly as before. A not-sent the port decided alone because the
-// invocation itself ended — cancelled, or past its one deadline — is not sent again either: every later send would end the same
+// (not-sent), or when Node reported it (diagnosed) - then exactly as before. A not-sent the port decided alone because the
+// invocation itself ended - cancelled, or past its one deadline - is not sent again either: every later send would end the same
 // way, so the loops stop there instead of spending their attempts. A failure the port alone decided after dispatch was
 // possible is never re-sent, whatever its words: the request may have been applied, and the older socket never gave that failure,
 // so no rule of its own covers it. An answer with no evidence (the older socket's, or a test's) is judged as it always was.
@@ -92,7 +92,7 @@ function mayResendSafeRead(answer) {
 //   POST  /contoso/api/data/v9.2/savedqueries                   not at the organisation's API root
 // Such a create carries the id the build reserved, but that id is no proof the first send failed and no licence to send it
 // again: a POST the service may have applied, sent a second time, either makes the row twice or is refused against the row the
-// first one made — and that refusal then reads as if nothing was written. Matched without regard to case, the safe side: a
+// first one made - and that refusal then reads as if nothing was written. Matched without regard to case, the safe side: a
 // spelling the service might route to the collection is never re-sent on an answer that does not prove it was refused.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-entity-web-api
 const ROW_CREATE_PATH = /^\/api\/data\/v\d+\.\d+\/(?:savedqueries|systemforms)\/?$/i;
@@ -106,7 +106,7 @@ function isRowCreate(method, pathname, headers) {
   return method === 'POST' && typeof pathname === 'string' && ROW_CREATE_PATH.test(pathname) && !(Array.isArray(headers) ? headers : Object.keys(headers || {})).some((name) => CONDITIONAL_HEADER.test(name));
 }
 
-// A BULK CREATE: the bound action `CreateMultiple` on a table's collection, which inserts every row of its `Targets` in one request — the
+// A BULK CREATE: the bound action `CreateMultiple` on a table's collection, which inserts every row of its `Targets` in one request - the
 // SDK's createRecordsBulk, which the build's sample data is seeded through (seedRecordGraph). Read from the method and the PATHNAME only:
 //   POST /api/data/v9.0/contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple     a bulk create (the SDK's spelling)
 //   POST /api/data/v9.2/contoso_projects/CreateMultiple                            matched too: the safe side, whatever the service routes
@@ -142,7 +142,7 @@ function provedNotDispatched(answer) {
 // an own, non-enumerable, non-writable, non-configurable data property under this registered symbol, value exactly `true`, on the
 // transport Error the client throws for a row create. The SDK then stops that create with a typed "outcome unknown" error that
 // keeps the sent id, instead of a bare connection failure, and may (for a view, only when the push grants it) read that id once
-// to prove the row is the one sent. The mark carries nothing — no id, body, header or credential — and claims no delivery or
+// to prove the row is the one sent. The mark carries nothing - no id, body, header or credential - and claims no delivery or
 // ownership; it is never consent. A host that does not mark keeps today's behaviour.
 const CREATE_ANSWER_LOST = Symbol.for('cds-maker-sdk.createAnswerLost');
 const SUCCESS = (status) => Number.isInteger(status) && status >= 200 && status <= 299;
@@ -201,7 +201,7 @@ function markRowCreateFailure(error, answer) {
 }
 
 // A failed bulk create whose answer had BEGUN: its status line arrived, so the request was dispatched and may have been applied, whatever words or
-// code the failure then carries — a connection can break, and be described as a reset or even as a name that did not resolve, after the headers.
+// code the failure then carries - a connection can break, and be described as a reset or even as a name that did not resolve, after the headers.
 // Read from the structure the client was handed, never from words: the older socket's `{ error, code?, incompleteResponse: true, statusCode: 200 }`
 // (host/dataverse-auth.js makeRequest, a body cut off), or the port's evidence of a no-answer during the body, or one that names a status:
 //   { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }
@@ -233,7 +233,7 @@ const createNotDispatched = (error) => NotSentMark.has(error);
 // private field on the transport Error the client throws, so a caller that can read back what the write would have produced
 // (configuration-create-writer.js) decides on this mark, never on the error's words; it carries nothing but the fact, and is never a
 // licence to send again on its own. Narrower than createAnswerLost (the SDK's row-create convention): only a reset before any of the
-// answer arrived. An answer whose status line arrived and whose body was then cut off — a 2xx included — is left unmarked, so every
+// answer arrived. An answer whose status line arrived and whose body was then cut off - a 2xx included - is left unmarked, so every
 // caller meets it exactly as before this mark existed (most of them run the step again, which reads first).
 class WriteAnswerLostMark extends Stamp {
   #lost;
@@ -278,7 +278,7 @@ function isServiceProtectionRefusal(res) {
   const code = body && typeof body === 'object' && body.error && typeof body.error === 'object' ? body.error.code : undefined;
   return typeof code === 'string' && SERVICE_PROTECTION_CODES.has(code.toLowerCase());
 }
-// A row create (isRowCreate) the SDK raised as HTTP 429 (its ConnectionError: the full `url`, the body as `cause`, no method — so the create is told by its query, a single selected column, e.g. the id `?$select=savedqueryid` (which column is not checked);
+// A row create (isRowCreate) the SDK raised as HTTP 429 (its ConnectionError: the full `url`, the body as `cause`, no method - so the create is told by its query, a single selected column, e.g. the id `?$select=savedqueryid` (which column is not checked);
 // a read of the collection asks for more), in the maker's words, or null. Only the service protection limits' 429 with no earlier send of it left in doubt (`earlierAmbiguous`, http-client.js HTTP_SEND_HISTORY) says no attempt created the row; any other is a rate limit, not a rollback (RFC 6585 section 4).
 function rateLimitedCreate(error, kind, name, id) {
   const path = error && error.statusCode === 429 && typeof error.url === 'string' ? /^[a-z][\w+.-]*:\/\/[^/?#]*([^?#]*)(\?[^#]*)?/i.exec(error.url) : null;
@@ -294,10 +294,10 @@ function rateLimitedCreate(error, kind, name, id) {
 // write that ran twice (a 5xx in front of a write that committed; a lock 429, which measured live does not prove the request did not run) would
 // be reported as one clean write. So the compat facade marks every write such an SDK sends (push-result.js sendsWritesOnce), and the client
 // (http-client.js `call`) sends a marked write ONCE, but for: the service protection refusal that asked for a wait (refusedUnstarted: HTTP 429,
-// one of SERVICE_PROTECTION_CODES, and a positive `Retry-After` — the documented answer to a request the service did not run, see the link
+// one of SERVICE_PROTECTION_CODES, and a positive `Retry-After` - the documented answer to a request the service did not run, see the link
 // above; a 429 asking no wait is not that answer, so nothing proves it did not start); a 401, refused before it ran (the token is refreshed and
-// the write sent again, as any request is); and a send proved never to have left (provedNotDispatched). Every other answer — lost, 408, 5xx (a
-// deadlock victim's included), the customization lock's 429 — is handed back as it came. The vendored bundle answers no typed outcome, so
+// the write sent again, as any request is); and a send proved never to have left (provedNotDispatched). Every other answer - lost, 408, 5xx (a
+// deadlock victim's included), the customization lock's 429 - is handed back as it came. The vendored bundle answers no typed outcome, so
 // nothing is marked and the client sends exactly as it always did.
 // A registered symbol: the facade and the client are loaded from different files (and the client's tests load it in a bare context), so the
 // mark must be the same key in each. Read as an own DATA property only, so an accessor runs no caller code.

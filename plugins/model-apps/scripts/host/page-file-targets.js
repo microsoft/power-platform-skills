@@ -1,12 +1,12 @@
 'use strict';
-// Where a generated page may be written — ONE rule for every place a page filename is accepted:
+// Where a generated page may be written - ONE rule for every place a page filename is accepted:
 //   - /genpage, before it dispatches parallel page workers (scripts/check-page-files.js)
 //   - /app-builder, when it projects an App Spec into a page plan (engine/features/pages/page-plan.js)
 //   - the Layer 1 plan validator the genpage evals run (evals/model-apps/genpage/lib)
 // The names come from a plan an AI planner wrote, and workers then write to them unattended, so an
 // unsafe name is a write outside the working directory, and two names one filesystem stores as the
 // same file are two workers silently overwriting each other. Two copies of this rule had already
-// drifted — one checked realpaths, the other did not — so there is only this one.
+// drifted - one checked realpaths, the other did not - so there is only this one.
 //
 // Raw shapes refused, each as a separate problem code:
 //   C:\pages\a.tsx   /tmp/a.tsx   C:a.tsx   absolute   (either platform's form is refused on every
@@ -14,28 +14,28 @@
 //   pages\a.tsx                      backslash  (a separator on Windows, a filename character elsewhere:
 //                                                the same plan would write different files per OS)
 //   ../outside.tsx   x/../../a.tsx   traversal  (`..` segments; a lone `.` cannot climb and is allowed)
-//   CON.tsx   page:alt.tsx   x./a.tsx  unportable (a Windows device name, a reserved character — `:` writes
-//                                                an NTFS alternate stream — or a trailing dot or space)
-//   $(x).tsx   a;b.tsx   my page.tsx   shell (a character a shell expands or splits on — the skill's commands
+//   CON.tsx   page:alt.tsx   x./a.tsx  unportable (a Windows device name, a reserved character - `:` writes
+//                                                an NTFS alternate stream - or a trailing dot or space)
+//   $(x).tsx   a;b.tsx   my page.tsx   shell (a character a shell expands or splits on - the skill's commands
 //                                                put page paths in double quotes, some in none; only letters
 //                                                and digits of any script, `.`, `-` and `_` are accepted)
-//   package.json   RuntimeTypes.ts   extension  (every Pages File is a page `.tsx` — references/plan-schema.md;
+//   package.json   RuntimeTypes.ts   extension  (every Pages File is a page `.tsx` - references/plan-schema.md;
 //                                                any other name is some other file of the working
 //                                                directory, which a worker would overwrite with a page)
-//   a.tsx → anywhere                 link       (the target itself is a symbolic link or junction —
+//   a.tsx -> anywhere                 link       (the target itself is a symbolic link or junction -
 //                                                dangling or not, inside the directory or out: a worker
-//                                                writes through it, so `page.tsx → package.json` puts a
-//                                                page into package.json — or a HARD link, a plain file
+//                                                writes through it, so `page.tsx -> package.json` puts a
+//                                                page into package.json - or a HARD link, a plain file
 //                                                to lstat whose other names a write rewrites too)
 //   linked/a.tsx                     realpath-escape (a parent that resolves through a link or junction
 //                                                to outside the directory)
-//   dead/a.tsx                       unresolvable (a parent that cannot be resolved — a dangling or looping
+//   dead/a.tsx                       unresolvable (a parent that cannot be resolved - a dangling or looping
 //                                                link. existsSync calls a dangling link absent, so the walk
 //                                                used to step past it to the in-directory folder above.
 //                                                Also any disk error other than "not there": EACCES/EIO
 //                                                are refused, never read as absence)
 //   a.tsx (a folder)                 not-a-file (the target exists but is not a regular file)
-//   Page.tsx + page.tsx              collision  (case-insensitive filesystems store them as one file —
+//   Page.tsx + page.tsx              collision  (case-insensitive filesystems store them as one file -
 //                                                two names of the plan, or a name whose folder or file is
 //                                                ALREADY on disk under another spelling, which the worker
 //                                                would write into or over; also two names that reach one
@@ -49,7 +49,7 @@ const path = require('node:path');
 const { pageTargetProblems, identityOf } = require('../../engine/features/pages/page-file-rules.js');
 
 // "Nothing there" is only ever ENOENT, or ENOTDIR (a parent is a file, so nothing can be below it). Any
-// other error — EACCES, EPERM, EIO — is not an answer: it propagates, and the file is refused as
+// other error - EACCES, EPERM, EIO - is not an answer: it propagates, and the file is refused as
 // `unresolvable`, rather than "could not look" being read as "nothing there" and waved through.
 const isAbsent = (e) => !!e && (e.code === 'ENOENT' || e.code === 'ENOTDIR');
 
@@ -57,7 +57,7 @@ function entryAt(p) {
   try { return fs.lstatSync(p); } catch (e) { if (isAbsent(e)) return null; throw e; }
 }
 
-// The first component on the way to a target — a folder or the file itself — that is ALREADY on disk
+// The first component on the way to a target - a folder or the file itself - that is ALREADY on disk
 // under another spelling of the same name (case, or Unicode normalization), as its relative path, or
 // null. A case-insensitive filesystem stores the two as one, so `pages/Home.tsx` writes into an existing
 // `Pages/` or over an existing `pages/home.tsx`; a case-sensitive one makes a second file or tree beside
@@ -106,7 +106,7 @@ function pageFileProblems(files, opts = {}) {
     // The working directory ITSELF must not be a link, the rule generate-page-manifest.js applies to the
     // same directory: `mkdir -p` succeeds silently on a link already at that path, so one planted there
     // redirected every page a worker wrote, and each target resolved inside its realpath and passed. A
-    // linked ANCESTOR is still followed — a normal setup (macOS temp dirs sit under a symlinked /var).
+    // linked ANCESTOR is still followed - a normal setup (macOS temp dirs sit under a symlinked /var).
     // It is inspected with lstat FIRST, apart from realpath: a DANGLING link there has no realpath
     // (ENOENT), and reading that as "not created yet" left only the lexical checks, so a worker's
     // `mkdir -p` then created the directory through the link.
@@ -117,8 +117,8 @@ function pageFileProblems(files, opts = {}) {
       try { rootReal = fs.realpathSync.native(root); } catch (e) { rootError = e; }
     }
   }
-  // The same file reached under two names — through a link or junction INSIDE the working directory
-  // (`alias -> sub` makes `alias/a.tsx` and `sub/a.tsx` one file) — keyed by where it really resolves.
+  // The same file reached under two names - through a link or junction INSIDE the working directory
+  // (`alias -> sub` makes `alias/a.tsx` and `sub/a.tsx` one file) - keyed by where it really resolves.
   const seenReal = new Map();
   const listings = new Map();
   // The checks that read the disk. Reports through the rule's `add`; returns true when it added a problem.
@@ -133,7 +133,7 @@ function pageFileProblems(files, opts = {}) {
       add(file, 'not-a-file', `"${file}" already exists and is not a regular file (a folder or a device); a worker cannot write a page there`);
       return true;
     }
-    // A HARD link is a plain file to lstat — no link bit, no realpath redirect — yet writing it rewrites
+    // A HARD link is a plain file to lstat - no link bit, no realpath redirect - yet writing it rewrites
     // every other name of the same file, outside the working directory included. A page this workflow
     // wrote has exactly one name.
     if (at && at.nlink > 1) {
@@ -163,8 +163,8 @@ function pageFileProblems(files, opts = {}) {
     const resolved = identityOf(path.join(real, path.relative(probe, target)));
     const alias = seenReal.get(resolved);
     if (alias !== undefined) {
-      // Two spellings of one name (`Page.tsx` / `page.tsx`) land here too — before the plain name check
-      // below — and are reported as what they are; only names that differ otherwise went through a link.
+      // Two spellings of one name (`Page.tsx` / `page.tsx`) land here too - before the plain name check
+      // below - and are reported as what they are; only names that differ otherwise went through a link.
       const why = identityOf(path.posix.normalize(alias)) === identityOf(path.posix.normalize(file))
         ? 'collide on a case-insensitive filesystem'
         : 'are the same file, reached through a link or junction';
@@ -197,7 +197,7 @@ function pageFileProblems(files, opts = {}) {
       }
       return false;
     },
-    // A built page is not refused for its disk state — no worker writes it — but it is still a file a new
+    // A built page is not refused for its disk state - no worker writes it - but it is still a file a new
     // page must not reach through a link or junction: `alias/a.tsx`, with `alias -> sub`, IS `sub/a.tsx`,
     // and without its real path on record a worker writing `sub/a.tsx` overwrote the built page.
     built: (file) => {
@@ -277,7 +277,7 @@ function pagesTables(plan, opts = {}) {
   const lines = String(plan || '').replace(/\r\n?/g, '\n').split('\n');
   const cells = (row) => row.replace(/\\\|/g, '\u0000').trim().replace(/^\|/, '').replace(/\|$/, '')
     .split('|').map((c) => c.replace(/\u0000/g, '|').trim());
-  // The line with its blockquote markers and indentation taken off: `> > ## Pages` → `## Pages`.
+  // The line with its blockquote markers and indentation taken off: `> > ## Pages` -> `## Pages`.
   const bare = (line) => line.replace(/^(?:[ \t]*>)*[ \t]*/, '');
   // `|---|:--:|`: pipes, colons, spaces and at least one dash.
   const isDelimiter = (row) => /^[\s|:-]+$/.test(row) && row.includes('-');

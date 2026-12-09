@@ -1,18 +1,18 @@
 'use strict';
-// `--changed-only` orchestration flow (changed-only design, deliverable #5 flow — the capstone).
+// `--changed-only` orchestration flow (changed-only design, deliverable #5 flow - the capstone).
 //
 // Ties the offline pieces together into a SAFE partial apply. On `--apply --changed-only` the flow:
 //   1. reads the persisted snapshot envelope + resolves LIVE identity (WhoAmI orgId + app discovery),
 //   2. content-annotates the spec and CLASSIFIES the diff (classify-changes.js),
 //   3. GATES the fast path on snapshot eligibility (identity match + eligible + empty debt + not
-//      tombstoned — apply-snapshot.js), and
+//      tombstoned - apply-snapshot.js), and
 //   4. either runs a pages-only fast apply through the sdk-build seams, or falls back to a full build.
-// It is FAIL-CLOSED end to end: anything not provably a wired convergent shape → full build (always safe,
+// It is FAIL-CLOSED end to end: anything not provably a wired convergent shape -> full build (always safe,
 // just not optimized), and every state-changing path INVALIDATES the snapshot before it writes.
 //
 // v1 wires exactly ONE convergent shape end-to-end: page-content re-upload (the `.tsx` byte edit). A
 // view-append / sitemap / form edit is a valid fast SHAPE (classify recognizes it) but its phase submode
-// is not wired yet, so v1 routes it to a full build — which converges it correctly (the additive engine
+// is not wired yet, so v1 routes it to a full build - which converges it correctly (the additive engine
 // unions view columns, rewrites the sitemap, and reconciles form fields on a full run). Charts/commands/
 // dashboards/web-resource-content edits are additive-SKIPPED even by a full build, so they record sticky
 // DEBT that keeps the snapshot ineligible until a teardown+rebuild recreates them fresh.
@@ -55,8 +55,8 @@ const HOST = Object.freeze({
 });
 
 // Why a changed-only apply runs whole while protected configuration is in play (the decision's reason, printed and in the result).
-const PROTECTED_CONFIGURATION_FULL = 'protected configuration is in play (configurationIdentity "stable-v1", or configuration state in the binding store) — full build, so its checks run before any write and its changes are applied';
-const COMMAND_STATES_FULL = 'the spec declares commandStates — full build, so every declared command row is read and its change approved before any write';
+const PROTECTED_CONFIGURATION_FULL = 'protected configuration is in play (configurationIdentity "stable-v1", or configuration state in the binding store) \u2014 full build, so its checks run before any write and its changes are applied';
+const COMMAND_STATES_FULL = 'the spec declares commandStates \u2014 full build, so every declared command row is read and its change approved before any write';
 
 function createChangedOnlyFlow(host) {
 const take = portsOnUse('createChangedOnlyFlow', host, HOST);
@@ -71,48 +71,48 @@ function decideChangedOnly({ annotatedSpec, snapshot, live, distrust = null }) {
   const classify = classifyChanges(annotatedSpec, prior);
   const gate = snap.isFastPathEligible(snapshot, live);
 
-  // No prior snapshot → this run establishes the changed-only baseline via a full build.
+  // No prior snapshot -> this run establishes the changed-only baseline via a full build.
   if (!snapshot) {
-    return { decision: 'full', reason: 'no snapshot — establishing the changed-only baseline via a full build', classify, gateReason: 'no snapshot' };
+    return { decision: 'full', reason: 'no snapshot \u2014 establishing the changed-only baseline via a full build', classify, gateReason: 'no snapshot' };
   }
   // An earlier run found the workspace changed under it and could not invalidate the snapshot it found (distrustWorkspace
   // below): that snapshot may certify a state the run since changed, so however eligible it reads, it is not trusted.
   if (distrust) {
-    return { decision: 'full', reason: `full build — an earlier run found the workspace changed under it and could not invalidate the snapshot (${distrust.reason})`, classify, gateReason: 'distrusted' };
+    return { decision: 'full', reason: `full build \u2014 an earlier run found the workspace changed under it and could not invalidate the snapshot (${distrust.reason})`, classify, gateReason: 'distrusted' };
   }
   // Snapshot exists but is not fast-eligible (identity mismatch / tombstoned / invalidated / carries
-  // debt) → full build (fail-closed). The full build then re-persists the snapshot (with sticky debt).
+  // debt) -> full build (fail-closed). The full build then re-persists the snapshot (with sticky debt).
   if (!gate.eligible) {
-    return { decision: 'full', reason: `full build — ${gate.reason}`, classify, gateReason: gate.reason };
+    return { decision: 'full', reason: `full build \u2014 ${gate.reason}`, classify, gateReason: gate.reason };
   }
-  // Eligible + nothing changed → already up to date.
+  // Eligible + nothing changed -> already up to date.
   if (classify.verdict === 'noop') {
     return { decision: 'noop', reason: 'no changes since the last apply', classify, gateReason: gate.reason };
   }
-  // Eligible + EVERY change is the wired page-content shape → pages-only fast apply. Requires a live appId
+  // Eligible + EVERY change is the wired page-content shape -> pages-only fast apply. Requires a live appId
   // (the fast path seeds result.created.app from it to satisfy pages-requires-app); a null appId would
   // otherwise HALT, so fall back to a full build instead. identityMatches already guarantees a live
   // appId when the snapshot recorded one, so this is a belt-and-suspenders guard for a legacy no-appId
   // snapshot.
   if (classify.verdict === 'fast' && classify.fastChanges.length > 0 && classify.fastChanges.every((c) => c.shape === 'page')) {
-    if (!live || !live.appId) return { decision: 'full', reason: 'full build — live app id unavailable for a pages-only fast apply', classify, gateReason: gate.reason };
+    if (!live || !live.appId) return { decision: 'full', reason: 'full build \u2014 live app id unavailable for a pages-only fast apply', classify, gateReason: gate.reason };
     const pageKeys = classify.fastChanges.map((c) => c.identity);
     return { decision: 'fast', reason: `pages-only fast apply (${pageKeys.length} changed page(s): ${pageKeys.join(', ')})`, classify, pageKeys, gateReason: gate.reason };
   }
   // Eligible, but the change needs a full build: an unsupported edit (classify.verdict==='full'), or a
-  // fast shape not yet wired for a partial run (v1 wires pages only — view/sitemap/form fall here and a
+  // fast shape not yet wired for a partial run (v1 wires pages only - view/sitemap/form fall here and a
   // full build converges them safely).
   const why = classify.verdict === 'full'
     ? classify.fullReasons.join('; ')
     : 'change includes a fast shape not yet wired for a partial run (v1 fast path = page content only)';
-  return { decision: 'full', reason: `full build — ${why}`, classify, gateReason: gate.reason };
+  return { decision: 'full', reason: `full build \u2014 ${why}`, classify, gateReason: gate.reason };
 }
 
 // ---- LIVE identity ------------------------------------------------------------------------------------
 
 // Resolve the snapshot identity binding from the live env: orgId (WhoAmI) + appId (app discovery by unique
-// name). Returns { orgId, envUrl, appUniqueName, appId } or null on failure (→ caller degrades to a normal
-// full build without touching the snapshot — we must never gate a fast apply on an unverified identity).
+// name). Returns { orgId, envUrl, appUniqueName, appId } or null on failure (-> caller degrades to a normal
+// full build without touching the snapshot - we must never gate a fast apply on an unverified identity).
 // `whoAmI(envUrl)` and `sdk.queryRecords` are injected so this is testable offline.
 async function resolveLiveIdentity({ sdk, envUrl, appUniqueName, whoAmI }) {
   let orgId = null;
@@ -128,13 +128,13 @@ async function resolveLiveIdentity({ sdk, envUrl, appUniqueName, whoAmI }) {
   let appIdKnown = true;
   try {
     // App discovery by unique name (same appmodule query fetchSitemap uses). appId is a SECONDARY identity
-    // signal — a fresh baseline (app not yet created) legitimately resolves null, so a miss is tolerated;
+    // signal - a fresh baseline (app not yet created) legitimately resolves null, so a miss is tolerated;
     // identityMatches only compares appId when BOTH the snapshot and live carry one.
     const apps = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUniqueName)}'`, top: 1 });
     appId = (apps && apps[0] && apps[0].appmoduleid) || null;
   } catch {
     // A FAILED READ is not a proven absence. Both used to collapse to `appId: null`, and the caller
-    // reads that as "the app did not exist when this flow started" — which is the single fact that
+    // reads that as "the app did not exist when this flow started" - which is the single fact that
     // certifies a fresh, ELIGIBLE changed-only baseline. So a transient app-query error against a
     // PRE-EXISTING app minted an eligible baseline for an additive build that may not have converged,
     // and a later page edit then took the fast path on the strength of it.
@@ -150,11 +150,11 @@ async function resolveLiveIdentity({ sdk, envUrl, appUniqueName, whoAmI }) {
 // ---- snapshot assembly (post-apply) -------------------------------------------------------------------
 
 // Assemble the baseline snapshot to persist after a FULL apply. Two fail-closed rules:
-//  1. FRESH-CREATE-ONLY eligibility: a full `--apply` is ADDITIVE — on a PRE-EXISTING
+//  1. FRESH-CREATE-ONLY eligibility: a full `--apply` is ADDITIVE - on a PRE-EXISTING
 //     app it re-SKIPS diverged chart/command/dashboard/web-resource-content edits, so the deployed state may
 //     not match the spec even though the build "succeeded". We can only PROVE convergence when the app was
 //     CREATED fresh this run (it did not exist when the flow started: appPreExisted=false). If the app
-//     pre-existed, the baseline is recorded INELIGIBLE with an `uncertified-baseline` debt — a page edit then
+//     pre-existed, the baseline is recorded INELIGIBLE with an `uncertified-baseline` debt - a page edit then
 //     stays on the full-build path until a clean teardown+rebuild recreates everything fresh. This also
 //     subsumes the AI/data-model divergence concern: any full-build-triggering edit on an existing
 //     app yields an ineligible baseline, regardless of the specific phase.
@@ -173,14 +173,14 @@ function assembleBaselineSnapshot(input) {
     appId,
     solutionUniqueName: annotatedSpec.solution && annotatedSpec.solution.uniqueName,
   }));
-  // priorSpec is the full annotated spec (INCLUDING sampleData) — the diff compares the same shape on both
+  // priorSpec is the full annotated spec (INCLUDING sampleData) - the diff compares the same shape on both
   // sides, so stripping rows (the design's bloat note) would make sampleData read as perpetually changed.
   env.priorSpec = annotatedSpec;
   env.artifacts = indexArtifacts(annotatedSpec, created);
   env.sampleDataApplied = !!sampleDataApplied;
   for (const d of (prior && Array.isArray(prior.debt) ? prior.debt : [])) snap.addDebt(env, d);
   for (const d of classify.debt) snap.addDebt(env, d);
-  // A pre-existing app cannot be certified fresh — record the uncertified-baseline debt so it stays
+  // A pre-existing app cannot be certified fresh - record the uncertified-baseline debt so it stays
   // ineligible (a full build re-skipped any diverged additive artifact; we cannot prove deployed==spec).
   if (appPreExisted) snap.addDebt(env, { artifactType: 'app', identity: live.appUniqueName || '', reason: 'uncertified-baseline (app pre-existed; additive edits may not have converged)' });
   snap.markEligible(env); // fail-closed: stays ineligible if the debt union is non-empty
@@ -189,9 +189,9 @@ function assembleBaselineSnapshot(input) {
 
 // Refresh the snapshot after a pages-only FAST apply: keep the eligible envelope, update priorSpec and the
 // re-uploaded pages' hashes. sourceSha is the spec's on-disk hash; deployedSha is the MEASURED hash of the
-// bytes actually uploaded (created.pageDeployedShas[key] — differs from source when PAGEREF nav is resolved,
+// bytes actually uploaded (created.pageDeployedShas[key] - differs from source when PAGEREF nav is resolved,
 // so it must never be assumed equal to the source hash). Only the SELECTED (re-uploaded) keys are
-// refreshed — an unchanged page keeps its recorded hashes. Re-checks empty debt via markEligible
+// refreshed - an unchanged page keeps its recorded hashes. Re-checks empty debt via markEligible
 // and bumps the generation for the CAS write.
 function assembleFastSnapshot(input) {
   const { generations } = take('generations');
@@ -201,8 +201,8 @@ function assembleFastSnapshot(input) {
   if (!env.artifacts) env.artifacts = {};
   if (!env.artifacts.pages) env.artifacts.pages = {};
   const selected = new Set(pageKeys || []);
-  // Each map is read by the page's key as an OWN entry (engine/support/own-keys.js): a key can be `constructor`, which a plain object — the
-  // snapshot's parsed JSON, or the `{}` of a build that measured no deployed hash — answers with the Object function, and that
+  // Each map is read by the page's key as an OWN entry (engine/support/own-keys.js): a key can be `constructor`, which a plain object - the
+  // snapshot's parsed JSON, or the `{}` of a build that measured no deployed hash - answers with the Object function, and that
   // function would be recorded as the page's id or deployed hash (and then dropped from the JSON written to disk).
   const deployedShas = (created && created.pageDeployedShas) || {};
   for (const p of annotatedSpec.pages || []) {
@@ -224,7 +224,7 @@ function assembleFastSnapshot(input) {
 }
 
 // The pages a snapshot records as deployed by the last verified apply: the keys whose record holds a page id (apply-snapshot-index.js `indexArtifacts`, assembleFastSnapshot). A record without one proves
-// no page, and a snapshot that records none (an older one) names none — so the build checks every navigation target, as it always did.
+// no page, and a snapshot that records none (an older one) names none - so the build checks every navigation target, as it always did.
 function deployedPageKeys(snapshot) {
   const pages = (snapshot && snapshot.artifacts && snapshot.artifacts.pages) || {};
   return Object.keys(pages).filter((key) => pages[key] && pages[key].pageId);
@@ -239,7 +239,7 @@ function deployedPageKeys(snapshot) {
 //
 // The FIRST thing it does is take the app's build lease, or borrow the one its caller holds (`opts.buildLease`, the CLI's): before the spec's
 // content is read, before the snapshot and the distrust markers are read, and before the live identity is resolved (a WhoAmI). A second apply of
-// the same app in this workspace is refused there (`build-locked`), and reads nothing — it would otherwise decide fast/full/noop from a snapshot
+// the same app in this workspace is refused there (`build-locked`), and reads nothing - it would otherwise decide fast/full/noop from a snapshot
 // the running build is about to change. Everything below runs under the lease, and the builds it starts borrow it: one lease for the whole flow,
 // let go when it returns or throws. The workspace is resolved once (host/app-operation-lease.js applyWorkspaceOf), so the lease and the flow name
 // the same folder.
@@ -268,7 +268,7 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
   const snapshot = store.readSnapshot(ws);
   const distrust = store.readDistrust(ws);
   // A teardown still running lists itself on the tombstone it wrote (apply-snapshot-store.js
-  // tombstoneSnapshot), and a build now would recreate what it is deleting — the fenced invalidate below
+  // tombstoneSnapshot), and a build now would recreate what it is deleting - the fenced invalidate below
   // would let it, the tombstone's generation being the very one this run read. So the run waits for it,
   // whichever build it would have run (the no-identity fallback included). A tombstone no teardown still
   // holds (one that failed, or was killed and stopped being seen) does not block: it only makes the
@@ -278,17 +278,17 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
   const running = store.teardownsInFlight(snapshot);
   if (running.length) {
     const who = running.map((t) => `pid ${t.pid}, last seen ${Math.max(0, Math.round((clock() - (typeof t.beat === 'number' ? t.beat : t.at)) / 1000))}s ago`).join('; ');
-    const msg = `changed-only: ${running.length} teardown(s) of this workspace are still running (${who}) — re-run the build once they have finished. A teardown that died stops counting ${Math.round(store.teardownStaleMs() / 60000)} minutes after it was last seen.`;
-    log(`✗ ${msg}`);
+    const msg = `changed-only: ${running.length} teardown(s) of this workspace are still running (${who}) \u2014 re-run the build once they have finished. A teardown that died stops counting ${Math.round(store.teardownStaleMs() / 60000)} minutes after it was last seen.`;
+    log(`\u2717 ${msg}`);
     return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'a teardown is running' } };
   }
   const live = await deps.resolveLiveIdentity();
 
-  // No trustworthy live identity → we cannot safely gate a fast apply. Degrade to a normal full build and
+  // No trustworthy live identity -> we cannot safely gate a fast apply. Degrade to a normal full build and
   // do NOT touch the snapshot (writing one we can't identity-bind would be worse than none).
   //
   // Identity discovery takes seconds, and a teardown that began meanwhile is not in the read above. The
-  // branches below catch it through their fenced invalidate; this one writes no snapshot, so nothing would —
+  // branches below catch it through their fenced invalidate; this one writes no snapshot, so nothing would -
   // and the build would recreate what the teardown is deleting. So the workspace is read again, and the build
   // refused when the snapshot's generation moved: a teardown's tombstone rotates it (on a workspace with no
   // snapshot too, where it creates one), and so does another build's invalidate.
@@ -312,8 +312,8 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     const genOf = (s) => (s && s.generation) || null;
     const seen = genOf(store.readSnapshot(ws));
     if (seen !== genOf(snapshot)) {
-      const msg = 'changed-only: the workspace changed while the live identity was being resolved (a teardown or another build started) — re-run the build once it has finished';
-      log(`✗ ${msg}`);
+      const msg = 'changed-only: the workspace changed while the live identity was being resolved (a teardown or another build started) \u2014 re-run the build once it has finished';
+      log(`\u2717 ${msg}`);
       return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'the workspace changed during identity discovery' } };
     }
     let claimed = null;
@@ -321,8 +321,8 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     if (seen === null) {
       const claim = store.claimBaselineSnapshot(ws, {});
       if (!claim.ok) {
-        const msg = `changed-only: could not claim the workspace before the build (${claim.reason}) — aborting before any change`;
-        log(`✗ ${msg}`);
+        const msg = `changed-only: could not claim the workspace before the build (${claim.reason}) \u2014 aborting before any change`;
+        log(`\u2717 ${msg}`);
         return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'the workspace could not be claimed' } };
       }
       claimed = claim.generation;
@@ -330,13 +330,13 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     } else {
       const inv = store.invalidateSnapshot(ws, { expectedGeneration: seen });
       if (!inv.ok) {
-        const msg = `changed-only: could not invalidate the snapshot before the build (${inv.reason}) — aborting before any change`;
-        log(`✗ ${msg}`);
+        const msg = `changed-only: could not invalidate the snapshot before the build (${inv.reason}) \u2014 aborting before any change`;
+        log(`\u2717 ${msg}`);
         return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'the workspace could not be claimed' } };
       }
       before = inv.generation;
     }
-    log('▸ changed-only: could not resolve live identity (WhoAmI/app discovery) — running a normal full build');
+    log('\u25b8 changed-only: could not resolve live identity (WhoAmI/app discovery) \u2014 running a normal full build');
     let held;
     try {
       held = await buildHolding(ws, before, log, () => deps.buildModelApp(spec, fullApplyOpts(opts), deps.buildDeps));
@@ -347,19 +347,19 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     }
     const { r, moved } = held;
     if (moved) {
-      const msg = 'changed-only: the workspace changed while this build ran (a teardown or another build ran alongside it), so what it built may already be partly deleted — re-run the build once that has finished';
-      log(`✗ ${msg}`);
+      const msg = 'changed-only: the workspace changed while this build ran (a teardown or another build ran alongside it), so what it built may already be partly deleted \u2014 re-run the build once that has finished';
+      log(`\u2717 ${msg}`);
       return { ...r, ok: false, errors: [...((r && r.errors) || []), msg], changedOnly: { decision: 'full', reason: 'the workspace changed during the build' } };
     }
     if (claimed) {
       const dropped = store.dropBaselineClaim(ws, claimed);
-      if (!dropped.ok) log(`▸ changed-only: the placeholder this build claimed was left in place (${dropped.reason}); it is ineligible, so the next run still builds in full`);
+      if (!dropped.ok) log(`\u25b8 changed-only: the placeholder this build claimed was left in place (${dropped.reason}); it is ineligible, so the next run still builds in full`);
     }
     return { ...r, changedOnly: { decision: 'full', reason: 'no live identity' } };
   }
 
-  // Whether the app already existed when the flow STARTED — the only proof a subsequent full build is a
-  // fresh create (→ eligible baseline). Captured before any write.
+  // Whether the app already existed when the flow STARTED - the only proof a subsequent full build is a
+  // fresh create (-> eligible baseline). Captured before any write.
   //
   // An UNREADABLE app id counts as pre-existing. "We could not look" must not certify a fresh baseline:
   // the alternative is that one transient app-query failure mints an eligible snapshot for an additive
@@ -370,10 +370,10 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
 
   let decision = decideChangedOnly({ annotatedSpec, snapshot, live, distrust });
   // Sample-data guard: the baseline records whether --sample-data was applied. If THIS run asks
-  // for sample data but the eligible baseline did not seed it, a fast/noop would never seed the rows —
+  // for sample data but the eligible baseline did not seed it, a fast/noop would never seed the rows -
   // force a full build so the sample-data phase runs.
   if (opts.sampleData && snapshot && snapshot.sampleDataApplied !== true && (decision.decision === 'fast' || decision.decision === 'noop')) {
-    decision = { ...decision, decision: 'full', reason: '--sample-data requested but the baseline did not seed rows — full build' };
+    decision = { ...decision, decision: 'full', reason: '--sample-data requested but the baseline did not seed rows \u2014 full build' };
   }
   // Protected configuration (configurationIdentity "stable-v1", or a binding store still holding configuration state) is checked only by
   // the full build: its debt sweep, its opt-in-removed stop and its read-only preflight run there, before the first write, and its edits
@@ -384,14 +384,14 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     decision = { ...decision, decision: 'full', reason: PROTECTED_CONFIGURATION_FULL };
   }
   // commandStates are applied only by a full build (host/command-state-run.js commandStateMode): it reads every declared row and asks for
-  // approval of what it finds, which the snapshot cannot stand in for — a row edited in the designer since leaves the spec unchanged.
+  // approval of what it finds, which the snapshot cannot stand in for - a row edited in the designer since leaves the spec unchanged.
   if (usesCommandStates(spec) && (decision.decision === 'fast' || decision.decision === 'noop')) {
     decision = { ...decision, decision: 'full', reason: COMMAND_STATES_FULL };
   }
-  log(`▸ changed-only: ${decision.decision.toUpperCase()} — ${decision.reason}`);
+  log(`\u25b8 changed-only: ${decision.decision.toUpperCase()} \u2014 ${decision.reason}`);
 
   if (decision.decision === 'noop') {
-    log('✓ nothing to apply — the deployed app already matches the spec (per the last verified apply)');
+    log('\u2713 nothing to apply \u2014 the deployed app already matches the spec (per the last verified apply)');
     return { ok: true, dryRun: false, noop: true, created: null, changedOnly: decision };
   }
 
@@ -399,23 +399,23 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     // INVALIDATE-before-write: force the snapshot ineligible (and ROTATE its generation) BEFORE the fast
     // apply writes anything, so a crash mid-upload can never leave a stale "eligible" snapshot and a
     // concurrent reader that captured the old generation can no longer win the re-bless CAS. A failed
-    // invalidate means lease contention (another build) → ABORT rather than risk two concurrent builds.
+    // invalidate means lease contention (another build) -> ABORT rather than risk two concurrent builds.
     // FENCED to the generation this decision was read at (#587 item 1): a teardown that tombstoned the
     // snapshot while identity was being resolved must stop this run here, before it uploads anything.
     const inv = store.invalidateSnapshot(ws, { expectedGeneration: snapshot.generation || null });
     if (!inv.ok) {
-      const msg = `changed-only: could not invalidate the snapshot before the fast apply (${inv.reason}) — aborting to avoid an unsafe partial write`;
-      log(`✗ ${msg}`);
+      const msg = `changed-only: could not invalidate the snapshot before the fast apply (${inv.reason}) \u2014 aborting to avoid an unsafe partial write`;
+      log(`\u2717 ${msg}`);
       return { ok: false, errors: [msg], changedOnly: decision };
     }
     // selectedKeys: upload ONLY the changed pages (never clobber an unchanged one).
     // deployedKeys: the pages the snapshot records its last verified apply deployed. The build checks the bindings of the pages it writes before it writes anything, and it writes a navigation target only
-    // when the target is absent — which it learns only later, in its pages phase. So it is told which pages are there, and leaves their bindings unread; one it was told of and finds absent after all
+    // when the target is absent - which it learns only later, in its pages phase. So it is told which pages are there, and leaves their bindings unread; one it was told of and finds absent after all
     // (deleted in Maker since) it checks before it makes it (sdk-build.js, pagesMadeUnchecked).
     const fastOpts = { ...fullApplyOpts(opts), phases: ['pages'], changedOnly: { fastApply: true, resolvedAppId: live.appId, skipSitemapFinalize: true, selectedKeys: decision.pageKeys, deployedKeys: deployedPageKeys(snapshot) } };
     const { r, moved } = await buildHolding(ws, inv.generation, log, () => deps.buildModelApp(spec, fastOpts, deps.buildDeps));
     // Re-bless ONLY on a fully successful apply whose mandatory page verify PASSED (a fast apply always
-    // applies the pages phase, so verify is mandatory and r.verify is always set — a missing/failed verify
+    // applies the pages phase, so verify is mandatory and r.verify is always set - a missing/failed verify
     // leaves the snapshot invalidated, fail-closed). CAS `expected` = the post-invalidate
     // generation (inv.generation), which the invalidate wrote; a concurrent writer that bumped it again is
     // detected and this re-bless is refused.
@@ -428,13 +428,13 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
         // Read before distrust rotates it: a generation that is no longer ours means another writer landed. A lease
         // held for a moment (its own write) leaves ours in place, and the run's result stands.
         const conflicted = generationOnDisk(ws) !== inv.generation;
-        log(`▸ changed-only: fast apply succeeded but the snapshot was not re-blessed (${cas.reason}) — the next run will do a full build`);
+        log(`\u25b8 changed-only: fast apply succeeded but the snapshot was not re-blessed (${cas.reason}) \u2014 the next run will do a full build`);
         const seen = distrustWorkspace(ws, log, inv.generation);
         if (conflicted || seen.foreign || !seen.resolved) return conflictResult(r, decision, 'fast apply', log);
       }
-      else log('✓ changed-only: fast apply verified; snapshot re-blessed eligible');
+      else log('\u2713 changed-only: fast apply verified; snapshot re-blessed eligible');
     } else if (r && r.ok && !r.dryRun) {
-      log('▸ changed-only: fast apply completed but page verify did not pass — snapshot left invalidated (next run will full-build)');
+      log('\u25b8 changed-only: fast apply completed but page verify did not pass \u2014 snapshot left invalidated (next run will full-build)');
     }
     return { ...r, changedOnly: decision };
   }
@@ -446,14 +446,14 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     // read above, so a tombstone that landed since must stop the build rather than be overwritten by it.
     const inv = store.invalidateSnapshot(ws, { expectedGeneration: snapshot.generation || null });
     if (!inv.ok) {
-      const msg = `changed-only: could not invalidate the snapshot before the full apply (${inv.reason}) — aborting to avoid a concurrent build`;
-      log(`✗ ${msg}`);
+      const msg = `changed-only: could not invalidate the snapshot before the full apply (${inv.reason}) \u2014 aborting to avoid a concurrent build`;
+      log(`\u2717 ${msg}`);
       return { ok: false, errors: [msg], changedOnly: decision };
     }
     expectedGen = inv.generation;
   } else {
     // No snapshot to fence against, so CLAIM one. The baseline write below would otherwise expect "none",
-    // and a teardown running alongside that found none either never changes that — this build then
+    // and a teardown running alongside that found none either never changes that - this build then
     // blessed an app the teardown had just deleted. The claim's generation is what the baseline CAS
     // compares: a teardown landing during the build tombstones the placeholder, so the write is refused;
     // one that landed since the read above left its tombstone, so the claim is refused and nothing runs.
@@ -466,8 +466,8 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
       solutionUniqueName: annotatedSpec.solution && annotatedSpec.solution.uniqueName,
     });
     if (!claim.ok) {
-      const msg = `changed-only: could not claim the workspace for the first baseline (${claim.reason}) — aborting before any change`;
-      log(`✗ ${msg}`);
+      const msg = `changed-only: could not claim the workspace for the first baseline (${claim.reason}) \u2014 aborting before any change`;
+      log(`\u2717 ${msg}`);
       return { ok: false, errors: [msg], changedOnly: decision };
     }
     expectedGen = claim.generation;
@@ -490,17 +490,17 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     const wrote = store.casWriteSnapshot(ws, env, expectedGen);
     if (!wrote.ok) {
       const conflicted = generationOnDisk(ws) !== expectedGen;
-      log(`▸ changed-only: full apply succeeded but the snapshot was not persisted (${wrote.reason})`);
+      log(`\u25b8 changed-only: full apply succeeded but the snapshot was not persisted (${wrote.reason})`);
       const seen = distrustWorkspace(ws, log, expectedGen);
       if (conflicted || seen.foreign || !seen.resolved) return conflictResult(r, decision, 'build', log);
     }
     else {
-      log(`✓ changed-only: baseline snapshot ${env.eligible ? 'ELIGIBLE' : 'recorded INELIGIBLE (open debt — a future edit needs a full build)'}`);
+      log(`\u2713 changed-only: baseline snapshot ${env.eligible ? 'ELIGIBLE' : 'recorded INELIGIBLE (open debt \u2014 a future edit needs a full build)'}`);
       // This full build ran over whatever the markers distrusted, and its baseline landed on the generation it held, so
       // the markers it found have done their job. One another run wrote since is left in place (clearDistrust).
       if (distrust) {
         const cleared = store.clearDistrust(ws, distrust.names);
-        if (!cleared.ok) log(`▸ changed-only: a distrust marker could not be cleared (${cleared.reason}); the next run builds in full again`);
+        if (!cleared.ok) log(`\u25b8 changed-only: a distrust marker could not be cleared (${cleared.reason}); the next run builds in full again`);
       }
     }
   }
@@ -516,13 +516,13 @@ const generationOnDisk = (ws) => {
 // part of what it built, another build may have overwritten it, and no baseline records it. The caller re-runs once
 // the other writer has finished, as the no-identity branch already said.
 function conflictResult(r, decision, what, log) {
-  const msg = `changed-only: the workspace changed while this ${what} ran (a teardown or another build ran alongside it), so no baseline records it and what it wrote may already be partly deleted or overwritten — re-run the build once that has finished`;
-  log(`✗ ${msg}`);
+  const msg = `changed-only: the workspace changed while this ${what} ran (a teardown or another build ran alongside it), so no baseline records it and what it wrote may already be partly deleted or overwritten \u2014 re-run the build once that has finished`;
+  log(`\u2717 ${msg}`);
   return { ...r, ok: false, errors: [...((r && r.errors) || []), msg], changedOnly: decision };
 }
 
-// Run one build while holding generation `held`, the one this run's claim or invalidate wrote. On EVERY way out —
-// a result, a failed verify, a thrown halt — a generation that has moved means another writer ran alongside this
+// Run one build while holding generation `held`, the one this run's claim or invalidate wrote. On EVERY way out -
+// a result, a failed verify, a thrown halt - a generation that has moved means another writer ran alongside this
 // build, and the workspace is distrusted (below) before the result or the error goes on. A failed or halted build
 // has still changed the environment, so its way out needs the check as much as a clean one. Returns { r, moved }.
 async function buildHolding(ws, held, log, build) {
@@ -544,8 +544,8 @@ async function buildHolding(ws, held, log, build) {
 // refused) cannot tell what the other writer recorded from what this run changed after it. A baseline another build
 // blessed meanwhile would certify a state this run may since have overwritten, and a later run would noop on it; and
 // a build still between its verify and its baseline write holds the generation it will CAS against, so an ineligible
-// snapshot is no safer to leave as it is. So whatever is there is invalidated — made ineligible, and its generation
-// rotated so that no pending writer's CAS can land — and the next run builds in full. Each invalidate is fenced to
+// snapshot is no safer to leave as it is. So whatever is there is invalidated - made ineligible, and its generation
+// rotated so that no pending writer's CAS can land - and the next run builds in full. Each invalidate is fenced to
 // the generation just read and keeps the snapshot's contents: tombstone, debt and teardown list (teardowns release
 // by id, not by generation). A writer landing between the read and the invalidate is read again and invalidated in
 // turn.
@@ -581,12 +581,12 @@ function distrustWorkspace(ws, log, held) {
     sleep(100);
   }
   const marked = store.markDistrusted(ws, { reason });
-  log(`▸ changed-only: could not invalidate the snapshot another run left (${reason}) — ${marked.ok ? 'recorded beside it, so the next --changed-only build runs in full' : `and could not record that either (${marked.reason}): run the next build without --changed-only`}`);
+  log(`\u25b8 changed-only: could not invalidate the snapshot another run left (${reason}) \u2014 ${marked.ok ? 'recorded beside it, so the next --changed-only build runs in full' : `and could not record that either (${marked.reason}): run the next build without --changed-only`}`);
   return { foreign, resolved: false };
 }
 
 // Force a FULL-phase apply: changed-only decides its own phases, so it must ignore any --stage/--only/etc.
-// selection carried on opts (main() also rejects combining them). phases:undefined → sdk-build uses PHASES.
+// selection carried on opts (main() also rejects combining them). phases:undefined -> sdk-build uses PHASES.
 function fullApplyOpts(opts) {
   const o = { ...opts };
   delete o.phases;

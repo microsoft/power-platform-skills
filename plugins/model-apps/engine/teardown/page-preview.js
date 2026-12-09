@@ -1,7 +1,7 @@
 'use strict';
 // The teardown preview's page step, shared by the command line's runner (scripts/host/sdk-teardown.js) and the engine's read-only preview
 // (engine/operations/app-teardown-plan.js), so both find the same pages and say the same about each:
-//   resolvePageCandidates   which generative pages this app's build made and the teardown would delete, which it would keep and why — the
+//   resolvePageCandidates   which generative pages this app's build made and the teardown would delete, which it would keep and why - the
 //                           genpage step's resolution (its reasons are at KIND_HANDLERS.genpage in scripts/host/sdk-teardown.js)
 //   dryRunFormBlockers      the pages a form embeds, which the apply would refuse to delete, read with the caller's form scan
 //   previewLines            the preview's lines and errors
@@ -25,8 +25,8 @@ async function resolvePageCandidates(sdk, target, readers) {
   // so the command line's preview keeps its microtask schedule (scripts/tests/teardown-plan-schedule.test.js pins it).
   let ownership = readers.ownership();
   if (isThenable(ownership)) ownership = await ownership;
-  // A create this app started and never acknowledged leaves a "pending" record under the id it used. The page it was sending may exist by now — the answer was lost, or the key was
-  // bound to another page so no later build resumed it, and the request landed late — and then nothing else names it: no manifest entry, no receipt. The record is how it is found.
+  // A create this app started and never acknowledged leaves a "pending" record under the id it used. The page it was sending may exist by now - the answer was lost, or the key was
+  // bound to another page so no later build resumed it, and the request landed late - and then nothing else names it: no manifest entry, no receipt. The record is how it is found.
   let pendingCreations = readers.pendingCreations();
   if (isThenable(pendingCreations)) pendingCreations = await pendingCreations;
   if (typeof sdk.queryRecords !== 'function') {
@@ -48,13 +48,13 @@ async function resolvePageCandidates(sdk, target, readers) {
       if (!manifest) throw new Error('the stored manifest is unreadable');
     }
   } catch (err) {
-    // A failed read deletes nothing — a page we cannot prove we authored is never deleted — but it
+    // A failed read deletes nothing - a page we cannot prove we authored is never deleted - but it
     // is a FAILED step, not "no pages". Read as an empty resolution, the step reported clean, the
     // web-resources phase then deleted the manifest, and every later run found nothing: the pages
     // stayed behind for good. As a failure, the manifest and the solution are kept for a re-run.
     // `failClosed` stops runTeardown's not-found shortcut from turning a proxy's 404 back into "none".
     // (No manifest row at all is different: the app never recorded a page, so [] is the truth.)
-    const e = new Error(`could not read the page manifest '${target.manifestName}' (${errMsg(err)}) — no page is deleted; re-run the teardown`);
+    const e = new Error(`could not read the page manifest '${target.manifestName}' (${errMsg(err)}) \u2014 no page is deleted; re-run the teardown`);
     e.failClosed = true;
     throw e;
   }
@@ -69,7 +69,7 @@ async function resolvePageCandidates(sdk, target, readers) {
   for (const r of [...ownership.created, ...ownership.teardown]) {
     if (!candidateMap.has(r.pageId)) candidateMap.set(r.pageId, { id: r.pageId, key: r.key, name: r.name });
   }
-  // The names each pending create sent under its id. A page found under such an id is deleted only when its stored name is one of them — the corroboration a receipt gets, for the
+  // The names each pending create sent under its id. A page found under such an id is deleted only when its stored name is one of them - the corroboration a receipt gets, for the
   // same reason: the id is one this app's build minted and told nobody, and the name is what it gave the page. The record alone authorizes nothing, and a page named otherwise
   // is kept. An id the record names that is NOT in the environment is not reported as gone and its record is not consumed (see runTeardown): the request may still land.
   const sentNames = new Map();
@@ -85,8 +85,8 @@ async function resolvePageCandidates(sdk, target, readers) {
   if (!lookups.length) return [];
 
   // Only pages that still exist (a re-run, or a maker deleting one by hand, is not a failure). A page exists when the SAVED layer holds it. A plain read of the page table answers the PUBLISHED
-  // layer only, and a page that was created and never published — a build killed after the create change set, a publish that was refused and never finished, a standalone create nobody
-  // published — has no row there: it was "not found" and kept, with its conversation messages, although this workspace's pending record or receipt names it. The saved layer is what the
+  // layer only, and a page that was created and never published - a build killed after the create change set, a publish that was refused and never finished, a standalone create nobody
+  // published - has no row there: it was "not found" and kept, with its conversation messages, although this workspace's pending record or receipt names it. The saved layer is what the
   // build's own listing and apps.js read, so the three agree on which pages there are (savedPageRows says how).
   let byId;
   try {
@@ -97,7 +97,7 @@ async function resolvePageCandidates(sdk, target, readers) {
   } catch (err) {
     // Same as the manifest read above: not being able to look deletes nothing and fails the step,
     // so the manifest naming these pages survives for a re-run.
-    const e = new Error(`could not check which of the ${lookups.length} page(s) in '${target.manifestName}' still exist (${errMsg(err)}) — no page is deleted; re-run the teardown. Candidates: ${lookups.map((p) => `${p.id} ${JSON.stringify(p.name)} (stored name unreadable)`).join('; ')}`);
+    const e = new Error(`could not check which of the ${lookups.length} page(s) in '${target.manifestName}' still exist (${errMsg(err)}) \u2014 no page is deleted; re-run the teardown. Candidates: ${lookups.map((p) => `${p.id} ${JSON.stringify(p.name)} (stored name unreadable)`).join('; ')}`);
     e.failClosed = true;
     e.candidates = lookups;
     throw e;
@@ -113,8 +113,8 @@ async function resolvePageCandidates(sdk, target, readers) {
   // references is refused by the platform (see isDependencyBlocked), and that refusal is a skip here.
   // A page is in that navigation when an ENTRY of it names the page (navigationProof reads the entries of the sitemap, not the
   // text of its XML): a GenPageId in a comment or a CDATA section names none, and a single-quoted one does.
-  // An app that was never published has no published layer at all — the plain read of it answers "not found",
-  // as it does for an app that is gone — so its saved navigation is the only proof there is: navigationProof
+  // An app that was never published has no published layer at all - the plain read of it answers "not found",
+  // as it does for an app that is gone - so its saved navigation is the only proof there is: navigationProof
   // looks for the app in its saved layer, and reads its navigation there when it finds it (`neverPublished`).
   const membership = await navigationProof(sdk, target.appUnique, published, present.map((p) => p.id));
   const savedNavUnread = !!(membership.currentNavigation && !membership.currentNavigation.ok);
@@ -138,7 +138,7 @@ async function resolvePageCandidates(sdk, target, readers) {
     const item = { id: p.id, key: p.key, name: nameReadable ? unescapePacName(row.name) : '[stored name unreadable]' };
     const receipt = ownership.created.find((r) => r.key === p.key && r.pageId === p.id.toLowerCase());
     // The names a receipted page may hold: what the spec calls it now (a build that updated it after a rename brought the page there) and what the receipt recorded when the build made, or adopted,
-    // it. A page the build adopted but did not use — its key is bound to another page, so no update ever renamed it — keeps the name the earlier create sent, which is the receipt's: the build proved
+    // it. A page the build adopted but did not use - its key is bound to another page, so no update ever renamed it - keeps the name the earlier create sent, which is the receipt's: the build proved
     // it by that name and its source, told the user "teardown deletes it", and wrote this receipt for it. Comparing with the spec's current name alone kept it as "not proven" when the spec had been
     // renamed since.
     const receiptNames = new Set([specNames.get(p.key), receipt && receipt.name].filter(Boolean));
@@ -151,7 +151,7 @@ async function resolvePageCandidates(sdk, target, readers) {
       items.push(item);
     } else {
       kept.push({ ...item, reason: p.pending
-        ? `a create this app started under this id was never acknowledged, but the page is named ${JSON.stringify(item.name)}, not what that create sent (${[...sentNames.get(p.id.toLowerCase())].map((n) => JSON.stringify(n)).join(', ')}) — it is not proven to be the page that create was sending; inspect this id and remove it manually only if it is yours`
+        ? `a create this app started under this id was never acknowledged, but the page is named ${JSON.stringify(item.name)}, not what that create sent (${[...sentNames.get(p.id.toLowerCase())].map((n) => JSON.stringify(n)).join(', ')}) \u2014 it is not proven to be the page that create was sending; inspect this id and remove it manually only if it is yours`
         : `not proven to belong to this app: no navigation membership or corroborated local creation receipt${unreadDraft}; inspect this id and remove it manually only if it is yours` });
       // Unproven only because the saved navigation could not be read: it may be this app's page, and
       // deleting the app now would remove both the navigation that can prove it and the manifest that
@@ -166,7 +166,7 @@ async function resolvePageCandidates(sdk, target, readers) {
 
 // The dry run names what would stop the apply: the pages a dry run would delete are run through the same shared form scan the apply runs
 // (assertPageDeletionSafe in the apply's pre-loop below), so a page a form embeds is said to be kept, with the form named, instead of
-// "would delete" for a page the apply then keeps. It reads only when a page step has a page it would delete — the same +2 GETs as the
+// "would delete" for a page the apply then keeps. It reads only when a page step has a page it would delete - the same +2 GETs as the
 // apply (one per form layer, plus one per continuation page), none on a plan with no such page. A preview only: the apply scans again
 // before it deletes anything, because a maker may change a form between the two runs.
 // `scanForms(ids)` is the caller's form scan (pageDeletionReferences over its own client, through its own guard).
@@ -187,7 +187,7 @@ async function dryRunFormBlockers(plan, pageResolutions, scanForms) {
     } catch (error) {
       // A form the scan cannot read leaves it unknown whether one embeds a page: the apply refuses that too, so every page is kept.
       const detail = errMsg(error);
-      blockers.set(step, { message: `the forms could not all be read, so the pages would be kept: ${detail}`, verdictOf: () => `kept — the forms could not all be read: ${detail}` });
+      blockers.set(step, { message: `the forms could not all be read, so the pages would be kept: ${detail}`, verdictOf: () => `kept \u2014 the forms could not all be read: ${detail}` });
       continue;
     }
     if (refs.safe) continue;
@@ -195,13 +195,13 @@ async function dryRunFormBlockers(plan, pageResolutions, scanForms) {
     const embedded = ids.filter((id) => embeddedIn(id).length);
     const unknown = refs.unknown.slice(0, 5).map((u) => `${formText(u)}: ${u.detail}`).join('; ') + (refs.unknown.length > 5 ? `; and ${refs.unknown.length - 5} more` : '');
     const message = embedded.length
-      ? `${embedded.map((id) => `page ${id} is embedded in ${embeddedIn(id).map(formText).join(', ')}`).join('; ')} — the apply would keep every page, and the app`
-      : `it is not known whether a form embeds a page (${unknown}) — the apply would keep every page, and the app`;
+      ? `${embedded.map((id) => `page ${id} is embedded in ${embeddedIn(id).map(formText).join(', ')}`).join('; ')} \u2014 the apply would keep every page, and the app`
+      : `it is not known whether a form embeds a page (${unknown}) \u2014 the apply would keep every page, and the app`;
     blockers.set(step, {
       message,
       verdictOf: (id) => (embeddedIn(id).length
-        ? `kept — embedded in ${embeddedIn(id).map(formText).join(', ')}`
-        : embedded.length ? 'kept — another page of this app is embedded in a form' : `kept — it is not known whether a form embeds it: ${unknown}`),
+        ? `kept \u2014 embedded in ${embeddedIn(id).map(formText).join(', ')}`
+        : embedded.length ? 'kept \u2014 another page of this app is embedded in a form' : `kept \u2014 it is not known whether a form embeds it: ${unknown}`),
     });
   }
   return blockers;
@@ -227,7 +227,7 @@ function previewLines(plan, pageResolutions, formBlockers, emit) {
     const blocked = formBlockers.get(p);
     if (blocked) errors.push({ step: p.label, message: blocked.message });
     const lines = candidates.length
-      ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept — page proof unreadable: ${readError}` : item.absent ? 'not found — manifest name only' : item.reason ? `kept — ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
+      ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
       : [readError ? `${p.label} (page discovery failed: ${readError})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : p.label];
     for (const label of lines) {
       labels.push(label);

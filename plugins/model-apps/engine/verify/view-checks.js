@@ -19,7 +19,7 @@ function registerViews(ctx) {
   const { spec, read, opts, plan, readChoices, viewGuid, keyedNamesake, viewIdentity } = ctx;
   // The content checks of one view against one savedquery row: the column, filter and sort checks the ordinary route reports, in
   // that order, as { kind, present, detail, unknown }. `unknown` marks a failure that is only that the content could not be read,
-  // or that a label's options could not be (the deployed value may be the one the failed read would have named) — no contradiction
+  // or that a label's options could not be (the deployed value may be the one the failed read would have named) - no contradiction
   // of the declaration. The distinct-row proof of a same-named group (below) takes a row as possible for a declaration when no check
   // fails other than unknowingly. A declaration's labels and expectations are prepared once a pass (by its position in views[]), and
   // a row's fetchxml is parsed once, so a group's graph costs no request per edge and choice metadata stays one read per table.
@@ -43,8 +43,8 @@ function registerViews(ctx) {
     const push = (kind, present, detail, unknown = false) => out.push({ kind, present: !!present, detail, unknown });
     const specCols = specViewColumnNames(v);
     if (row.layoutxml && specCols.length) {
-      // Deployed column set from the saved view's layoutxml (<cell name="…"/> per column). We require
-      // spec columns ⊆ deployed columns (NOT set-equality): a deployed EXTRA column (default-view
+      // Deployed column set from the saved view's layoutxml (<cell name="..."/> per column). We require
+      // spec columns subset-of deployed columns (NOT set-equality): a deployed EXTRA column (default-view
       // enrichment, or a maker's manual add) is fine; a MISSING spec column is the divergence we flag.
       const deployed = new Set(layoutColumnNames(row.layoutxml));
       const missingCols = specCols.filter((c) => !deployed.has(c));
@@ -52,16 +52,16 @@ function registerViews(ctx) {
     }
     if (!Object.prototype.hasOwnProperty.call(row, 'fetchxml')) return out;
     const { labels, expected } = await expectationsOf(v, ordinal);
-    // A label no option answers to cannot be proven deployed — and a deployed value equal to the label's own
-    // text is the very defect — so it is reported by name, with the labels that are valid, instead.
+    // A label no option answers to cannot be proven deployed - and a deployed value equal to the label's own
+    // text is the very defect - so it is reported by name, with the labels that are valid, instead.
     const unresolved = labels ? labels.problems : [];
     // A label whose option metadata could not be READ is not resolved either: what the expectation below holds
     // for it is only the build's fallback (the spec's numbering, or the label as written), which a deployed
     // value from the environment may rightly differ from. Where a different value is deployed, that is reported
-    // as UNRESOLVED, with the reason — never as a missing filter, which would call a correct view wrong because
+    // as UNRESOLVED, with the reason - never as a missing filter, which would call a correct view wrong because
     // a read failed. Where the fallback IS deployed, it was right, and it verifies; and where the view carries
     // no condition on the attribute at all, the filter is missing, and is reported as missing.
-    // Keyed `<attribute>|<value>` — the identity a deployed condition is compared by.
+    // Keyed `<attribute>|<value>` - the identity a deployed condition is compared by.
     const guesses = new Map((labels ? labels.inconclusive : []).map((p) => [`${p.attr}|${p.assumed}`, p]));
     // Dataverse stores savedquery.fetchxml as the authoritative query content for a system view, so
     // the verifier proves the DEPLOYED predicates/orders rather than trusting the build's intended
@@ -77,7 +77,7 @@ function registerViews(ctx) {
     if (expected.conditions.length || unresolved.length) {
       const absent = expected.conditions.filter((want) => !actual.conditions.some((got) => conditionMatches(want, got)));
       // An absent condition is only UNRESOLVED where the view carries SOME condition on that attribute with that
-      // operator — a value that may be the one the failed read would have named. A view with no such condition
+      // operator - a value that may be the one the failed read would have named. A view with no such condition
       // at all is missing the filter, whatever the options are, and says so.
       const unresolvable = (c) => guesses.has(`${c.attribute}|${c.value}`)
         && actual.conditions.some((got) => got.attribute === c.attribute && got.operator === c.operator);
@@ -154,16 +154,16 @@ function registerViews(ctx) {
   // #845: two or more DECLARED views that share one name on one table under distinct keys (engine/features/views/assignment.js
   // declaredViewGroups) each need a row of their own, and a read by the name answers one row for all of them. So a group that is not
   // wholly bound or pinned is proven as a group, once, by its first member's task (a promise every member, and the sub-grid check,
-  // awaits — it reads only for itself, so it never waits on a task queued behind it):
+  // awaits - it reads only for itself, so it never waits on a task queued behind it):
   //   1. who owns which savedqueryid, settled once for the whole pass before any group reads: every declaration's binding and pin,
-  //      both ids of a binding its pin contradicts, the manifest's view roots, and — under createIdentity "stable-v1" — the id the
+  //      both ids of a binding its pin contradicts, the manifest's view roots, and - under createIdentity "stable-v1" - the id the
   //      build would create each unidentified member of EVERY such group at (creates-stable-build.js stableViewIdentityFor, loaded
   //      only here). Two owners of one id that concern the group fail it before any read; a group
   //      whose members are all bound, pinned or unsettled, with no such conflict, keeps the route above, request for request;
   //   2. bound and pinned members are read and checked by their ids, as above; a stable id is read the same way and, when its row
-  //      is there, is that member's row — when the read is complete and empty, the member has no row of its own yet;
+  //      is there, is that member's row - when the read is complete and empty, the member has no row of its own yet;
   //   3. the rest are matched, all in one paginated read of the name, onto distinct rows nobody owns (matchDistinctRows). A matching
-  //      proves that distinct rows exist and could hold those declarations — never which row is whose — so each is reported present
+  //      proves that distinct rows exist and could hold those declarations - never which row is whose - so each is reported present
   //      with a `note` saying so, and its content as unverified; too few rows, or content no one-to-one assignment can satisfy,
   //      fails the group. An unsettled binding or a stable id that cannot be computed in the group leaves the rest unverified.
   // Every member reports into its own buffer, in spec order; what concerns the group is reported once, after its first member's own.
@@ -191,8 +191,8 @@ function registerViews(ctx) {
     }
     return stableIds.get(ordinal);
   };
-  // One owner ledger for the whole pass, frozen before any group reads or matches: a row one group's declaration owns — by its
-  // binding, its pin, or (under createIdentity) the stable id it was assigned, whether or not a row is there yet — is no other
+  // One owner ledger for the whole pass, frozen before any group reads or matches: a row one group's declaration owns - by its
+  // binding, its pin, or (under createIdentity) the stable id it was assigned, whether or not a row is there yet - is no other
   // group's witness, and two groups selecting one id are a conflict in both. A ledger per group saw only its own members' stable
   // ids, so a second group could take the first group's stable row (renamed to the second group's name, which an authoritative row
   // may be) as an anonymous witness, or select the very same id (an implicit `<table>/<name>` key and an explicit key that derive
@@ -224,7 +224,7 @@ function registerViews(ctx) {
       }
     });
     // The manifest's view roots: the same owner as the declaration of that key, else a row bound to a key the spec no longer
-    // declares — still not a namesake's to be matched onto. A pending entry carries a root only when its reader attached one.
+    // declares - still not a namesake's to be matched onto. A pending entry carries a root only when its reader attached one.
     const m = opts.managedManifest;
     const ownerOf = (key, source) => (ordinalOfKey.has(key) ? { ordinal: ordinalOfKey.get(key), key, source } : { key, source });
     if (m && Array.isArray(m.groups)) for (const g of m.groups) if (g && g.family === 'view' && g.root) ledger.claim(g.root.id, ownerOf(g.key, 'managed binding'));
@@ -292,7 +292,7 @@ function registerViews(ctx) {
         identity.set(mem.ordinal, mem.who);
       } else if (mem.deriveError) {
         const why = `its stable id could not be computed: ${mem.deriveError}`;
-        sinkOf(mem).unverified.push(`view:${mem.label} (view key ${quoted(mem.key)}: ${why} — unverified, not proven correct)`);
+        sinkOf(mem).unverified.push(`view:${mem.label} (view key ${quoted(mem.key)}: ${why} \u2014 unverified, not proven correct)`);
         identity.set(mem.ordinal, { key: mem.key, open: why });
       }
     }
@@ -417,7 +417,7 @@ function registerViews(ctx) {
     }
   });
   // The identity a sub-grid's view is taken by (resolveSubgridView): viewIdentity's, except for a member of a group proven as a
-  // group, whose identity is what that proof found — its binding, pin or observed stable id, else the reason it has none. A
+  // group, whose identity is what that proof found - its binding, pin or observed stable id, else the reason it has none. A
   // witnessed row is never one: a sub-grid's target is compared only with a row its declaration owns.
   const subgridViewIdentity = async (target) => {
     const ordinal = (spec.views || []).indexOf(target);

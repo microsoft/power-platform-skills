@@ -3,7 +3,7 @@
 // The publication barrier's pure keys and local answers (scripts/host/publication-barrier.js), in a module of their own so
 // the barrier stays within its size budget, and in the engine because they need no Node. Nothing here holds state: the
 // ambient barrier and the explicit route's port (publishScreen) answer with these, so both routes name a scope and refuse
-// a publish with one text — and read a cut publish's emptiness alike (withoutEmptyElements, with the gate's trim).
+// a publish with one text - and read a cut publish's emptiness alike (withoutEmptyElements, with the gate's trim).
 
 /** Lowercased table logical name, or '' for anything that is not a non-empty string. */
 function tableKey(table) {
@@ -17,7 +17,7 @@ function dashboardKey(id) {
 
 // What a request the gate does not dispatch is answered with, in the transport's own shape (makeRequest,
 // host/dataverse-auth.js: { statusCode, headers, body }). `nothingLeft`: every table it named is withheld,
-// so it would publish nothing — answered as an accepted publish of nothing (204). Otherwise the request
+// so it would publish nothing - answered as an accepted publish of nothing (204). Otherwise the request
 // cannot be cut down (a publish of everything, a change set) and is refused with a status the build's
 // retry policy reads as final (409, host/retry-policy.js), so it is never sent again in this run.
 function withheldAnswer(nothingLeft, message) {
@@ -55,7 +55,7 @@ function permitWithheldAnswer(own) {
   return withheldAnswer(false, `the managed publish of ${own} was not sent: it is withheld in this run`);
 }
 
-// Code units ECMAScript reads as white space or a line terminator — the set /\s/ and String.prototype.trim read
+// Code units ECMAScript reads as white space or a line terminator - the set /\s/ and String.prototype.trim read
 // (https://tc39.es/ecma262/#sec-white-space, https://tc39.es/ecma262/#sec-line-terminators; USP is Unicode's Zs).
 const isSpace = (c) => c === 0x20 || (c >= 0x09 && c <= 0x0d) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a)
   || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;

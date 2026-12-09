@@ -1,97 +1,97 @@
 'use strict';
 // Keeps every access token a process obtained out of everything the plugin WRITES.
 //
-// THE THREAT. A service that rejects or fails a request may repeat the bearer token it was sent in the diagnostic it answers with — whole, or by a part of it (https://www.rfc-editor.org/rfc/rfc7519#section-3) — and
+// THE THREAT. A service that rejects or fails a request may repeat the bearer token it was sent in the diagnostic it answers with - whole, or by a part of it (https://www.rfc-editor.org/rfc/rfc7519#section-3) - and
 // spelled however the text was made on its way: PLAIN; FOLDED (a gateway wraps a long value onto several lines, a column is wrapped at any width, a console prints a long string in pieces joined by `' +`, a console
 // that prints in colours puts its codes between the pieces); or ESCAPED (a JSON body escapes a character as `\u0073` or a line break as `\r\n`, a body that was JSON inside JSON doubles every backslash, util.inspect
 // escapes a control character as `\x0b`, and a literal backslash can stand right before a part of the token). A token the process obtained must not reach anything the plugin writes in any of those spellings. The
 // service is NOT assumed to be an adversary that has the token and crafts text to defeat the reader (it would not need to: it has the token); a text that tries is refused, not guessed at (see COST).
 //
 // THE EXPOSURE. A token reaches a script's output when something the process reads quotes it. The SDK quotes a failed part of a `$batch` answer into the error it raises, returns a refused read as a warning, and hands a
-// successful answer's data on; and the scripts print that text, journal it and write it into files. The Dataverse HttpClient (host/sdk-http-client.js) takes the token out of an answer that is not a success — where the text
-// holds it literally — but a success is returned byte for byte: a change set the service refuses as a whole is answered HTTP 200 with the one part that failed, and the strict readers that prove from a `$batch` answer what
+// successful answer's data on; and the scripts print that text, journal it and write it into files. The Dataverse HttpClient (host/sdk-http-client.js) takes the token out of an answer that is not a success - where the text
+// holds it literally - but a success is returned byte for byte: a change set the service refuses as a whole is answered HTTP 200 with the one part that failed, and the strict readers that prove from a `$batch` answer what
 // a change set did count the bytes each part declares, so the answer cannot be rewritten (what they prove, and the page backend's retry that follows from it, would change). The answer is the caller's.
 //
-// WHY AT THE OUTPUT. The text has more roads out of the SDK than anyone can list — the message and stack of an error, an object it keeps beneath it (frozen, or with accessors that must not be run to look), a warning in a
-// result, a reason, the data of an answer — and every one of them ends in the same few places: the two streams a script prints on and the files it writes. There the text is a string, nothing is walked and no getter is run;
+// WHY AT THE OUTPUT. The text has more roads out of the SDK than anyone can list - the message and stack of an error, an object it keeps beneath it (frozen, or with accessors that must not be run to look), a warning in a
+// result, a reason, the data of an answer - and every one of them ends in the same few places: the two streams a script prints on and the files it writes. There the text is a string, nothing is walked and no getter is run;
 // the SDK's errors, its warnings and the service's answers stay exactly what they were; and a path nobody thought of cannot miss the token. Every token the process OBTAINED is known (a token is noted where it is read from the Azure
 // CLI, host/dataverse-auth.js, and where a client sends it), and none of them is written. The text is read AFTER a formatter made it (an error printed by `console.error` is formatted inside the console, from objects that
-// must not be walked), so the reader reads what every formatter in the plugin adds between two characters of a string — white space, the joins and colour codes of util.inspect, escapes — as a fold (see below).
+// must not be walked), so the reader reads what every formatter in the plugin adds between two characters of a string - white space, the joins and colour codes of util.inspect, escapes - as a fold (see below).
 //
 // EVERY OUTPUT PATH (sink), and what covers it:
-//   - stdout and stderr: `process.stdout.write` and `process.stderr.write` are wrapped (guardStream) the moment the first token is obtained — never before, so a process that has no token is untouched. Every `console.*` call
+//   - stdout and stderr: `process.stdout.write` and `process.stderr.write` are wrapped (guardStream) the moment the first token is obtained - never before, so a process that has no token is untouched. Every `console.*` call
 //     (in colours too), every script's result printer and warning printer, the build's progress lines, a library's own `console.warn` and the SDK bundle's end there. A text is cleaned as a STRING. BYTES (a Buffer, a
 //     Uint8Array, or a string given with an encoding the stream decodes into bytes: `write(text, 'base64')`) are read byte for byte for every needle and spelling below, and a hit is masked in a COPY with as many `*` as
-//     it has bytes — never decoded into text and encoded back, never shorter or longer: a test runner's own frames are bytes, and the length a frame declares must stay true — while bytes that hold none are the very object
+//     it has bytes - never decoded into text and encoded back, never shorter or longer: a test runner's own frames are bytes, and the length a frame declares must stay true - while bytes that hold none are the very object
 //     given. Each write is read on its own, and nothing is held back to wait for the next one, so a token written in two pieces is two texts: the end of a write that BEGINS a needle and the start of one that ENDS a
-//     needle are taken out too (EDGES, below) — never part of an escape cut between the two writes. `emitResult` (host/dataverse-auth.js) also cleans its own text, so a result is clean where a caller has replaced the stream's `write`. The writes a `process.exit` follows at
-//     once are made blocking first (makeWritesBlocking), so that what is written there is whole when the process ends — not only clean.
+//     needle are taken out too (EDGES, below) - never part of an escape cut between the two writes. `emitResult` (host/dataverse-auth.js) also cleans its own text, so a result is clean where a caller has replaced the stream's `write`. The writes a `process.exit` follows at
+//     once are made blocking first (makeWritesBlocking), so that what is written there is whole when the process ends - not only clean.
 //   - what Node itself prints when an error ends the process (an uncaught exception, an unhandled rejection): it never passes through `process.stderr.write`, so a handler prints it, cleaned, when nothing else handles the error
 //     (guardFatalErrors).
 //   - the files the plugin writes: `writeFileSafe` and `appendFileSafe` (host/safe-fs.js: the build's journal and status file, a download's spec and pages, a page's file and its deployed copy, the plan, the settings template),
-//     `writeFileAtomic` (host/apply-snapshot-store.js: the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records) and the SDK's workspace storage — every file the bundle writes goes through its
-//     `writeTextAtomic` (host/maker-sdk.js has engine/transport/sdk-session.js wrap it with engine/transport/stored-text-scrub.js and redactOutput, which is guardWorkspaceStorage). The three writers clean what they are given as the file gets it (redactFileData): a text as a text; BYTES — every view of an ArrayBuffer: a
-//     Buffer, any typed array, a DataView — and a string given with a `hex`, `base64` or `base64url` encoding as the bytes written, a hit masked with as many `*` in a copy. Each call is read on its own: an append is
+//     `writeFileAtomic` (host/apply-snapshot-store.js: the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records) and the SDK's workspace storage - every file the bundle writes goes through its
+//     `writeTextAtomic` (host/maker-sdk.js has engine/transport/sdk-session.js wrap it with engine/transport/stored-text-scrub.js and redactOutput, which is guardWorkspaceStorage). The three writers clean what they are given as the file gets it (redactFileData): a text as a text; BYTES - every view of an ArrayBuffer: a
+//     Buffer, any typed array, a DataView - and a string given with a `hex`, `base64` or `base64url` encoding as the bytes written, a hit masked with as many `*` in a copy. Each call is read on its own: an append is
 //     not read together with the file it extends. tests/output-token-writers.test.js lists every other write in the plugin and says why none of them can carry a token.
 //   - in the pcf plugin (which carries a copy of this module): its streams and its fatal errors as above (its scripts note their tokens through the same host/dataverse-auth.js), the receipt `pcf-push.js` writes
-//     (`pcf-receipt.json`) — its SDK reads open no workspace (`makePcfSdk`); pcf's tests/pcf-push-token.test.js lists every other write of pcf and says why none of them can carry a token.
-//   - not covered, by design: a token another process obtained (`pac` has its own) — beyond its SHAPE, below; a piece of a token SHORTER than MIN_TOKEN_PART_LENGTH at the edge of a write or before a cut (it would be taken out of ordinary words — a
+//     (`pcf-receipt.json`) - its SDK reads open no workspace (`makePcfSdk`); pcf's tests/pcf-push-token.test.js lists every other write of pcf and says why none of them can carry a token.
+//   - not covered, by design: a token another process obtained (`pac` has its own) - beyond its SHAPE, below; a piece of a token SHORTER than MIN_TOKEN_PART_LENGTH at the edge of a write or before a cut (it would be taken out of ordinary words - a
 //     token written in two pieces leaves the shorter piece when it is under 24 characters; the first one is written before the second exists); a piece from the MIDDLE of a token that neither begins nor ends a needle (a
 //     token written in three pieces or more, or cut at both ends); the start of a write read through an escape's letters (it is read on the first reading only: a literal backslash before its first letter leaves that letter);
 //     the piece of a token that an escape cut between two writes leaves on its far side when that piece is shorter than 24 characters (the escape stays whole, so its characters count for neither piece);
-//     a spelling other than those below (a partial percent-encoding, a numeric entity for every character, base64 of a substring that is not a whole part — or of a part shorter than 24 characters, or of a base64
-//     spelling —, hex, a token spelled backwards — a reader that guessed at them would blank ordinary data);
+//     a spelling other than those below (a partial percent-encoding, a numeric entity for every character, base64 of a substring that is not a whole part - or of a part shorter than 24 characters, or of a base64
+//     spelling -, hex, a token spelled backwards - a reader that guessed at them would blank ordinary data);
 //     a cut other than util.inspect's, an ellipsis or the end of a text the process writes; inside BYTES only whole needles and the edges of a write are read (no cut, no fold, no escape); a token split between two
 //     appends to a file, and the part of a chunk an append that failed part way left in the file (it is of the cleaned chunk, and is not taken back); what a child process writes, a write of the file system the
 //     plugin does not list (tests/output-token-writers.test.js), the files listed there as data handed on as it is (the settings a person gave, the package pac is given), and a file the SDK writes other than
-//     through `writeTextAtomic`; the cuts and edges of a token searched for literally (one with white space, a backslash or an ESC of its own — no token a service issues); a raw control character other than
+//     through `writeTextAtomic`; the cuts and edges of a token searched for literally (one with white space, a backslash or an ESC of its own - no token a service issues); a raw control character other than
 //     white space and ESC between two of its characters.
 //
-// A TOKEN KNOWN BY ITS SHAPE. A token this process never obtained — the one `pac` or the Azure CLI keeps, printed in a diagnostic the plugin passes on — cannot be searched
+// A TOKEN KNOWN BY ITS SHAPE. A token this process never obtained - the one `pac` or the Azure CLI keeps, printed in a diagnostic the plugin passes on - cannot be searched
 // for, so what has a token's SHAPE is taken out too (engine/contract/token-shapes.js: a JWT, an Authorization header's credentials, a connection string's secret field,
-// a form's secret parameter — each read by its own grammar, never a bare `key = value`), and only from TEXT THE TOOL COMPOSES — never from a maker's artifact:
-//   - (A) composed text: stdout and stderr, each write read on its own and passed on at once (guardShapes, below — on from before the first program the plugin starts,
+// a form's secret parameter - each read by its own grammar, never a bare `key = value`), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
+//   - (A) composed text: stdout and stderr, each write read on its own and passed on at once (guardShapes, below - on from before the first program the plugin starts,
 //     host/process-runner.js, and from the first token it notes; JSON stays the same JSON), a result `emitResult` prints (host/dataverse-auth.js composedJson: every
 //     string VALUE read before it is serialised; in the tool's own members and diagnostics a member NAMED as a credential masked whatever its value, in the DATA a
 //     caller asked for no name read: resultReplacer), the error that ends a process that noted a token, and the diagnostics the tool writes about its own work
 //     (composedText, read WHOLE before it is split or cut: pac's and the connection listing's; the build journal, named members and all).
-//   - (B) a maker's artifact — a page's source, a solution's or web resource's content, a download, bytes whose hash is reported: written by writeFileSafe,
+//   - (B) a maker's artifact - a page's source, a solution's or web resource's content, a download, bytes whose hash is reported: written by writeFileSafe,
 //     appendFileSafe, writeFileAtomic and the SDK's workspace storage, which take out only the tokens this process OBTAINED, as they always have
 //     (redactFileData). A shape rule would rewrite code that merely looks like one (`const password = getSetting();` is a page's source, not a credential), and the
 //     maker's bytes must be the bytes the maker wrote. This is a deliberate exception to "every sink": a credential the maker put in their own artifact is theirs.
 // The text of a DIAGNOSTIC also carries no query string on a URL it quotes: where the tool composes one from a URL it holds, the query is taken out of the URL first
-// (urlWithoutQuery), and every declared diagnostic field of a result — `error`, each entry of `errors` and `warnings`, a fallback's `message` — is read as a
+// (urlWithoutQuery), and every declared diagnostic field of a result - `error`, each entry of `errors` and `warnings`, a fallback's `message` - is read as a
 // backstop for text the tool did not compose (diagnosticsWithoutQueryStrings, withoutQueryStrings); a URL in a RESULT is data, and keeps its query.
 // Not covered: a credential the tool itself writes in two separate writes (each write is read on its own, and nothing is held: guardShapes says why); a child process
 // that writes straight to the terminal (`stdio: 'inherit'`: the Playwright MCP launcher); the error that ends a process that noted no token, which Node prints itself,
-// unmasked, as it always has; in a write the tool did not compose (a child it does not collect, a raw write), a `"…"`-quoted connection-string secret and a JSON
+// unmasked, as it always has; in a write the tool did not compose (a child it does not collect, a raw write), a `"..."`-quoted connection-string secret and a JSON
 // member known only by its name (in JSON they are a string's quote and a caller's column: guardShapes); and the developer scripts that are not part of a skill.
 //
 // A TOKEN AS A TEXT SPELLS IT. A token is looked for as the text spells it, one character at a time: a character is itself, or an escape of it (`\u0073` for `s`, in either case of hex; `\x73`; `\/` for `/`), and between
-// two characters of the token there may be a fold — any white space, a line break and its indentation (the obsolete line folding of https://www.rfc-editor.org/rfc/rfc9112#section-5.2, a column a gateway wrapped), spelled as
+// two characters of the token there may be a fold - any white space, a line break and its indentation (the obsolete line folding of https://www.rfc-editor.org/rfc/rfc9112#section-5.2, a column a gateway wrapped), spelled as
 // it is or as its escape (`\r\n`, `\t`, `\b`), the quote, plus sign and line break `util.inspect` prints between the pieces of a long string (`'abc\r\n' +` newline `' def'`), a terminal colour code (`\u001b[32m`, also
 // among the quote, plus sign and line break), or a STRAY backslash. A run of backslashes before an escape is one escape: a body that was JSON inside JSON holds `\\u0073` and `\\r\\n`. Nothing in a text says whether a
 // backslash before a letter is an escape or a literal backslash (`\n` is a line break, or a backslash and the first `n` of a signature), so an escape that can be both is read BOTH ways, and a token found either way is
-// the token. The span from the token's first character to its last — the folds and escapes inside it included, an escape always whole — becomes `<token>`, and the white space before and after it stays. In JSON text the
+// the token. The span from the token's first character to its last - the folds and escapes inside it included, an escape always whole - becomes `<token>`, and the white space before and after it stays. In JSON text the
 // span is always inside one string and never leaves half of an escape, so what was JSON is still JSON (the baseline and the journal are read back by the next run).
 //
 // OTHER SPELLINGS of a token the process obtained are needles of their own, read the same way (spellingsOf): its base64 and that of each of its parts of 24 characters or more, standard and URL-safe, at each of the three
-// byte alignments it can have inside a longer value (a whole `Authorization` header, a body encoded once more, the one part a diagnostic complains about) — the characters made of its own bits, not the ones beside them that
-// also hold bits of their neighbours, nor the padding — and its percent-encoded and HTML spellings where they differ from it. Exact spellings of a KNOWN token — nothing in a text is decoded to look inside it.
+// byte alignments it can have inside a longer value (a whole `Authorization` header, a body encoded once more, the one part a diagnostic complains about) - the characters made of its own bits, not the ones beside them that
+// also hold bits of their neighbours, nor the padding - and its percent-encoded and HTML spellings where they differ from it. Exact spellings of a KNOWN token - nothing in a text is decoded to look inside it.
 //
 // A TOKEN CUT SHORT. A formatter that cuts a long text keeps its beginning, and the end of what it kept can be the beginning of a token: util.inspect prints at most 10,000 characters of a string and then says how many it
-// left out (`'Rejected bearer syntheticHeaderPartNotA'... 9876 more characters`), and a text cut to a length by hand ends with an ellipsis (three ASCII periods, or U+2026). Where a text says it was cut, the run before it that BEGINS a needle — 24
-// characters or more of it, read with every rule above — is taken out too, from its first character to its last (cutsHere, takePrefixes).
+// left out (`'Rejected bearer syntheticHeaderPartNotA'... 9876 more characters`), and a text cut to a length by hand ends with an ellipsis (three ASCII periods, or U+2026). Where a text says it was cut, the run before it that BEGINS a needle - 24
+// characters or more of it, read with every rule above - is taken out too, from its first character to its last (cutsHere, takePrefixes).
 //
 // EDGES. A write is read on its own and nothing is held back for the next one, so a token written in two pieces is two texts, each with a piece of it at one end. A text the process writes (redactOutput: a stream's write,
-// a file, a result) loses a run of 24 characters or more at its END that begins a needle, and one at its START that ends a needle (takeLeadingSuffix: on the first reading — an escape there is the character it stands
-// for). An escape is never cut by this: a text that ends inside one (`\`, `\u00`, `\x7`) is read up to where it begins, and a guarded stream remembers it — a few characters, not output — so that its next write, which
+// a file, a result) loses a run of 24 characters or more at its END that begins a needle, and one at its START that ends a needle (takeLeadingSuffix: on the first reading - an escape there is the character it stands
+// for). An escape is never cut by this: a text that ends inside one (`\`, `\u00`, `\x7`) is read up to where it begins, and a guarded stream remembers it - a few characters, not output - so that its next write, which
 // begins by finishing it, is read from after it (unfinishedEscape, finishEscape). The escape stays whole where it was written, and the pieces of the token on either side of it go each on its own: JSON written in two
 // pieces is JSON together. A text a caller only asks about (redactTokens) is read this way when it asks for `edges` (and `from`).
 //
 // COST. Every needle (the token, each of its parts of 24 characters or more: needlesOf, and each spelling: spellingsOf) is searched in ONE pass over the characters the text spells, as Knuth-Morris-Pratt does, in lockstep, so
 // a text of any size takes time that grows with its size and a near miss of a long needle over and over costs no more than any other text; an escape read the other way starts a reading that is followed next to the pass,
-// and at most MAX_READINGS of them per needle are alive at once — a real token keeps one or two — so no text makes the search backtrack or grow faster than the text. A cut is looked at where the pass already is (a quote,
+// and at most MAX_READINGS of them per needle are alive at once - a real token keeps one or two - so no text makes the search backtrack or grow faster than the text. A cut is looked at where the pass already is (a quote,
 // a dot, an ellipsis, while a needle is being read), and its pieces are the alignments the pass already follows; the start of a text is read for at most the longest needle's length; bytes are read in one pass of the
 // same kind, needle by needle in lockstep. A text that would need more is not guessed at: the search fails, and every caller fails closed (tests/output-redaction.test.js and tests/output-token-forms.test.js measure
 // all of it). A text that holds no token comes back as the very string, and bytes as the very bytes.
@@ -100,13 +100,13 @@ const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:ut
 // the scrubber of a service's answers.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
-// The pure rule — how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js,
+// The pure rule - how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js,
 // re-exported by the rule) and how bytes are masked (engine/contract/token-bytes.js).
 const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, shapeSpans, redactShapes, shapeReplacer, resultReplacer, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
 const bytesRule = require('../../engine/contract/token-bytes.js');
 
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
-// and a file writer take either, but a caller may ask Buffer.isBuffer), so the copy is handed back as a Buffer over the same memory —
+// and a file writer take either, but a caller may ask Buffer.isBuffer), so the copy is handed back as a Buffer over the same memory -
 // no second copy. The very bytes, when nothing was masked, are handed back as they came.
 function maskWith(prepared, bytes, edges, from = 0) {
   const masked = bytesRule.maskWith(prepared, bytes, edges, from);
@@ -240,7 +240,7 @@ function redactWritten(chunk, { from = 0 } = {}) {
 
 // Put on the function that wraps a stream's `write`, so that a stream is wrapped once however many times it is asked.
 const GUARDED = Symbol.for('power-platform-skills.output-redaction.guarded');
-// What is written where a text could not be cleaned (the cleaning itself failed): not the text, which may hold the token — a failure here is rare enough to be loud.
+// What is written where a text could not be cleaned (the cleaning itself failed): not the text, which may hold the token - a failure here is rare enough to be loud.
 const WITHHELD = '[output withheld: it could not be checked for an access token]\n';
 // A string given with one of these encodings is not text (`write('6162', 'hex')`): the stream decodes it into the bytes it writes, so those bytes are what is read.
 const BINARY_ENCODINGS = /^(?:hex|base64|base64url)$/i;
@@ -248,7 +248,7 @@ const BINARY_ENCODINGS = /^(?:hex|base64|base64url)$/i;
 const SHAPED = Symbol.for('power-platform-skills.output-redaction.shaped');
 
 // Where a shape is in BYTES: in the UTF-8 text they spell, read as that text is (a no-break space ends a value in both). Bytes that are not whole UTF-8 (a write
-// that ends inside a character) are read as latin1 (every shape is ASCII), and a value that ends inside a character takes the rest of it (`à` is 0xC3 0xA0; 0xA0 is a
+// that ends inside a character) are read as latin1 (every shape is ASCII), and a value that ends inside a character takes the rest of it (`\u00e0` is 0xC3 0xA0; 0xA0 is a
 // no-break space to latin1), so the masked bytes stay UTF-8.
 function byteSpans(bytes) {
   const text = bytes.toString('utf8');
@@ -318,8 +318,8 @@ function guardShapes(stream) {
 function guardStream(stream, redact = redactWritten) {
   if (!stream || typeof stream.write !== 'function' || stream.write[GUARDED]) return false;
   const write = stream.write;
-  // The escape the last write ended inside (`\`, `\u00`, …), or null: the stream's only memory of what it wrote — a few characters, no output — so that the next write, which begins by finishing it, is read from after
-  // it. Without it each write is read on its own, and a JSON `\/` written as `…\` and `/…` lost its `/` to the piece of the token after it: `\<token>`, which is no JSON (see unfinishedEscape).
+  // The escape the last write ended inside (`\`, `\u00`, ...), or null: the stream's only memory of what it wrote - a few characters, no output - so that the next write, which begins by finishing it, is read from after
+  // it. Without it each write is read on its own, and a JSON `\/` written as `...\` and `/...` lost its `/` to the piece of the token after it: `\<token>`, which is no JSON (see unfinishedEscape).
   let open = null;
   const escapeIn = (unitAt, length, head) => {
     let from = 0;
@@ -364,10 +364,10 @@ function guardStream(stream, redact = redactWritten) {
       open = null;
       given = WITHHELD;
     }
-    // The memory is this write's before the stream takes it, so that a callback the stream calls at once, and writes from, reads on from it. A write the stream REFUSES — it throws (an encoding it does not know, a
-    // chunk that is no text and no bytes, a stream already ended) — wrote nothing, so the memory goes back to what the last written one left, unless a write made inside it has moved it on; the error is the
+    // The memory is this write's before the stream takes it, so that a callback the stream calls at once, and writes from, reads on from it. A write the stream REFUSES - it throws (an encoding it does not know, a
+    // chunk that is no text and no bytes, a stream already ended) - wrote nothing, so the memory goes back to what the last written one left, unless a write made inside it has moved it on; the error is the
     // stream's own. A write that returns false was taken (the stream asks the writer to wait): its memory stands. A refused write also takes back its own count: a write made inside another one that the
-    // stream refuses as well wrote nothing either, and its count left behind would read, to the outer write, as a write the stream took — the outer one would then keep a memory nothing was written with.
+    // stream refuses as well wrote nothing either, and its count left behind would read, to the outer write, as a write the stream took - the outer one would then keep a memory nothing was written with.
     writes += 1;
     const mine = writes;
     try {
@@ -422,7 +422,7 @@ function makeWritesBlocking(...streams) {
 }
 
 // Node prints an error that ends the process (an exception nothing caught, a promise rejected and never handled) from its own code, and not through `process.stderr.write`, so the wrapper on the stream does not see it
-// (measured on Node 20 and 22: a replaced `write` is never called). With a listener the default — print, exit with status 1 — is replaced by this one, which prints the same error, cleaned, and exits with the same status.
+// (measured on Node 20 and 22: a replaced `write` is never called). With a listener the default - print, exit with status 1 - is replaced by this one, which prints the same error, cleaned, and exits with the same status.
 // Only when nothing else handles the error: a test runner has its own listener, and a host that added one after this one has taken the decision over. `breakLength: Infinity` keeps `inspect` from cutting a long string
 // into pieces joined with `+`, which is the one thing that could make a cleaned text differ from the text a person reads. The write is made blocking first (makeWritesBlocking): this handler exits right after it, so a
 // long error (an answer the SDK quoted into it) would otherwise reach a pipe on Linux and macOS cut short.
@@ -438,7 +438,7 @@ function guardFatalErrors() {
     }
     try {
       // Inside the try, with the write: reading `process.stderr` can itself throw (a host that replaced it with an accessor that does), and the
-      // process must still end with status 1, as an error nothing caught always does — a throw out of this handler would end it with 7 instead
+      // process must still end with status 1, as an error nothing caught always does - a throw out of this handler would end it with 7 instead
       // ("Internal Exception Handler Run-Time Failure": https://nodejs.org/api/process.html#exit-codes).
       makeWritesBlocking(process.stderr);
       process.stderr.write(`${composedText(`${origin === 'unhandledRejection' ? 'Uncaught (in promise) ' : 'Uncaught '}${text}`)}\n`);
@@ -493,12 +493,12 @@ function installOutputGuard() {
 // as a credential masked whatever its value (shapeReplacer), before it is serialised. A RESULT, which also holds data a caller asked for, is read by composedJson.
 const composedValue = shapeReplacer;
 
-// The fields of a result that are DIAGNOSTICS — a sentence about what failed or was skipped — as every script and the engine print them:
-//   { "ok": false, "error": "HTTP 404 from https://…/appmodules?$select=name: not found" }             error: a string
-//   { "ok": false, "error": { "code": "OPERATION_FAILED", "message": "…" } }                             error: an object with a message
-//   { "errors": [{ "step": "pages", "message": "…" }, "…"], "warnings": ["…", { "message": "…" }] }     each entry: a string or an object with a message
-//   { "fallback": { "code": "…", "message": "…" }, "connectionsFallback": { "code": "…", "message": "…" } }
-// Everything else in a result is data (a URL there keeps its query: `main.aspx?appid=…` is what the maker opens).
+// The fields of a result that are DIAGNOSTICS - a sentence about what failed or was skipped - as every script and the engine print them:
+//   { "ok": false, "error": "HTTP 404 from https://.../appmodules?$select=name: not found" }             error: a string
+//   { "ok": false, "error": { "code": "OPERATION_FAILED", "message": "..." } }                             error: an object with a message
+//   { "errors": [{ "step": "pages", "message": "..." }, "..."], "warnings": ["...", { "message": "..." }] }     each entry: a string or an object with a message
+//   { "fallback": { "code": "...", "message": "..." }, "connectionsFallback": { "code": "...", "message": "..." } }
+// Everything else in a result is data (a URL there keeps its query: `main.aspx?appid=...` is what the maker opens).
 const DIAGNOSTIC_LISTS = ['errors', 'warnings'];
 const DIAGNOSTIC_NOTES = ['error', 'fallback', 'connectionsFallback'];
 const isPlainObject = (value) => value !== null && typeof value === 'object' && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);

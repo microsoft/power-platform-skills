@@ -1,5 +1,5 @@
 'use strict';
-// `<workspace>/last-applied.json`: the App Spec as last applied to — or downloaded from — ONE app in
+// `<workspace>/last-applied.json`: the App Spec as last applied to - or downloaded from - ONE app in
 // ONE environment.
 //
 // Two readers use it:
@@ -28,7 +28,7 @@ const { ownValue } = require('../support/own-keys.js');
 // atomic write), the text it writes is scrubbed through the host's `redact.text` first, and a page source's hash is the host's
 // `contentHashes` (annotateContentHashes, recordedContentSha: host/content-hash.js on Node, which reads and hashes the sources through
 // Node today and is not yet split); scripts/host/deployed-baseline.js binds them to Node's, so every caller keeps the API it had. What
-// does no I/O — deployedIdsFor and the stamps — is plain.
+// does no I/O - deployedIdsFor and the stamps - is plain.
 
 const FILE = 'last-applied.json';
 // Stored beside the spec's own top-level keys. phase-diff.js compares only its per-phase slices, so
@@ -72,7 +72,7 @@ function confinedReader(appDir, { files }) {
 function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
   const prior = (previous && previous[IDS_KEY]) || {};
   const list = (v) => (Array.isArray(v) ? v : []);
-  // Object.fromEntries defines each name as an own data property — a dashboard named `__proto__` is
+  // Object.fromEntries defines each name as an own data property - a dashboard named `__proto__` is
   // recorded, not turned into the object's prototype. Every source is read as its OWN entry (ownValue,
   // engine/support/own-keys.js), so a dashboard named `constructor` never resolves to Object.prototype's.
   const dashboards = Object.fromEntries(list(spec && spec.dashboards)
@@ -130,7 +130,7 @@ function writeBaseline(workspaceDir, spec, { appDir, environment, appUniqueName,
   };
   ports.files.mkdirp(workspaceDir);
   // Atomically, like the apply snapshot: a crash or a full disk part-way through a plain write left a
-  // truncated file, which reads as no baseline — and without one the spec wins over every nav change made
+  // truncated file, which reads as no baseline - and without one the spec wins over every nav change made
   // in the designer. A failed write now leaves the previous snapshot of this app and environment, which is
   // still right about everything the latest apply did not change.
   // One rename, no retry through a Windows file lock ({ retryLock: false }): download-model-app.js writes this file

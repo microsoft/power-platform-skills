@@ -12,14 +12,14 @@
 //                what the process writes (host/output-redaction.js);
 //   the frame    the local profile's (host/node-command-run.js localInvocation): no deadline a clock reaches, the Node socket's
 //                byte limit and its reading, so the client waits, re-sends and words its failures as the older one did;
-//   the barrier  the persisted holds' barrier the managed fence opened (host/managed-standalone-fence.js), or — when the app's
-//                managed binding store could not be read — a barrier that withholds every table and dashboard
+//   the barrier  the persisted holds' barrier the managed fence opened (host/managed-standalone-fence.js), or - when the app's
+//                managed binding store could not be read - a barrier that withholds every table and dashboard
 //                (host/managed-standalone-fence.js `createUnreadableStoreBarrier`): a teardown that cannot read its holds cannot show
 //                that any table's saved layer is safe to put live. The older route sent such a publish with no gate at all.
 //                The entry hands in exactly one of the two outcomes of that read, each an own property read once: a barrier
-//                on the prototype, or both at once, is refused — an inherited barrier must never stand in for a failed read.
-// No signal listener is added: an interrupt ends the process as it always did. `host` is the socket the entry hands in — the process
-// socket on the command line (host/node-transport.js processSocket), a test's injected one otherwise — its own `agents`, and
+//                on the prototype, or both at once, is refused - an inherited barrier must never stand in for a failed read.
+// No signal listener is added: an interrupt ends the process as it always did. `host` is the socket the entry hands in - the process
+// socket on the command line (host/node-transport.js processSocket), a test's injected one otherwise - its own `agents`, and
 // optionally `lookup` and the invocation's `cancel` signal, each read once.
 
 const { evidencedEngineHttp, LOCAL_MAX_BYTES } = require('./node-transport.js');

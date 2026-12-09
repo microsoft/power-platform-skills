@@ -1,16 +1,16 @@
 'use strict';
-// spec.render — the read-only views of an App Spec a person reviews while authoring:
-//   app  — the whole-app ASCII preview (features/app/preview.js; the preview-app.js command);
-//   form — the form wireframes (features/forms/preview.js; preview-form.js), only for a structurally valid spec, since the renderer
+// spec.render - the read-only views of an App Spec a person reviews while authoring:
+//   app  - the whole-app ASCII preview (features/app/preview.js; the preview-app.js command);
+//   form - the form wireframes (features/forms/preview.js; preview-form.js), only for a structurally valid spec, since the renderer
 //          assumes the contract;
-//   doc  — the design document markdown (features/app/spec-doc.js) and the design gaps it calls out (features/app/design-gaps.js;
+//   doc  - the design document markdown (features/app/spec-doc.js) and the design gaps it calls out (features/app/design-gaps.js;
 //          write-app-spec-doc.js). With `envUrl` it also reads,
-//          read-only, which roles the app has there — the one view that needs the environment.
+//          read-only, which roles the app has there - the one view that needs the environment.
 // Writing the document to a file is the caller's business: the engine returns text. A spec the app or doc view cannot draw, and that is
 // not structurally valid, is answered SPEC_INVALID with the validator's errors, as the form view answers one (see run).
 //
 // Under safe diagnostics the read's evidence is projected BEFORE the document is drawn (safeAppAccess), so the markdown and the gaps
-// are drawn from authored and engine-owned values only — the rendered text is never filtered afterwards.
+// are drawn from authored and engine-owned values only - the rendered text is never filtered afterwards.
 
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
@@ -74,7 +74,7 @@ module.exports = {
     // gate that itself throws. Only the drawing is judged so: the environment's read in the doc view is a port's, and its failure its own.
     // The gate is asked with stand-in facts that pass every URL and the spec's own version floor: these views need no services, so the
     // run may hold neither a URL parser nor the plugin's version, and without them the gate refuses every URL and every floor (fail
-    // closed) — errors that say nothing about why the drawing failed, and would call a renderer's defect on a valid spec SPEC_INVALID.
+    // closed) - errors that say nothing about why the drawing failed, and would call a renderer's defect on a valid spec SPEC_INVALID.
     const standIn = (judged) => ({
       parseUrl: () => ({ protocol: 'https:', hostname: '' }),
       pluginVersion: judged !== null && typeof judged === 'object' && isPluginVersion(judged.minimumPluginVersion) ? judged.minimumPluginVersion : null,
@@ -121,8 +121,8 @@ module.exports = {
     }
     return copy.owned({ view: 'doc', markdown: drawn.markdown, gaps: drawn.gaps });
   },
-  // The answer (result-schema.js): what the renderer drew from the spec — and, under safe diagnostics, from the projected evidence
-  // only — is authored text, kept whole.
+  // The answer (result-schema.js): what the renderer drew from the spec - and, under safe diagnostics, from the projected evidence
+  // only - is authored text, kept whole.
   result: R.object({
     view: R.engine(VIEWS),
     text: R.authored,

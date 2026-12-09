@@ -20,7 +20,7 @@ function registerSecurity(ctx) {
 
   // Persona security roles. Existence + SDK-ownership is a sufficient content oracle here (unlike the
   // additive view/form checks): the SDK applies a role's privileges with ReplacePrivilegesRole, so an
-  // existing role the SDK authored necessarily holds exactly its declared (converged) privilege set —
+  // existing role the SDK authored necessarily holds exactly its declared (converged) privilege set -
   // there is no additive-drift path where the role exists but a privilege silently failed to apply. We
   // therefore verify the role exists AND carries the SDK ownership marker (a same-name role someone
   // else built would pass a bare existence check but is NOT the role the security phase authored).
@@ -45,7 +45,7 @@ function registerSecurity(ctx) {
   const rolePrivilegesOf = readPerKey((roleId) => read.rolePrivileges(roleId));
   plan.each(spec.personas || [], async ({ add }, personas) => {
   for (const p of personas) {
-    const roleName = canonicalPersonaName(p); // trimmed — matches the SDK's created name
+    const roleName = canonicalPersonaName(p); // trimmed - matches the SDK's created name
     if (!roleName) continue;
     let row;
     try {
@@ -70,7 +70,7 @@ function registerSecurity(ctx) {
       } else {
         const ids = new Set((res.roleIds || []).map((id) => String(id).toLowerCase()));
         // A role on a page that was read is associated; one that is not, while the list stopped short (`incomplete`), may be on a page
-        // that could not be read — still a failure, but not reported as "not associated".
+        // that could not be read - still a failure, but not reported as "not associated".
         const why = res.incomplete
           ? `the app's role list could not be read in full (${res.incomplete}), so this role could not be confirmed as associated to the app module`
           : 'persona role is not associated to the app module, so the app may not appear for users with this role';
@@ -78,11 +78,11 @@ function registerSecurity(ctx) {
       }
     }
 
-    // Privilege depth check — reader-gated (see `entityRelationships` / `commandBar` above for the
+    // Privilege depth check - reader-gated (see `entityRelationships` / `commandBar` above for the
     // same pattern), so an existence-only reader behaves exactly as before. Proving the role ROW
     // exists says nothing about what it GRANTS: a role created with the wrong access, or one whose
     // privilege write failed after the row landed, verified clean until this check existed.
-    // SUBSET semantics — see engine/features/security/role-privileges.js for why equality would be wrong.
+    // SUBSET semantics - see engine/features/security/role-privileges.js for why equality would be wrong.
     if (row && typeof read.rolePrivileges === 'function' && typeof read.entityPrivileges === 'function') {
       const declared = declaredPrivileges(p);
       let actual = null;
@@ -99,7 +99,7 @@ function registerSecurity(ctx) {
           try {
             const privs = await entityPrivilegesOf(entity);
             if (Array.isArray(privs)) entityPrivileges.set(entity, privs);
-          } catch { /* left absent → reported as a finding by compareRolePrivileges */ }
+          } catch { /* left absent -> reported as a finding by compareRolePrivileges */ }
         }
         const cmp = compareRolePrivileges(declared, entityPrivileges, actualByPrivilegeId);
         const detail = cmp.ok
@@ -111,11 +111,11 @@ function registerSecurity(ctx) {
   }
   });
 
-  // Role grants (`roleGrants[]`) — privileges ADDED to a pre-existing role. AB#6686429.
+  // Role grants (`roleGrants[]`) - privileges ADDED to a pre-existing role. AB#6686429.
   //
   // Verified with the SAME subset comparison as personas, and for a stronger reason: unlike a persona
   // role (converged by ReplacePrivilegesRole, so existence implies content), a grant is ADDITIVE onto a
-  // role we do not own. Nothing else proves the grant landed — the role existed before and still exists
+  // role we do not own. Nothing else proves the grant landed - the role existed before and still exists
   // whether or not the privileges were added. A subset check is exactly right here: every privilege the
   // role holds beyond the declared set is somebody else's and must never be a finding.
   //
@@ -161,7 +161,7 @@ function registerSecurity(ctx) {
       try {
         const privs = await entityPrivilegesOf(entity);
         if (Array.isArray(privs)) entityPrivileges.set(entity, privs);
-      } catch { /* left absent → reported as a finding by compareRolePrivileges */ }
+      } catch { /* left absent -> reported as a finding by compareRolePrivileges */ }
     }
     const cmp = compareRolePrivileges(declared, entityPrivileges, actualByPrivilegeId);
     add('role-grant-privileges', label, cmp.ok, cmp.ok
@@ -174,14 +174,14 @@ function registerSecurity(ctx) {
   //
   // Verified on the flow's BACKING TABLE, not on the flow row: activation creates an org-owned table
   // named `bpfUniqueName(flow.name)` (live-measured), and holding privileges on it is what lets a
-  // persona run the process. Subset semantics as everywhere else — a persona legitimately holds far
+  // persona run the process. Subset semantics as everywhere else - a persona legitimately holds far
   // more than this one grant.
   plan.each(spec.businessProcessFlows || [], async ({ add, unverified }, flows) => {
   for (const f of flows) {
     if (!f || !f.securityRoles || !Array.isArray(f.securityRoles.personas)) continue;
     if (typeof read.rolePrivileges !== 'function' || typeof read.entityPrivileges !== 'function') continue;
     // READ the deployed unique name, do not derive it. A flow authored in Maker, or one renamed
-    // after creation, keeps a `uniquename` unrelated to its display name — and that name IS the
+    // after creation, keeps a `uniquename` unrelated to its display name - and that name IS the
     // backing table. Verifying against the derivation would report a real grant as missing, or (if
     // an unrelated table happens to hold the derived name) PASS while the actual flow is ungranted,
     // which is the worse of the two. Falls back to the derivation only when the row cannot be read,
@@ -189,7 +189,7 @@ function registerSecurity(ctx) {
     // See https://learn.microsoft.com/en-us/power-automate/developer/business-process-flows-code
     //
     // Three outcomes, kept apart because two of them used to collapse into one. A successful query
-    // returning NO ROWS means the flow does not exist — it was never created, or never activated —
+    // returning NO ROWS means the flow does not exist - it was never created, or never activated -
     // and the derivation must NOT be used then: `bpfUniqueName(f.name)` could coincide with an
     // unrelated table, whose privileges would verify clean and report a PASS for a flow that is
     // absent. That is the one direction this check exists to prevent. A read that THREW is different:
@@ -243,7 +243,7 @@ function registerSecurity(ctx) {
         else if (row.uniquename) backingTable = String(row.uniquename).toLowerCase();
         // A row WITHOUT a uniquename keeps the derivation: the flow demonstrably exists, so the
         // derived name is the best available answer for anything this tool created.
-      } catch { /* could not look — keep the derivation; the privilege read below fails closed */ }
+      } catch { /* could not look - keep the derivation; the privilege read below fails closed */ }
     }
     if (flowMissing) {
       add('bpf-roles', f.name, false,
@@ -257,11 +257,11 @@ function registerSecurity(ctx) {
     if (!Array.isArray(privs)) {
       // Fail CLOSED: an unreadable backing table is not proof the grant landed. It also catches the
       // realistic case that the flow never activated, so the table does not exist at all.
-      add('bpf-roles', f.name, false, `could not read privileges for the flow's backing table '${backingTable}' — it is created by ACTIVATION, so this also means the flow may not be active`);
+      add('bpf-roles', f.name, false, `could not read privileges for the flow's backing table '${backingTable}' \u2014 it is created by ACTIVATION, so this also means the flow may not be active`);
       continue;
     }
     for (const personaName of f.securityRoles.personas) {
-      // Resolve the reference to the persona's CANONICAL name, case-insensitively — the validator
+      // Resolve the reference to the persona's CANONICAL name, case-insensitively - the validator
       // accepts a case-mismatched reference, and the deployed role carries the persona's own casing.
       // Querying `name eq '<as written>'` would miss it and report a real grant as missing.
       const declaredPersona = (spec.personas || []).find((p) => String(canonicalPersonaName(p) || '').toLowerCase() === String(personaName).trim().toLowerCase());

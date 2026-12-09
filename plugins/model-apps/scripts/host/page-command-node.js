@@ -28,7 +28,7 @@ function filesPort({ fs, path, assertSafeOutputDir, assertPlainFileTarget, write
     join: (folder, name) => path.join(folder, name),
     // lstat, not `fs.existsSync`: existsSync follows a link and answers "no" for a DANGLING one (a link whose target is missing), which
     // would let a pre-flight skip the very entry it exists to refuse, and the write would then refuse it after the pages before it had
-    // been written. Any answer but "nothing there" — an unreadable entry, a file where a folder should be — counts as present, so it
+    // been written. Any answer but "nothing there" - an unreadable entry, a file where a folder should be - counts as present, so it
     // reaches `assertSafeOutputDir`, which refuses it in its own words.
     isThere: (target) => {
       try {

@@ -1,27 +1,27 @@
 'use strict';
-// The `http` port: ONE attempt at one request, and nothing more. The engine's transport layer owns every policy above it —
-// retries, throttling, pacing, the send-once rule for writes — so a host that retried, followed a redirect or answered an auth
+// The `http` port: ONE attempt at one request, and nothing more. The engine's transport layer owns every policy above it -
+// retries, throttling, pacing, the send-once rule for writes - so a host that retried, followed a redirect or answered an auth
 // challenge by itself would make those decisions twice, and could send a write the engine believes it sent once.
 //
 // send({ method, url, headers, body?, audience, deadlineMs, idleMs?, maxResponseBytes, cancel, freshCredential? }) resolves exactly one of
 //   { kind: 'not-sent', cause }
 //       Nothing left the host: the URL was refused, the call was cancelled or past its deadline before dispatch, there was no
-//       credential. A host NEVER answers this once a dispatch was possible — after that, it does not know.
+//       credential. A host NEVER answers this once a dispatch was possible - after that, it does not know.
 //   { kind: 'no-answer', cause, phase, status?, headers? }
 //       The request may have been dispatched, and no complete answer came back. `phase` says how far it got: 'before-headers'
 //       (nothing of the answer was read: no status, no header) or 'during-body' (the status line was read, and is given here;
 //       the headers are given too when they could be represented whole; the body did not complete). A partial body is never
 //       handed back. This is NEVER by itself grounds to send a write again: it may have been applied.
-//       A header block too large to represent — more names than MAX_ANSWER_HEADERS, more values of one name than
+//       A header block too large to represent - more names than MAX_ANSWER_HEADERS, more values of one name than
 //       MAX_ANSWER_HEADER_VALUES (or the wider limits the host answers under: answerLimits), or more lines than the host's
-//       parser could read without dropping some — is reported as
+//       parser could read without dropping some - is reported as
 //       { kind: 'no-answer', cause: 'too-large', phase: 'during-body', status } with NO `headers`: never a partial set made
 //       from the lines that fitted, which would let a dropped header (an ETag, a Retry-After) read as absent.
 //   { kind: 'reply', status, headers, body }
 //       A complete answer: `headers` maps each lower-cased name to the list of its values, kept SEPARATE as they arrived (a
 //       repeated header is several entries, never one joined string); `body` is the exact bytes as a Uint8Array (zero length
 //       is an empty body, which is not an absent one). Only the engine decodes JSON, text or multipart.
-// The `cause` of the first two is from the closed list HTTP_CAUSES — never free text. A deadline that expires is 'timeout'; the
+// The `cause` of the first two is from the closed list HTTP_CAUSES - never free text. A deadline that expires is 'timeout'; the
 // owner cancelling is 'cancelled'; 'other' is never retryable.
 //
 // What the host must do inside that one attempt, because only it can:
@@ -32,7 +32,7 @@
 //       - the timer starts when the attempt is given its connection (a new one, whose connect and handshake then count as
 //         waiting, or one reused or handed over from a queue); time waiting for a connection, or for the signer, is bounded by
 //         the deadline alone;
-//       - progress resets it: answer bytes arriving, and request bytes handed to the connection — a body large enough to fill
+//       - progress resets it: answer bytes arriving, and request bytes handed to the connection - a body large enough to fill
 //         the connection's buffers goes in pieces, each one progress. Bytes the operating system has taken but not yet sent are
 //         not observable, so a peer that stops reading is inactive once those buffers are full. On a connection several
 //         attempts share, only this attempt's bytes count;
@@ -47,7 +47,7 @@
 //     handed over, and the connection, which its peer can no longer read a next request on, is closed, never reused;
 //   - cancellation interrupts the socket and the body read, not only the promise that waits for them;
 //   - `maxResponseBytes` is enforced while the body is read, before it is buffered (over it: no-answer 'too-large'), and the
-//     separate values of a repeated header are collected as they are read — a client that has already buffered the body or
+//     separate values of a repeated header are collected as they are read - a client that has already buffered the body or
 //     merged the headers cannot give either afterwards;
 //   - the URL is resolved with a conformant URL parser, and an origin not allow-listed for `audience` is refused (on every
 //     continuation link too: each one is a send of its own);
@@ -55,11 +55,11 @@
 //     forbiddenHeaders below), and so is a framing or authority header: the host derives Content-Length, Host and the
 //     framing from the bytes and the URL it checked (FRAMING_REQUEST_HEADERS);
 //   - what the host checked is what it sends: it takes one owned snapshot of the call (takeSendCall) before its first
-//     suspension, and a change the caller makes afterwards — to a body byte, a header list, a field — reaches nothing;
+//     suspension, and a change the caller makes afterwards - to a body byte, a header list, a field - reaches nothing;
 //   - no redirect is followed, no auth challenge is answered by sending again, and nothing is sent twice.
 //
-// `credentials` says who signs (see credentials.js): 'host' — the host signs every send for the binding the invocation pinned,
-// and JavaScript never sees a signing credential; 'engine' — the engine reads tokens from its `tokens` port and the request
+// `credentials` says who signs (see credentials.js): 'host' - the host signs every send for the binding the invocation pinned,
+// and JavaScript never sees a signing credential; 'engine' - the engine reads tokens from its `tokens` port and the request
 // carries them. `freshCredential: true` exists only in the 'host' shape: the engine's retry policy sets it on a new attempt after
 // a 401, for the same audience and the same pinned binding, and the host never sets it for itself.
 
@@ -150,7 +150,7 @@ const FORBIDDEN_REQUEST_HEADERS = Object.freeze(['proxy-authorization', 'cookie'
 
 // Framing, authority and hop-by-hop request headers: the host derives them from the bytes and the URL it checked (Content-Length
 // from the body it copied, Host from the allow-listed origin), and a caller's value for one could make the bytes on the wire
-// differ from the bytes checked — a Content-Length shorter than the body, a Transfer-Encoding that reframes it, a Host naming
+// differ from the bytes checked - a Content-Length shorter than the body, a Transfer-Encoding that reframes it, a Host naming
 // another origin than the one allow-listed. They are refused in both credential shapes, as FORBIDDEN_HEADER.
 // See https://www.rfc-editor.org/rfc/rfc9110#section-7.2, #section-8.6 and https://www.rfc-editor.org/rfc/rfc9112#section-6
 const FRAMING_REQUEST_HEADERS = Object.freeze([
@@ -160,7 +160,7 @@ const FRAMING_REQUEST_HEADERS = Object.freeze([
 // This implementation's own limits on a call (not the protocol's): how many header names a request may carry, how many values
 // one name may repeat, how long a URL may be, and, in an answer, how many values one header may repeat. A call past one is
 // refused as not-sent 'other', an answer past one breaks the contract. A host may check calls under wider request limits
-// (requestLimits) — the command line's Node host sends what its older socket sent, which had none — never narrower ones.
+// (requestLimits) - the command line's Node host sends what its older socket sent, which had none - never narrower ones.
 const MAX_REQUEST_HEADERS = 64;
 const MAX_REQUEST_HEADER_VALUES = 64;
 const MAX_ANSWER_HEADER_VALUES = 1024;
@@ -412,7 +412,7 @@ function readRequestHeaders(value, credentials, problems, limits) {
 const MAX_ANSWER_HEADERS = 256;
 
 // The limits an answer is judged by: how many header names, how many values of one name, and the status range. A hosting host's
-// answers are judged by HOSTED_ANSWER_LIMITS — the bounds above, and the status classes RFC 9110 defines (1xx to 5xx; see
+// answers are judged by HOSTED_ANSWER_LIMITS - the bounds above, and the status classes RFC 9110 defines (1xx to 5xx; see
 // https://www.rfc-editor.org/rfc/rfc9110#section-15). A host that answers under wider limits says so to the code that takes its
 // outcomes, which judges them by the same ones: the command line's Node host reads every answer Node's own parser accepts, as
 // its older socket did (any three-digit status, 000 to 999, and a header block as large as Node lets through), so a reply that

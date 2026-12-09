@@ -9,7 +9,7 @@ const { lookupColumnsFor } = require('../../contract/app-spec.js');
 // the primary column).
 //
 // #7 (drop "Created On" from enriched default views): this set only ever contains declared spec
-// columns (primary + scalars + relationship lookups) — never the stock `createdon`. The vendored
+// columns (primary + scalars + relationship lookups) - never the stock `createdon`. The vendored
 // SDK's enrichDefaultViews REPLACES the view's /columns with this array and then reconciles the
 // fetchxml + grid to exactly this set (removing the Dataverse-shipped createdon cell/attribute), so
 // the enriched default views ship without Created On. See cds-maker-sdk view serializer f3()/v3().
@@ -49,7 +49,7 @@ function defaultViewColumns(spec, entity, opts = {}) {
 //
 // `existing: true` tables are excluded outright. Enrichment REPLACES the Active/Inactive views'
 // column set, and `existing` means "this build did not create this table and cannot prove it owns
-// it" — the same reasoning that stops teardown from deleting such a table. Rewriting another app's
+// it" - the same reasoning that stops teardown from deleting such a table. Rewriting another app's
 // default views is destructive and unrecoverable from here, whereas leaving them alone costs
 // nothing. This matters most for a `download -> rebuild` round trip: `download-model-app` flags
 // every recovered table `existing: true` precisely because ownership is unprovable.
@@ -57,7 +57,7 @@ function enrichesDefaultViews(spec, entity) {
   if (!entity) return false;
   // An `existing: true` table is excluded UNLESS the author explicitly opts in. Enrichment REPLACES
   // the Active/Inactive views' column set, and `existing` means this build did not create the table
-  // and cannot prove it owns it — the same reasoning that stops teardown from deleting it. Rewriting
+  // and cannot prove it owns it - the same reasoning that stops teardown from deleting it. Rewriting
   // another app's default views is destructive and unrecoverable from here. This matters most for a
   // `download -> rebuild` round trip: `download-model-app` flags every recovered table `existing`
   // precisely because ownership is unprovable.
@@ -68,7 +68,7 @@ function enrichesDefaultViews(spec, entity) {
   return entity.enrichDefaultViews !== false && defaultViewColumns(spec, entity).length >= 2;
 }
 
-// What a DEFERRED `enrichDefaultViews(…, { publish: false })` had already saved when it failed
+// What a DEFERRED `enrichDefaultViews(..., { publish: false })` had already saved when it failed
 // part-way. The SDK attaches that record to the error under a global-registry symbol (its
 // exported `readPartialEnrichment`, declared in scripts/vendor/cds-maker-sdk.d.ts) and looks for it on the error and its `cause` chain; this
 // reads it the same way, because the engine is handed an SDK instance and never imports the bundle.

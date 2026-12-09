@@ -3,18 +3,18 @@
 //
 // Every registered operation declares `result`, a schema of the answer its run gives. Each field states its type and one of three
 // text classes:
-//   authored    comes verbatim from the admitted snapshot — a label, a name, the parts of a rendered document the person wrote, and
+//   authored    comes verbatim from the admitted snapshot - a label, a name, the parts of a rendered document the person wrote, and
 //               the fixed words a renderer puts round them. Kept whole.
 //   engine      a value from a closed, engine-owned list (contract/result-registries.js): a code, a kind, a state, a phase. A string
-//               that is not a member is a broken contract: assembly throws, and the run answers the fixed failure envelope — an
+//               that is not a member is a broken contract: assembly throws, and the run answers the fixed failure envelope - an
 //               unknown member is never handed on, nor quietly called 'other'. Booleans and counts are engine values too.
 //   diagnostic  anything a service, the SDK, a reader, a port or an exception produced. Never handed out under safe diagnostics: it is
-//               replaced by what its `project` says — a fixed engine-owned `code`, a `count` read from an array's own length, a
+//               replaced by what its `project` says - a fixed engine-owned `code`, a `count` read from an array's own length, a
 //               `presence` flag, or structured `findings` (the first MAX_FINDINGS, with the real total).
 //   requested   what the caller asked the environment for, and the reason the operation exists: the data of a general request tool's
-//               answer (dataverse.request). Handed out under safe diagnostics too, as a new copy of plain JSON read the same way —
+//               answer (dataverse.request). Handed out under safe diagnostics too, as a new copy of plain JSON read the same way -
 //               own data descriptors only, at most MAX_REQUESTED_DEPTH deep and MAX_REQUESTED_NODES values in all, a value past either
-//               bound a broken contract — and then scrubbed of every token the run obtained, as every safe answer is. Taking any other
+//               bound a broken contract - and then scrubbed of every token the run obtained, as every safe answer is. Taking any other
 //               secret-shaped text out of it is the operation's (it is the operation that knows what its answer may carry).
 // Under `diagnostics: 'safe'` the answer is assembled from the schema alone: a field the schema does not declare is not emitted, and
 // every value is read from its own data descriptor (no getter or trap runs), at a declared position only. An array is read by its
@@ -83,9 +83,9 @@ function checkSchema(schema, where = 'result') {
 }
 
 // The contract layer requires nothing above it, so these are plain errors with an own `code`; the boundary (create-with-profile.js)
-// reads only that code and answers with an envelope of its own making — the message is never handed out.
+// reads only that code and answers with an envelope of its own making - the message is never handed out.
 const notPlain = (where) => Object.assign(new Error(`the operation's answer holds a value that is not plain data at result${where}`), { code: 'NOT_PLAIN_DATA' });
-// A broken result contract — an engine field outside its registry — is not an answer; the run answers the fixed failure envelope.
+// A broken result contract - an engine field outside its registry - is not an answer; the run answers the fixed failure envelope.
 const violation = (where) => Object.assign(new Error(`the operation's answer breaks its result schema at result${where}`), { code: 'RESULT_CONTRACT' });
 // An observation of the raw value that threw (a descriptor trap, a revoked Proxy) is not plain data here; for an embedding run it is
 // first its reading's failure, known by where it happened (`unread`, the run's: redaction.js A FAILURE). An accessor is not such a

@@ -1,5 +1,5 @@
 'use strict';
-// The options of a plan — and, with `apply`, of an apply (app-build.js BUILD_OPTIONS): the closed list app.plan admits, each with its
+// The options of a plan - and, with `apply`, of an apply (app-build.js BUILD_OPTIONS): the closed list app.plan admits, each with its
 // check and how the run rebuilds it for the delegate. Held here, in a file that is not an operation, because two operations take
 // it: an operation's file never requires another operation's, so admitting or refusing one never loads the other.
 //
@@ -14,7 +14,7 @@ const isBoolean = (v) => typeof v === 'boolean';
 const isStrings = (v) => Array.isArray(v) && v.every(isString);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const hasExactly = (v, keys) => isObject(v) && Object.keys(v).length === keys.length && keys.every((k) => Object.prototype.hasOwnProperty.call(v, k));
-// A Map the command line made, as entries: [[key, { <field>: string | null }], …] (configuration-artifacts.js readDeploymentBindings).
+// A Map the command line made, as entries: [[key, { <field>: string | null }], ...] (configuration-artifacts.js readDeploymentBindings).
 const isBindingEntries = (field) => (v) => Array.isArray(v) && v.every((entry) => Array.isArray(entry) && entry.length === 2 && isString(entry[0])
   && hasExactly(entry[1], [field]) && (entry[1][field] === null || isString(entry[1][field])));
 
@@ -30,7 +30,7 @@ const PLAN_OPTIONS = Object.freeze({
   nonInteractive: { check: isBoolean },
   previewPush: { check: isBoolean },
   phases: { check: (v) => v === null || isStrings(v) },
-  // The validation profile the build checks the spec with (build-model-app.js), any the validator knows — 'structural' included.
+  // The validation profile the build checks the spec with (build-model-app.js), any the validator knows - 'structural' included.
   profile: { check: (v) => VALIDATION_PROFILES.includes(v) },
   languageCode: { check: (v) => (typeof v === 'number' && Number.isFinite(v)) || isString(v) },
   appDir: { check: isString },

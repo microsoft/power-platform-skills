@@ -1,6 +1,6 @@
 'use strict';
 // The safe answer: under `diagnostics: 'safe'` (the default, and the only choice under the `hosting` profile) every envelope a run hands
-// back is built here, new, from engine-owned parts — never a filtered copy of what an operation, a port or the policy made.
+// back is built here, new, from engine-owned parts - never a filtered copy of what an operation, a port or the policy made.
 //
 //   error   a registered code (anything else is OPERATION_FAILED, outcome 'unknown'); a fixed message for that code, in which only
 //           identifiers the engine owns appear (an operation, variant, feature, rule, kind or capability id from the closed lists, the
@@ -9,10 +9,10 @@
 //           names what it is about by position only (a section from the closed list, an index, a count).
 //   findings  an invalid input, an invalid spec and a refused plan carry at most MAX_FINDINGS structured findings { code, path }:
 //           a finding code from a closed list, and a path of engine-owned tokens (a section, an input or option name, an index); any
-//           other token — a caller's own key — is '*'. Never the validator's text, never a nested Error.
+//           other token - a caller's own key - is '*'. Never the validator's text, never a nested Error.
 //   result  assembled from the operation's declared result schema (result-schema.js): only the fields it declares, each by its text
-//           class — authored text kept whole, engine values held to their registries, diagnostics replaced by a code, a count, a
-//           presence flag or findings — read from data descriptors only. An answer that reports a failure in its domain (an invalid
+//           class - authored text kept whole, engine values held to their registries, diagnostics replaced by a code, a count, a
+//           presence flag or findings - read from data descriptors only. An answer that reports a failure in its domain (an invalid
 //           spec judged by spec.validate, a lint report, a verify report with missing checks) still succeeds, and its diagnostics are
 //           findings as a thrown failure's are: { code, path } with an engine-owned code, never the text.
 //   warnings  free text an operation gave, so not handed out under 'safe' until warnings have codes: a failed answer carries the one
@@ -61,8 +61,8 @@ function ownData(value, key, unread) {
 }
 const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : undefined);
 // The App Spec sections a refusal or a notice may name, a fixed list so no caller key is ever echoed. The last three are the
-// hosted rules' (request-policy.js): noAssignment names `personas` or `fieldSecurityProfiles` — the same index in either is a
-// different entry, so without the section a caller could not tell which one to fix — and chartMeasurePrimaryCount names `charts`.
+// hosted rules' (request-policy.js): noAssignment names `personas` or `fieldSecurityProfiles` - the same index in either is a
+// different entry, so without the section a caller could not tell which one to fix - and chartMeasurePrimaryCount names `charts`.
 const POSITIONED = Object.freeze(['entities', 'webResources', 'sampleData', 'personas', 'fieldSecurityProfiles', 'charts']);
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined);
 const oneOf = (v, list) => (typeof v === 'string' && list.includes(v) ? v : undefined);
@@ -77,7 +77,7 @@ function list(v, max = 10000, unread) {
 }
 // A new object of the entries whose value is defined.
 const defined = (entries) => Object.fromEntries(entries.filter(([, v]) => v !== undefined));
-// How many entries an array has, read once from its own length — not by walking it.
+// How many entries an array has, read once from its own length - not by walking it.
 function size(v, unread) {
   try {
     return Array.isArray(v) ? count(ownData(v, 'length', unread)) || 0 : 0;
@@ -117,7 +117,7 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
   const opIds = listed ? operations.map((o) => o.id) : operations.ids;
   const descriptorOf = listed ? (id) => operations.find((o) => o.id === id) : (id) => (opIds.includes(id) ? operations.find(id) : undefined);
   // A LIST of descriptors is held as it was handed: each one's input names and result schema as they stand now, when the projector
-  // is made — read in the order a list always was: every input's names, every admission's, then every result schema. Only the
+  // is made - read in the order a list always was: every input's names, every admission's, then every result schema. Only the
   // lookup an engine hands is read later (and it hands the schema a run was admitted with, and the names).
   const listedNames = listed && !generated ? [...operations.flatMap((o) => Object.keys(o.input.properties)), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
   const resultOf = listed ? new Map(operations.map((o) => [o.id, o.result])) : null;
@@ -167,7 +167,7 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
     return { code: `${source}_${severity}`, path: specPath(match ? raw.slice(match[0].length) : raw) };
   }
   // A schema's findings field (result-schema.js): the validator's or the lint report's lines by the gate that found them, or a
-  // verification's errors, each { code, path } — bounded, and counted from the array's own length.
+  // verification's errors, each { code, path } - bounded, and counted from the array's own length.
   const findingsOf = (raw, source, severity) => (source === 'VERIFY'
     ? bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }))
     : bounded(raw, (r) => textFinding(r, severity)));
@@ -187,7 +187,7 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
       const safe = data(error, SAFE);
       const details = bounded(data(safe, 'findings'), finding);
       const where = opId ? ` for '${opId}'` : '';
-      return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; …' : ''}` : ''}`, details };
+      return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; \u2026' : ''}` : ''}`, details };
     },
     [CODES.SPEC_INVALID]: (error, opId) => {
       const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
@@ -368,7 +368,7 @@ function fallbackEnvelope(opId) {
   };
 }
 
-// The fixed envelope with what the run's staging publication is known to have done (published, the engine's own reader —
+// The fixed envelope with what the run's staging publication is known to have done (published, the engine's own reader -
 // native-views.js), when it knows anything: a reader that throws adds nothing.
 function fallbackWithPublication(opId, published) {
   const envelope = fallbackEnvelope(opId);

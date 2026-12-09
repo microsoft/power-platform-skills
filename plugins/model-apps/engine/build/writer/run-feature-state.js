@@ -23,8 +23,8 @@ function setupFeatureState(run) {
 
   const createdFormsThisRun = new Set();
   run.createdFormsThisRun = createdFormsThisRun;
-  // The maps keyed by a name a maker writes freely — a dashboard's, a page's key, a persona's (its role's), a business process flow's — are
-  // null-prototype objects (engine/support/own-keys.js): any such name can be `__proto__`, `constructor`, `toString`, … and must be stored and read as an
+  // The maps keyed by a name a maker writes freely - a dashboard's, a page's key, a persona's (its role's), a business process flow's - are
+  // null-prototype objects (engine/support/own-keys.js): any such name can be `__proto__`, `constructor`, `toString`, ... and must be stored and read as an
   // entry like any other. On a plain object a dashboard called `__proto__` was never stored, and a page keyed `constructor` that was not built
   // yet read the Object function as its id. JSON.stringify writes them exactly as it writes a plain object with the same entries. The other maps
   // are keyed by Dataverse logical names (a table's, a web resource's: the publisher prefix and `_`, or a system component's), by GUIDs or by
@@ -34,10 +34,10 @@ function setupFeatureState(run) {
   // A declared view, chart, command bar or Quick Find that ended refused or unknown is required work this run did not finish. It joins
   // the run's incomplete list (markIncomplete, below: called only once the phases run, after it is initialised) with its code and
   // what unlocks it, so every later artifact and phase still runs and the run then ends with the one halt that list makes.
-  // The settlement reports a refusal as `${artifactLabel}: ${code} — ${message}`, and the declared view and chart call sites below
+  // The settlement reports a refusal as `${artifactLabel}: ${code} - ${message}`, and the declared view and chart call sites below
   // label their artifact `view <key>` / `chart <key>`. The remedy names the approval in general; the CLI flag that gives it is
   // named too, so the maker can act on the line as printed: --authorize adopt:/overwrite:view:<key> (or chart:<key>) for an adoption
-  // or a drift — typed by family, because a view and a chart may share a <key> (build-model-app.js authorizationKeys,
+  // or a drift - typed by family, because a view and a chart may share a <key> (build-model-app.js authorizationKeys,
   // reconcile-common.js approvalKey); adopt:/overwrite:webresource:<name> for a declared web resource, labelled `web resource <name>`;
   // and --allow-destructive (featureCtx.authorizedDestructive) for a removal, an emptied Quick Find or an emptied web resource.
   const cliApproval = (label, code) => {
@@ -50,10 +50,10 @@ function setupFeatureState(run) {
     // approval is that tile's own (host/dashboard-reconcile.js asks for dashboard:<key>/<tile>).
     // A declared business rule's or process flow's halt carries a finding labelled `declared rule "<table>/<name>"` /
     // `declared bpf "<table>/<name>"` (declaredWorkflowStop). Those families are managed whole and have no overwrite: every
-    // stop an approval settles is a complete read-only adoption (adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>) — a
+    // stop an approval settles is a complete read-only adoption (adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>) - a
     // match this build did not create (managed-adoption-required, create-ownership-required) or one changed outside the spec
     // (rule-drift, bpf-drift), which only a re-adoption whose declaration names the whole current body records again.
-    const formAt = label.indexOf(`: ${code} — `);
+    const formAt = label.indexOf(`: ${code} \u2014 `);
     const form = formAt > 0 ? /^declared (form|dashboard|rule|bpf) "(.+)"$/.exec(label.slice(0, formAt)) : null;
     if (form) {
       const wholeWorkflow = form[1] === 'rule' || form[1] === 'bpf';
@@ -64,7 +64,7 @@ function setupFeatureState(run) {
       return formVerb ? authorizeFlag(`${formVerb}:${approvalKey(form[1], form[2])}`) : '';
     }
     const verb = /-adoption-not-authorized$/.test(code) ? 'adopt' : /-drift$/.test(code) ? 'overwrite' : '';
-    const at = verb ? label.indexOf(`: ${code} — `) : -1;
+    const at = verb ? label.indexOf(`: ${code} \u2014 `) : -1;
     const m = at > 0 ? /^(view|chart|web resource) (.+)$/.exec(label.slice(0, at)) : null;
     if (!m) return '';
     return authorizeFlag(m[1] === 'web resource' ? `${verb}:webresource:${m[2]}` : `${verb}:${approvalKey(m[1], m[2])}`);
@@ -119,7 +119,7 @@ function setupFeatureState(run) {
   // workspace copy, and the CLI's workspace is durable. Reset that copy to the server's (as discardUnrecordedEdits does for the app) so
   // the next run does not find it there. This discards nothing but this run's own edit: the apply step ran only because
   // refuseUnsentCopy (below) proved the copy equal to the server's just before it, or the maker approved replacing it. Only when the
-  // apply step added the failure — a refusal at plan time made no edit — and best-effort: a reset that fails leaves the edit in the
+  // apply step added the failure - a refusal at plan time made no edit - and best-effort: a reset that fails leaves the edit in the
   // copy, and the next run's refuseUnsentCopy refuses the item for it rather than plan over it.
   const resetUnsettledCopy = async (kind, id, plan, r) => {
     if (!id || typeof provision.fetchArtifact !== 'function') return;
@@ -133,12 +133,12 @@ function setupFeatureState(run) {
   // A declared view, chart or Quick Find view is planned over the SDK's workspace copy, and a plain fetch keeps a local edit while the
   // server has not moved (engine/support/unsynced-edits.js). A copy that differs from the SDK's snapshot of the server's would therefore be
   // planned as if the server held it: an earlier run's unsent Quick Find list reads as "already stored", "no change", success with
-  // nothing written. And the build cannot tell whose the difference is — an earlier run's edit that was never sent, or a maker's own
+  // nothing written. And the build cannot tell whose the difference is - an earlier run's edit that was never sent, or a maker's own
   // (a description the spec does not declare): a diff says that something changed, never who changed it. So the build does not repair
   // it. It refuses the item before any write, keeps the copy exactly as it is, and names the two ways on: put what should stay into
   // the spec and refresh the copy, or approve replacing the local copy with the server's (--authorize overwrite:<approval>, the same
-  // approval that lets the spec replace a change made on the server). A comparison that cannot be made — an SDK without diffArtifact,
-  // a diff that throws, an answer with no list of changes — is no proof of a clean copy, so it is refused the same way. A clean copy
+  // approval that lets the spec replace a change made on the server). A comparison that cannot be made - an SDK without diffArtifact,
+  // a diff that throws, an answer with no list of changes - is no proof of a clean copy, so it is refused the same way. A clean copy
   // proceeds exactly as before, at the cost of one local diff and no request.
   // The refusal goes first among the plan's reasons: a plan made over a copy that is not the server's may refuse for what the copy holds.
   // what names the artifact in the refusal: 'view', 'chart' or 'Quick Find view'. approval is the artifact's own family-typed key
@@ -173,7 +173,7 @@ function setupFeatureState(run) {
   // A stable view or chart (createIdentity, settled through the binding store: `stable.settle`) whose row already holds exactly what
   // the spec declares, with no binding, no pin and no adoption approval (the planner's noChange without bindUnchanged,
   // reconcile-common.js bindsUnchanged): nothing is written and the row is NOT bound, because a row found is never taken over
-  // silently. That is a clean result, so the build would end without a word — and the maker would read a success for a row this spec
+  // silently. That is a clean result, so the build would end without a word - and the maker would read a success for a row this spec
   // does not manage, whose next declared change stops for adoption. So it is said, as a warning that names the row and the one
   // approval that binds it; the result itself is unchanged (no write, no binding, no stop). Only where a store can record the
   // binding: a declared view without createIdentity has no binding store in the CLI, so the approval would bind nothing there.
@@ -181,7 +181,7 @@ function setupFeatureState(run) {
   const warnUnadopted = (kind, id, plan, r) => {
     if (typeof opts.warn !== 'function' || !plan || plan.action !== 'noChange' || plan.bindUnchanged || !id) return;
     if ((r.refused || []).length || (r.unknown || []).length || (r.managedBindings || []).length) return;
-    opts.warn(`${kind} ${plan.key}: ${kind}-not-adopted — the ${kind} ${id} already holds what the spec declares, so nothing was written, but it is not managed by this spec: it was not bound, and a later change to its declaration stops until it is adopted. To manage it, run the build again with ${authorizeFlag(`adopt:${approvalKey(kind, plan.key)}`)}`);
+    opts.warn(`${kind} ${plan.key}: ${kind}-not-adopted \u2014 the ${kind} ${id} already holds what the spec declares, so nothing was written, but it is not managed by this spec: it was not bound, and a later change to its declaration stops until it is adopted. To manage it, run the build again with ${authorizeFlag(`adopt:${approvalKey(kind, plan.key)}`)}`);
   };
   run.warnUnadopted = warnUnadopted;
   const settleFeatureResult = createFeatureSettlement({ barrier: owed.barrier, markIncomplete: featureIncomplete, settled: settledPublishes, recordBinding: managedArtifacts ? (b) => managedArtifacts.recordApplied(b) : undefined });
@@ -189,7 +189,7 @@ function setupFeatureState(run) {
   // #changed-only (pages-only fast apply): seed the LIVE app id (discovered by unique name upstream) so the
   // pages phase's `pages-requires-app` guard passes WITHOUT running the app-shell phase in this invocation.
   // The full-build path never sets opts.changedOnly, so result.created.app stays null and app-shell
-  // creates/updates it exactly as before — this branch is a no-op (byte-identical) on the normal path.
+  // creates/updates it exactly as before - this branch is a no-op (byte-identical) on the normal path.
   if (opts.changedOnly && opts.changedOnly.resolvedAppId) result.created.app = opts.changedOnly.resolvedAppId;
   const sol = spec.solution;
   run.sol = sol;
@@ -228,7 +228,7 @@ function setupFeatureState(run) {
     run.invocation.protectedHookups.set(opts.managedCreateGate, hookup);
     run.configurationOpts = { ...given, protectedConfiguration: hookup };
   }
-  // A declared artifact that did not settle stops the build. Its result's own findings decide — never the SDK error
+  // A declared artifact that did not settle stops the build. Its result's own findings decide - never the SDK error
   // behind them: rethrown, a 5xx answer would make the runner judge an unsettled create as transient and retry it, and a
   // create that may have stored a row must be inspected first. RETRY.NEVER marks the halt `transient: false`, which
   // retryPolicyFor reads through the runner's wrapping halt. The halt says each finding and, for one an approval
@@ -239,10 +239,10 @@ function setupFeatureState(run) {
   // A sole `definite` finding (a proved service protection refusal, stable-view-refusal.js refusedStop) is the whole message: no footer.
   const managedStop = (phase, label, stopCode, { cause, findings = [] } = {}) => {
     const items = findings.filter((x) => x && x.code).map((x) => {
-      const flag = cliApproval(`${x.label || label}: ${x.code} — `, x.code);
-      return { text: `${x.code} — ${x.message}${flag ? ` (approve with ${flag})` : ''}`, ordered: x.orderedSteps === true };
+      const flag = cliApproval(`${x.label || label}: ${x.code} \u2014 `, x.code);
+      return { text: `${x.code} \u2014 ${x.message}${flag ? ` (approve with ${flag})` : ''}`, ordered: x.orderedSteps === true };
     });
-    if (!items.length && cause && typeof cause.message === 'string' && cause.message) items.push({ text: `${stopCode} — ${cause.message}`, ordered: cause.orderedSteps === true });
+    if (!items.length && cause && typeof cause.message === 'string' && cause.message) items.push({ text: `${stopCode} \u2014 ${cause.message}`, ordered: cause.orderedSteps === true });
     const said = items.map((i) => i.text);
     // An item flagged `orderedSteps` (a pending create's advice, host/creates-stable-build.js pendingAdvice) lists steps in an order, and
     // its last step mentions an approval only for a later run that "asks for it": giving that approval now does not clear the stop
@@ -263,7 +263,7 @@ function setupFeatureState(run) {
       ? `The table was created moments ago and is still not readable${lagAnswer ? ` (the service answered ${lagAnswer})` : ''}; run the build again in a minute.`
       : `${next}; it is not retried automatically.`;
     const footer = findings.length === 1 && findings[0].definite === true ? ''
-      : ` — this declared artifact did not settle, and nothing more was written for it. ${tail}`;
+      : ` \u2014 this declared artifact did not settle, and nothing more was written for it. ${tail}`;
     const err = new BuildHalt(`${label}: ${said.length ? said.join('; ') : stopCode}${footer}`, { phase, code: stopCode, recoverable: false, retry: freshLag ? RETRY.SERVICE : RETRY.NEVER, cause });
     Object.defineProperty(err, 'findings', { value: findings, enumerable: false, configurable: true });
     // A caption-sharing observation (engine/managed/form-caption-sharing.js) rides on the stop's error, or an error it wraps, as a non-enumerable

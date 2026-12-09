@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Print an ASCII wireframe of the App Spec's form(s) — tabs, sections, fields (with widget
-// hints), the Notes/timeline block, and sub-grids — so the user can review a form visually
+// Print an ASCII wireframe of the App Spec's form(s) - tabs, sections, fields (with widget
+// hints), the Notes/timeline block, and sub-grids - so the user can review a form visually
 // during authoring before approving the plan. Read-only; takes the same spec the builder uses.
 //
 // Usage:
@@ -18,7 +18,7 @@ function main() {
   const flagError = validateFlags(argv, { known: ['spec', 'entity'], needValue: ['spec', 'entity'] });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const specArg = flags.spec || positional[0];

@@ -1,12 +1,12 @@
 'use strict';
-// data.plan — the build's sample-data dry run as an engine operation: the sample-data steps a build would run for a spec, in its order —
+// data.plan - the build's sample-data dry run as an engine operation: the sample-data steps a build would run for a spec, in its order -
 // securing the seeded columns first when the data-model phase does not run in the same build, then one step per table with rows and how
 // many. It reads nothing from the environment and writes nothing. Rows a re-run could not find (no key, or a repeated one) are
 // refused as the build refuses them, before any step is listed.
 //
 // The rows are not in the request (data-add.js says why: the engine copies its request, and sample rows can be many): the input's spec
 // comes without its `sampleData`, and the rows are read from the host's own object, by reference, through the environment port:
-//   sampleRows() — the spec's sample rows, `{ <table>: [row, …] }` (undefined or null: none, even when the request's spec still
+//   sampleRows() - the spec's sample rows, `{ <table>: [row, ...] }` (undefined or null: none, even when the request's spec still
 //                  carries some: the host's answer decides). Pinned once by the engine before run()
 //                  (bindings.js pinPorts): a host that lacks it is refused CAPABILITY_UNAVAILABLE, naming it.
 

@@ -3,8 +3,8 @@
 //
 // A Dataverse table publish (PublishXml naming the table, or the SDK's publish of any one view, form
 // or chart of it) ships EVERYTHING saved on that table, whoever saved it. So when a declared artifact
-// on table T ends refused or unknown after something was saved — a created chart whose title was not
-// stored, a created view that could not be read back, a write whose outcome was not reported — no
+// on table T ends refused or unknown after something was saved - a created chart whose title was not
+// stored, a created view that could not be read back, a write whose outcome was not reported - no
 // publish of T may run for the rest of the build: not the artifact's own, and not one that other work
 // owes T (a sibling view's reconcile, the default-view enrichment, the tables published before the app,
 // the publish phase, the settle of a halt). The saved rows stay saved and unpublished, with their
@@ -41,7 +41,7 @@
 // the following, all unused by a build that has no managed store, so such a build sends the same requests as before:
 //   dashboard scopes  a dashboard publishes by its own id (`<dashboard>` in the ParameterXml), never as a table: `blockScope`,
 //                     `allowScope`, `allowTarget` and `checkAppWrite` (`addedDashboards`, `heldDashboards`) withhold it apart.
-//   holds             `hold(token, …)` withholds a managed attempt's scopes until `release(token)`, after that attempt is proved
+//   holds             `hold(token, ...)` withholds a managed attempt's scopes until `release(token)`, after that attempt is proved
 //                     and committed. Only that token is released: a sibling's success never frees a scope another attempt holds.
 //   quarantine        a block for the rest of the run, set by a required failure; nothing releases it.
 //   registerKnown     maps a managed artifact's ids to the scopes they publish. It is not a block.
@@ -64,10 +64,10 @@
 //                     caller expects it to carry (host/creates-stable-build.js: the body the SDK serialises from the draft the
 //                     build made). While the pin is held, the row's whole write boundary is closed but for that one request:
 //                     a POST to the collection naming the row is sent only when `matches(body)`; every other write that
-//                     could create, change or remove the row — a PATCH, PUT or DELETE of it (the SDK pushes as a PATCH a
+//                     could create, change or remove the row - a PATCH, PUT or DELETE of it (the SDK pushes as a PATCH a
 //                     draft another process has saved meanwhile), any write addressed to it or below it, a write whose body
 //                     names it, a `$batch` with any part that touches it (its parts read the way the service reads them,
-//                     engine/codec/batch.js) or that cannot be read — is answered 409 `create-local-draft-changed` before
+//                     engine/codec/batch.js) or that cannot be read - is answered 409 `create-local-draft-changed` before
 //                     the transport. So a local draft edited after the build made it is never sent, as a create or as an
 //                     update. Reads (GET, HEAD) and writes that do not touch the row go as they came. Checked at the
 //                     dispatch, after every asynchronous step of the push, which is what a check of the workspace before the
@@ -81,9 +81,9 @@
 //                     that names tables or dashboards is not sent (the evidenced whole cut of publishScreen); one that
 //                     names none (`<importexportxml><nodes/></importexportxml>`) goes as it came; a publish of everything,
 //                     a `$batch` with a publish part that names a table or a dashboard, and a publish this does not read
-//                     whole — a body that cannot be read, or XML outside the subset the plugin's writers send (another
+//                     whole - a body that cannot be read, or XML outside the subset the plugin's writers send (another
 //                     spelling of a target tag, a CDATA name, a container that holds anything, past the gate's budget
-//                     or three elements deep) — are not sent. A request that publishes nothing (a delete, a
+//                     or three elements deep) - are not sent. A request that publishes nothing (a delete, a
 //                     delete-only `$batch`, a read) goes as it came. Nothing is named in a withheld reply's slot when the
 //                     barrier knows no table it could list.
 
@@ -106,12 +106,12 @@
 // answers neither text nor undefined, halts the request unsent with the gate's refusal code (gate-scope-refused), the port's error
 // its cause, on every path that reads an address or a body. One reading is the host's to choose (`readerFault`): a byte reader
 // that throws on a lone PublishXml under a hold, or on a permitted publish. 'halt' (the default) halts it as above; 'unread' reads
-// it as a body that could not be read, as the Node route always did there — the hold's 409 "could not be read", and a refused
+// it as a body that could not be read, as the Node route always did there - the hold's 409 "could not be read", and a refused
 // permit. Node's reader throws only for a value that is no plain body (a revoked Proxy, a Buffer whose own toString throws).
 // Under 'unread' a request whose own `body` property throws when read is such a body too, as `JSON.parse(bodyText(req.body))`
 // inside one try read it; under 'halt' that throw is the caller's own and goes to the caller as it came.
 // Under a send permit, once the request's address has shown it is a publish the permit is asked about (permitFor), any later
-// halt of that request by a port — reading its targets or the final screen past the permit's own hold — refuses the permit for
+// halt of that request by a port - reading its targets or the final screen past the permit's own hold - refuses the permit for
 // good, told once, before the halt is thrown: a permit whose request could not be read is never sent later. A halt before that
 // point (the address read to learn whether it is a publish at all; the body of a `$batch`, read for the same reason) leaves the
 // permit as it was: it never saw the request.
@@ -130,7 +130,7 @@ const { utf8ByteLength, decodeUtf8, UTF8_MODES } = require('../support/utf8.js')
 const { anyBytesView } = require('../support/bytes.js');
 // The code a request halted unsent carries (engine/gates/publication-pin-screen.js SCOPE_REFUSED, engine/errors.js).
 const SCOPE_REFUSED = 'gate-scope-refused';
-// Why a $batch the publish screen cannot screen is refused, in its refusal's words ("a batch whose body <why> was not sent: …").
+// Why a $batch the publish screen cannot screen is refused, in its refusal's words ("a batch whose body <why> was not sent: ...").
 const BATCH_UNREAD = 'could not be read';
 const BATCH_SHARED = 'is in shared memory, which can change after it is read,';
 // The two readings of a byte reader's throw (see the header, "The host's part").
@@ -148,7 +148,7 @@ const permits = NO_AMBIENT_SLOT;
 const guidKey = dashboardKey;
 
 // The publish actions, as host/sdk-http-client.js (isPublishRequest) recognises them:
-//   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                            { "ParameterXml": "<importexportxml>…</importexportxml>" }
+//   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                            { "ParameterXml": "<importexportxml>...</importexportxml>" }
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/Microsoft.Dynamics.CRM.PublishAllXml  {}
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
 const PUBLISH_XML = /\/(?:Microsoft\.Dynamics\.CRM\.)?PublishXml$/i;
@@ -159,7 +159,7 @@ const AT_SEND = 'publish request (checked when sent)';
 const APP_WRITE = 'app write or publish (the app holds or adds a form of the table)';
 // A table in a ParameterXml is one `entity` element of the `entities` list, its logical name as text; a dashboard is one
 // `dashboard` element of the `dashboards` list, its form id as text (the SDK's publish of one dashboard, measured with the real bundle):
-//   <importexportxml><entities><entity>contoso_task</entity><entity>account</entity></entities><nodes/>…</importexportxml>
+//   <importexportxml><entities><entity>contoso_task</entity><entity>account</entity></entities><nodes/>...</importexportxml>
 //   <importexportxml><dashboards><dashboard>55555555-5555-4555-8555-555555555555</dashboard></dashboards></importexportxml>
 // Logical names are [a-z0-9_] and ids hex, so neither carries markup or references to decode; the two lists are screened apart.
 // The text is taken with the white space around it, which tableKey and dashboardKey cut: one quantifier keeps the match linear.
@@ -230,13 +230,13 @@ function parameterTargets(xml) {
   if (!onlySpaceAround(root, top)) return null;
   for (const list of top) {
     const leafName = TARGET_LISTS[list.name.toLowerCase()];
-    // A target leaf straight under the root, outside its list, is not read — in any spelling, empty or not.
+    // A target leaf straight under the root, outside its list, is not read - in any spelling, empty or not.
     if (Object.values(TARGET_LISTS).includes(list.name.toLowerCase())) return null;
     const leaves = childrenOf(list);
     if (selfClosing(list)) continue;
     if (!onlySpaceAround(list, leaves)) return null;
     if (!leaves.length) continue;
-    // A leaf in a container that is not its list (`<appmodules><appmodule>…`), or in the other list.
+    // A leaf in a container that is not its list (`<appmodules><appmodule>...`), or in the other list.
     if (!leafName) return null;
     for (const leaf of leaves) {
       if (leaf.name.toLowerCase() !== leafName || selfClosing(leaf)) return null;
@@ -300,7 +300,7 @@ function barrierOver(everything, host) {
   const { screenWithheldAll } = makeWithholdAllBatch({ url: host.batchUrl });
   // A request's body read as JSON, or null when it is not JSON. The text is read apart from its parse, so a reader's fault is
   // told apart from a body that is not JSON: under 'halt' the fault halts the request (bodyText's typed error); under 'unread'
-  // it is a body that could not be read, null, as `JSON.parse(bodyText(req.body))` inside one try read it — the read of the
+  // it is a body that could not be read, null, as `JSON.parse(bodyText(req.body))` inside one try read it - the read of the
   // request's own `body` property included.
   const jsonBodyOf = (req) => {
     let text;
@@ -378,14 +378,14 @@ function barrierOver(everything, host) {
     for (const h of liveHolds()) if ((kind === 'table' ? h.tables : h.dashboards).has(name) && h.label && !entry.blockedBy.includes(h.label)) { entry.blockedBy.push(h.label); if (h.pending) pendingBy.set(entry, [...(pendingBy.get(entry) || []), { ...h.pending, label: h.label }]); }
     return entry;
   };
-  // The entry that withholds a table or dashboard now — a run-long block, else a live hold — or undefined.
+  // The entry that withholds a table or dashboard now - a run-long block, else a live hold - or undefined.
   const withholdEntry = (table) => {
     const t = tableKey(table);
     if (everything !== null && t) return everyEntry('table', t);
     return blocked.get(t) || (t && isHeld('table', t) ? heldEntry('table', t) : undefined);
   };
   const routedNow = () => [...routes.keys()].filter((t) => t !== exceptRoute);
-  // The entry that stops a PLAIN publish of a table now: a withhold, else a route — or undefined.
+  // The entry that stops a PLAIN publish of a table now: a withhold, else a route - or undefined.
   const tableEntry = (table) => {
     const t = tableKey(table);
     return withholdEntry(t) || (t && t !== exceptRoute ? routes.get(t) : undefined);
@@ -419,7 +419,7 @@ function barrierOver(everything, host) {
   // Whether anything is withheld. While nothing is, the app check answers ok.
   const anyActive = () => everything !== null || blocked.size > 0 || dashboardsBlocked.size > 0 || liveHolds().some((h) => h.tables.size || h.dashboards.size);
   // Whether a plain publish can be stopped at all: a withhold or a route. While neither is, every publish check below
-  // answers exactly what it was given — a build with no managed store and no failure sends the same requests as before.
+  // answers exactly what it was given - a build with no managed store and no failure sends the same requests as before.
   const anyGated = () => anyActive() || routedNow().length > 0;
   const scopesOf = (scopes) => {
     const out = { tables: new Set(), dashboards: new Set() };
@@ -802,10 +802,10 @@ function barrierOver(everything, host) {
   // A request a pinned create stops (pinCreate), or null to go on. A request is read as the transport carries it, text
   // (makeRequest's { method, url, headers, body }). The one request a pin lets through is the row's create, e.g.
   //   POST https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries?$select=savedqueryid
-  //   {"name":"Declared Items","fetchxml":"<fetch …>","layoutxml":"<grid …>","returnedtypecode":"contoso_item","querytype":0,"savedqueryid":"a1d1e2a3-…"}
+  //   {"name":"Declared Items","fetchxml":"<fetch ...>","layoutxml":"<grid ...>","returnedtypecode":"contoso_item","querytype":0,"savedqueryid":"a1d1e2a3-..."}
   // and every other write that touches the row is refused, among them the PATCH the SDK pushes instead once another process
   // has saved the draft:
-  //   PATCH https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(a1d1e2a3-…)?$select=savedqueryid
+  //   PATCH https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(a1d1e2a3-...)?$select=savedqueryid
   // Reads (GET, HEAD) are never stopped: they change nothing, and the push and the proof read the row.
   function screenPins(req, attempt) {
     const method = String((req && req.method) || 'GET').toUpperCase();
@@ -852,14 +852,14 @@ function barrierOver(everything, host) {
   // A publish request inside a send permit: screened past the permit's own hold only, sent at most once, with the
   // dispatch recorded by `onDispatch` at the moment it is sent. Before anything else, its complete publish target set
   // must be exactly the permit's one scope (permitTargets): a publish of everything, of another scope, of the scope plus
-  // anything more, or a request whose targets cannot be read is refused unsent — `onRefused()` is told, `onDispatch`
+  // anything more, or a request whose targets cannot be read is refused unsent - `onRefused()` is told, `onDispatch`
   // never runs, and every later publish request under the permit is refused too. A request that would not publish the
-  // permit's own scope (something else withholds it) is not sent at all — not even the rest of it — so the publication
+  // permit's own scope (something else withholds it) is not sent at all - not even the rest of it - so the publication
   // is either sent whole or recorded withheld, never half of each.
   // Each callback is the caller's code and may throw (its journal or report write failed), and the caller may swallow
   // that and publish again. So the permit's state is decided BEFORE the callback runs, and a throw never undoes it: the
   // refusal is sticky before `onRefused()` is told (told once), and the permit is spent before `onDispatch()` runs. A
-  // throwing `onDispatch` is ambiguous — its journal write may have landed before it failed — so the permit is never
+  // throwing `onDispatch` is ambiguous - its journal write may have landed before it failed - so the permit is never
   // refunded: nothing is sent for it, and any later publish under it is answered "sent once".
   function permitted(permit, req, request) {
     if (permit.dispatched) return Promise.resolve(permitSentOnceAnswer(permit.own));

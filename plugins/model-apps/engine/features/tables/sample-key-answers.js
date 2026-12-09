@@ -8,26 +8,26 @@ const { FOLD_WORDS } = require('../../contract/sample-row-key.js');
 const { refusal } = require('../../support/refusal.js');
 
 // `foldedKeyAnswers(keyFold)` is a transport view, composed over entity-provision's countingWrites (whose verbs and other properties
-// it reads through). The SDK looks a group's rows up with ONE paged query, `<matchOn> eq '<v>' or …`, reads every page, and then
+// it reads through). The SDK looks a group's rows up with ONE paged query, `<matchOn> eq '<v>' or ...`, reads every page, and then
 // matches what came back to each row by `String(v).toLowerCase()` only, the last returned row winning
 // (vendor/cds-maker-sdk.v2.core.cjs, seedRecordGraph):
-//   I.set(String(returned[matchOn]).toLowerCase(), id)   …   I.has(String(body[matchOn]).toLowerCase())
-// Dataverse compares under the environment's collation — the default one ignores case, accents and trailing spaces — so for a row
-// authored 'Cafe' it can return 'Cafe', 'CAFE' and 'Café' at once. Left to the SDK, the row would be matched by whichever of the
+//   I.set(String(returned[matchOn]).toLowerCase(), id)   ...   I.has(String(body[matchOn]).toLowerCase())
+// Dataverse compares under the environment's collation - the default one ignores case, accents and trailing spaces - so for a row
+// authored 'Cafe' it can return 'Cafe', 'CAFE' and 'Caf\u00e9' at once. Left to the SDK, the row would be matched by whichever of the
 // lower-case equals came LAST (so a child could bind to a different parent when the service answers in another order), and a row
-// stored as 'Café' would never be matched at all, so it was inserted again on every build.
+// stored as 'Caf\u00e9' would never be matched at all, so it was inserted again on every build.
 //
 // So the view reads the lookup's pages itself. A returned row whose value is one under the fold (dashboardNameKey) with a sample
 // row's is held back from the SDK; on the last page, each sample row is handed back the ONE row it is, spelt as the sample row spells
 // it, chosen by the first of these that finds any row:
-//   1. the rows spelt exactly as the sample row — as the base matched them;
-//   2. the rows the SDK itself would match (equal lower-cased) — so a row the base matched is still the row matched;
+//   1. the rows spelt exactly as the sample row - as the base matched them;
+//   2. the rows the SDK itself would match (equal lower-cased) - so a row the base matched is still the row matched;
 //   3. the rows equal under the fold.
-// A tier that finds one distinct row (by id — the same row answered on two pages is one) decides; one that finds two or more is
+// A tier that finds one distinct row (by id - the same row answered on two pages is one) decides; one that finds two or more is
 // AMBIGUOUS: the step is refused, naming the candidates, with nothing created - never decided by order, never a create. (The base
 // took the last of two exact matches; two rows a key is meant to keep unique cannot be told apart by anything but order.)
 //
-// The lookup is the 2xx answer of a GET whose query filters on the key column (`$filter=<column> eq '…`), and the pages its
+// The lookup is the 2xx answer of a GET whose query filters on the key column (`$filter=<column> eq '...`), and the pages its
 // @odata.nextLink leads to, which the SDK reads next and in order. Any other answer, and a lookup that holds none of these rows, is
 // returned as it came. `keyFold()` answers the step's key (keyFoldOf below) or null outside a step with a key. It sends nothing, so
 // the requests of a build are exactly the SDK's own.
@@ -75,7 +75,7 @@ const foldedKeyAnswers = (keyFold) => (transport) => {
   }
   return view;
 };
-// Whether a request's URL filters on `column`, as the SDK writes the lookup: `…?$select=…&$filter=contoso_name eq 'Cafe' or …`,
+// Whether a request's URL filters on `column`, as the SDK writes the lookup: `...?$select=...&$filter=contoso_name eq 'Cafe' or ...`,
 // percent-encoded or not.
 function filtersOn(url, column) {
   let text = String(url || '');
@@ -114,11 +114,11 @@ function keyFoldOf(group, table) {
 }
 
 // The SDK a sample-data phase seeds through: a view of `sdk` whose transport is `wrap(transport)` (sdk.withTransport), so the step can
-// count its writes and read its lookup (above). The view is part of the seeding path — without it a re-run cannot match a row stored
-// under another spelling, and could take one row for another — so an SDK that cannot make one (no withTransport, or one that throws
+// count its writes and read its lookup (above). The view is part of the seeding path - without it a re-run cannot match a row stored
+// under another spelling, and could take one row for another - so an SDK that cannot make one (no withTransport, or one that throws
 // or answers no SDK) is refused before any sample row is written. Every SDK a shipped route seeds through makes one: the Node host's
 // and the engine's own factory (engine/transport/sdk-facade.js createMakerSdkFactory, which the memory and hosted routes use) both
-// export withTransport. `live` is false only for an SDK that answers ITSELF without reading through `wrap` — a test double, which has
+// export withTransport. `live` is false only for an SDK that answers ITSELF without reading through `wrap` - a test double, which has
 // no transport to wrap; its steps report as they always have.
 const SAMPLE_DATA_VIEW_UNAVAILABLE = 'SAMPLE_DATA_VIEW_UNAVAILABLE';
 function sampleSeedingView(sdk, wrap) {

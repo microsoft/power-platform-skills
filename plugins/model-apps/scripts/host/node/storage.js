@@ -3,7 +3,7 @@
 // machine, made by the code that makes them today.
 //
 // A TESTED PROTOTYPE, NOT A CONFORMING ADAPTER. Production makes it in one place (../node-command-run.js hostPorts), for two command lines: the download's read
-// (app-read-download.js) opens the one scratch workspace app.read's session root asks for, and the teardown preview (app-teardown-plan.js) offers it to app.teardown.plan — each in the local profile, for one invocation of a short-lived
+// (app-read-download.js) opens the one scratch workspace app.read's session root asks for, and the teardown preview (app-teardown-plan.js) offers it to app.teardown.plan - each in the local profile, for one invocation of a short-lived
 // process. Its tests are scripts/tests/host-node-storage.test.js. It must not be wired into another path until what it still
 // does not show is shown:
 //   - work the SDK starts that its session does not count as a call under way (and so does not refuse disposal for) is not
@@ -11,40 +11,40 @@
 //     times, and is shown with the real SDK only for calls the session counts;
 //   - the byte budget is a budget on text, never a disk quota (see LIMITS);
 //   - for a long-lived host, host/temp-workspace.js's process-lifetime registry, its orphan sweep and persistent opens across
-//     independently made adapters are qualified. (A temporary folder is made strictly — in the plugin's own temp folder and
-//     recorded, or not at all — and is forgotten by that registry only once it is gone: see ROLE × PURPOSE and RELEASE.)// The Node host as a whole has more gates before it serves the hosting mode (see the top of http.js): physical records and
-// authority — real leases on the volume and the service's own scoped, single-use claim with a fenced sender, not the in-memory
-// fakes the contracts are tested against — and closing the http adapter to new sends at the invocation boundary.
+//     independently made adapters are qualified. (A temporary folder is made strictly - in the plugin's own temp folder and
+//     recorded, or not at all - and is forgotten by that registry only once it is gone: see ROLE x PURPOSE and RELEASE.)// The Node host as a whole has more gates before it serves the hosting mode (see the top of http.js): physical records and
+// authority - real leases on the volume and the service's own scoped, single-use claim with a fenced sender, not the in-memory
+// fakes the contracts are tested against - and closing the http adapter to new sends at the invocation boundary.
 //
 //   const storage = createNodeStorage({ profile: 'local', workspaceDir });
 //   const { storage: workspace, release } = await storage.port.open({ role: 'provision', purpose: 'apply' });
 //
-// ROLE × PURPOSE.
+// ROLE x PURPOSE.
 //   apply            served only under the local profile and only when the caller names its workspace folder (`workspaceDir`,
 //                    an absolute path): that folder itself, through the SDK's own store (createNodeWorkspaceStorage), so the
 //                    files on disk are exactly the files today's build writes there. Only the provision role opens it, and
 //                    only once at a time in one adapter: a second open while the first is live is refused, never a second
-//                    writer of one folder. Its release leaves the folder as it is — it is the caller's durable workspace.
+//                    writer of one folder. Its release leaves the folder as it is - it is the caller's durable workspace.
 //   preview, isolated-read, scratch
-//                    each open is a FRESH, temporary folder, under either role: made by host/temp-workspace.js strictly — in the
+//                    each open is a FRESH, temporary folder, under either role: made by host/temp-workspace.js strictly - in the
 //                    plugin's own folder of the OS temp directory with its owner record written before the folder exists, or
-//                    not at all and the open is refused (never the plain temp folder, which no sweep looks in) — swept by a
+//                    not at all and the open is refused (never the plain temp folder, which no sweep looks in) - swept by a
 //                    later run when this process is provably gone, removed at the end of this process if nothing removed it
 //                    before, and removed by its release (removeTempWorkspace: the record last, and forgotten only once the
 //                    folder is gone). It is never inside the persistent folder: a `workspaceDir` that is, holds, or sits inside
 //                    the temporary root is refused when the adapter is made, by real path, and each folder made is checked again.// Under the hosting profile, or with no workspace folder, the port serves only the temporary purposes and says so in `purposes`,
 // so an operation that needs apply is refused at admission.
 //
-// LIMITS of the temporary opens: at most `maxTemporary` folders made by this adapter and not yet removed — live opens and
+// LIMITS of the temporary opens: at most `maxTemporary` folders made by this adapter and not yet removed - live opens and
 // folders a release or failed open could not remove alike (each open retries removing those first); a further open is refused
 // before any folder is made. And at most `maxTemporaryBytes` UTF-8 bytes of text written through writeTextAtomic held in one
 // workspace (a write that would pass it is refused before it is made). That is the whole of what is counted: not folders, empty
-// entries, the store's own temporary files, anything the SDK's store writes by other means, or the volume's allocation — a
+// entries, the store's own temporary files, anything the SDK's store writes by other means, or the volume's allocation - a
 // budget on that text, not a disk quota, and never claimed as one. Its invariant is that the count is never below the bytes
 // of that text on the disk:
 //   - counted by key as the SDK names it, the key copied when the call is made and refused unless each segment is canonical
 //     (not empty, '.', '..', and holding no separator or NUL), so no two keys the budget tells apart are joined by the store into
-//     one another's file or out of the folder: a rewrite replaces the bytes it counted, and a deletion — by key or by prefix —
+//     one another's file or out of the folder: a rewrite replaces the bytes it counted, and a deletion - by key or by prefix -
 //     frees them only when nothing else is under way on the key AND the key's file is then seen gone from the disk (an lstat
 //     that answers ENOENT or ENOTDIR): the SDK's store answers a deletion it did not make (its lstat failed), so an answer is
 //     not proof, and any doubt keeps the charge;
@@ -55,21 +55,21 @@
 //     nothing;
 //   - two keys that are one file on the volume (a case-folding one) are counted twice.
 //// RELEASE. Once: every call on the storage it handed out is refused from the moment release begins; release then waits for the
-// calls already under way to settle (engine/transport/workspace-storage-guard.js), and only then removes a temporary folder — so no write
+// calls already under way to settle (engine/transport/workspace-storage-guard.js), and only then removes a temporary folder - so no write
 // that was in flight can put the folder back after it went. It never rejects: a temporary folder that cannot be removed (Windows
 // can keep a handle open) is counted in state().leftover, retried by the next open, and otherwise left to the end of the
 // process and the next run's sweep, which know it by its owner record. A folder a session over it was not CONFIRMED disposed on
 // is not one of those leftovers (UNDRAINED, below).
 // An open that fails after it made its folder tries to remove that folder before it rejects (a failure to is a leftover). So does
 // one whose strict make threw leaving things its rollback could not remove (`partial`, host/temp-workspace.js: exactly what is on
-// the disk — the folder, its record or the file beside it, a staged copy of either): this adapter made them, so EACH counts
+// the disk - the folder, its record or the file beside it, a staged copy of either): this adapter made them, so EACH counts
 // against maxTemporary until a later open confirms it gone (removePartialWorkspace, which answers what is still there).
 //
 // withStorageSession(port, request, { make, dispose?, cancel?, drain? }, run) is the order of a session over the storage: what an
 // SDK instance is to its workspace. It opens the storage, makes the owner session with `make(storage)`, and runs `run(session,
-// { child })`; `child(makeChild)` makes a child session over the SAME storage — a child gets nothing to release with. A
+// { child })`; `child(makeChild)` makes a child session over the SAME storage - a child gets nothing to release with. A
 // cancellation that lands while the storage is being opened makes no session and runs nothing; one after that refuses new
-// children. Whichever way the run ends — a value, an error, a cancellation — the clean-ups are each attempted, each protected
+// children. Whichever way the run ends - a value, an error, a cancellation - the clean-ups are each attempted, each protected
 // from the others: unsubscribe, the wait for the storage calls under way, the children's disposal newest first, then the
 // owner's, then the release. A clean-up that fails (a refused disposal included) is never reported as success. A cancellation
 // closes the storage at once (for this adapter's opens; another port's storage closes at its release), but nothing is disposed
@@ -81,13 +81,13 @@
 // after the storage calls under way settle and a pause (`drain`: attempts and waitMs), so the disposal lands once that call
 // ends, and only then is the folder removed. A session that still refuses after the last attempt is a failure; any other
 // refusal is final for the drain at once. Neither is a disposal.
-// UNDRAINED. A session the drain did not see disposed — the attempts ran out, or the disposal was refused another way — may
+// UNDRAINED. A session the drain did not see disposed - the attempts ran out, or the disposal was refused another way - may
 // still be at work over its folder, and an expired drain proves nothing about the call under way. So its folder is neither
 // removed nor reused, and is not an ordinary leftover: it keeps its slot against maxTemporary (and an apply session keeps the
 // one apply open taken), and each later open asks the sessions not yet disposed again, children newest first, then the owner.
 // Only once every one of them is disposed is the folder an ordinary leftover, removed by that open. A process that ends ends
 // the sessions with it: the end of the process removes the folder (it is still registered), or a later run's sweep once this
-// process is provably gone (its owner record is still there) — never a later open of this process on a guess.
+// process is provably gone (its owner record is still there) - never a later open of this process on a guess.
 //// What this adapter does NOT show: cross-process exclusion of the persistent folder (that is the records port's leases, not
 // storage); durability past a power loss (it writes as the SDK's store does: a write to a temporary file, then a rename); and
 // the prototype gates above.
@@ -99,7 +99,7 @@ const { guardWorkspaceStorage } = require('../../../engine/transport/workspace-s
 const { makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, workspaceParent } = require('../temp-workspace.js');
 // How a session is ended when the caller names no `dispose`: the SDK's own dispose(), called so that a refusal THROWS. (The
 // plugin's engine/transport/sdk-lifetime.js disposeSdk swallows a refusal by design, for clean-ups that must not fail a finished run; here a
-// refused disposal is a failure the caller is told of — see endAll.) An object without dispose() has nothing to end.
+// refused disposal is a failure the caller is told of - see endAll.) An object without dispose() has nothing to end.
 function disposeSession(made) {
   if (made && typeof made.dispose === 'function') made.dispose();
 }
@@ -113,7 +113,7 @@ const DEFAULT_MAX_TEMPORARY = 16;
 // The SDK keeps the artifacts it fetched in its workspace: a large app's forms, views and pages are a few megabytes. The default
 // leaves room for that many times over and still stops a runaway writer long before a disk fills.
 const DEFAULT_MAX_TEMPORARY_BYTES = 256 * 1024 * 1024;
-// The guard closing a storage this adapter handed out, the wait for its calls under way, and `quarantine(retire)` — the folder this
+// The guard closing a storage this adapter handed out, the wait for its calls under way, and `quarantine(retire)` - the folder this
 // release must not remove until `retire()` answers true (a session over it is not yet disposed: see UNDRAINED and endAll): kept off
 // the object the port answers (the contract's { storage, release } has nothing else) so only withStorageSession reaches them.
 const GUARDS = new WeakMap();
@@ -141,9 +141,9 @@ const ownKey = (key) => (isKey(key) ? Object.freeze([...key]) : key);
 function budgeted(inner, maxBytes, confirm) {
   if (!confirm || typeof confirm.absent !== 'function') throw new TypeError('budgeted: confirm.absent(key) is a function');
   const isAbsent = async (key) => { try { return (await confirm.absent(key)) === true; } catch { return false; } };
-  // key id → { key, bytes, writes, deletes, overlap }: `bytes` is what the key is counted for; `writes` and `deletes` the calls
+  // key id -> { key, bytes, writes, deletes, overlap }: `bytes` is what the key is counted for; `writes` and `deletes` the calls
   // on it under way; `overlap` that, since the key was last quiet, two of those calls (or one and a prefix deletion covering
-  // it) were under way at once — the store does not say which landed last, so the key keeps the larger count.
+  // it) were under way at once - the store does not say which landed last, so the key keeps the larger count.
   const keys = new Map();
   const prefixes = new Set(); // the prefix deletions under way, each its own frozen key
   const state = { used: 0, pending: 0 };
@@ -305,8 +305,8 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
 
   const counts = { refused: 0 };
   const live = new Set(); // every open not yet released: { purpose, dir? }
-  const temporary = new Map(); // the folder of each live temporary open → the bytes its budget counts now, in the order made
-  // Folders a release or a failed open could not remove → how to remove each, and how many things on the disk it is (1 for a folder;
+  const temporary = new Map(); // the folder of each live temporary open -> the bytes its budget counts now, in the order made
+  // Folders a release or a failed open could not remove -> how to remove each, and how many things on the disk it is (1 for a folder;
   // a failed make's `partial`: what removePartialWorkspace last answered is still there). They count against maxTemporary until a
   // later open removes them: the bound is on what this adapter has made and not removed, not only on the live opens.
   const leftovers = new Map();
@@ -318,7 +318,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
   };
   const leftoverCount = () => [...leftovers.values()].reduce((sum, { count }) => sum + count, 0);
   // UNDRAINED: the folder of each released open whose sessions are not all shown disposed -> { retire, apply }. `retire()` asks them
-  // again and answers true only once every one is disposed; anything else (false, a throw) is "not yet" — never "gone".
+  // again and answers true only once every one is disposed; anything else (false, a throw) is "not yet" - never "gone".
   const undrained = new Map();
   let applyOpen = false;
   const retireUndrained = () => {
@@ -498,13 +498,13 @@ async function withStorageSession(port, request, options, run) {
   }
 
   // Every clean-up runs, each protected from the others: unsubscribing, the drain, each disposal (children newest first, then the
-  // owner) and the release. A clean-up that fails — an unsubscribe that throws, a session that refuses to be disposed — never
+  // owner) and the release. A clean-up that fails - an unsubscribe that throws, a session that refuses to be disposed - never
   // skips the next, and never lets the session read as a success: after a run that succeeded it rejects with an AggregateError
   // of them; after a run that failed the run's own failure is kept. Runs once.
-  // The drain is the SDK's own: a disposal it refuses because one of the session's calls is still under way (SESSION_IN_USE — a
+  // The drain is the SDK's own: a disposal it refuses because one of the session's calls is still under way (SESSION_IN_USE - a
   // call the run started and did not wait for) is asked again after the storage calls under way settle and a pause, up to
   // `drain.attempts` times. A session that still refuses after that, or refuses another way, is a failure and is NOT disposed:
-  // its folder is quarantined (UNDRAINED) — the release neither removes it nor frees its slot, and later opens ask the sessions
+  // its folder is quarantined (UNDRAINED) - the release neither removes it nor frees its slot, and later opens ask the sessions
   // not yet disposed again, in the same order. The storage is released either way: its guard already refuses every further call.
   async function endAll(value) {
     if (state.ended) return value;
@@ -513,8 +513,8 @@ async function withStorageSession(port, request, options, run) {
     const undisposed = [];
     const attempt = async (step) => { try { await step(); } catch (error) { failures.push(error); } };
     const disposeDrained = async (made) => {
-      // Anything that ends this before a disposal is seen — a refusal, the attempts run out, or the wait between two asks itself
-      // failing — leaves the session undisposed: a failed wait is not a disposal.
+      // Anything that ends this before a disposal is seen - a refusal, the attempts run out, or the wait between two asks itself
+      // failing - leaves the session undisposed: a failed wait is not a disposal.
       try {
         for (let asked = 0; ; asked += 1) {
           try {
@@ -537,7 +537,7 @@ async function withStorageSession(port, request, options, run) {
     for (const made of children.reverse()) await attempt(() => disposeDrained(made));
     if (session !== undefined) await attempt(() => disposeDrained(session));
     // Asked again by a later open, in the order they were refused (children newest first, the owner last); true only once every
-    // one has been disposed — a refusal stops there, so an owner is never disposed before its children.
+    // one has been disposed - a refusal stops there, so an owner is never disposed before its children.
     if (undisposed.length && control) {
       control.quarantine(() => {
         while (undisposed.length) {

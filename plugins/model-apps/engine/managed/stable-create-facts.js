@@ -15,8 +15,8 @@ const PROOF_SCHEMA = Object.freeze({ view: 'view-v1', chart: 'chart-v1' });
 
 // How many bytes the commit of one view or chart change may add to the binding store (prepareAttempt `completionBytes`), as an
 // upper bound the store reserves before the send. The store's default reservation is a fixed size, but the committed group
-// repeats strings the spec controls — the key (a view's explicit `key`, or `<table>/<name>`) is written in the group, its
-// root and its record — so a long key could outgrow it and take bytes other attempts hold. The bound is the group serialised
+// repeats strings the spec controls - the key (a view's explicit `key`, or `<table>/<name>`) is written in the group, its
+// root and its record - so a long key could outgrow it and take bytes other attempts hold. The bound is the group serialised
 // the way the store writes it (indented JSON, every string escaped as JSON escapes it), with the real key, table and app name
 // and every hash and id at full length, its lines indented to a depth deeper than the store nests a group, then doubled for
 // the attempt bookkeeping written beside it, plus the store's own base reservation.

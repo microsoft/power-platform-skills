@@ -10,13 +10,13 @@
 //   GET /systemforms?$select=formid,objecttypecode,name,type,formxml                                                     the PUBLISHED layer
 //   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml  the SAVED layer
 //   Prefer: odata.maxpagesize=100                                                            on both, and on every continuation read
-//   { "value": [ … up to 100 rows: { "formid": "…", "objecttypecode": "account", "name": "Account", "type": 2, "formxml": "<form>…</form>" } … ],
-//     "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=…&$skiptoken=…" }
+//   { "value": [ ... up to 100 rows: { "formid": "...", "objecttypecode": "account", "name": "Account", "type": 2, "formxml": "<form>...</form>" } ... ],
+//     "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...&$skiptoken=..." }
 //   (with the header `Preference-Applied: odata.maxpagesize=100`; the last page has no `@odata.nextLink`)
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple. A reference saved and not published is as
 // real as a published one (the next publish of that form shows it), and one published but since removed from the saved copy is what users see until then, so
 // either blocks. No table filter is applied: a page can be embedded in a form of a table the deleting app never named, and a narrow scan that finds nothing
-// proves nothing. The reads are made only when there is a page to delete — none on any other path — and they are shared by every page of one delete.
+// proves nothing. The reads are made only when there is a page to delete - none on any other path - and they are shared by every page of one delete.
 //
 // WHY 100 FORMS AT A TIME. With no page size Dataverse answers up to 5000 rows at once, and the saved layer costs about 22 ms per form with its formxml
 // (measured on an environment of 3700 forms: one unpaged saved-layer answer took 80 s, above the 60 s read timeout of host/sdk-http-client.js, so it was cut
@@ -24,23 +24,23 @@
 // layers (measured: `Preference-Applied` in each answer, an `@odata.nextLink` on each page, no form twice, the same first page when it is read again). A page
 // of 100 took 2.2 to 3.8 s in the saved layer and under 0.3 s in the published one once warm. The paging rule says to send the same preference on every
 // continuation read and to follow the link as it is: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
-// The guard reads EVERY page: a filter on the form XML (`contains(formxml, …)`) cannot see a control name written with a character reference, so it never
+// The guard reads EVERY page: a filter on the form XML (`contains(formxml, ...)`) cannot see a control name written with a character reference, so it never
 // replaces the full read.
 //
 // THE BUDGET. The reads grow with the forms (one read per 100 forms in each layer), under an absolute cap of MAX_FORMS_PER_LAYER forms in each layer and the
-// reads those take (MAX_READS_PER_LAYER). A layer that answers more forms than that, or needs one more read, is refused before that read is sent — never cut
+// reads those take (MAX_READS_PER_LAYER). A layer that answers more forms than that, or needs one more read, is refused before that read is sent - never cut
 // short, which would answer "no reference" about forms that were never looked at.
 //
 // HOW A REFERENCE IS RECOGNISED. Each form is read as ONE complete XML document by the strict reader (strict-xml.js), so a comment, a CDATA section or a GUID
 // that only appears in some text is never taken for an element. A reference is
-//   <controlDescription forControl="{…}"><customControl name="MscrmControls.UxAgentControl" formFactor="2">
-//     <parameters><RefId type="SingleLine.Text" static="true">11111111-0000-4000-8000-000000000001</RefId>…</parameters></customControl></controlDescription>
-// (the shape the bundled SDK writes for a form control's `genPage`, a FormGenPageEmbed in scripts/vendor/cds-maker-sdk.d.ts). What such a control holds that is not one plain static page id — a RefId bound to a
-// column (no `static="true"`), a value written with a character reference or a CDATA section, an empty value, no RefId at all — could name ANY page, so it is
+//   <controlDescription forControl="{...}"><customControl name="MscrmControls.UxAgentControl" formFactor="2">
+//     <parameters><RefId type="SingleLine.Text" static="true">11111111-0000-4000-8000-000000000001</RefId>...</parameters></customControl></controlDescription>
+// (the shape the bundled SDK writes for a form control's `genPage`, a FormGenPageEmbed in scripts/vendor/cds-maker-sdk.d.ts). What such a control holds that is not one plain static page id - a RefId bound to a
+// column (no `static="true"`), a value written with a character reference or a CDATA section, an empty value, no RefId at all - could name ANY page, so it is
 // UNKNOWN, and an unknown blocks every delete as a reference would: the guard never answers "safe" about a form it could not read to the end.
 //
 // FAIL CLOSED. A read that fails, an answer that is no list, pages that are not one complete list of a layer (a form twice, a form with no id, fewer forms than an
-// answer counts — see `budgeted`), a form whose XML the strict reader refuses, or a layer that would go past the budget (above) is a
+// answer counts - see `budgeted`), a form whose XML the strict reader refuses, or a layer that would go past the budget (above) is a
 // refusal (GENPAGE_FORM_REFERENCES_UNREADABLE), never an empty result. There is no flag that skips the guard: the maker takes the page out of the form (or deletes
 // the form, if it is theirs) and runs the delete again. The reads are not atomic against a maker editing forms at the same moment, so a delete should still run
 // in a quiet window; a dependency-aware delete in the platform would close that gap.

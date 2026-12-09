@@ -1,12 +1,12 @@
 'use strict';
 // The Node host of the model-apps engine (engine/index.js) over the ports its caller injects: what the engine may not reach for
-// itself — the legacy implementations the operations still delegate to, the capabilities a machine with the plugin installed has,
-// and the rollout flags read from this plugin's own switches — and the engine services (Node's URL parser and this plugin's
+// itself - the legacy implementations the operations still delegate to, the capabilities a machine with the plugin installed has,
+// and the rollout flags read from this plugin's own switches - and the engine services (Node's URL parser and this plugin's
 // version). The engine stays free of Node; this file is where Node meets it.
 //
 // A CLI shim calls createNodeEngine({ env, legacy, environment }) with the functions it ALREADY holds (its own module-scope
 // bindings), and never has them re-required here: several tests load a CLI with stubbed requires (tests/helpers/cli-harness.js
-// loadCli), and a port fetched from the real module would bypass those stubs. `env` is passed in for the same reason — the sandbox
+// loadCli), and a port fetched from the real module would bypass those stubs. `env` is passed in for the same reason - the sandbox
 // replaces `process`, and this file must not read the real one behind it.
 //
 // This module names none of the command-line scripts and none of the build: a shim that injects its own ports (verify among them)
@@ -18,7 +18,7 @@
 // engine and every operation descriptor are some 140 modules). A module that fails to load throws the same error, at the first creation.
 
 // The capabilities a machine with the plugin installed has. In this first cut the legacy implementations still do their own file,
-// network and process work, so these objects say only THAT the host can — they are not yet the conduit the work goes through,
+// network and process work, so these objects say only THAT the host can - they are not yet the conduit the work goes through,
 // except where a port adds a method (environment.readAppAccess, environment.verifyDeployment).
 const NODE_CAPABILITIES = Object.freeze({
   // 'files' also carries the one method an engine operation calls on it: spec.lint asks which page and web resource source files
@@ -42,10 +42,10 @@ const NODE_CAPABILITIES = Object.freeze({
 // then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading - so it is the real
 // command, `node verify-model-app.js`, and nothing but that module's own first evaluation (and what it requires as it does) can
 // be running. The wrapper holds the check it was handed and calls only that: nothing here reads the module's public export
-// `verifyDeployment`, to recognise the check or to call it, so what the export holds later — another function, a non-function,
-// a getter, nothing — changes no verify. Asked at any other time, by any other module, or by the same script's source evaluated
+// `verifyDeployment`, to recognise the check or to call it, so what the export holds later - another function, a non-function,
+// a getter, nothing - changes no verify. Asked at any other time, by any other module, or by the same script's source evaluated
 // some other way (an in-process test harness compiles it with requires of its own, and is not the command line), it hands the
-// check back as it is, and that check, as any caller's, is handed a copy of its own — as every verify was before this host had a
+// check back as it is, and that check, as any caller's, is handed a copy of its own - as every verify was before this host had a
 // copy-free path. It wraps once per process: a second call, even one that meets every condition, gets its check back as it is.
 // It reads require.main and not require(): the engine calls the port while that module's first turn is still running, and a
 // require() of a module still loading hands back its exports marked as a circular dependency, and the build route's edge check
@@ -106,7 +106,7 @@ const hostEnv = (options) => (options.env && typeof options.env === 'object' ? o
 // given as `undefined`. This turns such a request into the plain data it stands for, the way JSON would carry it:
 //   { input: { options: { authorizedDestructive: new Set(['x']), sampleData: undefined,
 //                         configurationBindings: { environmentVariables: new Map([['k', { value: 'v' }]]) } } } }
-//   →  { input: { options: { authorizedDestructive: ['x'], configurationBindings: { environmentVariables: [['k', { value: 'v' }]] } } } }
+//   ->  { input: { options: { authorizedDestructive: ['x'], configurationBindings: { environmentVariables: [['k', { value: 'v' }]] } } } }
 // An undefined property is left out (an absent key reads the same). A Set becomes the list of its members and a Map the list of
 // its [key, value] entries ONLY at ENCODED_POSITIONS, the plan options that engine/operations/app-plan.js PLAN_OPTIONS rebuilds;
 // there, a value that is not that collection or a list (an object, even one with a "length"; a collection of the other kind; a
@@ -117,7 +117,7 @@ const hostEnv = (options) => (options.env && typeof options.env === 'object' ? o
 // list, and the command line has always handed the engine just the entries), and a hole stays undefined, for the engine to refuse.
 // A cycle is kept as a cycle.
 //
-// Each object's own properties are read once, as descriptors (no getter runs), and copied by DEFINING own keys — never by
+// Each object's own properties are read once, as descriptors (no getter runs), and copied by DEFINING own keys - never by
 // assignment, which for a key "__proto__" would set the copy's prototype instead (JSON.parse makes "__proto__" an own data key).
 // The walk is iterative, so any depth a parsed file has is copied without overflowing the stack.
 const ENCODED_POSITIONS = Object.freeze([
@@ -132,7 +132,7 @@ const KIND_AT = new Map(ENCODED_POSITIONS.map((p) => [JSON.stringify(p.path), p.
 // A request this plugin's own command line hands over (lint-app-spec.js, verify-model-app.js): heldRequest(request) keeps it in a holder
 // this module makes and alone opens, so no frame of the command's holds the spec it parsed, only the holder. Handed to `run` as the
 // request itself, the holder is opened while the request is encoded, at the call: its request is encoded in its place and the holder
-// is emptied, so the parsed spec is let go of before the engine starts — it runs much of an operation within the call, and a caller's
+// is emptied, so the parsed spec is let go of before the engine starts - it runs much of an operation within the call, and a caller's
 // frames, still on the stack there, would otherwise hold a second copy beside the engine's (~18 MiB at 220,000 sample rows). It is
 // opened at the root, which every encoding visits, so a request the encoder passes on as it is (one made in another realm, say) still
 // reaches the engine whole, to be copied as any such request is. A holder is recognised by identity only (no trap or getter runs):
@@ -144,7 +144,7 @@ function heldRequest(request) {
   HELD_REQUESTS.set(holder, { request });
   return holder;
 }
-// The operation a request names: its own DATA property `op`, when that is a string — read as a descriptor, so no getter runs, and
+// The operation a request names: its own DATA property `op`, when that is a string - read as a descriptor, so no getter runs, and
 // off the request a holder keeps without opening the holder. Anything else (no request, no name, a name behind an accessor, a
 // proxy that refuses the look) names none here, and the engine answers it as it always did.
 function namedOperation(request) {
@@ -330,7 +330,7 @@ function createStockBuildCliPlanEngineInternal(options) {
 }
 
 function composeNodeEngine(options, fill, stockEnvironment, stockBuildCliPlan = false) {
-  // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
+  // `options` is read property by property, by name, in this order - never copied or spread - so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
   const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
   // This host is the command line: its ports are this machine's files, `az` and browser, and its diagnostics are full. A service
@@ -357,7 +357,7 @@ function composeNodeEngine(options, fill, stockEnvironment, stockBuildCliPlan = 
   // an engine in a service keeps the default ('safe') and answers a throw with the engine's projection instead.
   // The engine services: Node's WHATWG URL parser, for the App Spec contract's URL rules, and this plugin's own version, read from
   // its manifest once, here. Null when it cannot be read: the engine then has no 'facts' service and refuses the operations that
-  // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
+  // need it by name (SERVICE_UNAVAILABLE) - an unreadable running version is not a finding about the spec. `options.pluginVersion`
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : hostPluginVersion();
@@ -367,8 +367,8 @@ function composeNodeEngine(options, fill, stockEnvironment, stockBuildCliPlan = 
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
   // The set is a LocalInputs (engine/support/local-inputs.js), which also hands the engine what only this host gives it: Node's own UTF-8
   // decoder, for the earlier spec a download decodes whole, and the names of the port methods that are this host's own stock
-  // implementations and only read the spec they are handed, recognised by identity — the plugin's own functions, never a
-  // caller's (readOnlyPorts) — so a run hands those the admitted spec itself and any other a copy of its own.
+  // implementations and only read the spec they are handed, recognised by identity - the plugin's own functions, never a
+  // caller's (readOnlyPorts) - so a run hands those the admitted spec itself and any other a copy of its own.
   const { LocalInputs } = require('../../engine/support/local-inputs.js');
   const ownedInputs = new LocalInputs({ decodeReplace: require('./node/ports/utf8.js').utf8Port().decodeReplace, readOnlyPorts: readOnlyPorts(ports) });
   // The engine is handed ONE capability object (engine/index.js): the ports bound above are its members, so which capabilities this

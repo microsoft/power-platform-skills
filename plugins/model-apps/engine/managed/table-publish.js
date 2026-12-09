@@ -129,7 +129,7 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 //
 // Reported by value, never thrown: the callers publish what a maker saved or what a label repair changed, none of which may stop a build. The
 // client answers `{ status, body }` and does not throw on an HTTP error (host/sdk-http-client.js); a transport failure does throw. The client
-// sends a publish once, so a refusal — the customization lock's 429 included — is reported as it came; a deadlock victim is sent again by
+// sends a publish once, so a refusal - the customization lock's 429 included - is reported as it came; a deadlock victim is sent again by
 // the client alone (host/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
 // `facts: true` adds `facts` to a failure: the answer's status, its `error.code` and a thrown failure's `code`, as they came and UNCHECKED. A caller
 // that must not print the platform's text (a build with commandStates) words the failure from them alone, through a formatter that checks each
@@ -206,7 +206,7 @@ const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).
 // reader is asking about). The three collections are read one after the other, so a bad row in the last one makes the first one's list unreadable too.
 //
 // `facts: true` adds `facts` to a failure, as publishTablesXml does, UNCHECKED: `read`, the label of the read that failed (`the saved views`),
-// and what failed about it — the answer's status and its `error.code` (`problem: 'failed'`), a thrown failure's `code`, an answer that is not a
+// and what failed about it - the answer's status and its `error.code` (`problem: 'failed'`), a thrown failure's `code`, an answer that is not a
 // list (`not-a-list`) or whose next-page link is not one (`malformed-link`), the field a row got wrong (`malformed-field`, `componentstate`), a
 // row that cannot be placed (`unplaceable`), else `unexpected`. A caller that must not print the platform's text (a build with commandStates)
 // says the failure from them alone (describeSavedNotPublished, `checked`). Without it the answer is exactly what it always was.
@@ -327,7 +327,7 @@ const MAX_TABLES = 10;
 const MAX_NAMES = 20;
 
 // The sentence a halted build adds when it stopped before its publish phase: what `read` found saved and not published on the spec's tables, or
-// — when it could not read — that it could not, with the tables to publish. `null` when there is nothing to say: nothing is saved and
+// - when it could not read - that it could not, with the tables to publish. `null` when there is nothing to say: nothing is saved and
 // unpublished. It names forms, views and charts only, and says so: a column or a command saved and not published is not read here.
 // `checked` (a build with commandStates): a read that failed is said by its checked facts (readSavedNotPublished `facts`, worded by
 // command-state-contract.js serviceAnswerText): which read it was, by one of the three fixed labels, and what failed, never the platform's
@@ -405,7 +405,7 @@ function describePreAppRefusal({ reason, tables, saved, described, forms, added 
 
 // The warning for what the app holds not being readable, or not identifiable (readAppFormChartTables answered `ok: false`): only what the build changed
 // and what its own write of the app adds (`added`: the Main forms of the navigation's tables, which no read is needed to know) was published before the app's
-// own publish, which is the safe side — a table's publish ships what anyone saved on it, so a table not PROVEN to be the app's is not published on a guess.
+// own publish, which is the safe side - a table's publish ships what anyone saved on it, so a table not PROVEN to be the app's is not published on a guess.
 // It says which proof failed and that a build that can read it covers those tables, and what the risk is for a table whose forms the app does hold. It names
 // no table and tells nobody to publish one: it cannot say which tables the app holds, which is the point.
 function describeUnreadAppComponents({ reason, added } = {}) {

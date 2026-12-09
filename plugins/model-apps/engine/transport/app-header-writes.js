@@ -1,45 +1,45 @@
 'use strict';
-// The text of an app's header — its `name` and `description` — held to being PLAIN TEXT, at the HTTP client the bundled SDK is given.
+// The text of an app's header - its `name` and `description` - held to being PLAIN TEXT, at the HTTP client the bundled SDK is given.
 //
 // Both are String columns of the app module table
 // (https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule). The build edits them on the workspace copy of
-// an existing app (sdk-build.js `applyAppHeaderText`), never edits a text that is not plain — a text per language held as an LCID map, a list, a
-// number — and takes such a text off the copy right before it pushes it (`pushAppHeader`, `removeElement`), which the SDK reads as "neither compared nor
+// an existing app (sdk-build.js `applyAppHeaderText`), never edits a text that is not plain - a text per language held as an LCID map, a list, a
+// number - and takes such a text off the copy right before it pushes it (`pushAppHeader`, `removeElement`), which the SDK reads as "neither compared nor
 // written" (cds-maker-sdk 9a0c9f03). That is a hold on the COPY, though, and the SDK decides for itself what it writes. Its push of an app makes two requests
 // about the header (the vendored bundle, `pushArtifact('app')`):
 //
-//   GET   …/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1
+//   GET   .../api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1
 //         (the commas and the spaces are percent-encoded on the wire)
-//   PATCH …/api/data/v9.0/appmodules(<id>)?$select=appmoduleid            If-Match: W/"<the row's token>"
+//   PATCH .../api/data/v9.0/appmodules(<id>)?$select=appmoduleid            If-Match: W/"<the row's token>"
 //         { "description": "Track tickets" }                              (only the texts that differ from the row's: `name`, `description`, `aiappdescription`)
 //
-// The PATCH carries each text of the copy that differs from the row the comparison read answered — and, when that read CANNOT be made, EVERY text the copy
+// The PATCH carries each text of the copy that differs from the row the comparison read answered - and, when that read CANNOT be made, EVERY text the copy
 // holds: the SDK's "write needed" flag starts true and only a 2xx answer sets it, so a read that answers 503 or 403, or that throws, leaves it true, and a 200
 // with no row is compared with an empty header, which differs. A text that is not on the copy is neither compared nor written, so a build that took the text
-// that is not plain off the copy never offers it. But a push the build did not clean — the page backend's push of the app copy it fetched, say — can carry
+// that is not plain off the copy never offers it. But a push the build did not clean - the page backend's push of the app copy it fetched, say - can carry
 // one, and "the build edited no text" has never meant "no header PATCH". The one place that sees every request is the client, so the last line of defence is
 // there: a PATCH of an app module row whose body carries a `name` or a `description` that is not a string is not sent. It fails before any byte leaves, with
 // APP_HEADER_NOT_PLAIN_TEXT. (Pinned against the real bundle, for each way the comparison read can fail, in tests/app-header-text-real-bundle.test.js.)
 //
 // THE OTHER DOORS. The SDK's own `patch` is not the only way that PATCH can leave the process. `sdk.dataverse` is a public surface, and three more of its methods reach the client with a body this module
 // does not see as an object:
-//   postBatch(body, boundary)     →  client.postRaw(<api>/$batch, body, { headers: { 'Content-Type': 'multipart/mixed;boundary=<boundary>' } })     a change set the CALLER rendered
-//   post(path, text, options)     →  client.post(…): the plugin's client sends a string body as it is, so the same multipart text reaches `$batch` this way as well
-//   patchRaw(path, bytes, opts)   →  client.patchRaw(…): a PATCH whose body is bytes — a File column takes those, and an app module row would take them as JSON
+//   postBatch(body, boundary)     ->  client.postRaw(<api>/$batch, body, { headers: { 'Content-Type': 'multipart/mixed;boundary=<boundary>' } })     a change set the CALLER rendered
+//   post(path, text, options)     ->  client.post(...): the plugin's client sends a string body as it is, so the same multipart text reaches `$batch` this way as well
+//   patchRaw(path, bytes, opts)   ->  client.patchRaw(...): a PATCH whose body is bytes - a File column takes those, and an app module row would take them as JSON
 // A PATCH of an app module row that rides in any of them is the same write, so it is judged the same way. The SDK's own atomic writes (a table's columns, an app's delete, a page's rows) go through
 // `postRaw` as well, which is why what a batch WRITES is what is read, and nothing else: engine/codec/batch.js reads the batch the way the service does (the parts of the boundary the Content-Type declares,
 // each a request) and each PATCH of an app module row in it is judged as a `patch` of it is. A body that does not name the app module table at all is not read, so every other write goes to the client as the
-// very text it was handed. One that names it and cannot be read — it is cut short, its boundary is not the declared one, a part is not a request — is refused with the same typed error, because a guard
-// exists to say what a request writes and cannot say it of that one. A body this module is handed only as TEXT — a part of a change set, the bytes of a raw PATCH — has to read as JSON: one that does not
+// very text it was handed. One that names it and cannot be read - it is cut short, its boundary is not the declared one, a part is not a request - is refused with the same typed error, because a guard
+// exists to say what a request writes and cannot say it of that one. A body this module is handed only as TEXT - a part of a change set, the bytes of a raw PATCH - has to read as JSON: one that does not
 // is refused too, because the service's reader is not JSON.parse (a parser MAY skip a byte order mark, which JSON.parse refuses: RFC 8259 8.1, https://www.rfc-editor.org/rfc/rfc8259#section-8.1), so text
 // this cannot read is not known to be harmless. The SDK hands `patch` an object and it is judged as the object it is.
 //
 // What the refusal leaves behind: nothing was sent, and the SDK writes the header BEFORE the navigation, so the app is exactly as it was and the push wrote
-// nothing of its sitemap either. The error is typed and marked `transient: false`: the build never runs a phase again on its own for it — the guard cannot tell
-// a read that failed for a moment from one that will fail again, and three silent re-runs would hide the message — and the message tells the maker that
+// nothing of its sitemap either. The error is typed and marked `transient: false`: the build never runs a phase again on its own for it - the guard cannot tell
+// a read that failed for a moment from one that will fail again, and three silent re-runs would hide the message - and the message tells the maker that
 // running it again normally succeeds, which it does once the comparison read answers (the SDK then finds the copy equal to the row and sends no header at all).
 // It is an `SdkError` (made by host/maker-sdk.js, which hands this module the SDK's own class), which the bundle rethrows as it is: the SDK would otherwise
-// wrap anything else a client throws in its ConnectionError ("Transport failure reaching <url>: …", code CONNECTION_ERROR), and the code this error carries
+// wrap anything else a client throws in its ConnectionError ("Transport failure reaching <url>: ...", code CONNECTION_ERROR), and the code this error carries
 // would be one `cause` down.
 
 const { readBatchRequest } = require('../codec/batch.js');
@@ -64,7 +64,7 @@ function describeHeldAppText(held) {
   return held.map(({ key, have }, i) => `${i === 0 ? 'the app\'s' : 'its'} ${key} ${isAppTextMap(have) ? `is ${localizedAppText(have)}` : `could not be read as plain text (it came back as ${appTextKind(have)})`}`).join(' and ');
 }
 
-// What the service reads an address as: percent-escapes decoded — `%61ppmodules(<id>)` is `appmodules(<id>)` to it, as `%41` is `A` (RFC 3986 2.3, https://www.rfc-editor.org/rfc/rfc3986#section-2.3) —
+// What the service reads an address as: percent-escapes decoded - `%61ppmodules(<id>)` is `appmodules(<id>)` to it, as `%41` is `A` (RFC 3986 2.3, https://www.rfc-editor.org/rfc/rfc3986#section-2.3) -
 // and with the query string and the fragment off. Only runs of valid escapes are decoded; a stray `%` stays what it is.
 const decodeEscapes = (text) => text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
   try {
@@ -75,7 +75,7 @@ const decodeEscapes = (text) => text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
   }
 });
 // `undefined` for an address that cannot be turned into text (an object whose `toString` throws): the client refuses such a request itself.
-// The transport sends the path the URL parser makes of it (host/dataverse-auth.js sends `new URL(address)`), and that resolves dot segments — `/$batch/.`, `/x/..`, and their `%2e` spellings — and reads `\` as `/` in an https
+// The transport sends the path the URL parser makes of it (host/dataverse-auth.js sends `new URL(address)`), and that resolves dot segments - `/$batch/.`, `/x/..`, and their `%2e` spellings - and reads `\` as `/` in an https
 // address. So the address is read the same way here, or a spelling the service takes for the batch endpoint or an app module's row would be classified as something else and go out unread. A
 // relative address (a part of a batch writes one) is resolved against a service root that only serves to resolve it; one the parser cannot read is read as it is written.
 // The parser is the host's `url` port parse (engine/ports/url.js: `parse(text, base)` answers the URL Standard's facts, or null where parsing fails; the
@@ -97,7 +97,7 @@ function pathOf(address, parseUrl) {
   }
   return facts ? decodeEscapes(facts.pathname) : literalPathOf(text);
 }
-// The address as it is written — escapes decoded, query and fragment off, nothing resolved — for what only the written form says: a part of a change set that addresses the row an earlier part
+// The address as it is written - escapes decoded, query and fragment off, nothing resolved - for what only the written form says: a part of a change set that addresses the row an earlier part
 // created by its Content-ID (`$1`), which no base may be resolved against.
 function literalPathOf(address) {
   try {
@@ -107,8 +107,8 @@ function literalPathOf(address) {
   }
 }
 
-// The row of an app module: `…/appmodules(<id>)`, and not what hangs below it (`…/appmodules(<id>)/appmoduleroles_association/$ref`). The address is absolute, as the SDK writes one, or — as a part
-// of a batch may write it — relative to the host (`/api/data/v9.0/appmodules(<id>)`) or to the service root (`appmodules(<id>)`).
+// The row of an app module: `.../appmodules(<id>)`, and not what hangs below it (`.../appmodules(<id>)/appmoduleroles_association/$ref`). The address is absolute, as the SDK writes one, or - as a part
+// of a batch may write it - relative to the host (`/api/data/v9.0/appmodules(<id>)`) or to the service root (`appmodules(<id>)`).
 const APP_MODULE_ROW = /(?:^|\/)appmodules\(([^()/?#]+)\)\/?$/i;
 // The collection a new app is created in, and the endpoint of a batch.
 const APP_MODULE_COLLECTION = /(?:^|\/)appmodules\/?$/i;
@@ -130,7 +130,7 @@ function readJson(text) {
 }
 
 // The header texts a request body would send that are not strings, as `[{ key, have }]`; empty when the body is fine. The body is what the SDK hands the
-// client — an object, which the client serializes — or text that is already JSON. A key that is absent, or `undefined` (JSON leaves it out), sends
+// client - an object, which the client serializes - or text that is already JSON. A key that is absent, or `undefined` (JSON leaves it out), sends
 // nothing; `''` is a string and is plain text. `null`, a list, an object, a number and a boolean are none of that. Text that is not JSON has no key to judge.
 function nonPlainHeaderTexts(body) {
   const sent = typeof body === 'string' ? (readJson(body) || {}).value : body;
@@ -139,19 +139,19 @@ function nonPlainHeaderTexts(body) {
 }
 
 function refusalMessage(appId, held) {
-  return `Refused before anything was sent: the write of app ${appId}'s header would have carried a text that is not plain — ${describeHeldAppText(held)}. `
+  return `Refused before anything was sent: the write of app ${appId}'s header would have carried a text that is not plain \u2014 ${describeHeldAppText(held)}. `
     + 'Nothing was sent, so the app is as it was, and the push stopped before it wrote the app\'s navigation. '
     + 'The SDK writes an app\'s header when the one it holds differs from the server\'s, and also when its own read of the server\'s header fails; this plugin never edits a header text that is not plain, '
     + 'so that read most likely failed just now (the service was unavailable or throttled, or answered with nothing usable). '
     + 'Run it again: a re-run normally succeeds. If the same refusal comes back, make the app\'s name and description plain text in Power Apps.';
 }
 
-// The same refusal for a write that is not the SDK's own push of an app — a raw change set, a raw PATCH — where the sentences about the SDK's comparison read do not apply: the caller wrote the request.
+// The same refusal for a write that is not the SDK's own push of an app - a raw change set, a raw PATCH - where the sentences about the SDK's comparison read do not apply: the caller wrote the request.
 const RAW_REQUESTS = Object.freeze({ batch: 'a $batch request', patch: 'a raw PATCH' });
 function rawRefusalMessage(what, appId, read) {
   const lead = `Refused before anything was sent: ${what} would have written app ${appId}'s header with`;
   if (read.unreadable) return `${lead} a body that is not JSON this plugin can read, so it cannot be told from one whose name or description is not plain text. Nothing was sent.`;
-  return `${lead} a text that is not plain — ${describeHeldAppText(read.held)}. ${what === RAW_REQUESTS.batch ? 'Nothing in the batch was sent, so no operation in it ran.' : 'Nothing was sent.'} Send the app's name and description as plain text.`;
+  return `${lead} a text that is not plain \u2014 ${describeHeldAppText(read.held)}. ${what === RAW_REQUESTS.batch ? 'Nothing in the batch was sent, so no operation in it ran.' : 'Nothing was sent.'} Send the app's name and description as plain text.`;
 }
 
 function unreadableBatchMessage(problem) {
@@ -160,7 +160,7 @@ function unreadableBatchMessage(problem) {
 }
 
 // The text a body is sent as, to be read: text as it is, bytes as the UTF-8 they spell, anything else as the JSON it serializes to. `undefined` when there is no body, or when it cannot be turned into
-// text — the plugin's client could not send such a body either, and its own refusal is the one to see. Bytes are decoded as Node's `Buffer#toString('utf8')` did:
+// text - the plugin's client could not send such a body either, and its own refusal is the one to see. Bytes are decoded as Node's `Buffer#toString('utf8')` did:
 // a leading byte order mark kept, each maximal ill-formed subpart one U+FFFD (engine/support/utf8.js REPLACE, the WHATWG decoder).
 function bodyText(body) {
   try {
@@ -174,7 +174,7 @@ function bodyText(body) {
   }
 }
 
-// What a body that is only TEXT to the guard — the body of a part of a change set, the bytes of a raw PATCH — says about the header: `{ held }`, the texts it carries that are not strings (none when it
+// What a body that is only TEXT to the guard - the body of a part of a change set, the bytes of a raw PATCH - says about the header: `{ held }`, the texts it carries that are not strings (none when it
 // is fine, or when it has nothing in it), or `{ unreadable: true }` for text that is not JSON.
 function readRawHeaderBody(text) {
   if (text.trim() === '') return { held: [] };
@@ -190,7 +190,7 @@ function contentTypeOf(options) {
   return name === undefined ? undefined : String(headers[name]);
 }
 
-// Whether a request body names the app module table at all, spelled as it is, with escapes (`%61ppmodules`), or — for a JSON text, which is no batch the service reads but is not one this reads either — with
+// Whether a request body names the app module table at all, spelled as it is, with escapes (`%61ppmodules`), or - for a JSON text, which is no batch the service reads but is not one this reads either - with
 // JSON escapes (`\u0061ppmodules`). A body that does not is none of this guard's business and is not read any further.
 const NAMES_APP_MODULE = /appmodule/i;
 function namesAppModules(text) {
@@ -200,7 +200,7 @@ function namesAppModules(text) {
   return !!json && NAMES_APP_MODULE.test(JSON.stringify(json.value));
 }
 
-// What a judge says of a request is the message to refuse it with, or undefined when it is the client's. A judge is told the request as the SDK makes it — the address, the body, the options — and
+// What a judge says of a request is the message to refuse it with, or undefined when it is the client's. A judge is told the request as the SDK makes it - the address, the body, the options - and
 // decides on that alone.
 
 // A `patch`, as the SDK makes one: the body is an object (or JSON text) and is judged as it is.
@@ -220,7 +220,7 @@ function judgeRawPatch(parseUrl, url, body) {
   return read.unreadable || read.held.length ? rawRefusalMessage(RAW_REQUESTS.patch, appId, read) : undefined;
 }
 
-// A POST to the batch endpoint — `postRaw` as the SDK's `postBatch` sends a change set, or `post` with the same text — judged by what the batch writes.
+// A POST to the batch endpoint - `postRaw` as the SDK's `postBatch` sends a change set, or `post` with the same text - judged by what the batch writes.
 function judgeBatch(parseUrl, url, body, options) {
   const path = pathOf(url, parseUrl);
   if (path === undefined || !BATCH_ENDPOINT.test(path)) return undefined;

@@ -3,20 +3,20 @@
 // (AB#6726727).
 //
 // The build describes navigation from the App Spec (appDef, sdk-build.js), which carries each node's
-// label or title, its target and its icons — nothing else. The vendored SDK projects a FETCHED sitemap
+// label or title, its target and its icons - nothing else. The vendored SDK projects a FETCHED sitemap
 // into typed nodes that each keep a `bag`: every attribute and child the typed layer does not model
 // (`Url`, `Client`, `Sku`, `AvailableOffline`, `ResourceId`, titles in other languages, `<Privilege>`
 // entries). A node that arrives WITHOUT a bag is serialized from scratch with the classic designer's
 // defaults for a new node:
 //
-//   <SubArea Id="sub_0_0_0" DefaultDashboard="…" ResourceId="SitemapDesigner.NewSubArea"
+//   <SubArea Id="sub_0_0_0" DefaultDashboard="..." ResourceId="SitemapDesigner.NewSubArea"
 //            Client="All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
 //            Sku="All,OnPremise,Live,SPLA" AvailableOffline="true" PassParams="false">
 //
-// Every existing-app build handed the SDK bag-less nodes, so any edit — even an unrelated one —
+// Every existing-app build handed the SDK bag-less nodes, so any edit - even an unrelated one -
 // rewrote every live node that way. A designer-made dashboard entry
 //
-//   <SubArea Id="ops_dashboard" Url="/workplace/home_dashboards.aspx" DefaultDashboard="…"
+//   <SubArea Id="ops_dashboard" Url="/workplace/home_dashboards.aspx" DefaultDashboard="..."
 //            Client="All,Web" AvailableOffline="false">
 //
 // lost its launcher `Url`, and with it the dashboard glyph: the runtime shows that glyph only for a
@@ -39,19 +39,19 @@ const DASHBOARD_LAUNCHER_URL = '/workplace/home_dashboards.aspx';
 // Whether a subarea Url is the dashboard launcher to BOTH of its consumers: the designer recognizes a
 // dashboard entry only when the whole Url equals the launcher (compared lower-cased), and the runtime
 // shows the dashboard glyph only when the Url contains it (compared case-SENSITIVELY). Only the exact
-// launcher satisfies both — `/WorkPlace/Home_Dashboards.aspx` passes the designer and fails the
+// launcher satisfies both - `/WorkPlace/Home_Dashboards.aspx` passes the designer and fails the
 // runtime; a query suffix passes the runtime and fails the designer.
 function isDashboardLauncherUrl(url) {
   return url === DASHBOARD_LAUNCHER_URL;
 }
 
-// A GUID as Dataverse may store it in sitemap XML (`{280948EC-…}`, bare, either case) → bare lower.
+// A GUID as Dataverse may store it in sitemap XML (`{280948EC-...}`, bare, either case) -> bare lower.
 const bareGuid = (v) => String(v === undefined || v === null ? '' : v).trim().replace(/^\{|\}$/g, '').toLowerCase();
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // A URL target compared the way it is resolved. A web-resource reference names a Dataverse web
 // resource, whose names are case-insensitive, so it folds; an http(s) URL folds only its scheme and
-// host — a path or query value can be case-sensitive, and folding it would let an intended change of
+// host - a path or query value can be case-sensitive, and folding it would let an intended change of
 // case look like the live entry and be written back over.
 function urlIdentity(url) {
   const u = text(url);
@@ -82,7 +82,7 @@ function subAreaTargetKey(sub) {
 
 // The target attribute each subarea type carries. When a desired subarea is adopted, its target is
 // taken VERBATIM from the live node: the two compare equal only after normalization, and re-writing
-// `{280948EC-…}` as `280948ec-…` would change the XML for nothing. A URL is not listed: the spec's
+// `{280948EC-...}` as `280948ec-...` would change the XML for nothing. A URL is not listed: the spec's
 // own spelling is what it asks for, and its identity already differs only where case cannot matter.
 const TARGET_FIELD = { Entity: 'entity', DashBoard: 'dashboardId', CustomPage: 'page', GenPage: 'genPageId' };
 
@@ -132,7 +132,7 @@ function reconcileTitleChild(bag, title, liveTitle, lcid) {
 
 // Icons compare case-insensitively: appDef lower-cases a bare web-resource name (the icon lookup is
 // case-insensitive), so a live `new_Icon.svg` and a spec `new_icon.svg` are the same icon. Titles
-// compare exactly — a changed capital is a real rename.
+// compare exactly - a changed capital is a real rename.
 const CHROME = [
   { field: 'title', same: (a, b) => text(a) === text(b) },
   { field: 'icon', same: (a, b) => text(a).toLowerCase() === text(b).toLowerCase() },
@@ -140,7 +140,7 @@ const CHROME = [
 ];
 
 // Whether `liveValue` is an icon the platform gave the entry rather than one somebody chose, for an entry whose spec names none. A generative page entry that names no `vectorIcon` holds the
-// platform's page icon (genpage-subarea.js) — the SDK writes it whenever it serializes one — so the live entry has an icon the spec and its baseline never did, and without this the rebuild
+// platform's page icon (genpage-subarea.js) - the SDK writes it whenever it serializes one - so the live entry has an icon the spec and its baseline never did, and without this the rebuild
 // read that as a change made in the designer and said it had kept it, on every rebuild. Only for a spec that says nothing about the field (a spec that names an icon is compared with the live
 // one like any other), and only for the page entry's vector icon: no other kind of entry is given one, so a live icon there was put there by someone.
 const isPlatformDefault = (specEntry, field, liveValue) => specEntry.type === 'GenPage' && field === 'vectorIcon'
@@ -213,23 +213,23 @@ function adoptLiveSitemap(desired, live, opts = {}) {
   // Areas and groups have no target of their own. They correspond, in order of the evidence:
   //   1. by a label their level uses exactly once, in the spec and live;
   //   2. by the navigation entries they hold: a node and a live node whose entries are each other's
-  //      strictly best overlap (the share of targets they have in common) are the same node — a relabelled
+  //      strictly best overlap (the share of targets they have in common) are the same node - a relabelled
   //      one, or one of several with a repeated label. An entry can recur across areas (first-party
   //      sitemaps list a table under several), so it is the best overlap that counts, not any; a tie pairs
   //      nothing;
-  //   3. by the id this plugin gave them on an earlier build (`area_0`, `group_0_1`) — how a relabelled
-  //      node with no entries to go by is recognized — but never a live node whose label an unpaired spec
+  //   3. by the id this plugin gave them on an earlier build (`area_0`, `group_0_1`) - how a relabelled
+  //      node with no entries to go by is recognized - but never a live node whose label an unpaired spec
   //      node still wants, nor two nodes whose entries all differ;
   //   4. with no label at the SDK's language (a downloaded app titled only in another language) and no
   //      entries on either side, the next such live node in document order;
-  //   5. an unlabelled node with no entries, and a live node with none that nothing above paired — what is
+  //   5. an unlabelled node with no entries, and a live node with none that nothing above paired - what is
   //      left of the empty nodes an earlier download wrote with no label, beside a live one the designer
   //      gave an id of its own and a title at the SDK's language. One on each side can only be each other.
   //      More than one on either side is a choice by position, which is never made: the live node is
   //      replaced, and its title goes with it, so that is said (a `replaced` note).
   // A repeated label, or none, decides nothing by position where entries can speak. Taking the first
   // live "Main", or the one whose id appDef's numbering happened to repeat, or the next unlabelled one,
-  // gave a new or reordered node another node's id and bag — with two live "Main"s and the first renamed
+  // gave a new or reordered node another node's id and bag - with two live "Main"s and the first renamed
   // in the spec, the one left took the renamed area's; with a leading area and a second "Main" added, the
   // new leading `area_0` took the original's. A node none of the passes identifies is written as new
   // rather than given another node's bag.
@@ -383,8 +383,8 @@ function adoptLiveSitemap(desired, live, opts = {}) {
           nextSub.bag = cloneBag(liveSub.bag);
           const field = TARGET_FIELD[sub.type];
           if (field && liveSub[field] !== undefined) nextSub[field] = liveSub[field];
-          // Every dashboard entry gets the exact launcher Url — the shape earlier builds wrote had none,
-          // which is what restores its glyph — since only that exact string satisfies both the designer
+          // Every dashboard entry gets the exact launcher Url - the shape earlier builds wrote had none,
+          // which is what restores its glyph - since only that exact string satisfies both the designer
           // and the runtime (isDashboardLauncherUrl). A live entry that already has it is unchanged.
           if (sub.type === 'DashBoard') nextSub.dashboardUrl = DASHBOARD_LAUNCHER_URL;
           const base = baseChrome.get(pick.key);
@@ -404,7 +404,7 @@ function adoptLiveSitemap(desired, live, opts = {}) {
               notes.push({ kind: 'kept', node: 'subArea', target: `nav entry "${label}"`, field: f, live: text(liveSub[f]), spec: text(sub[f]) });
             } else if (f === 'title' && text(sub.title) === '' && !(base && text(base.title) !== '')) {
               // No title in the spec, and nothing to show the spec ever stated one: it says nothing, so the live title stays (keepUnstatedTitle). A baseline that states one
-              // is the other case — the author took it out — and falls through to be applied; a baseline with none was handled above.
+              // is the other case - the author took it out - and falls through to be applied; a baseline with none was handled above.
               keepUnstatedTitle(nextSub, liveSub, 'subArea', `nav entry "${label}"`);
             } else {
               notes.push({ kind: 'changed', node: 'subArea', target: `nav entry "${label}"`, field: f, live: text(liveSub[f]), spec: text(sub[f]), ...(base ? { intended: true } : {}) });
@@ -516,9 +516,9 @@ function describeSitemapNotes(notes) {
   const lines = [];
   for (const n of notes || []) {
     if (n.kind === 'kept' && n.unspecified) {
-      lines.push(`${n.target}: kept the environment's ${n.field} ${shown(n.live)} — the spec has none for it, so it is left as it is. State one in the spec to change it.`);
+      lines.push(`${n.target}: kept the environment's ${n.field} ${shown(n.live)} \u2014 the spec has none for it, so it is left as it is. State one in the spec to change it.`);
     } else if (n.kind === 'kept') {
-      lines.push(`${n.target}: kept the environment's ${n.field} ${shown(n.live)} — it changed there after this spec was last applied or downloaded, and the spec still has ${shown(n.spec)}. Change the spec to change it.`);
+      lines.push(`${n.target}: kept the environment's ${n.field} ${shown(n.live)} \u2014 it changed there after this spec was last applied or downloaded, and the spec still has ${shown(n.spec)}. Change the spec to change it.`);
     } else if (n.kind === 'changed' && n.node === 'subArea' && !n.intended) {
       lines.push(`${n.target}: ${n.field} changes from ${shown(n.live)} to the spec's ${shown(n.spec)}. No baseline in this spec's workspace records the entry, so a change made in the designer cannot be told from one made in the spec.`);
     } else if (n.kind === 'changed' && n.node !== 'subArea') {

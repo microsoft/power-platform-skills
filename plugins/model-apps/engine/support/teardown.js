@@ -1,12 +1,12 @@
 'use strict';
 // Teardown as an ordered list of steps, run by ONE runner so that it is total by construction: a step that throws, rejects, answers
 // anything but nothing, or whose own bookkeeping throws becomes a named entry in the report, and the runner goes on to the next step. Nothing a step does can stop the
-// steps after it, and each step runs at most once (by key, across every run sharing one `ran` set) — a step skipped is not run.
+// steps after it, and each step runs at most once (by key, across every run sharing one `ran` set) - a step skipped is not run.
 //
 // The runner never reads a step's answer. A clean-up step's contract is to answer nothing (`undefined`), or a native promise that
 // fulfils with nothing: its outcome is then only "done" or "failed", and whatever the answer is, the runner neither returns nor
 // resolves with it. The one thing it asks of an answer is whether it is a native promise to wait on (see isNativePromise); a value
-// a promise fulfils with is compared with `undefined` — an identity comparison, which runs no accessor or trap — and dropped. An
+// a promise fulfils with is compared with `undefined` - an identity comparison, which runs no accessor or trap - and dropped. An
 // answer of anything else (an object, a thenable, a Proxy, a promise fulfilled with one) means the step's outcome is unknown, and
 // unknown is failure: reported by name, and the step's `after(ok)` is told false. So every decision that follows from a step (was
 // the SDK disposed, may its storage be released) is made from the engine's own record of the outcome, never from what a host
@@ -24,8 +24,8 @@ const CLEANUP_FAILED = 'SESSION_CLEANUP_FAILED';
 // A native promise of this realm that can be waited on without reading anything off it: its prototype Promise.prototype and no own
 // `then` or `constructor` (the two members Promise.prototype.then would otherwise look up on it). Own symbol keys are allowed: the
 // runtime marks promises with its own when async hooks are on. On a real promise (never a Proxy) these reads run no host code; a
-// Proxy's traps may run here, but whatever they answer the outcome is a failure — `false` (not waited on, so an unknown answer), or a
-// `then` whose brand check refuses it — never a step known to have done its work.
+// Proxy's traps may run here, but whatever they answer the outcome is a failure - `false` (not waited on, so an unknown answer), or a
+// `then` whose brand check refuses it - never a step known to have done its work.
 function isNativePromise(value) {
   if (value === null || typeof value !== 'object') return false;
   try {
@@ -36,7 +36,7 @@ function isNativePromise(value) {
   }
 }
 
-// The code of a failure, for a report: read once, guarded, kept only when it is non-empty text — a failure is the host's object, and
+// The code of a failure, for a report: read once, guarded, kept only when it is non-empty text - a failure is the host's object, and
 // its `code` may be a getter that throws or a Proxy's trap.
 function codeOf(failure, fallback) {
   try {

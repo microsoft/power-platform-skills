@@ -1,6 +1,6 @@
 'use strict';
 // The design document view of an App Spec, as spec.render's `doc` view and spec.writeDoc both draw it: the markdown
-// (features/app/spec-doc.js) and the design gaps it calls out (features/app/design-gaps.js), and — under safe diagnostics — the
+// (features/app/spec-doc.js) and the design gaps it calls out (features/app/design-gaps.js), and - under safe diagnostics - the
 // projection of what the environment answered, made BEFORE the document is drawn, so the text is drawn from authored and
 // engine-owned values only. Held here, in a file that is not an operation, because two operations draw it: an operation's file
 // never requires another operation's. The two renderers load at the first call, as they did in spec-render.js; the generated index

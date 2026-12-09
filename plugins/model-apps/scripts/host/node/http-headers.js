@@ -1,6 +1,6 @@
 'use strict';
 // How the Node http adapter (node/http.js) reads an answer's header lines: grouped into the port's shape under the answer limits
-// it was made with, and — for a reply made as Node's request client (`asNodeRequestClient`) — the view that client had of them by
+// it was made with, and - for a reply made as Node's request client (`asNodeRequestClient`) - the view that client had of them by
 // default, kept beside the outcome, and merged as that client merged them. A module of its own so the adapter holds only the
 // attempt.
 
@@ -96,7 +96,7 @@ function mergedAsNodeMessage(message, headers) {
 }
 
 // Content-Length as Node read it: one string of digits (Node's parser refuses a malformed or conflicting one before 'response').
-// Anything else — absent, or a value this cannot read — is no declared length, and the reply is assembled as it comes.
+// Anything else - absent, or a value this cannot read - is no declared length, and the reply is assembled as it comes.
 function declaredLength(value) {
   if (typeof value !== 'string' || !/^\d{1,15}$/.test(value)) return null;
   return Number(value);

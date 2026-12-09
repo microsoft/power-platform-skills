@@ -1,5 +1,5 @@
 'use strict';
-// solution.addPage — add an app, its generative pages and their connection references to an unmanaged solution, so a connector-bound
+// solution.addPage - add an app, its generative pages and their connection references to an unmanaged solution, so a connector-bound
 // page travels to another environment with what it needs. The command line is scripts/add-page-to-solution.js.
 //
 // Why each component is added (live-verified): the appmodule (type 80, AddRequiredComponents=true) pulls its sitemap and
@@ -9,11 +9,11 @@
 // components, so a run that names only pages adds only pages.
 //
 // Order, and why nothing is written until everything is known:
-//   1. Every id must be a GUID and something must be named — refused (INVALID_INPUT) at admission (admit, below), before any port,
+//   1. Every id must be a GUID and something must be named - refused (INVALID_INPUT) at admission (admit, below), before any port,
 //      hook or token source is read; every connection reference name must be text that can be sent (well-formed, no control
-//      character, not blank, a lookup URL that fits the transport's limit with the bound origin) — refused (INVALID_INPUT) before any request.
+//      character, not blank, a lookup URL that fits the transport's limit with the bound origin) - refused (INVALID_INPUT) before any request.
 //   2. The two custom tables' component types (their ObjectTypeCode is allocated per environment) and each connection reference's id
-//      are read — a failed read stops the run, and an answer that is not exactly one row of the name asked for with a GUID id stops
+//      are read - a failed read stops the run, and an answer that is not exactly one row of the name asked for with a GUID id stops
 //      it as having changed nothing (outcome `nothing`), the solution untouched.
 //   3. Then the writes, app first: a run that stops part-way never leaves pages in the solution without the app whose navigation
 //      opens them.
@@ -21,7 +21,7 @@
 //
 // The environment port: `origin()` answers the bound origin, `request({ method, path, body })` answers `{ status, data }` for a path under the Web API root, and
 // `ensureOk(answer, context)` throws the host's explanation of an answer that is not a success (on the command line, the Azure CLI
-// identity a 401 was refused for — a host concern, so the host words it). A host that supplies neither is refused
+// identity a 401 was refused for - a host concern, so the host words it). A host that supplies neither is refused
 // CAPABILITY_UNAVAILABLE, naming the port, before any request.
 const { R } = require('../contract/result-schema.js');
 const { FORM_GUID_RE } = require('../contract/app-spec-data.js');
@@ -52,7 +52,7 @@ async function readComponentType(environment, logicalName) {
   return componentTypeOf(res.data, logicalName);
 }
 
-// An answer to a lookup that cannot be added — more than one row, a row of another name or of none, a row with no id or one that is
+// An answer to a lookup that cannot be added - more than one row, a row of another name or of none, a row with no id or one that is
 // not a GUID: refused before the first write, so nothing was added (see `run`).
 const CONNECTION_REFERENCE_ANSWER_REFUSED = 'CONNECTION_REFERENCE_ANSWER_REFUSED';
 
@@ -68,9 +68,9 @@ const lookupPath = (logicalName) => `connectionreferences?$filter=connectionrefe
 // whose lookup would not fit is refused before any request, not sent to be refused by the transport after the reads before it. What is
 // measured is the URL as it goes on the socket: the bound origin (canonical, as dataverseRequest joins it), the Web API root and the path,
 // serialised as the WHATWG URL parser serialises it (Node's request client and fetch both send `new URL(text).href`). The path is ASCII
-// by construction — the literal is percent-encoded (odataFilterLiteral), the rest is this file's text — and the parser writes four of its
+// by construction - the literal is percent-encoded (odataFilterLiteral), the rest is this file's text - and the parser writes four of its
 // characters in a query as three each (the special-query percent-encode set: space, `"`, `<`, `>` and `'`; `#` cannot occur, it is
-// encoded), so for `connectionreferences?$filter=connectionreferencelogicalname eq 'o''b'&…` the two spaces and four quotes each count
+// encoded), so for `connectionreferences?$filter=connectionreferencelogicalname eq 'o''b'&...` the two spaces and four quotes each count
 // three: a quote in a name is six characters on the wire.
 // See https://url.spec.whatwg.org/#special-query-percent-encode-set
 const MAX_URL_LENGTH = 32768;
@@ -120,9 +120,9 @@ async function readConnectionReferences(environment, refs) {
     const shown = shownText(logicalName);
     const lookup = await environment.request({ method: 'GET', path: lookupPath(logicalName), body: null });
     environment.ensureOk(lookup, `Lookup connection reference ${shown}`);
-    // The answer is { "value": [ { "connectionreferenceid": "<guid>", "connectionreferencelogicalname": "<name>", … } ] }. No row is
+    // The answer is { "value": [ { "connectionreferenceid": "<guid>", "connectionreferencelogicalname": "<name>", ... } ] }. No row is
     // "not found", as it always was. The row's id becomes the ComponentId of a write, so the answer must be exactly one row of the
-    // name asked for, with a GUID id: anything else is refused before anything is written — never read as "not found".
+    // name asked for, with a GUID id: anything else is refused before anything is written - never read as "not found".
     const rows = lookup.data?.value;
     if (!Array.isArray(rows) || !rows.length) throw new Error(`Connection reference '${shown}' not found in env`);
     if (rows.length > 1) throw refused(`The lookup of connection reference '${shown}' answered ${rows.length} rows, where one was asked for.`);
@@ -193,7 +193,7 @@ module.exports = {
       const malformed = [...(badApp ? [`app id '${appId}'`] : []), ...badPages.map((id) => `page id '${id}'`)];
       return refuse(`Not a GUID: ${malformed.join(', ')}. Nothing was added to ${solutionUniqueName}.`, [...(badApp ? ['appId'] : []), ...(badPages.length ? ['pageIds'] : [])]);
     }
-    // A list of separators only (`--page-ids ,`) names nothing: with no app, that is a run with nothing to do — said, not reported as done.
+    // A list of separators only (`--page-ids ,`) names nothing: with no app, that is a run with nothing to do - said, not reported as done.
     if (appId === undefined && !pageIds.length && !refs.length) {
       return refuse(`Nothing to add: name an app, --page-ids or --connection-refs. Nothing was added to ${solutionUniqueName}.`, ['appId', 'pageIds', 'connectionRefs'], 'required');
     }

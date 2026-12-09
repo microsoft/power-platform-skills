@@ -1,11 +1,11 @@
 'use strict';
 // The Node side of the `solution.settings` operation (engine/operations/solution-settings.js): its two ports as scripts/solution-settings.js
-// composes them for one run (settingsPorts), and what only a Node process can do for it — the local files (the package's check and read,
+// composes them for one run (settingsPorts), and what only a Node process can do for it - the local files (the package's check and read,
 // the settings file's, the out file's), the az-token client with the long-action policy laid over it (solutionHttpClient), pac in a work
 // folder of the run's own (templateThroughPac, importThroughPac), the read of a failed import's job log (readImportJobFailure), the access
 // tokens the run sends (recordingTokens) and the guard on the streams that takes them out of what the script prints (guardOutput).
 //
-// The test seams are the script's, unchanged — a run's `deps`: `http` (getToken, request, sleep, now), `pac`, `process`, `privateFile`,
+// The test seams are the script's, unchanged - a run's `deps`: `http` (getToken, request, sleep, now), `pac`, `process`, `privateFile`,
 // `sdkFirst`, `sdkModule` and the SDK's other seams (host/sdk-first.js), `readCleanupWarnings`, `readJobLog`, `jobLogTimeoutMs`,
 // `importJobId` and `tokens`.
 const crypto = require('node:crypto');
@@ -79,15 +79,15 @@ function readSettingsBytes(settingsPath) {
   return fs.readFileSync(settingsPath);
 }
 // Where a run's settings file is written: checked BEFORE anything is read from the environment, so a refusal costs nothing. (The check is repeated at the
-// moment the file is installed — see writeTemplate — because the work in between takes minutes and the file can appear meanwhile.)
+// moment the file is installed - see writeTemplate - because the work in between takes minutes and the file can appear meanwhile.)
 function checkOutTarget(outPath, force) {
   assertSafeOutputDir(path.dirname(outPath));
   assertPlainFileTarget(outPath);
   if (fs.existsSync(outPath) && !force) throw outExists(outPath);
 }
 
-// A client for ONE read: `sendOnce`, so a read that fails is not read again and the 401 refresh is not attempted. Both reads of an import job — the proof that a refused send did not start
-// (importJobIsAbsent) and the log of a failed one (readImportJobFailure) — are made through it, over the same seams as the import's own client (`http`: getToken, request, sleep, now).
+// A client for ONE read: `sendOnce`, so a read that fails is not read again and the 401 refresh is not attempted. Both reads of an import job - the proof that a refused send did not start
+// (importJobIsAbsent) and the log of a failed one (readImportJobFailure) - are made through it, over the same seams as the import's own client (`http`: getToken, request, sleep, now).
 const readOnceClient = (env, http = {}) => createAzHttpClient(env, { ...nodeTransport(env), ...http, sendOnce: () => true });
 
 /**
@@ -118,7 +118,7 @@ function pacError(code, message, refusal) {
 // see host/node/exit-cleanup.js) says whose it was, and a later run's sweep of the plugin's own temp folder can tell whether its run is gone.
 const WORK_FOLDER_PREFIX = 'solution-settings-';
 
-// Removes a work folder, with the bounded retry a Windows lock needs, and answers the note of one that STAYS — its path, the code, what is in it — else null. What is in a folder that stays can be sensitive,
+// Removes a work folder, with the bounded retry a Windows lock needs, and answers the note of one that STAYS - its path, the code, what is in it - else null. What is in a folder that stays can be sensitive,
 // so the files in `empty` (relative to the folder: the ones that hold values) are EMPTIED first, and the note says whether that worked. Never throws; removing a folder that is already gone is not a failure.
 function removeWorkFolder(dir, holds, empty) {
   const stopped = removeTreeWithRetry(dir);
@@ -146,27 +146,27 @@ function writeNote(note, leaving) {
   }
 }
 
-// A folder of this run's own under the temp directory — for what pac reads or writes — removed however `work(dir)` ends: its value, or its failure, which is rethrown. The removal has the bounded retry a
-// Windows lock needs (a scanner or a sync client holding a file pac has just written: removeTreeWithRetry), and a folder that STILL stays is never left unsaid. What it holds — pac's template, the package the SDK
-// exported, the copy of the settings file pac was given — is not worth keeping and can be sensitive (a template's defaults can be values; a settings file's values are), so a leftover is reported with its path: as
+// A folder of this run's own under the temp directory - for what pac reads or writes - removed however `work(dir)` ends: its value, or its failure, which is rethrown. The removal has the bounded retry a
+// Windows lock needs (a scanner or a sync client holding a file pac has just written: removeTreeWithRetry), and a folder that STILL stays is never left unsaid. What it holds - pac's template, the package the SDK
+// exported, the copy of the settings file pac was given - is not worth keeping and can be sensitive (a template's defaults can be values; a settings file's values are), so a leftover is reported with its path: as
 // `leftover` beside the value of a run that worked, and on the error (`leftoverWarnings`, see withLeftover) of one that did not. `holds` says what is in the folder, for that note. The folder is made by
-// host/temp-workspace.js in the plugin's own temp folder, named WORK_FOLDER_PREFIX, the run's pid and six characters — or, where that folder cannot be used, in the temp folder itself as `WORK_FOLDER_PREFIX` and six characters,
+// host/temp-workspace.js in the plugin's own temp folder, named WORK_FOLDER_PREFIX, the run's pid and six characters - or, where that folder cannot be used, in the temp folder itself as `WORK_FOLDER_PREFIX` and six characters,
 // with no owner record, so that no sweep finds it (everything below holds there too).
 // pac is another process and is given paths in this folder (the zip it reads, the file it writes, the settings copy it imports with). On POSIX it outlives a run that is killed (SIGKILL, an agent's timeout),
-// and a sweep that takes the folder because this run is gone would remove it from under pac. So the folder is made LENT — recorded as such once, when it is made — and a sweep keeps it for as long as it is
+// and a sweep that takes the folder because this run is gone would remove it from under pac. So the folder is made LENT - recorded as such once, when it is made - and a sweep keeps it for as long as it is
 // young, whether or not this run is still going (host/temp-workspace.js). Nothing is recorded about pac itself, and nothing about the folder is changed after pac has started.
-// It is removed too when the process ends while the work is still going — `process.exit`, an error nothing catches, Ctrl+C, a terminated terminal or job (host/node/exit-cleanup.js): the cleanup runs, synchronously, and
+// It is removed too when the process ends while the work is still going - `process.exit`, an error nothing catches, Ctrl+C, a terminated terminal or job (host/node/exit-cleanup.js): the cleanup runs, synchronously, and
 // the process ends as it would have. A process that is KILLED runs nothing, and what it made stays: that limit is host/node/exit-cleanup.js's to state, and the leftover is for a later run's sweep (host/temp-workspace.js),
 // which removes a folder lent to pac once it is old.
 // `empty` names the files (relative to the folder) that hold values: when the folder cannot be removed they are EMPTIED, so that what stays on disk is at least not the values, and the note says whether that worked. It is
 // required, so that a file that holds a value cannot be left out of the list by a caller that did not think of it: every file this script or pac writes in a folder is either named there or known to hold none.
-// `prepare(dir)` makes the folder ready for the work — for the settings copy, restricts it to its owner and writes the file. Making the folder and preparing it are ONE guarded step: a failure of either — the
-// folder could not be made, or could not be made private, or the file could not be written — is `prepareFailure(error)`, the error the caller throws instead, and the work is not started. A folder that was made
+// `prepare(dir)` makes the folder ready for the work - for the settings copy, restricts it to its owner and writes the file. Making the folder and preparing it are ONE guarded step: a failure of either - the
+// folder could not be made, or could not be made private, or the file could not be written - is `prepareFailure(error)`, the error the caller throws instead, and the work is not started. A folder that was made
 // is removed first, as after any failure. `leaving(text)` is the one function everything the script writes goes through (the note of a folder that stays, when the process ends, is written with it: writeNote); it is
 // required, so that a caller that forgets it fails at once instead of writing a note nothing cleaned. `proc` is the test seam of host/node/exit-cleanup.js: a stand-in for the process the cleanup is registered on.
-// `makeFolder(start)` makes the folder in place of `fs.mkdtempSync` — the same name, `start` and six characters — for a folder that must be PRIVATE from its first moment (the settings copy's:
+// `makeFolder(start)` makes the folder in place of `fs.mkdtempSync` - the same name, `start` and six characters - for a folder that must be PRIVATE from its first moment (the settings copy's:
 // host/private-folder.js makePrivateTempFolder). A folder made that way is one the lock-down has itself just made, which on Windows is the folder it can lock down with one call of icacls; one
-// made by mkdtemp and locked down afterwards is a folder that was there, whose list is replaced whole by Windows PowerShell — which an import would then depend on.
+// made by mkdtemp and locked down afterwards is a folder that was there, whose list is replaced whole by Windows PowerShell - which an import would then depend on.
 async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure = (error) => error, leaving, proc, makeFolder = null } = {}) {
   if (typeof leaving !== 'function') throw new TypeError('inWorkFolder needs `leaving`, the function everything the script writes goes through');
   if (!Array.isArray(empty)) throw new TypeError('inWorkFolder needs `empty`, the files of the folder that hold values (an empty list when none does)');
@@ -180,7 +180,7 @@ async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure
     const note = removeWorkFolder(dir, holds, empty);
     if (note) writeNote(note, leaving);
     // This runs after the maker's own listener for the end of the process (host/temp-workspace.js registered it first), which found this LENT workspace in the plugin's folder and left the folder. The workspace is gone now,
-    // so the folder is taken too when nothing else is in it — the same plain `rmdir`, which takes a folder only when it is empty, so nothing that is not this run's is touched. A signal ends a POSIX process with no `exit` event
+    // so the folder is taken too when nothing else is in it - the same plain `rmdir`, which takes a folder only when it is empty, so nothing that is not this run's is touched. A signal ends a POSIX process with no `exit` event
     // at all, and then this is all that takes the folder.
     pruneWorkspaceParents();
   }, proc ? { process: proc } : undefined);
@@ -206,7 +206,7 @@ async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure
   return { value, leftover };
 }
 
-// The note of a folder that stayed, on the error of a run that failed. It is the plugin's own sentence — a path and a code — so no sanitizer looks at it, and it is kept apart from the SDK's cleanup
+// The note of a folder that stayed, on the error of a run that failed. It is the plugin's own sentence - a path and a code - so no sanitizer looks at it, and it is kept apart from the SDK's cleanup
 // warnings, which are another party's text and are looked at (describeFailure puts the two together).
 function withLeftover(error, text) {
   const failure = error instanceof Error ? error : new Error(String(error));
@@ -217,7 +217,7 @@ function withLeftover(error, text) {
 // `pac solution create-settings` reads the zip offline and writes the settings file; here it writes into a throwaway folder, and what it wrote is
 // read back and checked before it goes anywhere, so a failed or odd run cannot leave a half-made file at --out. `packageBytes` is the package when
 // only its bytes are at hand (it was exported by the SDK); pac needs a file. Answers `{ text, settings }`, and `warnings` when the folder stayed.
-// What the folder holds can hold values: an environment variable's default — typed by a maker, a token among them — is in the package the SDK exported and in the template pac made of it, and the package can carry current
+// What the folder holds can hold values: an environment variable's default - typed by a maker, a token among them - is in the package the SDK exported and in the template pac made of it, and the package can carry current
 // values too (https://learn.microsoft.com/power-apps/maker/data-platform/environmentvariables: "the values are also separated into separate JSON files within the exported solution.zip file"). So when the folder cannot be
 // removed, both files are EMPTIED (inWorkFolder's `empty`) and the warning says whether that worked. A package the caller named (`packagePath`) is the caller's own file, outside the folder, and is never touched.
 async function templateThroughPac({ packagePath, packageBytes }, refusal, deps = {}) {
@@ -250,19 +250,19 @@ async function templateThroughPac({ packagePath, packageBytes }, refusal, deps =
 }
 
 // `pac solution import` is given the settings the run READ, never the path they were read from. The SDK's refusal comes after the staging, which takes as long as the platform takes, and a file a maker or a
-// deployment saves in that time is a file the sanitizer was not built from and `applied` does not describe: read by its path, its values would reach pac — and pac's own words about them, which are
-// printed — with nothing that knows them. So pac gets a private copy of the BYTES already read (`settingsBytes`: byte order mark and line ends as they were) in a folder of the run's own.
+// deployment saves in that time is a file the sanitizer was not built from and `applied` does not describe: read by its path, its values would reach pac - and pac's own words about them, which are
+// printed - with nothing that knows them. So pac gets a private copy of the BYTES already read (`settingsBytes`: byte order mark and line ends as they were) in a folder of the run's own.
 // PRIVATE: the copy holds the values the maker filled in, and the folder is in the temp directory, whose permissions everything inside it inherits. So the folder is restricted to its owner before a byte is
-// written, and what was set is read back, or the copy is not made (host/private-folder.js: on Windows an access list with the current user's SID as its one entry — whatever the temp folder grants other
-// accounts — on POSIX the modes 0700 and 0600; the file is created exclusively, `wx`, and empty, and checked before its bytes are written). Anything that cannot be established is PAC_SETTINGS_COPY_FAILED and pac is
+// written, and what was set is read back, or the copy is not made (host/private-folder.js: on Windows an access list with the current user's SID as its one entry - whatever the temp folder grants other
+// accounts - on POSIX the modes 0700 and 0600; the file is created exclusively, `wx`, and empty, and checked before its bytes are written). Anything that cannot be established is PAC_SETTINGS_COPY_FAILED and pac is
 // not run: the folder is made, restricted and filled in ONE guarded step (inWorkFolder's `prepare`), and a failure of any part of it is that failure, with the reason pac was asked and a message that names the
 // system's code or the step that failed and never a value. A copy was chosen over refusing a file that changed: the import still happens, of what the run checked, and an edit made meanwhile is neither applied
 // nor printed. The package is still read by pac from its path: it is not a secret, and the run checked it without keeping it.
-// The folder goes however pac ends — and when the process is ended while pac runs, by anything that can be caught — with the bounded retry (inWorkFolder); one that stays is emptied of the values and said:
+// The folder goes however pac ends - and when the process is ended while pac runs, by anything that can be caught - with the bounded retry (inWorkFolder); one that stays is emptied of the values and said:
 // `warnings` on the answer, `leftoverWarnings` on the error. `deps.privateFile(dir, name, bytes)` is the test seam for making the copy; it answers the copy's path. `deps.process` is the seam of host/node/exit-cleanup.js: a stand-in for the process.
 async function importThroughPac({ env, packagePath, settingsBytes }, redact, refusal, deps = {}) {
   const label = 'pac solution import';
-  // The reason is the system's code alone (EACCES, ENOSPC, …) or, for a step of the private folder, the plugin's own words — a tool, a step, a number: never a path or a value. The error's own text is not the
+  // The reason is the system's code alone (EACCES, ENOSPC, ...) or, for a step of the private folder, the plugin's own words - a tool, a step, a number: never a path or a value. The error's own text is not the
   // plugin's sentence, and this message is marked as composed, so no sanitizer looks at it again.
   const copyFailed = (err) => {
     const reason = (err && err.code === 'PRIVATE_FOLDER' && typeof err.reason === 'string' && err.reason) || (err && (err.code || err.name)) || 'Error';
@@ -278,7 +278,7 @@ async function importThroughPac({ env, packagePath, settingsBytes }, redact, ref
     );
     if (!run.ok) {
       const error = pacError(`PAC_${run.failure.toUpperCase()}`, run.message, refusal);
-      // `run.message` is the plugin's own sentence — the command, its exit status, how a timeout ended — around the only text pac wrote, which `runPac` has already given to `redact`, where it is
+      // `run.message` is the plugin's own sentence - the command, its exit status, how a timeout ended - around the only text pac wrote, which `runPac` has already given to `redact`, where it is
       // read. So it holds nothing that was not looked at, and it is not looked at again: for a value of `1` the "(exit 1)" of the plugin's own words would be found and withheld, and with it the
       // one thing that says how pac failed.
       COMPOSED_MESSAGE.add(error);
@@ -306,7 +306,7 @@ async function readImportJobFailure(env, importJobId, deps = {}) {
   let timer;
   try {
     if (deps.readJobLog) return jobLogFailure(await deps.readJobLog(env, importJobId));
-    // `sendOnce`: a read that fails is not read again, and the 401 refresh is not attempted — one request, on the failure path.
+    // `sendOnce`: a read that fails is not read again, and the 401 refresh is not attempted - one request, on the failure path.
     const client = readOnceClient(env, deps.http);
     const answer = await Promise.race([
       client.get(webApiUrl(env, `importjobs(${importJobId})?$select=data`)),
@@ -323,8 +323,8 @@ async function readImportJobFailure(env, importJobId, deps = {}) {
   }
 }
 
-// The HTTP seams of the run (`getToken`, `request`, `sleep`, `now`), with `getToken` made to remember every token it hands out, in `tokens`. Every client the run makes — the SDK's, the one that reads a refused
-// send's job, the one that reads a failed import's log — is given its token through the one function, so the set is every token the run sent, a refreshed one included, for scrubbing a success's text where it is
+// The HTTP seams of the run (`getToken`, `request`, `sleep`, `now`), with `getToken` made to remember every token it hands out, in `tokens`. Every client the run makes - the SDK's, the one that reads a refused
+// send's job, the one that reads a failed import's log - is given its token through the one function, so the set is every token the run sent, a refreshed one included, for scrubbing a success's text where it is
 // extracted (scrubTokens). Only a token long enough to be one is kept: the floor of the Dataverse client's own scrubbing.
 function recordingTokens(http, tokens) {
   const getToken = (http && http.getToken) || ((url, options) => getAuthToken(url, options));
@@ -338,7 +338,7 @@ function recordingTokens(http, tokens) {
   };
 }
 
-// What one run needs to keep its tokens out of what it shows and writes: the set they are recorded in (`deps.tokens` when the caller gives one — main does, because it also guards the streams with it — else one of its own),
+// What one run needs to keep its tokens out of what it shows and writes: the set they are recorded in (`deps.tokens` when the caller gives one - main does, because it also guards the streams with it - else one of its own),
 // the function that takes them out of a text (`leaving`) and the HTTP seams that record them (recordingTokens).
 function withLeaving(deps) {
   const tokens = deps.tokens || new Set();
@@ -381,7 +381,7 @@ function settingsPorts(given = {}) {
   };
 }
 
-// What a stream is given, with the tokens taken out: a string as it is, and bytes (a Buffer or another typed array) only when they hold a token as text — bytes that are not text, or hold none, are passed on as they are,
+// What a stream is given, with the tokens taken out: a string as it is, and bytes (a Buffer or another typed array) only when they hold a token as text - bytes that are not text, or hold none, are passed on as they are,
 // never decoded into something else.
 function chunkWithout(chunk, leaving) {
   if (typeof chunk === 'string') return leaving(chunk);

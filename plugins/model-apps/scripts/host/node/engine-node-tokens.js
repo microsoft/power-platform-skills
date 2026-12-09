@@ -1,13 +1,13 @@
 'use strict';
 // The Node host's token source for the engine (engine/tokens.js): the Azure CLI read every script makes today, plus the two things the
-// engine's per-instance cache needs that the per-process memo (host/dataverse-auth.js authTokenMemo) never had — WHO the token is for, and
+// engine's per-instance cache needs that the per-process memo (host/dataverse-auth.js authTokenMemo) never had - WHO the token is for, and
 // WHEN it expires. Used by the one-process dispatcher (host/engine-node-host.js, `defaults: true`) and by the download's engine run
 // (host/app-read-download.js, `reuseProcessToken`); every other one-process-per-step CLI keeps host/dataverse-auth.js getAuthToken exactly
 // as it is.
 //
 // Why this is a separate read rather than a call to getAuthToken: getAuthToken fills a process-wide memo keyed by RESOURCE only. In a
 // dispatcher that serves several operations, a token one operation read there would be handed to any later caller in the process that
-// asks for the same environment without going through the engine — whatever account that caller runs as. This read touches neither that
+// asks for the same environment without going through the engine - whatever account that caller runs as. This read touches neither that
 // memo nor its failure record (but for the download command's first token, which is read as its sign-in check always read it: see
 // createAzTokenSource `reuseProcessToken`); dataverse-auth.js is subset-copied into plugins/pcf, so it is wrapped here instead of being changed.
 // The Azure CLI call itself is the same one, with the same arguments, timeout and failure kinds (tests pin both).
@@ -114,11 +114,11 @@ function createAzTokenSource(deps = {}) {
   const env = deps.env || process.env;
   // `reuseProcessToken` (the download's command line, host/app-read-download.js): ONE command, signed in once, by the sign-in probe.
   //  - ONE token memo for the command, by resource, as the older read's per-process memo was: the first read of a resource in each
-  //    run (`openRun`) answers the token the command already holds for it — the sign-in check's (that check reads through this
+  //    run (`openRun`) answers the token the command already holds for it - the sign-in check's (that check reads through this
   //    source, commandSignIn below; its first token is read through getAuthToken, so the process memo holds it as it did) or the
-  //    last one the CLI handed out to the command's principal — so
+  //    last one the CLI handed out to the command's principal - so
   //    the run the download opens again for an app named by id or display name signs with the first run's token rather than start
-  //    the CLI once more. Every later read of it in a run — the engine reads again only for a fresh token — starts the CLI, as below;
+  //    the CLI once more. Every later read of it in a run - the engine reads again only for a fresh token - starts the CLI, as below;
   //    a token it hands out for another account is never kept.
   //  - A token is kept until the service refuses it, however near its `exp`: the older read's memo (host/dataverse-auth.js
   //    readAzToken) never asked the CLI again but after a 401, and a call more is seconds on Windows and a run that fails when the
@@ -126,7 +126,7 @@ function createAzTokenSource(deps = {}) {
   //    asks for a fresh one (engine/tokens.js).
   //  - The command runs as ONE principal: the first one a token it is handed names (tokenPrincipal, read from that token's claims).
   //    identity() answers the same key for every run the command opens, and a read answers that key only for a token of that
-  //    principal — any other token is labelled as someone else's, which the engine refuses before it is sent (IDENTITY_CHANGED, a
+  //    principal - any other token is labelled as someone else's, which the engine refuses before it is sent (IDENTITY_CHANGED, a
   //    fault of the run's session: nothing more is sent, nothing is published). Read from the token rather than from the Azure CLI's
   //    profile, because the profile is not what signed the token: an `az login` between the CLI's read of it and ours would pass
   //    another account's token off as the first one's, and it costs no extra process.
@@ -165,8 +165,8 @@ function createAzTokenSource(deps = {}) {
       if (command && !served.has(resource)) {
         served.add(resource);
         if (!memo.has(resource)) {
-          // The command's first token for an environment is read as the sign-in check read it before the engine did — through
-          // getAuthToken, the same CLI call — so the process's memo and failure record hold it as they did: the check words a missing
+          // The command's first token for an environment is read as the sign-in check read it before the engine did - through
+          // getAuthToken, the same CLI call - so the process's memo and failure record hold it as they did: the check words a missing
           // or slow CLI from that record, and the usage event after the run (lib/telemetry/skill-completed.js) reads that memo.
           const environment = resource !== POWER_APPS_RESOURCE;
           const probed = peekAuthToken(resource) || (environment ? getAuthToken(resource, { exec }) : null);
@@ -183,7 +183,7 @@ function createAzTokenSource(deps = {}) {
         const token = String(out || '').trim() || null;
         if (!token) return { token: null, failure: 'failed' };
         // As readAzToken does: a token is known to the process's output guard from the moment it exists. That guard is process-wide
-        // (host/output-redaction.js, a pcf copy) — the per-run scope in the engine is what keeps one caller's result free of another's.
+        // (host/output-redaction.js, a pcf copy) - the per-run scope in the engine is what keeps one caller's result free of another's.
         outputRedaction.noteToken(token);
         const expiresOn = command ? null : tokenExpiry(token);
         if (!command) return { token, expiresOn, identity: observed() };

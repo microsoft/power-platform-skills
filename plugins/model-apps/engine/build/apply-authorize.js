@@ -363,7 +363,7 @@ function authorizationKeys(argv, spec) {
   }
   for (const { key, hint } of webResourceHints) {
     const i = problems.findIndex((p) => p.startsWith(`'${key}' `));
-    if (i >= 0) problems[i] += ` — ${hint}`;
+    if (i >= 0) problems[i] += ` \u2014 ${hint}`;
   }
   return { keys, adopt, overwrite, webResourceAdopt, webResourceOverwrite, publicationRisk, configurationApprovals: configuration.rowApprovals || new Set(), configurationRetirements: configuration.retire || new Set(), commandStateRows: commandStates.rows, commandStateTables: commandStates.tables, error: problems.length ? `--authorize: ${problems.join('; ')}` : null };
 }

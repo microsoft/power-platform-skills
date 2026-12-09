@@ -1,9 +1,9 @@
 'use strict';
 // Promotion PLANNING only (`scripts/plan-app-promotion.js`): asks the TARGET environment's SDK to plan promoting an app
-// from a SOURCE environment's solution package, and reports what the plan says — ready, refused or unknown, every
+// from a SOURCE environment's solution package, and reports what the plan says - ready, refused or unknown, every
 // refusal, every requirement, how each piece of the app would get there. Nothing is applied: this module never calls
 // `promote`, never imports a solution, and never falls back to a plain import when the plan is refused. A plan is not
-// written out for a later apply either — the SDK binds an apply to the instance that issued the plan, so a plan on disk
+// written out for a later apply either - the SDK binds an apply to the instance that issued the plan, so a plan on disk
 // would read as a promise this release cannot keep.
 //
 // Both SDKs sit on a transport that refuses every method but GET before it is sent (engine/support/readonly-operations.js), on
@@ -13,7 +13,7 @@
 // the package's bytes are hashed by the SDK and never printed.
 //
 // Pure: the codec the SDK inflates and hashes the package with is the host's (engine/ports/promotion-codec.js), handed in with the
-// input — Node's zlib, crypto and native base64 from scripts/plan-app-promotion.js (scripts/host/node/promotion-codec.js) — and the
+// input - Node's zlib, crypto and native base64 from scripts/plan-app-promotion.js (scripts/host/node/promotion-codec.js) - and the
 // package's bytes are any Uint8Array (a Buffer is one), encoded by that codec: a package is megabytes, and the host's encoder keeps
 // its work off the JS heap (a pure encoder here would hold many times the package before the first request).
 const { readOnlyHttpClient, isNonEmptyString } = require('../support/readonly-operations.js');
@@ -84,8 +84,8 @@ function promotionInputOf({ packageBytes, appUniqueName, mode, settings, require
 
 const countBy = (items, key) => items.reduce((acc, item) => ({ ...acc, [item[key]]: (acc[item[key]] || 0) + 1 }), {});
 
-// A problem as the SDK documents it — fixed text, never a server message, package content or a value
-// (PromotionProblem in scripts/vendor/cds-maker-sdk.d.ts) — so it can be printed whole.
+// A problem as the SDK documents it - fixed text, never a server message, package content or a value
+// (PromotionProblem in scripts/vendor/cds-maker-sdk.d.ts) - so it can be printed whole.
 const problemOf = (p) => ({ code: p.code, phase: p.phase, blocking: p.blocking === true, message: p.message, ...(p.subject ? { subject: p.subject } : {}), ...(p.stepId ? { stepId: p.stepId } : {}), ...(p.httpStatus !== undefined ? { httpStatus: p.httpStatus } : {}) });
 
 /** What the plan says, without its confidential parts. */
@@ -147,7 +147,7 @@ async function planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk, i
   }
   const described = describePlan(plan);
   const t = traffic();
-  // A write attempt — refused before it was sent — makes the plan untrustworthy, whatever it says.
+  // A write attempt - refused before it was sent - makes the plan untrustworthy, whatever it says.
   return { ok: described.ready && t.writeAttempts === 0, ...common, plan: described, ...t };
 }
 

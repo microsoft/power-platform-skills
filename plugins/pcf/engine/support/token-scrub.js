@@ -6,8 +6,8 @@
 // which requires authentication for its socket and its token, and authentication, which scrubs what it hands back, need not
 // require each other.
 //
-// An answer that is not a success is what an SDK makes an error message of — `ConnectionError` QUOTES the body, and the
-// scripts print that message — and an authorization layer, or a gateway, that rejects a token may repeat it: whole, or one
+// An answer that is not a success is what an SDK makes an error message of - `ConnectionError` QUOTES the body, and the
+// scripts print that message - and an authorization layer, or a gateway, that rejects a token may repeat it: whole, or one
 // part of it. So a caller takes the token out of such an answer, and out of a transport failure's text, before anything can
 // see it. A SUCCESS is never touched: its bytes are the caller's data. There is one scrubber, and every caller takes it from
 // here (host/sdk-http-client.js re-exports these names for the callers that already take them from there).

@@ -38,7 +38,7 @@ function launch({
     if (signal) {
       process.stderr.write(`playwright-mcp terminated by signal ${signal}\n`);
       // `return` is not redundant: `process.exit` is injectable/stubbable in tests, and without it
-      // the clean-exit line below also runs and reports 0 — the very outcome this guards against.
+      // the clean-exit line below also runs and reports 0 - the very outcome this guards against.
       process.exit(128 + (os.constants.signals[signal] || 0));
       return;
     }

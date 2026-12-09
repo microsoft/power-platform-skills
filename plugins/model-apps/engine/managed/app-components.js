@@ -15,7 +15,7 @@ const { urlWithoutQuery, diagnosticText, shapeReplacer } = require('../contract/
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const reasonOf = (error) => diagnosticText((error && error.message) || error || 'read failed');
 const listOf = (value) => (Array.isArray(value) ? value : []);
-// A value a service answered that is not what it should be, as a message quotes it: read for shapes WHOLE, then cut to 40 characters — a credential-named member
+// A value a service answered that is not what it should be, as a message quotes it: read for shapes WHOLE, then cut to 40 characters - a credential-named member
 // cut before its closing quote, or a JWT cut before its second dot, is no longer a shape.
 const quotedField = (value) => diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40);
 const APP_COMPONENT_ENTITY_SOURCES = [
@@ -47,7 +47,7 @@ function requireGuid(id, label) {
 //   label    what is being read, for a message
 //   options.code  the `code` of the error thrown (default APP_COMPONENTS_UNVERIFIED), for a caller whose own callers know another vocabulary
 //   options.of    what the read is about (`web resource <guid>`), named after the URL of a refusal: a request that passes its parameters as aliases
-//                 (`/RetrieveDependentComponents(ObjectId=@p1,…)?@p1=<guid>`) names the object only in its query, and the query is not quoted
+//                 (`/RetrieveDependentComponents(ObjectId=@p1,...)?@p1=<guid>`) names the object only in its query, and the query is not quoted
 //   A client that offers `chain()` (a read-only session's facade, transport/read-only-session.js) is asked for one reader per
 //   collection: its pages are one logical call, the identity the session lets a link be followed by. Any other client is read as it is.
 async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERIFIED', of = '' } = {}) {
@@ -60,7 +60,7 @@ async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERI
     // The continuation the platform gives is ABSOLUTE and on the same origin:
     //   "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...&$skiptoken=..."
     // The SDK client's `get` puts the API root in front of whatever it is given, which would make that
-    // `/api/data/v9.0/https://contoso.crm.dynamics.com/api/data/v9.0/...` (HTTP 404), so such a link goes through its `getAbsolute` — which also refuses a link to another origin.
+    // `/api/data/v9.0/https://contoso.crm.dynamics.com/api/data/v9.0/...` (HTTP 404), so such a link goes through its `getAbsolute` - which also refuses a link to another origin.
     // A client without it (a test fake) is handed the link as it was.
     const absolute = /^https?:/i.test(path);
     const response = absolute && typeof client.getAbsolute === 'function' ? await client.getAbsolute(path) : await client.get(path);
@@ -86,7 +86,7 @@ async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERI
   return rows;
 }
 
-// The rows of ONE record that are its current layer: the only row, or — when a pending edit makes the platform answer with both layers — the authored one
+// The rows of ONE record that are its current layer: the only row, or - when a pending edit makes the platform answer with both layers - the authored one
 // (componentstate 1, Unpublished: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule). Anything other than exactly
 // one is for the caller to refuse: it does not say which layer is current.
 function currentLayerRows(rows) {
@@ -102,12 +102,12 @@ function currentLayerRow(rows) {
 // How many page ids one read names. The SDK's own check of the pages a sitemap opens reads 50 at a time, so the filter stays a URL.
 const PAGE_LOOKUP_CHUNK = 50;
 
-// The generative pages `ids` in the SAVED layer — the current one, a page that was never published included — as Map<id (lower case), the rows the platform answered for it>: one row, or two when a
+// The generative pages `ids` in the SAVED layer - the current one, a page that was never published included - as Map<id (lower case), the rows the platform answered for it>: one row, or two when a
 // pending edit makes it answer with both layers (`currentLayerRow` picks the one an author sees). An id that no row answers to is not in the map, and a caller that needs one to exist says so.
-// A plain read of the `uxagentproject` collection answers the PUBLISHED layer only, so a page that was created and never published — a build killed after the create change set, a publish that was
-// refused and never finished, a create nobody published — is "not found" by it. A caller that decides whether a page exists, or what to delete, must read this layer:
-//   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 4444… or uxagentprojectid eq 5555…
-//   { "value": [ { "uxagentprojectid": "44444444-…", "name": "Overview", "componentstate": 0 } ] }       (componentstate 0 Published, 1 Unpublished: a never-published page has this one row, with 1)
+// A plain read of the `uxagentproject` collection answers the PUBLISHED layer only, so a page that was created and never published - a build killed after the create change set, a publish that was
+// refused and never finished, a create nobody published - is "not found" by it. A caller that decides whether a page exists, or what to delete, must read this layer:
+//   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 4444... or uxagentprojectid eq 5555...
+//   { "value": [ { "uxagentprojectid": "44444444-...", "name": "Overview", "componentstate": 0 } ] }       (componentstate 0 Published, 1 Unpublished: a never-published page has this one row, with 1)
 // A read that fails, an answer that is no list, and a row with no page id are each an error, never a shorter map: the callers prove things from the rows that come back (see collectionRows).
 async function savedPageRows(client, ids, { label = 'the generative pages', code } = {}) {
   const wanted = [...new Set(ids.map((id) => guidKey(id)))];
@@ -307,8 +307,8 @@ function createdViewIds(created) {
 }
 
 // The components a NEW app is created with. The legacy projection (no `declared`) is what every existing spec sends: one
-// Main form per table, the views and the charts. `declared: true` (app.pinDeclaredArtifacts) lists every declared form —
-// other Main forms and Quick Create forms included — and the dashboards, still leaving out a Main form that a Main-form
+// Main form per table, the views and the charts. `declared: true` (app.pinDeclaredArtifacts) lists every declared form -
+// other Main forms and Quick Create forms included - and the dashboards, still leaving out a Main form that a Main-form
 // list does not name (the SDK would refuse to pin it).
 function appComponentsFor(created, mainFormsByTable, { declared = false } = {}) {
   const allowed = (table, id) => !mainFormsByTable || !mainFormsByTable[table.toLowerCase()]
@@ -361,7 +361,7 @@ async function applyAppMainForms(provision, appId, mainFormsByTable, { mainForms
 }
 
 // The ids the spec's declared forms, views, charts and dashboards resolved to (created or reused this run), for
-// app.pinDeclaredArtifacts. `created` is the build's result.created: { forms, formIds, views: { <key>: id }, … }. Every
+// app.pinDeclaredArtifacts. `created` is the build's result.created: { forms, formIds, views: { <key>: id }, ... }. Every
 // declared form is listed (declaredForms); pinDeclaredArtifacts then drops a Main form the Main-form list leaves out.
 function declaredAppPins(created) {
   const values = (map) => Object.values(map || {}).filter(Boolean);
@@ -369,7 +369,7 @@ function declaredAppPins(created) {
 }
 
 // app.pinDeclaredArtifacts: add the declared ids to the app copy's explicit pins before a push. A fetch carries no
-// explicit pins, so without this an update pins only what the navigation's tables derive — a chart of a table the
+// explicit pins, so without this an update pins only what the navigation's tables derive - a chart of a table the
 // navigation does not name never joins the app. Union only: what the copy already lists stays, and a Main form the
 // Main-form list leaves out is not pinned. AddAppComponents only adds, so no existing member is removed.
 async function pinDeclaredArtifacts(provision, appId, declared) {
@@ -401,7 +401,7 @@ async function pinDeclaredArtifacts(provision, appId, declared) {
 //   { mode: 'exact', tables: [{ table, membership: 'exact'|'notExact'|'inconclusive', removed, retained, missing, reason }],
 //     published: 'matches'|'differs'|'unreadable'|'notRead' }
 // Only every table 'exact' AND the published layer read back as 'matches' is done; anything else stays owed and makes
-// the build nonzero — never a quiet fall back to addOnly.
+// the build nonzero - never a quiet fall back to addOnly.
 function exactMembershipOutcome(pushed, appName) {
   const result = pushed && pushed.appMainForms;
   if (!result || result.mode !== 'exact') {
@@ -561,7 +561,7 @@ async function readMainFormMembership(client, appModuleIdUnique, tables, { stric
 //   GET /appmodules(<appId>)?$select=appmoduleidunique   ->   { "appmoduleidunique": "<published layer key>" }
 // This is the same read the SDK's own published-layer check makes. Answers { published: 'matches' } only when every
 // listed table has no extra and no missing Main form; 'differs' names the tables that do not; any read that fails or
-// cannot be placed is 'unreadable' — never a match.
+// cannot be placed is 'unreadable' - never a match.
 async function publishedMainFormsProof(client, appId, mainFormsByTable) {
   try {
     const tables = mainFormsByTable && typeof mainFormsByTable === 'object' ? mainFormsByTable : {};
@@ -652,7 +652,7 @@ function strictAssetAnswers(askedAbout, source) {
 //   options.savedLayer         look up records through RetrieveUnpublishedMultiple to match the current component inventory: plain reads may omit
 //                              draft forms and charts, although a type-0 dashboard's identity is visible in plain reads even before its first publish.
 //                              The saved lookup supplies the table the component belongs to. Off by default, as the download reads it.
-//                                GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode&$filter=formid eq 33333333-… or formid eq 44444444-…
+//                                GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode&$filter=formid eq 33333333-... or formid eq 44444444-...
 //                              The function is bound to these collections and composable with `$select` and `$filter`:
 //                              https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 async function readAppComponentInventory(sdk, appId, { componentTypes, requireIdentified = false, savedLayer = false } = {}) {

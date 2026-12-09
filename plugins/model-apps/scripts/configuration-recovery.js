@@ -91,7 +91,7 @@ function currentIntentOf(spec, unit, options) {
 async function runRecoveryCommand(argv, deps = {}) {
   const defaults = {
     httpClient: azHttpClient,
-    warn: (text) => process.stderr.write(`⚠ ${text}\n`),
+    warn: (text) => process.stderr.write(`\u26a0 ${text}\n`),
   };
   // The flags are checked inside the rules' guard, each time against a fresh declaration of the command's flags, as the command always
   // declared them: a refusal the check throws with a code is the command's refusal, one without is thrown on.

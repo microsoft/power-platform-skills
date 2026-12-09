@@ -7,7 +7,7 @@
 //   - the plan of each group: its rows (ids already reserved), each row's expected semantic hash, completion members,
 //     rule state and effects (buildRowPlan turns that into the store's prepare plan and the expected proof);
 //   - the classifier of its requests (managed-create-transport.js runWithManagedCreateSet `classify`);
-//   - a FRESH read of every prepared row, member and rule state (the observation, below), from an isolated reader —
+//   - a FRESH read of every prepared row, member and rule state (the observation, below), from an isolated reader -
 //     never the SDK's retained local copy;
 //   - the code a bound row found absent halts with (`notFoundCode`), and, if its approval tokens differ from the
 //     default spelling, `approvalTokenOf`.
@@ -83,8 +83,8 @@ function createManagedCreateContextKit(host) {
     const accepts = (check, value) => {
       try { return check(value) === true; } catch { return false; }
     };
-    // The root receipt of a checked run (run): for each attempt of the run whose root THIS run created — a create of a
-    // new root (no base observation), not already receipted, its root row's own fact acknowledged under the root's id —
+    // The root receipt of a checked run (run): for each attempt of the run whose root THIS run created - a create of a
+    // new root (no base observation), not already receipted, its root row's own fact acknowledged under the root's id -
     // one noteSaved at the epoch the run was sent under. The store re-checks the epoch, the root and its create mode.
     function receiptRoots(attempts, rowFacts) {
       store.refresh();

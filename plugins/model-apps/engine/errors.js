@@ -3,17 +3,17 @@
 // hosted tool, an agent) can branch on `code` instead of matching message text.
 //
 // `outcome` says what is known about the target environment when the error was returned:
-//   'nothing' — the operation changed nothing in the environment and nothing in the maker's sources or workspace records (every
+//   'nothing' - the operation changed nothing in the environment and nothing in the maker's sources or workspace records (every
 //              refusal is this). Reads, transient lock files and an empty workspace folder made on the way do not count: a refusal
 //              may come after a read, or under a lease, and still be 'nothing'. Through the engine a failure that says 'unknown'
-//              (or nothing) answers 'nothing' when the run touched none of its host — no member read and no function called of its
-//              ports, services, token source or SDK — decided once the run has ended (create-with-profile.js conclude;
+//              (or nothing) answers 'nothing' when the run touched none of its host - no member read and no function called of its
+//              ports, services, token source or SDK - decided once the run has ended (create-with-profile.js conclude;
 //              docs/architecture/hosted-operations.md, "What a failure says it changed");
-//   'partial' — some changes were made and some were not;
-//   'unknown' — an answer was lost, so whether a change landed is not known.
+//   'partial' - some changes were made and some were not;
+//   'unknown' - an answer was lost, so whether a change landed is not known.
 // `retry` says whether the same request may succeed later without being changed.
 // `publication`, on a failure of a run whose staging commit was dispatched (native-views.js), is what that publication is known to
-// have done — { state, confirmed?, unknown?, baseline? } (read/staging-publish.js) — and the outcome is then never 'nothing'.
+// have done - { state, confirmed?, unknown?, baseline? } (read/staging-publish.js) - and the outcome is then never 'nothing'.
 
 /** @typedef {'nothing'|'partial'|'unknown'} Outcome */
 /**
@@ -58,16 +58,16 @@ const CODES = Object.freeze({
   PROFILE_INCOMPLETE: 'PROFILE_INCOMPLETE',
   // The signed-in account changed while the operation ran (tokens.js): the operation stopped at its next token request, and nothing was
   // sent with the new account's token. `retry` is true: run it again and it runs as the account signed in then. `outcome` is that of
-  // any stopped operation — 'nothing' for a read, 'unknown' for one that may have written before it stopped.
+  // any stopped operation - 'nothing' for a read, 'unknown' for one that may have written before it stopped.
   IDENTITY_CHANGED: 'IDENTITY_CHANGED',
-  // A run handed back a value that is not plain data — a Map, a typed array, a class instance, a cycle. An operation answers plain
+  // A run handed back a value that is not plain data - a Map, a typed array, a class instance, a cycle. An operation answers plain
   // JSON data in every run, token or not; once a run holds a token, the redaction scope (redaction.js) could not take it out of such a
   // value either. The value is refused, not handed back. `outcome` is 'nothing' for a read-only operation and 'unknown' for one that
   // mutates: whatever it changed did happen, but its answer was not handed back.
   NOT_PLAIN_DATA: 'NOT_PLAIN_DATA',
 });
 
-// The facts an engine error carries for the safe projection (safe-envelope.js) beside its message and details — for example the
+// The facts an engine error carries for the safe projection (safe-envelope.js) beside its message and details - for example the
 // structured findings of an invalid input, whose full-mode message is free text. Held under a symbol, as a non-enumerable property, so
 // it is never serialised, never spread into a copy, and never mistaken for a detail.
 const SAFE = Symbol('engine.safe');

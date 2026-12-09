@@ -9,10 +9,10 @@
 //    with `shell: false` (EINVAL since Node 18.20.2 / 20.12.2), so a shim has to run under cmd.exe.
 //    See: https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows
 //    cmd.exe adds nothing to a shim that only forwards its arguments to a native program beside it
-//    (the Windows MSI's `pac.cmd`): such a launcher is started as that program — see forwardedProgram.
+//    (the Windows MSI's `pac.cmd`): such a launcher is started as that program - see forwardedProgram.
 //    `shell: true` is not the answer: it joins the arguments with spaces and hands the string to
 //    cmd.exe without quoting any of them. So a shim runs as `cmd.exe /d /s /v:off /c <shim> <args>`,
-//    and every argument must be INERT for cmd.exe — see CMD_INERT_ARG.
+//    and every argument must be INERT for cmd.exe - see CMD_INERT_ARG.
 // 2. A bare name ("git", "pac") is looked up in the CURRENT DIRECTORY before PATH, both by Node's own
 //    launcher and by cmd.exe, and the current directory is usually the user's project. So the name
 //    is resolved here, against absolute PATH entries only, before anything is started.
@@ -53,7 +53,7 @@ function shimExpandsBang(file, readFile = (p) => fs.readFileSync(p, 'latin1')) {
   try { return /enabledelayedexpansion/i.test(readFile(file)); } catch { return true; }
 }
 
-// A batch launcher that does nothing but start a native program beside it with the arguments it was given — the whole of the Power Platform CLI's `pac.cmd`, the launcher
+// A batch launcher that does nothing but start a native program beside it with the arguments it was given - the whole of the Power Platform CLI's `pac.cmd`, the launcher
 // the Windows MSI installs (a two-line text file, which `pac.launcher.exe` then resolves to the installed version):
 //     @echo off
 //     "%~dp0pac.launcher.exe" %*
@@ -62,18 +62,18 @@ function shimExpandsBang(file, readFile = (p) => fs.readFileSync(p, 'latin1')) {
 // given (libuv writes the command line by the C runtime's rules). `%~dp0` is the launcher's own folder:
 // https://learn.microsoft.com/windows-server/administration/windows-commands/call#batch-parameters
 //
-// The recognition follows how cmd.exe reads a batch file — a line at a time — and is by the launcher's EXACT lines: at most one `@echo off` line, then ONE line that starts the
+// The recognition follows how cmd.exe reads a batch file - a line at a time - and is by the launcher's EXACT lines: at most one `@echo off` line, then ONE line that starts the
 // sibling `<name>.exe` (a plain file name, no folder) with `%*`; blank lines (spaces and tabs only) are no-ops and may stand anywhere, and the program must be a file next to it.
-// The lines matter. `@echo off "%~dp0pac.launcher.exe" %*` on ONE line is not a launcher: `echo off "…"` is the ECHO command with an argument, so cmd.exe prints the text and starts
-// nothing (https://learn.microsoft.com/windows-server/administration/windows-commands/echo) — and a text that merely LOOKS like a forwarder, started as a program, would run what
-// the batch file never ran, with arguments the checked route would have refused. Anything else — a line that sets a variable, picks a version itself, forwards `%1 %2`, joins two
-// commands with `&` or ends in a caret that continues onto the next line, a control character other than a line end — is not recognised and keeps the checked cmd.exe route, with its refusals.
+// The lines matter. `@echo off "%~dp0pac.launcher.exe" %*` on ONE line is not a launcher: `echo off "..."` is the ECHO command with an argument, so cmd.exe prints the text and starts
+// nothing (https://learn.microsoft.com/windows-server/administration/windows-commands/echo) - and a text that merely LOOKS like a forwarder, started as a program, would run what
+// the batch file never ran, with arguments the checked route would have refused. Anything else - a line that sets a variable, picks a version itself, forwards `%1 %2`, joins two
+// commands with `&` or ends in a caret that continues onto the next line, a control character other than a line end - is not recognised and keeps the checked cmd.exe route, with its refusals.
 const ECHO_OFF_LINE = /^[ \t]*@?echo[ \t]+off[ \t]*$/i;
 const FORWARD_LINE = /^[ \t]*@?"%~dp0([A-Za-z0-9_][A-Za-z0-9_.-]*\.exe)"[ \t]+%\*[ \t]*$/i;
 const BLANK_LINE = /^[ \t]*$/;
 
 // The physical lines of a batch file's text: a line ends at LF, a CR before the LF belongs to the line end (CRLF), and a byte order mark is dropped. Any other character stays in its
-// line — a lone CR, NUL or form feed included — where the patterns above refuse it, because they allow nothing in a line but the command and spaces and tabs.
+// line - a lone CR, NUL or form feed included - where the patterns above refuse it, because they allow nothing in a line but the command and spaces and tabs.
 function launcherLines(text) {
   return String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
 }
@@ -200,7 +200,7 @@ function invocation(name, args = [], { platform = process.platform, env = proces
     );
   }
   // The command line is written out in full, and `windowsVerbatimArguments` stops libuv from quoting
-  // it a second time. This is the shape Node's own `shell: true` produces — `/d /s /c "<line>"`, where
+  // it a second time. This is the shape Node's own `shell: true` produces - `/d /s /c "<line>"`, where
   // /s strips exactly the outer pair of quotes - with the difference that the shim is quoted by
   // absolute path and every argument has already been checked. /d skips AutoRun commands; /v:off
   // keeps `!` literal even where delayed expansion is on by default.
@@ -253,13 +253,13 @@ function spawnInvocationSync(inv, options) {
 // The flag this file is run with as the helper of a synchronous tree call (runTreeSync, and the end of this file).
 const TREE_HELPER_FLAG = '--tree-call';
 
-// runSync with `deps.tree`: execFileSync's answer — the output text, or a thrown error — from a call whose WHOLE process tree is ended when it
+// runSync with `deps.tree`: execFileSync's answer - the output text, or a thrown error - from a call whose WHOLE process tree is ended when it
 // outlasts `options.timeout` (or writes past `maxBuffer`), before runSync returns. execFileSync cannot: its timeout ends only the process it
-// started — on Windows cmd.exe running a batch shim (`az.cmd`) — and leaves the program that is working, and what that started, running. A
+// started - on Windows cmd.exe running a batch shim (`az.cmd`) - and leaves the program that is working, and what that started, running. A
 // synchronous call also blocks the loop, so there is no later moment in this process to end them in; and once the launcher has gone, what it
 // started is re-parented out of any tree a pid can be walked from. So the call is spawnResultTree's, run in a helper: this same file, under
-// the node running now (absolute, shell:false), handed the program and its arguments on its own command line — after the flag, so the helper's
-// launch names the call to anything watching launches, as the call's own would — and the options as JSON on stdin; it answers the result as JSON on stdout once the tree is
+// the node running now (absolute, shell:false), handed the program and its arguments on its own command line - after the flag, so the helper's
+// launch names the call to anything watching launches, as the call's own would - and the options as JSON on stdin; it answers the result as JSON on stdout once the tree is
 // ended and its pipes are closed (or the bounded wait for them ran out). The helper's own deadline only backstops a helper that hangs: it is
 // the call's, plus the longest a kill (killProcessTree, up to 15 s per tool) and the wait for the pipes can take.
 // Differences from execFileSync, none of which cli-failure.js reads differently: a timeout is `ETIMEDOUT` with no `killed`/`signal`; an
@@ -289,7 +289,7 @@ function runTreeSync(name, args, options, deps) {
   return stdout;
 }
 
-// How long a call that ran out of time waits for the pipes of the tree it ended to close — so that what the processes wrote before they died is in the result — before
+// How long a call that ran out of time waits for the pipes of the tree it ended to close - so that what the processes wrote before they died is in the result - before
 // it settles anyway (a process that was not in the tree can hold them open for ever).
 const TREE_CLOSE_GRACE_MS = 5000;
 
@@ -391,7 +391,7 @@ const END_CALL = Symbol('endCall');
 
 // execFile-shaped: the callback receives a resolution failure as its error, asynchronously.
 //
-// With `deps.tree`, the call is spawnResultTree's, so a call that outlasts `options.timeout` — or is ended with endCall — has its WHOLE tree ended before the callback runs, and the callback
+// With `deps.tree`, the call is spawnResultTree's, so a call that outlasts `options.timeout` - or is ended with endCall - has its WHOLE tree ended before the callback runs, and the callback
 // runs within TREE_CLOSE_GRACE_MS of that. Node's execFile cannot: its timeout (and its own `signal`) end only the process it started, and the callback then runs at once. On Windows that
 // process is cmd.exe running a batch shim (`az.cmd`), on POSIX it can be a shell script whose interpreter runs as its child; either way the program that is working goes on running, holding
 // its connections, after the call has reported that it ended. The callback is called as execFile's, `(error, stdout, stderr)`, and these are where it differs: a timeout is
@@ -468,7 +468,7 @@ function startTimes(listing) {
 }
 
 // Whether `pid` still names the process a listing saw, read again just before it is signalled: `ps -o lstart= -p <pid>` must print the same start
-// time. A descendant can exit after the listing, and its pid can then be given to an unrelated process — signalling the number would end that one.
+// time. A descendant can exit after the listing, and its pid can then be given to an unrelated process - signalling the number would end that one.
 // A pid the listing gave no start time for, one that is gone (ps exits 1 and prints nothing) and one that now started at another time are all left
 // alone. This is best effort, not an identity the kernel keeps: two processes can share a start time (it is to the second), so a pid given out again
 // within the second its first holder started passes; and a pid given out again after this read and before the signal is not seen, whatever its start.
@@ -483,18 +483,18 @@ function stillTheSame(pid, startedAt, run) {
 }
 
 // Ends `child` AND everything it started, for a call that ran out of time. Killing only the process that was started is not enough: on Windows
-// `pac.cmd` is a shim — cmd.exe, which runs pac.exe — so ending cmd.exe leaves the stalled pac running and holding its connections. A tree is
+// `pac.cmd` is a shim - cmd.exe, which runs pac.exe - so ending cmd.exe leaves the stalled pac running and holding its connections. A tree is
 // ended by `taskkill /T /F` on Windows (https://learn.microsoft.com/windows-server/administration/windows-commands/taskkill) and, elsewhere, by
-// SIGKILL to each process `ps` lists under it (SIGKILL, not SIGTERM: a stalled process may ignore that) — the child first, so it can start nothing
-// more, then its descendants deepest first, each only once `ps` shows that its pid still has the start time the listing saw (stillTheSame — best
+// SIGKILL to each process `ps` lists under it (SIGKILL, not SIGTERM: a stalled process may ignore that) - the child first, so it can start nothing
+// more, then its descendants deepest first, each only once `ps` shows that its pid still has the start time the listing saw (stillTheSame - best
 // effort, as it says). Both tools
 // are started through spawnResultSync, the audited call above, so each is resolved to an absolute executable on PATH and never taken from the current
 // directory. This never throws, whatever has gone wrong: the caller is already handling a failure, and a process that is already gone, a tool that is
 // absent or one that times out still end with the child itself asked to die.
 // `env` is the environment the tools are looked up in (a seam for the tests).
 //
-// A child that has ALREADY EXITED is not ended by its pid. Node's 'exit' can come before 'close' when a process the child started still holds its pipes — the very case a call that
-// runs out of time is stopped in — and by then the number can belong to another process: Windows reuses ids at once, and a tree kill by it would end that process and everything it started.
+// A child that has ALREADY EXITED is not ended by its pid. Node's 'exit' can come before 'close' when a process the child started still holds its pipes - the very case a call that
+// runs out of time is stopped in - and by then the number can belong to another process: Windows reuses ids at once, and a tree kill by it would end that process and everything it started.
 // There is no tree to walk from a process that is gone, either: what it started was re-parented, and taskkill /T and the `ps` walk both start from a live pid. So such a child is only asked to
 // die (a no-op), and whatever it left running is what the caller's own deadline already gave up on.
 function killProcessTree(child, { platform = process.platform, env = process.env, run = spawnResultSync, kill = (pid, signal) => process.kill(pid, signal) } = {}) {
@@ -507,10 +507,10 @@ function killProcessTree(child, { platform = process.platform, env = process.env
   if (child.exitCode != null || child.signalCode != null) { endChild(); return; }
   try {
     if (platform === 'win32') {
-      // taskkill.exe lives in System32, next to cmd.exe. The lookup reads PATH like every executable here, and a PATH without that folder — a service, a CI
-      // runner, a stripped-down shell — would make the kill find nothing and leave the stalled tree running, so System32 goes FIRST on the PATH this one lookup
+      // taskkill.exe lives in System32, next to cmd.exe. The lookup reads PATH like every executable here, and a PATH without that folder - a service, a CI
+      // runner, a stripped-down shell - would make the kill find nothing and leave the stalled tree running, so System32 goes FIRST on the PATH this one lookup
       // reads. First also means no earlier, user-writable folder on PATH can stand in for taskkill. The caller's own environment is not changed.
-      // Exits 128 when the process is already gone, which is the outcome wanted. windowsHide: no console window opens for the kill — spawnResultSync's own lookup
+      // Exits 128 when the process is already gone, which is the outcome wanted. windowsHide: no console window opens for the kill - spawnResultSync's own lookup
       // (invocation) already hides every child's window, and it is stated here too so that the kill stays hidden whichever `run` is in use.
       run('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', timeout: 15000, windowsHide: true },
         { env: withPathFirst(env, path.win32.dirname(windowsCmd(env)), 'win32') });
@@ -531,7 +531,7 @@ function killProcessTree(child, { platform = process.platform, env = process.env
   }
 }
 
-// Ends a call execFileAsync started: one made with `deps.tree` through its own ending (its tree, then the bounded wait), any other — a ChildProcess, or a test's stand-in — through
+// Ends a call execFileAsync started: one made with `deps.tree` through its own ending (its tree, then the bounded wait), any other - a ChildProcess, or a test's stand-in - through
 // killProcessTree (through the export, as spawnResultTree does), as before.
 function endCall(child) {
   if (child && typeof child[END_CALL] === 'function') child[END_CALL]();
@@ -559,7 +559,7 @@ module.exports = {
   withPathFirst,
 };
 
-// Run as runTreeSync's helper: the program and its arguments follow the flag, the options arrive as JSON on stdin, and the result — the error reduced to what can be carried — leaves as JSON on
+// Run as runTreeSync's helper: the program and its arguments follow the flag, the options arrive as JSON on stdin, and the result - the error reduced to what can be carried - leaves as JSON on
 // stdout, written in full before this process exits. The exit is explicit: a process that outlived the kill can still hold a pipe of the call.
 if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) {
   const [name, ...args] = process.argv.slice(3);
@@ -574,9 +574,9 @@ if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) {
   });
 }
 
-// A process that starts a CLI can print what that CLI said — pac's or az's diagnostic, which can repeat the CLI's OWN token or a signed URL, credentials this
+// A process that starts a CLI can print what that CLI said - pac's or az's diagnostic, which can repeat the CLI's OWN token or a signed URL, credentials this
 // process never obtained and so cannot know by value. So before anything is started, the process's streams are guarded (host/output-redaction.js
-// installStreamGuard): each write to stdout and stderr loses a token by its SHAPE from then on, read on its own and passed on at once — nothing is held, so what
+// installStreamGuard): each write to stdout and stderr loses a token by its SHAPE from then on, read on its own and passed on at once - nothing is held, so what
 // the process prints, and when, and in what order, is what it was (a shape split between two writes is not seen: guardShapes says why). The error that ends the
 // process is NOT guarded here: Node prints it, with the line of source it quotes, as it always has (it is guarded once a token is noted). It is
 // installed once (the guard is idempotent), loaded only here so a process that starts nothing never loads it, and NOT in the tree-call helper above: the

@@ -1,11 +1,11 @@
 'use strict';
-// SHA-1 (FIPS 180-4 §6.1, https://csrc.nist.gov/pubs/fips/180-4/upd1/final) in plain JavaScript, for the name-based UUIDs of stable
-// creates (version 5, RFC 9562 §5.5, https://www.rfc-editor.org/rfc/rfc9562.html#name-uuid-version-5). A bare V8 isolate has no
+// SHA-1 (FIPS 180-4 section 6.1, https://csrc.nist.gov/pubs/fips/180-4/upd1/final) in plain JavaScript, for the name-based UUIDs of stable
+// creates (version 5, RFC 9562 section 5.5, https://www.rfc-editor.org/rfc/rfc9562.html#name-uuid-version-5). A bare V8 isolate has no
 // crypto API, and those ids must be the ones Node's `crypto.createHash('sha1')` made before the identity module moved here: a row
 // created under an id from one is looked up under an id from the other. SHA-1 here is a naming hash, never authentication.
 //
 // Its inputs are bytes only (bytes.js bytesView: a Uint8Array of any realm, or a Buffer); a caller encodes text itself (utf8.js),
-// so the one rule for text — a lone surrogate as U+FFFD, as Buffer.from(text, 'utf8') encodes it — lives in one place.
+// so the one rule for text - a lone surrogate as U+FFFD, as Buffer.from(text, 'utf8') encodes it - lives in one place.
 const { bytesView } = require('./bytes.js');
 const { forEachBlock, readUint32, writeUint32 } = require('./hash-blocks.js');
 

@@ -82,8 +82,8 @@ function parseRushProjects(text) {
   return new Map(JSON.parse(json).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
 }
 
-// rush.json and tsconfig files are JSON with comments. Only whole-line `//` comments and `/* … */` blocks are removed — the forms these
-// files use — so a `//` inside a string (a URL) is kept.
+// rush.json and tsconfig files are JSON with comments. Only whole-line `//` comments and `/* ... */` blocks are removed - the forms these
+// files use - so a `//` inside a string (a URL) is kept.
 function stripJsonComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }

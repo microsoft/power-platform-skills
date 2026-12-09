@@ -1,6 +1,6 @@
 'use strict';
 
-// Provision-entities input validator — a pure, self-contained subset validator
+// Provision-entities input validator - a pure, self-contained subset validator
 // that validates the JSON input for the provision-entities CLI. The input is an
 // App-Spec subset: { solution, entities, relationships, globalChoices?, sampleData? }.
 // Entities carry FULL schema names (e.g. cr_candidate), not bare suffixes.
@@ -37,7 +37,7 @@ function validateProvisionInput(input, opts = {}) {
   // The other two entry points hard-error on the identical string; this gate keeps all three consistent
   // and runs before any SDK write.
   if (input.languageCode !== undefined && normalizeLanguageCode(input.languageCode) === null) {
-    // Shares the App Spec validator's wording — the entity-key rule is already shared between these
+    // Shares the App Spec validator's wording - the entity-key rule is already shared between these
     // two entry points, and the same bad value must not produce a helpful error on one path and a
     // terse one on the other.
     errors.push(invalidLanguageCodeMessage(input.languageCode));
@@ -51,11 +51,11 @@ function validateProvisionInput(input, opts = {}) {
 
   const entityByLower = new Map();
   // Entity schema prefixes must match the solution's publisher prefix (Dataverse provisions custom
-  // tables under that prefix — a mismatch like publisherPrefix "new" + entity "cr_x" provisions into
+  // tables under that prefix - a mismatch like publisherPrefix "new" + entity "cr_x" provisions into
   // the wrong publisher context and confuses later phases).
   const publisherPrefix = input.solution && typeof input.solution.publisherPrefix === 'string' ? input.solution.publisherPrefix.trim().toLowerCase() : '';
 
-  // Entity schemaName pattern: prefix_suffix — lowercase publisher prefix, underscore, then a
+  // Entity schemaName pattern: prefix_suffix - lowercase publisher prefix, underscore, then a
   // letter-led name that may itself contain underscores (junction/config tables like new_ticket_tag).
   const SCHEMA_NAME_PATTERN = /^[a-z][a-z0-9]+_[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/;
 
@@ -90,8 +90,8 @@ function validateProvisionInput(input, opts = {}) {
     // rule alone. This input is documented as "App Spec format", so entities copied out of an
     // app-spec.json must keep validating.
     //
-    // That means the 6 keys this narrower path does not consume — vectorIcon, iconDescription, icon,
-    // existing, enrichDefaultViews, quickFind — are ACCEPTED and ignored here (it provisions the data
+    // That means the 6 keys this narrower path does not consume - vectorIcon, iconDescription, icon,
+    // existing, enrichDefaultViews, quickFind - are ACCEPTED and ignored here (it provisions the data
     // model only; it writes no icons, enriches no views and sets no Quick Find view). That is a known subset boundary, not the
     // unknown-key hole #537 is about, and rejecting them would break the copy-paste compatibility
     // the format promises.
@@ -102,7 +102,7 @@ function validateProvisionInput(input, opts = {}) {
       entityKeys = Object.keys(e);
     } catch {
       entityKeys = null;
-      errors.push(`entity '${e.schemaName}': could not be inspected — enumerating its keys threw`);
+      errors.push(`entity '${e.schemaName}': could not be inspected \u2014 enumerating its keys threw`);
     }
     for (const k of entityKeys || []) {
       if (ENTITY_KEYS.has(k)) continue;
@@ -113,7 +113,7 @@ function validateProvisionInput(input, opts = {}) {
 
     // Localized labels are validated HERE too, with the SHARED validator, not only in
     // `validateAppSpec`. This input is a documented App Spec subset and `provision-entities.js` is a
-    // SEPARATE entry point whose only gate is this function — so without these lines a per-LCID label
+    // SEPARATE entry point whose only gate is this function - so without these lines a per-LCID label
     // with a language tag key, or a localized displayName with no pluralName, returned ok:true and
     // reached `createTable`, where the tag key throws mid-build and the missing plural is derived by
     // appending "s" to one language. The solution is provisioned BEFORE the data model, so the
@@ -122,7 +122,7 @@ function validateProvisionInput(input, opts = {}) {
     validateLabel(e.displayName, `entity '${e.schemaName}': displayName`, errors, { baseLanguageCode: input.languageCode });
     validateLabel(e.pluralName, `entity '${e.schemaName}': pluralName`, errors, { baseLanguageCode: input.languageCode });
     if (isLocalizedLabelMap(e.displayName) && labelIsMissing(e.pluralName)) {
-      errors.push(`entity '${e.schemaName}': pluralName is required when displayName is a localized label — the plural cannot be derived by appending "s" in every language`);
+      errors.push(`entity '${e.schemaName}': pluralName is required when displayName is a localized label \u2014 the plural cannot be derived by appending "s" in every language`);
     }
     if (e.primaryAttribute && typeof e.primaryAttribute === 'object') {
       validateLabel(e.primaryAttribute.displayName, `entity '${e.schemaName}': primaryAttribute.displayName`, errors, { baseLanguageCode: input.languageCode });
@@ -138,12 +138,12 @@ function validateProvisionInput(input, opts = {}) {
     // the only one /genpage passes through, and without it a `maxlength` or `requiredLevel` created the table without what it asked.
     errors.push(...primaryAttributeKeyProblems(e.primaryAttribute, `entity '${e.schemaName}'`));
     // The length of the name column goes into BOTH table creates as the request's MaxLength, so a value the platform would
-    // refuse — or a string, which it would be sent as — has to stop here, before the solution is written. It is the rule
+    // refuse - or a string, which it would be sent as - has to stop here, before the solution is written. It is the rule
     // validateAppSpec applies (one function), because this gate is the only one /genpage and /app-builder pass through.
     if (e.primaryAttribute && typeof e.primaryAttribute === 'object') {
       const lengthProblem = primaryNameLengthProblem(e.primaryAttribute.maxLength);
       if (lengthProblem) errors.push(`entity '${e.schemaName}': ${lengthProblem}`);
-      // A `required` that is not true, false or "recommended" is read by the build as "not required" — and written over an existing column's level —
+      // A `required` that is not true, false or "recommended" is read by the build as "not required" - and written over an existing column's level -
       // so it is refused at the gate, by the one rule validateAppSpec applies.
       const requiredProblem = requiredValueProblem(e.primaryAttribute.required);
       if (requiredProblem) errors.push(`entity '${e.schemaName}': primaryAttribute.required ${requiredProblem}`);
@@ -161,7 +161,7 @@ function validateProvisionInput(input, opts = {}) {
           errors.push(`entity '${e.schemaName}': column.schemaName is required and must be a string`);
         }
 
-        // An own key of TYPE_MAP, as in validateAppSpec: a member of Object.prototype (`constructor`, `toString`, …) is no column type.
+        // An own key of TYPE_MAP, as in validateAppSpec: a member of Object.prototype (`constructor`, `toString`, ...) is no column type.
         if (c.type && !Object.hasOwn(TYPE_MAP, c.type)) {
           errors.push(`entity '${e.schemaName}': column '${c.schemaName || ''}' has unknown type '${c.type}'`);
         }
@@ -173,7 +173,7 @@ function validateProvisionInput(input, opts = {}) {
         validateLabel(c.displayName, `entity '${e.schemaName}': column '${c.schemaName || ''}' displayName`, errors, { baseLanguageCode: input.languageCode });
         validateChoiceOptionLabels(c.options, `entity '${e.schemaName}': column '${c.schemaName || ''}'`, errors, { baseLanguageCode: input.languageCode });
         // The two column rules a build depends on, which validateAppSpec applies from the same functions: an AutoNumber column needs a format (the SDK
-        // refuses to create one without — after the solution and the tables are written, where this gate stops it before the first write), and `required`
+        // refuses to create one without - after the solution and the tables are written, where this gate stops it before the first write), and `required`
         // is true, false or "recommended".
         const formatProblem = autoNumberFormatProblem(c);
         if (formatProblem) errors.push(`entity '${e.schemaName}': column '${c.schemaName || ''}' ${formatProblem}`);
@@ -184,7 +184,7 @@ function validateProvisionInput(input, opts = {}) {
 
     // `alternateKeys[].displayName` is a label too, and it reaches `createAlternateKey` from THIS
     // entry point. Omitting it here left `{"es-ES": "Clave"}` returning ok:true and throwing
-    // "localized label key 'es-ES' is not an LCID" mid-provision — after the solution and tables are
+    // "localized label key 'es-ES' is not an LCID" mid-provision - after the solution and tables are
     // already written. `validateAppSpec` has always covered it; the two gates must not disagree.
     if (Array.isArray(e.alternateKeys)) {
       e.alternateKeys.forEach((k, i) => {
@@ -204,7 +204,7 @@ function validateProvisionInput(input, opts = {}) {
         continue;
       }
 
-      // Reject unknown relationship types up front — otherwise a typo'd/unsupported type would pass
+      // Reject unknown relationship types up front - otherwise a typo'd/unsupported type would pass
       // validation silently and fail later in provisioning with a much less actionable error.
       if (r.type !== 'OneToMany' && r.type !== 'ManyToMany') {
         errors.push(`relationship: type must be 'OneToMany' or 'ManyToMany' (got ${r.type === undefined ? 'undefined' : `'${r.type}'`})`);
@@ -303,13 +303,13 @@ function validateProvisionInput(input, opts = {}) {
         if (!Array.isArray(records)) {
           errors.push(`sampleData['${entityKey}']: value must be an array of records`);
         } else {
-          // Same row-level gate the app-builder path applies — see validateSampleDataRows. This is
+          // Same row-level gate the app-builder path applies - see validateSampleDataRows. This is
           // the OTHER public provisioning entry point and it seeds through the same loader, so
           // without this a `null` row still crashed here and primitives were still coerced, after
           // the solution and data model had already been written.
           validateSampleDataRows(entityKey, records, errors);
           // The key a re-run finds the rows by, decided by the SAME sampleRowKey validateAppSpec's gate and the loader's chooseMatchOn
-          // (entity-provision.js) call. Without it here, rows with no key — or a repeated key value — were refused by the loader only
+          // (entity-provision.js) call. Without it here, rows with no key - or a repeated key value - were refused by the loader only
           // after the solution and the data model had been written. Checked only when the rows will be created: a document whose
           // rows this run leaves alone is not refused for them, nor while a row is not a record (refused just above). Every problem is
           // worded as the App Spec gate words it.
@@ -324,8 +324,8 @@ function validateProvisionInput(input, opts = {}) {
     }
   }
 
-  // The 2.21.0 schema fields this path provisions — explicit `{ value, label }` options, dateTimeBehavior, isSecured and the
-  // table flags — are checked by the SAME validator validateAppSpec uses, for the reason the labels and ENTITY_KEYS are shared:
+  // The 2.21.0 schema fields this path provisions - explicit `{ value, label }` options, dateTimeBehavior, isSecured and the
+  // table flags - are checked by the SAME validator validateAppSpec uses, for the reason the labels and ENTITY_KEYS are shared:
   // without it a malformed `{ value, label }` option, a non-boolean flag, or `searchEnabled: true` with no confirmed (one-way)
   // change tracking returned ok:true here and reached the SDK, while the App Spec path refused it. `fieldSecurityProfiles` is not
   // passed: this path does not provision profiles. The minimumPluginVersion advisory is App Spec only (this input has no floor).

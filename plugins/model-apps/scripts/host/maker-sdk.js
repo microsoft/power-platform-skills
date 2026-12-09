@@ -1,11 +1,11 @@
 'use strict';
 // The bundled SDK as every script makes it: the vendored bundle (vendor/cds-maker-sdk.v2.core.cjs and its Node adapters, in the retired SDK's call shape, host/sdk-bundle.js) with the vendored TypeScript compiler
-// (host/typescript-compiler.js) as its generative-page compiler, and every decoration of engine/transport/sdk-session.js — which says what each one is
+// (host/typescript-compiler.js) as its generative-page compiler, and every decoration of engine/transport/sdk-session.js - which says what each one is
 // and why, in the order it is applied. This module is that decorator's Node host: it hands it what only Node has, and nothing else.
 //
 // The SDK compiles a page's source itself whenever a push changes it, and without a compiler it refuses that push before
 // writing anything (GENPAGE_COMPILER_UNAVAILABLE). Its bundle holds no TypeScript (the host passes one in through
-// `MakerSdkOptions.typescript`), so every instance a script makes is given the vendored one here — lazily: it is unpacked and
+// `MakerSdkOptions.typescript`), so every instance a script makes is given the vendored one here - lazily: it is unpacked and
 // evaluated only when a page is compiled, so an instance that never compiles one pays nothing. Scripts require this module, never
 // the bundle itself, so no instance can be made without it (tests/maker-sdk.test.js scans for a direct require). A caller can
 // still pass its own `typescript` (a test's fake): an explicit option wins.
@@ -22,9 +22,9 @@
 // What the Node host hands the decorator:
 //   - the error: the bundle's SdkError, which the bundle rethrows as it is;
 //   - the url port: host/contract-host.js parseUrlFacts (WHATWG `URL`, read once into plain facts);
-//   - the token redaction: host/output-redaction.js redactOutput — the access tokens this process obtained, taken out of every text the
+//   - the token redaction: host/output-redaction.js redactOutput - the access tokens this process obtained, taken out of every text the
 //     workspace storage is asked to write;
-//   - the leftover lister: host/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
+//   - the leftover lister: host/workspace-configuration-memory.js legacyCopyFolders - the sensitive folders of a workspace still holding
 //     files an earlier plugin version wrote (names only, never content); the warning goes to stderr as every script's warnings do;
 //   - the client theme read policy (host/app-theme-reads.js, scoped by each request's view), required only for a caller that asks for
 //     `themeReads` (the build and verify; the download takes the explicit route, engine/gates/session-root.js);

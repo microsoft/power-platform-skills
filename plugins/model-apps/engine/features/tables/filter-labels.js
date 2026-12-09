@@ -1,26 +1,26 @@
 'use strict';
 // Resolve the option LABELS a view filter names to the option VALUES the platform stores (ADO 6691114).
 //
-// A view filter may write a Choice option as its label — `{ "attr": "new_tier", "op": "eq", "value": "Gold" }`
-// — and the FetchXML condition needs the option's integer. The build used to derive that from the spec
+// A view filter may write a Choice option as its label - `{ "attr": "new_tier", "op": "eq", "value": "Gold" }`
+// - and the FetchXML condition needs the option's integer. The build used to derive that from the spec
 // alone (`choiceValueMap`, app-spec.js): the options a spec column declares inline, or those of a global
 // choice the spec declares, numbered 100000000 + index. That is only the right answer when THIS build
 // created the option set. It silently was not when
-//   1. the filter is on a choice column of an EXISTING table the spec declares no column of — a LOCAL
+//   1. the filter is on a choice column of an EXISTING table the spec declares no column of - a LOCAL
 //      option set (account.industrycode) or one bound to a SYSTEM global choice. The label then reached the
 //      FetchXML as the condition's value, passed lint, and Dataverse rejected the saved view mid-build, after
 //      the tables and columns had been written;
-//   2. a declared global choice already existed with other values — the SDK's createGlobalOptionSet REUSES
+//   2. a declared global choice already existed with other values - the SDK's createGlobalOptionSet REUSES
 //      an existing set unchanged (a re-run with different options returns the existing set), and a maker
 //      may have added or renumbered options in the portal since.
-// (A column bound to a global choice the spec does NOT declare is a lint error — the build would create it
-// with no options — so it never reaches here.)
+// (A column bound to a global choice the spec does NOT declare is a lint error - the build would create it
+// with no options - so it never reaches here.)
 //
 // So a label is resolved against the option metadata the ENVIRONMENT holds whenever it can be read, and
 // against the spec only where the environment cannot say. A label that matches nothing is a PROBLEM, never a
 // value, and it is found as early as it can be known (one exception, `specNumberStands`: where the spec numbers
 // the options and the environment has an option on the number the spec gives the label but calls it something
-// else — a maker renamed it — the spec's number is kept, with a warning, unless the environment shows another
+// else - a maker renamed it - the spec's number is kept, with a warning, unless the environment shows another
 // numbering):
 //   - `checkViewFilterLabelsBeforeBuild`, before the build writes anything (and in the dry run): only what the
 //     environment ALREADY shows, or what the spec alone decides because the build is about to create it. The
@@ -44,11 +44,11 @@ const hasLabelUses = (spec, view) => labelUses(spec, view).length > 0;
 //                                                "Label": { "LocalizedLabels": [ { "Label": "Gold", "LanguageCode": 1033 },
 //                                                                                { "Label": "Oro",  "LanguageCode": 3082 } ],
 //                                                           "UserLocalizedLabel": { "Label": "Gold", "LanguageCode": 1033 } } } ] } } ] }
-// A column bound to a global choice carries the shared set in `OptionSet`, exactly as an inline one does —
+// A column bound to a global choice carries the shared set in `OptionSet`, exactly as an inline one does -
 // measured live by the download's option-set read (download-model-app.js `readOptionSets`), where a
 // global-bound column returned all of its options through `OptionSet`. `GlobalOptionSet` is deliberately not
 // read: it is populated for a LOCAL set too, and then carries only the set's name. `Label` is read by
-// language code rather than through `UserLocalizedLabel`, which is only the calling user's language — a
+// language code rather than through `UserLocalizedLabel`, which is only the calling user's language - a
 // filter may name a label in any.
 // A status reason (an option of a table's Status attribute, `statuscode`) also carries the state it belongs to,
 // `"State": 0`, which is kept as `state`; no other kind of option has one, and its options are answered as before.
@@ -68,7 +68,7 @@ function parseOptions(rawOptions, languageCode) {
 
 // The four attribute kinds a filter can name an option of, each read by its OWN cast: `Attributes` is a
 // heterogeneous collection, so `OptionSet` can only be expanded through a cast segment, and one request per
-// kind is the narrowest read there is. Boolean is left out on purpose — its two options are true/false, and
+// kind is the narrowest read there is. Boolean is left out on purpose - its two options are true/false, and
 // `value="true"` is already what a Two Options filter writes.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
 //      https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/enumattributemetadata
@@ -81,17 +81,17 @@ const optionCastUrl = (entityLogical, cast) => `/EntityDefinitions(LogicalName='
 
 // The choice attributes of one table, with every option and every language of its label:
 //   { state: 'ok', attributes: Map(logicalName -> { kind, options: [{ value, labels, shown, state? }] }), complete, why? }
-//   { state: 'absent' }                      — the table is not in the environment (every cast answered 404)
-//   { state: 'error', why }                  — nothing could be read
+//   { state: 'absent' }                      - the table is not in the environment (every cast answered 404)
+//   { state: 'error', why }                  - nothing could be read
 // `complete` is false when a cast failed: what the others returned is usable, but an attribute missing from
 // an incomplete read is UNKNOWN, not "not a choice".
 //
 // Deliberately NOT `sdk.fetchEntityMetadata`: it is the SDK's whole-table read (about eleven requests), it
-// WRITES the table into the build's workspace — which a read-only dry run must not do — and its `choices`
+// WRITES the table into the build's workspace - which a read-only dry run must not do - and its `choices`
 // carry only the calling user's language, so a label written in another provisioned language could not match.
 // This is the same cast reads it makes for options, kept to the four kinds a filter can name. The download's
-// `readOptionSets` reads two of these casts for another purpose — declaring option sets, throwing on a failed
-// read — whereas a filter also needs State and Status, and needs `absent` and `complete` told apart from
+// `readOptionSets` reads two of these casts for another purpose - declaring option sets, throwing on a failed
+// read - whereas a filter also needs State and Status, and needs `absent` and `complete` told apart from
 // "nothing there". Remove this when the SDK offers a read of a column's options that neither writes the
 // workspace nor drops languages.
 async function readChoiceAttributes(client, entityLogical, { languageCode } = {}) {
@@ -128,7 +128,7 @@ async function readChoiceAttributes(client, entityLogical, { languageCode } = {}
 }
 
 // One read per table, whoever asks and however often: the answer is memoized as a promise, so concurrent
-// callers share the read. A reader that throws becomes an `error` answer — a label that cannot be resolved is
+// callers share the read. A reader that throws becomes an `error` answer - a label that cannot be resolved is
 // the caller's to report, and must not abort the build or the verify around it.
 function memoizeChoiceReader(read) {
   const cache = new Map();
@@ -139,8 +139,8 @@ function memoizeChoiceReader(read) {
   };
 }
 
-// A reader that asks for each table ONCE per build. Null when there is no client to read with — a test double
-// — so a caller resolves from the spec alone, exactly as before, without pretending to have asked.
+// A reader that asks for each table ONCE per build. Null when there is no client to read with - a test double
+// - so a caller resolves from the spec alone, exactly as before, without pretending to have asked.
 function makeChoiceReader({ client, languageCode } = {}) {
   if (!client || typeof client.get !== 'function') return null;
   return memoizeChoiceReader((key) => readChoiceAttributes(client, key, { languageCode }));
@@ -148,13 +148,13 @@ function makeChoiceReader({ client, languageCode } = {}) {
 
 // The options of a GLOBAL option set, by name:
 //   GET /GlobalOptionSetDefinitions(Name='new_tierset')
-//   -> 200 { "MetadataId": "…", "Name": "new_tierset", "IsGlobal": true, "Options": [ { "Value": 227350001, "Label": <Label> }, … ] }
+//   -> 200 { "MetadataId": "...", "Name": "new_tierset", "IsGlobal": true, "Options": [ { "Value": 227350001, "Label": <Label> }, ... ] }
 // Returns { state: 'ok', options } | { state: 'absent' } | { state: 'error', why }, `options` as readChoiceAttributes
 // gives them. The name is lower-cased, as the SDK does when it probes and creates the set.
 //
 // Needed only before the build runs: a declared global choice that already exists is REUSED unchanged
 // (createGlobalOptionSet), so a column the build is about to create against it will hold the environment's
-// options, not the spec's — which cannot be read from a column that does not exist yet. Once the column exists
+// options, not the spec's - which cannot be read from a column that does not exist yet. Once the column exists
 // its own `OptionSet` says it, and readChoiceAttributes is enough.
 // Not `$select`ed: `Options` belongs to the derived OptionSetMetadata, which a keyed read of the abstract set
 // type can only project through a cast, and the set is read whole by its documented URL.
@@ -173,7 +173,7 @@ function makeGlobalChoiceReader({ client, languageCode } = {}) {
 }
 
 // Match one label against live options. Exact text, any language: 0 hits is unknown, 1 value resolves, and
-// two DIFFERENT values is refused — one string cannot select two options, and a tie-break would be a coin
+// two DIFFERENT values is refused - one string cannot select two options, and a tie-break would be a coin
 // flip dressed up as an answer.
 function matchOptions(options, label) {
   const hits = [...new Set(options.filter((o) => o.labels.includes(label)).map((o) => o.value))];
@@ -184,7 +184,7 @@ function matchOptions(options, label) {
 
 const problemOf = (use, reason, extra = {}) => ({ view: use.viewName, entity: use.entity, attr: use.attr, label: use.label, reason, ...extra });
 
-// Judge one label against the options a SOURCE holds — the environment's, or the spec's — as a problem, or null
+// Judge one label against the options a SOURCE holds - the environment's, or the spec's - as a problem, or null
 // when it names exactly one of them.
 function problemAgainst(use, options) {
   const m = matchOptions(options, use.label);
@@ -194,10 +194,10 @@ function problemAgainst(use, options) {
 
 // The spec's own number for a label stands in where the environment does not carry the label by name. Builds used it
 // always before labels were resolved against the environment (2.13.0), so a spec such a build handled must not start
-// to stop where it did not — but the number stands only while nothing in the environment says it is ANOTHER option's.
+// to stop where it did not - but the number stands only while nothing in the environment says it is ANOTHER option's.
 //
 // It applies to a column whose options THE SPEC numbers: inline `options[]`, or a global choice `globalChoices[]`
-// declares (`choiceValueMap` holds exactly those, 100000000 + index — what a build writes when it creates them). A
+// declares (`choiceValueMap` holds exactly those, 100000000 + index - what a build writes when it creates them). A
 // maker's edit changes a label and leaves the number, so the spec's number still names the option where
 //   - a maker renamed it ("Gold" -> "Gold Tier"): the value did not change, only its label;
 //   - a localized option's label is in a language the environment never stored (a label-bearing read ahead of its
@@ -212,26 +212,26 @@ function problemAgainst(use, options) {
 //   - it has no option on the spec's number at all;
 //   - the option on the spec's number goes by the name of ANOTHER option of the spec;
 //   - a label of THIS spec sits only on other numbers, and that says the numbering moved: the label is one of the labels of the
-//     filter's own option (any alias, in any language — its option is elsewhere), or it sits on a number the spec gives ANOTHER
+//     filter's own option (any alias, in any language - its option is elsewhere), or it sits on a number the spec gives ANOTHER
 //     option (the options shifted). Where two options carry the label, the spec's number must be one of them.
 //
 // A label that sits on a number the spec does not use proves nothing of the kind: it is an option a maker added or made
-// again — one added in the Default solution takes another publisher's range, one deleted and re-created takes the next
-// free number — and every number the spec has is where it was. Holding that against the spec would stop a build the
+// again - one added in the Default solution takes another publisher's range, one deleted and re-created takes the next
+// free number - and every number the spec has is where it was. Holding that against the spec would stop a build the
 // numbers still serve (2.13.0 built it right) whenever a maker both added an option and renamed another. The price is a
 // column made elsewhere, in another order and with options the spec lacks, whose rename of the filtered option hides the
 // mismatch: nothing contradicts the number, so it is used as 2.13.0 used it, and the warning - which names the option
-// the number landed on — is the trace.
+// the number landed on - is the trace.
 //
 // Labels are compared without regard to case HERE and nowhere else (a label still resolves by its exact text): an
 // environment whose labels differ from the spec's only in case must not hide that its numbering differs, and refusing
 // more is the safe direction, since the option's integer value always works.
 //
-// Where nothing contradicts the spec's number and nothing confirms it either — a renamed option names nothing the spec
-// can compare — the number is the one earlier builds used, and the caller warns that it is an assumption.
+// Where nothing contradicts the spec's number and nothing confirms it either - a renamed option names nothing the spec
+// can compare - the number is the one earlier builds used, and the caller warns that it is an assumption.
 //
-// Returns { value, option } — `option` is what the environment calls the number — when it stands; { refusal } — the
-// sentence a problem carries to say why the spec's number was not used — when the spec numbers the label and the
+// Returns { value, option } - `option` is what the environment calls the number - when it stands; { refusal } - the
+// sentence a problem carries to say why the spec's number was not used - when the spec numbers the label and the
 // environment says no; or null when the spec has no number to offer (a column it does not number, a label it does not
 // have: a typo). The label is then the problem `problemAgainst` found.
 function specNumberStands(spec, entity, declared, use, options) {
@@ -287,10 +287,10 @@ function describeSpecNumber(use, stands, problem) {
 }
 
 // One label against the options the environment holds for the column (or for the set it is bound to): the label names
-// exactly one of them, or — where it names none — the spec's own number stands in for it, or it is a problem. Returns
+// exactly one of them, or - where it names none - the spec's own number stands in for it, or it is a problem. Returns
 //   { value }          the environment names it;
 //   { value, note }    the spec's number stands in: `note` is what the build says about the assumption;
-//   { problem }        the label is a problem — and where the spec had a number for it that the environment refuses, the
+//   { problem }        the label is a problem - and where the spec had a number for it that the environment refuses, the
 //                      problem carries the `refusal` that says why that number was not used.
 function judgeLabel(spec, entity, declared, use, options) {
   const problem = problemAgainst(use, options);
@@ -308,23 +308,23 @@ function judgeLabel(spec, entity, declared, use, options) {
 // Returns { value(entity, attr, label) -> number | undefined, problems, warnings, inconclusive }. `value` answers
 // only for a label this call resolved; for anything else `viewDef` keeps its spec-only rule. `inconclusive` lists,
 // as problem-shaped records (reason `unreadable`, with the read's `why`), every label whose answer a FAILED or
-// PARTIAL read left open — each with the value the build falls back to (`assumed`): the spec's own numbering for
+// PARTIAL read left open - each with the value the build falls back to (`assumed`): the spec's own numbering for
 // a column the spec declares, the label as written for one it does not. The build does not halt on these (it must
-// write something, and warns); a caller that PROVES things against the environment — verify — must not take the
+// write something, and warns); a caller that PROVES things against the environment - verify - must not take the
 // assumption for a fact.
 //
 // This is the FINAL answer, asked in the views phase once the data model exists, so what the build created is
 // there to read. `prior` is what the pre-flight already resolved (see checkViewFilterLabelsBeforeBuild): final,
 // so it is taken as it is and its tables are not read again.
-// Where each answer comes from, in order — the environment first, because it is what the platform holds:
+// Where each answer comes from, in order - the environment first, because it is what the platform holds:
 //   1. the environment's option set for the attribute, when it has one;
 //   1b. for a column whose options the spec numbers (inline, or a declared global choice) where the environment
 //      does not carry the label by name: the spec's own number, when the environment has an option on it and
-//      shows no other numbering (specNumberStands), with a warning — otherwise the label is a problem;
+//      shows no other numbering (specNumberStands), with a warning - otherwise the label is a problem;
 //   2. for a column bound to a declared global choice whose own options could not be read: the global choice
-//      itself, which the column is bound to — a set the build reuses unchanged — judged exactly as 1 and 1b are;
+//      itself, which the column is bound to - a set the build reuses unchanged - judged exactly as 1 and 1b are;
 //   3. the spec's own options (inline, or a declared global choice) for a column the spec declares as a
-//      Choice, when the environment cannot say — the table is not there yet, or the read failed. This is a
+//      Choice, when the environment cannot say - the table is not there yet, or the read failed. This is a
 //      FALLBACK, right only for an option set this build created (100000000 + index), so it is never used
 //      silently: a warning names the label, the column and the number it was given;
 //   4. otherwise the value is not a label: an attribute the spec does not declare and the environment says
@@ -409,23 +409,23 @@ async function resolveViewFilterLabels(spec, views, { read, prior, readGlobalCho
 const insertsStatusReason = (entity, attr, label) => attr === 'statuscode' && !!entity
   && (Array.isArray(entity.statusReasons) ? entity.statusReasons : []).some((s) => s && labelAliases(s.label).includes(label));
 
-// The same question asked BEFORE the build writes anything — by the build's pre-flight (sdk-build.js) and by the
-// dry run — so a typo stops the build while nothing has been written, instead of after the data model has been.
+// The same question asked BEFORE the build writes anything - by the build's pre-flight (sdk-build.js) and by the
+// dry run - so a typo stops the build while nothing has been written, instead of after the data model has been.
 // A half-built app is what the old failure left: the tables and columns written, and then Dataverse rejecting
 // the view.
 //
 // Before the build runs, the environment cannot yet hold what the build is about to create, so each label is
 // judged by whichever side is AUTHORITATIVE for it, and only a DEFINITE answer is a problem:
-//   - the environment already has the column: its options are final — a build leaves an existing column's
-//     options alone — so a label it does not list is a problem (except a status reason the build inserts, and
+//   - the environment already has the column: its options are final - a build leaves an existing column's
+//     options alone - so a label it does not list is a problem (except a status reason the build inserts, and
 //     a label of a column whose options the spec numbers that the environment carries only under another label,
 //     when the spec's own number still names an option there and nothing shows another numbering: the views phase
-//     uses that number, with a warning — see specNumberStands);
+//     uses that number, with a warning - see specNumberStands);
 //   - the spec declares a column the environment lacks: the build creates it, from the spec's own options, or
-//     bound to the declared global choice — whose options are the ENVIRONMENT's when that set already exists
+//     bound to the declared global choice - whose options are the ENVIRONMENT's when that set already exists
 //     (createGlobalOptionSet reuses it unchanged, so the same rule as for a column it has applies to it) and the
 //     spec's when it does not;
-//   - anything else — the table is not there yet, a read failed or was partial — cannot be known now. It is NOT
+//   - anything else - the table is not there yet, a read failed or was partial - cannot be known now. It is NOT
 //     a problem here (a false halt would stop a good build); the views phase asks again after the build has
 //     run, and that answer is final.
 //
@@ -435,7 +435,7 @@ const insertsStatusReason = (entity, attr, label) => attr === 'statuscode' && !!
 // build leaves such a column alone), or off the global choice a column the build is about to create will be bound
 // to, when that set already exists (the build reuses it unchanged). The views phase takes these as they are and
 // asks only about what the build creates. Everything else is the views phase's to compute. `notes` are the
-// warnings the views phase will give for the labels the spec's own number stands in for — said by the views
+// warnings the views phase will give for the labels the spec's own number stands in for - said by the views
 // phase, not here, so a build says them once; a dry run has no views phase, and says them itself.
 async function checkViewFilterLabelsBeforeBuild(spec, views, { read, readGlobalChoice } = {}) {
   const problems = [];
@@ -492,20 +492,20 @@ async function checkViewFilterLabelsBeforeBuild(spec, views, { read, readGlobalC
   return { problems, resolved, notes: [...notes] };
 }
 
-// One line per problem: which view, which column, which label, what is valid — and, where the spec numbers the label
+// One line per problem: which view, which column, which label, what is valid - and, where the spec numbers the label
 // and the environment refused that number, why it was not used (a label that names no option is a different thing to a
 // reader who knows a renamed option keeps its number).
 function describeProblem(p) {
   const where = `view "${p.view}" (${p.entity}): filter on ${p.attr}`;
   const refusal = p.refusal ? ` ${p.refusal}` : '';
   if (p.reason === 'ambiguous') {
-    return `${where} — "${p.label}" names more than one option (${p.values.join(', ')}), so it cannot choose between them.${refusal} Use the integer value of the one you mean.`;
+    return `${where} \u2014 "${p.label}" names more than one option (${p.values.join(', ')}), so it cannot choose between them.${refusal} Use the integer value of the one you mean.`;
   }
   if (p.reason === 'unreadable') {
-    return `${where} — could not read the options of ${p.entity}.${p.attr} (${p.why || 'the environment did not answer'}), so "${p.label}" cannot be turned into an option value. Use the option's integer value, or try again once ${p.entity} answers metadata reads.`;
+    return `${where} \u2014 could not read the options of ${p.entity}.${p.attr} (${p.why || 'the environment did not answer'}), so "${p.label}" cannot be turned into an option value. Use the option's integer value, or try again once ${p.entity} answers metadata reads.`;
   }
   const valid = p.valid && p.valid.length ? ` Valid labels: ${showLabels(p.valid)}.` : '';
-  return `${where} — "${p.label}" is not an option of ${p.entity}.${p.attr}.${valid}${refusal} Use ${valid ? 'one of those labels, or ' : ''}the option's integer value.`;
+  return `${where} \u2014 "${p.label}" is not an option of ${p.entity}.${p.attr}.${valid}${refusal} Use ${valid ? 'one of those labels, or ' : ''}the option's integer value.`;
 }
 
 const describeProblems = (problems) => problems.map((p) => `  - ${describeProblem(p)}`).join('\n');

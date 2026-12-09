@@ -10,7 +10,7 @@
 //     opens it, and is refused by any other run: authority cannot be manufactured from outside a run, nor opened twice;
 //   - a LINEAGE is immutable: a child is its parent's facets with one facet added (the same facet shadows, a different
 //     one composes), so two sibling scopes never see each other's facets and there is no run-wide stack to restore.
-//     Closing a lineage revokes it and — because liveness is read through the parent link every time — every scope
+//     Closing a lineage revokes it and - because liveness is read through the parent link every time - every scope
 //     opened beneath it, and nothing else;
 //   - a VIEW of a lineage stamps each request with a fresh TICKET: the facets (as the plain scope object the client's
 //     decisions read: `configurationWrite`, `workflowEffect`, ...) plus, in a private field, the lineage and the role of
@@ -19,20 +19,20 @@
 //     view, under an SDK made over a scope's transport view, stays the scope's) and rides on the very options object its
 //     own view handed on (its carrier) while its own call's invocation hands it on (the ticket's private minted ->
 //     forwarded -> settled, advanced by that invocation alone) and its call holds its claim, and refused otherwise. It is
-//     handed DOWN one edge at a time — each view or front that passes it on arms the edge for the one receiver it names below
+//     handed DOWN one edge at a time - each view or front that passes it on arms the edge for the one receiver it names below
 //     it: a front (or the checked GET) it hands the carrier to, through any adapter between them, takes it, and no other front;
-//     a client's admission takes it only when no front is named — so a layer below that hands the carrier back into a view or
+//     a client's admission takes it only when no front is named - so a layer below that hands the carrier back into a view or
 //     front it already passed through, into another front, or past its front to the client is refused there, and the call
 //     leaves once, from its own path. A front hands the carrier on WITH the request it was asked for (its method and the
 //     target's text, read once, that its checks read and that it forwards), and the admission is held to it: an adapter below a front cannot send another method or
 //     target under the call's ticket. Two invocations of the same client with IDENTICAL facts while the one edge is armed (a
 //     same-client re-entry) are told apart by the client: the first to enter it with the carrier owns the admission, and a
 //     call made from inside that one's reading is refused (engine/transport/send-hooks.js `enter`). A client made without
-//     that hook cannot tell them apart, so either may take the one admission there — never a second send on it, nor a
+//     that hook cannot tell them apart, so either may take the one admission there - never a second send on it, nor a
 //     request that skipped a check. (A raw client's own internal callbacks are not layers of the run.) The run's
 //     admission (injected into the client) spends the ticket once, for that run and that role, on its carrier only, so a
-//     ticket lifted from one request and attached to another — a copy of its options, a sibling, another role or another
-//     run — is refused. A request with no ticket is refused too: every request of a run is sent through one of its views,
+//     ticket lifted from one request and attached to another - a copy of its options, a sibling, another role or another
+//     run - is refused. A request with no ticket is refused too: every request of a run is sent through one of its views,
 //     so one without a ticket has lost it (an options object copied without it) and must not pass as a root request;
 //   - a lineage keeps the first FAILURE of a mark or an answer note made under it (and passes it to every lineage above
 //     it; an answer note's failure that a later proof of its effect superseded is passed over), so a failure the scope's
@@ -175,10 +175,10 @@ class Ticket extends Stamp {
   #key;
   // The EDGE the carrier is handed down right now: armed by the layer that passes it on (`handOn`: the view that minted the
   // ticket, a view or a front it passes through) for the one receiver it names (`#to`, receiverOf): a front's identity, which
-  // that front alone takes (`take`), or a client, whose admission spends it (`admit`) — a view below takes it only on to the
-  // same receiver — and dropped when that layer's synchronous call returns. `#path`: every layer it was handed on by, so a
+  // that front alone takes (`take`), or a client, whose admission spends it (`admit`) - a view below takes it only on to the
+  // same receiver - and dropped when that layer's synchronous call returns. `#path`: every layer it was handed on by, so a
   // layer below that hands the carrier back into one it already passed through (re-entry) is refused there instead of
-  // sending the call from the inside — the outer call, its own, leaves once.
+  // sending the call from the inside - the outer call, its own, leaves once.
   #edge = false;
   #to = null;
   #path = [];
@@ -203,8 +203,8 @@ class Ticket extends Stamp {
     return true;
   }
   // The tickets of a run whose minting invocation is handing its call to its client right now, innermost last (a view's
-  // synchronous call into its base; Lineage's `#forwarding`, one per run). A ticket is carried on — passed on by an outer
-  // view, let through a front, admitted — only while it is on top: while the invocation that minted it is the innermost of
+  // synchronous call into its base; Lineage's `#forwarding`, one per run). A ticket is carried on - passed on by an outer
+  // view, let through a front, admitted - only while it is on top: while the invocation that minted it is the innermost of
   // its run forwarding, so a call started inside that forwarding (its own view, its own ticket) cannot hand on the outer
   // call's carrier, and nothing can once the invocation returned.
   static forwarding(scope) {
@@ -329,7 +329,7 @@ function bindView(base, lineage, role, { track = null, attempt = null, onRefusal
   // The call a door opened, waiting for the view's own method `fn` runs first (one at a time: taken by that method, and
   // cleared when `fn` returns or throws, whether or not it was taken).
   let waiting = null;
-  // The ticket of a new call of `m`, its call tracked (claimed, its ingress entered): { scope, done, key } — `key` the private
+  // The ticket of a new call of `m`, its call tracked (claimed, its ingress entered): { scope, done, key } - `key` the private
   // identity of the invocation that minted it, the only one that advances it. `finalise`, a door's end, is the run's to call.
   const stamp = (m, now, finalise = undefined) => {
     const scope = { ...Lineage.facets(lineage) };
@@ -351,10 +351,10 @@ function bindView(base, lineage, role, { track = null, attempt = null, onRefusal
       const options = args[at] && typeof args[at] === 'object' ? args[at] : {};
       // A ticket already on the options was stamped by a view beneath this one, or was lifted from another request. The
       // first is passed on as it is (the view it came through counted it), so its scope is never silently replaced by an
-      // outer one — but only on the very options object that view handed on (the ticket's carrier), unspent, while its
+      // outer one - but only on the very options object that view handed on (the ticket's carrier), unspent, while its
       // call still holds its claim: a copy of those options, a new object stamped with the same scope (a policy handed the
-      // scope), or the object kept and handed on again after its call failed or left is a borrowed ticket. Any other — a
-      // sibling's, an outer scope's, another run's — is refused, never re-stamped as this view's.
+      // scope), or the object kept and handed on again after its call failed or left is a borrowed ticket. Any other - a
+      // sibling's, an outer scope's, another run's - is refused, never re-stamped as this view's.
       const carried = Ticket.of(scopeOf(options));
       if (carried) {
         if (!Lineage.descends(Ticket.lineage(carried), lineage)) return refuse(`a ${m.toUpperCase()} was not sent: it already carries another scope's ticket`);
@@ -370,7 +370,7 @@ function bindView(base, lineage, role, { track = null, attempt = null, onRefusal
           Ticket.drop(carried);
         }
       }
-      // Told before anything of the caller's is read — the options' getters just below, then whatever `base` runs — so the
+      // Told before anything of the caller's is read - the options' getters just below, then whatever `base` runs - so the
       // call's claim is minted at its first controlled ingress (engine/gates/claim.js), and a call started from inside that
       // code finds this one's reservation. A getter that throws is a call that settled. A door's call was told when it opened.
       const { scope, done, key } = opened || stamp(m, now);

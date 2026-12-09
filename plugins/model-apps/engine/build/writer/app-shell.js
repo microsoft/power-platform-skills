@@ -32,8 +32,8 @@ async function appShellPhase(callInputs, attemptState) {
 
   // 7. App module + sitemap. When the app has generative-page subareas, create it WITHOUT them
   //    (they can't resolve until pages upload); the pages phase then rewrites the sitemap.
-  //    A NEW app whose navigation holds ONLY page entries cannot be created that way — its first sitemap would hold no
-  //    entry, which Dataverse refuses to create — so its create is left to the pages phase, which makes it once the pages
+  //    A NEW app whose navigation holds ONLY page entries cannot be created that way - its first sitemap would hold no
+  //    entry, which Dataverse refuses to create - so its create is left to the pages phase, which makes it once the pages
   //    exist (`createAppWithPages`), with the pages in its first navigation.
   //    For an app that ALREADY exists (edit flow / retry), its sitemap + components are write-once
   //    on create, so a plain reuse would silently drop requested subarea add/rename/reorder edits.
@@ -56,18 +56,18 @@ async function appShellPhase(callInputs, attemptState) {
       }
     };
     // Self-contained app-tile icon: a web resource IN this solution (default generated, or the
-    // author's spec.app.icon). Resolved BEFORE appDef so the id is embedded at create time — the
+    // author's spec.app.icon). Resolved BEFORE appDef so the id is embedded at create time - the
     // reliable path (an appmodule's webresourceid is effectively write-once). This replaces the
     // SDK's arbitrary external/managed icon fallback that broke import into a fresh environment.
     const iconWebResourceId = await ensureAppIcon(spec, result.created, { provision, sol, runner, unconfirmed: unconfirmedWebResources });
     const def = appDef(spec, result.created, { omitUnbuiltPages: true, iconWebResourceId, mainFormsByTable });
-    // The create of a NEW app, made below — or, for a navigation of pages only, at the end of the pages phase (createAppWithPages): the
+    // The create of a NEW app, made below - or, for a navigation of pages only, at the end of the pages phase (createAppWithPages): the
     // same writes in the same order either way.
     // Create: the full def (siteMap + explicit components + iconWebResourceId) serializes unchanged
     // through createArtifact, and push emits appmodule -> sitemap -> AddAppComponents -> publish.
     // The def leaves `published` unset on purpose, so that push publishes the app. The SDK can
-    // create a never-published draft (`published: false`) for the final publish to cover — one publish
-    // round trip less — but a draft answers 404 by id and is missing from the PUBLISHED projection that
+    // create a never-published draft (`published: false`) for the final publish to cover - one publish
+    // round trip less - but a draft answers 404 by id and is missing from the PUBLISHED projection that
     // every probe here reads (findArtifact('app'), the collision gate, the sitemap/navigation reads of
     // the pages phase that follows, verify, download). A failed first build would leave an app its own
     // re-run cannot see (it would POST the same unique name again), the pages phase would find no sitemap
@@ -78,7 +78,7 @@ async function appShellPhase(callInputs, attemptState) {
       // publish that follows it can fail. A re-run finds the app and takes this step's reuse branch, which
       // re-asserts the membership too, so a create interrupted here never leaves a solution without its app.
       await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.app, solutionUniqueName: sol.uniqueName });
-      // The app module and its sitemap are DISTINCT solution components — adding the appmodule does
+      // The app module and its sitemap are DISTINCT solution components - adding the appmodule does
       // NOT pull the sitemap in (it lands only in the Default solution), so export/import from the
       // app's own solution would be incomplete. Add the sitemap (componenttype 62) explicitly.
       await ensureSitemapInSolution(provision, sol, createDef.uniqueName);
@@ -86,10 +86,10 @@ async function appShellPhase(callInputs, attemptState) {
       return pushed.id;
     };
     // Whether a NEW app is created after its pages: decided from the spec and the run here, and from whether the app exists by the read
-    // the step makes next — the same read that decides create or reuse for every app, right before the write.
+    // the step makes next - the same read that decides create or reuse for every app, right before the write.
     const pagesFirst = navigationIsPagesOnly(spec) && pagesFirstRule(spec, phases, opts.changedOnly).newAppPagesFirst;
     // What the step throws to hand the create on. The runner then reports the step as SKIPPED, with the reason, rather than done (makeRunner
-    // `skipIf`, entity-provision.js): an app that does not exist yet is not one this step made, and a ✓ would say it was. It is taken back by
+    // `skipIf`, entity-provision.js): an app that does not exist yet is not one this step made, and a \u2713 would say it was. It is taken back by
     // identity and never leaves the step; it is a refusal (retry-policy.js) so that, were it ever to, it would say a run again changes nothing.
     const createdAfterItsPages = refusal('the app is created after its pages, by the pages phase');
     result.created.app = await runner.run('app-shell', `app "${def.name}"`, async () => {
@@ -97,8 +97,8 @@ async function appShellPhase(callInputs, attemptState) {
       const existingId = await provision.findArtifact('app', { uniqueName: def.uniqueName });
       // Before anything below publishes the app: see publishTablesBeforeApp and publishReconciledTables. This step makes the request for the whole build, whether or not it writes the app
       // itself (it also pays the publishes the reconciles deferred), and says whether the app is pushed by a write it is sure to make, and that write sends the spec's navigation: a new app is
-      // (its create), an existing one by the sitemap write of this step or of the finalizer (existingAppSitemapIsWritten). A push that is not certain — the routing description's, made only when the
-      // description differs — or not planned — the placement of a default view — asks for its own tables when it is made (appWriters), from the navigation IT sends, which is not the spec's:
+      // (its create), an existing one by the sitemap write of this step or of the finalizer (existingAppSitemapIsWritten). A push that is not certain - the routing description's, made only when the
+      // description differs - or not planned - the placement of a default view - asks for its own tables when it is made (appWriters), from the navigation IT sends, which is not the spec's:
       // it never names a table for a write that does not happen, nor one that write does not add forms of. A NEW app created straight below makes it by its create (appWriters.create, same tables), once.
       const writesSpecNavigation = !existingId || existingAppSitemapIsWritten(spec, phases, opts.changedOnly);
       if (existingId || pagesFirst) await publishTablesBeforeApp(existingId, writesSpecNavigation ? { addedTables: () => appWriteTables(spec, mainFormsByTable) } : undefined);
@@ -125,13 +125,13 @@ async function appShellPhase(callInputs, attemptState) {
         // app.theme: before every publication of the app that follows (this step's, the pages finalizer's), so the first pays it.
         await ensureThemeApplied(existingId);
         // #583: the routing description rides an app push this run ALREADY makes - never a second push from
-        // the same fetch (the push is If-Match). With the pages phase in the run — every CLI apply, since
-        // --apply refuses a partial range that includes app-shell — the finalizer is the sole existing-app
+        // the same fetch (the push is If-Match). With the pages phase in the run - every CLI apply, since
+        // --apply refuses a partial range that includes app-shell - the finalizer is the sole existing-app
         // sitemap writer, and applies it there, after its own re-fetch and after the removal gate. Pushing
         // the fetched app HERE would re-send the LIVE sitemap, which the SDK validates reference by
         // reference, so a subarea whose page or table was deleted in Maker would halt the run before the
         // pages phase could drop it. Without the pages phase it is applied below, right before the push
-        // that carries it — after the live-page gate, so a gate that halts leaves no unrecorded edit in
+        // that carries it - after the live-page gate, so a gate that halts leaves no unrecorded edit in
         // the workspace copy for the re-run's plain fetch to refuse.
         // Update the nav tree via the generic surface. On push the adapter re-derives the app's
         // ENTITY + DashBoard components from the sitemap, so a sitemap edit's tables and dashboards
@@ -150,28 +150,28 @@ async function appShellPhase(callInputs, attemptState) {
         // SubArea BEFORE the pages phase's destructive-removal gate can inspect it, silently orphaning
         // pages the spec dropped. The finalizer then becomes the sole existing-app sitemap writer and runs
         // AFTER the removal + shared-page gates. For an app-shell-only run (pages excluded) of a page-less
-        // app, keep today's behavior so a nav/subarea edit still lands (design §7).
+        // app, keep today's behavior so a nav/subarea edit still lands (design section 7).
         if (!has('pages') && !appHasPageSubareas(spec)) {
           // Defense-in-depth: when the pages phase is EXCLUDED and the spec is
           // page-less, there is no pages-phase removal gate. If the LIVE existing app still has generative
-          // pages, writing this omitUnbuiltPages sitemap would DETACH them (orphan records, broken nav) —
+          // pages, writing this omitUnbuiltPages sitemap would DETACH them (orphan records, broken nav) -
           // the exact destructive action the removal gate guards. Enforce the gate here too, fail-closed, unless
           // --allow-destructive. (A page-less app with NO live genpages writes normally. The CLI --apply
           // path is already blocked from partial phase ranges by the partial-apply guard, but runSdkBuild must be safe
           // on its own.)
           const liveSm = await fetchSitemap(provision, appUniqueName(spec));
-          if (!liveSm.ok) throw new BuildHalt(`cannot verify the existing app's live generative pages before rewriting its sitemap (${liveSm.reason}) — refusing to proceed (would risk orphaning pages)`, { phase: 'app-shell', code: 'pages-sitemap-read-failed', recoverable: true, ...retryFrom(liveSm.cause, liveSm.detail) });
+          if (!liveSm.ok) throw new BuildHalt(`cannot verify the existing app's live generative pages before rewriting its sitemap (${liveSm.reason}) \u2014 refusing to proceed (would risk orphaning pages)`, { phase: 'app-shell', code: 'pages-sitemap-read-failed', recoverable: true, ...retryFrom(liveSm.cause, liveSm.detail) });
           if (liveSm.ids.length && opts.allowDestructive !== true) throw new BuildHalt(`refusing to rewrite a page-less sitemap over an existing app that still has ${liveSm.ids.length} live generative page(s) (would orphan them: ${liveSm.ids.join(', ')}). Include the pages phase to reconcile them, or re-run with --allow-destructive to detach.`, { phase: 'app-shell', code: 'pages-removed', recoverable: false, retry: RETRY.NEVER });
           await assertAuthorizedSitemapRewrite(provision, existingId, def.siteMap, opts.authorizedSitemapRemovals, 'app-shell');
           await provision.updateElement('app', existingId, '/siteMap', await siteMapOverLive(provision, existingId, def.siteMap, opts, result.created));
-          // The header — its text (name, description) and its routing description — rides this one push, as the sitemap does.
+          // The header - its text (name, description) and its routing description - rides this one push, as the sitemap does.
           const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn });
           requireSuccessfulPush(await appWriters.push(existingId, def.name, header), `app ${def.name}`, opts.warn);
           reportPartialPush(noteAppPublishLock(result.skipped, await appPublication.publishApp(existingId)), `app ${def.name}`, opts.warn);
         } else if (!has('pages') && typeof (spec.app && spec.app.aiDescription) === 'string' && spec.app.aiDescription.trim()) {
-          // Reached only WITHOUT the pages phase (a programmatic partial run — the CLI refuses one on
+          // Reached only WITHOUT the pages phase (a programmatic partial run - the CLI refuses one on
           // --apply): a page-backed app's sitemap is not written on this run, so the routing description
-          // needs its own push. That push re-sends the workspace copy's sitemap, which the SDK validates —
+          // needs its own push. That push re-sends the workspace copy's sitemap, which the SDK validates -
           // and which is the live one only because a copy holding an earlier run's unpushed edits was
           // refused above (refuseUnpushedAppCopy): replaying a stale sitemap rewrite detached live pages
           // with no gate and no --allow-destructive, and the copy's routing description may be this very
@@ -196,7 +196,7 @@ async function appShellPhase(callInputs, attemptState) {
       if (pagesFirst) {
         // A NEW app whose navigation holds only page entries: created with `def` it would have no entry at all (its pages do not
         // exist yet), and Dataverse refuses to create such a sitemap. So the pages phase creates the pages first and then the app,
-        // through this, with the WHOLE navigation — appDef without `omitUnbuiltPages`, over `result.created.pages`, which by then
+        // through this, with the WHOLE navigation - appDef without `omitUnbuiltPages`, over `result.created.pages`, which by then
         // holds every page's id. Everything this step does before a create has been done above: the icon, the Main-form list, the
         // `app.tables` refs and the one request that publishes the tables before the app, which nothing in the pages phase undoes
         // (it writes pages and the manifest, no table, view or form).

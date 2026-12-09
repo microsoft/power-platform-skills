@@ -21,9 +21,9 @@ const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, read
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
-//   sdk          — carries solutionUniqueName (metadata + record writes auto-join the
+//   sdk          - carries solutionUniqueName (metadata + record writes auto-join the
 //                  solution via the MSCRM.SolutionUniqueName header).
-//   provision    — header-less; used for discovery reads (findTables/findColumns/
+//   provision    - header-less; used for discovery reads (findTables/findColumns/
 //                  fetchEntityMetadata/queryRecords).
 async function makeSdk(env, input) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
@@ -35,7 +35,7 @@ async function makeSdk(env, input) {
   let sdk;
   let provision;
   // Everything fallible after the directories exist runs INSIDE this guard, because the caller's
-  // `finally { cleanup() }` only becomes reachable once this function RETURNS — so anything that
+  // `finally { cleanup() }` only becomes reachable once this function RETURNS - so anything that
   // throws before the return strands both temp directories for the life of the machine.
   //
   // That deliberately includes the `createMakerSdk` CONSTRUCTORS, not just `initWorkspace`: the
@@ -106,7 +106,7 @@ async function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const env = flags.env;
@@ -127,7 +127,7 @@ async function main() {
     languageCode = normalizeLanguageCode(rawLang);
     if (languageCode === null) {
       makeWritesBlocking(process.stdout, process.stderr);
-      process.stderr.write(`✗ --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${rawLang}')\n`);
+      process.stderr.write(`\u2717 --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${rawLang}')\n`);
       process.exit(1);
     }
   }
@@ -145,7 +145,7 @@ async function main() {
   try {
     const deps = {
       log: (m) => process.stderr.write(m + '\n'),
-      warn: (m) => process.stderr.write(`⚠ ${m}\n`),
+      warn: (m) => process.stderr.write(`\u26a0 ${m}\n`),
       sdk,
       provision,
       // Only consulted for an explicit override, and any failure resolves to null so a build never

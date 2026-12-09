@@ -2,7 +2,7 @@
 // A command line's `{ request, getToken, sleep }` transport (the seam createAzHttpClient takes: // `request({ url, method, headers, body })`
 // answering `{ statusCode, headers, body }`, as host/dataverse-auth.js makeRequest does) seen as the engine's `http` port
 // (engine/ports/http.js), in the 'engine' credential shape: the run signs each send with the token `getToken` gives. The rest of
-// how the old client read that transport — the words of each failure, its `sleep` for a backoff wait, Date.parse — is
+// how the old client read that transport - the words of each failure, its `sleep` for a backoff wait, Date.parse - is
 // requestReading, below, which the download hands the run as its `reading` (engine/transport/run-transport.js).
 //
 // Used where a caller hands the download a transport of its own (download-model-app.js `deps.transport`: the lifecycle harness's fake
@@ -10,12 +10,12 @@
 // the old route's client did. Not a host for anything else: a Node socket is node-transport.js nodeEngineHttp.
 //
 // The request it hands on is the old client's: the URL, the method, the headers as one object (each value as the run gave it; the
-// engine puts the Authorization it signed among them) and the body as text — a read sends JSON or a batch, never bytes that are not
+// engine puts the Authorization it signed among them) and the body as text - a read sends JSON or a batch, never bytes that are not
 // UTF-8. The answer's headers become the port's lists, under lower-cased names; its body the bytes of the text or Buffer answered.
 // An answer that did not come is the port's no-answer, with the cause the Node adapter gives the same Node code (node/http-failures.js
-// causeOfNodeError — the closed causes of the port, HTTP_CAUSES, never free text). It reaches here as makeRequest reports it — an
+// causeOfNodeError - the closed causes of the port, HTTP_CAUSES, never free text). It reaches here as makeRequest reports it - an
 // answer object naming the failure, { error, code? }, or { error, code?, incompleteResponse: true, statusCode } when the status
-// line had arrived — or as a request that throws:
+// line had arrived - or as a request that throws:
 //   { error: 'read ECONNRESET', code: 'ECONNRESET' }                          no-answer, reset, before-headers
 //   { error: 'Request timed out' }                                            no-answer, timeout, before-headers (makeRequest's own words: no code)
 //   { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: 200 }   no-answer, other, during-body, status 200

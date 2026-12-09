@@ -21,7 +21,7 @@ const { BuildHalt } = require('./common.js');
 const { readPageManifest } = require('./app-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// True when any sitemap subarea targets a generative page — the app must then be created first
+// True when any sitemap subarea targets a generative page - the app must then be created first
 // (app_early) and its sitemap rewritten after the pages phase resolves the genPageIds.
 function appHasPageSubareas(spec) {  for (const a of (spec.appShell && spec.appShell.areas) || []) {
     for (const g of a.groups || []) {
@@ -37,12 +37,12 @@ function appHasCrossPageNav(spec) {
   return ((spec && spec.pages) || []).some((p) => (p.navigatesTo || []).length > 0);
 }
 
-// Whether this run writes the spec's navigation to an app that ALREADY exists — the question the navigation check
+// Whether this run writes the spec's navigation to an app that ALREADY exists - the question the navigation check
 // (app-navigation.js) needs answered, because a navigation that is not written leaves the app as it is: nothing for the
 // build to say of an empty one. It mirrors the two writers in runSdkBuildPhases, and the test that drives each of them
 // pins that it does:
 //   * with the pages phase in the run, the pages finalizer writes the whole navigation, page entries included (appDef
-//     without `omitUnbuiltPages`) — except in a changed-only re-upload, which skips it;
+//     without `omitUnbuiltPages`) - except in a changed-only re-upload, which skips it;
 //   * without it, the app step writes the navigation from the spec, but only for a spec with no page entry: that step has
 //     no pages to point such an entry at, and writing the navigation without them would detach every live page, so for a
 //     spec with one it writes no navigation at all.
@@ -51,16 +51,16 @@ function existingAppSitemapIsWritten(spec, phases, changedOnly) {
   return !appHasPageSubareas(spec);
 }
 
-// Whether this run creates a NEW app's pages BEFORE the app, so that the app's first navigation already holds its page entries — the one
+// Whether this run creates a NEW app's pages BEFORE the app, so that the app's first navigation already holds its page entries - the one
 // way a new app whose navigation holds only pages can be built, since Dataverse refuses to CREATE a sitemap with no entry (app-navigation.js).
 // It mirrors what runSdkBuildPhases does for such an app, and the tests that drive the engine pin that it does:
 //   * the app step and the pages phase are both in the run: the app step leaves the create to the pages phase, which makes the app once
 //     the pages exist (`createAppWithPages`);
 //   * it is not a changed-only re-upload (`skipSitemapFinalize`), which uploads the changed pages of an app that exists and creates no app;
-//   * every page entry names a page of `pages[]` the run builds — a tsx source with a codeFile, the pages phase's `implemented` — because the
+//   * every page entry names a page of `pages[]` the run builds - a tsx source with a codeFile, the pages phase's `implemented` - because the
 //     app's first navigation is made from the pages the run created. Validation's deploy profile, which `--apply` uses, already demands that
 //     (a page entry names a declared page, and every page is implemented), so this guards a caller that did not validate.
-// Returns { newAppPagesFirst: true }, or { newAppPagesFirst: false, whyNotPagesFirst } — the rule navigationVerdict takes, with the words of
+// Returns { newAppPagesFirst: true }, or { newAppPagesFirst: false, whyNotPagesFirst } - the rule navigationVerdict takes, with the words of
 // its refusal.
 function pagesFirstRule(spec, phases, changedOnly) {
   if (!phases.includes('app-shell')) return { newAppPagesFirst: false, whyNotPagesFirst: 'this run has no app step' };
@@ -79,8 +79,8 @@ function pagesFirstRule(spec, phases, changedOnly) {
 // The line is marked as a view the build would refuse is (annotateLivePlan): `? unknown` with the reason, and `wouldHalt` so
 // the summary counts it among the steps that would stop the build and not among those it could not read. Whether the app
 // exists is what the live plan found out on that same line; without a live plan, or when its read failed, it is unknown.
-// A navigation the build goes on with but its author should hear of — an app of unknown existence it would refuse if new,
-// or an existing app it leaves with no entries — is a warning, not a mark: nothing would stop the build.
+// A navigation the build goes on with but its author should hear of - an app of unknown existence it would refuse if new,
+// or an existing app it leaves with no entries - is a warning, not a mark: nothing would stop the build.
 function checkNavigationInPlan(plan, spec, { phases, changedOnly, warn }) {
   const item = plan.find((p) => p.key && p.key.kind === 'app');
   if (!item) return;
@@ -111,8 +111,8 @@ function checkEmbedsPhaseInPlan(plan, spec, phases) {
 
 // The apply's share: before the first write, refuse a navigation Dataverse will refuse. Left to the app step it stopped the
 // build there, after the solution, tables, columns, views and forms were written. The verdict comes from the spec alone,
-// except for a navigation that depends on whether the app exists — pages only, or no entry at all: fine for an app that
-// exists, refused for a new one — which pays for one read of that, the very read the app step makes next. A read that fails
+// except for a navigation that depends on whether the app exists - pages only, or no entry at all: fine for an app that
+// exists, refused for a new one - which pays for one read of that, the very read the app step makes next. A read that fails
 // leaves the answer unknown: the build goes on as it always did and says what it could not check. Halts as the view-filter
 // pre-flight does (phase `preflight`, never retried).
 // A navigation of pages only, in a run that creates a new app's pages first (pagesFirstRule), builds whichever the answer is, and
@@ -142,7 +142,7 @@ async function checkNavigationBeforeWriting(spec, { provision, phases, changedOn
 // A page's bindings are written as the spec states them, and the spec cannot make what they name: a connection reference, which a page calls its connector through by its logical name, or a Custom API. So the
 // build reads what the environment has for the names the pages it writes state (engine/features/pages/page-binding-targets.js) and judges it, before it writes anything:
 //   - a reference that is there for ANOTHER connector stops the build (phase `preflight`, never retried: a run again reads the same reference). The page would call that connector under this name, with the
-//     signed-in user's connection to it, and nothing in the name tells the two apart — so it is refused, and nothing is guessed or made: the author gives the binding the name of the right reference, or states
+//     signed-in user's connection to it, and nothing in the name tells the two apart - so it is refused, and nothing is guessed or made: the author gives the binding the name of the right reference, or states
 //     the connector this environment has. Left to the pages phase it would stop after the solution, the tables, the views, the forms and the app were written, as the navigation check used to;
 //   - a reference or a Custom API that is not there, a reference that has no connection, an operation a binding calls that the custom connector there does not define, a Custom API of the other kind or bound
 //     to another table, and a read that failed are SAID, by name, and the build goes on: the page is written with its binding (a reference made, or given its connection, later makes the page work without a
@@ -154,7 +154,7 @@ async function readPageBindingVerdict(spec, { provision, phases, changedOnly, se
   return judgePageBindings(provision, pagesStatingBindings(spec, { changedOnly: bindingCheckScope(phases, changedOnly) }), seen);
 }
 
-// What a run is told of the pages that are deployed (`changedOnly.deployedKeys`, pagesStatingBindings) is heeded only by a run whose pages phase is its FIRST writer — the changed-only fast apply runs that
+// What a run is told of the pages that are deployed (`changedOnly.deployedKeys`, pagesStatingBindings) is heeded only by a run whose pages phase is its FIRST writer - the changed-only fast apply runs that
 // phase alone (engine/build/changed-only/flow.js). A target the run was told of and that the pages phase finds absent is checked there, before it is made (pagesMadeUnchecked); in such a run that is still before
 // anything is written, so the refusal says so truly. A run with an earlier phase (the solution, the tables, the app) would have written them by then, so it is not told: it checks every navigation target
 // before it writes anything, as every run did before it could be told. A phase this build does not know is taken to come first.
@@ -206,13 +206,13 @@ async function checkPageBindingsBeforeWriting(spec, { provision, phases, changed
 }
 
 // A dry run has no pages phase, which is what finds a navigation target absent (reconcilePageIds: the spec's page id, or the manifest's, that the environment still lists). So for each target a
-// changed-only run was told is deployed (`changedOnly.deployedKeys`) and would leave unread (pagesLeftOutAsDeployed), the dry run asks the environment, read only, whether the page is still there —
+// changed-only run was told is deployed (`changedOnly.deployedKeys`) and would leave unread (pagesLeftOutAsDeployed), the dry run asks the environment, read only, whether the page is still there -
 // never taking the record of an earlier apply as proof. Two reads, made only when there is such a target:
 //   GET <webresource set>?$select=webresourceid,content&$filter=name eq '<app>_pagemanifest'&$top=1                    the manifest (readPageManifest): each page's key and id
-//   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <id> or …
+//   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <id> or ...
 //                                                                                                                    the pages in the SAVED layer, a never-published one included (savedPageRows)
-// A target whose page answers to the id the spec or the manifest gives it is there: its binding is left unread, as the apply leaves it. One whose ids answer to no page is absent — the apply
-// makes it — and one these reads cannot settle (no id, a read that fails) is not known to be there: both are checked, as if the build will make them, and a read that failed is said. Answers the
+// A target whose page answers to the id the spec or the manifest gives it is there: its binding is left unread, as the apply leaves it. One whose ids answer to no page is absent - the apply
+// makes it - and one these reads cannot settle (no id, a read that fails) is not known to be there: both are checked, as if the build will make them, and a read that failed is said. Answers the
 // run's `changedOnly` with `deployedKeys` keeping only the targets found.
 async function confirmDeployedTargets(spec, { provision, phases, changedOnly, warn }) {
   const scoped = bindingCheckScope(phases, changedOnly);
@@ -241,7 +241,7 @@ async function confirmDeployedTargets(spec, { provision, phases, changedOnly, wa
 
 // The dry run's share: say on the page's own line that an apply would stop there, and why. The line is marked as a view the build would refuse is (annotateLivePlan): `? unknown` with the reason, and `wouldHalt` so
 // the summary counts it among the steps that would stop the build. What an apply would only say is said the same way. The pages judged are those an apply judges before it writes anything
-// (readPageBindingVerdict) — save a target the run was told is deployed that the dry run does not find in the environment (confirmDeployedTargets): the apply's pages phase makes that one, and
+// (readPageBindingVerdict) - save a target the run was told is deployed that the dry run does not find in the environment (confirmDeployedTargets): the apply's pages phase makes that one, and
 // stops on it (pagesMadeUnchecked), so the plan judges it too.
 async function checkPageBindingsInPlan(plan, spec, { provision, phases, changedOnly, warn }) {
   const verdict = await readPageBindingVerdict(spec, { provision, phases, changedOnly: await confirmDeployedTargets(spec, { provision, phases, changedOnly, warn }) });

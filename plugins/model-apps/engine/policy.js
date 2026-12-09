@@ -1,10 +1,10 @@
 'use strict';
 // What a request passes before an operation may touch a port, in this order (create-with-profile.js runs it after the input's shape):
-//   policy     — the mode profile has the operation 'on'; the request keeps every rule the profile has on; every App Spec feature
+//   policy     - the mode profile has the operation 'on'; the request keeps every rule the profile has on; every App Spec feature
 //                the request uses is 'on' (contract/request-policy.js decides all three, from the profile's one schema);
-//   rollout    — every rollout flag a used feature names is on (scripts/host/feature-flags.js and declared-features.js values,
+//   rollout    - every rollout flag a used feature names is on (scripts/host/feature-flags.js and declared-features.js values,
 //                passed in as data by the host; an unknown flag counts as off, as it does there);
-//   capability — the host declared the optional capability it needs (a host without a browser cannot verify in one, whatever the
+//   capability - the host declared the optional capability it needs (a host without a browser cannot verify in one, whatever the
 //                policy). Declared, not looked up: the host passes the names of the capabilities it supplies as inert metadata
 //                (createEngine's `capabilities` option), so admission never reads a property of the ports.
 // The profile is data the engine checks here and nowhere else: operations never see the mode name or a cell.
@@ -22,16 +22,16 @@ const RULE_CELLS = Object.freeze(['on', 'off']);
 //   [pro-dev]     a developer's tool, not offered to the profile's callers;
 //   [not-hosted]  meaningless in a sandbox (it reads or writes a folder or an environment the caller names);
 //   [service]     the service around the engine owns it.
-// e.g. "[service] the service creates and owns the solution and publisher an app is built into, …".
+// e.g. "[service] the service creates and owns the solution and publisher an app is built into, ...".
 const REASON_TAGS = Object.freeze(['later', 'admin', 'pro-dev', 'not-hosted', 'service']);
 const reasonTag = (text) => {
   const match = /^\[([a-z-]+)\] \S/.exec(text);
   return match && REASON_TAGS.includes(match[1]) ? match[1] : null;
 };
 // A profile's whole schema. Anything else at its top level is refused: a cell kept under another key (a nested section, say) is
-// a cell nothing reads, so it would silently count as off — or as on.
+// a cell nothing reads, so it would silently count as off - or as on.
 const SECTIONS = Object.freeze(['name', 'summary', 'operations', 'features', 'rules', 'reasons', 'limits']);
-// How much input the snapshot copies (snapshot.js): inputNodes, the values it may hold (a safe integer ≥ 1); inputDepth, how deep
+// How much input the snapshot copies (snapshot.js): inputNodes, the values it may hold (a safe integer >= 1); inputDepth, how deep
 // it may nest (a safe integer from 1 to clone.js's MAX_DEPTH_LIMIT, or null for no depth bound beyond the node budget).
 const LIMITS = Object.freeze(['inputNodes', 'inputDepth']);
 
@@ -61,20 +61,20 @@ function assertProfileComplete(profile, known) {
     problems.push('a profile is a JSON object');
   } else {
     for (const key of Object.keys(profile)) {
-      if (!SECTIONS.includes(key)) problems.push(`'${key}' is not part of a profile — a profile has exactly ${SECTIONS.join(', ')}; put its cells in those sections`);
+      if (!SECTIONS.includes(key)) problems.push(`'${key}' is not part of a profile \u2014 a profile has exactly ${SECTIONS.join(', ')}; put its cells in those sections`);
     }
     for (const key of ['name', 'summary']) {
       if (typeof profile[key] !== 'string' || !profile[key].trim()) problems.push(`'${key}' must be a non-empty string`);
     }
     for (const key of ['operations', 'features', 'rules', 'reasons', 'limits']) {
-      if (!isMap(profile[key])) problems.push(`'${key}' is missing — add "${key}": { … } to engine/profiles/${name}.json`);
+      if (!isMap(profile[key])) problems.push(`'${key}' is missing \u2014 add "${key}": { \u2026 } to engine/profiles/${name}.json`);
     }
     if (isMap(profile.limits)) {
       const limits = profile.limits;
-      for (const key of Object.keys(limits)) if (!LIMITS.includes(key)) problems.push(`limits '${key}' is not a limit — a profile's limits are exactly ${LIMITS.join(', ')}`);
-      if (!Number.isSafeInteger(limits.inputNodes) || limits.inputNodes < 1) problems.push(`limits 'inputNodes' has ${JSON.stringify(limits.inputNodes)} — use a whole number of at least 1`);
+      for (const key of Object.keys(limits)) if (!LIMITS.includes(key)) problems.push(`limits '${key}' is not a limit \u2014 a profile's limits are exactly ${LIMITS.join(', ')}`);
+      if (!Number.isSafeInteger(limits.inputNodes) || limits.inputNodes < 1) problems.push(`limits 'inputNodes' has ${JSON.stringify(limits.inputNodes)} \u2014 use a whole number of at least 1`);
       if (limits.inputDepth !== null && (!Number.isSafeInteger(limits.inputDepth) || limits.inputDepth < 1 || limits.inputDepth > MAX_DEPTH_LIMIT)) {
-        problems.push(`limits 'inputDepth' has ${JSON.stringify(limits.inputDepth)} — use null, or a whole number from 1 to ${MAX_DEPTH_LIMIT}`);
+        problems.push(`limits 'inputDepth' has ${JSON.stringify(limits.inputDepth)} \u2014 use null, or a whole number from 1 to ${MAX_DEPTH_LIMIT}`);
       }
     }
   }
@@ -85,11 +85,11 @@ function assertProfileComplete(profile, known) {
     const cells = isMap(profile) && isMap(profile[section]) ? profile[section] : {};
     for (const id of expected) {
       if (!Object.prototype.hasOwnProperty.call(cells, id)) {
-        problems.push(`${section} '${id}' is not classified — add "${id}": ${allowed.map((c) => `"${c}"`).join(' | ')} to engine/profiles/${name}.json "${section}"`);
+        problems.push(`${section} '${id}' is not classified \u2014 add "${id}": ${allowed.map((c) => `"${c}"`).join(' | ')} to engine/profiles/${name}.json "${section}"`);
         continue;
       }
       if (!allowed.includes(cells[id])) {
-        problems.push(`${section} '${id}' has ${JSON.stringify(cells[id])} — use ${allowed.map((c) => `"${c}"`).join(' or ')}`);
+        problems.push(`${section} '${id}' has ${JSON.stringify(cells[id])} \u2014 use ${allowed.map((c) => `"${c}"`).join(' or ')}`);
         continue;
       }
       // A cell that is not on needs a reason, so a refusal can say why; a rule that is on needs one, so a refusal it makes can too.
@@ -100,24 +100,24 @@ function assertProfileComplete(profile, known) {
       if (!needs) continue;
       wantsReason.add(id);
       if (!hasReason(id) && policyOnly && cells[id] === 'on') {
-        problems.push(`${section} '${id}' is "on" with no reason — it is policy only (the engine does not run it), so add "${id}": "<who runs it, and why not the engine>" to "reasons"`);
-      } else if (!hasReason(id)) problems.push(`${section} '${id}' is "${cells[id]}" with no reason — add "${id}": "<why>" to "reasons", so a refusal can say why`);
+        problems.push(`${section} '${id}' is "on" with no reason \u2014 it is policy only (the engine does not run it), so add "${id}": "<who runs it, and why not the engine>" to "reasons"`);
+      } else if (!hasReason(id)) problems.push(`${section} '${id}' is "${cells[id]}" with no reason \u2014 add "${id}": "<why>" to "reasons", so a refusal can say why`);
       else if (section !== 'rules' && cells[id] !== 'on') {
         const tag = reasonTag(reasons[id]);
         const tags = REASON_TAGS.map((t) => `[${t}]`).join(', ');
-        if (tag === null) problems.push(`${section} '${id}' is "${cells[id]}" and its reason has no class tag — start it with one of ${tags} and a space`);
-        else if (cells[id] === 'later' && tag !== 'later') problems.push(`${section} '${id}' is "later" but its reason is tagged [${tag}] — a 'later' cell is planned, so its reason starts with [later]`);
+        if (tag === null) problems.push(`${section} '${id}' is "${cells[id]}" and its reason has no class tag \u2014 start it with one of ${tags} and a space`);
+        else if (cells[id] === 'later' && tag !== 'later') problems.push(`${section} '${id}' is "later" but its reason is tagged [${tag}] \u2014 a 'later' cell is planned, so its reason starts with [later]`);
       }
     }
     for (const id of Object.keys(cells)) {
-      if (!expected.includes(id)) problems.push(`${section} '${id}' is classified but is not a known ${what} — remove it, or register it`);
+      if (!expected.includes(id)) problems.push(`${section} '${id}' is classified but is not a known ${what} \u2014 remove it, or register it`);
     }
   };
   check('operations', known.operations, CELLS, 'operation');
   check('features', known.features, CELLS, 'App Spec feature');
   check('rules', known.rules, RULE_CELLS, 'rule');
   for (const id of Object.keys(reasons)) {
-    if (!wantsReason.has(id)) problems.push(`reasons '${id}' explains nothing: no operation or feature '${id}' is off or later, and no rule '${id}' is on — remove it`);
+    if (!wantsReason.has(id)) problems.push(`reasons '${id}' explains nothing: no operation or feature '${id}' is off or later, and no rule '${id}' is on \u2014 remove it`);
   }
   if (problems.length) {
     const error = new Error(`mode profile '${name}' is incomplete:\n  - ${problems.join('\n  - ')}`);
@@ -196,7 +196,7 @@ function capabilityRefusal(op, input, capabilities) {
 // work to). It is declared beside the capabilities, as the same inert metadata, because only a host that has those
 // scripts can bind them: a sandboxed host has none, and must be neither offered an operation that needs them nor fail inside one.
 // The command line's profile always has them, so `local` needs no declaration (create-with-profile.js readOptions). It is not one of
-// CAPABILITIES — describe() does not list it — and it goes away with the last operation that lists legacy members.
+// CAPABILITIES - describe() does not list it - and it goes away with the last operation that lists legacy members.
 const LEGACY = 'legacy';
 
 /** What an operation needs whatever its input: its own capabilities and, while it lists legacy members, the delegates. */

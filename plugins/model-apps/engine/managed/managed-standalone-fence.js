@@ -47,7 +47,7 @@ function fenceError(code, message, extra) {
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
 
 // The names the build gave the store (engine/build openBuildBindingGroups): the app's by the build's own rule
-// (engine/contract/app-unique-name.js — `app.uniqueName` is optional, an authored spec derives it from the publisher prefix and the display
+// (engine/contract/app-unique-name.js - `app.uniqueName` is optional, an authored spec derives it from the publisher prefix and the display
 // name) and the solution's unique name. { app, solution }; `app` is null when the spec gives neither form, `solution` null when
 // it names none. Never a guess: a part the spec cannot give is null, and the caller decides whether that fails closed.
 function namesOf(spec) {
@@ -188,7 +188,7 @@ function makeStandaloneFence(host) {
     const names = spec ? namesOf(spec) : readSpecNames(appDir ? ports.resolve(appDir) : ports.dirname(ports.resolve(ws)), ports);
     const apps = [...new Set([names.app, nonEmpty(leased) ? leased : null].filter(Boolean))];
     if (!names.solution || !apps.length) {
-      throw fenceError(ports.CODES.unreadable, `the workspace ${ws} holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen`);
+      throw fenceError(ports.CODES.unreadable, `the workspace ${ws} holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json \u2014 nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen`);
     }
     let absent = true;
     const debt = [];

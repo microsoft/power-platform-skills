@@ -12,14 +12,14 @@
 //
 // Output: { "ok": true, "docPath": "...", "bytes": N, "warnings": [...] }
 // `warnings` echoes the design gaps rendered into the document (no jobs, unmapped jobs, no pages, a new table no role is
-// given access to, a roleGrants[] entry the build refuses — in lint's words — and, with --env, what the environment says
+// given access to, a roleGrants[] entry the build refuses - in lint's words - and, with --env, what the environment says
 // about who can open the app) so the orchestrator can surface them in chat rather than leaving them buried in a file the
 // user may not open.
 //
 // --env <orgUrl> labels the document with the environment AND reads, read-only, which security roles the app has associated
 // with it there (engine/features/app/app-roles.js), so the document can say who can already open the app and keep that apart from the privileges
 // on the tables the spec introduces. A spec with no personas[] authors no role, and who can open an app that already exists is
-// decided by the roles associated with it — so without the read the document says what the spec authors and nothing more.
+// decided by the roles associated with it - so without the read the document says what the spec authors and nothing more.
 // The read never costs the document: a read that cannot be made (no sign-in, no permission, a URL that is no Dataverse
 // environment) is reported in the document and in `warnings` as "not checked", and the command still writes it and exits 0.
 
@@ -36,7 +36,7 @@ const { createNodeStateFiles } = require('./host/node/state-files.js');
 // beside the document, and existing callers of this module keep the function where they found it.
 
 // What the environment holds of the app's roles, for the app this spec names. Never throws and never writes: a read that cannot be made is an answer
-// ({ state: 'unreadable', reason }) the document words as "not checked" — `--env` has only ever labelled the document, and must not start to fail it.
+// ({ state: 'unreadable', reason }) the document words as "not checked" - `--env` has only ever labelled the document, and must not start to fail it.
 // `getToken` is the one-process dispatcher's (host/engine-node-host.js): the engine's token for this run, in place of this process's own memo.
 async function discoverAppAccess(env, spec, { getToken } = {}) {
   const s = spec && typeof spec === 'object' ? spec : {};
@@ -48,7 +48,7 @@ async function discoverAppAccess(env, spec, { getToken } = {}) {
     return { state: 'unreadable', appUnique: '', reason: 'the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)' };
   }
   // Loaded here, not when the module does: it is the build engine's own derivation (app.uniqueName, else the publisher prefix and the app's name), so the
-  // app looked up is the app the build would find — and the engine is a large module that a run without --env has no use for.
+  // app looked up is the app the build would find - and the engine is a large module that a run without --env has no use for.
   const { appUniqueName } = require('../engine/contract/app-unique-name.js');
   const appUnique = appUniqueName(s);
   let origin;
@@ -72,7 +72,7 @@ async function main() {
   const flagError = validateFlags(argv, { known: ['spec', 'env', 'out'], needValue: ['spec', 'env', 'out'] });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const specArg = flags.spec || positional[0];

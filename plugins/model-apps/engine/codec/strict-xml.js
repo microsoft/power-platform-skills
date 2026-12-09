@@ -10,15 +10,15 @@
 // is open at that point says it is, so a pass that does not know which construct it is inside reads a delimiter that is data as the end or the start of
 // something else, and what is left is not the document. In this well-formed document
 //
-//   <SubArea GenPageId="…A"/>
+//   <SubArea GenPageId="...A"/>
 //   <?p <!-- ?>
-//   <![CDATA[ --> ?> <SubArea GenPageId="…B"/> ]]>
+//   <![CDATA[ --> ?> <SubArea GenPageId="...B"/> ]]>
 //
-// the comment pass starts inside the processing instruction and ends inside the CDATA section, and what remains makes B — which is text — an element
+// the comment pass starts inside the processing instruction and ends inside the CDATA section, and what remains makes B - which is text - an element
 // (and, with other documents, takes a real element away). A character-by-character reader keeps exactly one lexical context at a time: what ends a
 // comment is looked for only inside a comment, and so on, so nothing a construct holds can open another.
 //
-// WHAT IT ACCEPTS: one XML 1.0 document (https://www.w3.org/TR/xml/#sec-well-formed) and nothing else —
+// WHAT IT ACCEPTS: one XML 1.0 document (https://www.w3.org/TR/xml/#sec-well-formed) and nothing else -
 //   - an optional byte order mark, an optional XML declaration at the very start (`<?xml version="1.0" encoding="utf-8" standalone="yes"?>`),
 //   - comments, processing instructions and white space around the root element (the prolog and the epilog),
 //   - exactly ONE root element, whose content is elements, character data, character and predefined entity references, comments, processing
@@ -29,7 +29,7 @@
 //   - the five predefined entities and `&#N;` / `&#xH;` references to a character XML allows (https://www.w3.org/TR/xml/#wf-Legalchar), in attribute
 //     values and in character data, and nowhere else an "&".
 //
-// WHAT IT REFUSES, all of it as "not readable" — the answer to any doubt: a document type declaration (its entities could expand into elements, and none is
+// WHAT IT REFUSES, all of it as "not readable" - the answer to any doubt: a document type declaration (its entities could expand into elements, and none is
 // read here), text outside the root element, a second root element, an unclosed or mismatched element, a duplicate attribute, an unquoted value, a "<" in a
 // value, "]]>" in character data, "--" in a comment, an entity that is not predefined, a character reference to a character XML does not allow (the control
 // characters, a surrogate, U+FFFE and U+FFFF, https://www.w3.org/TR/xml/#NT-Char), a processing instruction named "xml" anywhere but the declaration, and
@@ -38,15 +38,15 @@
 //   - a name is a QName of letters, digits, marks and "_-." that the SDK's parser and every edition of XML 1.0 accept (at most one colon; no symbol or special character such as
 //     U+FEFF, which XML 1.0's fifth edition and the SDK's parser take and older readers refuse; none beyond U+FFFF), and the declaration's version is 1.0;
 //   - the SDK's parser (xmldom) decides that an element is "unclosed" by looking for the TEXT `</name>` in the whole document, once per name, at its last
-//     occurrence — one in a comment, a CDATA section or a processing instruction counts — and it WARNS when that is before the start tag of an element that is in fact closed
+//     occurrence - one in a comment, a CDATA section or a processing instruction counts - and it WARNS when that is before the start tag of an element that is in fact closed
 //     (a document that mixes `</SubArea>` and `</SubArea >` does). The SDK's app delete refuses a document it warns about, so this reader refuses it too (see `endTagHint`);
 //   - an unprefixed `script` or `textarea` element in the XHTML namespace is raw text to that parser up to the first `</script>` it finds, CDATA or not, which
 //     is not where the element ends in XML, so a document with one is not read;
 //   - a sitemap has a handful of kinds of element: more than MAX_ELEMENT_NAMES of them are not read, which bounds the work of the search above.
 //
 // WHAT IT DOES NOT DO: validate against a schema, resolve namespaces (a prefix is part of a name: `m:SubArea` is not `SubArea`), or build a tree. It
-// answers with the attributes of the elements the caller asks for — and, asked for `spans`, where each one is in the text — and answers with NOTHING
-// when any part of the document is not readable — never the elements read before the fault, because the caller acts on an element only when it knows
+// answers with the attributes of the elements the caller asks for - and, asked for `spans`, where each one is in the text - and answers with NOTHING
+// when any part of the document is not readable - never the elements read before the fault, because the caller acts on an element only when it knows
 // the whole document is one.
 //
 // Linear in the length of the text, in time and memory: no backtracking pattern runs over the document, only over one name or one declaration at a time, and the search for an
@@ -58,7 +58,7 @@ const XML_PREDEFINED = Object.freeze({ lt: '<', gt: '>', amp: '&', quot: '"', ap
 const PREDEFINED_NAMES = Object.keys(XML_PREDEFINED);
 
 // A name is `Name` or `prefix:Name`, and what may be in one is what BOTH the SDK's own parser (xmldom's tagNamePattern, which it reads the sitemap with) and every edition of XML 1.0
-// (https://www.w3.org/TR/xml/#NT-Name, and Appendix B of the earlier editions) accept: a start character that is a letter or "_" — no colon — then letters, digits, combining marks, "-", "." and the middle dot,
+// (https://www.w3.org/TR/xml/#NT-Name, and Appendix B of the earlier editions) accept: a start character that is a letter or "_" - no colon - then letters, digits, combining marks, "-", "." and the middle dot,
 // and at most one colon, no character beyond U+FFFF. The fifth edition, and xmldom, also take symbols, specials and format characters there (U+FEFF, U+FFFD, the arrows and the fullwidth punctuation, which
 // the earlier editions refuse): a document that uses them is not one every reader reads the same way, so it is not read here.
 const XMLDOM_NAME_START = /[A-Z_a-z\xC0-\xD6\xD8-\xF6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD]/.source.slice(1, -1);
@@ -190,10 +190,10 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
 
   const n = xml.length;
   const elements = [];
-  // The names of the elements that are open, outermost first, and the default namespace each is in (a `xmlns="…"` attribute sets it, and an element inherits it).
+  // The names of the elements that are open, outermost first, and the default namespace each is in (a `xmlns="..."` attribute sets it, and an element inherits it).
   const open = [];
   // The same open elements as a chain, innermost first, so that an answered element can say where it is without the path being built while the document may still be refused: a
-  // document of n unclosed `<a>` and every element asked for would cost n²/2 characters of paths, all thrown away when the end of the text is reached. The paths are built once the
+  // document of n unclosed `<a>` and every element asked for would cost n^2/2 characters of paths, all thrown away when the end of the text is reached. The paths are built once the
   // document has been read to its end (pathOf), so a refusal costs time in proportion to the text read.
   let innermost = null;
   const answeredAt = [];
@@ -221,7 +221,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
   // The "&" at `p`: a predefined entity or a character reference to a character XML allows. Answers where it ends and what it stands for.
   function reference(p) {
     if (xml.charCodeAt(p + 1) === HASH) {
-      // `&#38;` or `&#x26;` — a lower-case "x" only, and at least one digit.
+      // `&#38;` or `&#x26;` - a lower-case "x" only, and at least one digit.
       const hex = xml.charCodeAt(p + 2) === 0x78;
       const first = p + (hex ? 3 : 2);
       let q = first;
@@ -242,7 +242,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
   }
 
   // The value of the attribute whose opening quote is at `start - 1`. The text a parser hands over: references decoded, and each tab, line end and carriage
-  // return that is written in the value a single space — CR LF counts as one line end. A character reference is decoded after that, so `&#10;` stays a line feed.
+  // return that is written in the value a single space - CR LF counts as one line end. A character reference is decoded after that, so `&#10;` stays a line feed.
   function attributeValue(start, quote) {
     let text = '';
     let run = start;
@@ -302,8 +302,8 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
       if (quote !== DQUOTE && quote !== SQUOTE) throw new Refusal(p, `the value of attribute ${attr[0]} is not in quotes`);
       const value = attributeValue(p + 1, quote);
       if (attr[0] in attrs) throw new Refusal(next, `attribute ${attr[0]} twice in one tag`);
-      // The SDK's parser (xmldom) keeps a tag's attribute names in a plain object and asks it `attributeNames.hasOwnProperty(…)`,
-      // so an attribute named like a member of Object.prototype (`hasOwnProperty`, `constructor`, `toString`, …) breaks its
+      // The SDK's parser (xmldom) keeps a tag's attribute names in a plain object and asks it `attributeNames.hasOwnProperty(...)`,
+      // so an attribute named like a member of Object.prototype (`hasOwnProperty`, `constructor`, `toString`, ...) breaks its
       // reading of the tag: with `hasOwnProperty` followed by another attribute it reports an error and the SDK's app delete
       // refuses the document, after the pages were recorded here. No sitemap the platform or the SDK writes has such an
       // attribute, so any of them, in any position, makes the document one this reader does not read.
@@ -335,7 +335,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
 
   // Two things the SDK's parser (xmldom) does with the start tag of an element that is not self-closing, which make it read a document differently from XML or warn about one that is well-formed. `gt` is where the tag's
   // ">" is. Neither can happen in a sitemap the platform or the SDK writes, and a document with either is not read here, because it is one the SDK will not delete an app by:
-  //   - it decides that the element is not closed when the last `</name>` in the text — once, at the first start tag of that name — comes before this tag's ">", and then warns and treats the element as closed
+  //   - it decides that the element is not closed when the last `</name>` in the text - once, at the first start tag of that name - comes before this tag's ">", and then warns and treats the element as closed
   //     at once. That text is anywhere: in a comment, a CDATA section or a processing instruction, or an end tag with white space before its ">" (`</Group >`) that is not the last of its name. A document that
   //     mixes `</Group>` and `</Group >` is one the SDK's app delete refuses after the pages are recorded;
   //   - an element named script or textarea in the XHTML namespace is raw text up to the first `</script>` (`</textarea>`) in the text, a CDATA section that holds one included.
@@ -392,7 +392,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
     return end;
   }
 
-  // The content of an element that holds elements only, from `from` up to the next "<": white space as written, and nothing else — a reference, even to a
+  // The content of an element that holds elements only, from `from` up to the next "<": white space as written, and nothing else - a reference, even to a
   // space, is text.
   function whiteSpaceOnly(from) {
     let p = from;
@@ -402,7 +402,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
     return p;
   }
 
-  // `<!-- … -->`: the content has no "--" in it (so it cannot end in a "-" either: "--->" is refused), which is why the first "--" has to be the end.
+  // `<!-- ... -->`: the content has no "--" in it (so it cannot end in a "-" either: "--->" is refused), which is why the first "--" has to be the end.
   function comment(from) {
     if (state === CONTENT && inElementOnly()) throw notInElementOnly(from, 'a comment');
     const dashes = xml.indexOf('--', from + 4);
@@ -426,7 +426,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
     return end + 2;
   }
 
-  // "<!": a comment, or a CDATA section (inside the root element only). Anything else — a document type declaration above all — is not read.
+  // "<!": a comment, or a CDATA section (inside the root element only). Anything else - a document type declaration above all - is not read.
   function markupDeclaration(from) {
     if (xml.startsWith('<!--', from)) return comment(from);
     if (xml.startsWith('<![CDATA[', from)) {
@@ -445,7 +445,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
   if (xml.startsWith('<?xml', at) && isSpace(xml.charCodeAt(at + 5))) {
     const end = xml.indexOf('?>', at);
     if (end < 0) throw new Refusal(at, 'an XML declaration that is never closed');
-    if (!XML_DECLARATION.test(xml.slice(at + 5, end))) throw new Refusal(at, 'an XML declaration that is not <?xml version="1.0" encoding="…" standalone="yes|no"?> (the encoding and standalone parts are optional)');
+    if (!XML_DECLARATION.test(xml.slice(at + 5, end))) throw new Refusal(at, 'an XML declaration that is not <?xml version="1.0" encoding="\u2026" standalone="yes|no"?> (the encoding and standalone parts are optional)');
     at = end + 2;
   }
 

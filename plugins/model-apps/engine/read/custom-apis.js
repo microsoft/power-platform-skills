@@ -1,5 +1,5 @@
 'use strict';
-// The Custom APIs a generative page can bind to — Global ones plus those bound to the page's table(s) — with primitive declared
+// The Custom APIs a generative page can bind to - Global ones plus those bound to the page's table(s) - with primitive declared
 // kinds and separate lookup-authoring metadata (the customApi.list operation, engine/operations/custom-api-list.js; the command line
 // is scripts/list-custom-apis.js). The genpage-customapi-builder agent turns this into actions.json entries ({ name, isFunction,
 // boundEntityLogicalName?, displayName, parameterKinds }) that the SDK persists into config.json under `actionBindings`.
@@ -7,10 +7,10 @@
 // would reject or copying authoring hints into the wire binding.
 //
 // Custom API metadata IS in ordinary Dataverse tables, so discovery is one plain Web API query:
-//   customapi                  — the API definitions (uniquename, isfunction, bindingtype, bound entity)
-//   customapirequestparameter  — each API's request parameters and their declared `type` (pulled inline via $expand so discovery
-//                                stays a single request — see customApiQueryPath)
-//   customapiresponseproperty  — response types, used to exclude unsupported Entity/EntityCollection outputs
+//   customapi                  - the API definitions (uniquename, isfunction, bindingtype, bound entity)
+//   customapirequestparameter  - each API's request parameters and their declared `type` (pulled inline via $expand so discovery
+//                                stays a single request - see customApiQueryPath)
+//   customapiresponseproperty  - response types, used to exclude unsupported Entity/EntityCollection outputs
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/custom-api
 //
 // No ambient global is read here: a relationship link is parsed with the host's URL parser (the `url` service, handed in as
@@ -20,7 +20,7 @@
 const { odataLit } = require('../contract/odata.js');
 const { formParam } = require('../gates/theme-read.js');
 
-// customapi.bindingtype is a Dataverse option set. Only the value→meaning mapping matters here;
+// customapi.bindingtype is a Dataverse option set. Only the value->meaning mapping matters here;
 // a page invokes a record-bound API via boundTo, so we surface Entity as bound and Global as unbound.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/customapi
 const BINDING_TYPE = { 0: 'Global', 1: 'Entity', 2: 'EntityCollection' };
@@ -29,7 +29,7 @@ const BINDING_TYPE = { 0: 'Global', 1: 'Entity', 2: 'EntityCollection' };
 // Types 3/4 (Entity/EntityCollection) are not supported; type 5 is recognized structurally at call time
 // as { entityName, id }, never declared as EntityReference. An unsupported declared kind drops the
 // WHOLE binding. The runtime reads primitive kinds from the page manifest (`parameterKinds`)
-// and has no other source, so record them exactly — an Integer mis-recorded as Decimal (or a Guid as
+// and has no other source, so record them exactly - an Integer mis-recorded as Decimal (or a Guid as
 // String) changes how the value is serialized on the wire.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/customapirequestparameter
 const { PARAMETER_KIND_BY_TYPE } = require('../contract/custom-api-kinds.js');
@@ -46,14 +46,14 @@ function mapParameterKind(typeValue) {
 
 // Builds the $filter for public customapis: Global APIs (bindingtype 0), plus the entity-bound
 // APIs for the page's tables when `entities` is non-empty. When NO tables are supplied, return ONLY
-// Global APIs — returning every entity-bound API in the environment can explode the result set (and
+// Global APIs - returning every entity-bound API in the environment can explode the result set (and
 // make the follow-up request-parameter query URL, an OR of per-API ids, too long). A page that wants
 // entity-bound operations always knows its own table(s) and passes them via --entities.
 function buildCustomApiFilter(entities) {
   const list = (entities || []).map((e) => String(e).trim()).filter(Boolean);
   if (list.length === 0) {
     // No page tables supplied: Global only (see above). This matches the genpage-customapi-builder
-    // contract — omit --entities for a mock/global-only page.
+    // contract - omit --entities for a mock/global-only page.
     return 'isprivate eq false and (bindingtype eq 0)';
   }
   const bound = list
@@ -65,7 +65,7 @@ function buildCustomApiFilter(entities) {
 
 // The one GET discovery sends, relative to the Web API root. Each API's request parameters are pulled INLINE via $expand rather than
 // by a second query that ORs every matched API id into one $filter. A real environment has hundreds of Global Custom APIs (system +
-// custom — 800+ is normal), and an OR-of-ids filter over that many rows overruns the server's URL-length limit (HTTP 414). $expand
+// custom - 800+ is normal), and an OR-of-ids filter over that many rows overruns the server's URL-length limit (HTTP 414). $expand
 // keeps discovery to a single request whose URL length is independent of how many APIs match. Response types are expanded too:
 // unsupported outputs must exclude an API just as unsupported inputs do.
 function customApiQueryPath(entities) {
@@ -80,12 +80,12 @@ function customApiQueryPath(entities) {
 // Maps one API's request-parameter rows (returned inline via $expand of CustomAPIRequestParameters)
 // into { [paramName]: DataverseParameterKind }, dropping any whose declared type is unknown (see
 // mapParameterKind). Because the rows arrive nested under their parent API there is no parent id to
-// group on — unlike the flat cross-API query this replaced.
+// group on - unlike the flat cross-API query this replaced.
 function parameterKindsFromRows(rows) {
   // A null-prototype map, as a defence (engine/support/own-keys.js): a lookup of a name the API does not have reads as absent, never as a member of
   // Object.prototype (`constructor`, `toString`). It changes nothing a listing holds. A parameter's unique name carries no publisher prefix,
   // and Dataverse requires it to begin with a letter (measured live: HTTP 400 `0x800608ab` for one that does not), so no parameter is called
-  // `__proto__` — the one name a plain object would have left out — while `constructor`, `toString` or `hasOwnProperty` were own entries of a
+  // `__proto__` - the one name a plain object would have left out - while `constructor`, `toString` or `hasOwnProperty` were own entries of a
   // plain object too. JSON.stringify writes the map as it writes a plain object with the same entries.
   // See: https://learn.microsoft.com/power-apps/developer/data-platform/custom-api-tables#customapirequestparameter-table-columns
   const kinds = Object.create(null);

@@ -1,5 +1,5 @@
 'use strict';
-// The page commands of scripts/genpage.js — list, download, types, add-to-app, remove-from-app, delete and prepare-compiler-refresh — as
+// The page commands of scripts/genpage.js - list, download, types, add-to-app, remove-from-app, delete and prepare-compiler-refresh - as
 // rules over two ports (engine/contract/page-command-ports.js): `environment`, the page backend the command line made, and `files`,
 // the maker's disk. Each command takes exactly its own members, once, before its first effect. What the command line keeps is its own:
 // the arguments and their refusals, the backend's construction and removal, the app's pages lease and write fence (local files of the
@@ -19,7 +19,7 @@ const byName = (a, b) => {
 };
 
 // A page name as the page was GIVEN it. pac stored every `"` of a name as `\"` (in the page's row and in a navigation title it wrote), the pages it created exist on every environment that used an earlier release,
-// and every other reader of a stored name — the build, teardown, the download of an app — reads it back, so a name shown as stored would not be the name those use for the same page (the "look for the page
+// and every other reader of a stored name - the build, teardown, the download of an app - reads it back, so a name shown as stored would not be the name those use for the same page (the "look for the page
 // before creating it again" step compares names), and an entry titled with it would show the backslashes to the app's users. A name that is not text (a page with none) is left as it is. Only what a page's
 // ROW holds goes through this: a title the user typed is theirs, and a navigation entry's title is shown as the navigation holds it.
 const shownName = (name) => (typeof name === 'string' ? unescapePacName(name) : name);
@@ -63,7 +63,7 @@ async function download({ pageIds, outputDirectory, appId }, ports) {
       throw scriptError('GENPAGE_NOT_IN_APP', `${outside.length === 1 ? 'page' : 'pages'} ${outside.join(', ')} ${outside.length === 1 ? 'is' : 'are'} not in the navigation of app ${appId}, so nothing was downloaded. Use the id of the app the page belongs to, or leave --app-id out to download a page by its id alone.`, { appId, pageIds: outside });
     }
   }
-  // Every page is read before a file is written: a page that cannot be read — not there, held as raw files — leaves the folder as it was.
+  // Every page is read before a file is written: a page that cannot be read - not there, held as raw files - leaves the folder as it was.
   const read = [];
   const failed = [];
   for (const id of pageIds) {
@@ -169,7 +169,7 @@ async function removeFromApp({ appId, pageId, allowEmpty, publish }, ports) {
 
 async function deletePage({ pageId, allowDestructive }, ports) {
   const { environment: genpage } = takePorts('delete', ports, PAGE_COMMAND_PORTS.delete);
-  // The backend deletes only when told `allowDestructive: true`, and otherwise refuses — after the reads that decide the delete — saying what it would remove.
+  // The backend deletes only when told `allowDestructive: true`, and otherwise refuses - after the reads that decide the delete - saying what it would remove.
   const { warnings, pageId: id, name, fileRows, conversationMessages, historyRemoved, verified } = await genpage.delete(pageId, { allowDestructive });
   return { ok: true, deleted: { pageId: id, name: shownName(name), fileRows, conversationMessages }, historyRemoved, verified, ...(warnings && warnings.length ? { warnings } : {}) };
 }
@@ -178,7 +178,7 @@ async function prepareRefresh({ pageId, file, expectedBaseSha256, outputFile }, 
   const { environment, files } = takePorts('prepare-compiler-refresh', ports, PAGE_COMMAND_PORTS['prepare-compiler-refresh']);
   let target = null;
   const source = files.resolve(file);
-  // The reviewed source is the base of the change, so the proposal is never written over it — under ANY of its names (host/safe-fs.js sameFile: a case alias, a short name,
+  // The reviewed source is the base of the change, so the proposal is never written over it - under ANY of its names (host/safe-fs.js sameFile: a case alias, a short name,
   // a linked folder, a hard link, or a --file that links to the output). parseCommand already refused the same spelling; this asks the file system. Asked before the
   // environment is, and again just before the write, when the output may have been made since.
   const refuseIfSource = () => {

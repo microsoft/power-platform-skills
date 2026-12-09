@@ -1,18 +1,18 @@
 'use strict';
-// The thread that owns the Windows PowerShell helper (host/windows-access-helper.js): it starts the program, passes each request line to it, and hands every line it prints back — one message a
-// line — to the thread that asked, which is BLOCKED meanwhile and so could not read a pipe itself. Nothing is decided here: a line is passed on as it is.
+// The thread that owns the Windows PowerShell helper (host/windows-access-helper.js): it starts the program, passes each request line to it, and hands every line it prints back - one message a
+// line - to the thread that asked, which is BLOCKED meanwhile and so could not read a pipe itself. Nothing is decided here: a line is passed on as it is.
 //
 // workerData: { port, signal, env, script, lineBytes, queued }
 //   port     where requests arrive (a line of text each; null asks for the end) and where what happened goes: { pid } once the program is started, { line } for each line it prints,
-//            { ended } — once, and last — when it could not be started, has exited, or was ASKED TO END here: that message acknowledges the request to end, made through the program's
+//            { ended } - once, and last - when it could not be started, has exited, or was ASKED TO END here: that message acknowledges the request to end, made through the program's
 //            handle; the program's exit itself is not waited for
-//   signal   an Int32Array's buffer. [0] is set to 1, and its waiter woken, after every message — the asking thread sleeps on it (Atomics.wait) and then takes its messages. [1] counts the
+//   signal   an Int32Array's buffer. [0] is set to 1, and its waiter woken, after every message - the asking thread sleeps on it (Atomics.wait) and then takes its messages. [1] counts the
 //            messages handed over and not yet taken: this thread adds to it, the asking thread takes from it. [2] is set to 1 when the program printed more than its bounds: the asking
-//            thread reads it there, at once — not behind the messages that are still waiting
+//            thread reads it there, at once - not behind the messages that are still waiting
 //   env      the environment the lookup reads the Windows folder from
 //   script   what the program is given to run: the helper's loop over its standard input
 // WHAT THE PROGRAM PRINTS IS BOUNDED HERE, BEFORE IT IS KEPT OR HANDED OVER. A line may be `lineBytes` long: a chunk that would make the line being read longer is not added to it. And
-// `queued` messages may wait for the asking thread: one more is not handed over. Past either, the program is ENDED — through its own handle, which this thread holds — and the one last
+// `queued` messages may wait for the asking thread: one more is not handed over. Past either, the program is ENDED - through its own handle, which this thread holds - and the one last
 // message says so. The asking thread then has no answer, and whoever asked refuses.
 const path = require('node:path');
 const { isMainThread, workerData } = require('node:worker_threads');
@@ -28,7 +28,7 @@ function serve({ port, signal: shared, env, script, lineBytes, queued }) {
     Atomics.store(signal, 0, 1);
     Atomics.notify(signal, 0);
   };
-  // THE END, once: the program is ended through the handle of the very process that was started — never by a process number, which may be another process's by then — and one last
+  // THE END, once: the program is ended through the handle of the very process that was started - never by a process number, which may be another process's by then - and one last
   // message says why. Nothing is handed over after it.
   const stop = (why, overflow = false) => {
     if (stopped) return;
@@ -95,7 +95,7 @@ function serve({ port, signal: shared, env, script, lineBytes, queued }) {
   tell({ pid: child.pid });
 }
 
-// Started as the helper's thread, it serves. Required — nothing in the plugin does; a check that loads every module on its own does — it does nothing.
+// Started as the helper's thread, it serves. Required - nothing in the plugin does; a check that loads every module on its own does - it does nothing.
 if (!isMainThread && workerData && workerData.port) serve(workerData);
 
 // The entry file of a thread: it exports nothing.

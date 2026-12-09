@@ -2,10 +2,10 @@
 // The claim a writer makes before it takes a stale lock over, and the line of claims it goes along when the claim before it was left by a writer that is gone.
 //
 // WHY A CLAIM. A lock whose holder is gone is replaced by the next writer (host/apply-snapshot-store.js acquireLease). Replacing it is a look and then a write, and two writers that both look first would
-// each read their own token back: both would hold the lock. So a writer first makes a CLAIM, `<lock>.reclaim`, by an exclusive create — of several writers one wins — and replaces the lock only while it
+// each read their own token back: both would hold the lock. So a writer first makes a CLAIM, `<lock>.reclaim`, by an exclusive create - of several writers one wins - and replaces the lock only while it
 // holds the claim and the lock still holds exactly what was judged stale. Only the writer that made a claim removes it.
 //
-// WHY A LINE OF THEM. A writer stopped between making its claim and removing it — a kill, a crash, a process that ran out of memory — leaves the claim behind. It cannot simply be removed by the next
+// WHY A LINE OF THEM. A writer stopped between making its claim and removing it - a kill, a crash, a process that ran out of memory - leaves the claim behind. It cannot simply be removed by the next
 // writer: removing it is a read and then a delete, and nothing in the file system makes "delete it only while it is still that one" a single step - so two writers could both judge it abandoned, the
 // second delete it, make its own claim and pause before it writes the lock, and the first's delete would then take the SECOND writer's live claim; the first would claim again, and both would hold the
 // lock. So an abandoned claim used to stay, naming itself as the file to delete, and every later writer was refused until a person deleted it.
@@ -21,17 +21,17 @@
 // writer goes past the same way; the line is short (MAX_DEAD_CLAIMS), and past its end the refusal names the file to delete, as it always did.
 //
 // MIXED VERSIONS. A lock that names its owner in full (machine, kind of system, pid space: host/process-owner.js) is still read by an earlier version of the plugin as a pid and a time, which is all that
-// version looks at. Where every process that uses the folder shares ONE process-id space that is right. Where they do not — two machines that share the folder, or two containers on one machine that
-// share a volume, each with its own process ids — it is not: the earlier version sees a pid that no process of ITS OWN space has, or one that another process there has, and takes over a lock whose holder
+// version looks at. Where every process that uses the folder shares ONE process-id space that is right. Where they do not - two machines that share the folder, or two containers on one machine that
+// share a volume, each with its own process ids - it is not: the earlier version sees a pid that no process of ITS OWN space has, or one that another process there has, and takes over a lock whose holder
 // is running. So such a folder is upgraded on every host AND in every process-id namespace that shares it, together; this version, for its part, never takes over a lock it cannot judge.
 // (What publishWhole says below still holds: on a file system that cannot give a file a second name a lock is not made whole, and one left without a token is released by its age, as before.)
 //
 // WHAT STILL NEEDS A PERSON. More dead writers in a row than the line is long (four); a claim that names nobody (one an earlier version's writer was stopped in the middle of creating: a claim made
 // whole, publishWhole below, always names its maker); and a claim whose maker cannot be judged from here (another machine's). Each is refused with the name of the file.
 //
-// WHO IS "GONE". A claim holds the token of the writer that made it — what that writer would have put in the lock. Its maker is gone by the rule the lock itself is judged by: the caller's own rule
-// (`isStale`: a build's locks are taken only from a process proven gone, host/process-owner.js), else a token that names a pid that does not run. A claim that names nobody — one whose maker was stopped
-// before it wrote its token, or a file that is not a claim at all — is never gone past, whatever its age: nothing shows whose it is.
+// WHO IS "GONE". A claim holds the token of the writer that made it - what that writer would have put in the lock. Its maker is gone by the rule the lock itself is judged by: the caller's own rule
+// (`isStale`: a build's locks are taken only from a process proven gone, host/process-owner.js), else a token that names a pid that does not run. A claim that names nobody - one whose maker was stopped
+// before it wrote its token, or a file that is not a claim at all - is never gone past, whatever its age: nothing shows whose it is.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -93,8 +93,8 @@ function takeClaim(claim, token, { createExclusive, isAlive, staleMs, isStale, p
     } catch (e) {
       if (!(e && e.code === 'EEXIST')) return { refusal: { ok: false, reason: `stale lease reclaim failed: ${e && e.message}`, stale: true } };
     }
-    // Another writer is reclaiming right now — or was stopped doing so. What the refusal says of it: a claim is called abandoned once its claimer's pid is dead, or, for one with no readable token, once it
-    // is older than the staleness window (age alone let a claimer paused mid-reclaim lose its claim to a second reclaimer, and both then held the lease — so age only words the refusal, it decides nothing).
+    // Another writer is reclaiming right now - or was stopped doing so. What the refusal says of it: a claim is called abandoned once its claimer's pid is dead, or, for one with no readable token, once it
+    // is older than the staleness window (age alone let a claimer paused mid-reclaim lose its claim to a second reclaimer, and both then held the lease - so age only words the refusal, it decides nothing).
     let hint = '';
     let raw = null;
     let owner = null;
@@ -107,8 +107,8 @@ function takeClaim(claim, token, { createExclusive, isAlive, staleMs, isStale, p
       const judged = typeof isStale === 'function';
       const abandoned = judged ? gone(owner, raw) : (named ? !isAlive(owner.pid) : claimAge > staleMs);
       const remedy = `if no build or teardown of this workspace is running, delete ${name} and re-run`;
-      if (abandoned) hint = ` — the reclaim was abandoned (${named ? `its claimer, pid ${owner.pid}, is gone` : judged ? 'its claimer is gone' : 'its claim is older than the staleness window'}); ${remedy}`;
-      else if (claimAge > staleMs) hint = ` — claimed for ${Math.round(claimAge / 60000)} min; ${remedy}`;
+      if (abandoned) hint = ` \u2014 the reclaim was abandoned (${named ? `its claimer, pid ${owner.pid}, is gone` : judged ? 'its claimer is gone' : 'its claim is older than the staleness window'}); ${remedy}`;
+      else if (claimAge > staleMs) hint = ` \u2014 claimed for ${Math.round(claimAge / 60000)} min; ${remedy}`;
     } catch { /* best-effort: a claim that vanished meanwhile needs no hint */ }
     if (!passDead || level >= MAX_DEAD_CLAIMS || !raw || !gone(owner, raw)) return { refusal: { ok: false, reason: `lease being reclaimed by another writer${hint}`, stale: true } };
     passed.push({ file: name, raw });

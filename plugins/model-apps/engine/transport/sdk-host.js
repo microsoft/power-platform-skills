@@ -1,7 +1,7 @@
 'use strict';
 // The SDK's four host functions, made from engine ports, for the connection binding's `host`
-// (scripts/vendor/cds-maker-sdk.d.ts `DataverseHost`): the SDK otherwise reads its host's globals for each — `URL` for an instance URL
-// or a next-page link, `crypto.randomUUID` for an id it mints, `Date.now` for a time it stamps, `setTimeout` for a wait — and a bare
+// (scripts/vendor/cds-maker-sdk.d.ts `DataverseHost`): the SDK otherwise reads its host's globals for each - `URL` for an instance URL
+// or a next-page link, `crypto.randomUUID` for an id it mints, `Date.now` for a time it stamps, `setTimeout` for a wait - and a bare
 // V8 host has none of them. An embedding host's native run hands these (engine/index.js passes this module's maker to the internal
 // factory, which loads it only once a native run opens; engine/native-views.js hands them to each connection), so the SDK reads no
 // global for them there; the command line's engine is made without the maker (scripts/host/engine-node-core.js), never loads this
@@ -11,7 +11,7 @@
 //                        that throws (the engine's own parser refusing a URL outside its grammar, support/url-parse.js) throws
 //                        through: the SDK reads a throwing parseUrl as no URL, so it refuses the text (fails closed).
 //   randomUUID()         the entropy port's uuid();
-//   now()                the clock port's now(), refused (SUPPORT_BAD_TIME) beyond ±8.64e15 ms, the range of a Date, which the
+//   now()                the clock port's now(), refused (SUPPORT_BAD_TIME) beyond +/-8.64e15 ms, the range of a Date, which the
 //                        SDK requires (a finite number within it) and the clock port does not (any finite number). Refused rather
 //                        than clamped: a clamped time is one the clock never answered, and the SDK would stamp it as true; a refusal
 //                        fails the call that asked, as the SDK's own check would, but with the engine's code and before the SDK reads it;
@@ -68,7 +68,7 @@ function sdkHostFunctions(ports) {
     now: () => {
       const t = clock.now();
       if (typeof t !== 'number' || !(Math.abs(t) <= MAX_TIME)) {
-        throw supportError(SUPPORT_CODES.BAD_TIME, 'the clock answered a time outside ±8.64e15 milliseconds, the range of a Date');
+        throw supportError(SUPPORT_CODES.BAD_TIME, 'the clock answered a time outside \u00b18.64e15 milliseconds, the range of a Date');
       }
       return t;
     },

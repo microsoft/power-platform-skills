@@ -1,13 +1,13 @@
 'use strict';
 // SINGLE SOURCE OF TRUTH for the per-app AI feature contract.
 //
-// Before this module the same knowledge lived in four parallel places — the validation allow-list
+// Before this module the same knowledge lived in four parallel places - the validation allow-list
 // (app-spec.js), the setting-name map (verify-spec.js), the build's requested flag set
-// (sdk-build.js) and the SDK's own module-private map — and they had already drifted in a way that
+// (sdk-build.js) and the SDK's own module-private map - and they had already drifted in a way that
 // re-opened the bug this area exists to fix: the BUILD writes a default for every feature whenever
 // `spec.ai` is present, but verify only reconciled the features a spec DECLARED. A spec carrying
 // `ai.summaries` and no `ai.appFeatures` therefore had three features written and ZERO verified,
-// so `--verify` reported a clean PASS for features the platform may never have stored — exactly the
+// so `--verify` reported a clean PASS for features the platform may never have stored - exactly the
 // false PASS of ADO 6603383, just narrowed rather than removed.
 //
 // The reads here (the app module id, the app-scope proof, the effective value) take an injected reader so both the build engine and
@@ -77,7 +77,7 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
   // Retry ONLY the absent case, and only when the caller asks. An override row can lag briefly
   // behind the write that created it (observed live: the SDK reported a feature not persisted on
   // first apply and clean on a re-run, with the value correct all along), and a verifier that reads
-  // once turns that lag into a false FAIL on the build's exit code. A read ERROR is not retried —
+  // once turns that lag into a false FAIL on the build's exit code. A read ERROR is not retried -
   // that is a different condition the caller must surface as "could not look", not "not there yet".
   const attempts = Math.max(1, Math.min(10, opts.attempts || 1));
   const delayMs = Math.max(0, Math.min(5000, opts.delayMs === undefined ? 500 : opts.delayMs));
@@ -88,7 +88,7 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
     }
     try {
       // `appsetting` rows carry the app and definition as lookups; GUID lookup values are compared
-      // UNQUOTED in an OData $filter (…?$filter=_parentappmoduleid_value eq 0000…-0000), matching
+      // UNQUOTED in an OData $filter (...?$filter=_parentappmoduleid_value eq 0000...-0000), matching
       // the SDK's own query for the same proof.
       const rows = await read.queryRecords('appsetting', { select: ['value'], filter: `_parentappmoduleid_value eq ${odataGuid(appModuleId)} and _settingdefinitionid_value eq ${odataGuid(defId)}`, top: 1 });
       if (rows && rows.length) return { exists: true, value: rows[0].value };
@@ -127,7 +127,7 @@ async function effectiveSettingValue(read, appModuleId, setting) {
     return { error: `the setting definition could not be read: ${e && e.message}` };
   }
   if (!def || !def.settingdefinitionid) {
-    // Not provisioned in this environment at all — distinct from "set to off".
+    // Not provisioned in this environment at all - distinct from "set to off".
     return { error: `no setting definition named '${setting}' exists in this environment`, unsupported: true };
   }
 

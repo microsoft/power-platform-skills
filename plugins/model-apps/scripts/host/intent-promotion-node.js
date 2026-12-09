@@ -1,9 +1,9 @@
 'use strict';
 // The Node host of the intent-page promotion (engine/features/pages/intent-promotion.js): the working folder and the App Spec through the
 // `fs` and `path` modules, and the page readers, each as the command line (scripts/promote-intent-pages.js) captured it when it was loaded
-// and handed it here — so a module or reader replaced after start-up is not the one the promotion uses, as it never was. Each member looks
-// its method up on the module at the call. The page readers are the libraries' own objects (host/host-page-views.js) — the structural gate's
-// and the navigation readers' — handed to the promotion whole, so each reader is called on the object it was always called on.
+// and handed it here - so a module or reader replaced after start-up is not the one the promotion uses, as it never was. Each member looks
+// its method up on the module at the call. The page readers are the libraries' own objects (host/host-page-views.js) - the structural gate's
+// and the navigation readers' - handed to the promotion whole, so each reader is called on the object it was always called on.
 const engine = require('../../engine/features/pages/intent-promotion.js');
 
 function intentPromotionHost({ fs, path, pageViews, navigationViews }) {

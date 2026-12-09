@@ -1,6 +1,6 @@
 'use strict';
 // Node host module of the page structure gate (engine/features/pages/page-structure.js, where the checks and why each is made are written): every page is read
-// with this process's shared page readers (host/typescript-views.js — the vendored compiler and the lexer-alone switch), which the engine module may not hold, so
+// with this process's shared page readers (host/typescript-views.js - the vendored compiler and the lexer-alone switch), which the engine module may not hold, so
 // the two gates that accept a page (genpage-worker-output.js, promote-intent-pages.js) and the injected preparation (prepare-genpage.js) read pages as before.
 // `ts`, a caller's compiler, settles a guess in place of the vendored one, as it always did.
 const engine = require('../../engine/features/pages/page-structure.js');

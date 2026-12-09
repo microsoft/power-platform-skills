@@ -6,25 +6,25 @@
 // Every App Spec feature a mode profile must classify: each top-level key the validators know (app-spec.js, spec-lint.js, every
 // engine/contract file they delegate to, and the collections in spec-shape.js), plus the managed facets of eight collections, which are switched separately because they need
 // durable ownership records: the seven `reconcile: "declared"` facets, and keyed commands (`commands.managed`). Four of the declared
-// facets ship behind a rollout flag (declared-features.js); the others have none — the build always takes the managed path for
-// them — so only a profile cell switches those.
+// facets ship behind a rollout flag (declared-features.js); the others have none - the build always takes the managed path for
+// them - so only a profile cell switches those.
 //
 // A test re-derives the validators' top-level keys from their source, following every engine/contract file they delegate to
 // (scripts/tests/helpers/capability-ledger.config.js), and fails when one is missing here, so a key added to any validator cannot
 // reach a build without a classification in every profile.
 //
-// What counts as a USE of a section is the predicate that matches how the build activates it — not mere presence and not
+// What counts as a USE of a section is the predicate that matches how the build activates it - not mere presence and not
 // non-emptiness everywhere. Each section is one of these kinds:
-//   list     — absent or [] is nothing to build (unused); a non-empty array is used; any other present value (null, an object, a
-//              string) is MALFORMED — the build would refuse or crash on it, and admission must not have to guess;
-//   object   — absent is unused; a plain object is used even when empty (the build reads `solution`, `app`, `appShell` and `design`
+//   list     - absent or [] is nothing to build (unused); a non-empty array is used; any other present value (null, an object, a
+//              string) is MALFORMED - the build would refuse or crash on it, and admission must not have to guess;
+//   object   - absent is unused; a plain object is used even when empty (the build reads `solution`, `app`, `appShell` and `design`
 //              as soon as they exist); any other present value is MALFORMED;
-//   ai       — absent or null is unused (the build reads `spec.ai` only when it is neither); any object, `{}` included, is used,
+//   ai       - absent or null is unused (the build reads `spec.ai` only when it is neither); any object, `{}` included, is used,
 //              because a present `ai` object turns the app's AI settings on (scripts/host/ai-app-settings.js); any other value is
 //              MALFORMED;
-//   rows     — `sampleData`, an object of row lists keyed by table: used when some table has a row; absent or no rows is unused; a
+//   rows     - `sampleData`, an object of row lists keyed by table: used when some table has a row; absent or no rows is unused; a
 //              value that is not an object, or a table whose value is not a list, is MALFORMED;
-//   scalar   — absent is unused; any present value is used (the validator judges its type; a profile that cannot build the
+//   scalar   - absent is unused; any present value is used (the validator judges its type; a profile that cannot build the
 //              feature refuses it by name whatever the value is).
 // `detectFeatures` never throws and never coerces: it runs before validation, on whatever the caller sent.
 
@@ -150,13 +150,13 @@ const MANAGED_FACETS = Object.freeze([
 
 // The facets that put the maker's own code into the app, switched apart from their section so a profile can allow web resources
 // and forms while it holds back the code they would run. Each is detected the way the build reads it:
-//   webResources.script — a web resource whose content a browser can run as code in the app's session. Read conservatively, as an
+//   webResources.script - a web resource whose content a browser can run as code in the app's session. Read conservatively, as an
 //                         allow-list of the types that are certainly inert: a style sheet (css) and the raster images (png, jpg,
-//                         gif, ico). Every other entry counts — a script (js), a page (html), a transform (xsl, xslt), an svg (it
+//                         gif, ico). Every other entry counts - a script (js), a page (html), a transform (xsl, xslt), an svg (it
 //                         can hold script), xml and resx (served as XML, which can carry an XHTML script), and a type that is absent,
 //                         empty, unknown or not text: the build and the validators read `String(wr.type || 'js').toLowerCase()`
 //                         (web-resource-content.js, app-spec.js), so an entry with no type is a script, and `["js"]` reads as one;
-//   forms.events        — a form with event handlers: the build wires `f.events || []` (build/writer/plan.js, forms.js), so any
+//   forms.events        - a form with event handlers: the build wires `f.events || []` (build/writer/plan.js, forms.js), so any
 //                         present value that is not an empty list counts; a malformed one is the validator's to refuse, and a
 //                         profile that does not allow handlers refuses it by name rather than letting it reach that check.
 // Neither converts a value (no String() of a caller's object), so detection still never throws.

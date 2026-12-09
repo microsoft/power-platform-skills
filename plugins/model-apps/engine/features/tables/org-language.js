@@ -23,7 +23,7 @@ async function orgLanguageCode(request, { strict = false, failed } = {}) {
     if (!res || res.status < 200 || res.status >= 300) return fail(res ? `HTTP ${res.status}` : 'no answer');
     if (!res.data || !Array.isArray(res.data.value)) return fail(`HTTP ${res.status} without the organization rows`);
     const row = res.data.value[0] || null;
-    // `strict`: only the JSON number the Web API answers for an Edm.Int32 — Number() would read `true` as 1 and "0x409" as 1033.
+    // `strict`: only the JSON number the Web API answers for an Edm.Int32 - Number() would read `true` as 1 and "0x409" as 1033.
     const lcid = row && (strict && typeof row.languagecode !== 'number' ? NaN : Number(row.languagecode));
     return Number.isInteger(lcid) && lcid > 0 && lcid <= 65535 ? lcid : null;
   } catch (err) {

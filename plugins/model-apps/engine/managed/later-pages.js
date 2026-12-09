@@ -1,16 +1,16 @@
 'use strict';
 // A collection read page by page. A few readers read a collection's first page with one `get` and judge that answer their own way
 // (verify's role associations, engine/features/app/app-roles.js appRoleIdsFor; the download's typed-column projections,
-// engine/features/tables/download-column-options.js). They kept that page alone, so a row the service put on a later page — behind
-// `@odata.nextLink` — was read as missing. Each still reads and judges its first page itself; foldPages reads the rest, and KEEPS what
+// engine/features/tables/download-column-options.js). They kept that page alone, so a row the service put on a later page - behind
+// `@odata.nextLink` - was read as missing. Each still reads and judges its first page itself; foldPages reads the rest, and KEEPS what
 // it read: a later page it cannot read (a link it will not follow, a page that repeats, a refusal, a connection cut after the client's
 // own retries, a page that is no list, too many pages) ends the read with every row folded so far and a reason the list is incomplete
-// — never an error that would throw the rows already read away, and never a shorter list passed off as whole. Each caller says what an
+// - never an error that would throw the rows already read away, and never a shorter list passed off as whole. Each caller says what an
 // incomplete list means for it (a WARNING in a download; verify accepts a role it saw and says it could not read the rest of the list
 // for one it did not). A first page that answers no link reads exactly as before: nothing more is sent.
 //
 // FOLDED, not gathered: each page is handed to the caller row by row and let go before the next one is asked for, so a read holds one
-// page and what the caller kept of the pages before — not every row of every page. Holding a page is a matter of what is still
+// page and what the caller kept of the pages before - not every row of every page. Holding a page is a matter of what is still
 // reachable while the next request is out: the caller folds its first page (foldPage) and clears its own reference to the answer
 // before it calls foldPages, and foldPages clears its reference to each later answer, folding the rows in foldPage's frame, before it
 // sends the next request. Every page is read: a caller cannot stop early, since an unread page could hold a row that fails the read.
@@ -20,14 +20,14 @@
 // once, and the turn a read sends its next request on decides which list's request goes first; a helper awaited per page would take a
 // turn more and reorder the requests, although each list sent the same ones.
 //
-// A row the caller cannot fold (its `each` throws — a name that cannot be made a string, as JSON can answer one) does not end the
+// A row the caller cannot fold (its `each` throws - a name that cannot be made a string, as JSON can answer one) does not end the
 // read: deferredFold keeps the first such error, folds no row after it, and the read goes on to its last page. So a read that fails
 // on a row sends the requests it sent when it gathered every page before it looked at one, and the caller throws the error
 // (`failed`, `error`) where it threw it then.
 //
 // A link is response-controlled, and the engine signs every request it sends, so every link must name the collection the first page
-// was read from, under the same Web API root — the exact origin and `/api/data/v9.N`, then the same path segments; only the query
-// differs (the service's `$skiptoken`) — by the lexical rule the read-only session judges a continuation by
+// was read from, under the same Web API root - the exact origin and `/api/data/v9.N`, then the same path segments; only the query
+// differs (the service's `$skiptoken`) - by the lexical rule the read-only session judges a continuation by
 // (engine/support/continuation-link.js sameCollection). That and a repeat are checked here BEFORE anything is sent, whichever client
 // follows it: the SDK's own getAbsolute only checks the origin, and a session's chain (transport/continuation-chain.js) refuses a link
 // it did not issue by faulting the whole session. The first page's own URL counts as seen, so a link back to it is a repeat. A session's
@@ -36,7 +36,7 @@
 const { collectionOf, sameCollection } = require('../support/continuation-link.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 
-// How many pages one read may take, the first included — the limit the theme read's pager has (engine/gates/theme-read.js MAX_PAGES).
+// How many pages one read may take, the first included - the limit the theme read's pager has (engine/gates/theme-read.js MAX_PAGES).
 // At the service's default of 5,000 rows a page that is far beyond any app's role list or a table's columns; it is here so a service
 // that answered a new link on every page could not keep a read going for ever.
 const MAX_PAGES = 40;

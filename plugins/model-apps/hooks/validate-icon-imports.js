@@ -37,7 +37,7 @@ const VERIFIED_ICONS_PATH = path.join(PLUGIN_ROOT, 'references', 'verified-icons
 const ICON_MODULE = '@fluentui/react-icons';
 
 // Master kill-switch: MODEL_APPS_DISABLE_HOOKS=1 disables every model-apps hook
-// (validators + telemetry emit) — an operator escape hatch if a hook ever
+// (validators + telemetry emit) - an operator escape hatch if a hook ever
 // misbehaves. Checked before any stdin/work so it is a clean no-op (exit 0).
 if (process.env.MODEL_APPS_DISABLE_HOOKS === '1' || process.env.MODEL_APPS_DISABLE_HOOKS === 'true') {
   process.exit(0);
@@ -79,7 +79,7 @@ function readFinalContent(toolName, toolInput, absPath) {
 
 function isGenpageFile(content, absPath) {
   // The canonical generated-page default export is `export default GeneratedComponent;`
-  // (references/rules.md) — emitted by BOTH /genpage and /app-builder's generate-pages
+  // (references/rules.md) - emitted by BOTH /genpage and /app-builder's generate-pages
   // phase, which reuses the same page-builder contract. Accept the inline
   // `function`/`class` forms too. This content marker is the PRIMARY gate for
   // app-builder pages; the sibling-marker check below is a fallback for files written
@@ -91,7 +91,7 @@ function isGenpageFile(content, absPath) {
       // this hook BLOCKS the write (exit 2) and the plugin installs globally, so a
       // generic name would false-positive and block a legitimate write in an unrelated
       // repo. app-builder's `app-spec.json` is intentionally NOT listed for that reason
-      // (it is common enough to collide) — its generated pages always carry the
+      // (it is common enough to collide) - its generated pages always carry the
       // `export default GeneratedComponent` marker above, so nothing is lost. The
       // non-blocking write-safety guard does accept app-spec.json, since a false
       // positive there only prints a warning.
@@ -106,7 +106,7 @@ function isGenpageFile(content, absPath) {
 }
 
 function loadVerifiedIcons() {
-  // Returns a Set of verified names, or null if the list can't be read (→ fail open).
+  // Returns a Set of verified names, or null if the list can't be read (-> fail open).
   try {
     const raw = fs.readFileSync(VERIFIED_ICONS_PATH, 'utf8');
     const set = new Set();
@@ -142,14 +142,14 @@ function extractIconImports(content) {
   const names = [];
   // Strip comments before matching so a comment inside a multi-line import block
   // can't defeat validation two ways: (a) a `//` line leaves the next specifier
-  // starting with `//…` so it fails the identifier test and is silently skipped,
+  // starting with `//...` so it fails the identifier test and is silently skipped,
   // and (b) a `}` inside a `//` comment prematurely ends the `[^}]+` capture and
-  // the whole import fails to match — both fail OPEN (a bad icon slips through).
+  // the whole import fails to match - both fail OPEN (a bad icon slips through).
   //
   // And only an `import` in CODE counts, as in extractUnsupportedIconImports: an import line quoted in a
   // help template or a string is data, and blocking a write over it broke that contract. So the match runs
-  // on a copy with every comment the lexer finds blanked to spaces — offsets kept, so the code mask lines up
-  // (and a `//` inside a string is no comment) — and a match whose `import` is not code is skipped. Should
+  // on a copy with every comment the lexer finds blanked to spaces - offsets kept, so the code mask lines up
+  // (and a `//` inside a string is no comment) - and a match whose `import` is not code is skipped. Should
   // the lexer throw, the older comment-stripped match runs instead, which treats every such line as real.
   let codeMask = null;
   let code = null;
@@ -227,13 +227,13 @@ function extractUnsupportedIconImports(content) {
     { kind: 'dynamic import()', keyword: 'import', re: new RegExp("\\bimport\\s*\\(\\s*['\"`]" + escapedModule + "['\"`]\\s*(?:[,)])", 'g') },
   ];
   // Only a keyword in CODE is an import. The plugin's TSX lexer blanks comments, strings, template
-  // text and JSX text but keeps code inside `${…}`, so an import merely quoted in a help string, a
+  // text and JSX text but keeps code inside `${...}`, so an import merely quoted in a help string, a
   // template or a comment does not block a write. The patterns run on a copy with every comment
-  // turned into spaces of the same length: a comment BETWEEN an import's tokens —
+  // turned into spaces of the same length: a comment BETWEEN an import's tokens -
   //   import * as /* every icon */ Icons from "@fluentui/react-icons";
   //   import Icons // all of them
   //     from "@fluentui/react-icons";
-  // — must not break the match, and the offsets must still line up with the code mask. Should the
+  // - must not break the match, and the offsets must still line up with the code mask. Should the
   // lexer ever throw, fall back to the older comment-stripped match: a write wrongly blocked is
   // better than an unverified icon let through.
   let codeMask = null;
@@ -257,7 +257,7 @@ function buildUnsupportedImportMessage(relPath, unsupported) {
   return [
     `[model-apps] The write was blocked: ${ICON_MODULE} must use named imports so each icon export can be checked against references/verified-icons.txt.`,
     '',
-    `For the agent: BLOCKED — unsupported ${ICON_MODULE} import form(s) in ${relPath}:`,
+    `For the agent: BLOCKED \u2014 unsupported ${ICON_MODULE} import form(s) in ${relPath}:`,
     ...unique.map((kind) => `  - ${kind}`),
     '',
     'Rewrite the import as named unsized exports, for example `import { AddRegular } from "@fluentui/react-icons";`, then verify every imported name exists verbatim in references/verified-icons.txt.',
@@ -266,23 +266,23 @@ function buildUnsupportedImportMessage(relPath, unsupported) {
 
 function buildBlockMessage(relPath, invalid) {
   const lines = [];
-  // User-facing summary — short, no jargon. States what happened (a block); the
+  // User-facing summary - short, no jargon. States what happened (a block); the
   // auto-fix only occurs when an agent is driving, so it is phrased as a
-  // conditional expectation — a user editing manually gets an actionable note
+  // conditional expectation - a user editing manually gets an actionable note
   // rather than a promise the hook can't keep.
   lines.push(
     `[model-apps] The write was blocked: it imported ${invalid.length} icon name(s) that aren't in the verified @fluentui/react-icons list (listed below). If an agent is generating this page, it will switch to verified icons and retry. If you're editing by hand, replace them with verified names from references/verified-icons.txt.`
   );
   lines.push('');
   // Model-facing block.
-  lines.push(`For the agent: BLOCKED — unverified @fluentui/react-icons imports in ${relPath}:`);
+  lines.push(`For the agent: BLOCKED \u2014 unverified @fluentui/react-icons imports in ${relPath}:`);
   for (const name of invalid) {
     lines.push(`  - ${name}`);
   }
   lines.push('');
   lines.push(
     'Every icon imported from "@fluentui/react-icons" must be an UNSIZED name that exists verbatim in ' +
-      'references/verified-icons.txt (e.g. `AddRegular`, `DeleteFilled`) — never a sized variant like ' +
+      'references/verified-icons.txt (e.g. `AddRegular`, `DeleteFilled`) \u2014 never a sized variant like ' +
       '`Add24Regular`, and never a guessed name. Grep the closest verified name ' +
       '(`Grep pattern: "^<IconName>$" path: references/verified-icons.txt`), replace each invalid ' +
       'import + its JSX usage, and re-issue the Write/Edit. Do not import icons from any other library.'
@@ -295,7 +295,7 @@ readUtf8Stream(process.stdin).then((inputData) => {
   try {
     input = JSON.parse(inputData || '{}');
   } catch {
-    process.exit(0); // can't parse → don't block
+    process.exit(0); // can't parse -> don't block
   }
 
   const toolName = input.tool_name || input.toolName;
@@ -326,7 +326,7 @@ readUtf8Stream(process.stdin).then((inputData) => {
   if (imported.length === 0) process.exit(0);
 
   const verified = loadVerifiedIcons();
-  if (!verified) process.exit(0); // can't load the allowlist → fail open
+  if (!verified) process.exit(0); // can't load the allowlist -> fail open
 
   // De-dupe while preserving order for a stable message.
   const seen = new Set();
@@ -342,5 +342,5 @@ readUtf8Stream(process.stdin).then((inputData) => {
   process.stderr.write(buildBlockMessage(relPath, invalid) + '\n');
   process.exit(2);
 }).catch(() => {
-  process.exit(0); // stdin failure → don't block
+  process.exit(0); // stdin failure -> don't block
 });

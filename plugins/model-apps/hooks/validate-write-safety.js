@@ -40,7 +40,7 @@ const DEBUG = process.env.DEBUG === '1' || process.env.DEBUG === 'true';
 const SKIP = process.env.MODEL_APPS_SKIP_WRITE_GUARD === '1' || process.env.MODEL_APPS_SKIP_WRITE_GUARD === 'true';
 
 // Master kill-switch: MODEL_APPS_DISABLE_HOOKS=1 disables every model-apps hook
-// (validators + telemetry emit) — an operator escape hatch if a hook ever
+// (validators + telemetry emit) - an operator escape hatch if a hook ever
 // misbehaves. Checked before any stdin/work so it is a clean no-op (exit 0).
 if (process.env.MODEL_APPS_DISABLE_HOOKS === '1' || process.env.MODEL_APPS_DISABLE_HOOKS === 'true') {
   process.exit(0);
@@ -54,7 +54,7 @@ function debug(msg) {
 }
 
 // Non-blocking warning. Exit 1 (not 2) so Claude Code shows this on stderr to the
-// USER and still lets the write through — the guard flags, it does not block.
+// USER and still lets the write through - the guard flags, it does not block.
 function warn(userMsg) {
   makeWritesBlocking(process.stdout, process.stderr);
   process.stderr.write(`[model-apps] ${userMsg}\n`);
@@ -68,7 +68,7 @@ function warn(userMsg) {
  * blocking those would break plan-mode UX).
  */
 function isWithin(child, parent) {
-  // Windows paths are case-insensitive, so compare case-folded there — otherwise a
+  // Windows paths are case-insensitive, so compare case-folded there - otherwise a
   // target that differs only by drive-letter/segment casing (e.g. `d:\proj\x` vs a
   // `D:\proj\x` cwd) is wrongly rejected. The `path.sep` boundary stops `/foobar`
   // from matching a `/foo` parent. (Symlink/junction escape is NOT resolved here:
@@ -138,7 +138,7 @@ function extractWritePaths(toolName, toolInput) {
 
 readUtf8Stream(process.stdin).then((inputData) => {
   if (SKIP) {
-    debug('MODEL_APPS_SKIP_WRITE_GUARD=1 — bypassing');
+    debug('MODEL_APPS_SKIP_WRITE_GUARD=1 \u2014 bypassing');
     process.exit(0);
   }
 
@@ -163,7 +163,7 @@ readUtf8Stream(process.stdin).then((inputData) => {
   // (genpage or app-builder), so a globally-installed model-apps plugin never blocks
   // writes in unrelated projects.
   if (!isModelAppsSession(cwd)) {
-    debug('no genpage-plan.md / app-spec.json / model-app-plan.md at/under cwd — not a model-apps session, allowing');
+    debug('no genpage-plan.md / app-spec.json / model-app-plan.md at/under cwd \u2014 not a model-apps session, allowing');
     process.exit(0);
   }
 

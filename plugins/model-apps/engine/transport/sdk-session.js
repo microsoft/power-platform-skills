@@ -1,7 +1,7 @@
 'use strict';
 // What every SDK this plugin makes is given on top of what its caller names: the decorations of one SDK session, with no host API.
-// The host (scripts/host/maker-sdk.js on Node) injects what only it has — the error type, the compiler, the url port, the token redaction,
-// the lister of a workspace's leftover files, where a warning goes — and gets back `decorate(create)`: `create` with every decoration
+// The host (scripts/host/maker-sdk.js on Node) injects what only it has - the error type, the compiler, the url port, the token redaction,
+// the lister of a workspace's leftover files, where a warning goes - and gets back `decorate(create)`: `create` with every decoration
 // applied, in the order below. No decoration adds or changes a request; each looks at one kind of request or write and leaves
 // every other one as it is.
 //
@@ -15,11 +15,11 @@
 //                 service sent it. The SDK made over it is marked, and the theme operations run only on a marked SDK. Every other SDK neither
 //                 loads that policy nor sends a read through it.
 //   table lists   engine/transport/collection-answers.js: the read of the environment's table list must answer a list. The SDK's findTables()
-//                 used to read a 2xx with no `value` list — a sign-in or proxy page, `{}`, `null` — as "no tables", and every caller turns "no
+//                 used to read a 2xx with no `value` list - a sign-in or proxy page, `{}`, `null` - as "no tables", and every caller turns "no
 //                 tables" into a conclusion (a table is missing, create it; nothing clashes; delete it). The bundled SDK now refuses such an answer
 //                 itself, but as a ConnectionError with no word of what to do; this answers first with TABLES_UNREADABLE and its remedy.
-//   app header    engine/transport/app-header-writes.js: a PATCH of an app module row whose name or description is not a string — through `patch`,
-//                 `patchRaw`, or in a change set sent raw — is refused before it is sent (APP_HEADER_NOT_PLAIN_TEXT). The SDK's push of an app writes
+//   app header    engine/transport/app-header-writes.js: a PATCH of an app module row whose name or description is not a string - through `patch`,
+//                 `patchRaw`, or in a change set sent raw - is refused before it is sent (APP_HEADER_NOT_PLAIN_TEXT). The SDK's push of an app writes
 //                 every text its copy holds whenever its own comparison read cannot be made, so the request is the last place to stop one.
 // Each refusal is the host's SDK error type, which the bundle rethrows as it is; every other member of the client runs on the client itself.
 //
@@ -37,8 +37,8 @@
 //
 // `connectivity: true` asks for the host's Power Apps service client (`powerAppsServiceClient`), made only then; one the caller names wins.
 // `themeReads` is the host's client guard (scoped by each request's theme read view), which the build and verify use. The download captures
-// a theme through the explicit scope instead — the gate run's `themeRead` facet (engine/gates/gate-run.js), composed for it by
-// engine/gates/theme-read-session.js — and so does not ask for `themeReads`. The rules of both are engine/gates/theme-read.js.
+// a theme through the explicit scope instead - the gate run's `themeRead` facet (engine/gates/gate-run.js), composed for it by
+// engine/gates/theme-read-session.js - and so does not ask for `themeReads`. The rules of both are engine/gates/theme-read.js.
 //
 // THE SDK SESSION ITSELF (openSdkSession, below the decorator): what this plugin adds to the SDK bundle on every session, whoever makes it.
 // The bundle splits a session into a connection, solution views of it, ten API families and an authoring session that must be disposed;
@@ -128,7 +128,7 @@ function createSessionDecorator(host) {
 // EACH MEMBER AS IT IS CALLED. A view binds every member PLACEMENT (dataverse-shim.js) places, as the retired facade bound its methods:
 // the family's member is read once when the view is made (a family without it has no such member) and again at each call, as the SDK's
 // own callers read it; its label language is filled (labelledFor) or, for planPromotion, its source read through the connection a caller
-// hands it; and it is answered as the retired facade answered it — the one synchronous member in the caller's turn, a typed push read back
+// hands it; and it is answered as the retired facade answered it - the one synchronous member in the caller's turn, a typed push read back
 // into the shape the plugin's callers know, every other one as an async function's promise.
 
 // The retired SDK's `planPromotion(source, input)` took the SOURCE as another SDK made by createMakerSdk and read it through that SDK's connection;
@@ -196,7 +196,7 @@ function settledPush(settle, adapter, live, args) {
  */
 function openSdkSession(core, deps = {}, options) {
   // What the facade's factory checks, checked here too and first, in its words: a session opened directly is opened on the same terms.
-  // Each of `deps` is read once — the parser before the check, the reader of push results only once the check has passed — and the
+  // Each of `deps` is read once - the parser before the check, the reader of push results only once the check has passed - and the
   // session is opened with what was read: a getter cannot hand the check one parser and the session another.
   const parseUrl = deps.parseUrl;
   assertSessionDeps(core, parseUrl);
@@ -216,7 +216,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     genPageIteration, typescript, collectionLimits, powerAppsServiceClient, powerPlatformApiClient, connectorRuntimeClient, callEntryOf,
   } = options || {};
   // `callEntryOf(client)`: given only by a gate run's composition (engine/gates/session-root.js, theme-read-session.js), the
-  // reader of the call entry of a client of that run (createDataverseShim) — for this session's own client and each view's.
+  // reader of the call entry of a client of that run (createDataverseShim) - for this session's own client and each view's.
   if (callEntryOf !== undefined && typeof callEntryOf !== 'function') throw new core.InvalidArgumentError('callEntryOf must be a function from a client to its call entry.');
   // ONE lifetime for everything this session hands out: the session, every family, the raw `dataverse` client and every view of
   // them. The SDK refuses a disposed session's own calls, but a family or a raw client holds only the transport, so without this a
@@ -231,7 +231,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // put on it (a request scope) must stay visible exactly as they are, since the SDK and the shim decide what to send by them.
   // Guarding a view's transport (`withTransport`, `exit`) also makes it the transport's exit for an answer a gate run's view gave
   // (it carries GATE_VIEW, which only a build write root's views put on their answers): that view sits outside every worded client, so a
-  // refusal it makes reaches the SDK here first — a marked one leaves typed (gateRefusal), or the SDK would word it as a lost answer. Only
+  // refusal it makes reaches the SDK here first - a marked one leaves typed (gateRefusal), or the SDK would word it as a lost answer. Only
   // such an answer is chained: the chain costs a turn of the event loop, and the mark is read on the answer, never on the
   // wrapper, so an ordinary wrapper is touched as it always was and its answer is the very promise it returned, in its turn.
   const gateAnswer = (sent) => { try { return sent instanceof Promise && Object.getOwnPropertyDescriptor(sent, GATE_VIEW)?.value === true; } catch { return false; } };
@@ -277,8 +277,8 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // `deadlockResend: false`: the host's transport is the one layer that re-sends a SQL deadlock victim (engine/transport/http-client.js), so
   // the SDK sends each request once and hands the answer back; with both on, a deadlock that never clears cost their product.
   // `host`: the SDK's host functions (transport/sdk-host.js sdkHostFunctions), so the SDK reads no global for a URL, an id, the time or a
-  // wait. They are an embedding host's (engine/index.js); a session opened without them — the command line's, its build and its native
-  // runs alike (scripts/host/sdk-bundle.js says why), and a test's — leaves the SDK on its own defaults, the globals.
+  // wait. They are an embedding host's (engine/index.js); a session opened without them - the command line's, its build and its native
+  // runs alike (scripts/host/sdk-bundle.js says why), and a test's - leaves the SDK on its own defaults, the globals.
   const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}), ...(host !== undefined ? { host } : {}) });
   const connection = solutionUniqueName ? core.withSolution(base, solutionUniqueName) : base;
   const session = core.createAuthoringSession(connection, defined({
@@ -347,7 +347,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     markGuardedDeletes(sessionView, typed); // push-result.js guardedDeletesOf
     return sessionView;
   };
-  // `withTransport(wrap)`: the same session, every request of which goes through `wrap(transport)` — the session's (the SDK's
+  // `withTransport(wrap)`: the same session, every request of which goes through `wrap(transport)` - the session's (the SDK's
   // `withSessionTransport`: same workspace, locks, caches and lifetime), every family's (the SDK's `withTransport`: same connection owner
   // and write notices), the `dataverse` client's and each connectivity client's. This is how a caller gives ONE operation a context, such as a write
   // permit, by holding the view rather than by ambient state: a request sent through the view carries it, one sent through the

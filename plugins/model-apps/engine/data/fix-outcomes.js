@@ -1,7 +1,7 @@
 'use strict';
 // How a data fix's rows came out, folded from the SDK's results (engine/data/fix-runner.js journals them): a run's summary, each row's
 // outcome across an operation's runs, the operation's one-word status, the forward writes a revert cannot undo, and a text cut into the parts its file is written in. Pure: no I/O, no
-// port — the runner reads the journal and hands the results in.
+// port - the runner reads the journal and hands the results in.
 
 const ROW_STATUSES = ['applied', 'conflict', 'gone', 'failed', 'unknown', 'notAttempted'];
 
@@ -33,7 +33,7 @@ function operationStatus(kind, counts, verification) {
 }
 
 // A row the SDK proved already holds its before-image: the write was acknowledged with a complete, trustworthy echo (the
-// row's identity, its stored values and the post-write version token) and no stored value differs from the original — for
+// row's identity, its stored values and the post-write version token) and no stored value differs from the original - for
 // example a synchronous service rule put the old value back while the update was processed. The SDK then reports
 // verification "notAsPlanned" with revertible:false and omits the row from the revert plan, because nothing is left to
 // undo. An acknowledgement WITHOUT that echo is "unverified", has no token or stored values, and is not this.
@@ -74,10 +74,10 @@ function operationOf(kind, rows) {
 // (`revertible`), so it gives no inverse for a row whose outcome is `unknown` (the answer was lost: it may or may not
 // have been written) nor for an `applied` row acknowledged without the echo that proves the token our write produced.
 // The absence of an inverse is therefore NOT proof that nothing was written: these rows are counted so a revert is
-// never reported as `reverted` or `nothingToRevert` while one remains. Nothing is ever sent for them — an inverse
+// never reported as `reverted` or `nothingToRevert` while one remains. Nothing is ever sent for them - an inverse
 // cannot be invented, and an unknown row is never re-sent. Ids go only to the private review file.
 // The one exception is a row the SDK verified to hold its before-image already (isVerifiedUnchanged): it has no inverse
-// because there is no change to undo, so it is not counted — the SDK's own evidence is used, not the mere absence of an
+// because there is no change to undo, so it is not counted - the SDK's own evidence is used, not the mere absence of an
 // inverse.
 function unrevertibleOf(planRows, forward, plans) {
   const inverse = new Set(plans.flatMap((p) => p.rows.map((r) => String(r.id).toLowerCase())));
@@ -96,7 +96,7 @@ function unrevertibleOf(planRows, forward, plans) {
 }
 
 // A revert's operation, with the forward writes it cannot undo: while one remains, a revert that otherwise finished
-// (`reverted`, or `unverified`) is `unrevertible` — not a success. A worse status (unknown, failed, conflicted,
+// (`reverted`, or `unverified`) is `unrevertible` - not a success. A worse status (unknown, failed, conflicted,
 // partial) is kept; the counts say both.
 function withUnrevertible(operation, unrevertible) {
   const finished = operation.status === 'reverted' || operation.status === 'unverified';
@@ -105,13 +105,13 @@ function withUnrevertible(operation, unrevertible) {
 
 function unrevertibleText(rows) {
   if (!rows.length) return '';
-  return ['', `cannot be undone by this revert: ${rows.length} row(s) (unknown: the answer to the write was lost, so it may have been written; noInverse: written, but acknowledged without the token the revert would need) — they are left as they are:`,
+  return ['', `cannot be undone by this revert: ${rows.length} row(s) (unknown: the answer to the write was lost, so it may have been written; noInverse: written, but acknowledged without the token the revert would need) \u2014 they are left as they are:`,
     ...rows.map((r) => `  ${r.id}  ${r.reason}`), ''].join('\n');
 }
 
 // A text handed over a PART at a time, for a file that is written as the parts come (the result of a data fix: a result names every row of its plan, so for 50,000 rows its text is tens of MB, and
 // written in one go it is encoded into one buffer of that size beside it). The parts are slices of the one text, so they join to it and nothing is rendered twice; none is longer than
-// TEXT_PART_CHARS, and none ends between the two halves of a character outside the basic plane (a surrogate pair, U+D800–U+DBFF then U+DC00–U+DFFF), which a part encoded on its own would turn into
+// TEXT_PART_CHARS, and none ends between the two halves of a character outside the basic plane (a surrogate pair, U+D800-U+DBFF then U+DC00-U+DFFF), which a part encoded on its own would turn into
 // two replacement characters: such a cut is made one place earlier.
 const TEXT_PART_CHARS = 64 * 1024;
 function* textInParts(text) {

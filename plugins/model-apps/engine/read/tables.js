@@ -25,8 +25,8 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // The primary name column is declared separately as `primaryAttribute`, so it must not ALSO
     // appear in `columns[]`.
     if (!name || name === primaryLower) return false;
-    // CUSTOM attributes only. `fetchEntityMetadata` returns the FULL attribute list — `createdon`,
-    // `versionnumber`, `importsequencenumber`, `owningbusinessunit` and the rest — and emitting
+    // CUSTOM attributes only. `fetchEntityMetadata` returns the FULL attribute list - `createdon`,
+    // `versionnumber`, `importsequencenumber`, `owningbusinessunit` and the rest - and emitting
     // those as spec columns is not merely noisy, it is destructive: `columns[]` feeds
     // `defaultViewColumns`, which `enrichDefaultViews` uses to REPLACE the Active/Inactive views'
     // column set. A downloaded spec that listed system attributes would rewrite a customer's
@@ -35,12 +35,12 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // default-view-enrichment.js `defaultViewColumns`: the set only ever contains DECLARED spec columns.
     const isCustom = a.isCustomAttribute !== undefined ? a.isCustomAttribute : a.IsCustomAttribute;
     if (isCustom === false) return false;
-    // The table's own primary image, and the platform's companions of a File or Image column — never authored, never created by a
+    // The table's own primary image, and the platform's companions of a File or Image column - never authored, never created by a
     // build (TABLE_IMAGE_COLUMNS). A column the type name itself proves to be a File or Image column is never a companion.
     if (TABLE_IMAGE_COLUMNS.has(name) || (companions.has(name) && mediaTypeFromTypeName(a) === undefined)) return false;
     // SYNTHETIC SHADOW attributes. Creating a lookup also creates a formatted-name attribute
     // (`<lookup>name`) which LIVE-MEASURED reports `AttributeType: "String"` AND
-    // `IsCustomAttribute: true` — so neither the type map nor the custom-only filter above excludes
+    // `IsCustomAttribute: true` - so neither the type map nor the custom-only filter above excludes
     // it, and a downloaded spec declared a REAL Text column named after a lookup's shadow. Measured
     // consequence: a fresh-environment rebuild created `<table>.<lookup>name (Text)`, an invented
     // column that also collides with the name the real lookup's own shadow needs. `IsLogical` (the
@@ -53,8 +53,8 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // untyped warning then promised a Text column that a rebuild would never create.
     //
     // HONESTY NOTE on the example this rule is often justified with: every logical choice attribute
-    // found on stock tables — `address1_addresstypecode` and its five `address1_`/`address2_` twins
-    // on account, plus the equivalents on contact/systemuser/businessunit, 23 in total — is
+    // found on stock tables - `address1_addresstypecode` and its five `address1_`/`address2_` twins
+    // on account, plus the equivalents on contact/systemuser/businessunit, 23 in total - is
     // `IsCustomAttribute: false`, so the custom-only check above already drops them and they never
     // reach this rule. No CUSTOM logical choice column was found on a live org, so the exemption is
     // DEFENSIVE rather than demonstrated load-bearing. It is kept because dropping on "logical"
@@ -62,29 +62,29 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // failure class this change exists to end.
     //
     // An ABSENT flag KEEPS the attribute, matching the `isCustom === false` rule above: "we could not
-    // look" must not be turned into a deletion. The direction matters — `IsLogical` is absent for
+    // look" must not be turned into a deletion. The direction matters - `IsLogical` is absent for
     // EVERY attribute when the read fails, so dropping on absent would empty the table's `columns[]`
     // entirely. The residual cost is that a failed read re-enables the shadow leak, which is why the
     // label-read warning now names that consequence explicitly.
     //
     // A File or Image column is exempt for the same reason a choice is: its type name is positive evidence of an authored column.
     // And the exemption is load-bearing, not defensive: LIVE-MEASURED, the platform reports an Image column `IsLogical: true` (it is
-    // `AttributeOf` the `<image>id` beside it — see the AttributeOf rule below), and a File column `IsLogical: false`.
+    // `AttributeOf` the `<image>id` beside it - see the AttributeOf rule below), and a File column `IsLogical: false`.
     const isLogical = a.IsLogical !== undefined ? a.IsLogical : a.isLogical;
     if (isLogical === true && a.optionSet === undefined && choiceTypeFromTypeName(a) === undefined && mediaTypeFromTypeName(a) === undefined) return false;
     // SHADOW-OF, the precise form of the same rule. `AttributeOf` names the attribute this one is a
-    // projection of, so a non-empty value is positive proof the column was never authored — no type
+    // projection of, so a non-empty value is positive proof the column was never authored - no type
     // inference and no relationship context needed.
     //
     // This is not redundant with the `IsLogical` rule above. LIVE-MEASURED on a polymorphic
     // (`Customer`-type) lookup `cfo_billto` targeting account + contact:
     //   cfo_billtoname      AttributeOf=cfo_billto  IsLogical=FALSE  AttributeType=String
     //   cfo_billtoyominame  AttributeOf=cfo_billto  IsLogical=FALSE  AttributeType=String
-    //   cfo_customeridname  AttributeOf=cfo_customerid  IsLogical=TRUE  (single-target — already caught)
+    //   cfo_customeridname  AttributeOf=cfo_customerid  IsLogical=TRUE  (single-target - already caught)
     // The polymorphic shadows are physically stored, so `IsLogical` is false and the rule above
     // cannot see them; they were emitted as real Text columns and a fresh-environment rebuild
-    // invented two text fields where a lookup used to be (#574). A real column — including the
-    // lookup itself — reports `AttributeOf: null`, so nothing authored is at risk.
+    // invented two text fields where a lookup used to be (#574). A real column - including the
+    // lookup itself - reports `AttributeOf: null`, so nothing authored is at risk.
     //
     // Absent KEEPS the attribute, matching every other rule here: when the label read fails no
     // attribute carries `AttributeOf`, and "we could not look" must not become a column deletion.
@@ -99,14 +99,14 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     //   contoso_photo_url           AttributeOf=contoso_photoid   IsLogical=TRUE   AttributeType=String
     // The authored Image column is itself `AttributeOf` the `<image>id` that holds the image's id, so this rule dropped every Image
     // column a maker or a build made, without a word. Its type name is positive evidence of an authored column, as for the IsLogical
-    // rule above: no companion is FileType or ImageType, so the exemption admits none — `_timestamp`, `_url` and `<file>_name` are
+    // rule above: no companion is FileType or ImageType, so the exemption admits none - `_timestamp`, `_url` and `<file>_name` are
     // still dropped here. `<image>id` is `AttributeOf` nothing and not logical, so no shadow rule sees it: its NAME keeps it out (the
-    // companion rule above), and its type would too — a Uniqueidentifier is no App Spec column type, and not being Virtual it is left
+    // companion rule above), and its type would too - a Uniqueidentifier is no App Spec column type, and not being Virtual it is left
     // out without being named (the type rule below). The table's own image, `entityimage`, which is ImageType, is out by name first.
     if (a.AttributeOf && mediaTypeFromTypeName(a) === undefined) return false;
     // BASE-CURRENCY TWIN. Dataverse generates a `<money>_base` column beside every Money column. It
     // carries no `AttributeOf`, is not logical, and reports `IsCustomAttribute: true`, so every rule
-    // above is blind to it — and emitting it meant a rebuild tried to CREATE a column the platform
+    // above is blind to it - and emitting it meant a rebuild tried to CREATE a column the platform
     // generates for itself.
     //
     // `IsBaseCurrency` is the ONLY unambiguous signal. `IsValidForCreate: false` is NOT a substitute:
@@ -128,12 +128,12 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // `Virtual` too, and its type name admits it the same way (SPEC_TYPE_FROM_MEDIA_TYPE_NAME).
     const at = a.attributeType || a.AttributeType;
     if (at === undefined || SPEC_TYPE_FROM_ATTRIBUTE_TYPE[at] !== undefined || a.optionSet !== undefined || choiceTypeFromTypeName(a) !== undefined || mediaTypeFromTypeName(a) !== undefined) return true;
-    // Any OTHER `Virtual` column that got this far — custom, not logical, the companion of nothing — has a type the App Spec cannot
+    // Any OTHER `Virtual` column that got this far - custom, not logical, the companion of nothing - has a type the App Spec cannot
     // express, and leaving it out costs a rebuild into a fresh environment that column. So it is NAMED (by the caller, from
     // `unexpressible`), never dropped without a word. Only when the attribute read gave its type name: without it the platform's
     // virtual companions cannot be told from such a column (that read also carries `AttributeOf`), and the read's own failure is
-    // what is reported then. Every other type left out here is one a spec never declares as a column — a Lookup comes from
-    // relationships[], an Owner, State, Status or Uniqueidentifier is the platform's — and stays out silently, as before.
+    // what is reported then. Every other type left out here is one a spec never declares as a column - a Lookup comes from
+    // relationships[], an Owner, State, Status or Uniqueidentifier is the platform's - and stays out silently, as before.
     const typeName = a.AttributeTypeName && a.AttributeTypeName.Value;
     if (at === 'Virtual' && typeof typeName === 'string' && typeName && Array.isArray(unexpressible)) {
       unexpressible.push({ table: logical, column: a.schemaName || a.SchemaName || a.logicalName || a.LogicalName, typeName });
@@ -147,7 +147,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     const at = a && (a.attributeType || a.AttributeType);
     // The option set's own type WINS over the attributeType map, because for a MultiChoice the map
     // is wrong: Dataverse reports `Virtual`. `readOptionSets` always stamps `type` from the CAST
-    // that returned the row — even when the options themselves were unparseable — so this covers
+    // that returned the row - even when the options themselves were unparseable - so this covers
     // every attribute either cast saw.
     //
     // `choiceTypeFromTypeName` is deliberately NOT consulted here. It is load-bearing in the two
@@ -165,7 +165,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // `type: "Choice"` with neither companion produces a spec that fails its own validation.
     //
     // `os.options` can be absent even when `os` exists: the cast identified the column but its
-    // labels were unreadable. That is deliberately treated as "no companion data" — the column is
+    // labels were unreadable. That is deliberately treated as "no companion data" - the column is
     // kept (it IS a real column) but left untyped.
     const optionSet = TYPES_NEEDING_COMPANION_DATA.has(mapped) && os && Array.isArray(os.options) ? os : null;
     // A shared set is REFERENCED, not inlined, so a rebuild binds all its columns to one option set
@@ -175,25 +175,25 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // INLINE labels are additionally screened for an AMBIGUOUS alias, and that screen is the
     // difference between one bad column and no download at all. Option labels need not be unique
     // across options OR languages in Dataverse, so `["Open", {1033:"Closed", 3082:"Open"}]` is legal
-    // — but "Open" then names two options, which `validateAppSpec` treats as an ERROR whenever
+    // - but "Open" then names two options, which `validateAppSpec` treats as an ERROR whenever
     // either side is localized (the collision is invisible on the page, so it cannot be a warning).
     // The download validates before writing and returns on failure, so emitting such a set aborted
     // the ENTIRE app's download, and `--allow-lossy-download` does not bypass that gate. Refusing to
     // type just this column falls back to the untyped warning that already exists for an unreadable
-    // label, which is what the download did before types were carried at all — named with the clash
+    // label, which is what the download did before types were carried at all - named with the clash
     // (`labelClashes`), because this option set WAS read.
     //
     // The shared `ambiguousChoiceAliases` is reused rather than reimplemented, so this screen and
     // the validator can never disagree about what "ambiguous" means. Two options labelled alike are not
-    // ambiguous in its sense when their labels are identical in every language they hold — the shape
-    // Dataverse stores for them (it fills the base language in with the same text) — so such a column
+    // ambiguous in its sense when their labels are identical in every language they hold - the shape
+    // Dataverse stores for them (it fills the base language in with the same text) - so such a column
     // keeps its type and options, with the duplicate warning the validator gives two equal plain strings.
     //
     // Options held in one language other than the authoring one come back as one-entry LCID maps
     // (labelFromDataverse). Two of them sharing their text in the SAME language are a duplicate the
     // validator warns about, as it does two plain strings, so they keep their language. One that shares
-    // its text with an option in ANOTHER language — a plain label (the authoring language) or a one-entry
-    // map of another — is a collision the validator refuses, which would leave the column untyped. Only
+    // its text with an option in ANOTHER language - a plain label (the authoring language) or a one-entry
+    // map of another - is a collision the validator refuses, which would leave the column untyped. Only
     // the one-entry maps of such a collision are written as the plain strings an earlier download wrote
     // (a visible duplicate, which the validator only warns about), and each is reported in `languageLost`,
     // because a rebuild labels it in the language it resolves rather than its own; every other option
@@ -240,7 +240,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     return withDescription({
       schemaName,
       // A column labelled in several languages round-trips as an LCID map; one language stays a
-      // plain string (AB#6686428). Resolution order, and every step must yield a STRING or a map —
+      // plain string (AB#6686428). Resolution order, and every step must yield a STRING or a map -
       // never a raw Dataverse Label object:
       //   1. the RAW `DisplayName` Label merged in by readEntityWithDescriptions (the only source
       //      that carries every language),
@@ -248,7 +248,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
       //   3. a single-language Label unwrapped by descriptionFromDataverse.
       //
       // Step 2 is not optional tidiness. LIVE-MEASURED: a synthetic lookup `*name` column such as
-      // `cfo_customeridname` carries `{"LocalizedLabels":[],"UserLocalizedLabel":null}` — a wholly
+      // `cfo_customeridname` carries `{"LocalizedLabels":[],"UserLocalizedLabel":null}` - a wholly
       // EMPTY Label. `labelFromDataverse` correctly returns undefined for it, and an `|| a.DisplayName`
       // tail would then emit that raw object as the column's displayName, producing a spec that fails
       // its own validation with "'LocalizedLabels' is not an LCID". Omitting the label entirely is the
@@ -271,8 +271,8 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
   const displayName = labelFromDataverse(meta && meta.DisplayName, languageCode);
   let pluralName = labelFromDataverse(meta && meta.DisplayCollectionName, languageCode);
   // The primary column's own label. It is EXCLUDED from `columns[]` (it is declared separately as
-  // `primaryAttribute`), so its label has to be read from the un-filtered attribute list here —
-  // otherwise a table whose primary column is called "Order Title" / "Título del pedido" downloads
+  // `primaryAttribute`), so its label has to be read from the un-filtered attribute list here -
+  // otherwise a table whose primary column is called "Order Title" / "T\u00edtulo del pedido" downloads
   // as the hardcoded "Name", and a fresh-environment rebuild loses both the real label and its
   // translations. `'Name'` remains the fallback for a metadata read that carried no label at all.
   const primaryAttr = primaryLower ? attrs.find((a) => String((a && (a.logicalName || a.LogicalName || a.schemaName || a.SchemaName)) || '').toLowerCase() === primaryLower) : null;
@@ -280,7 +280,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
   const tableSchemaName = (meta && (meta.schemaName || meta.logicalName)) || logical;
   const tableLabel = displayName !== undefined ? displayName : ((meta && meta.displayName) || logical);
   // A display name kept in its one language as a map needs a plural beside it (validateAppSpec). When the table has no plural label to
-  // read, it is the plural a rebuild of the plain label derived before — derivedPluralName — in that same language, so the text a rebuild
+  // read, it is the plural a rebuild of the plain label derived before - derivedPluralName - in that same language, so the text a rebuild
   // writes is what it always was and only its language is right.
   const singleLanguage = isLocalizedLabelMap(displayName) && Object.keys(displayName).length === 1;
   if (pluralName === undefined && singleLanguage) {
@@ -294,13 +294,13 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     displayName: tableLabel,
     // Emitted when EITHER label is localized, not only when the singular is. `validateAppSpec`
     // requires `pluralName` beside a localized `displayName`, which is why the singular's shape is
-    // checked — but a table can carry a single-language `DisplayName` and a multi-language
+    // checked - but a table can carry a single-language `DisplayName` and a multi-language
     // `DisplayCollectionName` (the two are independent in Dataverse, and an unprovisioned language is
     // dropped per-label on read). Keying only off the singular silently discarded those plural
     // translations and a rebuild then derived an English plural.
     //
     // Two PLAIN labels omit it only when the plural is the one a rebuild of a spec without it would
-    // write — derivedPluralName, the build's own rule, applied to what this spec says — so every
+    // write - derivedPluralName, the build's own rule, applied to what this spec says - so every
     // download of an ordinary table ("Order" / "Orders") stays byte-identical. Any other plural is
     // kept, because leaving it out was a silent rename: "Tag Catalog" is not derivable from "Tag", and
     // a rebuild into another environment named the table "Tags". The comparison is exact (case and
@@ -316,7 +316,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     ...(alternateKeys.length ? { alternateKeys } : {}),
     // Flag every recovered table as pre-existing so a teardown of THIS downloaded spec never deletes the
     // table (+ its data). Download cannot prove which tables the app CREATED vs merely REFERENCED, and
-    // deleting a customer's table/data is unrecoverable while an orphaned table is not — so fail safe.
+    // deleting a customer's table/data is unrecoverable while an orphaned table is not - so fail safe.
     // (The build re-applies a downloaded spec by discovery regardless of this flag; and hydrate emits no
     // forms, so the build's `existing`-gated default-form promotion path is not reached here anyway.)
     existing: true,
@@ -417,7 +417,7 @@ async function readEntityAuxMetadata(sdk, logical, names, concurrency) {
 async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   concurrency = validatedDownloadConcurrency(concurrency);
   const meta = { ...(await sdk.fetchEntityMetadata(logical)) };
-  // The SDK's fetchEntityMetadata projection is enough for identity but carries NO descriptions —
+  // The SDK's fetchEntityMetadata projection is enough for identity but carries NO descriptions -
   // measured against a live org, its entity keys are logicalName/schemaName/displayName/
   // entitySetName/primaryNameAttribute/primaryIdAttribute/isCustomEntity/attributes/relationships,
   // and each attribute is {logicalName, displayName, attributeType, isCustomAttribute, targets}.
@@ -427,7 +427,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // argument to an entity SET name via `EntityDefinitions(LogicalName='<arg>')?$select=EntitySetName`,
   // so handing it a metadata path produces a nested nonsense URL and a 404:
   //   .../EntityDefinitions(LogicalName='EntityDefinitions(LogicalName=''contoso_workitem'')')?$select=EntitySetName
-  // Combined with the best-effort catch below, that failed silently for EVERY table — the download
+  // Combined with the best-effort catch below, that failed silently for EVERY table - the download
   // reported success and dropped every table and column description. The request client
   // (`requestClientOf(sdk)`) takes an API-relative path verbatim, as the raw client does.
   //
@@ -439,19 +439,19 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     // DisplayName / DisplayCollectionName are read alongside Description so a table labelled in more
     // than one language round-trips (AB#6686428). The SDK's own `fetchEntityMetadata` projection
     // flattens `displayName` to ONE string, which is enough for identity but silently loses every
-    // other language — a rebuild from such a spec would recreate the table English-only.
+    // other language - a rebuild from such a spec would recreate the table English-only.
     meta.Description = entityLabels.body.Description;
     meta.DisplayName = entityLabels.body.DisplayName;
     meta.DisplayCollectionName = entityLabels.body.DisplayCollectionName;
     meta.IconVectorName = entityLabels.body.IconVectorName;
     meta.Keys = entityLabels.body.Keys;
   } else if (entityLabels.failed) {
-    // A non-2xx is NOT "this table has no extra languages" — it is "we could not look". Recorded so
+    // A non-2xx is NOT "this table has no extra languages" - it is "we could not look". Recorded so
     // the caller can say so; see the catch below for why silence here is the wrong default.
     meta.labelReadFailed = entityLabels.failed;
-    // WHICH read failed is recorded too, because the two carry different things — this one the table's own labels (and with them
+    // WHICH read failed is recorded too, because the two carry different things - this one the table's own labels (and with them
     // its plural, which no other read carries), the one below the columns' labels with the flags and type names the column filters
-    // read — and a warning must say only what the read that failed carries (readModelApp).
+    // read - and a warning must say only what the read that failed carries (readModelApp).
     meta.tableLabelReadFailed = entityLabels.failed;
   }
   if (attributeLabels.byLogical) {
@@ -462,7 +462,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     // This read carries the SAME weight as the table-level one above: it is the only source of
     // multi-language labels for every non-primary COLUMN and for the primary attribute. Treating it
     // as "column descriptions are best-effort" was right when descriptions were all it fetched, and
-    // became wrong the moment labels rode along — a 403 here returns a spec whose columns are
+    // became wrong the moment labels rode along - a 403 here returns a spec whose columns are
     // single-language, with nothing saying so. Same recording, same reason.
     // `IsLogical` rides along for the synthetic-shadow filter in entityFromMetadata: a lookup's
     // formatted-name attribute (`<lookup>name`) reports IsCustomAttribute TRUE and AttributeType
@@ -479,19 +479,19 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     });
   }
   if (attributeLabels.failed) {
-    // Recorded, not swallowed — and it does NOT overwrite a table-level failure already recorded
+    // Recorded, not swallowed - and it does NOT overwrite a table-level failure already recorded
     // above, because the first reason is the more useful one to show and both describe the same
     // outcome for the operator: this table came back single-language.
     if (!meta.labelReadFailed) meta.labelReadFailed = attributeLabels.failed;
     meta.attributeReadFailed = attributeLabels.failed;
   }
   // Base-currency twins. `IsBaseCurrency` lives on MoneyAttributeMetadata, not on the base
-  // attribute type, so it needs its own CAST read — the same shape the option-set reads below use.
+  // attribute type, so it needs its own CAST read - the same shape the option-set reads below use.
   //
   // This is the only unambiguous way to recognise the `<money>_base` column Dataverse generates
   // beside every Money column. It reports no `AttributeOf`, is not logical, and is
   // `IsCustomAttribute: true`, so nothing else in the projection distinguishes it from a column the
-  // author wrote — and emitting it made a rebuild try to create a column the platform owns.
+  // author wrote - and emitting it made a rebuild try to create a column the platform owns.
   //
   // Best-effort on purpose: a failure leaves `IsBaseCurrency` absent on every attribute, and the
   // filter KEEPS an attribute whose flag it could not read. The cost of a failed read is the twin
@@ -511,7 +511,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // has to be: `OptionSet` can only be `$expand`ed through a type CAST, which the heterogeneous
   // `Attributes` collection cannot carry (see OPTION_SET_CASTS). Without it every Choice column
   // downloads WITHOUT a type, and a rebuild into a FRESH environment creates it as single-line
-  // Text while a rebuild into the ORIGINAL environment silently reuses the real column — an
+  // Text while a rebuild into the ORIGINAL environment silently reuses the real column - an
   // asymmetry that is much harder to notice than an outright failure.
   //
   // Merged onto the attribute list, never replacing it: the SDK's own projection supplies
@@ -523,7 +523,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // A cast that failed is recorded WITHOUT discarding what the other one returned.
   if (optionSets.failed) meta.optionSetReadFailed = optionSets.failed;
   // File and Image columns: the size each was made with, and whether an image is the table's primary one (readMediaColumns). Read
-  // AFTER the reads above, because only their type names say whether the table has such a column at all — a table without one
+  // AFTER the reads above, because only their type names say whether the table has such a column at all - a table without one
   // sends no more requests than it did before. A row of the File answer is taken only for a File column, and one of the Image answer
   // only for an Image column.
   const media = await readMediaColumns(sdk, logical, meta.attributes, concurrency);
@@ -544,7 +544,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // checks each of its columns against, so an answer that lacks one is said too (missingMediaDetail).
   if (Object.keys(media.answered).length) meta.mediaReadsAnswered = media.answered;
   if (Object.keys(media.failed).length) meta.mediaReadFailures = media.failed;
-  // The lists read in PART — a later page that could not be read, every row read kept — by listing (table-columns.js
+  // The lists read in PART - a later page that could not be read, every row read kept - by listing (table-columns.js
   // partialReadWarnings): kept apart from the failures above, whose warnings say what EVERY column of the table lost.
   const partialReads = { ...(attributeLabels.partial ? { columns: attributeLabels.partial } : {}), ...(optionSets.partial ? { choices: optionSets.partial } : {}), ...media.partial };
   if (Object.keys(partialReads).length) meta.partialReads = partialReads;

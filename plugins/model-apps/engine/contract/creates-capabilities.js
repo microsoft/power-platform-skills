@@ -3,19 +3,19 @@
 //
 // Every create site the build has is classified against ONE descriptor here. A descriptor says, for its kind:
 //   class      C  the SDK takes a caller-supplied id for the row, so the create can be sent with its stable identity (creates-identity.js);
-//              U  the platform enforces a unique key (a logical, schema or unique name), which already identifies the row — no id is
+//              U  the platform enforces a unique key (a logical, schema or unique name), which already identifies the row - no id is
 //                 injected, and recovery is the key's own exact match;
 //              N  neither: the SDK takes no id and no unique key applies, so a lost answer stays a documented residual;
 //              P  a package or job protocol (solution import) whose own ids and proofs are kept unchanged.
 //   semantic   a U kind that is a setter, not a row factory (appTheme): executed once, it answers what happened to its row by its
 //              key, never a row id, receipt or deletion authority.
-//   aggregate  the create writes more than one thing (a parent and children, a row and its state, membership or publication) — a
+//   aggregate  the create writes more than one thing (a parent and children, a row and its state, membership or publication) - a
 //              parent being present never proves the rest is.
 //   rootKind / keyParts / children   for C kinds, the identity literal and how its canonical key parts come from a VALIDATED
 //              declaration (never by splitting a locator string), and the slot rule of each child kind.
 //   idCarrier  where the id travels in the SDK's create (the artifact's own id field).
 //   reader     the saved-id reader that answers present / absent / unreadable for that id (the kind's own reconcile helper).
-//   native     the SDK's own exact-create recovery (`createRecovery: 'adoptExact'`) applies — views and Main forms only.
+//   native     the SDK's own exact-create recovery (`createRecovery: 'adoptExact'`) applies - views and Main forms only.
 //   gate       why the kind is NOT yet allocated ids, for a C kind whose safety still needs a live or SDK proof, or whose create also
 //              writes child rows that no binding or adoption contract of their own covers. The port refuses a gated kind with
 //              create-identity-unsupported rather than guessing.
@@ -172,7 +172,7 @@ const DESCRIPTORS = freezeDeep({
   membership: { class: 'P', aggregate: true, residual: 'Existing ownership and state proofs; an idempotent attach is not adoption authority.' },
 });
 
-// Things that look like creates in the source but are not separate rows this build creates — each with the reason. A future DIRECT
+// Things that look like creates in the source but are not separate rows this build creates - each with the reason. A future DIRECT
 // row create of any of them needs its own descriptor; this list is not an escape for one.
 const NON_ROW_EXCEPTIONS = freezeDeep({
   formCell: 'A form or dashboard cell is part of the saved form document (formxml), not a database row.',
@@ -228,7 +228,7 @@ function allocates(kind) {
 
 // One validated create intent: the catalog entry the port allocates from. `key` is the plan's locator for the create (what the call
 // site passes as `creates.run({ key })`); it is looked up, never parsed. `children` maps each child locator to its child kind and its
-// own validated declaration — the same entry supplies a composite create and any later create of that child.
+// own validated declaration - the same entry supplies a composite create and any later create of that child.
 function intentFor(kind, { key, scope, declaration, children = [], boundId } = {}) {
   const d = capabilityFor(kind);
   if (d.class !== 'C') throw createStop('create-identity-unsupported', `creates: ${kind} is not created with a caller-supplied id`);

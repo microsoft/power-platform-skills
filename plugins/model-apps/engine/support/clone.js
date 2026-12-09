@@ -4,15 +4,15 @@
 //
 // Plain data is: null, booleans, strings, numbers, arrays, objects, and Uint8Array. For those the copy is what structuredClone gives,
 // with this realm's prototypes whatever realm the value came from. The edges, decided:
-//   kept      -0, NaN and ±Infinity (JSON would write 0 and null); '__proto__' as an own key, defined, never assigned (an assignment
+//   kept      -0, NaN and +/-Infinity (JSON would write 0 and null); '__proto__' as an own key, defined, never assigned (an assignment
 //             would set the copy's prototype); an object with no prototype stays one (structuredClone gives it Object.prototype, and a
 //             null-prototype object is usually a lookup table that must not inherit 'constructor' or 'toString').
 //   copied    a value reached by two paths becomes two copies, as JSON would make it (structuredClone keeps one), so no part of a
 //             copy is an alias of another; a Uint8Array, a Buffer included, becomes a plain Uint8Array of its own bytes (bytes.js).
-//   refused   (SUPPORT_NOT_PLAIN_DATA) undefined, anywhere — JSON would drop it from an object and write null in an array, and either
+//   refused   (SUPPORT_NOT_PLAIN_DATA) undefined, anywhere - JSON would drop it from an object and write null in an array, and either
 //             silently changes what a caller meant; functions, symbols, BigInt; any object that is not an ordinary object or array (a
 //             class instance, Map, Set, Date, RegExp, Error, a boxed primitive, an Array subclass, any other typed array, ArrayBuffer,
-//             DataView, WeakMap, WeakRef …); an accessor property (reading it would run code); a non-enumerable property or a symbol
+//             DataView, WeakMap, WeakRef ...); an accessor property (reading it would run code); a non-enumerable property or a symbol
 //             key (a copy would drop it); an array hole, or an array property that is not an index.
 //   refused   (SUPPORT_CYCLE) a value that contains itself; (SUPPORT_TOO_DEEP) objects and arrays nested more than maxDepth deep;
 //             (SUPPORT_TOO_LARGE) more than maxNodes values in all; (SUPPORT_DETACHED_BYTES) a Uint8Array whose bytes cannot be
@@ -21,22 +21,22 @@
 //             number of at least 1, or a bytes, freeze, ownRealm or nullPrototype that is not a Boolean.
 //
 // ownRealm: true narrows plain data to THIS realm's: an object's prototype must be null or this realm's Object.prototype, an array's
-// this realm's Array.prototype, and bytes must inherit from this realm's Uint8Array.prototype — anything of another realm is refused
+// this realm's Array.prototype, and bytes must inherit from this realm's Uint8Array.prototype - anything of another realm is refused
 // (SUPPORT_NOT_PLAIN_DATA), checked by identity before any member of the value is read. For a boundary whose contract is that the
 // other side hands over data already made in this realm (the sdk port's realm rule, ports/sdk.js), where copying a live graph of
 // another realm would accept what the contract excludes. Without it, another realm's plain data is copied as described here.
 // nullPrototype: false refuses an object with no prototype (SUPPORT_NOT_PLAIN_DATA). Nothing about such an object names its realm,
 // so ownRealm alone cannot tell a local lookup table from a live one of another realm; a boundary that must prove the realm of
 // what it admits (the sdk port's results, transport/read-only-session.js) passes it. Everywhere else the default keeps it.
-// The bound, by option: maxDepth alone (the default, DEFAULT_MAX_DEPTH) bounds nesting. maxNodes bounds the number of values —
-// every object, array and leaf counts one — and given without maxDepth it is the only bound: the walk is iterative, so any depth
+// The bound, by option: maxDepth alone (the default, DEFAULT_MAX_DEPTH) bounds nesting. maxNodes bounds the number of values -
+// every object, array and leaf counts one - and given without maxDepth it is the only bound: the walk is iterative, so any depth
 // within the budget is copied without exhausting the call stack, and the budget bounds the work and the copy's size whatever the
 // shape. Both together bound both. freeze: true freezes each object and array of the copy as soon as it is filled, so a caller
 // that wants a frozen copy does not walk it a second time (a byte copy is not frozen: a typed array's elements cannot be).
 //
 // What an object IS is read from its internal slots, never from its prototype alone, because a prototype can be changed after the
 // object is made: Object.setPrototypeOf(new Date(0), null) is still a Date, and copying it as an empty object loses the date. Each
-// brand is asked of the intrinsic that reads that slot (Map's size getter, RegExp's source getter, ArrayBuffer's byteLength …),
+// brand is asked of the intrinsic that reads that slot (Map's size getter, RegExp's source getter, ArrayBuffer's byteLength ...),
 // captured when this module loads; each throws for anything without the slot and runs no code of the value's. A Date, an Error and
 // the arguments object are told by Object.prototype.toString's built-in tag instead (https://tc39.es/ecma262/#sec-object.prototype.tostring
 // reads it from the [[DateValue]], [[ErrorData]] and [[ParameterMap]] slots): Error and arguments have no method that reads their slot,
@@ -44,11 +44,11 @@
 // value is known to have no symbol key (so no Symbol.toStringTag of its own) and a null or Object.prototype prototype.
 // The prototype is then checked too, by what it is: an object's must be null or some realm's Object.prototype, an array's some realm's
 // Array.prototype. A realm's Object.prototype is recognised as an object with no prototype whose own `constructor` is a native function
-// named Object whose own non-writable `prototype` is it; a look-alike — a null-prototype `p` with `p.constructor = F` and
-// `F.prototype = p` — passed the old shape test and copied Object.create(p) as {}.
+// named Object whose own non-writable `prototype` is it; a look-alike - a null-prototype `p` with `p.constructor = F` and
+// `F.prototype = p` - passed the old shape test and copied Object.create(p) as {}.
 //
 // The brand probes are a stated list, not an exhaustive one: the built-ins named above, and nothing else. Another exotic object whose
-// prototype was replaced — an Intl.Locale set to Object.prototype, say — has none of the slots probed and no own properties, so it is
+// prototype was replaced - an Intl.Locale set to Object.prototype, say - has none of the slots probed and no own properties, so it is
 // copied as {}. So is a SharedArrayBuffer, a WeakRef or a FinalizationRegistry whose prototype was replaced: a host need not have
 // those constructors, so the engine does not name them to probe. The helper therefore requires ordinary data from the same runtime
 // (what JSON.parse or an object literal builds, and Uint8Array); with its own prototype every such object is refused, as above.
@@ -62,7 +62,7 @@
 // for an unbounded walk.
 //
 // ADOPTED (adopt: true, with freeze: true and bytes: false): the value is its own copy, checked by the same walk and frozen in
-// place, object by object, instead of copied — the same refusals at the same paths, the same bounds, and a result that is the value
+// place, object by object, instead of copied - the same refusals at the same paths, the same bounds, and a result that is the value
 // itself. It is for a value whose maker hands it over and keeps no reference to it, and that it made entirely of fresh objects
 // and lists of this realm, filled index by index and key by key with data properties (the Node host's encoding of a command
 // line's request, scripts/host/engine-node-core.js): the brand probes, which tell an exotic object whose prototype was replaced,
@@ -73,7 +73,7 @@
 // MADE HERE (made: a WeakSet the caller keeps for one run): a frozen copy this module made (freeze: true, copied or adopted) holds
 // only objects and lists it made or adopted, and none can be changed, so none has a slot to find. Its top value and that value's
 // own members are put in `made` (a few entries per copy, held no longer than the copy), and a later copy, given the same set, OF
-// one of them — an operation's mutable copy of its frozen input, engine/snapshot.js — skips the brand probes for everything under
+// one of them - an operation's mutable copy of its frozen input, engine/snapshot.js - skips the brand probes for everything under
 // it: the same walk, the same checks, the same result, without throwing and catching up to thirteen TypeErrors per object (seconds
 // for a spec of a hundred thousand rows). The set is the caller's, never this module's, so one run's copies say nothing to another.
 //
@@ -82,7 +82,7 @@
 // the walk stops where a read session's copy stops), before anything else has seen it (the HTTP client's answer bodies,
 // transport/http-client.js `noteParsed`). JSON.parse makes only ordinary objects and lists of this realm, so none of them
 // has a slot to find, whatever is done to it afterwards: a later copy given the same set skips the thirteen slot probes for each
-// object that is IN the set, one by one — never for what is under it, so a member put in place of a parsed one after the parse is
+// object that is IN the set, one by one - never for what is under it, so a member put in place of a parsed one after the parse is
 // probed as any other. Its prototype, keys, descriptors, realm, tag and the bounds are checked as before; only the slot probes are
 // skipped. An object JSON.parse did not make is never in the set (the set is the caller's, and no value can name itself into it),
 // so nothing a value carries can skip them.
@@ -134,7 +134,7 @@ const TAGGED = Object.freeze({ '[object Date]': 'a Date', '[object Error]': 'an 
 
 // What the tag decision makes of `value` (TAGGED above), or undefined. Kept apart from the slot probes: it is no probe, it throws
 // nothing for an ordinary object, and it also answers what an object's prototype chain says of it (a `Symbol.toStringTag` of
-// 'Date'), which a parsed object can be made to say after the parse — so a parsed object is still asked (PARSED HERE above).
+// 'Date'), which a parsed object can be made to say after the parse - so a parsed object is still asked (PARSED HERE above).
 function taggedAs(value) {
   return TAGGED[apply(objectToString, value, [])];
 }
@@ -221,7 +221,7 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, parsedHe
 
 // The caller's `parsed` record (PARSED HERE above), read ONLY as an own data property of `options`: a record an options object
 // inherits (a member planted on Object.prototype reaches every frozen bound, a read session's included) names nothing here, and a
-// getter is never run — an own accessor is refused as no WeakSet. Undefined when there is none.
+// getter is never run - an own accessor is refused as no WeakSet. Undefined when there is none.
 function ownParsed(options) {
   if (options === null || (typeof options !== 'object' && typeof options !== 'function')) return undefined;
   const descriptor = Object.getOwnPropertyDescriptor(options, 'parsed');

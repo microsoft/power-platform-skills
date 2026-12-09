@@ -11,10 +11,10 @@
 //   | Account Overview | account-overview.tsx | Show account highlights | account |
 //
 // planSection(plan, 'Pages') is the text between that heading and the next `## ` heading, trimmed; the heading matches whatever
-// its letter case, and only at level two — a `### Pages (2 total)` preview heading is not one (genpage-plan-semantics.js reads the
-// preview's own levels). findMarkdownTable(text, ['Page', 'File']) is the first `| … |` line whose cells include every named
+// its letter case, and only at level two - a `### Pages (2 total)` preview heading is not one (genpage-plan-semantics.js reads the
+// preview's own levels). findMarkdownTable(text, ['Page', 'File']) is the first `| ... |` line whose cells include every named
 // column (letter case ignored) with the lines from it on; parseMarkdownRows(text, columns) is that table's rows below its
-// delimiter row, keyed by the lower-cased header, up to the first line that is not a `| … |` row. An all-empty row is skipped.
+// delimiter row, keyed by the lower-cased header, up to the first line that is not a `| ... |` row. An all-empty row is skipped.
 
 function planSection(plan, heading) {
   if (!plan) return null;

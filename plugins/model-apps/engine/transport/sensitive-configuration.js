@@ -4,7 +4,7 @@
 // The SDK keeps a local copy of every artifact it creates, pushes or fetches: the artifact itself and a metadata file holding
 // the snapshot it last synced, under keys like
 //   ['environment-variables', '<id>.json']                          the artifact
-//   ['.metadata', 'environment-variables', '<id>.meta.json']        { etag, snapshot: <the artifact as fetched>, … }
+//   ['.metadata', 'environment-variables', '<id>.meta.json']        { etag, snapshot: <the artifact as fetched>, ... }
 //   ['connection-references', '<id>.json']                          the artifact
 //   ['.metadata', 'connection-references', '<id>.meta.json']        likewise
 // For an environment variable that copy is its definition AND its value: `defaultValue`, `schema`, `currentValue.value`
@@ -12,25 +12,25 @@
 // A file-backed storage wrote all of it to disk: into the build's throwaway configuration workspace while it lived (and for
 // good if the process died before its cleanup), and into the app folder's `.maker-workspace` whenever `build --verify` read
 // the items back. The SDK needs the copy within the run (a create writes it and then pushes it; a fetch writes the server's
-// copy and the caller reads it back), so the copy is not withheld from the SDK — it is kept in memory instead.
+// copy and the caller reads it back), so the copy is not withheld from the SDK - it is kept in memory instead.
 //
 // What this wrapper changes, and only for the keys of those two kinds (the artifact folder and its `.metadata` folder):
 //   - writeTextAtomic stores the text in this wrapper's memory, never in the storage;
 //   - readText / exists answer from that memory only;
 //   - deleteFile / deleteByPrefix drop the memory entries too, and still reach the storage, exactly as the SDK asked (the SDK
-//     deletes only its own artifact's exact keys, or a prefix it chose — as it did before this wrapper existed).
+//     deletes only its own artifact's exact keys, or a prefix it chose - as it did before this wrapper existed).
 // Every other key (the manifest, the other kinds, entity metadata) is the storage's own, exactly as before. The manifest
 // keeps one entry per artifact ({ type, id, name, entityLogicalName, isDirty }), which holds no value; an entry whose files
-// are not read reads as an artifact with no local copy and no baseline — the SDK's diff answers no change for it — which is
+// are not read reads as an artifact with no local copy and no baseline - the SDK's diff answers no change for it - which is
 // what a fresh run of the build used to find in its throwaway workspace anyway.
 //
 // Copies an earlier plugin version left on disk. This wrapper never deletes one on its own, and never hides one that may hold
 // work: before the FIRST access (read, exists, write or delete) to an artifact's two keys, it reads that artifact's copy and
-// metadata from the storage and lets the SDK go on without them only when they prove the copy is what the server last held —
+// metadata from the storage and lets the SDK go on without them only when they prove the copy is what the server last held -
 // both files present, both JSON, and the copy structurally equal to the metadata's `snapshot`, which is the SDK's own test
 // (VersionManager.isDirty: `!deepEqual(meta.snapshot, artifact)`; a copy with no metadata is a creation never sent). Anything
-// else — a copy that differs from its snapshot, a copy with no snapshot, a snapshot with no copy (which the SDK's diff
-// reports as a removal), a file that is not JSON, or a file that cannot be read at all (locked, denied) — is refused with
+// else - a copy that differs from its snapshot, a copy with no snapshot, a snapshot with no copy (which the SDK's diff
+// reports as a removal), a file that is not JSON, or a file that cannot be read at all (locked, denied) - is refused with
 // LEGACY_COPY_CODE and a message that names the files and what to do, and quotes none of their content. The SDK used to
 // report such a copy as an unsent change; hiding it would have made it read as clean. A refusal is not remembered: the next
 // access checks again, so once the obstruction is gone (the file unlocked, or removed by the maker) the run goes on. Only a
@@ -46,7 +46,7 @@
 // This module is the pure part: the wrapper, the pair check and the warning's wording. Listing a file-backed storage's folders
 // reads the disk, so that stays with the Node host (host/workspace-configuration-memory.js), which re-exports everything here.
 
-// The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.v2.core.cjs, the workspace's kind → folder map).
+// The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.v2.core.cjs, the workspace's kind -> folder map).
 const SENSITIVE_FOLDERS = Object.freeze(['environment-variables', 'connection-references']);
 const METADATA_FOLDER = '.metadata';
 const LEGACY_COPY_CODE = 'WORKSPACE_LEGACY_CONFIGURATION_COPY';

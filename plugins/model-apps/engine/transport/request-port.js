@@ -29,8 +29,8 @@ const missingVerb = (core) => (method, why) => new core.InvalidArgumentError(`Th
 
 // THE REFUSAL OF A MISSING REQUIRED VERB, AT EVERY READ OF IT. A request on its way to the host's client reads the client's verb
 // a fixed number of times, as it always did: the worded transport (engine/transport/dataverse-shim.js wordedClient) checks it, then
-// calls it; and a transport between the worded one and the host's client — the send-once transport of a typed SDK
-// (push-result.js sendsWritesOnce), a call entry's gated transport (gatedTransport below) — reads it once more, to call it. A
+// calls it; and a transport between the worded one and the host's client - the send-once transport of a typed SDK
+// (push-result.js sendsWritesOnce), a call entry's gated transport (gatedTransport below) - reads it once more, to call it. A
 // required verb that is not callable at any of those reads is the typed refusal CLIENT_VERB_MISSING instead of the TypeError the
 // call made: only WHAT fails changes, never WHEN anything runs.
 //
@@ -56,8 +56,8 @@ class Declinable extends Stamp {
   }
 }
 const declinable = (publicSend, sendWithDecline) => new Declinable(publicSend, sendWithDecline);
-// `client[verb](...args())`, as JavaScript evaluates it — the method is read, then the arguments are made (they can throw first),
-// then a method that is not a function fails, and one that is is called on `client` — except that the failure is `decline()`, and a
+// `client[verb](...args())`, as JavaScript evaluates it - the method is read, then the arguments are made (they can throw first),
+// then a method that is not a function fails, and one that is is called on `client` - except that the failure is `decline()`, and a
 // declinable verb is handed `decline` so that its own read of the verb beneath it declines too.
 function dispatchVerb(client, verb, args, decline) {
   const fn = client[verb];
@@ -67,8 +67,8 @@ function dispatchVerb(client, verb, args, decline) {
   if (declining !== null) return declining(decline, ...made);
   return Reflect.apply(fn, client, made);
 }
-// The refusal itself: a fresh SdkError for each declined dispatch. It says what the engine did with ONE request — it sent nothing for
-// it — and no more: a transport view above the engine (a `withTransport` wrap) may have sent that request on its own and re-thrown
+// The refusal itself: a fresh SdkError for each declined dispatch. It says what the engine did with ONE request - it sent nothing for
+// it - and no more: a transport view above the engine (a `withTransport` wrap) may have sent that request on its own and re-thrown
 // the refusal, a client's own method can reject with a copy of it or with the very object, and a push that ends in it may have made
 // other requests first (an app push makes two POSTs). So nothing reads it to decide whether a push sent a write: when the SDK
 // reports `unknown` with CLIENT_VERB_MISSING as its error, the push adapter returns PUSH_OUTCOME_UNKNOWN with that refusal as its
@@ -103,8 +103,8 @@ const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-requ
 // the transport is known by construction, not by reading the SDK's rules or its error: the request call hands a request to its
 // transport synchronously, inside the call (no view of this connection has a `beforeSend`, the one await before a send), so the
 // port's own transport (`noting`, below) marks the call that is open while it is handed one. A call that returns unmarked was
-// refused before sending and can never send later; a marked one has reached the transport, and whatever it answers — a failure
-// included — is its answer, never sent again. So a request is sent once: by the request call, or else by the raw client.
+// refused before sending and can never send later; a marked one has reached the transport, and whatever it answers - a failure
+// included - is its answer, never sent again. So a request is sent once: by the request call, or else by the raw client.
 // `host` is the session's SDK host functions (transport/sdk-host.js), given to this connection as to the session's, when there are any.
 function createRequestPort(core, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, callEntryOf, host, kept, worded }) {
   let base;
@@ -165,8 +165,8 @@ function createRequestPort(core, { instanceUrl, httpClient, solutionUniqueName, 
     carry: carrying,
     // The calls the raw client keeps (the solution-less view of it for a client without the solution): a $batch change set (the
     // SDK writes its own boundary and parts), a binary PATCH (the request call takes a JSON body only) and a next-page link the
-    // service handed back (`getAbsolute`: the raw client's own same-origin check and words, and the link sent as written — a
-    // default port written out, a fragment, a trailing space, a path outside the Web API root — where the request call checks a
+    // service handed back (`getAbsolute`: the raw client's own same-origin check and words, and the link sent as written - a
+    // default port written out, a fragment, a trailing space, a path outside the Web API root - where the request call checks a
     // link more strictly). They are made here, by the port the facade attaches, and not in the seam: a read-only operation's static
     // send walk (scripts/tests/teardown-plan-read-inventory.test.js) follows the seam, and a send of a value it cannot trace, or a
     // write, that it reaches there fails it.

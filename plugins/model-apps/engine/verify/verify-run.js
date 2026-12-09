@@ -1,11 +1,11 @@
 'use strict';
 // The verification of a deployed app, for a spec app.verify accepted (engine/operations/app-verify.js): the workspace check, the reads and
-// the comparison, the optional component inspection, and the disposal of what the run opened — in that order, whatever fails. It prints
+// the comparison, the optional component inspection, and the disposal of what the run opened - in that order, whatever fails. It prints
 // nothing but its warnings (through `warn`) and answers { report, components }: `report` is the comparison pass's, `components` the
 // --inspect-components answer (undefined without it).
 //
-// Every machine effect — the workspace folder, the HTTP client and its token, the throwaway SDK workspaces, the page backend, the workspace
-// records, the comparison pass itself — is the host's, through the environment port (engine/contract/app-verify-ports.js). The run takes
+// Every machine effect - the workspace folder, the HTTP client and its token, the throwaway SDK workspaces, the page backend, the workspace
+// records, the comparison pass itself - is the host's, through the environment port (engine/contract/app-verify-ports.js). The run takes
 // exactly those members first, before its first effect, so a host that leaves one out is refused by name (PORT_MISSING) with nothing sent.
 // No Node built-in, no ambient read, no module state.
 
@@ -22,7 +22,7 @@ const READER_PORTS = Object.freeze(Object.fromEntries(READER_HOST_MEMBERS.map((m
 
 // Runs the inspection with the run's SDK (GETs of the tables' `appaction` rows only) and answers what verify prints: `ok`,
 // the counts and one line per control that did not pass. It never throws: an inspection that cannot run is a failed
-// requested check, reported by its code and HTTP status (findingOf — never the service's words). The helper is loaded only
+// requested check, reported by its code and HTTP status (findingOf - never the service's words). The helper is loaded only
 // here, so a verify without the flag reads nothing it did not read before.
 async function inspectComponents(sdk, spec) {
   const commands = componentTargetsFor(spec);
@@ -44,18 +44,18 @@ async function inspectComponents(sdk, spec) {
  * @param {object} environment the environment port (VERIFY_RUN_PORTS)
  */
 async function verifyDeployment(args, context, environment) {
-  // The ports first — the environment's members, then the reader host it answers, each read once — before the arguments are read or
+  // The ports first - the environment's members, then the reader host it answers, each read once - before the arguments are read or
   // anything is done; the reader is handed what was taken here.
   const host = takePorts('verify', { environment }, RUN_PORTS).environment;
   const readerHost = takePorts('verify: the reader host', host.readerHost(), READER_PORTS);
   const { env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect } = args;
   const { warn, auth } = context;
-  // The auth the run's HTTP client takes, made by the host now — once the host is ready and before the workspace is looked at — where a
+  // The auth the run's HTTP client takes, made by the host now - once the host is ready and before the workspace is looked at - where a
   // host that turns the run's tokens into its client's token getter has always made that getter.
   const clientAuth = host.clientAuth(auth || {});
   // Only the build's baseline is READ from the workspace, so nothing is created: a folder that does not exist (or cannot be
   // inspected) is simply one with no baseline. A LINK at the folder is still refused, as everywhere else the plugin
-  // takes a workspace — the baseline would be read from wherever the link points.
+  // takes a workspace - the baseline would be read from wherever the link points.
   try {
     host.checkWorkspace(workspaceDir);
   } catch (err) {
@@ -71,7 +71,7 @@ async function verifyDeployment(args, context, environment) {
   let components;
   let genpage;
   try {
-    // The page backend works in a throwaway workspace of its own, made when the first page is read (an app with no pages makes none) — not
+    // The page backend works in a throwaway workspace of its own, made when the first page is read (an app with no pages makes none) - not
     // in this run's. A page read the pass gave up on can still be running when the pass ends, and only a workspace the backend made itself is
     // one it can close: through its dispose() that read can neither write into the folder once it is removed nor put it back.
     // The run's HTTP client is shared, so the Azure CLI token is too.
@@ -93,8 +93,8 @@ async function verifyDeployment(args, context, environment) {
   } finally {
     // Before the result is printed: the command's result ends the process, so a cleanup placed after it never ran.
     // The backend first, and awaited: a page read the pass gave up on can still be running, and its workspace is closed and removed once the storage
-    // calls it had under way have settled — so nothing it does later can put the page's source back in the temp directory. dispose() joins the cleanup
-    // the reader's end of the page reads started and gave up waiting for, so this answers only once every workspace is gone — or, at the bound, says
+    // calls it had under way have settled - so nothing it does later can put the page's source back in the temp directory. dispose() joins the cleanup
+    // the reader's end of the page reads started and gave up waiting for, so this answers only once every workspace is gone - or, at the bound, says
     // which is not (a backend that cannot answer must not hold the process for ever, and must not be reported as done while a page's source is on disk).
     try {
       if (genpage && typeof genpage.dispose === 'function') {

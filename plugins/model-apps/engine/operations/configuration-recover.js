@@ -1,5 +1,5 @@
 'use strict';
-// configuration.recover — inspect a workspace's interrupted default configuration creates, prepare a resolution and resolve it
+// configuration.recover - inspect a workspace's interrupted default configuration creates, prepare a resolution and resolve it
 // (accept-current, defer, cancel-unsent), or move an unreadable receipt aside (quarantine-unreadable). The command line's
 // scripts/configuration-recovery.js, as an engine operation. It reads the environment with GETs only and never creates, updates or
 // deletes a service row; what it CHANGES is local: the app workspace's create receipt, a quarantine pair, and the build lease's lock.

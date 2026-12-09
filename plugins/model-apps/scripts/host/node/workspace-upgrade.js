@@ -3,13 +3,13 @@
 //
 // The SDK keeps an app folder's saved copies, and the record of what each one was last synced from, in `.maker-workspace`. Its
 // manifest says which layout the folder is in:
-//   format 1   { "instanceUrl": "https://contoso.crm.dynamics.com", "createdAt": "…", "artifacts": [ … ], "schemaVersion": 1 }
+//   format 1   { "instanceUrl": "https://contoso.crm.dynamics.com", "createdAt": "...", "artifacts": [ ... ], "schemaVersion": 1 }
 //              each copy's sync record is kept inside its `.metadata/<type>/<id>.meta.json`
-//   format 2   { …, "schemaVersion": 2, "baselineMigration": "complete" }
+//   format 2   { ..., "schemaVersion": 2, "baselineMigration": "complete" }
 //              each record has a file of its own, `.metadata/<type>/<id>.baseline.json`, beside the meta file
 // An SDK that writes format 2 upgrades a format-1 folder the first time it checks the folder is bound to its environment, one way: it
 // reads and checks every record first and writes nothing if one is refused, then stamps the manifest
-//   { …, "schemaVersion": 2, "baselineMigration": "pending" }
+//   { ..., "schemaVersion": 2, "baselineMigration": "pending" }
 // writes each record's new file and the meta file that now points at it, and stamps "complete". A run stopped after "pending" resumes
 // at the next check: the SDK sees "pending" and finishes the records. An SDK that writes format 1 refuses a format-2 folder
 // (INCOMPATIBLE_WORKSPACE) before it reads or writes anything else, so after the upgrade an earlier version of the plugin cannot open
@@ -18,7 +18,7 @@
 //
 // Three things follow, one per export:
 //   overlayStorage      a read-only command that opens the folder through the SDK (the configuration recovery's comparison of a
-//                       copy) must not upgrade it — upgrading is a one-way change to a folder the command only reads. Its writes
+//                       copy) must not upgrade it - upgrading is a one-way change to a folder the command only reads. Its writes
 //                       stay in this process's memory while the SDK upgrades, so the command reads the folder as upgraded and the
 //                       disk keeps every byte. Any other write is refused as the caller's read-only store always refused it.
 //   announcingStorage   a build with --apply is the writer. It holds the app's build lease (host/app-operation-lease.js) when it
@@ -56,8 +56,8 @@ const PENDING_PAGE = /^page-ownership\.pending\.[0-9a-f]{64}\.json$/;
 // The SDK's storage keys are arrays of path segments: ['manifest.json'], ['.metadata', 'views', '<id>.baseline.json'].
 const isManifest = (key) => Array.isArray(key) && key.length === 1 && key[0] === MANIFEST;
 const keyOf = (key) => [].concat(key).join('/');
-// Whether a manifest's text is the SDK's "pending" stamp. Any other text — format 1, "complete", a fresh folder's first manifest,
-// text that is not JSON — is not.
+// Whether a manifest's text is the SDK's "pending" stamp. Any other text - format 1, "complete", a fresh folder's first manifest,
+// text that is not JSON - is not.
 function stampsPending(text) {
   try {
     const manifest = JSON.parse(text);
@@ -68,7 +68,7 @@ function stampsPending(text) {
 }
 
 // A store over `storage` whose writes, once the SDK has started an upgrade, stay in memory. Until then every write and delete is
-// `refuse(member, key)` — the caller's own refusal, so a read-only command behaves exactly as it did — and every read goes straight
+// `refuse(member, key)` - the caller's own refusal, so a read-only command behaves exactly as it did - and every read goes straight
 // to `storage`, returning its own promise: nothing about a read changes, not even when it settles. The upgrade has started when the
 // SDK writes the "pending" stamp, or when the manifest on disk already holds it (an upgrade another run stopped part way, which the
 // SDK finishes without stamping again). From then on a write is kept in memory, a read of a key written or deleted here answers from
@@ -141,15 +141,15 @@ function readJson(file) {
 }
 // A JSON object, as every record here is written: not null, not a list.
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-// Whether `record` names the app `app` (lower case) — a record naming no app names none.
+// Whether `record` names the app `app` (lower case) - a record naming no app names none.
 const namesApp = (record, app) => typeof record.appUniqueName === 'string' && record.appUniqueName.toLowerCase() === app;
 // Whether the record of creates `record` holds is this app's, or holds none: `creates` is the member that lists them, which must be
 // an object like the plugin writes it. Anything else could be a create that has not settled.
 const settledOrOwn = (record, app, creates) => isRecord(record) && isRecord(record[creates]) && (namesApp(record, app) || Object.keys(record[creates]).length === 0);
 
 // What in the folder `workspaceDir` the build of `appUniqueName` cannot show to be its own or finished, as the words of a refusal; null when
-// there is nothing. It fails closed: whatever it cannot attribute to this app and this build — a file it cannot read, a record that
-// names no app or is not shaped as the plugin writes it — is counted as another's work. Read synchronously, at the top level of the
+// there is nothing. It fails closed: whatever it cannot attribute to this app and this build - a file it cannot read, a record that
+// names no app or is not shaped as the plugin writes it - is counted as another's work. Read synchronously, at the top level of the
 // folder, where the plugin keeps its own files beside the SDK's:
 //   app-build.<sha256>.lock                    a build's lease (app-operation-lease.js). This build holds its own one; any other is
 //                                              another app's build, which may be running now.
@@ -158,13 +158,13 @@ const settledOrOwn = (record, app, creates) => isRecord(record) && isRecord(reco
 //                                              a writer it cannot account for.
 //   <any>.lock.reclaim                         another process taking over a lease it found stale (app-operation-lease.js,
 //                                              configuration-create-state.js), even this app's: it is not this build.
-//   page-ownership.pending.<sha256>.json       a page create not yet proved, { "appUniqueName": "contoso_app", … }: another app's is
+//   page-ownership.pending.<sha256>.json       a page create not yet proved, { "appUniqueName": "contoso_app", ... }: another app's is
 //                                              that app's unfinished work (this app's own is this build's to finish).
 //   dashboard-publication.<sha256>.json        a dashboard create journal (dashboard-create-journal.js),
-//                                              { "appUniqueName": "contoso_app", "entries": { "<name>": { … } }, … }: another app's with
+//                                              { "appUniqueName": "contoso_app", "entries": { "<name>": { ... } }, ... }: another app's with
 //                                              entries may still hold a create that has not settled.
 //   dashboard-creation.<sha256>.json           the same for the releases before that journal (dashboard-creation-records.js),
-//                                              { "appUniqueName": "contoso_app", "dashboards": { "<name>": { "id": "…" } }, … }.
+//                                              { "appUniqueName": "contoso_app", "dashboards": { "<name>": { "id": "..." } }, ... }.
 //   last-applied.json                          the baseline of the last apply, a JSON object; anything else cannot be shown to be finished.
 // A build that names no app (a spec without one) can show nothing to be its own, so it is refused whatever the folder holds.
 function workInProgress(workspaceDir, appUniqueName) {
@@ -200,8 +200,8 @@ function workInProgress(workspaceDir, appUniqueName) {
 
 // The writer's store: `storage` itself, except that the SDK's FIRST "pending" stamp is preceded by the check above and the one notice.
 // A refusal is thrown before that write is made, and the SDK writes nothing before it (it checks every record first), so the folder is
-// left exactly as it was; a stamp written again after a refusal is checked again, never let through. A stamp the SDK does not write — a
-// folder already upgraded, a fresh one, an SDK that writes format 1, or an upgrade another run stopped after its stamp — passes through
+// left exactly as it was; a stamp written again after a refusal is checked again, never let through. A stamp the SDK does not write - a
+// folder already upgraded, a fresh one, an SDK that writes format 1, or an upgrade another run stopped after its stamp - passes through
 // untouched, and nothing is said. The app's name is read from `spec` only when an upgrade starts: a writer opened without a named spec (a
 // test, a host probe) must not fail for a check it never needs, and one that names no app is refused when it would upgrade.
 function announcingStorage(storage, { workspaceDir, spec, warn = (message) => process.stderr.write(`\u26a0 ${message}\n`) }) {

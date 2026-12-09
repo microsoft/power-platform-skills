@@ -7,7 +7,7 @@
 // whole or not at all. When the change set's answer is lost (a dropped connection, an unreadable response) the SDK does
 // not re-send it and reports, in PushResult.warnings:
 //   APP_PIN_OUTCOME_UNKNOWN: App '<app id>': the change set adding its components was sent, but <reason>; it may have
-//   committed, and nothing was re-sent. The app token held is kept — …
+//   committed, and nothing was re-sent. The app token held is kept - ...
 // Before this helper the build reported that warning and moved on, so a lost pin left the app without some of its
 // components until the NEXT build. Here the build settles it in the same run, with at most ONE more push:
 //   1. re-fetch the app (overwrite), so a concurrent header/navigation change is kept and no stale copy is replayed;
@@ -96,7 +96,7 @@ function pinIntentOf(artifact) {
 // Every row of an enumeration must name its record by GUID. These reads say what the app is EXPECTED to hold, so a row
 // that cannot be placed is never dropped: dropping it would shrink the expectation, and a lost pin of that component would
 // read as complete. A well-formed empty `value: []` is a valid answer (the table has none).
-//   { "value": [ { "savedqueryid": "66666666-…" }, {}, { "savedqueryid": "not-a-guid" }, null ] }   <- rows 2, 3 and 4 refuse
+//   { "value": [ { "savedqueryid": "66666666-..." }, {}, { "savedqueryid": "not-a-guid" }, null ] }   <- rows 2, 3 and 4 refuse
 async function idsRead(client, path, key, label) {
   const rows = await collectionRows(client, path, label, { code: 'APP_PIN_UNCONFIRMED' });
   return rows.map((row, index) => {
@@ -134,11 +134,11 @@ async function intendedKeys(client, intent) {
   return keys;
 }
 
-// The app's CURRENT-layer membership, every component type, every page — the published layer alone would miss a pin
+// The app's CURRENT-layer membership, every component type, every page - the published layer alone would miss a pin
 // that is saved but not yet published. A row with no GUID object id or a non-integer type makes the read incomplete
 // rather than shorter (the same rule as the SDK's pin gate):
 //   GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <layer>
-//   { "value": [ { "objectid": "11111111-…", "componenttype": 1 }, { "objectid": "{22222222-…}", "componenttype": 60 } ] }
+//   { "value": [ { "objectid": "11111111-...", "componenttype": 1 }, { "objectid": "{22222222-...}", "componenttype": 60 } ] }
 async function currentMembership(client, appId) {
   const layer = await currentAppLayer(client, appId);
   if (!layer.ok) throw recoveryError('APP_PIN_UNCONFIRMED', `the app's current layer could not be read (${layer.reason})`);
@@ -201,7 +201,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
     await pinDeclaredArtifacts(provision, appId, { forms: intent.forms, views: intent.views, charts: intent.charts, dashboards: intent.dashboards });
     second = await push();
   } catch (error) {
-    // A repair push the SDK answers final — its answer lost, or saved and not recorded — is what the repair answers: it is never
+    // A repair push the SDK answers final - its answer lost, or saved and not recorded - is what the repair answers: it is never
     // sent again, so it is thrown as it came (its facts and its never-retry rule with it) rather than folded into the earlier
     // push's success, which the build would then accept as saved and publish. The vendored bundle marks no answer final.
     if (neverResend(error)) throw error;

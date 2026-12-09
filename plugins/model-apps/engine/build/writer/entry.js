@@ -27,7 +27,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   let ports = takeWriterPorts('runSdkBuild', givenPorts);
   const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
   // The makers of what the attempt uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS): its publication barrier, the
-  // command states' observer, the pages part's page backend and the ambient route's theme run — the composition's, called where the
+  // command states' observer, the pages part's page backend and the ambient route's theme run - the composition's, called where the
   // attempt made its own before, so each is the same object made at the same moment. The last two a host may leave out (below).
   const defaults = takeWriterDefaults('runSdkBuild', givenDefaults);
   // On the engine route the body reads and sends only through what the lease hands it, so it refuses before anything is read: a command
@@ -45,7 +45,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   if (commandStateSpecError) throw commandStateSpecError;
   spec = refuseWhatTheBuildWillCall(spec, opts, ops !== undefined, ports, defaults);
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
-  // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
+  // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request - not
   // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
   // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
   // source answering the bytes that were checked (a source saved again after this read is not the one built).
@@ -76,12 +76,12 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
 // `atInvocationStart`: the check runs before the root has handed the build its page backend (`opts.genpage`), so the default maker of
 // one is not asked for: the body's own check asks for it, once the options show whether the root handed one. And the invocation's apply
 // opens the managed binding store through its own opener and hands it to the build (engine/build/apply-body.js `bindingGroups`), so the
-// store's members are not checked here: that opener takes them, and refuses one the host left out, when it opens the store — after the
+// store's members are not checked here: that opener takes them, and refuses one the host left out, when it opens the store - after the
 // sign-in check, as before this check existed.
 function refuseWhatTheBuildWillCall(spec, opts, engineRoute, ports, defaults, { atInvocationStart = false } = {}) {
   const may = (phase) => opts.apply && (opts.phases || PHASES).includes(phase);
   // A composition that handed no page backend maker or no theme run (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED), for a build that
-  // will call it, is refused here, typed as the member refuses (PORT_MISSING, never retried), before the lease and before any request —
+  // will call it, is refused here, typed as the member refuses (PORT_MISSING, never retried), before the lease and before any request -
   // not in the step that calls it, after the solution, the tables and the app were written. What the build will call is read from the
   // spec and the options as the steps read them: the pages phase makes a backend for declared pages unless `opts.genpage` hands one
   // (engine/build/writer/steps.js pagesStep), and the app step asks the theme run for a declared theme on the ambient route only (the engine
@@ -90,7 +90,7 @@ function refuseWhatTheBuildWillCall(spec, opts, engineRoute, ports, defaults, { 
   // Asked only of a member the host did not hand: the command line hands them all, so nothing more of its spec or options is read.
   const declares = (read) => { try { return Boolean(read()); } catch { return false; } };
   // ONE view of the declarations for the check and the phases: each top-level key of the spec the check reads is read once, and the
-  // phases are handed what was checked — every later read of that key answers it (or throws what it threw) — so a family that answered
+  // phases are handed what was checked - every later read of that key answers it (or throws what it threw) - so a family that answered
   // nothing here is built as nothing, never refused after the build's first writes because a later read answered entries. A key the
   // check did not read, and everything inside a value, is read by the phases as it always was. Only a host that left a member out is
   // checked, so the command line's spec is never wrapped.
@@ -115,7 +115,7 @@ function refuseWhatTheBuildWillCall(spec, opts, engineRoute, ports, defaults, { 
       return view[key];
     },
   });
-  // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are used by an apply only (a dry run returns its plan
+  // The managed settlements (WRITER_DEFAULTS managedContract ... stableCreates) are used by an apply only (a dry run returns its plan
   // before any part settles), each as its part uses it. The contract's group: by the run's managed table publisher, made when the apply
   // has a binding store and its provisioning client a dataverse client (engine/build/writer/run-form-retirement.js), and by the
   // dashboards phase's confirmation of a stored dashboard's uncertain publish, which needs a store too. Whether a store opens is the
@@ -146,14 +146,14 @@ function refuseWhatTheBuildWillCall(spec, opts, engineRoute, ports, defaults, { 
     viewRecovery: () => Boolean(opts.apply) && reachesViews(may) && declares(() => managesTables(mayStore(), requestClientOf(opts.provisionSdk || opts.sdk))),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
-  // The managed binding store's members (engine/ports/managed-bindings-store.js), taken here — read, once, and kept for every later
-  // attempt of this entry by the port's holder, or their refusal kept — only by an apply that opens its own store (the opener's rule,
+  // The managed binding store's members (engine/ports/managed-bindings-store.js), taken here - read, once, and kept for every later
+  // attempt of this entry by the port's holder, or their refusal kept - only by an apply that opens its own store (the opener's rule,
   // mayStore, as the defaults' check asks it): a store that lacks one is refused typed (PORT_MISSING), before the lease and any request.
   // Every other build reads none of them, as before the store had thirteen: a getter's side effect does not run, and nothing is kept
   // from a build that did not use the store, so a dry run before an apply on the same sealed pair leaves that apply's take to the apply.
   // Asked first, by property descriptor and running no getter (storeAsksNothing): a store whose thirteen members are plain functions
   // cannot be refused, so nothing more of the spec or the options is read for it (the command line's store, whose spec is never
-  // wrapped) — the openers take its members themselves, before they read anything, when the build opens it.
+  // wrapped) - the openers take its members themselves, before they read anything, when the build opens it.
   if (!atInvocationStart && !storeAsksNothing(ports.stores.managedBindings) && opts.apply && !opts.bindingGroups && mayStore()) takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
   return checked.size > 0 ? view : spec;
 }
@@ -175,11 +175,11 @@ function checkSdkBuild(spec, opts, givenPorts, givenDefaults) {
 // One attempt; the phases run in runSdkBuildPhases. This wrapper only carries what an attempt
 // still owes out of a halt, for the caller that retries:
 //  - the deferred publishes (default-view enrichment, reconciled views and forms): `owedPublishes`, and
-//    `owedPaid` when this run's publish phase completed — which pays what an earlier attempt of the same
+//    `owedPaid` when this run's publish phase completed - which pays what an earlier attempt of the same
 //    build owed too, since every attempt saves the same tables (see settleOwedPublishes);
 //  - the primary name column lengths of the tables it created and did not finish setting: `owedLengths`, the
-//    records the data-model phase keeps (provisionDataModel) — each with the MetadataId of the table the attempt
-//    created, which tells it from another that comes to answer to the same name — which the caller hands to the
+//    records the data-model phase keeps (provisionDataModel) - each with the MetadataId of the table the attempt
+//    created, which tells it from another that comes to answer to the same name - which the caller hands to the
 //    next attempt as `opts.owedLengths` and which that attempt pays at the end of its own data-model phase, to the
 //    table it was recorded for. What is on the halt is everything still owed: what the attempt was handed and did
 //    not pay, and what it created.
@@ -190,7 +190,7 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   // length is owed.
   const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
   // commandStates (host/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
-  // recorded by one observer for the whole invocation — build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
+  // recorded by one observer for the whole invocation - build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
   owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;
   // A record this attempt was handed is a debt it has not tried to pay yet, whatever an earlier attempt did with it.
   owed.carriedIn = 0;

@@ -12,7 +12,7 @@
 // 'adopted' (that one means execute was NOT called). So this wraps the port once, keeps the envelope it answered,
 // and maps ONLY a validated matched envelope to `status: 'matched'`. Everything else is createThroughPort's verdict,
 // unchanged: a throw, a malformed envelope, a failed port and a callback that saved while the port failed all stay
-// refused or unknown — a callback's own success never rescues the port's answer.
+// refused or unknown - a callback's own success never rescues the port's answer.
 
 const { createThroughPort, normalizeGuid } = require('../contract/declared-reconcile.js');
 

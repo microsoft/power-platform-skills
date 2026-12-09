@@ -1,8 +1,8 @@
 'use strict';
 // One Dataverse Web API request, held to every rule of the general request tool: the rules of dataverse.request (engine/operations/
 // dataverse-request.js, whose header states each of them) and of dataverse.read, its GET-only half, which sends through them. The
-// operations keep their own port calls — an operation reaches the environment only through its own `ports.environment` calls
-// (the engine-crossings rule) — and hand them here as two functions: `boundOrigin` reads the origin the port is bound to, `send` is
+// operations keep their own port calls - an operation reaches the environment only through its own `ports.environment` calls
+// (the engine-crossings rule) - and hand them here as two functions: `boundOrigin` reads the origin the port is bound to, `send` is
 // the port's request. Everything else is the operation's run context, passed through as it was given.
 const { dataverseOrigin, requireDataverseOrigin } = require('../contract/dataverse-origin.js');
 // Required at the first scrub, not when the module loads.
@@ -23,9 +23,9 @@ const MAX_BODY_BYTES = 1024 * 1024;
 // An hour: longer than any single Web API call runs, so a larger timeout is a mistake, never a need.
 const MAX_TIMEOUT_MS = 60 * 60 * 1000;
 const HOSTED_METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'];
-// The ASCII control characters, DEL, and the Latin-1 control block U+0080–U+009F (its NEL is a line break to some parsers).
+// The ASCII control characters, DEL, and the Latin-1 control block U+0080-U+009F (its NEL is a line break to some parsers).
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-// A JWT: three base64url parts, the first two encoded JSON objects (so each starts `eyJ`) — https://www.rfc-editor.org/rfc/rfc7519#section-3.
+// A JWT: three base64url parts, the first two encoded JSON objects (so each starts `eyJ`) - https://www.rfc-editor.org/rfc/rfc7519#section-3.
 const JWT_SHAPE = /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
 const HAS_JWT = new RegExp(JWT_SHAPE.source);
 // The same bound as engine/support/token-scrub.js scrubAnswer: an answer nested deeper than this is no Web API answer.
@@ -35,7 +35,7 @@ const MAX_THROWN_DEPTH = 16;
 
 // Why the raw path text cannot be part of a URL this operation builds, or null. Read BEFORE the URL parser sees it: the parser drops
 // leading and trailing spaces and tabs, reads `\` as `/`, `//host` and `scheme:` as another address, and keeps a fragment it never
-// sends — so each of those is refused as written, whatever the parser would have made of it. JavaScript's trim() takes every Unicode
+// sends - so each of those is refused as written, whatever the parser would have made of it. JavaScript's trim() takes every Unicode
 // space (NBSP, em space, the byte-order mark) and line terminator, not only ASCII ones.
 function pathShapeProblem(apiPath) {
   if (apiPath.length > MAX_PATH_LENGTH) return `is longer than ${MAX_PATH_LENGTH} characters`;
@@ -49,7 +49,7 @@ function pathShapeProblem(apiPath) {
   return null;
 }
 
-// A path with its dot segments resolved (RFC 3986 §5.2.4), where a segment is `.` or `..` also when a `;` parameter follows it:
+// A path with its dot segments resolved (RFC 3986 section 5.2.4), where a segment is `.` or `..` also when a `;` parameter follows it:
 // some servers and proxies read `..;x` as `..` (a matrix parameter on a dot segment).
 function withoutDotSegments(path) {
   const segments = path.split('/');
@@ -73,13 +73,13 @@ function withoutDotSegments(path) {
 // and `%` matter to the reading), with `\` read as `/`, as a server that decodes once more reads it.
 const decodedOnce = (path) => path.replace(/%([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/\\/g, '/');
 
-// The ONE URL this request may be sent to, or why there is none. The URL is built from validated parts — the bound origin (already
+// The ONE URL this request may be sent to, or why there is none. The URL is built from validated parts - the bound origin (already
 // canonical: contract/dataverse-origin.js), the root, the path as text, exactly as host/dataverse-auth.js dataverseRequest joins them
-// — and then the RESULT is parsed with the host's URL parser and checked positively: origin equal to the bound one (scheme, host,
+// - and then the RESULT is parsed with the host's URL parser and checked positively: origin equal to the bound one (scheme, host,
 // port), no credentials, no fragment, and a path under the root as the client sends it (the parser has resolved `.` and `..`, their
 // percent-encoded spellings and, for https, `\`: https://url.spec.whatwg.org/#double-dot-path-segment), with `..;` segments resolved
 // too, and again after each level of percent-decoding a server or proxy may apply (measured on a live environment: Dataverse
-// decodes `%2F` and `%5C` into separators once, then resolves dot segments again — "..%2Fv9.0%2FWhoAmI" is served as
+// decodes `%2F` and `%5C` into separators once, then resolves dot segments again - "..%2Fv9.0%2FWhoAmI" is served as
 // /api/data/v9.0/WhoAmI). A query is not decoded: no endpoint resolves dot segments inside one, so a second URL there stays a query.
 // `parseUrl` is the url service's contract parser (ports/url.js contractParse): it throws where the text is no URL.
 //
@@ -165,8 +165,8 @@ function withoutSecrets(value, secrets, depth = 0) {
   return out;
 }
 
-// Whether a thrown value holds a token anywhere: a string; or an object's own properties of any kind, keys included — an Error's
-// message, stack and cause are not enumerable — down its chain of causes. Read by descriptor, so no getter of the thrower's runs;
+// Whether a thrown value holds a token anywhere: a string; or an object's own properties of any kind, keys included - an Error's
+// message, stack and cause are not enumerable - down its chain of causes. Read by descriptor, so no getter of the thrower's runs;
 // a value that cannot be read, or is nested deeper than MAX_THROWN_DEPTH, is treated as holding one (fail closed).
 function holdsSecret(value, secrets, depth = 0, seen = []) {
   if (typeof value === 'string') return HAS_JWT.test(value) || secrets.some((secret) => tokenScrub().scrub(value, secret) !== value);
@@ -223,7 +223,7 @@ async function sendWebApiRequest({ input, failure, CODES, facts, tokens, safe = 
   }
   const { path, body = null, includeHeaders = false, timeout } = input;
   // The method is read once, as the one upper-case method every rule below judges and the port is handed: a DELETE written
-  // `delete` is confirmed like DELETE. Its text is held as given — a space around it is refused, not trimmed away.
+  // `delete` is confirmed like DELETE. Its text is held as given - a space around it is refused, not trimmed away.
   if (input.method.trim() !== input.method) return refuse('The method starts or ends with a space: pass one HTTP method, for example GET.', 'method');
   if (CONTROL.test(input.method)) return refuse('The method holds a control character: pass one HTTP method, for example GET.', 'method');
   const method = input.method.toUpperCase();
@@ -239,7 +239,7 @@ async function sendWebApiRequest({ input, failure, CODES, facts, tokens, safe = 
   if (timeout !== undefined && !(Number.isFinite(timeout) && timeout > 0 && timeout <= MAX_TIMEOUT_MS)) {
     return refuse(`The timeout is a number of milliseconds above 0 and at most ${MAX_TIMEOUT_MS}.`, 'timeout');
   }
-  // Every token the port is given for this run, so it can be taken out of whatever the port answers or throws — also where the
+  // Every token the port is given for this run, so it can be taken out of whatever the port answers or throws - also where the
   // engine's own scrubbing does not read (a thrown string, an Error's causes). A token shorter than MIN_SCRUBBED_TOKEN_LENGTH is
   // no access token, and taking it out would blank every place its few letters appear.
   const secrets = [];
