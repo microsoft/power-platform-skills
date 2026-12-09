@@ -8,7 +8,21 @@ const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
 const TAMAGUI_IMPORT = /(?:from\s+|require\s*\(\s*)['"](tamagui(?:\/[^'"]*)?|@tamagui\/[^'"]*)['"]/g;
 const V2_REMOVED_JSX_PROP = /\b(?:pressStyle|hoverStyle|focusStyle)\s*=/;
 const V2_TOKEN_PROP = /\b(?:bg|backgroundColor|color|borderColor|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|rounded|borderRadius|fontSize|size|minH|maxH|minW|maxW)\s*=\s*["']\$(?!\{)[a-zA-Z0-9_-]+["']/;
-const V3_NUMERIC_PIXEL_LINE_HEIGHT = /\blineHeight\s*(?:=\s*\{\s*([4-9]|\d{2,})(?:\.\d+)?\s*\}|:\s*([4-9]|\d{2,})(?:\.\d+)?\b)/;
+const V3_TAMAGUI_TEXT_TAG = /<(Paragraph|SizableText|Heading|H[1-6]|Label|Text)\b[^>]*\blineHeight\s*(?:=\s*\{\s*([4-9]|\d{2,})(?:\.\d+)?\s*\}|:\s*([4-9]|\d{2,})(?:\.\d+)?\b)/g;
+
+function hasReactNativeTextImport(content) {
+  return /import\s*\{[^}]*\bText\b[^}]*\}\s*from\s*['"]react-native['"]/.test(content);
+}
+
+function hasTamaguiPixelLineHeight(content) {
+  const rnText = hasReactNativeTextImport(content);
+  for (const match of content.matchAll(V3_TAMAGUI_TEXT_TAG)) {
+    const tag = match[1];
+    if (tag === 'Text' && rnText) continue;
+    return true;
+  }
+  return false;
+}
 
 function validateTamaguiAuthoring(content, support) {
   const issues = [];
@@ -36,7 +50,7 @@ function validateTamaguiAuthoring(content, support) {
     if (V2_TOKEN_PROP.test(content)) {
       issues.push('Tamagui v3 uses bare token names (or Tailwind classes), not v2 $token strings such as bg="$surface0" or size="$4".');
     }
-    if (V3_NUMERIC_PIXEL_LINE_HEIGHT.test(content)) {
+    if (hasTamaguiPixelLineHeight(content)) {
       issues.push('Tamagui v3 treats numeric lineHeight on Tamagui Text/Paragraph (including inside style={{ lineHeight: 20 }}) as a font-size multiplier, causing giant line heights on Android/iOS. Use an explicit px string (lineHeight="20px") or Tailwind leading-[20px].');
     }
     if (/import\s*\{[^}]*\bTamaguiProvider\b[^}]*\}\s*from\s*['"]tamagui['"]/.test(content) && /<PortalProvider\b/.test(content)) {

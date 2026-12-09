@@ -348,13 +348,18 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   }
   const { navigation, screens } = normalizeGraph(graph);
 
-  if (!screens.some((s) => s.file === ENTRY_FILE)) {
+  const entryScreen = screens.find((s) => s.file === ENTRY_FILE);
+  if (!entryScreen) {
     throw new Blocked(`the root index redirects to /(app)/home, so the screen graph must assign ${ENTRY_FILE}`);
   }
   const unbuildable = navigationProblem(root, navigation);
   if (unbuildable) throw new Blocked(unbuildable);
   const stylingProblem = newAppTailwindProblem(inspectTamaguiSupport(root));
   if (stylingProblem) throw new Blocked(stylingProblem);
+  // Preflight Home replacement before writing layouts so a deleted/changed approved Home blocks cleanly with zero partial writes.
+  if (!entryScreen.kept) {
+    canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen));
+  }
 
   const folders = folderTree(screens);
   const written = [];

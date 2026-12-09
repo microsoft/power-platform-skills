@@ -140,9 +140,12 @@ test('authoring validator catches P0 Tamagui v3 rendering regressions without fl
   const styleLineHeight = `import { Paragraph } from 'tamagui'; export const P = () => <Paragraph style={{ lineHeight: 20 }}>Hi</Paragraph>;`;
   assert.match(validateTamaguiAuthoring(styleLineHeight, v3Support).issues.join('\n'), /font-size multiplier/);
 
-  // Explicit ratio (e.g. 1.4) and explicit px string ("20px") are valid in v3.
+  // Explicit ratio (e.g. 1.4), explicit px string ("20px"), and raw React Native Text style lineHeight are valid in v3.
   const validLineHeights = `import { Paragraph } from 'tamagui'; export const P = () => <><Paragraph lineHeight={1.4}>A</Paragraph><Paragraph lineHeight="20px">B</Paragraph></>;`;
   assert.deepEqual(validateTamaguiAuthoring(validLineHeights, v3Support).issues, []);
+
+  const mixedRnText = `import { Button } from 'tamagui'; import { Text } from 'react-native'; export const M = () => <><Text style={{ lineHeight: 20 }}>Body</Text><Button>Save</Button></>;`;
+  assert.deepEqual(validateTamaguiAuthoring(mixedRnText, v3Support).issues, []);
 
   const nestedPortal = `import { TamaguiProvider } from 'tamagui'; import { PortalProvider } from '@tamagui/portal'; export const R = ({ c }) => <TamaguiProvider config={c}><PortalProvider shouldAddRootHost /></TamaguiProvider>;`;
   assert.match(validateTamaguiAuthoring(nestedPortal, v3Support).issues.join('\n'), /already mounts PortalProvider/);
