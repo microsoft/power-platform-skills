@@ -163,7 +163,9 @@ test('an operation is handed a frozen context that holds only what its descripto
     assert.deepEqual(keys('spec.render'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'safe', 'tokens'], 'the doc view that reads an environment');
     assert.deepEqual(keys('spec.validate'), ['copy', 'facts', 'input']);
     assert.deepEqual(keys('spec.lint'), ['copy', 'facts', 'input', 'ports']);
-    assert.deepEqual(keys('app.plan'), ['copy', 'facts', 'input', 'ports'], 'the plan validates the spec in the engine, so it is handed the facts');
+    assert.deepEqual(keys('app.plan'), ['copy', 'facts', 'input', 'ports', 'stockBuildCliPlan'], 'the plan validates the spec in the engine, so it is handed the facts');
+    // The plan's own statement that its copy is the stock command line's: false on any public engine, and its own, never inherited.
+    assert.equal(Object.getOwnPropertyDescriptor(seen['app.plan'], 'stockBuildCliPlan').value, false);
     assert.deepEqual(keys('app.verify'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'tokens', 'warn'], 'verification judges the spec itself, so it is handed the facts');
     for (const id of Object.keys(seen)) assert.ok(Object.isFrozen(seen[id]), `${id}: the context is frozen`);
   } finally {

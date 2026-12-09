@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=entry kind=guard
 // The memory a command line needs on a large spec, held relative to the same command on a small spec, measured in the same test on
-// the same Node (helpers/memory-budget.js `small`: one table, a few rows, no inline resource). Each case runs one ordinary command
+// the same Node (helpers/memory-budget.js `small`: one table, no sample rows, no inline resource). Each case runs one ordinary command
 // line in fresh Node processes against the repository's fake Dataverse:
 //   - unconstrained, for its output and request count, and the reference's, for its peak heap;
 //   - with a V8 old-space limit of the reference's peak plus a stated margin, where it must complete with the unconstrained run's
@@ -16,7 +16,7 @@
 //   download w31   (run with MEMORY_BUDGET_ALL=1) 1.0-1.2x (the branch before the host decoder reached the engine: 48-51x); completes at 40 MiB (that branch: 80)
 //   download w48   1.0-1.2x (that branch: 73-78x); completes at 48 MiB (that branch: 128)
 //   download pw48  1.2x (that branch: 73x); completes at 64 MiB (that branch fails at 64, 80 and 128 and leaves its staged pages)
-// Each count limit leaves at least 40% head-room over the highest measured ratio and fails the earlier branch by over twice. Each
+// Each ratio limit leaves at least 40% head-room over the highest measured ratio and fails the earlier branch by over twice. Each
 // limit's margin leaves at least 20 MiB over the largest smallest limit measured; the downloads' at least 44 MiB (about 108 MiB in
 // all), as one run of w48 under heavy machine load aborted at the reference's peak + 32 MiB, where 14 runs after it, 10 of them at
 // once, passed: a limit near what a path is seen to need is that coin toss again. The earlier download needed 128 MiB at w48.

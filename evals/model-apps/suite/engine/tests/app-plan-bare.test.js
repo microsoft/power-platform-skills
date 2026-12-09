@@ -71,7 +71,7 @@ test('app.plan in a bare V8 context: a plan body that reaches a Node global fail
 // before validation. So a public engine — either call form, even with a LocalInputs the host made, naming every port it has — checks
 // each sample row against the table's options as they are when that row is read. Here the port gives row 1 a getter that renames the
 // option 'Open' to 'New' as the row is read; row 2, written 'New', then names a declared option, and the only finding is row 0's.
-test('app.plan through a public engine reads each sample row against the options as they are then, whatever the host hands', async () => {
+test('app.plan through a public engine reads each sample row against the options as they are then, whatever the host hands', async (t) => {
   const { LocalInputs } = require('../../../../../plugins/model-apps/engine/support/local-inputs.js');
   const { PLAN_PORTS } = require('../../../../../plugins/model-apps/engine/contract/app-plan-ports.js');
   const spec = planSpec();
@@ -90,14 +90,29 @@ test('app.plan through a public engine reads each sample row against the options
     'one argument': (owned) => nodeEngine.createEngine({ profile: 'local', diagnostics: 'full', url: SERVICES.url, pluginVersion: SERVICES.facts.pluginVersion, files, inputs: owned }),
     'two arguments': (owned) => nodeEngine.createEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES, diagnostics: 'full', ownedInputs: owned }),
   };
-  for (const [form, make] of Object.entries(forms)) {
-    const owned = inputs();
-    const input = { spec: JSON.parse(JSON.stringify(spec)), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false, nonInteractive: true } };
-    owned.add(input);
-    const envelope = await make(owned).run({ op: 'app.plan', input });
-    assert.deepEqual(envelope, {
-      ok: true, op: 'app.plan', warnings: [],
-      result: { ok: false, payload: { ok: false, errors: ["sampleData['contoso_Task'][0] must be an object mapping column names to values, got null"] } },
-    }, form);
+  // An inherited `stockBuildCliPlan: true` is not the stock command line's statement: whether it is there when the engine is made (read
+  // from its internal options) or appears only after, before the run (read from the operation's context), the plan answers as without it.
+  for (const inherited of ['none', 'before the engine is made', 'after the engine is made, before the run']) {
+    for (const [form, make] of Object.entries(forms)) {
+      await t.test(`${form}; inherited: ${inherited}`, async () => {
+        const owned = inputs();
+        const input = { spec: JSON.parse(JSON.stringify(spec)), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false, nonInteractive: true } };
+        owned.add(input);
+        const inherit = () => Object.defineProperty(Object.prototype, 'stockBuildCliPlan', { value: true, configurable: true, writable: true });
+        let envelope;
+        try {
+          if (inherited === 'before the engine is made') inherit();
+          const engine = make(owned);
+          if (inherited === 'after the engine is made, before the run') inherit();
+          envelope = await engine.run({ op: 'app.plan', input });
+        } finally {
+          delete Object.prototype.stockBuildCliPlan;
+        }
+        assert.deepEqual(envelope, {
+          ok: true, op: 'app.plan', warnings: [],
+          result: { ok: false, payload: { ok: false, errors: ["sampleData['contoso_Task'][0] must be an object mapping column names to values, got null"] } },
+        });
+      });
+    }
   }
 });
