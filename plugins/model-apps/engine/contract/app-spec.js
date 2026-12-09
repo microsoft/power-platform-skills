@@ -222,29 +222,32 @@ function choiceValueMap(entity, spec) {
   return map;
 }
 
-// Shared choice-value linter (#4). Returns [{ field, token }] for each Choice/MultiChoice sample VALUE
-// in `record` that is neither a declared option label nor a raw integer option value. Both the hard
-// validator (validateAppSpec) and the guardrail linter (spec-lint.js) call this so the two gates never
-// diverge. A MultiChoice value is a comma-separated token list; a single Choice is one token — a label
-// that legitimately contains a comma is matched WHOLE first (byLabel[val]) so it is never mis-split.
-// Raw integer tokens pass through (an author may use the stable option value instead of the label).
-function invalidChoiceSampleTokens(spec, entity, record) {
-  if (!entity || !record || typeof record !== 'object' || Array.isArray(record)) return [];
-  const byField = choiceValueMap(entity, spec);
-  const multi = new Set((entity.columns || []).filter((c) => c.type === 'MultiChoice').map((c) => String(c.schemaName).toLowerCase()));
-  const out = [];
-  for (const [field, val] of Object.entries(record)) {
-    if (field.startsWith('$') || field === 'statusReason') continue;
-    const byLabel = byField[field.toLowerCase()];
-    if (!byLabel || typeof val !== 'string') continue; // not a choice column, or already an int
-    if (byLabel[val] !== undefined) continue; // whole value is a known label (incl. labels with commas)
-    const tokens = multi.has(field.toLowerCase()) ? val.split(',').map((t) => t.trim()).filter(Boolean) : [val];
-    for (const tok of tokens) {
-      if (tok === '' || /^-?\d+$/.test(tok)) continue; // blank or a raw option int
-      if (byLabel[tok] === undefined) out.push({ field, token: tok });
+// Shared choice-value linter (#4). Returns [{ field, token }] for each Choice/MultiChoice sample VALUE in `record` that is neither a
+// declared option label nor a raw integer option value (an author may use the stable option value instead of the label). The hard validator
+// (validateAppSpec) and the guardrail linter (spec-lint.js) both call this, so the two gates never diverge. A MultiChoice value is a
+// comma-separated token list, a single Choice one token: a label that contains a comma is matched WHOLE first (byLabel[val]), never mis-split.
+function invalidChoiceSampleTokens(spec, entity, record) { return choiceTokenChecker(spec, entity)(record); }
+// The check above as a function of the record, its index built at the first record it checks and held by nothing but that function.
+function choiceTokenChecker(spec, entity) {
+  let index = null;
+  return (record) => {
+    if (!entity || !record || typeof record !== 'object' || Array.isArray(record)) return [];
+    index = index || { byField: choiceValueMap(entity, spec), multi: new Set((entity.columns || []).filter((c) => c.type === 'MultiChoice').map((c) => String(c.schemaName).toLowerCase())) };
+    const { byField, multi } = index;
+    const out = [];
+    for (const [field, val] of Object.entries(record)) {
+      if (field.startsWith('$') || field === 'statusReason') continue;
+      const byLabel = byField[field.toLowerCase()];
+      if (!byLabel || typeof val !== 'string') continue; // not a choice column, or already an int
+      if (byLabel[val] !== undefined) continue; // whole value is a known label (incl. labels with commas)
+      const tokens = multi.has(field.toLowerCase()) ? val.split(',').map((t) => t.trim()).filter(Boolean) : [val];
+      for (const tok of tokens) {
+        if (tok === '' || /^-?\d+$/.test(tok)) continue; // blank or a raw option int
+        if (byLabel[tok] === undefined) out.push({ field, token: tok });
+      }
     }
-  }
-  return out;
+    return out;
+  };
 }
 
 // The sample records declared for an entity (keyed by schemaName, case-insensitive).
@@ -596,22 +599,22 @@ function relationshipCollisionMessage(relationships, collision) {
   return `relationships[${collision.first}] (${a}) and relationships[${collision.second}] (${b}) both use the schema name '${collision.name}'. Dataverse allows one relationship per name, so the second would not be created. Give one of them an explicit "schemaName".`;
 }
 
-// Turn author-friendly sample records into Web-API bodies: Choice / MultiChoice values
-// written as labels ("Platinum", or "Low,High" for multi-select) are resolved to their
-// option ints — for inline-option AND global-choice columns (pass `spec` so global
-// choices resolve). Everything else passes through unchanged (raw ints, strings,
-// booleans, ISO dates, and unknown tokens all still work).
-function resolveSampleRecords(entity, records, spec) {
+// Turn author-friendly sample records into Web-API bodies: Choice / MultiChoice values written as labels ("Platinum", or "Low,High" for
+// multi-select) are resolved to their option ints — for inline-option AND global-choice columns (pass `spec` so global choices resolve).
+// Everything else passes through unchanged (raw ints, strings, booleans, ISO dates, and unknown tokens all still work).
+function resolveSampleRecords(entity, records, spec) { const resolve = sampleRecordResolver(entity, spec); return (records || []).map(resolve); }
+// The resolution above as a function of one record, its index built when it is made and held by nothing but that function.
+function sampleRecordResolver(entity, spec) {
   const choices = choiceValueMap(entity, spec);
   const multi = new Set((entity.columns || []).filter((c) => c && c.type === 'MultiChoice' && typeof c.schemaName === 'string').map((c) => c.schemaName.toLowerCase()));
-  return (records || []).map((rec) => {
+  return (rec) => {
     const out = {};
     for (const [k, v] of Object.entries(rec)) {
       const byLabel = choices[k.toLowerCase()];
       out[k] = byLabel ? resolveChoiceValue(byLabel, v, multi.has(k.toLowerCase())) : v;
     }
     return out;
-  });
+  };
 }
 
 // Resolve one sample value against a column's { label -> int } map.
@@ -1856,9 +1859,8 @@ function sampleRowKey(entity, rows, spec) {
   };
   return sampleRowKeyOf(entity, rows, { columnKind, collationKey: dashboardNameKey });
 }
-// A table's sample rows as the loader keys them: each record row resolved as buildSeedGroup resolves it (resolveSampleRecords — a
-// Choice label is its option value, so 'Open' and 100000000 are one key), one row at a time. A row that is not a record, or that
-// does not resolve, is kept as written: its own failure is reported where it always was, and the key is decided on what is left.
+// A table's sample rows as the loader keys them, each record row resolved alone as buildSeedGroup resolves it ('Open' and 100000000 are
+// one key). A row that is not a record, or does not resolve, is kept as written: its failure is reported where it always was.
 function sampleRowsResolved(entity, rows, spec) {
   return (Array.isArray(rows) ? rows : []).map((r) => {
     if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
@@ -1870,6 +1872,14 @@ function sampleRowsResolved(entity, rows, spec) {
 // they all decide on the same resolved values. The loader's chooseMatchOn holds already-resolved bodies and calls sampleRowKey.
 function sampleRowKeyResolved(entity, rows, spec) {
   return sampleRowKey(entity, sampleRowsResolved(entity, rows, spec), spec);
+}
+// The same on app.plan's stock plan copy (validateStockBuildCliPlanCopyInternal): one resolver per traversal, made at the first row it can be.
+function sampleRowKeyResolvedOnce(entity, rows, spec) {
+  let resolve = null;
+  return sampleRowKey(entity, (Array.isArray(rows) ? rows : []).map((r) => {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
+    try { return (resolve = resolve || sampleRecordResolver(entity, spec))(r); } catch { return r; }
+  }), spec);
 }
 
 // Identity of a dashboard NAME, shared by the author-time gate in `validateAppSpec` and the download's
@@ -2789,7 +2799,11 @@ function validateSampleDataRows(entityKey, records, errors) {
 
 // `facts` are what the contract cannot know by itself, passed by its host: { pluginVersion, parseUrl } (see pluginVersionFact and
 // isSafeHttpUrl). The contract keeps nothing between calls, so each call states its own.
-function validateAppSpec(spec, opts = {}, facts = {}) {
+function validateAppSpec(spec, opts = {}, facts = {}) { return validateSpecWith(spec, opts, facts, false); }
+// Only for app.plan's own copy on the shipped stock build CLI route. Assumes no foreign delegate can reach that graph through validation.
+// For arbitrary input use validateAppSpec.
+function validateStockBuildCliPlanCopyInternal(spec, opts = {}, facts = {}) { return validateSpecWith(spec, opts, facts, true); }
+function validateSpecWith(spec, opts, facts, stockCopy) {
   const profile = opts.profile || 'deploy';
   const parseUrl = facts && facts.parseUrl;
   // The column rules below (an AutoNumber column's format, a `required` value) say what the BUILD can use, so every profile that builds or plans a
@@ -4400,40 +4414,31 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
           errors.push(`sampleData['${k}'] must be an array of records`);
           continue;
         }
-        // Every row must be a real record object — rejected here, before anything deploys. The
-        // measured failure modes and why this is shared are on validateSampleDataRows.
+        // Every row must be a real record object — rejected here, before anything deploys (validateSampleDataRows says why).
         validateSampleDataRows(k, v, errors);
-        // #4: catch Choice/MultiChoice sample values that are NOT a declared option label. Unknown
-        // labels otherwise pass through resolveChoiceValue() unchanged and reach Dataverse as a raw
-        // string, which either 400s late in the build or (for a MultiChoice) is silently wrong — a
-        // typo like 'Urgnet' should fail here, not the live deploy. Uses the shared token linter so
-        // this hard gate and spec-lint's guardrail apply identical rules. Built once per entity.
+        // #4: a Choice/MultiChoice sample value that is NOT a declared option label would pass resolveChoiceValue() unchanged and reach
+        // Dataverse as a raw string (a 400 late in the build, or a silently wrong MultiChoice), so a typo like 'Urgnet' fails here, by the
+        // token linter spec-lint's guardrail shares. Its index is built once per traversal on the stock plan copy, else once per row.
         const ent = lower.has(k.toLowerCase())
           ? (spec.entities || []).find((e) => String(e.schemaName).toLowerCase() === k.toLowerCase())
           : null;
-        // The key a re-run finds these rows by, decided by the SAME sampleRowKey the loader's chooseMatchOn (entity-provision.js)
-        // calls, so this gate refuses exactly what the loader would — but before anything is deployed, rather than in the sample-data
-        // phase after tables, forms and views are already written (two tickets both called 'Printer issue' used to validate clean
-        // and then stop the build halfway).
-        //
-        // The loader decides on RESOLVED values: buildSeedGroup runs resolveSampleRecords before chooseMatchOn, so a Choice label,
-        // its other-language alias and the raw option integer ('Open', 'Ouvert', 100000000) are ONE key there (#586 item 2). Resolved
-        // one row at a time. While any row is not a record (already refused above) the key is not decided: its finding would only
-        // name a row the maker must rewrite anyway.
-        //
-        // A repeated value, exactly, in the chosen key or in any other single-column alternate key is the long-standing refusal, an
-        // error in every profile. The rest — a row with no key, a value the same as another only to Dataverse's collation, a key
-        // column of mixed types, a value of another text alternate key the same as another only to the collation — are refused
-        // because a build could add such a row again on every re-run. A
-        // release before accepted and built such specs, so the structural profile (teardown, preview) and read-only verification
+        // The key a re-run finds these rows by, decided by the SAME sampleRowKey as the loader's chooseMatchOn (entity-provision.js), so this gate
+        // refuses what the loader would, but before anything is deployed (two tickets both called 'Printer issue' used to stop a build halfway). On
+        // RESOLVED values, as buildSeedGroup resolves them first: a label, its other-language alias and the option integer ('Open', 'Ouvert',
+        // 100000000) are ONE key (#586 item 2); a row resolved alone, or on the stock plan copy with one resolver per traversal. Not decided while
+        // any row is not a record (refused above): its finding would only name a row the maker must rewrite anyway. A value repeated exactly in the
+        // chosen key or another single-column alternate key is an error in every profile. The rest — no key, a value equal to another only to
+        // Dataverse's collation, a key column of mixed types, another text alternate key's value equal only to the collation — could be added again
+        // on every re-run; a release before built such specs, so the structural profile (teardown, preview) and read-only verification
         // (`sampleDataKeys: 'warn'`) take them as warnings in the same words.
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
         if (ent && v.every(isRow)) {
-          const { problem } = sampleRowKeyResolved(ent, v, spec);
+          const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
           if (problem) (problem.kind === 'duplicate' ? errors : sampleDataKeyFindings).push(sampleRowKeyFinding(k, ent, problem, v));
         }
+        const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {
-          for (const { field, token } of invalidChoiceSampleTokens(spec, ent, rec)) {
+          for (const { field, token } of tokensOf ? tokensOf(rec) : invalidChoiceSampleTokens(spec, ent, rec)) {
             errors.push(`sampleData['${k}']: value '${token}' for choice column '${field}' is not a declared option label`);
           }
           if (!rec || typeof rec !== 'object') {
@@ -5062,6 +5067,7 @@ module.exports = {
   subgridDuplicateProblems,
   subgridUnknownKeys,
   validateAppSpec,
+  validateStockBuildCliPlanCopyInternal,
   PRIMARY_NAME_MAX_LENGTH,
   primaryNameLengthProblem,
   autoNumberFormatProblem,

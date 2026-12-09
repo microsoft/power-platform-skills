@@ -388,8 +388,8 @@ test('every registered operation is written in the allowed forms, and destructur
   files.forEach((file, i) => {
     const scan = arch.scanOperationModule(fs.readFileSync(path.join(arch.PLUGIN_ROOT, 'engine', 'operations', file), 'utf8'), { operation: true });
     assert.deepEqual(scan.violations, [], file);
-    // Every view a run names is one this operation's frozen context can hold (all views offered, tokens included).
-    const views = Object.fromEntries(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe'].map((v) => [v, {}]));
+    // Every view a run names is one this operation's frozen context can hold (all views offered, tokens and the stock plan bit included).
+    const views = { ...Object.fromEntries(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe'].map((v) => [v, {}])), stockBuildCliPlan: true };
     const holds = Object.keys(operationContext(OPERATIONS[i], views));
     assert.deepEqual(scan.params.filter((p) => !holds.includes(p)), [], `${file}: run names views its context never holds`);
   });

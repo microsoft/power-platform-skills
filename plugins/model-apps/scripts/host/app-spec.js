@@ -10,9 +10,11 @@ const { parseUrl } = require('./contract-host.js');
 const { adoptPluginVersion } = require('./plugin-version.js');
 
 const host = hostAppSpec({ readPluginVersion: adoptPluginVersion(module), parseUrl });
+// Everything but the validator only app.plan's own copy on the stock build CLI route may take (engine/operations/app-plan.js).
+const { validateStockBuildCliPlanCopyInternal: _stockPlanCopyOnly, ...general } = contract;
 
 module.exports = {
-  ...contract,
+  ...general,
   validateAppSpec: host.validateAppSpec,
   // The Node host hands the engine the same version (engine-node-core.js, the engine services), and lint-app-spec.js's report the
   // same facts, so a command line answers as it did before the engine judged specs itself.

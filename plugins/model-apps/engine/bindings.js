@@ -12,7 +12,7 @@ const { declared: declaresServices } = require('./services.js');
 const USES = Object.freeze(['warn', 'failure', 'safe', 'wrote']);
 // Every name operationContext can hand a run. The crossings ratchet (scripts/tests/helpers/architecture.js) accepts a run whose
 // parameter destructures these names only, so a renamed or invented view cannot hide a port behind another name.
-const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe', 'wrote']);
+const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe', 'wrote', 'stockBuildCliPlan']);
 
 // The legacy port as an operation sees it: the members it declares and nothing else, frozen. Each member is read where the
 // operation reaches it (`ports.legacy.<member>(…)`), as when the operation read the host's port itself, so a run that fails
@@ -156,6 +156,8 @@ function operationContext(op, views) {
   // An operation that changes no environment but writes a file says so here once it asked for a write it cannot show was refused
   // before writing: a failure after that, an identity change included, says what changed is not known (create-with-profile.js).
   if (uses.includes('wrote')) context.wrote = views.wrote;
+  // Only app.plan, and only on the stock build CLI's own engine (create-with-profile.js), is told its spec copy is the command line's own.
+  if (views.stockBuildCliPlan === true) context.stockBuildCliPlan = true;
   return Object.freeze(context);
 }
 

@@ -92,7 +92,7 @@ const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js')
 const { publicationRiskApproval } = lazyFunctions(() => require('./host/managed-bindings.js'));
 const { readVerifyManifest } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
-const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { createStockBuildCliPlanEngineInternal, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf } = require('../engine/build/host-select.js');
 const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
 const { configurationSendOnce } = require('./host/configuration-transport.js');
@@ -451,7 +451,7 @@ function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir,
     // The source check through this entry's own binding (host/content-hash.js, the lazy group the diff's hashing shares).
     appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir),
   };
-  return createNodeEngine({ env: process.env, files })
+  return createStockBuildCliPlanEngineInternal({ env: process.env, files })
     .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
     .then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
 }

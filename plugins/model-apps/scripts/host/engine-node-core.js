@@ -318,7 +318,18 @@ function createNodeVerifyEngine(options, check) {
   return composeNodeEngine(options, null, { verifyDeployment: typeof check === 'function' ? check : NO_VERIFY_CHECK });
 }
 
-function composeNodeEngine(options, fill, stockEnvironment) {
+/**
+ * Only for build-model-app.js's dry run (planThroughEngine), over the ports it assembles itself: createNodeEngine's engine, which also
+ * tells app.plan that the spec copy it validates is reached by no caller's port, reader, plan host or delegate, so validation may build
+ * each sample table's choice index once per traversal (engine/contract/app-spec.js validateStockBuildCliPlanCopyInternal). Any other
+ * engine — createNodeEngine's, the dispatcher's, an embedding host's through the public entry — validates every spec as it always did.
+ * @param {object} options as createNodeEngine's
+ */
+function createStockBuildCliPlanEngineInternal(options) {
+  return composeNodeEngine(options, null, null, true);
+}
+
+function composeNodeEngine(options, fill, stockEnvironment, stockBuildCliPlan = false) {
   // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
   const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
@@ -372,6 +383,7 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   });
   const engine = require('../../engine/create-with-profile.js').createEngineWithProfile(taken.ports, taken.profile, taken.options, {
     redaction: require('./command-line-redaction.js').openCommandLineReading,
+    ...(stockBuildCliPlan === true ? { stockBuildCliPlan: true } : {}),
   });
   const run = (request, hooks) => {
     // The operation the request names is loaded, and its descriptor checked, BEFORE the request's input is looked at (the encoding
@@ -417,4 +429,4 @@ function rethrowOrExitOnInvalidSpec(envelope) {
   process.exit(1);
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, createStockBuildCliPlanEngineInternal, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };

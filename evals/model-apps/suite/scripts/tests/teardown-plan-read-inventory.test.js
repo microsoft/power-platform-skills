@@ -86,8 +86,8 @@ const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'pat
 // other call of a sink's name, on any receiver, must resolve as a send does. An entry the walk no longer meets fails, as a stale
 // FORWARDS one does.
 const NOT_SENDS = Object.freeze({
-  'contract/app-spec.js validateAppSpec viewTables.get': 'the Map entitiesByName builds (a view name -> its tables)',
-  'contract/app-spec.js validateAppSpec chartTables.get': 'the Map entitiesByName builds (a chart name -> its tables)',
+  'contract/app-spec.js validateSpecWith viewTables.get': 'the Map entitiesByName builds (a view name -> its tables)',
+  'contract/app-spec.js validateSpecWith chartTables.get': 'the Map entitiesByName builds (a chart name -> its tables)',
   'contract/app-spec.js validateFormFieldOptions entityByLower.get': 'its parameter: the Map validateAppSpec builds (a lower-cased table name -> the table)',
   'contract/app-spec.js validateFormLayoutKeys seen.get': 'a parameter of checkUniqueName: one of the Maps this function builds (seenTabNames among them)',
   'contract/view-reconcile.js compileConditions refs.get': 'its `refs` option: the Map its caller builds (an alias or name -> the joined table)',

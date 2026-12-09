@@ -17,7 +17,7 @@
 
 const { PLAN_OPTIONS } = require('./shared/plan-options.js'); // the closed list of a plan's options, shared with app.build
 const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec, validateStockBuildCliPlanCopyInternal } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { runPlanCommand } = lazyFunctions(() => require('../build/plan-run.js'));
 const { R } = require('../contract/result-schema.js');
 const { PLAN_PHASES, PLAN_ITEM_STATES, PLAN_ITEM_OPS, PLAN_PUBLICATION_KINDS, COMMAND_STATE_PLAN_STATUSES, CONFIGURATION_CREATE_CODES, PUSH_PREVIEW_DISCLAIMERS } = require('../contract/result-registries.js');
@@ -145,7 +145,7 @@ module.exports = {
       warnings: R.findings('SPEC', 'WARNING'),
     }),
   }),
-  async run({ input, ports, copy, tokens, facts }) {
+  async run({ input, ports, copy, tokens, facts, stockBuildCliPlan }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const given = copy(input.options);
     const opts = {};
@@ -170,9 +170,13 @@ module.exports = {
       publicationBarrier: () => ports.files.publicationBarrier(),
       openPlanHost: (env, options) => ports.files.openPlanHost(env, options),
     };
-    return runPlanCommand({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
+    const own = copy(input.spec);
+    return runPlanCommand({ env, spec: own, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
       files,
-      validate: (spec, options) => validateAppSpec(spec, options, facts),
+      // The stock build CLI's own engine (stockBuildCliPlan, set only by scripts/host/engine-node-core.js for build-model-app.js's dry run, over
+      // its own ports) validates this copy with each sample table's choice index built once per traversal instead of once per row. Any other
+      // engine, or any other spec, takes the general validator, which answers every input as it always did.
+      validate: (spec, options) => (stockBuildCliPlan === true && spec === own ? validateStockBuildCliPlanCopyInternal : validateAppSpec)(spec, options, facts),
       // The transport takes the parser as a port answering null for no URL; the url service's parser throws there instead.
       url: { parse: (text) => { try { return facts.parseUrl(text); } catch { return null; } } },
       ...(tokens ? { tokens } : {}),

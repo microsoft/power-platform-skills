@@ -190,13 +190,13 @@ function createEngineWithProfile(ports, profile, options, internal) {
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
   const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
   const full = diagnostics === 'full';
-  // How a run's answers are read (redaction.js openReading), and the maker of the SDK's host functions (transport/sdk-host.js), which only
-  // index.js passes. `internal` is this factory's alone: no option or member a host hands the public entry reaches it (scripts/host).
+  // How runs are read (redaction.js openReading), the SDK's host maker (transport/sdk-host.js; index.js only) and the stock build CLI plan bit (scripts/host/
+  // engine-node-core.js; for app.plan only). `internal` is this factory's alone: no option or member a host hands the public entry reaches it (scripts/host).
   const embedding = !(internal && typeof internal.redaction === 'function');
   const sdkHost = internal && typeof internal.sdkHost === 'function' ? internal.sdkHost : null;
+  const stockBuildCliPlan = !!internal && internal.stockBuildCliPlan === true;
   const redaction = embedding ? openReading : internal.redaction;
-  // An embedding host's redactor is the one its ports hold NOW: no run reads the ports for it, so admission touches no port, and a
-  // host that changes its policy makes a new engine. It must be without effects: its calls are not contact ("What a failure says it changed").
+  // An embedding host's redactor is the one its ports hold NOW: admission touches no port, and a host that changes its policy makes a new engine. It must be without effects: its calls are not contact ("What a failure says it changed").
   const redactorOf = embedding ? ((taken) => () => taken)(ports.redact) : () => ports.redact;
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
   // What this profile can call: the registry less its policy-only names (request-policy.js policyOnlyIn), each as if never registered: not
@@ -505,7 +505,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; } }));
+      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, stockBuildCliPlan: stockBuildCliPlan && id === 'app.plan' }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
