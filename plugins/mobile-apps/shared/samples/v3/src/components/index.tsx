@@ -209,19 +209,13 @@ export function MediaCard({
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(imageUri) && !imageFailed;
 
-  return (
+  const headerAndBody = (
     <YStack
-      width={width ?? '100%'}
-      rounded="4"
-      overflow="hidden"
-      bg="surface1"
-      borderWidth={1}
-      borderColor="border-color"
-      {...shadows.sm}
+      width="100%"
       scale={onPress ? 'press:0.98' : undefined}
       onPress={onPress}
       role={onPress ? 'button' : undefined}
-      aria-label={title}
+      aria-label={onPress ? title : undefined}
     >
       <YStack height={imageHeight} width="100%" bg="accentSoft" position="relative" items="center" justify="center">
         {showImage ? (
@@ -250,7 +244,7 @@ export function MediaCard({
           </XStack>
         )}
       </YStack>
-      <YStack p="3" gap="1.5">
+      <YStack px="3" pt="3" pb={footer ? '1.5' : '3'} gap="1.5">
         {eyebrow && (
           <Text fontSize="1" fontWeight="700" color="color10" text="left" numberOfLines={1}>
             {eyebrow.toUpperCase()}
@@ -264,8 +258,22 @@ export function MediaCard({
             {subtitle}
           </Text>
         )}
-        {footer && <YStack pt="1">{footer}</YStack>}
       </YStack>
+    </YStack>
+  );
+
+  return (
+    <YStack
+      width={width ?? '100%'}
+      rounded="4"
+      overflow="hidden"
+      bg="surface1"
+      borderWidth={1}
+      borderColor="border-color"
+      {...shadows.sm}
+    >
+      {headerAndBody}
+      {footer && <YStack px="3" pb="3" pt="1">{footer}</YStack>}
     </YStack>
   );
 }
