@@ -74,7 +74,7 @@ Session and environment
 
 Output
   --output <file>           Write JSON report to a file instead of stdout.
-  --html <file>             Also write an interactive, self-contained HTML report.
+  --html <file>             Also write the HTML report in the plugin's shared review design (overwrites).
   --baseline <file>         Compare against a previous JSON report and emit fixed/remaining/regressed diff.
   --snapshot-dir <dir>      discover mode: write per-page ARIA snapshots here.
 

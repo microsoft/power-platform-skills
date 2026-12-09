@@ -20,7 +20,7 @@ const { MissingDependencyError, candidateRoots, launchBrowser, loadAxeSource, lo
 const { ensureHelpers, errorLine } = require('./lib/a11y/page-helpers');
 const { runAxe } = require('./lib/a11y/axe-runner');
 const { ReportBuilder, diffReports, exitCodeFor } = require('./lib/a11y/report');
-const { renderHtmlReport } = require('./lib/a11y/html-report');
+const { writeHtmlReport } = require('./lib/a11y/html-report');
 const { StatesFileError, applyState, guardMutations, loadStatesFile } = require('./lib/a11y/states');
 const { runKeyboardCheck } = require('./lib/a11y/checks/keyboard');
 const { runReflowCheck } = require('./lib/a11y/checks/reflow');
@@ -459,8 +459,9 @@ function writeOutput(report, opts, stdout) {
     stdout.write(json);
   }
   if (opts.html) {
-    fs.mkdirSync(path.dirname(path.resolve(opts.html)), { recursive: true });
-    fs.writeFileSync(opts.html, renderHtmlReport(report));
+    // Same template and layout as the plugin's other review reports. The skill renders
+    // the final, annotated report with a11y-report.js after triage.
+    writeHtmlReport(opts.html, report);
   }
 }
 

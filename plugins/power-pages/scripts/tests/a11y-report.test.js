@@ -3,7 +3,6 @@ const test = require('node:test');
 
 const { EXIT } = require('../lib/a11y/args');
 const { ReportBuilder, diffReports, exitCodeFor, isBlocking, makeFinding } = require('../lib/a11y/report');
-const { renderHtmlReport } = require('../lib/a11y/html-report');
 
 const builder = () => new ReportBuilder({ baseUrl: 'http://localhost:5173/', viewports: ['desktop', 'mobile'], checks: ['axe'], bestPractice: true, tool: { name: 't' } });
 
@@ -209,33 +208,4 @@ test('diffReports keeps absences unverified when the re-audit could not have fou
   const b3 = builder();
   b3.addPage({ route: '/', viewport: 'desktop', url: 'u' });
   assert.deepEqual(diffReports(b3.build(), baseline).fixed.map((e) => e.id).sort(), ['color-contrast', 'region']);
-});
-
-test('renderHtmlReport produces self-contained accessible HTML with XSS escaping, checkErrors, and diff banner', () => {
-  const b = builder();
-  b.addPage({ route: '/', viewport: 'desktop', url: 'u', checkErrors: [{ check: 'keyboard', message: 'Tab limit reached' }] });
-  b.addFindings([
-    makeFinding({
-      id: 'image-alt',
-      impact: 'critical',
-      wcag: ['1.1.1'],
-      description: 'Images must have <script>alert(1)</script> alt text',
-      nodes: [{ target: 'img[alt="<xss>"]', summary: 'Missing alt', runtimeOwned: true }],
-    }),
-  ], { route: '/', viewport: 'desktop' });
-  const report = b.build();
-  report.diff = diffReports(report, { summary: { blocking: 0 }, violations: [] });
-  const html = renderHtmlReport(report);
-
-  assert.match(html, /^<!doctype html>/i);
-  assert.match(html, /class="skip-link"/);
-  assert.match(html, /<header\b/);
-  assert.match(html, /<main id="main-content">/);
-  assert.match(html, /Power Pages runtime/);
-  assert.match(html, /Baseline delta:/);
-  assert.ok(html.includes('keyboard: Tab limit reached'), 'check error message must render');
-  assert.ok(!html.includes('keyboard: undefined'), 'must not render undefined for check error message');
-  assert.ok(!html.includes('<script>alert(1)</script>'), 'raw script tag must be escaped');
-  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
-  assert.ok(!/https?:\/\/[^"']*cdn/i.test(html), 'must not reference external CDNs');
 });

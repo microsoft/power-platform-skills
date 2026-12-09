@@ -322,7 +322,8 @@ Add these flags when they apply:
 - `--states "<RUN_DIR>/states.json"` when `AUDIT_STATES=true`. Each state runs axe-core and the keyboard check. While a state replays, the audit blocks requests that would write data (see [`references/states-guide.md`](references/states-guide.md#form-submission-safety)).
 - `--allow-form-submit` only when `ALLOW_FORM_SUBMIT=true`. It's a run-wide switch: only states that also set `"allowFormSubmit": true` may run their submit step, and writes to the site are let through for about 2 seconds around that step only. Page load, the other steps, and the keyboard check stay guarded. Each state reports this as `states[].formSubmitAllowed`, and the writes that went through as `states[].submittedRequests`.
 - `--checks` or `--no-best-practice` when the user changed them in Phase 3 (`--viewports` is already in the shared flags)
-- `--html "<PROJECT_ROOT>/docs/accessibility/accessibility-audit.html"` (or `"<RUN_DIR>/accessibility-audit.html"` without `PROJECT_ROOT`) to also generate a self-contained, interactive WCAG 2.2 AA HTML report alongside the Markdown report.
+
+Don't pass `--html` here. Phase 6.3 renders the HTML and Markdown reports together, after triage, so both include your source mappings and fixes.
 
 The audit takes roughly 5–15 seconds per page and layout. Keyboard, reflow, 200% text, text spacing, High Contrast (`forced-colors`), and motion checks run on every layout, so a mobile-only problem is caught; page titles are checked once per page. Tell the user it's running and how many pages are in scope.
 
@@ -363,7 +364,9 @@ Record `SESSION_REMOVED=true` when the command succeeds. The session file is gon
 
 #### 6.1 Read the report
 
-From `<RUN_DIR>/audit.json`, read `summary`, `violations`, `needsReview`, `pages`, `states`, `crawl`, and `wcagReference` (the quick reference title, URL, version, and levels). Each finding has `id`, `source`, `impact`, `wcag`, `wcagRefs`, `bestPractice`, `heuristic`, `description`, `helpUrl`, and `nodes[]`. `wcagRefs` lists each criterion as `{ sc, name, level, url }`, where `url` is the criterion's entry in the quick reference. Use these values; don't type criterion names or links by hand. Each node has the affected element (`target`, `summary`) and every `{route, viewport, state}` where it occurs.
+From `<RUN_DIR>/audit.json`, read `summary`, `violations`, `needsReview`, `pages`, `states`, `crawl`, `conformance`, and `wcagReference` (the quick reference title, URL, version, and levels). Each finding has `id`, `source`, `impact`, `wcag`, `wcagRefs`, `bestPractice`, `heuristic`, `description`, `helpUrl`, and `nodes[]`. `wcagRefs` lists each criterion as `{ sc, name, level, url }`, where `url` is the criterion's entry in the quick reference. Each node has the affected element (`target`, `summary`) and every `{route, viewport, state}` where it occurs.
+
+`conformance.rows` gives every one of the 55 WCAG 2.2 Level A and AA criteria a status: `failed`, `review`, `incomplete`, `not-tested`, `no-failures`, or `manual`. `conformance.summary` counts them. Automated checks never prove a criterion passes, so `no-failures` still needs a manual check. Use these values; don't type criterion names, wording, or links by hand.
 
 #### 6.2 Triage
 
@@ -382,22 +385,26 @@ If `PROJECT_ROOT` is set, find the likely source file for each must-fix and shou
 
 #### 6.3 Write the report
 
-Write the report from [`references/report-template.md`](references/report-template.md), replacing every `{{placeholder}}`.
+The script writes both reports from `audit.json`, so they're complete and consistent. Your job is the judgment a script can't make, which you record in `<RUN_DIR>/annotations.json` (format: [`references/report-template.md`](references/report-template.md#annotations)):
 
-- With `PROJECT_ROOT`: write `<PROJECT_ROOT>/docs/accessibility/accessibility-audit.md`. If states were approved, also save them as `<PROJECT_ROOT>/docs/accessibility/a11y-states.json` so the next audit can reuse them.
-- Without `PROJECT_ROOT`: write `<RUN_DIR>/accessibility-audit.md` and show the path.
+- `summary`: two to four plain sentences on the overall result and the most important thing to fix first.
+- `findings["<rule id>"]`: `source` (file and line from 6.2, only when you're confident), `fix` (the smallest change, from [`references/fix-patterns.md`](references/fix-patterns.md)), `affects` (who it affects), and `group: "should-fix"` only for a Verify finding whose evidence you confirmed.
+- `nextSteps`: optional. The script writes sensible defaults.
 
-Privacy rules for the report:
+Then render both reports:
 
-- Use CSS selectors and short summaries. Don't paste raw HTML from signed-in pages.
+```bash
+node "${PLUGIN_ROOT}/scripts/a11y-report.js" --input "<RUN_DIR>/audit.json" --annotations "<RUN_DIR>/annotations.json" --markdown "<PROJECT_ROOT>/docs/accessibility/accessibility-audit.md" --html "<PROJECT_ROOT>/docs/accessibility/accessibility-audit.html"
+```
+
+Without `PROJECT_ROOT`, write both files to `<RUN_DIR>` and show the paths. With `PROJECT_ROOT`, if states were approved, also save them as `<PROJECT_ROOT>/docs/accessibility/a11y-states.json` so the next audit can reuse them. Exit 0 prints the conformance counts; exit 1 or 2 prints the problem (for example an annotations field with the wrong type): fix it and run again.
+
+The reports use the same design as the plugin's other reports (security review, site scan, performance) and contain, in order: an overview, **Must fix**, **Should fix**, **Verify**, **Best practice**, **WCAG 2.2 conformance** (all 55 criteria), **Manual checks** (every criterion automation can't confirm), and **Coverage** (what ran and what each check tests). They also include **Changes since baseline** when the audit used `--baseline`, and **Fixes applied** when annotations list them. Every finding quotes W3C's wording for its criteria and links to the quick reference entry, the Understanding page, and W3C's documented failures and sufficient techniques. Don't edit the generated files by hand; change the annotations and render again.
+
+Privacy rules for annotations:
+
+- Use file paths, CSS selectors, and short descriptions. Don't paste raw HTML from signed-in pages.
 - Never include the session file path, cookies, or tokens.
-
-WCAG references in the report:
-
-- Link the **Standard** line to `wcagReference.url`, the W3C quick reference for WCAG 2.2 Levels A and AA.
-- For each finding, write every `wcagRefs` entry as a link: `[1.4.3 Contrast (Minimum)](<url>)`, followed by the level. Take the number, name, level, and URL from `wcagRefs`.
-- For a best-practice finding (empty `wcagRefs`), say it isn't a WCAG 2.2 Level A or AA criterion in the quick reference.
-- Each manual check links to its criterion in the quick reference, as the template shows.
 
 #### 6.4 Write the result marker
 
@@ -428,7 +435,7 @@ With `PROJECT_ROOT`, write `<PROJECT_ROOT>/docs/accessibility/last-audit.json`:
 
 #### 6.5 Present the summary
 
-Show a short summary: pages and states audited, coverage gaps, counts by group, the top must-fix issues with the people they affect, and the report path.
+Show a short summary: pages and states audited, coverage gaps, counts by group, the WCAG 2.2 conformance counts (failed, needs review, no automated failures, manual), the top must-fix issues with the people they affect, and the paths to the Markdown and HTML reports.
 
 ### Output
 
@@ -470,9 +477,9 @@ Show the fix plan, then use `AskUserQuestion`:
 #### 7.3 Apply and verify
 
 1. Apply the approved changes with minimal edits. Don't reformat unrelated code. For color contrast, prefer existing theme tokens or variables.
-2. If `SITE_URL` is a local dev server, re-run Phase 5 for the affected routes with `--baseline "<RUN_DIR>/audit.json" --output "<RUN_DIR>/audit-after.json"` (and `--html` if generating the HTML report). The script computes `diff.fixed`, `diff.regressed`, and `diff.unchanged` deterministically against the baseline. The session was deleted after the first audit, so run without `--auth-state`; if an affected route needs sign-in, recommend re-running `/audit-accessibility` instead of capturing a new session here. Report which findings were fixed, which remain, and any new ones.
+2. If `SITE_URL` is a local dev server, re-run Phase 5 for the affected routes with `--baseline "<RUN_DIR>/audit.json" --output "<RUN_DIR>/audit-after.json"`. The script computes `diff.fixed`, `diff.remaining`, `diff.regressed`, and `diff.unverified` deterministically against the baseline. The session was deleted after the first audit, so run without `--auth-state`; if an affected route needs sign-in, recommend re-running `/audit-accessibility` instead of capturing a new session here. Report which findings were fixed, which remain, and any new ones.
 3. If `SITE_URL` is a deployed site, the fixes aren't live yet. Recommend `/deploy-site`, then re-running `/audit-accessibility`.
-4. Add a "Fixes applied" section to the report listing each change.
+4. Add each change to `fixesApplied` in `<RUN_DIR>/annotations.json` (`{ "finding", "file", "change" }`), then render the reports again as in 6.3. Use `--input "<RUN_DIR>/audit-after.json"` when you re-audited, which adds the **Changes since baseline** section, and update the result marker's `summary` and `outcome` to match.
 
 ### Output
 

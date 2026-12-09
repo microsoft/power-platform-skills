@@ -591,9 +591,11 @@ Finds accessibility barriers on your deployed or local site and helps you fix th
 
 - Crawls your pages on desktop and mobile layouts, and audits menus, dialogs, tabs, and form validation that only appear after interaction
 - Combines axe-core WCAG 2.2 A/AA rules with keyboard, focus, reflow, text-resize, motion, and page-title checks
-- Links every issue to its success criterion in the W3C [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa) (Levels A and AA), so the guidance always comes from the standard
+- Links every issue to its success criterion in the W3C [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa) (Levels A and AA), quotes W3C's wording, and points to W3C's documented failures and techniques
+- Shows the status of all 55 WCAG 2.2 Level A and AA criteria, and turns every criterion automation can't confirm into a manual checklist
+- Produces matching Markdown and HTML reports in the same design as the plugin's other reports
 - Optionally audits signed-in pages — you sign in yourself, and the session is deleted when the audit ends
-- Writes a prioritized report to `docs/accessibility/accessibility-audit.md`, maps issues to your source files, and offers fixes for your approval
+- Writes a prioritized report to `docs/accessibility/`, maps issues to your source files, and offers fixes for your approval
 - Never submits forms or deploys changes without your permission
 
 #### `/analyze-performance`

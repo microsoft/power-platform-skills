@@ -17,6 +17,7 @@
 
 const { EXIT } = require('./args');
 const { QUICKREF, criteriaRefs, criterionRef, inScopeCriteria } = require('./wcag-quickref');
+const { buildConformance } = require('./wcag-coverage');
 
 const IMPACT_ORDER = Object.freeze(['critical', 'serious', 'moderate', 'minor']);
 
@@ -138,7 +139,7 @@ class ReportBuilder {
     const checkErrors = [...this.pages, ...states].reduce((n, p) => n + (p.checkErrors || []).length, 0);
     const blockedRequests = [...this.pages, ...states].reduce((n, s) => n + (s.blockedRequests ? s.blockedRequests.count : 0), 0);
 
-    return {
+    const report = {
       ...this.meta,
       ...extra,
       wcagReference: { ...QUICKREF, levels: [...QUICKREF.levels] },
@@ -162,6 +163,10 @@ class ReportBuilder {
       violations,
       needsReview,
     };
+    // Status of all 55 WCAG 2.2 A/AA criteria, so every artifact built from this JSON
+    // covers the whole standard, not only the criteria that had findings.
+    report.conformance = buildConformance(report);
+    return report;
   }
 }
 

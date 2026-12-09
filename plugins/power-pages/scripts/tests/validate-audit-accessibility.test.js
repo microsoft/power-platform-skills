@@ -178,24 +178,25 @@ test('blocks a marker written by another tool or schema version', () => {
   }
 });
 
-test('schema 2 requires the WCAG 2.2 quick reference in the marker and the report', () => {
+test('schema 2 requires the generated report: quick reference link, conformance, and manual checks', () => {
   const QR = 'https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa';
   const v2 = (o = {}) => validMarker({ schemaVersion: 2, wcagReference: QR, ...o });
+  const generated = `# Accessibility Audit: Contoso\n\nStandard: [WCAG 2.2](${QR})\n\n## WCAG 2.2 conformance\n\n## Manual checks\n`;
 
-  // Markdown cites the URL raw; an HTML report escapes & as &amp; in href.
-  for (const body of [`**Standard:** [WCAG 2.2 Level A and AA](${QR})\n`, `<a href="${QR.replace(/&/g, '&amp;')}">WCAG 2.2</a>`]) {
-    const dir = makeProject();
-    writeReport(dir, body);
-    writeMarker(dir, v2());
-    const result = runValidator(dir);
-    assert.equal(result.code, 0, result.stderr);
-  }
+  // Liquid in a suggested fix is ordinary report content.
+  const ok = makeProject();
+  writeReport(ok, `${generated}\nChange \`<title>{{ page.title }}</title>\` in the Layout 1 web template.\n`);
+  writeMarker(ok, v2());
+  const okResult = runValidator(ok);
+  assert.equal(okResult.code, 0, okResult.stderr);
 
   for (const [overrides, report, pattern] of [
-    [{}, '# Accessibility audit\n\nNo links.\n', /doesn't link to the WCAG 2\.2 quick reference/],
-    [{ wcagReference: undefined }, `[WCAG](${QR})`, /wcagReference must be/],
+    [{}, '# Accessibility audit\n\n## WCAG 2.2 conformance\n\n## Manual checks\n', /doesn't link to the WCAG 2\.2 quick reference/],
+    [{}, `# Accessibility audit\n\n[WCAG](${QR})\n\n## Manual checks\n`, /missing "WCAG 2\.2 conformance"/],
+    [{}, `# Accessibility audit\n\n[WCAG](${QR})\n`, /missing "WCAG 2\.2 conformance" and "Manual checks"/],
+    [{ wcagReference: undefined }, generated, /wcagReference must be/],
     // Another quickref view (here, including AAA) cites a different standard.
-    [{ wcagReference: 'https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2' }, `[WCAG](${QR})`, /wcagReference must be/],
+    [{ wcagReference: 'https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2' }, generated, /wcagReference must be/],
   ]) {
     const dir = makeProject();
     writeReport(dir, report);
@@ -211,7 +212,6 @@ test('schema 2 requires the WCAG 2.2 quick reference in the marker and the repor
   writeMarker(dir, validMarker());
   assert.equal(runValidator(dir).code, 0);
 });
-
 test('blocks non-boolean signedIn or sessionRemoved', () => {
   for (const [overrides, pattern] of [
     [{ signedIn: 'true', sessionRemoved: true }, /signedIn must be true or false/],
@@ -319,15 +319,6 @@ test('blocks an absolute report path even when it points inside the project', ()
   assert.match(result.stderr, /must be relative to the project root/);
 });
 
-test('blocks a report with unreplaced template placeholders', () => {
-  const dir = makeProject();
-  writeReport(dir, '# Accessibility audit: {{site name}}\n');
-  writeMarker(dir, validMarker());
-  const result = runValidator(dir);
-  assert.equal(result.code, 2);
-  assert.match(result.stderr, /unreplaced/);
-});
-
 test('blocks a report that references the session file', () => {
   const dir = makeProject();
   writeReport(dir, '# Audit\n\nSession: /tmp/pp-a11y-auth-abc/storage-state.json\n');
@@ -335,17 +326,6 @@ test('blocks a report that references the session file', () => {
   const result = runValidator(dir);
   assert.equal(result.code, 2);
   assert.match(result.stderr, /references the session file/);
-});
-
-test('allows Liquid in the report but blocks real template placeholders', () => {
-  const dir = makeProject();
-  writeReport(dir, '# Accessibility audit: Contoso\n\nChange `<title>{{ page.title }}</title>` in the Layout 1 web template.\n');
-  writeMarker(dir, validMarker());
-  assert.equal(runValidator(dir).code, 0);
-  writeReport(dir, '# Accessibility audit: Contoso\n\n{{One or two sentences on the overall result and the most important issue to fix first.}}\n');
-  const result = runValidator(dir);
-  assert.equal(result.code, 2);
-  assert.match(result.stderr, /unreplaced template placeholders/);
 });
 
 test('blocks a reportFile that is a folder instead of approving on the read error', () => {
