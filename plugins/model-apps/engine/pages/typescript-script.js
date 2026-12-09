@@ -11,7 +11,7 @@
 /**
  * @param {string} code the compiler's script text, already checked against its provenance by the host
  * @param {{ version?: string, evaluate?: (wrapped: string) => Function }} [options] `version`: the exact version the namespace must report;
- *   `evaluate`: turns the wrapped source `(function () { …; return ts; })` into that function
+ *   `evaluate`: turns the wrapped source `(function () { ...; return ts; })` into that function
  * @returns {object} the TypeScript namespace
  */
 function typescriptFromScript(code, { version, evaluate = defaultEvaluate } = {}) {

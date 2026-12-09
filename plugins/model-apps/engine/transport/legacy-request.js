@@ -106,7 +106,7 @@ function mergedHeaders(headers) {
  * @param {object} host.http the `http` port (engine/ports/http.js), serving `audience`
  * @param {number} host.deadlineMs the ONE absolute deadline of the invocation these requests belong to, in the clock port's
  *   domain: every send, retries and later requests included, is bound by it, never by a deadline renewed per send. The answer
- *    shape has no deadline of its own — makeRequest bounded a request only by its idle limit — so the command line sets one no clock
+ *    shape has no deadline of its own - makeRequest bounded a request only by its idle limit - so the command line sets one no clock
   *   reaches (scripts/host/node/http.js UNREACHABLE_DEADLINE_MS).
  * @param {object} [host.cancel] the invocation's one cancel signal (engine/ports/cancel.js), handed to every send; none when
  *   absent (the command line has nothing that cancels a request, and a process that stops ends its sockets)
@@ -129,7 +129,7 @@ function mergedHeaders(headers) {
  *   merged as the host's older socket merged them (see the header); mergedHeaders when absent, or when it gives no object
  * @returns {(opts: { url: string, method?: string, headers?: object, body?: string | Uint8Array | null, includeHeaders?: boolean,
  *   timeout?: number, binary?: boolean }) => Promise<object>} with `prepare`, `sendPrepared` and `settledOf(outcome)`: how one
- *   port outcome settled as this request reads it — 'reply', 'not-sent' or 'unknown' (see `settledOf`)
+ *   port outcome settled as this request reads it - 'reply', 'not-sent' or 'unknown' (see `settledOf`)
  * @param {WeakMap<object, object>} [shared] where each attempt's one reading is kept, by its port call (see `readingOf`): a
  *   transport hands every request it makes the same one; this request's own when absent
  */

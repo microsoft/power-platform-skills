@@ -99,7 +99,7 @@ function createVerifySpec(ports) {
     // messages. Reporting a phase that simply did not run as "this environment cannot host it" tells
     // an operator on a perfectly healthy environment that their environment is broken — and on the
     // normal `--changed-only` fast-apply path that would be wrong every single time. A THIRD thing is
-    // neither: a check verify could not decide (`unverified` — the language a form's labels were written in
+    // neither: a check verify could not decide (`unverified` - the language a form's labels were written in
     // could not be established, or the form's read does not carry it). It is not a pass and it is not a failure, so it is listed apart and never
     // counted in `checks` or `missing`. (Each task collects its own `environmentSkipped` / `phaseSkipped` /
     // `unverified`; the plan joins them in report order.)

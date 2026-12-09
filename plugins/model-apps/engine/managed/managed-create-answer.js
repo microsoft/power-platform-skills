@@ -70,7 +70,7 @@ function answerRule(take) {
    *                 request prepared, and it is never taken as a receipt. It wins over anything unknown in the same answer;
    *   unknown       no status, a transport error (the request may still have been applied), any non-2xx or 202 answer, or
    *                 identity evidence that is malformed, duplicated, ambiguous or incomplete.
-   * `expect`: null for a completion effect (only its status is read); otherwise { id, table?, key?, children? } — the
+   * `expect`: null for a completion effect (only its status is read); otherwise { id, table?, key?, children? } - the
    * row the request prepared, its entity set and primary-key field, and [{ id, at, key, match }] for each deep-insert
    * child to find in the body's `at` array by its `match` fields. A string is taken as { id }.
    * A non-2xx answer is never an outcome but `unknown` here. Only one kind of rejection is used at all, and not as an

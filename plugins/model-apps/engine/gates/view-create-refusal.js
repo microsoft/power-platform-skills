@@ -18,8 +18,8 @@ const { intentSha256 } = require('../contract/declared-reconcile.js');
  * readies one for the reserved `rootId` of a live apply and answers its disarm. `find(kind, id, artifact, want)` answers the lease's
  * creation port (build-create-port.js), once its pin answered `want` (the canonical JSON the push must carry), null, or, for an armed
  * view row and a pinned body, that create's witness, `push(child, work)`: once, right before the push, while the apply is `live()`
- * and the window's `desk` (its receipt descriptor and spec, paired by build-dispatch.js) is untaken, it fixes the desk's spec —
- * `view: true`, the root, the pinned body's hash and a store that only holds the epoch, with no grant — freezes the descriptor, tells
+ * and the window's `desk` (its receipt descriptor and spec, paired by build-dispatch.js) is untaken, it fixes the desk's spec -
+ * `view: true`, the root, the pinned body's hash and a store that only holds the epoch, with no grant - freezes the descriptor, tells
  * the stable runner's bound `port.witnessed` the draft's and the body's hashes (the proof host/stable-view-refusal.js keeps) and answers
  * `open(descriptor, child, work)`: the receipt scope opened from the create's own child. Anything else rejects (`refused`), with
  * nothing opened, told or sent.

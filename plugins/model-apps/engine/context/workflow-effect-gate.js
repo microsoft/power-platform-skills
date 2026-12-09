@@ -385,7 +385,7 @@ function createWorkflowEffectKit(host) {
       /**
        * The 412 answers this gate's ambient sends received for a dispatch the record no longer held (it had been marked
        * unconfirmed, or replaced): `{ token, status, dispatchToken }` each, the dispatch being the one the answer was for,
-       * in arrival order. Evidence only — none of them changed the record.
+       * in arrival order. Evidence only - none of them changed the record.
        */
       lateAnswers: () => late.slice(),
       /** The record of the effect `token` as the store holds it now (its state and dispatch token), or null. */
@@ -395,7 +395,7 @@ function createWorkflowEffectKit(host) {
       },
       /**
        * Asked again at each physical handoff of a request this gate screened (engine/gates/gate-run.js), with what leaves:
-       * throws when it may no longer leave. `own` — `{ token, dispatchToken, effect }` — is the dispatch a send handle
+       * throws when it may no longer leave. `own` - `{ token, dispatchToken, effect }` - is the dispatch a send handle
        * marked for it (the token its mark minted) and the effect it was screened as: it leaves only while that dispatch is
        * what the record holds, the record is still that effect, its attempt is still pending with the effect's row as its
        * root, and no other change of that row may have been sent and is not yet confirmed. Any other mutation is held

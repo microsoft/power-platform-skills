@@ -7,7 +7,7 @@ const { requirePorts } = require('../../support/required-ports.js');
 
 // Resolve the AUTHORING language once, at transport level, before the maker SDK is constructed.
 //
-// #455: `MakerSdkOptions.languageCode` is a construction-time option — the App, Form and Dashboard
+// #455: `MakerSdkOptions.languageCode` is a construction-time option - the App, Form and Dashboard
 // adapters bake it in, so it must be known before `createMakerSdk`. But the default source for it is
 // `organization.languagecode`, which the SDK itself would normally read. That circularity is why
 // this reads over the transport hatch instead.

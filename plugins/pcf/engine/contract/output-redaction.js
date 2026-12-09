@@ -363,7 +363,7 @@ function finishEscape(open, head, wholeLength) {
 //     (https://nodejs.org/api/util.html#utilinspectobject-options):
 //       body: 'Rejected bearer syntheticHeaderPartNotA'... 9876 more characters        body: \u001b[32m'Rejected bearer syntheticHe'\u001b[39m... 1 more character
 //     with `"` or a backtick for the quote when the string holds a `'`;
-//   - a text cut to a length by hand ends with an ellipsis: `...` (the plugin's own `briefReason`, host/entity-provision.js, cuts a platform message to 297 characters and adds it), or `…`.
+//   - a text cut to a length by hand ends with an ellipsis: `...` (the plugin's own `briefReason`, host/entity-provision.js, cuts a platform message to 297 characters and adds it), or U+2026, the one-character ellipsis.
 // Only an item that can begin one of them is looked at, and only while a needle is being read; the codes after a quote are read once, by the one quote before them, so the look costs no more than the text.
 function cutsHere(text, at) {
   const unit = text.charCodeAt(at);
@@ -561,10 +561,10 @@ function redactWith(prepared, text, edges = false, from = 0) {
 }
 
 /**
- * `text` with every token in `tokens` taken out of it — whole, by each of its parts of 24 characters or more, and by each of its other spellings (spellingsOf) — wherever the text spells it: plainly, with a fold in it, with
+ * `text` with every token in `tokens` taken out of it - whole, by each of its parts of 24 characters or more, and by each of its other spellings (spellingsOf) - wherever the text spells it: plainly, with a fold in it, with
  * an escape in it (or a stray backslash), or printed over several lines the way `util.inspect` prints a long string, in colours or not; and the beginning of one, 24 characters or more, where the text says it was cut.
  * With `edges`, the text is read as a whole write is: a needle's beginning at its end, and a needle's end at its start, are taken out too. A text that holds none is returned as the same string. Throws a RangeError for a
- * text that holds too many ways to read a token to be checked (MAX_READINGS): a caller must then not write the text. `from` (with `edges`): where an escape the last write ended inside is finished — nothing before it is read.
+ * text that holds too many ways to read a token to be checked (MAX_READINGS): a caller must then not write the text. `from` (with `edges`): where an escape the last write ended inside is finished - nothing before it is read.
  * @param {string} text
  * @param {string[]} tokens
  * @param {{ edges?: boolean, from?: number }} [options]

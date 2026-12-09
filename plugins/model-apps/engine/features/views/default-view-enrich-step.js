@@ -56,7 +56,7 @@ function namingUnsettled(err, ids) {
  * outcomes: engine/transport/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
- * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
+ * stop for a push refused by value - handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
  * record of held tables: { record(logical, ids) }, typed SDK only) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {

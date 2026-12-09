@@ -50,7 +50,7 @@ function createPinScope() {
 
 /**
  * End `scope`: release every pin it set, recording in `refusals` (a Map of draft key -> error, the run's) each pin that
- * refused a request and has no refusal recorded yet — as host/creates-stable-build.js releasePins does. Each release and
+ * refused a request and has no refusal recorded yet - as host/creates-stable-build.js releasePins does. Each release and
  * each read of a pin's `refused` is its own clean-up step (engine/gates/cleanup.js): a barrier's release that throws, or
  * a `refused` that cannot be read, is reported once the scope is cleared, never in place of the pins after it.
  */
@@ -93,7 +93,7 @@ function pinReader(scope, live) {
  *   store       the managed binding store, or null (nothing is pinned without one);
  *   families    kind -> { collection, idField } of the protected families (view, chart);
  *   prepare     async ({ kind, id, artifact, family, view }, refuse) -> the body the push must carry: the host's evidence
- *               half (the local draft is the one just made, the barrier gates a transport, the body the SDK serialises —
+ *               half (the local draft is the one just made, the barrier gates a transport, the body the SDK serialises -
  *               its reads through `view`); it calls `refuse(why)` to refuse the draft;
  *   pinCreate   the barrier's pinCreate (its pin holds the body the push must carry, compared as canonical JSON, as the
  *               ambient hook compares it);

@@ -132,7 +132,7 @@ const escapeRe = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Located by the SPEC's authored title rather than the builder's generated `Id`, so the eval does not
 // take its bearings from the component under test. The lookahead stops the lazy scan at the next
 // <SubArea>, so a title can never be matched against a LATER subarea's tag. Only the open tag is
-// returned: attribute checks must not be satisfiable by the nested <Title Title="…"> attribute, nor
+// returned: attribute checks must not be satisfiable by the nested <Title Title="..."> attribute, nor
 // by the parent <Area Icon="…"> (the smoke spec deliberately reuses one icon across area + subareas,
 // so a document-wide scan would let <Area> alone satisfy every subarea icon assertion).
 function subAreaTag(xml, title) {

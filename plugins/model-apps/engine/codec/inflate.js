@@ -67,7 +67,7 @@ class InflateError extends Error {
  * 2^root entries followed by its sub-tables). Returns the root bits used, or -1 for an over-subscribed or incomplete code.
  * As in zlib, a code with no symbols at all is not an error here: it gets a table whose every entry is invalid, so that the
  * error is reported when (and only if) a symbol of it is decoded; and a code of exactly one one-bit code may be incomplete
- * (RFC 1951 3.2.7 allows a single distance code) except for the code-length code — its missing half is marked invalid.
+ * (RFC 1951 3.2.7 allows a single distance code) except for the code-length code - its missing half is marked invalid.
  */
 function buildTable(type, lens, start, codes, table, rootRequest, work, count, offs) {
   count.fill(0);

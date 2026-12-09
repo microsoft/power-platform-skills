@@ -52,7 +52,7 @@ const ABSOLUTE = /^(?:[\\/]|[A-Za-z]:)/;
  * Every problem with `files` as page write targets that the names alone show, in input order.
  *
  * `built` lists pages ALREADY built, which no worker writes (/app-builder's implemented pages). They are checked first, by the
- * lexical safety rules and for collisions — a new page is never written over one, and two of them colliding is still reported —
+ * lexical safety rules and for collisions - a new page is never written over one, and two of them colliding is still reported -
  * but not by the write-target rules (the `.tsx` extension, and any disk check), which guard a file about to be written.
  *
  * `disk`, when a host gives it, adds the checks that read the disk (host/page-file-targets.js):

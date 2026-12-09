@@ -53,7 +53,7 @@ function stagePhasesOrResolve({ stage, only, skip, from, to } = {}) {
 }
 
 /** Resolve --only/--skip/--from/--to into the ordered set of phases to run. Rejects unknown
- *  phase names (a typo previously ran a surprising/empty subset — from/to indexOf(-1) was a no-op). */
+ *  phase names (a typo previously ran a surprising/empty subset - from/to indexOf(-1) was a no-op). */
 function resolvePhases({ only, skip, from, to } = {}) {
   const known = new Set(PHASES);
   const named = [from, to, ...[].concat(only || []), ...[].concat(skip || [])].filter(Boolean);

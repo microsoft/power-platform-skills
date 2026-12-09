@@ -54,8 +54,8 @@ const {
 } = require('./binding-facts.js');
 
 /**
- * The managed binding store's rules over one file store (the `stores.managedBindings` port). Answers the module's whole API — the
- * same names, kinds and lengths the store module exported before the cut — so a host binds it once and hands each name on as it is.
+ * The managed binding store's rules over one file store (the `stores.managedBindings` port). Answers the module's whole API - the
+ * same names, kinds and lengths the store module exported before the cut - so a host binds it once and hands each name on as it is.
  * Nothing is kept between calls of the factory: every table and pattern below belongs to the instance it makes.
  * The store is taken ONCE, here, before anything else (engine/support/required-ports.js takePorts): each of its members is read once and
  * called through the port, with the store as receiver; a store that is not there, or lacks a member (or whose getter throws), is refused
@@ -531,7 +531,7 @@ function createManagedBindings(port) {
 
   /**
    * What a read-only acceptance (commitReadOnlyGroupSet) is checked against, captured BEFORE the fresh read that proves
-   * the rows: { token, generation, epoch, digest } of the attempt `token` in `envelope` — its group's generation (null
+   * the rows: { token, generation, epoch, digest } of the attempt `token` in `envelope` - its group's generation (null
    * when none is committed), its send window epoch (null when it has none) and the sha256 of the attempt, its group and
    * every workflow effect it owns, so any write to any of them between the capture and the acceptance refuses it.
    * Answers null when the envelope holds no such attempt.
@@ -1588,7 +1588,7 @@ function createManagedBindings(port) {
       },
       /**
        * Persist an attempt's intent before anything is sent. `declaration`: optional, for the families whose group keeps
-       * one (form, dashboard, rule, bpf) — the ORIGINAL declaration the attempt was planned from, as a plain JSON object.
+       * one (form, dashboard, rule, bpf) - the ORIGINAL declaration the attempt was planned from, as a plain JSON object.
        * It is checked first (checkDeclaration), so an unsafe one is `managed-declaration-refused` with nothing written
        * and nothing sent; its plain-data snapshot is kept with the attempt and becomes the group's `originalDeclaration`
        * at commit (commitGroup). A group whose publish may have been sent and is not proved live (dispatching /
@@ -1596,8 +1596,8 @@ function createManagedBindings(port) {
        * it, whatever the caller read before.
        * `replaces: { token, baseGeneration }`: the group's prepared attempt this one takes the place of. In the same
        * lease-held write that adds the new attempt, the old one is retired by the rules of retireUnsentAttempt (it must
-       * prove nothing of it started) together with the effects it owns; any refusal — the new declaration, a conflict,
-       * an uncertain publish, an old attempt that may have been sent — writes nothing, so the old attempt, its token and
+       * prove nothing of it started) together with the effects it owns; any refusal - the new declaration, a conflict,
+       * an uncertain publish, an old attempt that may have been sent - writes nothing, so the old attempt, its token and
        * its hold all stay. The old hold ends only after the write (when the store has the barrier).
        * `completionBytes`: optional, the bytes the feature's completion may add after the send (its consumer state, saved
        * proof and workflow effects). The attempt reserves the larger of it and COMPLETION_BASE_BYTES plus one copy of its
@@ -1670,16 +1670,16 @@ function createManagedBindings(port) {
        * Persist the complete expected proof before the push. A failure here means the push is not sent. `observed`: the
        * caller sends this attempt's mutations through a send observer (createAttemptSendObserver), so the same write that
        * marks a prepared attempt sending arms its send window at zero, epoch 1. Only then: an attempt already sending keeps
-       * the window it has, or none — a send that was not observed is never shown unsent afterwards.
+       * the window it has, or none - a send that was not observed is never shown unsent afterwards.
        * `claim` makes this write the run's claim on the attempt's sends, checked against the record reread under the lease
        * (never against what the run read before its awaited steps):
        *   'first'     the attempt must still be `prepared`: a second run on the same prepared attempt is refused;
        *   'continue'  the attempt must still prove nothing it sent was carried out (attemptProvenUnsent: a window at zero,
        *               no acknowledgement or saved observation, its effects unsent) and the caller must observe its sends;
-       *   'resume'    the attempt must still be a create no answer acknowledged (resumableCreate) — with a fingerprint observation, also a rule or flow create with no window, the store exactly as read, whose window it opens possibly sent (managed-epoch-hold.js admitUnwindowed); 'reclaim' (managed-activation-reclaim.js): its refused activation, the store exactly as read;
+       *   'resume'    the attempt must still be a create no answer acknowledged (resumableCreate) - with a fingerprint observation, also a rule or flow create with no window, the store exactly as read, whose window it opens possibly sent (managed-epoch-hold.js admitUnwindowed); 'reclaim' (managed-activation-reclaim.js): its refused activation, the store exactly as read;
        * otherwise `managed-settlement-pending`, nothing written. Any mark, claimed or not, over a group whose publish may
        * have been sent and is not proved live is `managed-publication-unconfirmed` (carrying blockedPublication's fields), nothing written. 'continue', 'resume' and 'reclaim' move the window to a new epoch, so
-       * a dispatch counted under the old one — a run that read the same zero earlier, or a retry of an older run — is
+       * a dispatch counted under the old one - a run that read the same zero earlier, or a retry of an older run - is
        * refused unsent (noteAttemptDispatch). A claim takes over a zero window rather than waiting for an earlier claimant:
        * a run that died between its claim and its first send would otherwise strand the attempt, and the epoch already
        * stops that claimant at its next send. Answers { epoch }: the window's epoch, or null with no window.
@@ -1880,7 +1880,7 @@ function createManagedBindings(port) {
        *                             and grants no deletion.
        *   epoch                     optional: the send window epoch the caller's answer came under; another epoch (the
        *                             attempt was claimed by another run since) is `managed-settlement-pending`, nothing written. `fence` true (a keyed failed-create acknowledgement): so is a `key` that no longer holds its claim's witness. `fence` 'reclaim' (the lifecycle's, after its own reclaim claim succeeded): the same fence, and the attempt must hold its acknowledged root at state-pending under that epoch; the note it already holds is a checked read, nothing written.
-       * A configuration attempt's ROOT RECEIPT alone — { proof: null, acknowledgedRoot: true, phase: 'sending', epoch } —
+       * A configuration attempt's ROOT RECEIPT alone - { proof: null, acknowledgedRoot: true, phase: 'sending', epoch } -
        * is written the moment a checked save acknowledged the root create, before any read-back or membership request:
        * it sets only the acknowledgement, and the attempt stays `sending` (no saved observation), so its remaining
        * requests can still be sent under it. It needs the current epoch and a root the row protocol prepared as a create.
@@ -1938,20 +1938,20 @@ function createManagedBindings(port) {
       },
       /**
        * Replace the whole group of the attempt `token` with the observed complete set, remove the attempt, and bump the
-       * revision — one atomic write. Records the old group held that this set omits are kept (removing a declaration
+       * revision - one atomic write. Records the old group held that this set omits are kept (removing a declaration
        * never forgets a row). A record whose id differs from the one the group or the expected proof holds, or an
        * expected child the set lacks, is `create-completion-required`: no substitute is bound. A group not yet committed
        * whose root create this attempt never had acknowledged (an answer to its own root create; noteSaved refuses the
        * flag on an edit, and a flag an older build left on an edit is not honoured) is committed only with
-       * `adoptionApproved: true` — the
-       * feature's own typed adoption approval, never inferred here — and is otherwise `managed-adoption-required`,
+       * `adoptionApproved: true` - the
+       * feature's own typed adoption approval, never inferred here - and is otherwise `managed-adoption-required`,
        * nothing written and the attempt kept. A NEW record may say `origin: 'created'` only for that acknowledged root
        * create or, for a child, when the attempt's child-create receipt (noteSaved) names that (kind, key, id); a record
        * the group already holds keeps an `adopted` origin. A group whose publication may have been sent and is not proved live
        * (dispatching / unconfirmed) is not committed again: `managed-publication-unconfirmed`, nothing written and the
        * attempt kept, until that dispatch is confirmed read-only (confirmPublished). An attempt that recorded its
-       * declaration (prepareAttempt `declaration`) commits it as the group's `originalDeclaration`, beside — never
-       * inside — `consumerState`, which is kept exactly as passed; a group committed by an attempt that recorded none has
+       * declaration (prepareAttempt `declaration`) commits it as the group's `originalDeclaration`, beside - never
+       * inside - `consumerState`, which is kept exactly as passed; a group committed by an attempt that recorded none has
        * no `originalDeclaration`.
        */
       commitGroup(proposal) {
@@ -1974,13 +1974,13 @@ function createManagedBindings(port) {
         return clone(out);
       },
       /**
-       * Accept configuration attempts that were deliberately never sent — a plan of existing rows only, each read fresh
-       * and found exactly as planned — in ONE write: each proposal as commitGroupSet takes it, plus the `capture`
+       * Accept configuration attempts that were deliberately never sent - a plan of existing rows only, each read fresh
+       * and found exactly as planned - in ONE write: each proposal as commitGroupSet takes it, plus the `capture`
        * (readOnlyCapture) taken before that fresh read. Under the lease every capture is checked again: the attempt, its
        * group and its effects byte-for-byte as captured (same digest, generation and epoch), the expected proof of an
        * existing-row plan (a base observation), and nothing of it dispatched (attemptProvenUnsent). Then each is committed
        * exactly as commitGroupSet commits it, consuming its prepared proof. Nothing is acknowledged, no dispatch flag
-       * moves, and a record the group does not already hold is bound only as `adopted` under its own approval — never
+       * moves, and a record the group does not already hold is bound only as `adopted` under its own approval - never
        * `created`. Any refusal writes nothing and leaves every attempt held.
        */
       commitReadOnlyGroupSet(proposals) {
@@ -2045,7 +2045,7 @@ function createManagedBindings(port) {
       /**
        * Mark several prepared configuration attempts sending in ONE write, each with its complete expected proof:
        * entries [{ token, expected }]. `claim` as markSending: 'first' (each must still be prepared) or 'continue' (each
-       * must prove that nothing it sent was carried out — attemptProvenUnsent, which a dispatched row or effect of its
+       * must prove that nothing it sent was carried out - attemptProvenUnsent, which a dispatched row or effect of its
        * row protocol defeats). `observed: true` arms each send window at zero. Answers [{ token, epoch }].
        */
       markAttemptSetSending(entries, { claim = 'first', observed = true } = {}) {
@@ -2076,7 +2076,7 @@ function createManagedBindings(port) {
       /**
        * Seal what ONE request is about to carry for the rows of a sending configuration attempt, and mark them dispatched,
        * in one write before the request leaves (host/managed-create-transport.js). rows: [{ kind, key, id, sentFields,
-       * sentSha256 }] — every row the request contains (a deep insert seals its root and children together). A row the
+       * sentSha256 }] - every row the request contains (a deep insert seals its root and children together). A row the
        * protocol does not name under that id, a row already dispatched (its first sealed request is kept), or an epoch
        * that is not the window's current one is refused: nothing is written and the request is not sent.
        */
@@ -2101,13 +2101,13 @@ function createManagedBindings(port) {
        * POST whose every row is a create) with a rejection that says it was not carried out (host/managed-feature-contract.js
        * notStartedAnswer: a 400, 403, 404 or 412 carrying a Dataverse error code, or a 412 to an If-Match request; never a
        * `$batch`), while the scope that sent it was
-       * still open (#847). A single Dataverse operation that fails is rolled back whole — a deep insert's children with its
-       * root — and the client never re-sends a send-once request, so nothing that request carried exists: its rows go back
+       * still open (#847). A single Dataverse operation that fails is rolled back whole - a deep insert's children with its
+       * root - and the client never re-sends a send-once request, so nothing that request carried exists: its rows go back
        * to what they were before sealRowDispatch (`dispatched: false`, no sealed projection) and its one count moves from
        * `possible` to `notStarted`, in one write. Then the attempt's own record proves nothing it sent can land
        * (attemptProvenUnsent) unless another of its requests was dispatched, and the run that holds it can release it
        * (retireProvenUnsentAttempt) instead of leaving a pending create no later build can settle.
-       * rows: [{ kind, key, id, sentSha256 }] — exactly the rows that request sealed, each still dispatched under that same
+       * rows: [{ kind, key, id, sentSha256 }] - exactly the rows that request sealed, each still dispatched under that same
        * sealed projection. Checked under the lease against the record reread there: a configuration attempt still sending,
        * with an observed send window at exactly `epoch` that counts at least one possible send. Anything else (another run
        * claimed the attempt, a row was never sealed or was sealed by another request) is refused with nothing written, and
@@ -2198,7 +2198,7 @@ function createManagedBindings(port) {
        *   - its root was acknowledged by its own answer (`acknowledgedRoot`), or `rootApproved` (the maker's adoption approval
        *     of the saved definition: a record without that receipt).
        * Anything else refuses typed and writes nothing. The claim only moves the window to a new epoch (a run still holding
-       * the old one is refused) — it sets no flag — so the one value request goes through the same fenced transport as the
+       * the old one is refused) - it sets no flag - so the one value request goes through the same fenced transport as the
        * original: sealRowDispatch marks it dispatched before it leaves, and a value that was, or may have been, dispatched is
        * never claimed again. Answers { epoch }.
        */
@@ -2248,7 +2248,7 @@ function createManagedBindings(port) {
        *            and not paid by this call, confirmed, or not-needed, a null desired hash included. `generation` is the
        *            one the caller read, and the two hashes are its published and saved layers read just before the send.
        *            It becomes dispatching under the same token, keeps the publication it had and that evidence
-       *            (`carriedFrom`), and keeps its desired hash as committed — nothing is invented or rewritten. The send
+       *            (`carriedFrom`), and keeps its desired hash as committed - nothing is invented or rewritten. The send
        *            is then fenced like any other: a later run quarantines the scope, no change is prepared or claimed
        *            over it, and only confirmPublished (a witness) or acceptUncertainPublication (the maker) settles it.
        * Any group that is pending, invalid, not as described, or committed again since it was read refuses the whole
@@ -2318,8 +2318,8 @@ function createManagedBindings(port) {
       /**
        * A fresh published read settles a publication without sending.
        * `token` null: debt that was never sent and whose published layer already equals what is owed becomes not-needed.
-       * `token` a dispatch token: the dispatch is settled WHOLE — `groups` must name every group still uncertain under
-       * it — and only when its outcome is shown, never from an observation that was already true before the send:
+       * `token` a dispatch token: the dispatch is settled WHOLE - `groups` must name every group still uncertain under
+       * it - and only when its outcome is shown, never from an observation that was already true before the send:
        *   - every group's read must be consistent with the send: debt (dispatched owed) shows its desired hash; a carried
        *     group shows the saved layer the send shipped (`carriedFrom.savedSha256`; a record without that evidence, its
        *     desired hash);
@@ -2396,7 +2396,7 @@ function createManagedBindings(port) {
        * the publish is uncertain, so requiring either first would leave no way out; normal recovery settles it afterwards.
        * Answers { released: [{ family, key }] }. Every error it throws carries `refusedBeforeWrite`: true when it was refused before
        * the replacement was attempted (the checks above, the lease not taken, the store full), so nothing was recorded; false when
-       * the replacement was attempted and its answer or read-back failed, so the acceptance MAY be durable — a caller must not
+       * the replacement was attempted and its answer or read-back failed, so the acceptance MAY be durable - a caller must not
        * treat that as "nothing recorded".
        */
       acceptUncertainPublication({ scope, dispatchToken, approval } = {}) {
@@ -2440,7 +2440,7 @@ function createManagedBindings(port) {
        * definitely-unsent with no dispatch token. Under the record lease the file is reread, and the attempt must still be
        * based on `baseGeneration`, which must still be the group's generation. One write removes only that attempt and
        * the effects it owns; the committed group, its publication debt and every other attempt and effect stay. Then,
-       * and only after the write, its own hold ends — a quarantine or an uncertain-send block is never cleared.
+       * and only after the write, its own hold ends - a quarantine or an uncertain-send block is never cleared.
        * A `sending` attempt is never retired here (it may have reached the service; runManagedFeature recovers or resumes it),
        * and a later read that finds nothing is not evidence that nothing started: `managed-settlement-pending`. The one
        * exception is retireProvenUnsentAttempt: a configuration attempt whose own record proves nothing was sent, released by
@@ -2465,7 +2465,7 @@ function createManagedBindings(port) {
        * than one language, CUSTOM_API_LABELS_UNSUPPORTED), so the attempt is `sending` but its own record proves nothing it may have
        * sent can land (attemptProvenUnsent: a send window that counted no possible send, no row or effect dispatched, no
        * acknowledgement or saved observation). Kept, it would hold its group for a declaration that will never be sent:
-       * every later build — the earlier declaration, any other edit, even the same one — would stop on a pending attempt
+       * every later build - the earlier declaration, any other edit, even the same one - would stop on a pending attempt
        * prepared for another declaration. Under the record lease the file is reread, and the attempt must keep a row
        * protocol, still be at `epoch` (another run that claimed it since owns it), still prove nothing was sent, still be
        * based on its group's generation, and own no workflow effect a read found made. One write removes only that attempt
@@ -2498,13 +2498,13 @@ function createManagedBindings(port) {
       },
       /**
        * Stop tracking the unfinished configuration attempt `token` of (`family`, `key`), under the maker's exact approval
-       * (`--authorize retire:<family>:<key>@<token>`, host/configuration-protected.js pendingSweep) — for an item the App
+       * (`--authorize retire:<family>:<key>@<token>`, host/configuration-protected.js pendingSweep) - for an item the App
        * Spec no longer declares, whose attempt may have been sent, so neither retire above applies (#847: a create whose
        * answer was lost, or one an earlier plugin left pending after the service refused it). Without this an attempt
        * nobody declares any more could never be settled (only its own declaration settles it) and every build of the app
        * stopped on it. Nothing is deleted or sent: one write removes only that attempt and the effects it owns; its
        * committed group, if any, its publication debt and every other attempt and effect stay. Rows the attempt may have
-       * created stay on the service, unmanaged — a later declaration of the item goes through the unbound create path, whose
+       * created stay on the service, unmanaged - a later declaration of the item goes through the unbound create path, whose
        * reads stop on a row already at the derived id, so nothing is ever created twice or bound unseen. Checked under the
        * lease against the record reread there: the attempt must still be `token`, of a configuration family, for exactly
        * that family and key (an approval given for one attempt never retires another). Answers { retired: true, effects }.
@@ -2721,12 +2721,12 @@ function createManagedBindings(port) {
         }, own ? { key, fenced: own.token } : { key });
       },
       /**
-       * Note what the answer to an effect's dispatch says (see host/workflow-effect-context.js). `expect` — `{ dispatchToken }`
-       * — comes from the explicit write gates (engine/gates/gate-run.js) and the ambient gate's 412 note: the outcome is
+       * Note what the answer to an effect's dispatch says (see host/workflow-effect-context.js). `expect` - `{ dispatchToken }`
+       * - comes from the explicit write gates (engine/gates/gate-run.js) and the ambient gate's 412 note: the outcome is
        * then noted only while the effect is still dispatching under that very dispatch and its attempt is still pending at
        * the effect's generation, in the same change that writes it; otherwise (the effect committed away, too) nothing is
        * written and CODES.outcomeStale is thrown (the reply came after another dispatch, note, confirmation or attempt, and
-       * must not overwrite what that recorded — a late 412 must not make an unconfirmed effect sendable again). That is
+       * must not overwrite what that recorded - a late 412 must not make an unconfirmed effect sendable again). That is
        * decided before the precondition below, so a record that moved on answers outcomeStale, the reply's lateness,
        * rather than CODES.notSettled, which the gates keep as a failure. Without `expect` the transition is what it always was.
        */
@@ -2765,7 +2765,7 @@ function createManagedBindings(port) {
       /**
        * A state change this attempt never sent (definitely-unsent, no dispatch token) whose desired state a fresh read
        * finds already on its row, put there by someone else: there is nothing left to send, so the record becomes
-       * `fulfilled` — a terminal fact that keeps the read's `observedState` and `observedVersion` (the row version that
+       * `fulfilled` - a terminal fact that keeps the read's `observedState` and `observedVersion` (the row version that
        * read answered), keeps no dispatch token and is never called confirmed. It stays on disk with its attempt, through
        * any failure or restart, until the attempt's commit retires it (commitGroup accepts it); until then the change is
        * never proposed or sent again: recordWorkflowEffect answers the fulfilled record for the same target at any row
@@ -2797,7 +2797,7 @@ function createManagedBindings(port) {
        * wants (its own create may have left it so), before any state effect was proposed. `effect` is what
        * recordWorkflowEffect takes (a state effect of the pending attempt `attemptToken`, on its own root); it is recorded
        * as `fulfilled` in ONE write, never as a sendable change first, so no failure in between can leave one to send.
-       * The same target already on the attempt — fulfilled, or confirmed — answers that record; the same change still
+       * The same target already on the attempt - fulfilled, or confirmed - answers that record; the same change still
        * unsent and never dispatched is fulfilled in place; any other unsettled state effect on the row is refused.
        * Answers the fulfilled (or answered) record.
        */
@@ -2915,7 +2915,7 @@ function createManagedBindings(port) {
   /**
    * What verify reads for one workspace: managedManifestView of the store discovered there (read-only; nothing is created). No store, or
    * a workspace with no folder, is an empty view, and so is a target no store can be kept for (isStoreEnvironment). A store verify cannot
-   * trust is not an error of the verify run — it is listed as one invalid entry, so the report says the managed bindings were not verified
+   * trust is not an error of the verify run - it is listed as one invalid entry, so the report says the managed bindings were not verified
    * instead of passing them by silence.
    */
   function readManagedManifest(args) {

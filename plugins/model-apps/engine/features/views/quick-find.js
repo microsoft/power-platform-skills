@@ -37,7 +37,7 @@ const {
 const { validateQuickFindSpec } = require('../../contract/quick-find.js');
 
 /**
- * Check a search request against the table's live settings — the `tables[]` entry of the SDK's
+ * Check a search request against the table's live settings - the `tables[]` entry of the SDK's
  * `getSearchSettings({ tables: [entity] })` (SearchSettings in cds-maker-sdk.d.ts: { changeTrackingEnabled,
  * syncToSearchIndex, searchEnabled, canEnableSearch, ... }). Returns null when the request may go
  * ahead, else a refusal. A table missing from the answer is refused, never assumed.

@@ -142,16 +142,16 @@ function nodeEngineHttp(envUrl, tokens, overrides = {}) {
 /**
  * The command line's port for a write root (engine/gates/write-root.js), with the adapter's record of each physical attempt
  * beside it: `accepted` once the port's send returned without throwing, and `delivery`, said only as far as the adapter knows it:
- *   'flushed'  Node emitted the request's 'finish' — its last byte was handed to the local OS. Not delivery to the peer, nor the
+ *   'flushed'  Node emitted the request's 'finish' - its last byte was handed to the local OS. Not delivery to the peer, nor the
  *              service's acknowledgement: a reset can still follow, and a 503 can follow it.
  *   'unsent'   the attempt settled not-sent and nothing of it was ever handed to Node (the hand-over in node/http.js never ran):
  *              no byte of it can have left. The only negative that is proof.
- *   'unknown'  anything else — still in flight, or handed over without 'finish' (a reset part-way through the body delivers some
+ *   'unknown'  anything else - still in flight, or handed over without 'finish' (a reset part-way through the body delivers some
  *              of it). Never read as "no bytes": the peer may hold part or all of the request.
  * `request` is the method and path Node was handed for the attempt (null for one never handed over), read off Node's request so
  * the call is read exactly as the plain port reads it. It names no logical send: two attempts with the same request are not
  * thereby the same send. `offer` does, and only as far as the one reader registered with `offers(take)` says: the adapter
- * records, at each send's entry, what that reader answers for the call — null while none is registered, and never one made up
+ * records, at each send's entry, what that reader answers for the call - null while none is registered, and never one made up
  * here. Registration is one call, kept once and answered with the reader itself; a second is refused (it throws) and never
  * replaces the first. It belongs to the host that hands this evidence to exactly one write root, whose reader
  * (engine/gates/write-root.js `framed`) answers the same opaque token, compared by reference, for every attempt of one call (a
@@ -238,7 +238,7 @@ function nodeTransport(envUrl, overrides = {}) {
 
 /**
  * The process socket: what the command line hands the teardown's engine route (host/teardown-apply.js, through
- * host/injected-socket.js takeSocket) for a real run — Node's global https agent itself, by identity.
+ * host/injected-socket.js takeSocket) for a real run - Node's global https agent itself, by identity.
  *
  * The older route passed no agent, so Node sent each request on `https.globalAgent`, read at that request. The engine route takes
  * the agent it is handed once, as an own property, and a host that hands none is refused, so nothing falls through to Node's

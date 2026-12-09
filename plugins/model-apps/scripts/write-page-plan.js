@@ -16,7 +16,7 @@
 // there would let a later `/genpage` run silently consume an app-builder plan, whose dialect differs
 // (`Mode: app-builder` + stable keys vs. no Mode + filename stems), producing wrong PAGEREF tokens.
 // The worker is handed the plan PATH explicitly in its dispatch, so the name is free to differ. It is not
-// configurable: an `--out` could name any file — the input `app-spec.json`, the page manifest, /genpage's
+// configurable: an `--out` could name any file - the input `app-spec.json`, the page manifest, /genpage's
 // own `genpage-plan.md` — and the plan would overwrite it, so the working directory alone decides the path.
 //
 // Output: { "ok": true, "planPath": "...", "pages": [{ "key", "file", "dataMode" }, ...] }

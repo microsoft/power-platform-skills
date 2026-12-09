@@ -42,7 +42,7 @@ function setLatched(state, fn) {
 }
 
 /**
- * The create facets of one run. `managedCreate`: the content kit (checked here), or null — a run without it opens no
+ * The create facets of one run. `managedCreate`: the content kit (checked here), or null - a run without it opens no
  * create set, and its screens are exactly what they were. From the run: `owner` (its identity), `currentAttempt()`,
  * `viewLineages` (view -> lineage), `effectHandle(admission, inner, ctx)` (its workflow send handle),
  * `handoffRefused(why)` (its refusal of a handoff), `late(evidence)` (keeps a reply that is no longer the set's) and
@@ -202,7 +202,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
     /**
      * At the handoff of `admission`'s request `out` (the run's fence, nothing awaited from here to the socket): `recheck()`,
      * the workflow gate's; then the run's create pins (a 409 a pin stops it with is answered here: it never leaves); then
-     * — inside a set — the set's own (open, unlatched, its seal recorded and still the store's), asked after the pins'
+     * - inside a set - the set's own (open, unlatched, its seal recorded and still the store's), asked after the pins'
      * matchers since they are code outside the gate. Each refusal is kept as the set's first local failure. Answers the
      * pin's 409, or null to go on to the run's last checks (stillOpen). `issuance`: the credential the hand-off was checked
      * with, shown to the pin screen only as its token (pinStop).
@@ -251,7 +251,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
     methods: {
       /**
        * Bind the run's managed binding store (host/managed-create-transport.js createDeferredManagedCreateGate `bind`):
-       * once, to one store — the same store again is a no-op, another one a wiring fault.
+       * once, to one store - the same store again is a no-op, another one a wiring fault.
        */
       bindManagedCreateStore(next) { store = MC.checkBind(store, next); },
       /** Whether the run is bound to `store` (the ambient gate's `boundTo`). */
@@ -299,7 +299,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
       },
       /**
        * Bind the run's publication barrier (host/publication-barrier.js: `pinScreen`, `pinCreate`, and `publishScreen().watch`,
-       * which tells the run its changes): once — the same barrier again is a no-op, another one a wiring fault. Its pin
+       * which tells the run its changes): once - the same barrier again is a no-op, another one a wiring fault. Its pin
        * screen is asked at every handoff of the run.
        */
       bindPinBarrier(next) {

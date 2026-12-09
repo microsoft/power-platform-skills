@@ -374,7 +374,7 @@ function setupPageCreation(pagesRun) {
         // alone sends the author looking for a call that is plainly there: when the page has a guess, the halt names it.
         const hidden = declaredNotReferenced.length ? frontierNote(code, readers) : '';
         if (declaredNotReferenced.length || referencedNotDeclared.length) throw new BuildHalt(`page "${p.name}" navigation parity mismatch — declared-but-absent: [${declaredNotReferenced.join(', ')}], referenced-but-undeclared: [${referencedNotDeclared.join(', ')}]${hidden ? ` — ${hidden}` : ''}`, { phase: 'pages', code: 'pages-nav-parity', recoverable: false, retry: RETRY.NEVER });
-        // Fail-closed: a nav pageId must be a DECLARED "PAGEREF_<key>" — never a dynamic
+        // Fail-closed: a nav pageId must be a DECLARED "PAGEREF_<key>" - never a dynamic
         // expression (unverifiable target) or a hardcoded GUID literal in CANONICAL source (breaks cross-env
         // recreate and ships nav the design never declared). extractNavTargets classifies each nav call site's
         // pageId; 'pageref'-not-declared is already caught by navTargetParity, so here reject 'dynamic' + 'literal'.

@@ -81,11 +81,11 @@ function settle(value, done) {
  * @param {ReadonlyArray<{ name: string, family?: string|null, key?: string, code: string, run: () => unknown,
  *   skip?: () => boolean, after?: (ok: boolean) => void, report?: (entry: object) => void, wait?: false }>} steps
  *   `run` the step, answering nothing or a native promise of nothing; `code` what its failure is reported as when the failure
- *   carries no code of its own; `skip` decided when the step's turn comes; `after(ok)` what follows from its outcome — `ok` is the
+ *   carries no code of its own; `skip` decided when the step's turn comes; `after(ok)` what follows from its outcome - `ok` is the
  *   runner's own record, true only when the step is known to have done its work; `report` where its failure goes instead of
  *   `options.report`;
  *   `wait: false` the next step starts without waiting for this one's promise, whose outcome is still reported (and `after`
- *   called) before the runner's promise settles — for steps that must all take effect at once
+ *   called) before the runner's promise settles - for steps that must all take effect at once
  * @param {{ report: (entry: { family: string|null, step: string, code: string, because?: string }) => void, ran?: Set<string> }} options
  * @returns {Promise<void>} settled once every step has run or been skipped
  */

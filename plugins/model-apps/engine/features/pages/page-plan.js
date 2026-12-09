@@ -84,7 +84,7 @@ function assertIdentitySafe(kind, value) {
   return String(value);
 }
 
-/** The page's stable identity — the ONLY thing `/app-builder` derives `PAGEREF_<key>` from.
+/** The page's stable identity - the ONLY thing `/app-builder` derives `PAGEREF_<key>` from.
  *  Identity is deliberately NOT derived from the file name: a downloaded/round-tripped page carries a
  *  pinned `codeFile` (e.g. `pages/<guid>/page.tsx`), so a file-derived token would not match the
  *  spec's `navigatesTo[].targetKey` and the build's nav-parity gate would halt. The plan therefore
@@ -157,7 +157,7 @@ function needsCaching(p) {
   return pageDataMode(p) === 'dataverse';
 }
 
-/** Cross-page navigation targets, as stable keys — the worker emits one `"PAGEREF_<key>"` per edge.
+/** Cross-page navigation targets, as stable keys - the worker emits one `"PAGEREF_<key>"` per edge.
  *  Guarded because the key is emitted verbatim into generated TSX. */
 function navTargets(p) {
   return (Array.isArray(p.navigatesTo) ? p.navigatesTo : [])
@@ -258,7 +258,7 @@ function buildPagePlan(spec, opts = {}) {
   out.push('## Existing Entities');
   out.push(existing.length ? existing.join(', ') : 'None', '');
 
-  // /app-builder does not author connectors — connector work is owned end-to-end by /genpage's
+  // /app-builder does not author connectors - connector work is owned end-to-end by /genpage's
   // genpage-connector-builder. The schema requires this exact sentinel when there are no bindings,
   // and the page-builder emits connector code ONLY for a real binding table, so the sentinel also
   // guarantees no connector code is generated here.

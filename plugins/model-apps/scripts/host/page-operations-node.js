@@ -140,11 +140,11 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
 const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
 /**
- * One dispatcher line of a page operation → its request, read as the page script reads its command line. Throws `usage(message)` for a
+ * One dispatcher line of a page operation -> its request, read as the page script reads its command line. Throws `usage(message)` for a
  * line the script would refuse as a usage error.
- *   page.upload  [genpage-upload.js flags]  →  { op, input: the flags in camelCase, each as parsed (a switch `true`, or the text after
- *                                               its `=`), env } — a word that is not a flag is passed over, as the script passes it over
- *   page.command <verb> [genpage.js flags]  →  { op, input: { verb, args }, env }
+ *   page.upload  [genpage-upload.js flags]  ->  { op, input: the flags in camelCase, each as parsed (a switch `true`, or the text after
+ *                                               its `=`), env } - a word that is not a flag is passed over, as the script passes it over
+ *   page.command <verb> [genpage.js flags]  ->  { op, input: { verb, args }, env }
  */
 function pageRequest(op, argv, usage) {
   if (op === 'page.upload') {
@@ -183,10 +183,10 @@ function carried(envelope, early, late) {
 
 /**
  * Run one page line (a request from `pageRequest`) on an engine of its own: the dispatcher's engine holds its ports for every line, and
- * these are one run's — the backend, made over the line's environment, is removed once the run has answered. The engine is made without
+ * these are one run's - the backend, made over the line's environment, is removed once the run has answered. The engine is made without
  * the dispatcher's defaults, so a page line loads none of the build's ports. The throttle and lease warnings, and the folder the removal
  * left, are told to `onWarning` (the upload's first ones as they happen, as genpage-upload.js prints them) and carried in the answer:
- * its warnings, and its result's — or its refusal's — in the order the scripts put them in theirs.
+ * its warnings, and its result's - or its refusal's - in the order the scripts put them in theirs.
  */
 async function runPageLine({ op, input, env }, { onWarning }, hands = undefined) {
   const { createNodeEngine } = require('./engine-node-core.js');

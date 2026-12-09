@@ -47,7 +47,7 @@ const checkUrlAnswer = (value) => takeUrlAnswer(value).problems;
 
 /**
  * The parser as the App Spec contract takes it (engine/contract/app-spec.js `facts.parseUrl`): text in, the checked facts out, and
- * a THROW where the text is no URL — the shape of `new URL(text)`, which the contract was written against and catches to refuse.
+ * a THROW where the text is no URL - the shape of `new URL(text)`, which the contract was written against and catches to refuse.
  * A taken port's answer goes through takeUrlAnswer, so the facts the contract reads are the frozen copy that was checked; an
  * answer that is not consistent facts throws the same as no URL, so a host whose parser misbehaves has every URL refused (fail
  * closed) rather than one accepted on facts that do not agree.

@@ -54,7 +54,7 @@ function deploymentSettingsOf(settings) {
 
 /**
  * The SDK's PlanPromotionInput from the maker's choices. Every switch is explicit: `acknowledgeNonAtomicImport` is
- * true ONLY when the maker granted it (the SDK refuses a ready plan without it, which is the point — the native import
+ * true ONLY when the maker granted it (the SDK refuses a ready plan without it, which is the point - the native import
  * is not a compare-and-swap). `codec` is the host codec (engine/ports/promotion-codec.js), refused by name (PORT_MISSING) before
  * anything else is read. It encodes the package; the SDK is handed its inflateRaw and sha256 only, the codec the SDK's types
  * declare (PromotionCodec in scripts/vendor/cds-maker-sdk.d.ts).

@@ -157,7 +157,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
 
   const port = {
     appWrite,
-    // target: { kind: 'app'|'table'|…, id, reason, artifact? }.
+    // target: { kind: 'app'|'table'|..., id, reason, artifact? }.
     queue(target) {
       if (!target || !target.kind || !target.id) throw policyError('PUBLICATION_TARGET_INVALID', 'a queued publication needs a kind and an id');
       const scope = target.kind === 'app' ? null : scopeOf(target.kind);

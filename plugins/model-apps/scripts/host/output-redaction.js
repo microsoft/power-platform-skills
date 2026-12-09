@@ -80,7 +80,7 @@
 // also hold bits of their neighbours, nor the padding — and its percent-encoded and HTML spellings where they differ from it. Exact spellings of a KNOWN token — nothing in a text is decoded to look inside it.
 //
 // A TOKEN CUT SHORT. A formatter that cuts a long text keeps its beginning, and the end of what it kept can be the beginning of a token: util.inspect prints at most 10,000 characters of a string and then says how many it
-// left out (`'Rejected bearer syntheticHeaderPartNotA'... 9876 more characters`), and a text cut to a length by hand ends with an ellipsis (`...`, `…`). Where a text says it was cut, the run before it that BEGINS a needle — 24
+// left out (`'Rejected bearer syntheticHeaderPartNotA'... 9876 more characters`), and a text cut to a length by hand ends with an ellipsis (three ASCII periods, or U+2026). Where a text says it was cut, the run before it that BEGINS a needle — 24
 // characters or more of it, read with every rule above — is taken out too, from its first character to its last (cutsHere, takePrefixes).
 //
 // EDGES. A write is read on its own and nothing is held back for the next one, so a token written in two pieces is two texts, each with a piece of it at one end. A text the process writes (redactOutput: a stream's write,
@@ -116,7 +116,7 @@ function maskWith(prepared, bytes, edges, from = 0) {
 // ---- Bytes, for a caller that is not this process's guard --------------------------------------------------------------------------------------------------------------------------
 
 /**
- * `bytes` (a Buffer or a Uint8Array) with every token in `tokens` masked — each needle and spelling of it, byte for byte, with as many `*` — in a copy; with `edges`, also a needle's beginning of 24 bytes or more at their
+ * `bytes` (a Buffer or a Uint8Array) with every token in `tokens` masked - each needle and spelling of it, byte for byte, with as many `*` - in a copy; with `edges`, also a needle's beginning of 24 bytes or more at their
  * end and a needle's end at their start (from `from`, as for redactTokens). The very bytes when they hold none, and anything that is not bytes as it is.
  * @template T
  * @param {T} bytes
@@ -137,7 +137,7 @@ let version = 0;
 let preparedFor = { version: -1, prepared: null };
 
 /**
- * Notes an access token this process obtained or sent, once, and — the first time — puts the guards on what the process writes (installOutputGuard). Called where a token is read from the Azure CLI and where a client sends
+ * Notes an access token this process obtained or sent, once, and - the first time - puts the guards on what the process writes (installOutputGuard). Called where a token is read from the Azure CLI and where a client sends
  * one, so a token is known from the moment it exists, and before any text that could repeat it can be written. A value shorter than 16 characters is no access token and is ignored.
  * @param {unknown} token
  */
@@ -160,8 +160,8 @@ function preparedNow() {
 }
 
 /**
- * `text` with every token this process has obtained taken out of it, as a whole text the process writes is read (`edges`: a needle's beginning at its end and a needle's end at its start go too — a write, a file, a result).
- * Anything that is not a string — bytes, a number — is returned as it is, and so is a text when no token has been obtained yet. Throws as `redactTokens` does for a text that cannot be checked; every caller then fails
+ * `text` with every token this process has obtained taken out of it, as a whole text the process writes is read (`edges`: a needle's beginning at its end and a needle's end at its start go too - a write, a file, a result).
+ * Anything that is not a string - bytes, a number - is returned as it is, and so is a text when no token has been obtained yet. Throws as `redactTokens` does for a text that cannot be checked; every caller then fails
  * closed (the guard on a stream writes a notice instead of the text, a file writer writes nothing and reports the failure).
  * @template T
  * @param {T} text
@@ -176,19 +176,19 @@ function redactOutput(text) {
 const UNCHECKED_FILE_DATA = 'output-redaction: the data given to a file writer could not be checked for an access token, so it was not written';
 
 /**
- * `data` as a file writer of the plugin writes it (host/safe-fs.js `writeFileSafe` and `appendFileSafe`, host/apply-snapshot-store.js `writeFileAtomic`), with every token this process has obtained taken out — whatever
+ * `data` as a file writer of the plugin writes it (host/safe-fs.js `writeFileSafe` and `appendFileSafe`, host/apply-snapshot-store.js `writeFileAtomic`), with every token this process has obtained taken out - whatever
  * `fs.writeFileSync` and `fs.appendFileSync` take, read as what they write:
  *   - a text, as redactOutput reads it (a whole text: a needle's start at its end and its end at its start go too);
- *   - BYTES — any view of an ArrayBuffer: a Buffer, a Uint8Array, a Uint16Array or any typed array, a DataView, from this realm or another (`util.types.isArrayBufferView`) — read byte for byte, only the bytes the view
+ *   - BYTES - any view of an ArrayBuffer: a Buffer, a Uint8Array, a Uint16Array or any typed array, a DataView, from this realm or another (`util.types.isArrayBufferView`) - read byte for byte, only the bytes the view
  *     covers (`[byteOffset, byteOffset + byteLength)`), and a hit masked with as many `*` in a COPY: the file keeps its length and the caller's memory is not written into. Node writes every such view as its raw bytes
  *     (measured on Node 20 and 22: `writeFileSync` writes a Uint16Array and a DataView byte for byte), so a view is read as those bytes and never through `Buffer.from(view)`, which turns a Uint16Array into one byte
  *     an element;
- *   - a string given with `encoding` `hex`, `base64` or `base64url`, which the writer decodes into the bytes it writes: those bytes are read and, on a hit, masked and returned as a Buffer — the writer must then
+ *   - a string given with `encoding` `hex`, `base64` or `base64url`, which the writer decodes into the bytes it writes: those bytes are read and, on a hit, masked and returned as a Buffer - the writer must then
  *     write it WITHOUT that encoding (it would decode it again).
- * The very `data` when it holds no token, and — before anything is looked at — when no token has been obtained: a process that has none writes what it always wrote, and gets the same errors (a detached view, which
+ * The very `data` when it holds no token, and - before anything is looked at - when no token has been obtained: a process that has none writes what it always wrote, and gets the same errors (a detached view, which
  * Node writes as nothing, included). A view whose bytes cannot be read (detached) or a string that cannot be decoded, when a token has been obtained, is not written: this throws, with a message that does not
- * hold the data, before the writer writes anything — never the data unchecked, and never another text in its place. A raw ArrayBuffer is no view: it is passed on, and Node refuses it (ERR_INVALID_ARG_TYPE).
- * Nothing is carried from one call to the next — two appends of a token's two halves are two writes, read each alone — and nothing is read from the file.
+ * hold the data, before the writer writes anything - never the data unchecked, and never another text in its place. A raw ArrayBuffer is no view: it is passed on, and Node refuses it (ERR_INVALID_ARG_TYPE).
+ * Nothing is carried from one call to the next - two appends of a token's two halves are two writes, read each alone - and nothing is read from the file.
  * @template T
  * @param {T} data
  * @param {{ encoding?: string } | string | null} [opts]
@@ -223,7 +223,7 @@ function redactFileData(data, opts) {
 }
 
 /**
- * What a guarded stream writes in place of `chunk`: a text as `redactOutput` makes it, and bytes with every token this process has obtained masked (maskTokenBytes, with the edges of the write) — the very bytes when they
+ * What a guarded stream writes in place of `chunk`: a text as `redactOutput` makes it, and bytes with every token this process has obtained masked (maskTokenBytes, with the edges of the write) - the very bytes when they
  * hold none. `from`: where an escape the stream's last write ended inside is finished (guardStream). Anything else is returned as it is.
  * @template T
  * @param {T} chunk
@@ -261,16 +261,16 @@ function byteSpans(bytes) {
 
 /**
  * Makes `stream.write` take a token's SHAPE out of each write, READ ON ITS OWN. Nothing is held: every write is handed to the stream's own `write` before this
- * returns, at the same moment and in the same order as without this layer, with the stream's own callback and answer — a prompt with no line break
+ * returns, at the same moment and in the same order as without this layer, with the stream's own callback and answer - a prompt with no line break
  * (`Password: `) is on the terminal at once, and stderr never overtakes stdout. A write that holds no shape is passed on as the very chunk. A text is read as
- * text (`<token>` takes a shape's place); bytes — a Buffer, a Uint8Array, a string in a binary encoding — as byteSpans reads them, a shape's bytes masked with as
+ * text (`<token>` takes a shape's place); bytes - a Buffer, a Uint8Array, a string in a binary encoding - as byteSpans reads them, a shape's bytes masked with as
  * many `*` in a copy, so the length stays. A write that could not be read writes WITHHELD instead.
  * Each write is read by the grammar's `stream` form (engine/contract/token-shapes.js): it may be serialised JSON, and that form reads no member by its NAME (a
  * column a query aliased `sig` is the caller's) and never reaches across a string's quote or into an escape, so JSON stays the same JSON, with the same members
  * (`{"message":"Server=S;Password=","ok":true}` holds no quoted password). What the tool composes was read whole, value by value, before it was serialised.
  * NOT COVERED, by design: a shape split between two writes (`write('Authorization: Bearer ')`, then `write(value)`) is two texts, neither of which is a shape.
  * Holding the end of a write would close that gap, but it delays what a person must see (a prompt), lets one stream overtake the other on a terminal they share,
- * and cannot be bounded — a regression that outweighs the gap. Text the tool composes is cleaned whole BEFORE it is written (composedText, composedJson), and a
+ * and cannot be bounded - a regression that outweighs the gap. Text the tool composes is cleaned whole BEFORE it is written (composedText, composedJson), and a
  * child's output the process runner collects before it is passed on; what remains is a credential the tool itself writes in two writes, and a child that writes
  * straight to the terminal (`stdio: 'inherit'`). Returns false for a stream that already has the layer or has no `write`.
  * @param {{ write: Function }} stream
@@ -307,8 +307,8 @@ function guardShapes(stream) {
 
 /**
  * Makes `stream.write` take the tokens out of everything it is given. The wrapper is the stream's own `write` property, put where the original was: whatever replaces it later replaces it whole, and a caller that wraps it
- * (`const write = stream.write; stream.write = …`) wraps it with the guard inside. A text is given to `redact`; so are bytes — a Buffer or a Uint8Array, and the bytes a string in a binary encoding stands for (decoded as
- * the stream would decode it) — and where `redact` hands back other bytes, those are written in their place, with the same encoding argument (a stream ignores it for bytes): never a text made of bytes and turned back.
+ * (`const write = stream.write; stream.write = ...`) wraps it with the guard inside. A text is given to `redact`; so are bytes - a Buffer or a Uint8Array, and the bytes a string in a binary encoding stands for (decoded as
+ * the stream would decode it) - and where `redact` hands back other bytes, those are written in their place, with the same encoding argument (a stream ignores it for bytes): never a text made of bytes and turned back.
  * The callback and what `write` returns are the stream's own. A write that ends inside an escape is remembered (a few characters), and the next write is read from after the units that finish it, with `{ from }` given
  * to `redact`. Returns false for a stream that is already guarded or has no `write`.
  * @param {{ write: Function }} stream
@@ -386,27 +386,27 @@ function guardStream(stream, redact = redactWritten) {
 }
 
 /**
- * Makes the writes to each of `streams` blocking from here on: a `write` returns when the stream has taken the whole text. For the last writes of a process — the ones a `process.exit` follows at once (`emitResult` in
+ * Makes the writes to each of `streams` blocking from here on: a `write` returns when the stream has taken the whole text. For the last writes of a process - the ones a `process.exit` follows at once (`emitResult` in
  * host/dataverse-auth.js, the printer of an error that ends the process below, a script's own result printer). Nothing else about the stream changes: the text still goes through its `write`, the guard above included.
  * Each plugin's tests keep a tripwire on this (tests/exit-writes-inventory.test.js in model-apps, tests/pcf-exit-writes-inventory.test.js in pcf): a syntactic scan of the source that fails on a new exit that has
  * no such call before it and is not listed with the bound that makes it safe, and on a call that comes after a write in its own block or leaves out a stream written before the exit. It reads the source, not what
  * runs: the tests that record the order of a process's own calls (tests/printers-whole-before-exit.test.js with helpers/write-order-preload.js) are what show that a printer makes its stream blocking before it writes.
  *
- * WHY. Node writes to a pipe asynchronously on Linux and macOS, and synchronously on Windows (https://nodejs.org/api/process.html#a-note-on-process-io). What the pipe does not take at once — more than its buffer holds,
- * 64 KiB on Linux — is queued, and `process.exit` ends the process without waiting for the queue (https://nodejs.org/api/process.html#processexitcode). An agent reads a script's result through a pipe, so a large
+ * WHY. Node writes to a pipe asynchronously on Linux and macOS, and synchronously on Windows (https://nodejs.org/api/process.html#a-note-on-process-io). What the pipe does not take at once - more than its buffer holds,
+ * 64 KiB on Linux - is queued, and `process.exit` ends the process without waiting for the queue (https://nodejs.org/api/process.html#processexitcode). An agent reads a script's result through a pipe, so a large
  * result reached it cut short: on the Linux and macOS CI jobs the 3.5 MB result of tests/output-token-boundary.test.js ended mid-string (for example "Unterminated string in JSON at position 146176").
  * A blocking handle is what Node itself gives a terminal (`tty.WriteStream` calls `setBlocking(true)`) and, on Windows, a pipe on stdout or stderr (`net.Socket`: "Make stdout and stderr blocking on Windows"); libuv then
  * completes every write synchronously (uv_stream_set_blocking: https://docs.libuv.org/en/v1.x/stream.html). tests/result-whole-before-exit.test.js gives a script the kind of pipe Linux and macOS give it, on every
  * platform: without this, a 3.5 MB result arrived in part on Windows too; with it, whole.
  *
  * SAFE because it is done at the end: the process exits right after, so no other work waits behind a blocking write. A reader that is reading takes the text; one that has stopped reading now holds the script at its last
- * write — as a pipe on Windows always has — instead of receiving a result cut short. A hook is no exception: a host that read a hook's output only after the hook had exited would now wait until its own time limit
+ * write - as a pipe on Windows always has - instead of receiving a result cut short. A hook is no exception: a host that read a hook's output only after the hook had exited would now wait until its own time limit
  * for the hook ends it, where it used to read a message cut short; a reader that closes its end does not hold it: the write fails at once (EPIPE).
  * On POSIX the flag belongs to the pipe's open file description, which every process holding that end shares, and Node puts it back as
  * it found it when the process exits (ResetStdio, src/node.cc). A write queued BEFORE this call (only when the reader has left more than a pipe's buffer unread, with no turn of the event loop since) stays queued, and the
  * writes after it wait behind it in the stream's own buffer: Node has no synchronous flush of a queued write. That is why this is called before the last writes, not just before `process.exit`.
  *
- * A stream with no such handle — a file (written synchronously already), a worker's stdout, a test's stand-in — is left as it is, and so is a handle that answers with an error code (a terminal on Windows answers EINVAL:
+ * A stream with no such handle - a file (written synchronously already), a worker's stdout, a test's stand-in - is left as it is, and so is a handle that answers with an error code (a terminal on Windows answers EINVAL:
  * libuv blocks only a pipe there). Never throws: the text is written either way.
  * @param {...?{ _handle?: ?{ setBlocking?: Function } }} streams
  */
@@ -453,7 +453,7 @@ function guardFatalErrors() {
 let streamsGuarded = false;
 /**
  * Puts the stream guards on this process: on stdout and on stderr the shape layer (guardShapes) and the token guard around it (guardStream), so a write is read for
- * the tokens obtained, then for shapes — each write on its own, passed on at once. Called by host/process-runner.js before the first program the plugin starts (pac
+ * the tokens obtained, then for shapes - each write on its own, passed on at once. Called by host/process-runner.js before the first program the plugin starts (pac
  * and the Azure CLI keep tokens of their own, and print what they may be in), and by installOutputGuard. NOT the error that ends the process: Node prints that
  * itself, with the line of source it quotes, and a process that noted no token prints it as it always has. Harmless to call again; never throws.
  */
@@ -472,7 +472,7 @@ function installStreamGuard() {
 let installed = false;
 /**
  * Puts the guards on this process: stdout, stderr (installStreamGuard) and the error that ends the process (guardFatalErrors). Called by `noteToken` the first time
- * a token is noted — not at load, so that a process that never has a token is untouched — and harmless to call again. It never throws: a token has already been
+ * a token is noted - not at load, so that a process that never has a token is untouched - and harmless to call again. It never throws: a token has already been
  * obtained, and failing here would fail the read that obtained it.
  */
 function installOutputGuard() {
@@ -512,8 +512,8 @@ function diagnosticWithoutQuery(entry) {
 }
 
 /**
- * `payload` with every declared diagnostic field (above) read for the query string of a URL it quotes (withoutQueryStrings) — the backstop for a diagnostic the tool
- * did not compose (the SDK's `HTTP 404 from <url>: …`); the rest of the payload as it is. The very payload when nothing changed; anything that is not a plain object
+ * `payload` with every declared diagnostic field (above) read for the query string of a URL it quotes (withoutQueryStrings) - the backstop for a diagnostic the tool
+ * did not compose (the SDK's `HTTP 404 from <url>: ...`); the rest of the payload as it is. The very payload when nothing changed; anything that is not a plain object
  * as it is.
  * @template T
  * @param {T} payload
@@ -551,7 +551,7 @@ function composedJson(payload, serialise = JSON.stringify) {
 
 /**
  * A diagnostic the tool composes from another program's or a service's words (pac's, az's, an error's message), cleaned in this order: the tokens this process
- * obtained, read in the ORIGINAL text (a known value is found only where it is whole — taking a URL's query out first would leave a token that was in it as a piece
+ * obtained, read in the ORIGINAL text (a known value is found only where it is whole - taking a URL's query out first would leave a token that was in it as a piece
  * the search no longer sees); then the query of every URL it quotes; then every token shape. Applied to the WHOLE text, before it is split into lines or cut: a
  * shape cut in half is no longer a shape. A caller that knows secret values of its own (a redaction it was given) applies it before this.
  * @param {*} text

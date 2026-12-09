@@ -27,7 +27,7 @@
 //   PAGE_OWNERSHIP_UNSTABLE     a record changed between the listing and its read (another version), so the evidence is not one
 //                               observation (today: whatever was read was used).
 // A record the listing named and the read then answers ABSENT (null) was retired by a teardown in between under the same bound
-// folder: it grants and blocks nothing, and is skipped, as today. Any other name under the prefix — an editor backup (in any case),
+// folder: it grants and blocks nothing, and is skipped, as today. Any other name under the prefix - an editor backup (in any case),
 // a staging `.json.tmp` file the store hides, a name the host could not classify that folds to no record's name — is not a record
 // and is ignored, as today.
 //
@@ -262,7 +262,7 @@ async function readPageOwnership(view, binding) {
 
 /**
  * The creations this app started in this environment and never acknowledged: Map<key, [{ pageId, sent: [{ name, sourceSha256 }] }]>,
- * entries by page id and each `sent` by name then source hash — as the command line orders them.
+ * entries by page id and each `sent` by name then source hash - as the command line orders them.
  * @param {{ list: Function, read: Function }} view
  * @param {{ origin: string, appUniqueName: string, tornProof?: Set<string> }} binding  tornProof: the page ids the ownership scan's
  *   teardown records name (readPageOwnership's `teardown`), the only pages this scan exempts from the ambiguity check (see ofThisApp)

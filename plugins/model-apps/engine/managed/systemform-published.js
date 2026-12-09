@@ -101,14 +101,14 @@ async function readSystemFormSaved(client, rawId, { rootFields = false, tablet =
 }
 
 /**
- * Read both layers of systemform `id` and compare name, description and formxml — and, with `{ rootFields: true }`,
+ * Read both layers of systemform `id` and compare name, description and formxml - and, with `{ rootFields: true }`,
  * also `type` and `objecttypecode`, read in the same GET of each layer (ROOT_SELECT).
  * Answers { state: 'equal' | 'differs' | 'never-published', saved, published, savedCompared } (`never-published` is
  * the classification for a plain read with 404 and Dataverse's not-found code). Throws `managed-publication-unverified`
  * for other failures, which are not evidence that the layers are equal or that they differ.
  *
- * `saved` and `published` are the rows as read. What is compared is `savedCompared` — the saved row with the captions
- * of its formxml that the published read cannot carry set aside (engine/managed/formxml-layers.js, comparableSavedFormXml) — with
+ * `saved` and `published` are the rows as read. What is compared is `savedCompared` - the saved row with the captions
+ * of its formxml that the published read cannot carry set aside (engine/managed/formxml-layers.js, comparableSavedFormXml) - with
  * `published` as read. In an organization with a second language provisioned, the saved read carries that language's
  * captions on some labels and the published read carries none, so compared as text no publish could ever be confirmed.
  * NOT COMPARED: a caption in a language the published read does not return and that is not on every label of the saved
@@ -116,7 +116,7 @@ async function readSystemFormSaved(client, rawId, { rootFields = false, tablet =
  * byte for byte. A managed group's publication hash is taken of `savedCompared` (systemFormLayerSha256), so the layer
  * readers below and every caller that records a desired hash compare like with like; in an organization of one
  * language `savedCompared` is the saved row's content unchanged, and so is every hash. `savedCompared` is the
- * publication view only — it decides whether a publish is live, and no certification or binding of content uses it: a
+ * publication view only - it decides whether a publish is live, and no certification or binding of content uses it: a
  * declared dashboard's proof that its saved row holds what the build sent reads `saved`, every caption in every
  * language, or a caption with text someone typed in such a language would be certified as the build's
  * (dashboard-reconcile.js proveDashboard).
@@ -147,7 +147,7 @@ function systemFormLayerSha256(layer) {
 }
 
 /**
- * The layer hash of a systemform whose root fields are part of what it is — a dashboard: systemFormLayerSha256's fields
+ * The layer hash of a systemform whose root fields are part of what it is - a dashboard: systemFormLayerSha256's fields
  * plus `type` and `objecttypecode`, as read with `{ rootFields: true }`. A change of the row's type or table between
  * the proof and the publish then changes the saved hash, so it is never published under a desired hash taken before.
  */
@@ -236,8 +236,8 @@ async function readSystemFormRootLayers(client, group) {
 /**
  * Is systemform `id` there at all, in either layer? For resuming a create under its stable id (runManagedFeature's
  * `resumeCreate`): answers 'absent' only when BOTH reads answer 404 with the Dataverse "object does not exist" code
- * (0x80040217), and 'present' when either layer answers the row itself. Every other answer — another status or
- * error code, another row, a read that throws — is `managed-publication-unverified`: a create is never resent on a
+ * (0x80040217), and 'present' when either layer answers the row itself. Every other answer - another status or
+ * error code, another row, a read that throws - is `managed-publication-unverified`: a create is never resent on a
  * read that did not show the row missing from both layers.
  *   saved      GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml
  *   published  GET /systemforms(<id>)?$select=formid,name,description,formxml

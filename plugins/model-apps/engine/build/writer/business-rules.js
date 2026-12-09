@@ -108,7 +108,7 @@ function isBusinessRuleMemberUrl(url, parse) {
 // (`… : e.valueWorkflowType ?? WorkflowAttributeType.String`).
 //
 // `WorkflowAttributeType` is a NUMERIC-STRING enum — `{ Boolean:'0' … Money:'7', Picklist:'10',
-// String:'14' … }` — so passing the App Spec's human token would put an out-of-domain value on the
+// String:'14' ... }` - so passing the App Spec's human token would put an out-of-domain value on the
 // wire. MEASURED against the vendored bundle before this mapping existed, the condition literal
 // carried `"String"`, `"Money"`, and even `"NotAWorkflowType"` straight through, while the SDK's own
 // fallback for the same field is `'14'`. Note this hit EVERY rule, not only ones that authored a

@@ -9,7 +9,7 @@
  *
  * Mirrors the mobile-apps / power-pages validation-only hook. This plugin's
  * version intentionally has NO ALM reconcile branch (genpage has no ALM plan) and
- * no telemetry coupling — telemetry is emitted by the separate PreToolUse /
+ * no telemetry coupling - telemetry is emitted by the separate PreToolUse /
  * UserPromptSubmit hooks. Adding a new validator = drop a validate*.js under the
  * skill's scripts/ dir; modelapps-hook-utils.js discovers it automatically.
  *

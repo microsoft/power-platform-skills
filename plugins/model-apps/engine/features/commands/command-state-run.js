@@ -86,7 +86,7 @@ const flagWords = (flags) => Object.entries(flags).map(([key, value]) => `${SPEC
  *   plan         a dry run: read-only planning when the commands phase is selected
  *   data-stage   exactly --stage data: command states are not applied, needs no approval, reads nothing
  *   apply        a full build with --publish
- * or an error: { code, message } for any other apply — refused before the build writes anything.
+ * or an error: { code, message } for any other apply - refused before the build writes anything.
  */
 function commandStateMode(spec, { apply = false, publish = false, phases = PHASES, changedOnlyFast = false } = {}) {
   if (!usesCommandStates(spec)) return { mode: 'off' };
@@ -317,8 +317,8 @@ const ROW_MESSAGES = Object.freeze({
 
 /**
  * The one boundary a row's outcome is recorded through (createCommandStateRun's `record`): an outcome ROW_OUTCOMES does not name, `planned`
- * (only ever the starting value), a `drifted` without the matching history it came from, a `before` on any other outcome, or — given the
- * row's facts — an outcome its facts do not show is a defect in this module, thrown as one: never recorded. Without facts it checks the
+ * (only ever the starting value), a `drifted` without the matching history it came from, a `before` on any other outcome, or - given the
+ * row's facts - an outcome its facts do not show is a defect in this module, thrown as one: never recorded. Without facts it checks the
  * vocabulary only.
  */
 function checkRowRecord(patch, facts) {
@@ -488,7 +488,7 @@ function createCommandStatePublicationObserver() {
     describeUnconfirmed,
     /**
      * What a halt carries for this feature (not enumerable: it never reaches a serialized error, the journal or a retry's reading of the
-     * error): `commandStates`, the rows and tables as they stand, and — while a declared table's publication is unconfirmed —
+     * error): `commandStates`, the rows and tables as they stand, and - while a declared table's publication is unconfirmed -
      * `commandStatePublicationError`. The halt's own code, cause and retry policy are left as they are.
      */
     attachFailure(error) {

@@ -39,8 +39,8 @@ const { makeBuildBases } = require('./build-root-bases.js');
 const { makers } = require('../../engine/build/lease-makers.js');
 
 /**
- * The `connections` part: the environment's connections as rows, read as list-connections.js `readConnections` reads them — the
- * SDK first, pac when the SDK refuses its route — but through the lease's task. The throwaway SDK's Dataverse client is the task's
+ * The `connections` part: the environment's connections as rows, read as list-connections.js `readConnections` reads them - the
+ * SDK first, pac when the SDK refuses its route - but through the lease's task. The throwaway SDK's Dataverse client is the task's
  * client and its Power Apps client is the task's GET-only one, so every request goes through the root.
  *
  * Only the cloud check runs before the SDK is made. Today's token check reads the Azure CLI's tokens itself, and on this route a
@@ -222,7 +222,7 @@ function protectedConfigurationFor(gate, store, { env, approvals, retirements } 
  * configuration hookup (with today's driver supplied), the maker of a plain lease's creation port (the pass-through port,
  * creates-passthrough.js, made afresh and frozen at each call, whose ids come from Node's crypto), and the check of a plain
  * dashboard's ordinary registration (dashboard-plain-publication.js consumeOrdinaryClaim, required at its first call so this
- * part loads nothing more) — handed in because the modules that define them reach the host's file system, processes, network and crypto.
+ * part loads nothing more) - handed in because the modules that define them reach the host's file system, processes, network and crypto.
  */
 const TERMINAL = Object.freeze({
   postValue: postPlannedVariableValue, deleteCode: DELETE_CODE, classifierFor, acceptValueResult, runManagedFeature, protectedConfigurationFor,

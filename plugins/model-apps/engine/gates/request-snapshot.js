@@ -42,7 +42,7 @@ const SPELLING = new Map(['Authorization', 'Accept', 'OData-MaxVersion', 'OData-
 
 // Whether two values of one header put the same lines on the wire: a list is one line per item and a value one line, so a
 // list and a value never agree (['a', 'b'] is two lines, 'a,b' one), whatever their text. Compared exactly, with no
-// coercion: a header the gate owns is text (canonicalHeaders), so a number in its place — however its digits read — is not
+// coercion: a header the gate owns is text (canonicalHeaders), so a number in its place - however its digits read - is not
 // the same header.
 function sameHeaderValue(a, b) {
   const list = Array.isArray(a);
@@ -176,7 +176,7 @@ function sameBody(snap, body) {
 // and its defaults, required unless the caller named the header (then it is an admitted header, held as admitted), each as
 // the client writes it for the mode it sends in: Accept (`*/*` in bytes mode, `application/json` otherwise),
 // OData-MaxVersion and OData-Version (`4.0`). The client-added Content-Type is admitted (admittedHeaders). Nothing else is
-// derived: a header a wrapper above the fence adds is refused, however it is named — a wrapper declares its headers to the
+// derived: a header a wrapper above the fence adds is refused, however it is named - a wrapper declares its headers to the
 // admission instead.
 const DERIVED = Object.freeze(['authorization', 'content-length']);
 const DEFAULTS = Object.freeze({ accept: Object.freeze(['application/json', '*/*']), 'odata-maxversion': Object.freeze(['4.0']), 'odata-version': Object.freeze(['4.0']) });

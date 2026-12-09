@@ -170,7 +170,7 @@ function decodeBase64(text) {
 }
 
 /**
- * The bytes Buffer.from(text, 'base64url') gives — the same reading as decodeBase64.
+ * The bytes Buffer.from(text, 'base64url') gives - the same reading as decodeBase64.
  * @param {string} text
  * @returns {Uint8Array}
  */

@@ -73,8 +73,8 @@ function runPreflight(readiness, effective = {}) {
 
 /**
  * One feature's line of the readiness report. "Not enabled" is not one state, so there are four:
- * ✓ in effect through a setting the readiness gate does not read; ? at the platform default (the
- * platform decides); ? a value this plugin does not recognise; otherwise ✓ or ✗ from the gate.
+ * \u2713 in effect through a setting the readiness gate does not read; ? at the platform default (the
+ * platform decides); ? a value this plugin does not recognise; otherwise \u2713 or \u2717 from the gate.
  */
 function featureLine(f) {
   const label = FEATURE_META[f.feature]?.label || f.feature;

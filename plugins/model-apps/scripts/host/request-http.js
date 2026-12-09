@@ -60,7 +60,7 @@ const failedAnswer = (answer) => answer !== null && typeof answer === 'object' &
 /**
  * @param {{ request: (opts: object) => Promise<{ statusCode: number, headers?: object, body?: string | Buffer }>, getToken?: (origin: string, options: { fresh?: boolean }) => string | null }} transport
  * @param {{ tokens?: object }} [options] `tokens`: a tokens port (engine/tokens.js) to sign with instead of the transport's
- *   getToken — tests only, for a run whose sign-in is the Azure CLI's (host/node/engine-node-tokens.js) over a caller's transport
+ *   getToken - tests only, for a run whose sign-in is the Azure CLI's (host/node/engine-node-tokens.js) over a caller's transport
  * @returns {object} the engine's http port
  */
 function requestHttp(transport, { tokens: given } = {}) {
@@ -112,7 +112,7 @@ function requestHttp(transport, { tokens: given } = {}) {
  * How the old client read this transport (host/sdk-http-client.js createAzHttpClient over it), as the run's `reading`
  * (engine/transport/run-transport.js takeReading): the words each failure came with, so a reset or a timeout is diagnosed and sent
  * again as before; Date.parse; Buffers; a repeated singleton header read as Node merged it; the answer limits
- * the caller gives (the command line's, node-transport.js LOCAL_ANSWER_LIMITS — passed in, so this port reaches no socket module);
+ * the caller gives (the command line's, node-transport.js LOCAL_ANSWER_LIMITS - passed in, so this port reaches no socket module);
  * and the transport's own `sleep` for each backoff wait, when it has one, as the old client took it.
  * @param {{ sleep?: (ms: number) => Promise<unknown> }} transport
  * @param {{ answerLimits: object }} limits

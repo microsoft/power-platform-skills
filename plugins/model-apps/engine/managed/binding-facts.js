@@ -425,7 +425,7 @@ function addScope(list, s) { if (s && !list.some((x) => scopeKey(x) === scopeKey
 
 /**
  * The one classification of a persisted group, used by the build's initializer and by the settlement wrapper alike.
- * Input: one unit of the store — { family, key, group, attempt, effects, invalid } (see `units` of a snapshot).
+ * Input: one unit of the store - { family, key, group, attempt, effects, invalid } (see `units` of a snapshot).
  * Result: { kind, targets: { scopes, ids }, token? } where `kind` is
  *   'corrupt'   the group failed validation: its overlap is withheld for this invocation;
  *   'uncertain' a publication or workflow effect may have been sent (dispatching/unconfirmed): withheld until a fresh

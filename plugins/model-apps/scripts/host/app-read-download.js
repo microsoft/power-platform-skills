@@ -106,7 +106,7 @@ const declined = (seen) => Boolean(seen && seen.identity)
  * The earlier spec in `outDir`, read once through the Node sources port: the answer the run's sources port replays, its capture,
  * the language it pins (as the command line's pin probe read it, from an ordinary file only), and what the port met at the name
  * (`seen`: its kind, why, and the entry's identity), which the warnings and the publication's last check use instead of a second
- * read. → that, or `{ refusal }`: the payload of a run refused before sign-in, because the spec is there and cannot be read whole.
+ * read. -> that, or `{ refusal }`: the payload of a run refused before sign-in, because the spec is there and cannot be read whole.
  */
 async function capturePrior(outDir, { deps } = {}) {
   let answer;
@@ -202,7 +202,7 @@ function vendoredCompiler() {
 }
 
 /**
- * How the command line worded the earlier spec's page keys it would not read, beside how the run words them — so the warning is
+ * How the command line worded the earlier spec's page keys it would not read, beside how the run words them - so the warning is
  * printed as the command line printed it. Only a linked spec words anything differently (any other spec the run cannot read
  * refuses the download first, capturePrior): the run's reason is the sources port's kind ('unsafe'), the command line's the link
  * the file is ('link', 'hard-link'). That is what the capture itself saw at the name (`seen.cause`), so nothing is read again.
@@ -571,7 +571,7 @@ async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
  * The download's sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source }`. On the engine route over
  * the Node socket the check reads its token, and the fresh one a 401 asks for, through the command's token source (commandSignIn), made
  * here so the check's token is the command's first and pins the principal every run then signs as: the Azure CLI handing out another
- * account's token on that 401 stops the command here, with nothing more sent — where the check used to accept that token and the
+ * account's token on that 401 stops the command here, with nothing more sent - where the check used to accept that token and the
  * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it.
  */
 async function signInCheck({ io, env, transport, engineRoute }) {

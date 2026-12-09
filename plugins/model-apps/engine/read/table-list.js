@@ -66,7 +66,7 @@ async function mapBounded(items, limit, fn) {
 }
 
 /**
- * The terms of a listing, and its type checked — the part read before any table is: scripts/list-tables.js's export runs it before it
+ * The terms of a listing, and its type checked - the part read before any table is: scripts/list-tables.js's export runs it before it
  * makes its SDK, as it always did. The arguments are read as they always were (terms once, then type), whatever their type: a caller's
  * bag is used as given, and only the operation's declared input is typed.
  * @param {{ terms?: string[], type?: 'custom'|'standard'|'all' }} args

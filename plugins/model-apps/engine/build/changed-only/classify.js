@@ -11,13 +11,13 @@
 // snapshot eligibility until a proven-fresh recreation clears it (design §"Eligibility state machine").
 //
 // The four convergent shapes (the ONLY fast-path edits in v1):
-//   #1 page     — .tsx byte change to an EXISTING page, key→pageId map + name/nav/semantics unchanged.
-//   #2 form     — explicit-layout field-set add/remove, placement-exact. NOT decided here: form placement
+//   #1 page     - .tsx byte change to an EXISTING page, key->pageId map + name/nav/semantics unchanged.
+//   #2 form     - explicit-layout field-set add/remove, placement-exact. NOT decided here: form placement
 //                 convergence can only be proven against the DEPLOYED form projection (the spec's
 //                 layout:'auto' forms don't even carry placement), so form edits are conservatively
 //                 full-build + debt-candidate; the build-time verifier clears the debt iff it converged.
-//   #3 view     — pure APPEND of columns (prior columns are a prefix of current; nothing else changed).
-//   #4 app-shell— structural sitemap change only (the whole app object unchanged).
+//   #3 view     - pure APPEND of columns (prior columns are a prefix of current; nothing else changed).
+//   #4 app-shell - structural sitemap change only (the whole app object unchanged).
 //
 // PURE + I/O-free. Consumes the ANNOTATED specs (caller runs annotateContentHashes first).
 

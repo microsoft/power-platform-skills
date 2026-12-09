@@ -333,9 +333,9 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
        * The fence as a decision, for a sender that prepares its port call itself (run-transport.js `openSession`): `send` is
        * its single-attempt send of a prepared call (legacy-request.js `sendPrepared`), captured here, once. The function
        * answers `{ request, leave }`: the copy to prepare the port call from, and the one-use `leave(prepared, word)` that
-       * runs the physical hand-off (`commit`) — the caller's final word `word` ({ asks(facts), holds(prepared) }, or none),
+       * runs the physical hand-off (`commit`) - the caller's final word `word` ({ asks(facts), holds(prepared) }, or none),
        * the gate's rechecks (a create pin's reply is answered instead, resolved), the last checks, the prepared call compared
-       * with the decision's, the books — and then calls `send(prepared)` in the same turn, answering what it answers. It
+       * with the decision's, the books - and then calls `send(prepared)` in the same turn, answering what it answers. It
        * throws a refusal, at either step, with nothing booked. It is the connection's one fence (either this or `fence`).
        */
       handoffCheck(send) {
@@ -354,7 +354,7 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
        * The deps the client of this connection is made with: the admission, the send-once rule that reads only the
        * request's scope (plus the composer's own `sendOnce`, for the requests that are sent once whatever their scope),
        * and the workflow effect gate the composer made (kit.createWorkflowEffectGate({ store }), with no ambient
-       * fallback) — required: a client of a run is never made without the universal workflow screen. With `themeReads`
+       * fallback) - required: a client of a run is never made without the universal workflow screen. With `themeReads`
        * (true, or `{ makeError(code, message) }` for the failure a read that cannot be placed throws), the client judges
        * theme reads too (the `themeRead` facet; the SDK's Dataverse client, as the ambient guard wraps only that one).
        */
@@ -503,7 +503,7 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
     themeRead: (descriptor) => L.mintHandle(owner, 'themeRead', themes.key(descriptor), attempt),
     /**
      * A logical read call's scope (transport/continuation-chain.js): `token`, a frozen object made for that call alone, is its
-     * requests' `readCall` facet — the identity a page chain belongs to. It grants nothing at the gate.
+     * requests' `readCall` facet - the identity a page chain belongs to. It grants nothing at the gate.
      */
     readCall: (token) => L.mintHandle(owner, 'readCall', token, attempt),
     // The attempt's own scope, an inert facet minted in the run's current attempt: it opens nothing once the run moved on.
@@ -523,7 +523,7 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
      */
     newAttempt() { attempt = Object.freeze({}); },
     /**
-     * Revocation: every scope of the run closes, the root's too — or, with `of` (a view of this run), that view's scope and
+     * Revocation: every scope of the run closes, the root's too - or, with `of` (a view of this run), that view's scope and
      * every scope beneath it, at once. What has already left is not settled by it.
      */
     cancel(of) {
@@ -562,7 +562,7 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
     },
     /**
      * The refusal of a call handed `options` at the entry of a client only this run's views send through (the checked GET,
-     * read-only-session.js), or null — not told: the client refuses it as any of its refusals, and tells it so. Read before
+     * read-only-session.js), or null - not told: the client refuses it as any of its refusals, and tells it so. Read before
      * anything of the call's is, so a call with no ticket of this run, or with a borrowed one (scope-lineage.js entryRefusal),
      * runs no policy, URL port or serializer. `layer` is the asking client's identity (scope-lineage.js mintLayer): on null its
      * entry has taken the edge named for it, and hands the carrier on itself (scope-lineage.js forwardFrom).
@@ -592,7 +592,7 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
     lateEvidence: () => late.slice(),
     /** Each answer for a marked workflow effect's current dispatch, with its three facts (effect-handle.js `answers`). */
     effectAnswers: () => answers.slice(),
-    /** The marked workflow effects whose request never reached the socket: `{ token, dispatchToken, status, handedOff: false, … }`. */
+    /** The marked workflow effects whose request never reached the socket: `{ token, dispatchToken, status, handedOff: false, ... }`. */
     notHandedOff: () => answers.filter((a) => !a.handedOff),
   });
 }

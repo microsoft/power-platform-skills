@@ -64,7 +64,7 @@ function createWorkflowEffectContext(host) {
     return ctx ? ctx.effect : null;
   }
 
-  /** The ambient context itself (`{ effect, … }`, openWorkflowEffect), or undefined: the deferred gate's strict-precedence read. */
+  /** The ambient context itself (`{ effect, ... }`, openWorkflowEffect), or undefined: the deferred gate's strict-precedence read. */
   const currentWorkflowContext = () => read();
 
   /** Run `fn` inside the context of the persisted effect `effect` (a workflowEffects record). */

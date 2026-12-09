@@ -174,20 +174,20 @@ const TARGET_LISTS = Object.freeze({ entities: 'entity', dashboards: 'dashboard'
  * is not one this reads whole. A permit's request is sent only when this is exactly the permit's one scope, so every doubt
  * is a null, never a smaller set: a part this does not understand could publish something the scope check never saw.
  *
- * THE SUPPORTED SUBSET — what the plugin's own writers send (engine/managed/table-publish.js, the SDK's dashboard publish):
+ * THE SUPPORTED SUBSET - what the plugin's own writers send (engine/managed/table-publish.js, the SDK's dashboard publish):
  *   <importexportxml><entities><entity>account</entity><entity>contoso_task</entity></entities><nodes/></importexportxml>  -> ['account', 'contoso_task']
- *   <importexportxml><dashboards><dashboard>{5555…}</dashboard></dashboards></importexportxml>                            -> ['dashboard 5555…']
+ *   <importexportxml><dashboards><dashboard>{5555...}</dashboard></dashboards></importexportxml>                            -> ['dashboard 5555...']
  *   - the document is the `importexportxml` root alone: no declaration, comment or text around it;
  *   - each child of the root is an `entities` or `dashboards` list, or an EMPTY container (`<nodes/>`, `<nodes />`,
  *     `<nodes></nodes>`), which publishes nothing; a list with no leaf is such a container too;
- *   - a list holds only its own leaf — `entity` in `entities`, `dashboard` in `dashboards` — and a leaf is written exactly
+ *   - a list holds only its own leaf - `entity` in `entities`, `dashboard` in `dashboards` - and a leaf is written exactly
  *     `<entity>name</entity>`, its text a table name or a dashboard id with white space around it at most;
  *   - names are matched case-insensitively (an uppercase `<ENTITY>ACCOUNT</ENTITY>` reads), each tag closes as it opened.
  * Refused (null): a document that is not well-formed or mismatched; an empty leaf in any spelling (`<entity/>`, `<entity />`,
- * `<entity> </entity>`); a leaf outside its own list; a container holding anything (`<appmodules><appmodule>…`, text);
+ * `<entity> </entity>`); a leaf outside its own list; a container holding anything (`<appmodules><appmodule>...`, text);
  * any attribute (so any namespace declaration) or prefixed name; a comment, CDATA section, processing instruction or
  * reference in the document; and other spellings of a target tag (`<entity >`), which are well-formed but not what any
- * writer here sends — a conservative refusal of a request that is then not sent, never a guess.
+ * writer here sends - a conservative refusal of a request that is then not sent, never a guess.
  */
 function parameterTargets(xml) {
   // A ParameterXml nests three deep at most (importexportxml / entities / entity): anything deeper is not read.
@@ -521,8 +521,8 @@ function barrierOver(everything, host) {
     },
     /**
      * May the MANAGED publish of `scope` ({ type: 'table', table } or { type: 'dashboard', id }) run? Records a refusal as
-     * allow does. Its caller is the managed coverage protocol (publishManagedScope), so a route — which hands a plain
-     * publish to that protocol — does not stop it; every block and hold does.
+     * allow does. Its caller is the managed coverage protocol (publishManagedScope), so a route - which hands a plain
+     * publish to that protocol - does not stop it; every block and hold does.
      */
     allowScope(scope, path) {
       if (scope && scope.type === 'dashboard') {
@@ -538,8 +538,8 @@ function barrierOver(everything, host) {
     },
     /**
      * Route `table`: a committed managed group of the store publishes in it, so only the managed coverage protocol may
-     * put its saved layer live (host/managed-scope-publisher.js). From now on a plain publish of the table — allow,
-     * allowTables, allowTarget, a publish request at send — is refused and remembered as wanted (routedWanted), and the
+     * put its saved layer live (host/managed-scope-publisher.js). From now on a plain publish of the table - allow,
+     * allowTables, allowTarget, a publish request at send - is refused and remembered as wanted (routedWanted), and the
      * managed publisher sends it. A route is not a withhold: it is not reported (withheld), is no block (blocks,
      * blockedTables) and does not stop an app write (checkAppWrite).
      */
@@ -616,7 +616,7 @@ function barrierOver(everything, host) {
         for (const s of Array.isArray(scopes) ? scopes : [scopes]) barrier.blockScope(s, label);
       });
     },
-    /** What was withheld: [{ table, blockedBy: [label], skipped: [path] }] and [{ dashboard, … }], copies; a table's non-enumerable `pending` names the pending attempts among its labels, each `live` while its hold is, for its words only. */
+    /** What was withheld: [{ table, blockedBy: [label], skipped: [path] }] and [{ dashboard, ... }], copies; a table's non-enumerable `pending` names the pending attempts among its labels, each `live` while its hold is, for its words only. */
     withheld() {
       // A withhold-all barrier withholds each table and dashboard under its one label: what it reports is each it met.
       if (everything !== null) return [...everyEntries.values()].map((e) => (e.table ? { table: e.table, blockedBy: e.blockedBy.slice(), skipped: e.skipped.slice() } : { dashboard: e.dashboard, blockedBy: e.blockedBy.slice(), skipped: e.skipped.slice() }));
@@ -715,9 +715,9 @@ function barrierOver(everything, host) {
     /**
      * Pin the one create request of a row (see the header, "create pins"): until `release()`, a POST to `/<collection>`
      * whose JSON body names `id` in `idField` is sent only when `matches(body)` answers true; every other write that
-     * touches the row — a different create body, a body that does not parse, a POST to that collection that names no id,
+     * touches the row - a different create body, a body that does not parse, a POST to that collection that names no id,
      * a PATCH, PUT or DELETE of the row or of anything below it, a write whose body names the id, a `$batch` with a part
-     * that touches it or that cannot be read — is answered 409 `create-local-draft-changed` here, unsent, and the pin is
+     * that touches it or that cannot be read - is answered 409 `create-local-draft-changed` here, unsent, and the pin is
      * marked `refused`. A request that passed is marked `checked`. Answers the pin: { checked, refused, release() }; each
      * pin is its own, and its release ends that pin only.
      */
@@ -752,8 +752,8 @@ function barrierOver(everything, host) {
      * May the build write or publish the app? `added`: the tables whose Main forms this write adds;
      * `held`: the tables whose forms or charts the app holds on the server (a Set or array), or
      * undefined when that could not be read; `existingApp`: whether the app exists on the server. An
-     * app publish puts live what the app holds, so an app that holds or adds a form of a blocked table —
-     * or an existing app whose holdings could not be read while a table is blocked — is not written:
+     * app publish puts live what the app holds, so an app that holds or adds a form of a blocked table -
+     * or an existing app whose holdings could not be read while a table is blocked - is not written:
      * { ok: false, tables, unknownHoldings, blockedBy }, recorded against each table as skipped by the
      * app write. { ok: true } otherwise, and always while nothing is blocked.
      *

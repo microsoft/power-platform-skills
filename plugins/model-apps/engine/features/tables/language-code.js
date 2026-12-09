@@ -33,7 +33,7 @@ const LANGUAGE_UNRESOLVED = 'LANGUAGE_UNRESOLVED';
 // probing it would cost a round trip to learn nothing.
 //
 // `provisionedLanguages` is injected rather than called directly so this module stays free of transport.
-// Best-effort: an unavailable probe must NOT block a build, because it is a diagnostic — if it cannot
+// Best-effort: an unavailable probe must NOT block a build, because it is a diagnostic - if it cannot
 // answer, the build proceeds exactly as it did before.
 async function checkProvisioned(lcid, source, provisionedLanguages) {
   if (typeof provisionedLanguages !== 'function') return lcid;

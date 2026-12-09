@@ -124,7 +124,7 @@ const { takeCancel } = require('./cancel.js');
  *   `cause` is never one of NOT_SENT_ONLY_CAUSES; a header block too large to represent is 'too-large' 'during-body' with the
  *   status read and no `headers`
  * @typedef {{ kind: 'reply', status: number, headers: Record<string, string[]>, body: Uint8Array }} HttpReply
- *   `status` 100–599; header names lower-cased, each with 1 to 1024 values (HOSTED_ANSWER_LIMITS; a host may declare wider
+ *   `status` 100-599; header names lower-cased, each with 1 to 1024 values (HOSTED_ANSWER_LIMITS; a host may declare wider
  *   ones to the code that takes its outcomes: answerLimits)
  * @typedef {HttpNotSent | HttpNoAnswer | HttpReply} HttpOutcome
  * @typedef {'timeout' | 'reset' | 'tls' | 'dns-temporary' | 'dns-permanent' | 'too-large' | 'cancelled' | 'refused-url'
@@ -282,12 +282,12 @@ function checkSendCall(call, options) {
 /**
  * Check the call and take an owned snapshot of it in the same, single read: the method, the URL text, the audience, the
  * deadline, the limit, `freshCredential`, the header lists copied (names lower-cased), the cancel port's two methods captured
- * once (see cancel.js takeCancel), and the body bytes COPIED — so a caller that changes a body byte, a header list or a field
+ * once (see cancel.js takeCancel), and the body bytes COPIED - so a caller that changes a body byte, a header list or a field
  * after the call was made, while the host is still waiting on its signer, changes nothing the host sends.
  *
  * The body is copied only after `reserve(length)` answers true: a host with a byte budget reserves before it copies (and a body
- * the budget cannot hold is answered `{ ok: false, tooLarge: true }` without being copied). If the copy then fails — the body's
- * buffer was detached or shrunk after it was judged readable — `release(length)` gives the reservation back and the answer is a
+ * the budget cannot hold is answered `{ ok: false, tooLarge: true }` without being copied). If the copy then fails - the body's
+ * buffer was detached or shrunk after it was judged readable - `release(length)` gives the reservation back and the answer is a
  * `call.body` problem. Neither option is the caller's. Beyond a wrong trusted option (a TypeError), this never throws.
  * @param {unknown} call any value
  * @param {{ credentials: 'host' | 'engine', requestLimits?: object, reserve?: (length: number) => boolean,
@@ -484,7 +484,7 @@ function readAnswerHeaders(value, at, problems, limits) {
 }
 
 /**
- * Take what a host's `send` resolved with. Total in `value`: any value in, the problems and, with none, an owned copy — the
+ * Take what a host's `send` resolved with. Total in `value`: any value in, the problems and, with none, an owned copy - the
  * body bytes copied, the headers a frozen null-prototype map of frozen lists.
  * @param {unknown} value
  * @param {object} [limits] the answer limits the host answers under (answerLimits; HOSTED_ANSWER_LIMITS when absent)

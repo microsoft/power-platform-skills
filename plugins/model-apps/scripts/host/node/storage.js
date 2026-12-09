@@ -269,7 +269,7 @@ function within(inner, outer) {
  * @param {string} [options.workspaceDir] the persistent workspace folder (absolute); apply is served only with it, under 'local'
  * @param {number} [options.maxTemporary] how many temporary workspaces may be open at once
  * @param {number} [options.maxTemporaryBytes] the UTF-8 bytes of text one temporary workspace may hold
- * @param {object} [options.deps] test seams: makeTempWorkspace(prefix) → folder, createWorkspaceStorage(folder) → WorkspaceStorage, rmSync, removePartialWorkspace(partial)
+ * @param {object} [options.deps] test seams: makeTempWorkspace(prefix) -> folder, createWorkspaceStorage(folder) -> WorkspaceStorage, rmSync, removePartialWorkspace(partial)
  */
 function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEFAULT_MAX_TEMPORARY, maxTemporaryBytes = DEFAULT_MAX_TEMPORARY_BYTES, deps = {} } = {}) {
   if (!PROFILES.includes(profile)) throw new TypeError(`createNodeStorage: profile is one of ${PROFILES.join(', ')}`);
@@ -278,7 +278,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
   }
   if (!isWholeAtLeastOne(maxTemporary)) throw new TypeError('createNodeStorage: maxTemporary is a whole number, 1 or more');
   if (!isWholeAtLeastOne(maxTemporaryBytes)) throw new TypeError('createNodeStorage: maxTemporaryBytes is a whole number, 1 or more');
-  // Strict: a temporary folder is made in the plugin's own temp folder, recorded before it exists, or not at all — never the
+  // Strict: a temporary folder is made in the plugin's own temp folder, recorded before it exists, or not at all - never the
   // plain-temp fallback, which no later run's sweep would find (host/temp-workspace.js, STRICT ALLOCATION).
   const makeFolder = deps.makeTempWorkspace || ((prefix) => makeTempWorkspace(prefix, { strict: true }));
   // The SDK's store, loaded on the first open: host/maker-sdk.js loads the whole bundle, which a port that is never opened should
@@ -317,7 +317,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
     }
   };
   const leftoverCount = () => [...leftovers.values()].reduce((sum, { count }) => sum + count, 0);
-  // UNDRAINED: the folder of each released open whose sessions are not all shown disposed → { retire, apply }. `retire()` asks them
+  // UNDRAINED: the folder of each released open whose sessions are not all shown disposed -> { retire, apply }. `retire()` asks them
   // again and answers true only once every one is disposed; anything else (false, a throw) is "not yet" — never "gone".
   const undrained = new Map();
   let applyOpen = false;

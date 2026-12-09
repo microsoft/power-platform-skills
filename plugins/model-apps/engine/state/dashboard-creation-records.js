@@ -163,12 +163,12 @@ function createDashboardCreationRecords(ports) {
 
   /**
    * The record for one run of the build: read once, then each change made to the file as it is then, under the record's writer lease. `idsOf(name)` is
-   * every id an earlier run recorded for the dashboard — the one it sent first, then the one the service reported when that was another — or undefined (what
+   * every id an earlier run recorded for the dashboard - the one it sent first, then the one the service reported when that was another - or undefined (what
    * this run read, with its own changes); `note(name, id)` records the id a create is about to be sent with, `observe(name, reportedId)` the id its push
    * reported, and `clear(name)` removes the dashboard; each answers whether that is now on disk. Each touches only the entry as this run knows it, both ids
    * compared: `note` does not replace an entry another build recorded or changed since this run read the record (said once; it answers false), and a note
    * of the id the entry holds already keeps its reported id; `observe` adds only to the entry as this run noted it (said once otherwise); `clear` leaves an
-   * entry another build has changed since, and then answers null — true once this run's entry is gone, false when the change could not be made. `path()`
+   * entry another build has changed since, and then answers null - true once this run's entry is gone, false when the change could not be made. `path()`
    * is the file, for a message. None of them throws: a record that cannot be read or written, or a lease another build holds past the bounded wait, is said
    * once on `warn`, and a run without a workspace, an environment or a solution (a caller that gives none; the CLI always gives all three) records nothing.
    * `lease` is for tests: the host/record-lease.js seams.

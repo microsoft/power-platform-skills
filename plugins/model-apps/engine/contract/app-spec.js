@@ -521,7 +521,7 @@ function manyToManyFor(spec, entityA, entityB) {
 // regardless of authoring order (the same pair authored `entity1/entity2` either way yields ONE name,
 // fixing the V1/V2 reversal that broke a data-load assuming a fixed order). The publisher prefix is then
 // guaranteed at the front (see prefixedRelationshipName). An explicit `schemaName` still wins verbatim.
-// NOTE: only N:N sorts — a 1:N name (relationshipSchemaName) keeps its semantic `referenced_referencing`
+// NOTE: only N:N sorts - a 1:N name (relationshipSchemaName) keeps its semantic `referenced_referencing`
 // (parent_child) order and must NOT be sorted.
 function manyToManySchemaName(rel, publisherPrefix) {
   if (rel && rel.schemaName) {
@@ -757,7 +757,7 @@ const BPF_STATUSES = ['Active', 'Draft'];
 // and holding privileges on that table is what lets a persona run the process.
 //
 // Three things measured live against a real environment before this surface was designed, because
-// #513 asked for exactly that — and two of them contradict what the issue assumed:
+// #513 asked for exactly that - and two of them contradict what the issue assumed:
 //
 //   1. The backing table's logical name is EXACTLY `bpfUniqueName(flow.name)`, the derivation this
 //      file already duplicates for its collision check. The issue expected it to need resolving from
@@ -970,7 +970,7 @@ function autoNumberFormatProblem(column) {
 // What a column's — or the primary name column's — `required` may be: true (Dataverse's ApplicationRequired, "Business Required"), "recommended"
 // (Recommended) or false (None); or nothing, which asks nothing of a new column's create (it is created not required) and leaves an existing column as
 // it is. The build reads exactly these (REQUIRED, host/entity-provision.js) and took every other value for None, so every other value was a silent
-// one: `"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1` or `null` made a new column not required and, on an existing column —
+// one: `"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1` or `null` made a new column not required and, on an existing column -
 // which the build reconciles whenever the spec states a `required` — wrote None where the level differed, demoting a column a maker had made
 // Business Required. Refused here instead, naming what was written and what to write. `undefined` is "not stated", as it is for every optional
 // field of the spec (JSON cannot carry one), and the build reads it that way too (hasExplicitRequired).
@@ -1923,7 +1923,7 @@ function dashboardNameKey(name) {
     out += ch;
   }
   return out.toLowerCase()
-    .replace(/[ßæœøłđς]/g, (c) => DASHBOARD_LETTER_FOLDS[c])
+    .replace(/[\u00df\u00e6\u0153\u00f8\u0142\u0111\u03c2]/g, (c) => DASHBOARD_LETTER_FOLDS[c])
     // Katakana → hiragana: the same kana, one code-point block apart (0x60).
     .replace(/[\u30a1-\u30f6\u30fd\u30fe]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
@@ -4452,7 +4452,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
           if (Object.prototype.hasOwnProperty.call(rec, '_seedKey')) {
             errors.push(`sampleData['${k}']: '_seedKey' is not a supported sample-record key — it is sent to Dataverse as an unknown attribute. Declare a single-column alternate key on the table for identity/dedupe instead.`);
           }
-          // #1: validate the parent bind(s) — one `$parent` (singular) and/or many `$parents` (a
+          // #1: validate the parent bind(s) - one `$parent` (singular) and/or many `$parents` (a
           // junction row binding multiple sides). Each must name a known parent entity, carry a
           // non-empty match, have an existing OneToMany relationship, AND a match that resolves to
           // EXACTLY ONE parent sample record. Zero matches silently drops the bind (child created with

@@ -93,7 +93,7 @@ const sameControls = (a, b) => a.length === b.length && a.every((c, i) => c === 
  *   { ok: true, cells: Map<cellId, { tab, section, controls, captions: Map<lcid, description | null> }> }
  *   { ok: false, reason: 'invalid-xml' | 'ambiguous-xml' }
  * `cellId` is the cell's normalized GUID; a cell whose id is not a GUID is not in the map. `captions` maps each language
- * code of the cell's own labels to the label's `description` ATTRIBUTE, or null when the label has none — a language
+ * code of the cell's own labels to the label's `description` ATTRIBUTE, or null when the label has none - a language
  * with no label is simply absent. 'invalid-xml': not text, too long, or not one document the strict reader accepts;
  * 'ambiguous-xml': a cell id twice, a language twice in one cell, or a language code that is not a whole number. The
  * same reading rules as cellCaptionDifferences, so the two never disagree about one document.
@@ -151,7 +151,7 @@ function cellCaptionDifferences(savedXml, publishedXml) {
 
 /**
  * The sentence a stop appends for `differences` (cellCaptionDifferences' answer), e.g.
- *   Caption difference at cell 0f3c…-… (language 1033). This observation does not show whether the difference is an
+ *   Caption difference at cell 0f3c...-... (language 1033). This observation does not show whether the difference is an
  *   unpublished edit or a platform read projection.
  * Answers null for anything that is not such an answer.
  */

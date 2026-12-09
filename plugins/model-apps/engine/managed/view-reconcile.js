@@ -22,7 +22,7 @@
 //     a cell as `<attribute name="acct.name" />` on the BASE table — an attribute that does not
 //     exist — so a declared columns change on that view is refused.
 //
-// Identity: an existing managed binding is the authority — a bound view is edited by its bound id
+// Identity: an existing managed binding is the authority - a bound view is edited by its bound id
 // and nothing else (a same-name replacement is never followed; a pin that names another view is a
 // conflict to repair). Unbound, an optional `viewId` (environment-bound edit pin), else the exact
 // name on the table (the SDK refuses an ambiguous name). A view no binding owns is shown as an
@@ -68,7 +68,7 @@ const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = re
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { answerBeneath } = require('../support/push-facts.js');
 
-/** The ViewArtifact (without id) a NEW declared view is created from — viewDef plus joins. */
+/** The ViewArtifact (without id) a NEW declared view is created from - viewDef plus joins. */
 function viewCreateArtifact(intent) {
   return {
     name: intent.name,

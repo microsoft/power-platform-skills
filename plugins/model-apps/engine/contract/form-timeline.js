@@ -24,7 +24,7 @@
 // on a section cell, but the schema says nothing about what it means:
 // https://learn.microsoft.com/en-us/power-apps/developer/model-driven-apps/form-xml-schema
 //
-// PURE: no I/O, no SDK. The helpers read both tree shapes this plugin handles — the SDK's form artifact
+// PURE: no I/O, no SDK. The helpers read both tree shapes this plugin handles - the SDK's form artifact
 // (tabs → columns → sections → rows → cells, a cell's own attributes in `bag.a`) and verify's parse of
 // published FormXML (the same nesting, a cell's `auto` as a plain property) — because both name the parts
 // they share the same way.

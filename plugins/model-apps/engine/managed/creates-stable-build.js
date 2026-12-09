@@ -92,7 +92,7 @@ const handOf = (take) => (name, ...args) => take(name)[name](...args);
  * create identities or the view is not a declared one. Pure: derived through the same composite port the build makes
  * (createCompositePortForSpec, with the same shipped kinds), from a catalog of this view alone. A catalog of the whole spec is
  * not made on purpose: it refuses two keys that derive one id before either id is returned, and verification must report such
- * a pair as two declarations claiming one row — and an unrelated declaration it refuses must not stop this view's proof. Like the
+ * a pair as two declarations claiming one row - and an unrelated declaration it refuses must not stop this view's proof. Like the
  * build's view adapter, no incarnation is supplied. Throws what the derivation throws (a create-identity stop).
  * @returns {{ key: string, id: string } | null}
  */
@@ -517,7 +517,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
 
   /**
    * Recover the store's pending view and chart attempts whose declaration this spec does not carry (removed, renamed, or no longer
-   * protected), against the expectation each recorded before its send — today's spec holds nothing for them, so nothing is planned,
+   * protected), against the expectation each recorded before its send - today's spec holds nothing for them, so nothing is planned,
    * sent again or re-baselined. Leaving a declaration out never releases its hold. For each such attempt, through runManagedFeature
    * without a send observer or a create resume (so a sent attempt goes straight to its proof):
    *   - one still only prepared (never marked sending) sent nothing: the plan is a no-op, so it is retired and its hold ends;

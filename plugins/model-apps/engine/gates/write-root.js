@@ -84,18 +84,18 @@ const TEARDOWN_ROOT_CODES = Object.freeze({ OWNED: 'TEARDOWN_ROOT_OWNED' });
 
 /**
  * The composition root of a teardown's apply (engine/gates/teardown-root.js describes it): ONE owner of ONE Dataverse client
- * over a write root on its own fixed construction path. What is exported is the owner alone — `own(fn)` and `attempts()` —
+ * over a write root on its own fixed construction path. What is exported is the owner alone - `own(fn)` and `attempts()` -
  * never the write root under it, its `connect`, `views`, `run`, a second role or a permit. Its write root:
  *   - is made over a teardown write transport (run-transport.js createTeardownWriteTransport), whose sessions wait a long
  *     Retry-After out as the command line's client did, where an ordinary write root's would hand the 429 back. That policy is
  *     the transport's, fixed when it is made: no part, option or argument of any caller sets it;
  *   - opens its one Dataverse connection over that transport, which screens it against a workflow effect store the transport
  *     makes for itself, empty (`{ envelope: { workflowEffects: [], attempts: [] } }`, frozen): a teardown is how a maker removes
- *     a workflow whose earlier change is unconfirmed, so its delete of that row is sent, as the command line sends it today —
+ *     a workflow whose earlier change is unconfirmed, so its delete of that row is sent, as the command line sends it today -
  *     every other write root is screened against its operation's own store and refuses that row (workflow-effect-gate.js
  *     `refuseUncertain`). No store is handed to it, and none is exported;
  *   - takes exactly its four parts, each an own property read once (TEARDOWN_PARTS; the transport's own members copied once):
- *     any other part — an effect store, a dispatch or create kit, storage, a second source — is a wiring fault, refused, and
+ *     any other part - an effect store, a dispatch or create kit, storage, a second source - is a wiring fault, refused, and
  *     nothing on a prototype is read. The source is the Dataverse credential's; a Power Apps source is misbound.
  * @param {{ transport: object, evidence: object, source: { audience: 'dataverse', getToken: Function }, barrier: object }} parts
  * @returns {Readonly<{ own(fn: (arg: { client: object, settle: Function }) => unknown): Promise<object>, attempts(): ReadonlyArray<object> }>}
@@ -161,10 +161,10 @@ function createTeardownRoot(parts) {
  * transport (run-transport.js createBuildWriteTransport) whose ONE deferred workflow effect gate (build-workflow-gate.js)
  * screens every Dataverse connection, and the latch of that gate, held by the build's owner beside the root:
  *   - an own `effects` key is refused by its presence, before anything is read: the build's store is latched by its owner once
- *     it is open (`workflow.latch(groups)`), and bound by `workflow.bind()` — never handed in. Nothing on a prototype is read;
+ *     it is open (`workflow.latch(groups)`), and bound by `workflow.bind()` - never handed in. Nothing on a prototype is read;
  *   - `workflow.mode('off'|'deferred')` is fixed once, before the root's first connection: a later mode is refused, and a
  *     connection made with none sends nothing (the gate refuses every request until it has a mode);
- *   - the façade, `{ root, workflow }`, is made and frozen before the evidence is bound (composeWriteRoot), and the root carries
+ *   - the facade, `{ root, workflow }`, is made and frozen before the evidence is bound (composeWriteRoot), and the root carries
  *     nothing of the latch: what is handed the root (a producer, a lease) cannot bind or unbind its screen.
  * @param {object} parts createWriteRoot's parts, but `effects`
  * @returns {Readonly<{ root: object, workflow: Readonly<{ mode: Function, latch: Function, bind: () => boolean, state: () => string }> }>}
@@ -421,7 +421,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
 
   /**
    * The command `fn`, run in a configuration write scope opened beneath `view` (a view of this run), as its outcome: when
-   * `fn` failed, its own failure — it carries what the command acted on (a kept failure it wrapped, its own refusal); when
+   * `fn` failed, its own failure - it carries what the command acted on (a kept failure it wrapped, its own refusal); when
    * it did not, a failure kept beneath the scope that no later proof superseded (scope-lineage.js), as the scope answers it.
    */
   async function command(view, fn) {
@@ -433,7 +433,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     }
   }
 
-  /** The end, claimed by the first call — synchronously, so a second caller (or a racing one) is answered by the same end. */
+  /** The end, claimed by the first call - synchronously, so a second caller (or a racing one) is answered by the same end. */
   function end(primary = null) {
     if (claim === null) {
       watched = [...inFlight];

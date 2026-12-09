@@ -16,7 +16,7 @@
 //     "_visibilityformulacomponentlibraryid_value": null, "visibilityformulacomponentname": null, "visibilityformulafunctionname": null,
 //     "onclickeventtype": 2 }
 // The choice values are the public ones: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appaction
-// Scope: `_appmoduleid_value` null is a TABLE-scoped command (every app that shows the table renders it), an app id an APP-scoped one —
+// Scope: `_appmoduleid_value` null is a TABLE-scoped command (every app that shows the table renders it), an app id an APP-scoped one -
 // https://learn.microsoft.com/power-apps/maker/model-driven-apps/commanding-scopes
 
 const { collectionRows, currentAppLayer, appComponentRows, tableRefs, TABLE_NAME } = require('../../managed/app-components.js');
@@ -114,7 +114,7 @@ async function as(code, what, reader, run) {
 }
 
 /**
- * Who the app is, which tables it holds, and whether the table of commands keeps row versions — everything a row is judged against.
+ * Who the app is, which tables it holds, and whether the table of commands keeps row versions - everything a row is judged against.
  *   1. GET /appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq '<name>'         every page; exactly one app
  *   2. its current saved layer (currentAppLayer)                                             one layer, never both unioned
  *   3. GET /appmodulecomponents?...componenttype eq 1  (appComponentRows, strict)             the complete list of its tables
@@ -226,7 +226,7 @@ async function readCommandStateRow(reader, rowId) {
 }
 
 /**
- * What a row is, and every reason it is not a candidate for a row-state edit — none means it is one. Every column of ROW_SELECT must be in the
+ * What a row is, and every reason it is not a candidate for a row-state edit - none means it is one. Every column of ROW_SELECT must be in the
  * answer, of its kind: a missing column, a number spelled as text and a null where a number or a true/false belongs are each `shape-unreadable`
  * (or `flags-unreadable` for the two flags), never a default. `details` name the columns, never a value the platform sent.
  * @param {object} body - the row as the platform answered it
@@ -433,7 +433,7 @@ const STORED_ONLY = 'stored flags of the exact row; how the button renders is no
 /**
  * Whether each declared `commandStates[]` entry holds in the environment: its row exists, is the table-scoped row of the declared table and bar
  * in this app, and stores every flag the entry declares. A flag the entry leaves out is not checked. Read only: no approval is needed.
- * Anything that cannot be read fails the entry's check — never a pass, never left out.
+ * Anything that cannot be read fails the entry's check - never a pass, never left out.
  * @param {object} reader - engine/features/commands/command-state-transport.js
  * @param {object} spec
  * @returns {Promise<Array<{ name: string, present: boolean, detail: string }>>} one per declared entry, in spec order

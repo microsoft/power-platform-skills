@@ -215,7 +215,7 @@ function createTracker() {
  * fault (gates/session-fault.js), which a caller that swallows the rejection cannot undo.
  * `entry(options, layer)`, when given, is a gate run's entry check (gates/gate-run.js `entryRefusal`): the refusal (an Error) of a call
  * whose options carry no held ticket of the run on its own call's carrier, handed to this client (`layer`, its identity), or null
- * — the edge then taken, so nothing read before the GET is handed to `client` can hand the carrier on; asked first, and refused
+ * - the edge then taken, so nothing read before the GET is handed to `client` can hand the carrier on; asked first, and refused
  * as a GET refused here.
  * @param {{ makeError: (code: string, message: string) => Error, policy: { admitCall(scope: unknown, request: object): void },
  *   refusedRead?: (scope: unknown, url: string) => void, refused?: (scope: unknown, error: Error) => void }} options
@@ -446,7 +446,7 @@ const answersLink = (copy) => {
  * `revoke()`, and answering owned plain data only.
  *
  * With `calls` (the session root's logical calls of the run: `open()` answers `{ sdk, end(verdict) }`, the SDK as one new child
- * scope of the run sees it), every call is made in a LOGICAL CALL of its own — the identity its page chains belong to
+ * scope of the run sees it), every call is made in a LOGICAL CALL of its own - the identity its page chains belong to
  * (continuation-chain.js): a member call is one (the SDK's own pager runs inside it), and so is each raw `dataverse.get` /
  * `getAbsolute`. A raw pager that follows links itself declares its chain: `dataverse.chain()` answers a reader (`apiUrl`, `get`,
  * `getAbsolute`) whose calls share ONE logical call until a page answers no link or a call fails (collectionRows takes it when it is
@@ -459,7 +459,7 @@ const answersLink = (copy) => {
  * @param {{ makeError: Function, surface?: typeof READ_MODEL_APP_SURFACE, calls?: { open(): { sdk: object, end(verdict: string): void } },
  *   refused?: (error: Error) => void, boundApp?: string | null, parsed?: WeakSet<object> | null }} options
  *   `surface` may only be an approved one (READ_MODEL_APP_SURFACE, or THEMED_READ_SURFACE for a theme capture's child scope);
- *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it; `parsed`, the session's record of what its client's JSON.parse made (run-transport.js), by which a raw read is copied without the slot probes — read (support/clone.js recordOf) only as an own property of the options as given (arguments[1], which the pattern takes apart), never inherited and no getter run; absent or null, no record; anything but a WeakSet, an own accessor included, refuses every raw read
+ *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it; `parsed`, the session's record of what its client's JSON.parse made (run-transport.js), by which a raw read is copied without the slot probes - read (support/clone.js recordOf) only as an own property of the options as given (arguments[1], which the pattern takes apart), never inherited and no getter run; absent or null, no record; anything but a WeakSet, an own accessor included, refuses every raw read
  * @returns {{ facade: object, revoke(): void, busy(): number, settled(): Promise<void> }}
  */
 function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, calls = null, refused = null, boundApp = null, linkRefusal = null } = {}) {

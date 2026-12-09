@@ -95,7 +95,7 @@ module.exports = {
       const now = applyingNow();
       return admitted || !now ? now : false;
     };
-    // Fail-closed: a teardown --apply DELETES real artifacts (app, tables, solution), so it requires explicit --allow-destructive — the
+    // Fail-closed: a teardown --apply DELETES real artifacts (app, tables, solution), so it requires explicit --allow-destructive - the
     // same authorization the builder's destructive gate uses. Dry-run is unaffected (it only prints the plan). The op set is the pure
     // planTeardown, reused via op-diff so the gate and the steps can never disagree about what will be deleted.
     if (admitted && opts.allowDestructive !== true) {

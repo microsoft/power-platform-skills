@@ -535,7 +535,7 @@ function sharingLabel(result) {
  * Create one per presentation and never across a publish or a write: what it cached would be another moment.
  *   observe(entries, presentation)  entries [{ family, key, group, savedSha256, publishedSha256 }] as the stop read them;
  *                                   answers { note, label } or null, and never throws
- *   note                            the last note observed, or null — for a later throw of the same presentation, with no new read
+ *   note                            the last note observed, or null - for a later throw of the same presentation, with no new read
  */
 function createFormCaptionSharingContext({ client, scope, limits } = {}) {
   const cache = { roots: new Map(), inventory: null };
@@ -578,8 +578,8 @@ function attachFormCaptionSharing(error, text) {
 }
 
 /**
- * The caption-sharing note a stop carries (attachFormCaptionSharing): looked up by that property along the cause chain only — a
- * declared-form or table-publisher halt keeps the managed publication stop as its `cause`, and a retry halt wraps that — never
+ * The caption-sharing note a stop carries (attachFormCaptionSharing): looked up by that property along the cause chain only - a
+ * declared-form or table-publisher halt keeps the managed publication stop as its `cause`, and a retry halt wraps that - never
  * recovered from a message, and at most eight errors deep. Answers the text or null; never throws.
  */
 function captionSharingNoteOf(cause) {

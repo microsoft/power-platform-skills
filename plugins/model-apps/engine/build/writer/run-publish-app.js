@@ -202,7 +202,7 @@ function setupPublishAndApp(run) {
     if (!targets.length) return;
     // commandStates (host/command-state-run.js): a table this SDK publication proved published, by a request that named it, is a publication
     // of the table after its command-row writes (the commands phase sends them all before any app write, and a later write would undo the
-    // confirmation: noteRowWrite), so createTablePublication tells the observer — the refused envelope that sent the table here recorded only
+    // confirmation: noteRowWrite), so createTablePublication tells the observer - the refused envelope that sent the table here recorded only
     // `failed`, and the table is not named again before the app (namedBeforeApp). A table it reports refused, or answered with a no-request
     // kind (`notApplicable`, `none`, `notRequested`), an unknown kind, nothing, or a publishScope that is not the table's, stays as it was.
     const tableOf = (target) => logicals.find((logical) => owed.tables.get(logical) === target) || null;

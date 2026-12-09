@@ -52,7 +52,7 @@ function failure(err, extra = {}) {
 
 /**
  * The unique name `pac model create` derived: the display name lower-cased, every run of characters other than a-z and 0-9 an
- * underscore, then `_` and 8 hex digits — "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
+ * underscore, then `_` and 8 hex digits - "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
  * survives (all punctuation, or another script) is `app_<hex>`.
  * @param {string} name - the display name
  * @param {string} hex - 8 hex digits (the environment port's randomHex)
@@ -321,8 +321,8 @@ async function writeApp(sdk, args, plan, sitemapId) {
 
 /**
  * app.create's run over its environment port (engine/contract/app-create-ports.js), its four methods read once here (takePorts):
- *   create(args) — args a request inputRefusal answered null for: { env, name, solution, pageIds, uniqueName?, description?, publish? }.
- *   Resolves with what the command line prints — a refused check and a failed read or write included. It rejects only when the run
+ *   create(args) - args a request inputRefusal answered null for: { env, name, solution, pageIds, uniqueName?, description?, publish? }.
+ *   Resolves with what the command line prints - a refused check and a failed read or write included. It rejects only when the run
  *   cannot begin at all (no throwaway folder, no SDK module), which the command line prints in the same shape.
  */
 function appCreateRun(ports) {

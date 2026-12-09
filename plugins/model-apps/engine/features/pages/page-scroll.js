@@ -109,11 +109,11 @@ const REASONS = {
  * The scroll-context problems of one page.
  * @param {string} source - the page's TSX
  * @param {{ ts?: object, loadTypeScript?: () => object }} [options] - `ts`: a TypeScript compiler to use; else `loadTypeScript`, the host's
- *   port that loads its compiler (the Node host's is the vendored one, scripts/host/page-scroll.js) — called only for a page with a default export
- * @returns {object[]} each `{ code, line, column, element, reason?, fix, message }` — code `no-scroll-context`, `scroll-context-unproven`
+ *   port that loads its compiler (the Node host's is the vendored one, scripts/host/page-scroll.js) - called only for a page with a default export
+ * @returns {object[]} each `{ code, line, column, element, reason?, fix, message }` - code `no-scroll-context`, `scroll-context-unproven`
  *   (with `reason`) or `scroll-context-padding`; `fix` is `{ kind: 'class', hook, slot }`, `{ kind: 'style' }` or `{ kind: 'wrap', line,
  *   column }`. Empty when the page provides a scroll context or is not
- *   judged — no default export (a fragment, not a page), a parse error (the compile gate reports it), or a page that renders nothing
+ *   judged - no default export (a fragment, not a page), a parse error (the compile gate reports it), or a page that renders nothing
  */
 function pageScrollProblems(source, options) {
   return analyze('page-scroll pageScrollProblems', source, options).problems;
@@ -1208,9 +1208,9 @@ function leavesOf(node) {
 // Does one padding key set a vertical padding that is not zero? "Not literally 0" is the test: a token (`tokens.spacingVerticalL`), a variable
 // or any other value the check cannot read counts as padding, as `boxSizing: "border-box"` is right whatever the value is. For the
 // `padding` / `paddingBlock` shorthands only the vertical parts count:
-//   padding: "0 16px"          → top 0, bottom 0           → no vertical padding
-//   padding: "8px 16px 0"      → top 8px                   → padding
-//   paddingBlock: "0 12px"     → start 0, end 12px         → padding
+//   padding: "0 16px"          -> top 0, bottom 0           -> no vertical padding
+//   padding: "8px 16px 0"      -> top 8px                   -> padding
+//   paddingBlock: "0 12px"     -> start 0, end 12px         -> padding
 function verticalPadding(key, value) {
   if (value === undefined) return false;
   if (!value.known) return true;
@@ -1231,9 +1231,9 @@ function isZero(value) {
 // The least vertical padding (top + bottom, in px) a box has, or null when a padding key is set to something not in px (a token, rem, a
 // variable). Of two keys that set one side (`padding` and `paddingTop`), the smaller counts: which one wins is not always visible in the
 // source, and a refusal must hold whichever does.
-//   padding: "8px 16px"            → 8 + 8
-//   padding: 16, paddingBottom: 0  → 16 + 0
-//   paddingBlock: tokens.spacingL  → null
+//   padding: "8px 16px"            -> 8 + 8
+//   padding: 16, paddingBottom: 0  -> 16 + 0
+//   paddingBlock: tokens.spacingL  -> null
 function verticalPaddingPx(style) {
   const px = (part) => {
     if (typeof part === 'number') return Number.isFinite(part) ? part : null;

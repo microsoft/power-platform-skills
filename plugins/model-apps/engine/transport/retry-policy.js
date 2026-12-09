@@ -221,8 +221,8 @@ function serviceCodeOf(error) {
 // documented code here and a row to the list in tests/retry-policy.test.js; a code the platform does not document for it is a guess. NOT in this table, on purpose: the SQL deadlock victim. It shares the generic SQL error
 // code (`0x80044150`) with every other SQL failure — a constraint, a value too long, a timeout of another kind — so the code alone would run each of them again; only its SQL number tells it apart (isDeadlockVictimAnswer, below).
 const TRANSIENT_SERVICE_CODES = Object.freeze(new Set([
-  '0x80071151', // SolutionConcurrencyFailure: the installation or removal of another solution is running — "Please try again later."
-  '0x80071154', // ConcurrentOperationFailure: another concurrent operation is running — "Please try again later."
+  '0x80071151', // SolutionConcurrencyFailure: the installation or removal of another solution is running - "Please try again later."
+  '0x80071154', // ConcurrentOperationFailure: another concurrent operation is running - "Please try again later."
   '0x80090412', // EntityCustomizationLockException: an entity customization is running
   '0x8004f061', // CustomizationLockEx_BothUnknown: "Cannot start the requested operation because there is a customization running at this moment."
   '0x8004f062', // CustomizationLockEx_BlockedUnknown

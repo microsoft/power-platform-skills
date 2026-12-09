@@ -446,7 +446,7 @@ function createRootLeases(parts) {
    * maker throwing) is final for the root: its work is not run, and every later lease is refused for the life of the root, so the
    * command must treat that first rejection as the end of the build. A lease member reaches no further than one level: what a
    * member hands out in turn (an SDK's own transport, kept past the lease) is refused by the run's gate with the gate's codes, not
-   * the lease's — unsent either way. The work must not await the root's settle: an end awaits the lease's running work (an end
+   * the lease's - unsent either way. The work must not await the root's settle: an end awaits the lease's running work (an end
    * begun from outside cancels it and waits for it), so a settle awaited from inside that work would wait for itself.
    */
   async function withAttempt(kind, work) {

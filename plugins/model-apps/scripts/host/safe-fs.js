@@ -1,7 +1,7 @@
 'use strict';
 // One output-confinement primitive for every caller that writes into a directory the user named.
 //
-// Why: a link left at the output name — a symbolic link, a directory junction, or a hard
+// Why: a link left at the output name - a symbolic link, a directory junction, or a hard
 // link whose other name lives elsewhere — makes a write, an append, or a delete land on some other
 // file. `writeFileSync` and `appendFileSync` follow links. Replacing the directory entry (write to
 // a temp file in the same directory, then rename) does not.
@@ -506,7 +506,7 @@ function unlinkWithRetry(fsImpl, file) {
 }
 
 /**
- * Removes a directory tree — a folder a run made for itself — with the bounded retry a Windows lock needs, as renameWithRetry and unlinkWithRetry have: a scanner or a sync client that has just seen a file
+ * Removes a directory tree - a folder a run made for itself - with the bounded retry a Windows lock needs, as renameWithRetry and unlinkWithRetry have: a scanner or a sync client that has just seen a file
  * written holds it, and `rm` answers EBUSY, EPERM or EACCES for as long as it does. Answers `null` when the tree is gone (one that was never there counts) and, when it is not, the code that stopped it. It never
  * throws: the caller has its answer already, and says a folder that stays (its path is the one thing the maker needs to delete it) rather than fail a run that worked.
  */

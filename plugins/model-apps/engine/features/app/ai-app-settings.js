@@ -29,7 +29,7 @@ const {
  *
  * Deliberately NOT cached beyond one call: an app can be deleted and re-imported under the same
  * unique name with a NEW id, and a stale id would prove an override against the wrong app.
- * Returns `{ appModuleId }` on success or `{ error }` when it could not be resolved — the caller
+ * Returns `{ appModuleId }` on success or `{ error }` when it could not be resolved - the caller
  * must fail CLOSED on `error` rather than assume absence.
  */
 async function resolveAppModuleId(read, appUniqueName) {
@@ -52,7 +52,7 @@ async function resolveAppModuleId(read, appUniqueName) {
  * platform silently ignored reads back as a perfect match. (Live-verified: RetrieveSetting returned
  * the env value while `appsettings` held zero rows for that app+setting.)
  *
- * Returns `{ exists, value }`, or `{ error }` when the proof could not be RUN — the caller must
+ * Returns `{ exists, value }`, or `{ error }` when the proof could not be RUN - the caller must
  * distinguish "verifiably absent" from "could not look" and never report the latter as success.
  *
  * `wait(ms)` answers a promise that settles after about `ms` milliseconds; it is called only between two reads of a retried
@@ -102,17 +102,17 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
 
 /**
  * Resolve the EFFECTIVE value of a per-app AI setting: the most specific scope that holds a value
- * wins — app-scope override, then the ENVIRONMENT-scope value, then the definition's default.
+ * wins - app-scope override, then the ENVIRONMENT-scope value, then the definition's default.
  *
  * This exists because the org READINESS GATE and the feature's actual setting are different rows,
  * and reading only the gate is actively misleading. Live-measured on a real environment:
- *   gate `EnableNLGridSearch`          = "false"   ← what the readiness report shows
- *   setting `NLGridSearchSetting`      = "2" at ENVIRONMENT scope  ← the feature is ON for every app
+ *   gate `EnableNLGridSearch`          = "false"   <- what the readiness report shows
+ *   setting `NLGridSearchSetting`      = "2" at ENVIRONMENT scope  <- the feature is ON for every app
  * Reporting that feature as simply "disabled" sends an operator to the admin centre to switch on
  * something already in effect. The gate governs only whether the BUILD will write an app-scope
  * override; it does not decide whether the feature runs.
  *
- * `appModuleId` may be null (no app in scope) — the app layer is then skipped and the answer is the
+ * `appModuleId` may be null (no app in scope) - the app layer is then skipped and the answer is the
  * environment/default value, which is exactly what a not-yet-created app would inherit.
  *
  * Returns `{ value, scope }` where scope is 'app' | 'environment' | 'default', or `{ error }` when

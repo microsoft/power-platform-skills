@@ -140,7 +140,7 @@ const OUTSIDE_PUBLIC = Object.freeze({
   }),
 });
 
-/** `{ code, message }` for an org outside the Public cloud — what the SDK would refuse it with, given the clients this plugin gives it — else null. */
+/** `{ code, message }` for an org outside the Public cloud - what the SDK would refuse it with, given the clients this plugin gives it - else null. */
 function connectivityRouteRefusal(env, ports) {
   const cloud = connectivityCloudOf(env, ports);
   return cloud === 'Public' ? null : { ...OUTSIDE_PUBLIC[cloud] };
@@ -187,8 +187,8 @@ async function connectivityPreflight(env, deps = {}, ports) {
  * @param {object} plan
  * @param {(sdk: object) => Promise<any>} plan.fromSdk - the read, on an SDK made for `env`
  * @param {(refusal: {code: string, message: string}|null) => Promise<any>} plan.fromPac - the same read through pac; `refusal` says why it is asked
- * @param {(error: Error) => ({code: string, message: string}|null)} plan.refusal - a failure of the SDK that means "ask pac" → its code and
- *   message, any other → null
+ * @param {(error: Error) => ({code: string, message: string}|null)} plan.refusal - a failure of the SDK that means "ask pac" -> its code and
+ *   message, any other -> null
  * @param {(env: string, deps: object) => Promise<({code: string, message: string}|null)>} [plan.preflight] - settles before an SDK is made
  *   whether the route is usable at all (a refusal skips the SDK)
  * @param {object} [plan.sdkOptions] - more options for `createMakerSdk`
@@ -196,7 +196,7 @@ async function connectivityPreflight(env, deps = {}, ports) {
  * @param {(env: string) => object} [plan.clientDeps] - else what the plain az-token client is made with (the entry script's socket: host/node-transport.js nodeTransport)
  * @param {object} [deps] - test seams: `sdkModule` ({ createMakerSdk, createNodeWorkspaceStorage }), `httpClient`, and the preflight's token reads
  * @returns {Promise<{ source: 'sdk', value: any } | { source: 'pac', value: any, fallback: {code: string, message: string}, warnings?: string[] }>}
- *   `warnings` (only when there are some) are the SDK's cleanup warnings of the refused attempt — what it could not clean up before it refused — carried across the fallback; when pac fails they are
+ *   `warnings` (only when there are some) are the SDK's cleanup warnings of the refused attempt - what it could not clean up before it refused - carried across the fallback; when pac fails they are
  *   attached to the error it throws, the way the SDK attaches them to its own (`readCleanupWarnings` reads them).
  */
 async function sdkFirst(env, plan, deps = {}, ports) {

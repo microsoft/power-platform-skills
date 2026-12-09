@@ -78,7 +78,7 @@ function answerHeaderView(outcome) {
  * Headers in the port's shape merged into the object Node's request client makes of a reply's lines (IncomingMessage `headers`),
  * by Node's own code: the lines are handed to `message`, a detached IncomingMessage (node/http.js makes it), as its parser hands
  * them (`_addHeaderLines`, internal to Node and stable since v15), and its `headers` read. So every name Node handles its own
- * way is handled so — a `__proto__` line is assigned to a plain object and dropped, set-cookie is a list, cookie joins with
+ * way is handled so - a `__proto__` line is assigned to a plain object and dropped, set-cookie is a list, cookie joins with
  * '; ', a known single-valued name keeps its first value, the rest join with ', '. Null when this Node offers no such method
  * (the caller then merges by its own rules).
  * scripts/tests/transport-wire-parity.test.js holds the result against a real response's `headers` on loopback.

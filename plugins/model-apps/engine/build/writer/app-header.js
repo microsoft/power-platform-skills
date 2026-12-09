@@ -102,7 +102,7 @@ function appDef(spec, result, opts = {}) {
     components: appComponentsFor(result, opts.mainFormsByTable, { declared: Boolean(spec.app && spec.app.pinDeclaredArtifacts === true) }) };
 }
 
-// #583: set the routing description (`app.aiDescription` → `appmodule.aiappdescription`) on the FETCHED
+// #583: set the routing description (`app.aiDescription` -> `appmodule.aiappdescription`) on the FETCHED
 // artifact of an app that already exists. Returns true when the artifact changed and needs a push.
 //
 //   * Only when the spec sets one. Absent means "leave the deployed value alone" — the platform can write
@@ -408,7 +408,7 @@ async function discardUnrecordedEdits(provision, appId, error, thrown) {
   } catch { /* see above */ }
 }
 
-// #583 review: an app copy an earlier run left holding unpushed edits — a build interrupted between its edit
+// #583 review: an app copy an earlier run left holding unpushed edits - a build interrupted between its edit
 // and its push, say — goes out with the next push of the app, whatever that run asked for. A plain fetch
 // keeps such a copy while the server has not moved, and the SDK serializes every field that differs from
 // its stored server copy: a routing description the spec leaves out ("leave the deployed one alone") was

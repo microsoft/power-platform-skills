@@ -106,7 +106,7 @@ function createEngineUrl() {
 /**
  * A host's preflight for a batch: it names several operations before it runs any, and each is checked before the first runs.
  * `true` once the operation's DESCRIPTOR loaded and passed the full check (create-with-profile.js checkedOperation, the registry's
- * lookup) — no registry object is returned on success, as a host that held one could change what a later run reads; `undefined` for
+ * lookup) - no registry object is returned on success, as a host that held one could change what a later run reads; `undefined` for
  * an id that is not registered (an inherited name such as `constructor` too). It confirms the descriptor only: not that the profile or
  * the host's capabilities authorize the operation, that its implementation loads, or that a run of it would succeed. A descriptor that
  * cannot be loaded, or is defective, throws the original error, synchronously: like composition, this is outside a run, so a run's

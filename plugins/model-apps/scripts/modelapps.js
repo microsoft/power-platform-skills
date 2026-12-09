@@ -55,7 +55,7 @@ class UsageError extends Error {}
 
 const readFileArg = (value) => path.resolve(value.startsWith('@') ? value.slice(1) : value);
 
-/** One command line (`[op, ...flags]`) → the engine request it stands for. Throws UsageError for a line it cannot read. */
+/** One command line (`[op, ...flags]`) -> the engine request it stands for. Throws UsageError for a line it cannot read. */
 function requestFor(line) {
   const [op, ...argv] = line;
   if (op === 'configuration.recover') return require('./host/configuration-recover-request.js').recoverRequest(argv, { parseArgs, validateFlags, UsageError });

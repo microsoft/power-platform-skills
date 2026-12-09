@@ -64,9 +64,9 @@ async function ensureAppIcon(spec, created, deps) {
 // Read the durable page manifest (`<appUnique>_pagemanifest`). Looked up by NAME via queryRecords
 // (getWebResource needs the GUID we don't have yet). content is base64; `text` is the decoded serialized
 // content, used by persist's content-dedup. Returns a DISCRIMINATED shape:
-//   present:false — the web resource is ABSENT (a fresh app, or never authored pages). manifest is null;
+//   present:false - the web resource is ABSENT (a fresh app, or never authored pages). manifest is null;
 //                   the caller reconciles as "no identity" and creates pages. NOT a corrupt state.
-//   present:true  — the web resource EXISTS with non-empty content. manifest is the parsed payload, OR
+//   present:true  - the web resource EXISTS with non-empty content. manifest is the parsed payload, OR
 //                   null when the content fails to parse — a CORRUPT manifest. The caller MUST HALT
 //                   fail-closed (`pages-manifest-corrupt`) rather than treat a corrupt payload as "no
 //                   identity → recreate", which would orphan the real (still-live) pages.

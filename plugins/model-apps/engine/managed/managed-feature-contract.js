@@ -172,14 +172,14 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *   halt(phase, label, code, { cause })  the build's halt FACTORY: it returns the error to throw (the build's
  *                               managedStop returns a never-retry halt and does not throw it);
  *   preflight({ committed, pending, recovering, effects })  required: the feature's own safety checks, run on EVERY
- *                               path — an ordinary run, a prepared attempt, and every recovery (prove, continue,
- *                               resume) — before resolve, prove or any continuation, and before anything is prepared or
+ *                               path - an ordinary run, a prepared attempt, and every recovery (prove, continue,
+ *                               resume) - before resolve, prove or any continuation, and before anything is prepared or
  *                               sent. `committed` is the group as this run first read it, BEFORE any earlier
  *                               uncertain publish is confirmed (resolve and plan see that same read); a recovery is
  *                               then given the group as it stands after that confirmation. `recovering` is true when
  *                               `pending` was marked sending (its scopes are already held); `pending.declaration` is
  *                               the declaration it recorded, if any; `effects` are the workflow effects the store holds
- *                               for the group (the pending attempt's among them: existingRowDispatches reads them —
+ *                               for the group (the pending attempt's among them: existingRowDispatches reads them -
  *                               an early refusal only; every newly proposed workflow write is checked again by
  *                               editSwitchRequired).
  *                               It must not fetch into, overwrite or delete the local copy. It refuses by throwing
@@ -210,7 +210,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *   plan({ resolution, committed, resuming?, continuing? })   answers { noop: true } or { root, expected,
  *                                        declarationSha256, declaration?, publication? } (publication: the attempt's
  *                                        { scope, state: 'owed' } or null; declaration: the ORIGINAL authored input as
- *                                        a plain JSON object, for form, dashboard, rule and bpf — checked first
+ *                                        a plain JSON object, for form, dashboard, rule and bpf - checked first
  *                                        (checkDeclaration; an unsafe one is `managed-declaration-refused`, nothing
  *                                        written, retired or sent, any prepared attempt and its hold kept), persisted
  *                                        with the attempt before anything is sent, and committed as the group's
@@ -243,14 +243,14 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               existing row (the store refuses it when the expected proof records a base
  *                               observation). `acknowledgedChildCreates` ([{ kind, key, id }]) is the child-create
  *                               receipt: the children this attempt reserved as new, sent, and proved after this
- *                               acknowledged write — each named under that id by the expected proof, never the root,
+ *                               acknowledged write - each named under that id by the expected proof, never the root,
  *                               never a child observed already there. Both are recorded on the attempt (noteSaved)
  *                               before the commit; a recovery uses only what the original attempt recorded, never
  *                               what a later prove answers. Records may say `origin: 'created'` only for the
  *                               acknowledged root create or a receipted child; a receipt never stands in for the
  *                               root's adoption approval and grants no deletion.
  *                               `declaration` is the one the attempt recorded (on recovery always the attempt's, never
- *                               today's spec; undefined when it recorded none — then, on a send, the plan's). It is
+ *                               today's spec; undefined when it recorded none - then, on a send, the plan's). It is
  *                               the authored input to compare against; the answered consumerState is the feature's
  *                               own derived state and is committed as answered;
  *   ensureMembership({ root, records, recovering })  solution membership, for a clean reused root too;
@@ -584,7 +584,7 @@ async function runManagedFeature(args, reclaim, env) {
  * The rows the pending attempt has positive evidence that it created itself: a create effect it owns that a fresh read
  * confirmed, or its own root when an answer acknowledged that create (the attempt's `acknowledgedRoot`, or its saved
  * observation's). Nothing else is that evidence: no committed group, a null base generation, an expected proof with no
- * base, or a create effect that is unsent, dispatching or unconfirmed say only that no binding exists yet — the row may
+ * base, or a create effect that is unsent, dispatching or unconfirmed say only that no binding exists yet - the row may
  * be an existing one the attempt adopted. Answers lowercased row ids.
  */
 function rowsCreatedByAttempt({ pending, effects } = {}) {
@@ -598,7 +598,7 @@ function rowsCreatedByAttempt({ pending, effects } = {}) {
 }
 
 /**
- * Whether `proposed` is the attempt's own Draft → Active completion as far as the store can tell, before any fresh
+ * Whether `proposed` is the attempt's own Draft -> Active completion as far as the store can tell, before any fresh
  * read: a state effect to 'Active' of the pending attempt (its token) on a row the attempt has positive evidence of
  * having created (rowsCreatedByAttempt).
  */
@@ -609,20 +609,20 @@ function ownActivationCandidate({ pending, effects } = {}, proposed) {
 }
 
 /**
- * Whether sending `proposed` — a workflow effect this run is about to record and send ({ attemptToken, rowId, effect:
- * 'create' | 'body' | 'state', desiredState?, ... }) — needs the workflow edit switch (`workflowConditionalEdits`):
+ * Whether sending `proposed` - a workflow effect this run is about to record and send ({ attemptToken, rowId, effect:
+ * 'create' | 'body' | 'state', desiredState?, ... }) - needs the workflow edit switch (`workflowConditionalEdits`):
  *   create  false: a new row is not an edit;
  *   body    true, always: a body write changes a row's logic, even of a Draft this attempt created;
- *   state   false only for the attempt's own Draft → Active completion: `proposed` is the pending attempt's (its token),
+ *   state   false only for the attempt's own Draft -> Active completion: `proposed` is the pending attempt's (its token),
  *           sets 'Active', its row is one the attempt has positive evidence of having created (rowsCreatedByAttempt),
- *           AND `observedState` — the row's state from the feature's own fresh read, made after this attempt's create
- *           and before this dispatch — is 'Draft'. True for every other transition: a deactivation (to 'Draft') or any
+ *           AND `observedState` - the row's state from the feature's own fresh read, made after this attempt's create
+ *           and before this dispatch - is 'Draft'. True for every other transition: a deactivation (to 'Draft') or any
  *           other state, an activation of a row already Active or in any other state, one without a fresh read
  *           (`observedState` omitted), with no pending attempt, and another attempt's effect;
  *   anything else  true.
  * `group` is the store's readGroup(family, key) ({ pending, effects }). A workflow feature whose switch is off checks
- * this before EVERY body or state dispatch it newly proposes — on an ordinary run, a continued or resumed attempt and a
- * recovery alike — and refuses (`workflow-edit-refused`) before it records or sends anything; withWorkflowEffect makes
+ * this before EVERY body or state dispatch it newly proposes - on an ordinary run, a continued or resumed attempt and a
+ * recovery alike - and refuses (`workflow-edit-refused`) before it records or sends anything; withWorkflowEffect makes
  * the same check when given `workflowConditionalEdits: false` and passes it `observedState`. The preflight's
  * existingRowDispatches is an early refusal on top of it, not a substitute: an effect first proposed inside recovery is
  * not on disk when preflight runs.
@@ -637,11 +637,11 @@ function editSwitchRequired(group, proposed, { observedState } = {}) {
  * The body and state effects the pending attempt has recorded and still has to send (definitely-unsent, no dispatch
  * token) that need the edit switch whatever a fresh read shows: every body write, and every state write that is not
  * the attempt's own activation of a row it created (ownActivationCandidate). A workflow feature (rules, process flows)
- * whose edit switch is off refuses in its preflight when this is not empty — an early refusal of what is already on
+ * whose edit switch is off refuses in its preflight when this is not empty - an early refusal of what is already on
  * disk. An own activation it does not list still needs the fresh `observedState: 'Draft'` at its dispatch
  * (editSwitchRequired), and this list does not show that the run stays read-only: an effect first proposed later
  * (inside recovery, say) is checked by editSwitchRequired before it is recorded. An effect that may already have been
- * dispatched is not listed — it is proved, never sent again — and neither is one a read found fulfilled (fulfillEffect):
+ * dispatched is not listed - it is proved, never sent again - and neither is one a read found fulfilled (fulfillEffect):
  * it is never sent.
  */
 function existingRowDispatches({ pending, effects } = {}) {
@@ -659,14 +659,14 @@ function existingRowDispatches({ pending, effects } = {}) {
  * INSIDE the publication barrier's gate, so a request the barrier answers itself is never counted:
  *   createAzHttpClient(env, { request: barrier.gateRequest(observer.wrap()) })     (wrap() defaults to makeRequest)
  * and give the same observer to runManagedFeature (`sendObserver`). With no window, every request passes untouched.
- * A read (GET, HEAD) always passes; any other request — a `$batch` of reads included — is counted on EVERY window
+ * A read (GET, HEAD) always passes; any other request - a `$batch` of reads included - is counted on EVERY window
  * (store.noteAttemptDispatch, synchronous and durable, under the window's epoch; a throw leaves it unsent) and sent once
  * by this layer. The window covers the whole logical operation, not just the `apply` call:
  *   open      (open(store, token, epoch)) counts, and an answer that says the service did not carry the request out
- *             (notStartedAnswer) — received while the window is still open — is recorded too
+ *             (notStartedAnswer) - received while the window is still open - is recorded too
  *             (store.noteAttemptNotStarted) before the answer is handed back, so before any error the feature makes of it;
- *   trailing  (close()) still counts every mutation — a request `apply` left in flight, a client's re-send of it (a 401
- *             refreshed, a transient answer), a layer's resend — and records no not-started answer: a request in flight
+ *   trailing  (close()) still counts every mutation - a request `apply` left in flight, a client's re-send of it (a 401
+ *             refreshed, a transient answer), a layer's resend - and records no not-started answer: a request in flight
  *             when the window closed, or sent after, stays possibly applied, because nothing here can see whether its
  *             caller sends it again. A store that refuses the count (the attempt claimed by another run, so another
  *             epoch; the attempt gone) leaves the request unsent;
@@ -779,20 +779,20 @@ function createAttemptSendObserver(env) {
       };
     },
     /**
-     * Run `fn` — the one push of a new dashboard's create — with its durable create receipt (store
+     * Run `fn` - the one push of a new dashboard's create - with its durable create receipt (store
      * noteDashboardCreateDraft already recorded it, under the attempt `token` and the send epoch `sendEpoch` its
      * markSending answered). Only the exact create is the receipt's: a direct POST to the systemforms collection, not a
      * `$batch`, whose JSON body names `rootId` in `formid` and whose canonical hash is `bodySha256`. For that request:
      *   1. before it leaves, the receipt's dispatch is recorded (store.noteDashboardCreateDispatch), then it is counted on
      *      every window as any mutation is; a refusal of either sends nothing and answers a local final 409
      *      (`dashboard-create-receipt-refused`, read as final by host/retry-policy.js, so the client does not send again);
-     *   2. a success — 200, 201 or 204, a complete answer, any body a JSON object with no error, any `formid` or
-     *      `OData-EntityId` naming the root — is acknowledged (store.noteDashboardCreateAnswer) BEFORE the answer is
+     *   2. a success - 200, 201 or 204, a complete answer, any body a JSON object with no error, any `formid` or
+     *      `OData-EntityId` naming the root - is acknowledged (store.noteDashboardCreateAnswer) BEFORE the answer is
      *      handed back. A refusal of that write still hands back the real answer, unchanged: a replaced answer would
      *      make the client send the create again;
      *   3. any other answer acknowledges nothing; a not-started answer is recorded on the windows as for any request.
      * Every other request inside `fn` passes as without a receipt. A store error met in 1 or 2 is kept, and thrown here
-     * once `fn` has returned or thrown — after the push, so the push's own error handling never turns a store failure
+     * once `fn` has returned or thrown - after the push, so the push's own error handling never turns a store failure
      * into an unknown write. Answers what `fn` answers. `kind` 'view' makes it a view's refusal witness: no store, no note and no
      * error of its own, so `fn` runs as it is; its exact savedqueries create counts as any mutation and only its own 429 is noted, on its window.
      */
@@ -816,8 +816,8 @@ function createAttemptSendObserver(env) {
      * The explicit form of withDashboardCreateReceipt, same arguments without the push: `facets` to build the run's view
      * with (engine/context/request-scope.js scopedClient), so its exact create is this receipt's as one sent inside
      * withDashboardCreateReceipt's `fn` is; and `end()`, called once the push through that view has returned or thrown
-     * (engine/context/run-scope-gates.js runScoped), which ends the receipt — a mutation sent later through the view is answered
-     * unsent — and throws the receipt store's error as withDashboardCreateReceipt does then.
+     * (engine/context/run-scope-gates.js runScoped), which ends the receipt - a mutation sent later through the view is answered
+     * unsent - and throws the receipt store's error as withDashboardCreateReceipt does then.
      */
     dashboardReceiptFacets(receipt = {}, kind) {
       return receiptFacets(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
@@ -894,8 +894,8 @@ function commit(store, token, baseGeneration, proved, adoptionApproved) {
  * matching workflow write sent once and any other mutation refused unsent (host/workflow-effect-context.js withWorkflowEffectView).
  * `workflowConditionalEdits`: the feature's edit switch. `false` checks the effect first (editSwitchRequired, given
  * `observedState`) and refuses one that needs the switch with `workflow-edit-refused`, nothing recorded or sent;
- * `true` records it as before. A workflow feature passes it on EVERY call — its direct replay path through
- * withWorkflowEffectView included, which makes no check of its own — so omitted leaves the check to the caller.
+ * `true` records it as before. A workflow feature passes it on EVERY call - its direct replay path through
+ * withWorkflowEffectView included, which makes no check of its own - so omitted leaves the check to the caller.
  * `observedState`: for a state effect, the row's state from the feature's own fresh read before this dispatch; only
  * 'Draft' lets the attempt's own activation pass with the switch off.
  * A change the attempt already found made by a read (the store answers its `fulfilled` record) is refused with
@@ -933,7 +933,7 @@ function scopeId(s) {
 
 /**
  * What a publish of `scope` puts live, as far as the store knows: a table publish ships the saved layer of EVERY form
- * of the table, and a dashboard publish the dashboard's, so the set is taken from the store, not from the caller —
+ * of the table, and a dashboard publish the dashboard's, so the set is taken from the store, not from the caller -
  * a caller cannot leave a sibling out. Every unit whose scopes (classifyPersisted: the committed publication's scope,
  * a pending attempt's known scopes) include `scope`:
  *   groups     the committed groups published in `scope`, whose saved layers a send must show safe;
@@ -966,9 +966,9 @@ function coverageOf(store, scope) {
  * settled, in one store write, with its original token and the generation each read was judged against
  * (store.confirmPublished). A read that was already true before the send is never evidence that it ended: a carry-only
  * dispatch over layers that were already live stays unconfirmed in every run until the maker accepts the risk
- * (store.acceptUncertainPublication; the block names the approval). Any other outcome — a layer that differs, a read
+ * (store.acceptUncertainPublication; the block names the approval). Any other outcome - a layer that differs, a read
  * that fails or answers no hash, a family with no reader, debt that names no desired hash, a stored group on the scope
- * that is not usable, a write that fails — leaves the dispatch as it is and blocks the scope for the rest of the run
+ * that is not usable, a write that fails - leaves the dispatch as it is and blocks the scope for the rest of the run
  * (barrier.blockScope).
  * A block already set (openManagedContext quarantines a scope that holds an uncertain publication) is never cleared:
  * the rest of the scope's debt waits for the next run, which finds the dispatch confirmed and installs no block.
@@ -1130,8 +1130,8 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * `settle` ({ delaysMs, sleep }, both optional) paces the read-back after a success answer: a read that does not show the
  * send yet is made again after each of `delaysMs` (PUBLICATION_SETTLE_DELAYS_MS by default, about 45 s in all) before the
  * send is unconfirmed; `sleep(ms)` waits (a timer by default). A test passes its own so it does not wait in real time.
- * Every `managed-publication-unconfirmed` refusal that names a durable dispatch — a group passed in `groups` whose
- * publish is already uncertain, a covered group of such a dispatch, or this call's own send left unconfirmed — carries
+ * Every `managed-publication-unconfirmed` refusal that names a durable dispatch - a group passed in `groups` whose
+ * publish is already uncertain, a covered group of such a dispatch, or this call's own send left unconfirmed - carries
  * that dispatch as data, `{ dispatchToken, approval, remedy }` (managed-bindings blockedPublication: the remedy is
  * publicationRemedy(scope, dispatchToken), the approval publicationRiskApproval(scope, dispatchToken)), as runManagedFeature's
  * refusal over an earlier publish and the store's own refusals do. A send with no managed group on the scope journals
@@ -1139,9 +1139,9 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * Answers { sent, withheld, confirmed: [{ family, key }] }: confirmed lists every group this call confirmed, a read-only
  * confirmation of an uncertain publication included.
  *
- * Every send also journals the CARRIED groups of the scope: every other covered group, whatever its publication — owed
+ * Every send also journals the CARRIED groups of the scope: every other covered group, whatever its publication - owed
  * and not paid by this call, confirmed, or not-needed with or without a desired hash (a maker's already-published
- * change, a no-write adoption) — with the published and saved layers read just before the send. They are marked
+ * change, a no-write adoption) - with the published and saved layers read just before the send. They are marked
  * dispatching under the send's token in the same write as the debt (store.markPublishDispatch `carried`); their desired
  * intent is never changed. A send that definitely did not start returns each to the publication it had. After a success
  * answer the read-back must show the debt at its desired hash and each carried group at the saved layer it shipped, and
@@ -1154,7 +1154,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  *
  * `carry: true` is a PLAIN publish of the scope that the barrier routed here (host/managed-scope-publisher.js): the build
  * saved something on a table a managed group publishes in and wants that table published. It is sent even when no debt
- * is owed or due, under every check above — the coverage, the reads, the drift refusal, the pending and withhold rules —
+ * is owed or due, under every check above - the coverage, the reads, the drift refusal, the pending and withhold rules -
  * so a plain publish can never put a covered group's unproved saved layer live. With no debt in it, the send journals
  * every covered group as carried; when the scope has none, it writes nothing to the store, and a send whose outcome is
  * not proved still blocks the scope for the run.
@@ -1166,7 +1166,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  *
  * `publish()` must THROW on any failure, and may throw with `definiteNoStart: true` only when the request is known not
  * to have started. Do not return a failure: the SDK's publishArtifact answers a failed publish as a returned
- * `{ shipped: false, publish: { kind: 'failed', … } }`, so a callback should check it and throw. A returned answer is
+ * `{ shipped: false, publish: { kind: 'failed', ... } }`, so a callback should check it and throw. A returned answer is
  * judged by its `publish.kind`, never by `shipped` (which is true only for `verified`, so an ordinary successful
  * publish answers `shipped: false, kind: 'submitted'`): `submitted`, `verified` and `unverifiable` are a success
  * answer and are read back; `failed` is a failure whose outcome is unknown (never a no-start); a no-request kind

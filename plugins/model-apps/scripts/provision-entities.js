@@ -61,11 +61,11 @@ async function makeSdk(env, input) {
 }
 
 /**
- * The testable core: validates, plans, or provisions — the engine's entities.provision under the command line's `local` profile
+ * The testable core: validates, plans, or provisions - the engine's entities.provision under the command line's `local` profile
  * (full diagnostics). `deps` injects { sdk, provision, emit, log, warn, provisionedLanguages } so tests never touch the network.
  *
  * Why what it answers cannot change: a refused document is the operation's INVALID_INPUT, whose details carry the validator's errors,
- * answered as the { ok: false, errors } it always was (an input the engine cannot take as data — not JSON — is refused the same way,
+ * answered as the { ok: false, errors } it always was (an input the engine cannot take as data - not JSON - is refused the same way,
  * with the engine's reason); under 'full' diagnostics a throw is kept as the envelope's `cause` (the thrown value itself), so it is
  * thrown again as it was; and this host gives the engine no token source, so no redaction scope rewrites a result (engine-node-core.js).
  * @param {object} input - the provisioning document

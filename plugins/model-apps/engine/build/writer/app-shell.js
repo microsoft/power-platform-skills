@@ -124,7 +124,7 @@ async function appShellPhase(callInputs, attemptState) {
         await pinTables(existingId, false);
         // app.theme: before every publication of the app that follows (this step's, the pages finalizer's), so the first pays it.
         await ensureThemeApplied(existingId);
-        // #583: the routing description rides an app push this run ALREADY makes — never a second push from
+        // #583: the routing description rides an app push this run ALREADY makes - never a second push from
         // the same fetch (the push is If-Match). With the pages phase in the run — every CLI apply, since
         // --apply refuses a partial range that includes app-shell — the finalizer is the sole existing-app
         // sitemap writer, and applies it there, after its own re-fetch and after the removal gate. Pushing

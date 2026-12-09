@@ -87,7 +87,7 @@ const MAX_CHAIN = 8;
 
 /**
  * The errors of a failure, outermost first: the error and its causes. A cause that is not an object (a response body held as a string)
- * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error — and a body
+ * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error - and a body
  * is never read as one. The one walk the retry policy (retry-policy.js) and the lost-write readings below share, so both look exactly as deep.
  */
 function causeChain(error) {

@@ -21,13 +21,13 @@ const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_AP
 const outputRedaction = require('../output-redaction.js');
 const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, tokensForCall } = require('../../../engine/tokens.js');
 
-// See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token — the arguments readAzToken passes, character for character.
+// See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token - the arguments readAzToken passes, character for character.
 const azTokenArgs = (resource) => ['account', 'get-access-token', '--resource', resource, '--query', 'accessToken', '-o', 'tsv'];
 
 /**
- * The claims of an access token, decoded and NOT verified — or null for a value that is not a JWT with a JSON object as its payload.
+ * The claims of an access token, decoded and NOT verified - or null for a value that is not a JWT with a JSON object as its payload.
  * A Microsoft Entra access token is a JWT: `<base64url header>.<base64url payload>.<signature>`, the payload e.g.
- *   {"aud":"https://contoso.crm.dynamics.com","exp":1767225600,"oid":"…","tid":"…", …}
+ *   {"aud":"https://contoso.crm.dynamics.com","exp":1767225600,"oid":"...","tid":"...", ...}
  * The signature is not checked: there is nothing here to check it against, and nothing is granted on what the claims say. The
  * service verifies every token it is sent; this host reads two things from one (tokenExpiry, tokenPrincipal), each only to decide
  * what it does with its OWN tokens. See: https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference
@@ -44,7 +44,7 @@ function tokenClaims(token) {
 }
 
 /**
- * The expiry of an access token, from its `exp` claim, in epoch milliseconds — or null for a value that is not a JWT with one.
+ * The expiry of an access token, from its `exp` claim, in epoch milliseconds - or null for a value that is not a JWT with one.
  * The claim is read, never trusted: it only decides when this cache stops REUSING a token; the service still decides whether it is
  * valid (a 401 then asks for a fresh one, as before).
  */
@@ -58,16 +58,16 @@ const UNIDENTIFIED_PRINCIPAL = 'unidentified';
 
 /**
  * WHO a token was issued to, as a comparison key: a digest of its tenant (`tid`) and the principal's object id (`oid`, a user's or,
- * in an app-only token, the service principal's), or, in a token that carries no object id, its subject (`sub`) — or
+ * in an app-only token, the service principal's), or, in a token that carries no object id, its subject (`sub`) - or
  * UNIDENTIFIED_PRINCIPAL when the token names neither. The client application (`appid` in a v1.0 token, `azp` in a v2.0 one) is never
- * part of the key: it is what the token was requested through, not whom it was issued to — two users signed in through one
+ * part of the key: it is what the token was requested through, not whom it was issued to - two users signed in through one
  * application are two principals, and one service principal is named the same whichever claim names its application.
  * See the claims reference linked at tokenClaims.
  * Decoded locally and never verified, because it is only ever compared for EQUALITY between two tokens the Azure CLI handed one
  * command: a token that claims a principal it was not issued to is refused by the service it is sent to, and matching it against
- * another of the same command's tokens grants it nothing. The claims themselves are neither kept, logged nor returned — the digest is
+ * another of the same command's tokens grants it nothing. The claims themselves are neither kept, logged nor returned - the digest is
  * the only thing held, and only for the command's life. Only two KNOWN principals are compared (createAzTokenSource): a pair in which
- * either token is unidentified — two such tokens, or one such and one that names a principal, either way round — is accepted as the
+ * either token is unidentified - two such tokens, or one such and one that names a principal, either way round - is accepted as the
  * command line accepted every token before the engine read for it. That is a limit of this comparison, not a check.
  */
 function tokenPrincipal(token) {
@@ -79,10 +79,10 @@ function tokenPrincipal(token) {
 }
 
 /**
- * Who `az account get-access-token` would sign in as right now, as an opaque digest — or null when it cannot be told.
+ * Who `az account get-access-token` would sign in as right now, as an opaque digest - or null when it cannot be told.
  * Read from the Azure CLI's own profile file (no `az` process: one would cost the seconds this cache exists to save). Its shape:
- *   { "installationId": "…", "subscriptions": [ { "id": "…", "isDefault": true, "tenantId": "…", "user": { "name": "maker@contoso.com", "type": "user" }, … } ] }
- * written with a UTF-8 byte-order mark. `az login`, `az logout` and `az account set` rewrite it, and AZURE_CONFIG_DIR names another one —
+ *   { "installationId": "...", "subscriptions": [ { "id": "...", "isDefault": true, "tenantId": "...", "user": { "name": "maker@contoso.com", "type": "user" }, ... } ] }
+ * written with a UTF-8 byte-order mark. `az login`, `az logout` and `az account set` rewrite it, and AZURE_CONFIG_DIR names another one -
  * so a change of any of them between two operations is a new identity, and the next operation reads its own token: what a process per
  * step has always done. The digest keeps the account name out of anything this cache holds as a key.
  * See: https://learn.microsoft.com/cli/azure/azure-cli-configuration#cli-configuration-file
@@ -199,7 +199,7 @@ function createAzTokenSource(deps = {}) {
 
 
 /**
- * The words for a token that could not be had, from the failure kind the engine's cache kept for THIS run — the same words
+ * The words for a token that could not be had, from the failure kind the engine's cache kept for THIS run - the same words
  * dataverse-auth.js tokenFailureMessage says from the process-wide record (a test holds the two equal).
  */
 function tokenFailureText(origin, kind) {
@@ -212,7 +212,7 @@ function tokenFailureText(origin, kind) {
  * The run's tokens (engine/tokens.js tokensForCall) as the `getToken(orgUrl, { fresh })` the legacy HTTP client takes
  * (host/sdk-http-client.js createAzHttpClient deps.getToken: synchronous, a string or null).
  * A slow or missing Azure CLI is thrown with its own words, which the client lets through; any other failure answers null, so the client
- * words it as it always has ("Failed to get / refresh Azure CLI token … Run 'az login' first.") — its tokenFailureMessage reads the
+ * words it as it always has ("Failed to get / refresh Azure CLI token ... Run 'az login' first.") - its tokenFailureMessage reads the
  * process-wide record, which this path no longer fills.
  */
 function legacyTokenGetter(tokens) {

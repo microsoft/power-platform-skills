@@ -54,7 +54,7 @@ const { outcomeUnknown } = require('../../transport/write-outcome.js');
 const SURFACE_OF_BAR = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
 const KIND_OF_TYPE = { Button: 'button', FlyoutAnchor: 'flyout', SplitButton: 'split' };
 
-/** The bar a stored numeric Location belongs to — the SDK's own locationToBar (0/4 form, 1/5 home grid, else contextual). */
+/** The bar a stored numeric Location belongs to - the SDK's own locationToBar (0/4 form, 1/5 home grid, else contextual). */
 function barOfLocation(location) {
   if (location === 0 || location === 4) return 'MainTab';
   if (location === 1 || location === 5) return 'HomeTab';
@@ -68,7 +68,7 @@ function bagValue(bag, key) {
 }
 
 /**
- * The persisted row id of a fetched control: the bag's `appactionid`, else `command`, else `id` —
+ * The persisted row id of a fetched control: the bag's `appactionid`, else `command`, else `id` -
  * the SDK's effectiveRowId. `control.id` alone is NOT unique (it is derived from the row name).
  */
 function rowIdOf(control) {
@@ -146,7 +146,7 @@ function effectiveParameters(node, defaultParameters) {
   return defaults[node.bar] !== undefined ? defaults[node.bar] : defaults.MainTab;
 }
 
-/** The owned fields of a control — what a binding's intentSha256 covers. */
+/** The owned fields of a control - what a binding's intentSha256 covers. */
 function ownedProjection(control) {
   const a = control && control.action;
   return {
@@ -504,8 +504,8 @@ async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created
  * (the identity), with the caption only as the cross-check the SDK compares exactly. `expect`
  * says what the stored state should make the inspection answer. Each flag is TRI-STATE: an omitted
  * spec flag leaves whatever the row holds, so the spec cannot predict it and the expectation is
- * `undefined` — "not constrained", never a guessed `false`:
- *   served: false when the control or an ancestor is declared disabled — the runtime serves an
+ * `undefined` - "not constrained", never a guessed `false`:
+ *   served: false when the control or an ancestor is declared disabled - the runtime serves an
  *           `isdisabled` row on no surface (SDK inspection docs), so its verdict is not `present`;
  *           true only when the control and every ancestor declare `disabled: false`; else undefined;
  *   hidden: the declared hidden flag, else undefined;
@@ -517,7 +517,7 @@ async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created
  * `menuPath` is the captions of the control's flyout/split ancestors, which the SDK compares exactly
  * (an omitted menuPath means "top level"). An ancestor whose caption the spec omits keeps whatever
  * caption its row holds, so the spec cannot predict it: the caption is then read from `live` (the
- * fetched command bar) on the row BOUND to that ancestor — the identity, never a caption search. When
+ * fetched command bar) on the row BOUND to that ancestor - the identity, never a caption search. When
  * it cannot be read that way (no `live`, the ancestor not bound or not on the bar), the descendant is
  * returned with `query: null` and `unverifiable: 'command-ancestor-caption-undeclared'` rather than
  * queried under an invented "" caption, which would call a correctly placed control misplaced.

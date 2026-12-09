@@ -296,7 +296,7 @@ async function main() {
     process.stderr.write(USAGE + '\n');
     process.exit(1);
   }
-  // #changed-only (Preview): a SAFE partial apply. Incompatible with manual phase selection — the flow
+  // #changed-only (Preview): a SAFE partial apply. Incompatible with manual phase selection - the flow
   // computes its own phases (pages-only fast path, or a full fallback), so combining it with a
   // --stage/--only/--skip/--from/--to range is ambiguous and rejected up front.
   const changedOnly = flags['changed-only'] === true;

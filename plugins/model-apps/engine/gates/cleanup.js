@@ -51,7 +51,7 @@ function synchronous(run) {
 
 /**
  * Run `steps` ({ name, run }) in order, each once and synchronously; throws, once every step has run, an error coded
- * `gate-cleanup-failed` whose `failures` are the runner's report entries ({ step, code, because }) — `what` names the
+ * `gate-cleanup-failed` whose `failures` are the runner's report entries ({ step, code, because }) - `what` names the
  * sequence, and its message each failed step with its code. A step that answers anything but nothing is one of them
  * (`gate-cleanup-answered`, above), so by the time this returns every step's outcome is known.
  */

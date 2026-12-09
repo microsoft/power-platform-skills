@@ -58,7 +58,7 @@ async function readLocalCreateState(sdk, type, id) {
  * Whether a stable create may continue from the workspace at `id`. Answers { state: 'fresh' | 'synced' } for a copy the build may
  * fetch into and plan over: nothing local, or a synced copy with no edit. Every other state throws create-completion-required
  * (category workspace-copy-unsent-edits) and leaves the copy untouched:
- *   synced with any edit — inside or outside what the spec declares — or `isDirty` with an empty diff;
+ *   synced with any edit - inside or outside what the spec declares - or `isDirty` with an empty diff;
  *   a pending local create (a draft at this id the server never acknowledged);
  *   an orphaned baseline, a malformed or unreadable workspace.
  * `advice` replaces what the stop tells the maker to do next (creates-stable-build.js: the order that settles a change still

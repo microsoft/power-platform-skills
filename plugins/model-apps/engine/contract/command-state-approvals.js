@@ -59,7 +59,7 @@ function commandStateApprovalKeyAt({ origin, appId, tableId, entity, location, r
 }
 
 /**
- * The approval to publish a table's saved customizations — ALL of them, not one row:
+ * The approval to publish a table's saved customizations - ALL of them, not one row:
  *   publish:command-state-table:<entity>/<sha256 of { contract: "command-table-publish-v1", origin, appId, tableId, entity }>
  * `url` is the url port the origin is read with (canonicalOrigin).
  */

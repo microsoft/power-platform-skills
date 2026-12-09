@@ -114,7 +114,7 @@ function lodashWithoutNodeUtil() {
 
 /**
  * Every module load a CommonJS file performs, found from its syntax tree (so text inside a string is never mistaken for
- * one): `require(x)`, `<anything>.require(x)`, `import(x)` and static `import`/`export … from`.
+ * one): `require(x)`, `<anything>.require(x)`, `import(x)` and static `import`/`export ... from`.
  * @returns {{ kind: string, specifier: string }[]} specifier is the literal text, or '(computed)'
  */
 function moduleLoads(ts, text) {

@@ -44,7 +44,7 @@ const readAt = (root, commit, file) => git(root, ['show', `${commit}:${file}`]);
 
 /**
  * `candidate` (absolute, or relative to `base`) as a path relative to `base`, or null when it is not inside `base`. Resolved first,
- * so `a/../../x` is outside however it starts; `..` alone, `../…`, and a path on another drive (path.relative returns it absolute)
+ * so `a/../../x` is outside however it starts; `..` alone, `../...`, and a path on another drive (path.relative returns it absolute)
  * are all outside.
  */
 function pathInside(base, candidate) {

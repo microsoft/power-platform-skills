@@ -9,22 +9,22 @@
  * deployed page throws "X is not exported from @fluentui/react-icons" at runtime.
  *
  * Fires after Write / Edit / MultiEdit on TS/JS(X) files. Exit codes:
- *   0 = pass / not applicable (fail-OPEN — any doubt or internal error → allow)
+ *   0 = pass / not applicable (fail-OPEN - any doubt or internal error -> allow)
  *   2 = block + corrective message on stderr (Claude Code convention)
  *
- * SCOPING — why this does not fire on every React file in the repo:
+ * SCOPING - why this does not fire on every React file in the repo:
  * The verified list is an ALLOWLIST (must-be-in-list), not a denylist. Running an
  * allowlist check on arbitrary .tsx files would false-positive on any legitimate
  * Fluent icon this plugin's snapshot doesn't know about. So we only validate files
  * that are genpage output: the final file contains `export default GeneratedComponent`
- * (every genpage page ends with it — see references/rules.md), OR a sibling
+ * (every genpage page ends with it - see references/rules.md), OR a sibling
  * `genpage-plan.md` sits in the same directory (the genpage working dir). Any other
  * file is ignored.
  *
  * The icons list (references/verified-icons.txt) is the same source page-builder
  * greps; it holds ~5000 UNSIZED names (Regular/Filled variants only), one per line,
  * with `#` comment lines. Because it is unsized-only, a sized import like
- * `Add24Regular` is naturally rejected too — matching the "unsized variants only"
+ * `Add24Regular` is naturally rejected too - matching the "unsized variants only"
  * rule (references/rules.md).
  */
 
@@ -124,7 +124,7 @@ function loadVerifiedIcons() {
 /**
  * Extract the named specifiers imported from `@fluentui/react-icons`.
  * Handles: `import { A, B as C } from '@fluentui/react-icons'` and the
- * `import type { ... }` form. Only the local-source name before `as` matters —
+ * `import type { ... }` form. Only the local-source name before `as` matters -
  * that's the icon export being referenced.
  *
  * Only real, top-level import statements are matched: `/* ... *\/` block comments
@@ -136,7 +136,7 @@ function loadVerifiedIcons() {
  *
  * Example matched block:
  *   import { AddRegular, DeleteRegular as Trash } from "@fluentui/react-icons";
- *   → ["AddRegular", "DeleteRegular"]
+ *   -> ["AddRegular", "DeleteRegular"]
  */
 function extractIconImports(content) {
   const names = [];

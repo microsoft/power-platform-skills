@@ -87,17 +87,17 @@ function withoutCaptionsOutside(xml, captions, carried) {
 
 /**
  * Whether `saved` (a systemform's FormXML as RetrieveUnpublished answers it) is `published` (the FormXML a plain read of the row answers), in the
- * languages the published read carries — or, when the published read carries more than one language and `versions` says the two reads answer the
+ * languages the published read carries - or, when the published read carries more than one language and `versions` says the two reads answer the
  * same `@odata.etag`, with every caption but those in `baseLanguage` (the organization's base language) set aside too.
  *
- *   sameFormXmlAcrossLayers('<form>…<labels><label description="Open" languagecode="1033" /></labels>…</form>',
- *                           '<form>…<labels><label description="Open" languagecode="1033" /><label description="Abierto" languagecode="3082" /></labels>…</form>')
- *     → true   (the published read carries 1033 alone, so the 3082 caption is set aside)
+ *   sameFormXmlAcrossLayers('<form>...<labels><label description="Open" languagecode="1033" /></labels>...</form>',
+ *                           '<form>...<labels><label description="Open" languagecode="1033" /><label description="Abierto" languagecode="3082" /></labels>...</form>')
+ *     -> true   (the published read carries 1033 alone, so the 3082 caption is set aside)
  *
- *   sameFormXmlAcrossLayers('<form>…<labels><label description="Abiertos" languagecode="3082" /><label description="Open" languagecode="1033" /></labels>…</form>',
- *                           '<form>…<labels><label description="Open" languagecode="1033" /><label description="Abierto" languagecode="3082" /></labels>…</form>',
+ *   sameFormXmlAcrossLayers('<form>...<labels><label description="Abiertos" languagecode="3082" /><label description="Open" languagecode="1033" /></labels>...</form>',
+ *                           '<form>...<labels><label description="Open" languagecode="1033" /><label description="Abierto" languagecode="3082" /></labels>...</form>',
  *                           { published: 'W/"1001"', saved: 'W/"1001"' }, 1033)
- *     → true   (both languages are carried and the 3082 captions differ, but it is one row at one version, read by a 3082 user)
+ *     -> true   (both languages are carried and the 3082 captions differ, but it is one row at one version, read by a 3082 user)
  *
  * @param {*} published the published read's FormXML
  * @param {*} saved the saved read's FormXML
@@ -184,13 +184,13 @@ function captionSetsOf(xml) {
  * often before the row has any published layer (a create), and a later read must hash the published text to that same value.
  *
  * Measured live, in an organization with a second language (3082) provisioned beside its base one (1033), the saved read of every form and dashboard
- * carries a 3082 caption beside the 1033 one on SOME of its <labels> elements — those whose field, view or sub-grid has a name in that language — and
+ * carries a 3082 caption beside the 1033 one on SOME of its <labels> elements - those whose field, view or sub-grid has a name in that language - and
  * the published read carries none, nothing else differing; e.g. a form's cell:
  *   saved      <labels><label description="Site Name" languagecode="1033" /><label description="Site Name" languagecode="3082" /></labels>
  *   published  <labels><label description="Site Name" languagecode="1033" /></labels>
  * Compared as text, no publish of a form or dashboard in such an organization could ever be confirmed.
  *
- * THE RULE. A caption of the saved text is set aside — its own empty-element `<label … />` tag and nothing else — only when its language (a valid
+ * THE RULE. A caption of the saved text is set aside - its own empty-element `<label ... />` tag and nothing else - only when its language (a valid
  * LCID, normalizeLanguageCode) is BOTH:
  *   - not on every <labels> element of the saved text that holds a caption: the base language is on every one (the platform keeps a label of it on
  *     each), so a language on only some is a translation the platform or a maker added, never the one every reader is shown; and
@@ -200,20 +200,20 @@ function captionSetsOf(xml) {
  * <labels> element, sets nothing aside. In an organization of one language nothing is ever set aside, and the text is returned unchanged.
  *
  * NOT COMPARED, by this rule: a caption (a form's, a dashboard's tab, section or cell label) in a language the published read does not return and that
- * is not on every label of the saved form — so a change only to such a translation is neither seen as unpublished nor stops a publish as drift.
+ * is not on every label of the saved form - so a change only to such a translation is neither seen as unpublished nor stops a publish as drift.
  * A saved form that carries a second language on EVERY label, or a published read in more than one language (a user whose own language is not the
  * base one), sets nothing aside the other read lacks, so its publish stays unconfirmed: fail closed, as before.
  *
- * This is the PUBLICATION VIEW — the saved layer as the saved/published comparison sees it (the layer readers' savedSha256 and a managed group's
- * `publication.desiredSha256`) — and nothing else. It certifies no content, and no proof is made of it. A declared DASHBOARD's proof that its saved
+ * This is the PUBLICATION VIEW - the saved layer as the saved/published comparison sees it (the layer readers' savedSha256 and a managed group's
+ * `publication.desiredSha256`) - and nothing else. It certifies no content, and no proof is made of it. A declared DASHBOARD's proof that its saved
  * row is what the build sent (dashboard-reconcile.js proveDashboard) holds the row as read, every caption in every language, so a caption with text
  * this sets aside (a maker's caption in 3082 or 1036, say) still fails it. That is the dashboard's proof, and no claim about forms: what a declared
  * form's read-back compares is its own (form-layout-reconcile.js), and a Maker edit made to a form while it is being written is a known limitation.
  *
- *   comparableSavedFormXml('<form>…<labels><label description="Name" languagecode="1033" /><label description="Nombre" languagecode="3082" /></labels>…'
- *                          + '<labels><label description="Code" languagecode="1033" /></labels>…</form>',
- *                          '<form>…<labels><label description="Name" languagecode="1033" /></labels>…<labels><label description="Code" languagecode="1033" /></labels>…</form>')
- *     → the saved text without `<label description="Nombre" languagecode="3082" />`
+ *   comparableSavedFormXml('<form>...<labels><label description="Name" languagecode="1033" /><label description="Nombre" languagecode="3082" /></labels>...'
+ *                          + '<labels><label description="Code" languagecode="1033" /></labels>...</form>',
+ *                          '<form>...<labels><label description="Name" languagecode="1033" /></labels>...<labels><label description="Code" languagecode="1033" /></labels>...</form>')
+ *     -> the saved text without `<label description="Nombre" languagecode="3082" />`
  *
  * @param {*} saved the saved read's FormXML; anything that is not text is returned as it is
  * @param {string|null} published the published read's FormXML, or null when the row has no published layer

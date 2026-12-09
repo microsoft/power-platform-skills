@@ -55,7 +55,7 @@ function entitySpecFor(spec, entityLogical) {
 /**
  * True for a table this spec creates and owns: declared, not `existing`, and named with the spec's
  * publisher prefix. Only there does the build make an IMPLICIT choice about what the table opens with
- * — re-pointing a reused or system table is an environment-wide change the author did not ask for. An
+ * - re-pointing a reused or system table is an environment-wide change the author did not ask for. An
  * explicit `isDefault` or `mainFormOrder` is applied on any table.
  */
 function isOwnCustomTable(spec, entityLogical) {
@@ -73,7 +73,7 @@ function declaredMainForms(spec, entityLogical) {
 
 /**
  * The table's `entities[].mainFormOrder`, resolved to its Main form entries, or null when it declares
- * none. A name that resolves to nothing, or a repeat, is left out here — the spec gate rejects both.
+ * none. A name that resolves to nothing, or a repeat, is left out here - the spec gate rejects both.
  */
 function listedMainForms(spec, entityLogical) {
   const entSpec = entitySpecFor(spec, entityLogical);
@@ -164,10 +164,10 @@ function displayConditionsOrder(formxml) {
  * Compare the order a user is served (form ids, first to last) with the build's order for the spec's
  * forms (`planned`: `[{ name, id }]`, first to last). Returns one of:
  *   { ok: true }
- *   { ok: false, reason: 'order', before, after } — `before` is served ahead of `after`, which the spec
+ *   { ok: false, reason: 'order', before, after } - `before` is served ahead of `after`, which the spec
  *                                                    puts first
- *   { ok: false, reason: 'ahead', aheadId }        — a form the spec does not put first is served first
- *   { ok: null, reason: 'first-not-served' }       — this user may not open the first planned form, so
+ *   { ok: false, reason: 'ahead', aheadId }        - a form the spec does not put first is served first
+ *   { ok: null, reason: 'first-not-served' }       - this user may not open the first planned form, so
  *                                                    what users open cannot be judged from their answer
  * and, always, `missing`: the planned forms this user is not served (their security roles), which the
  * served order cannot place.

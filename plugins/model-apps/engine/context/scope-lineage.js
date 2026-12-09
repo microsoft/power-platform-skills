@@ -292,8 +292,8 @@ const lineageFacets = (lineage) => Lineage.facets(lineage);
  * opened in an attempt that is over, sends nothing.
  *   - `attempt()`, when given, answers the run's current attempt: each ticket is stamped with it;
  *   - `track(scope, lineage, role, method, finalise)`, when given, is told every call once its ticket is stamped, before the caller's
- *     options are read and the view hands it to `base` — so the call is counted (and claimed, its ingress entered) while they
- *     run, through a handoff `base` makes in the same turn — and answers `done(sent)`, told once, when the view's synchronous
+ *     options are read and the view hands it to `base` - so the call is counted (and claimed, its ingress entered) while they
+ *     run, through a handoff `base` makes in the same turn - and answers `done(sent)`, told once, when the view's synchronous
  *     call into `base` returned (what `base` answered) or threw (undefined): the ingress is left then, and the call settles
  *     with its answer. `done` is told exception-safe: an answer whose `then` cannot be read or throws settles the call at once.
  *     A door's call passes `finalise`, the door's end, for the run to tell when the door's scope closes first;
@@ -303,13 +303,13 @@ const lineageFacets = (lineage) => Lineage.facets(lineage);
  *     `base` hands them to): each edge it arms names it (or `base`, by default, and always when `base` is a front), so a front
  *     other than it cannot take the carrier;
  *   - `onRefusal(method, url, error)`, when given, is told every call the view itself refuses (its scope closed, its attempt over,
- *     another scope's ticket), in the turn it is refused, before the caller's promise rejects — so a call that never reached
+ *     another scope's ticket), in the turn it is refused, before the caller's promise rejects - so a call that never reached
  *     `base` is still a call that failed, for a facet that keeps such facts;
  *   - `typed`, set by a run that types its refusals (a build write root's), marks each answer of the view (context/gate-view.js).
  * With `track`, the view also carries CALL_ENTRY (an own enumerable symbol key, so a spread copy keeps it): `open(verb)` starts
  * one call of `verb` BEFORE the code that assembles it runs (a compat SDK's own entry: its solution header, its batch header,
- * its same-origin check) and answers a door — `send(fn)` runs `fn` (which must call the view's `verb` first thing) with the
- * call's ticket waiting for it, `close()` ends the entry — or, when the view would refuse the call, a refusal: `refuse(target)`
+ * its same-origin check) and answers a door - `send(fn)` runs `fn` (which must call the view's `verb` first thing) with the
+ * call's ticket waiting for it, `close()` ends the entry - or, when the view would refuse the call, a refusal: `refuse(target)`
  * refuses it as the view does (told, rejected) before anything of the caller's is read; the entry's caller assembles nothing.
  */
 function bindView(base, lineage, role, { track = null, attempt = null, onRefusal = null, holds = null, receiver = base, typed = false } = {}) {
@@ -479,8 +479,8 @@ function admitTicket(scope, owner, role, attempt = null, carrier = undefined) {
 
 /**
  * The lineage of the ticket a request carries to a physical handoff (engine/gates/gate-run.js checks the rest: its
- * admission, its attempt, that its lineage is open). Refuses a request that carries no ticket — at the handoff every
- * request of a run has one, the root's included — and a ticket of another run. It does not spend the ticket: the
+ * admission, its attempt, that its lineage is open). Refuses a request that carries no ticket - at the handoff every
+ * request of a run has one, the root's included - and a ticket of another run. It does not spend the ticket: the
  * admission did, once per call.
  */
 function ticketLineage(scope, owner) {
@@ -496,7 +496,7 @@ function ticketLineage(scope, owner) {
  * GET, a theme session's client), or null: its options carry a ticket of this run, on its own call's carrier, unspent, whose
  * call `holds(ticket)` its claim, handed down to it by the layer above along an edge that names `layer` (the identity of the
  * front asking: mintLayer), which it has not passed through already. On null the front has TAKEN the edge: nothing the front
- * runs before it hands the carrier on (`forwardFrom`) — its options' snapshot, a policy — can hand it on anywhere else, nor
+ * runs before it hands the carrier on (`forwardFrom`) - its options' snapshot, a policy - can hand it on anywhere else, nor
  * back into the front. Asked before anything of the call's (its options, its URL, a policy) is read.
  */
 function entryRefusal(options, owner, holds, layer) {
@@ -510,8 +510,8 @@ function entryRefusal(options, owner, holds, layer) {
  * Runs `send()`, the front `layer`'s synchronous call into `client`, with the carrier `options` handed on to it: the edge armed
  * for `client` (receiverOf) while it runs, and dropped when it returned or threw. A front calls it only after its entry check
  * took the edge (`entryRefusal`); options that are not a ticket's carrier have no edge to arm, and `client`'s admission refuses them.
- * `checked` ({ method, url }): the request the front was asked for — the method, and the target as the TEXT its checks read
- * (a front takes it once and forwards that text: frontClient; the checked GET's policy admits text alone) — which the
+ * `checked` ({ method, url }): the request the front was asked for - the method, and the target as the TEXT its checks read
+ * (a front takes it once and forwards that text: frontClient; the checked GET's policy admits text alone) - which the
  * admission below holds the request it is shown to (`uncheckedFact`), so an adapter between them cannot send another target
  * or method under the call's ticket than the one the front judged. A target that is not text is a wiring fault: refused.
  */
@@ -543,7 +543,7 @@ function uncheckedFact(scope, method, url, text) {
 
 /**
  * `client` behind the run `owner`'s entry check (a front: a theme session's client, a gated session's client): a copy of it
- * whose every method refuses — `told(error)`, as a view's refusal is, then rejected — a call whose options carry no held ticket
+ * whose every method refuses - `told(error)`, as a view's refusal is, then rejected - a call whose options carry no held ticket
  * of this run on their own call's carrier (`entryRefusal`), before the client reads anything of the call's (its URL port, its
  * policy, its serializer). It carries a refusing CALL_ENTRY (`refusingEntry`), so an SDK made over it opens no call either.
  */
@@ -579,7 +579,7 @@ function frontClient(client, owner, holds, told) {
 
 /**
  * The CALL_ENTRY of a client only a run's views may send through (`frontClient`, the checked GET of read-only-session.js): it
- * opens no call — a compat SDK made over the client unbound (engine/transport/sdk-facade.js) has no ticket to give — and
+ * opens no call - a compat SDK made over the client unbound (engine/transport/sdk-facade.js) has no ticket to give - and
  * answers each `open(verb)` a refusal: `refuse(target)` calls the client's own `verb` with the target alone, which its entry
  * check refuses (and tells) before anything is read; a verb the client lacks is refused as a view refuses it.
  */

@@ -192,7 +192,7 @@ const attrOf = (el, name) => {
 /**
  * The first section of the first tab's first column, as the SDK indexes positions (indexCellsByPosition): tabs,
  * columns, sections and rows are each flattened across their container elements. null when the bag has no such
- * section — a layout this helper does not append into.
+ * section - a layout this helper does not append into.
  */
 function firstSection(bag) {
   const tab = childrenNamed(bag, 'tabs').flatMap((t) => childrenNamed(t, 'tab'))[0];
@@ -203,7 +203,7 @@ function firstSection(bag) {
 
 /**
  * Where each container and cell of a bag sits: every `tab` id, every `section` id with the tab that holds it, and
- * every `cell` id with its section and tab — bare and lowercased, a repeated id listed once per element. A role is
+ * every `cell` id with its section and tab - bare and lowercased, a repeated id listed once per element. A role is
  * the element's name, so an id found on a section is never taken for a tab.
  */
 function layoutOf(bag) {
@@ -252,8 +252,8 @@ function placeOf(component, layout) {
 const associationOf = (tileKey, type, place) => sha({ tileKey, type, cell: place.cell, section: place.section, tab: place.tab });
 
 /**
- * The hash of a dashboard's managed projection: the root's name, type, scope and description, and every managed tile — key,
- * control id, type, containers and full ownable parts — in key order. Built from the INTENDED state before the send, and
+ * The hash of a dashboard's managed projection: the root's name, type, scope and description, and every managed tile - key,
+ * control id, type, containers and full ownable parts - in key order. Built from the INTENDED state before the send, and
  * from a fresh read in the proof; the two must be equal.
  */
 function projectionSha256(root, tiles) {
@@ -275,7 +275,7 @@ const withoutAttrs = (el, names) => ({ ...el, a: (el.a || []).filter((p) => !(Ar
  * A managed cell with exactly the parts the declaration authors taken out, so the semantic projection compares those
  * and preservation compares everything else:
  *   - the cell's colspan and rowspan;
- *   - the <label> of the SDK's language in the cell's first <labels> — the label the SDK WRITES a tile's name to. The
+ *   - the <label> of the SDK's language in the cell's first <labels> - the label the SDK WRITES a tile's name to. The
  *     SDK's write (CSe in the bundled SDK) sets the description of the first label whose languagecode is its language,
  *     and when the cell has none it ADDS one, keeping every other label; so that label is taken out whole (and a
  *     <labels> it leaves empty with it), whether the write updated or added it. Every other label stays and is proved,
@@ -311,8 +311,8 @@ function strippedManagedCell(cell, type, languageCode) {
 /**
  * Whether `el` is the caption the platform gives a tab or a section that a write left without one. The SDK writes no
  * <labels> on a declared dashboard's seed tab or section, e.g.
- *   <tab id="{…}" name="General" showlabel="true" expanded="true" verticallayout="true"><columns>…
- *   <section id="{…}" name="Section 1" showlabel="false" columns="2"><rows>…
+ *   <tab id="{...}" name="General" showlabel="true" expanded="true" verticallayout="true"><columns>...
+ *   <section id="{...}" name="Section 1" showlabel="false" columns="2"><rows>...
  * and the saved row read straight after the create (RetrieveUnpublished; live-measured, on every create and re-create)
  * holds, as the FIRST child of each, nothing changed besides:
  *   <labels><label description="" languagecode="1033" /></labels>
@@ -320,7 +320,7 @@ function strippedManagedCell(cell, type, languageCode) {
  * differ from the layout the send was modelled to leave, permanently (create-completion-required on every run).
  * It is exactly: a <labels> with no attribute, holding one or more <label> elements and nothing else, each with no
  * content and only a `description` that is EMPTY and a numeric `languagecode`. A caption with any text, any other
- * attribute or child, or a <labels> holding anything else, is not this and stays compared — so a maker's tab or section
+ * attribute or child, or a <labels> holding anything else, is not this and stays compared - so a maker's tab or section
  * label stays proved, and clearing one is a change (its text is gone). What this cannot see is a tab or section label
  * set to empty where there was none, which shows nothing either. The rule is applied to EVERY tab and section of the
  * layout (preservedLayout), those that were there before the write included, not only the seed of a create: an empty
@@ -345,23 +345,23 @@ function isPlatformEmptyCaption(el) {
  * keep all of them. Live-measured in an organization of 1033 and 3082, the saved row read straight after a create
  * (RetrieveUnpublished): a view-list tile kept the 3082 caption sent, and an iframe tile lost it, the platform adding
  * none of its own in its place:
- *   list    sent   <cell …><labels><label description="Open work orders" languagecode="1033" /><label description="Open work orders" languagecode="3082" /></labels><control … classid="{E7A81278-…}">
+ *   list    sent   <cell ...><labels><label description="Open work orders" languagecode="1033" /><label description="Open work orders" languagecode="3082" /></labels><control ... classid="{E7A81278-...}">
  *           saved  the same, byte for byte
- *   iframe  sent   <cell …><labels><label description="Crew map" languagecode="1033" /><label description="Crew map" languagecode="3082" /></labels><control … classid="{FD2A7985-…}">
- *           saved  <cell …><labels><label description="Crew map" languagecode="1033" /></labels><control … classid="{FD2A7985-…}">
+ *   iframe  sent   <cell ...><labels><label description="Crew map" languagecode="1033" /><label description="Crew map" languagecode="3082" /></labels><control ... classid="{FD2A7985-...}">
+ *           saved  <cell ...><labels><label description="Crew map" languagecode="1033" /></labels><control ... classid="{FD2A7985-...}">
  * No sent caption was stored with other text. Charts and web resources were not measured. Compared as read, the dropped
  * caption made every such create differ from what was sent: create-completion-required on every run.
  *
  * A caption that is absent is no content anyone wrote, so only absences are put back, and only on a cell whose
  * captions are still in the shape that was sent (createdCaptionProblem: one plain <labels>, plain labels, the
- * base-language one first, no language twice) and whose languages are a part of the sent order — the SDK's language,
- * then the other provisioned ones in `languages` order — in that order. Each language of that order the cell lacks is
+ * base-language one first, no language twice) and whose languages are a part of the sent order - the SDK's language,
+ * then the other provisioned ones in `languages` order - in that order. Each language of that order the cell lacks is
  * then put back where it was sent, as the base-language label with that languagecode: the text the write sent in every
  * language. A created cell that is not such a candidate is NOT left as read for the hash to judge: the answer is null,
  * and the proof does not accept the restored layout at all. A label present is compared exactly as before: one with
  * other text, an unsent one (another language, a second one in a sent language, one without a description, one out of
  * order) is refused. What this cannot see is a maker deleting a new tile's caption in another language between the
- * send and the proof — an absence, which shows nothing new. Existing tiles and foreign cells are never touched. With
+ * send and the proof - an absence, which shows nothing new. Existing tiles and foreign cells are never touched. With
  * one language, or no tile created, the bag is answered as is.
  */
 function withDroppedTileCaptions(bag, createdIds, languages, languageCode) {
@@ -402,14 +402,14 @@ function withDroppedTileCaptions(bag, createdIds, languages, languageCode) {
 /**
  * Why the cell of a tile this attempt created does not carry its captions in the shape the write sent them, or null.
  * The write sends (tileCaptionEdits; the SDK's own label alone in a one-language organization):
- *   <labels><label description="<declared caption>" languagecode="<SDK language>" />[<label … languagecode="<other>" /> …]</labels>
+ *   <labels><label description="<declared caption>" languagecode="<SDK language>" />[<label ... languagecode="<other>" /> ...]</labels>
  * so the cell must hold exactly one <labels>, with no attribute, holding only <label> elements, each with no child and
  * exactly one `description` and one `languagecode` (numeric) and nothing else, no language twice, and FIRST the label
  * in the SDK's language (`own`).
  *
  * Why this is checked on its own, before EITHER preservation hash: preservation takes the SDK-language label out of a
  * managed cell WHOLE, attributes and all (strippedManagedCell), and the semantic projection reads the tile's name from
- * the first label when that one is missing — so, with that label deleted while a sent caption in another language with
+ * the first label when that one is missing - so, with that label deleted while a sent caption in another language with
  * the same text stays, or with an attribute added to it, both hashes still matched and the row was certified and
  * published. With the base label present, plain and first, the semantic projection reads the name from IT, so the
  * semantic hash proves its text is the one sent; every other label is in the preserved layout and compared exactly.
@@ -451,8 +451,8 @@ function createdCaptionProblems(bag, createdIds, languageCode) {
 
 /**
  * The layout as the declaration does NOT own it: the whole bag (tabs, columns, sections, rows and their order, every
- * foreign cell and its control, the root's other parts), each managed cell — a cell whose one control is a managed
- * tile's — kept in place by strippedManagedCell, and without the empty caption the platform gives a tab or section
+ * foreign cell and its control, the root's other parts), each managed cell - a cell whose one control is a managed
+ * tile's - kept in place by strippedManagedCell, and without the empty caption the platform gives a tab or section
  * written without one (isPlatformEmptyCaption). `managedTypes` maps each managed control id (bare) to its tile type.
  * null for no bag. `{ raw: true }` keeps those empty captions: the layout as a proof before this rule hashed it.
  * Nothing else is set aside: every caption with text, in every language, is in the layout.
@@ -484,7 +484,7 @@ function preservationSha256(bag, managedTypes, languageCode, options) {
 /**
  * Whether a projection's preserved layout is the one `recorded` (an expected or committed preservationSha256) holds.
  * It is when `recorded` is the projection's preservationSha256; or its rawPreservationSha256, the hash an earlier build
- * of this release recorded before the platform's empty tab and section captions were set aside — that is the very
+ * of this release recorded before the platform's empty tab and section captions were set aside - that is the very
  * layout it proved, captions included, so it is no weaker. A recorded hash is never rewritten here; the next proof
  * commits the current one.
  */
@@ -496,7 +496,7 @@ function preservationMatches(projected, recorded) {
  * `bag` without the last `count` cells of its first section in reading order (rows flattened across their <rows>
  * containers, as the SDK indexes them), and without each row those cells emptied. That is exactly what an append adds:
  * the SDK fills the free columns of the last occupied row of the first section, then adds rows after it. Answers
- * { bag, removed } — `removed` the control ids of the cut cells in reading order — or null when one of those cells does
+ * { bag, removed } - `removed` the control ids of the cut cells in reading order - or null when one of those cells does
  * not hold exactly one control of `removable`: nothing else is ever cut. The input is not changed.
  */
 function withoutTrailingCells(bag, count, removable) {
@@ -542,8 +542,8 @@ function withoutEmptyMarks(el) {
 
 /**
  * Whether the send planned for an existing dashboard leaves everything the declaration does not own as it is: `intended`
- * (intendedDashboard), with the cells the plan appends cut away — exactly those, last in the first section and in the
- * planned order — must hold the preserved layout `live` holds, apart from the parser's empty-element marker. Every
+ * (intendedDashboard), with the cells the plan appends cut away - exactly those, last in the first section and in the
+ * planned order - must hold the preserved layout `live` holds, apart from the parser's empty-element marker. Every
  * other change the SDK's write would make (a row it drops, a foreign cell it touches, a managed cell's non-authored
  * part it rewrites) fails this, before anything is sent.
  */
@@ -582,7 +582,7 @@ function appendKeepsLayout(live, intended, additionIds, managedTypes, languageCo
  *   missing, duplicated the managed keys found on no tile or on several;
  *   semanticSha256      the managed projection (a committed group's proof.semanticSha256);
  *   preservationSha256  everything the declaration does not own: the whole layout with each managed cell's authored
- *                       parts taken out (strippedManagedCell) — every foreign cell and control, every tab, section and
+ *                       parts taken out (strippedManagedCell) - every foreign cell and control, every tab, section and
  *                       row and their order, and each managed cell's other attributes, labels and parameters (a
  *                       committed group's proof.preservationSha256). The empty caption the platform gives a tab or
  *                       section written without one is not in it (isPlatformEmptyCaption);
@@ -628,7 +628,7 @@ function projectDashboard(art, { managed = [], seedIds = [], languageCode = DEFA
 /**
  * projectDashboard's `managed` and `seedIds` for a committed dashboard group: the managed tiles from
  * consumerState.tiles, and the catalog seed ids the store keeps (consumerState.seedIds) only on the commit of the
- * attempt that created the dashboard — every later commit records none, and nothing then checks the seed.
+ * attempt that created the dashboard - every later commit records none, and nothing then checks the seed.
  */
 function committedProjectionInput(group) {
   const cs = (group && group.consumerState) || {};
@@ -701,8 +701,8 @@ const snapshotSha256 = (art) => sha(JSON.parse(JSON.stringify({
 })));
 
 /**
- * The SDK's own dashboard row codec — the functions its fetch and push use, exported from the bundle root (readDashboardRow,
- * writeDashboardRow, defaultDashboard) — bound to `languageCode`: the language a tile's caption is written and read in. The
+ * The SDK's own dashboard row codec - the functions its fetch and push use, exported from the bundle root (readDashboardRow,
+ * writeDashboardRow, defaultDashboard) - bound to `languageCode`: the language a tile's caption is written and read in. The
  * SDK requires one, and so does this: a dashboard is never modelled in a language nobody resolved (on an organization whose
  * base language is not English a guessed 1033 would model captions the write does not make). Throws `dashboard-unreadable`
  * when the bundle has no codec or the language is not a language code.
@@ -730,7 +730,7 @@ const dashboardTypeOf = (type) => (type === 0 ? 'Standard' : type === 10 ? 'Inte
  * The dashboard as stored in ONE saved row: `saved` is the row readSystemFormPublication answered with its root fields,
  *   { formid, name, description, formxml, type, objecttypecode }
  * (its RetrieveUnpublished layer, the row systemFormRootLayerSha256 hashes), turned into the SDK's artifact by the
- * SDK's own dashboard row reader (dashboardAdapter) — the very function its fetch uses — so its components and bag are parsed exactly as the
+ * SDK's own dashboard row reader (dashboardAdapter) - the very function its fetch uses - so its components and bag are parsed exactly as the
  * SDK's read was. Its content, its type and its table all come from that one GET: a row whose type or table changed
  * after the SDK's read is read as it now is, never with the root of an earlier read. Throws `dashboard-unreadable`
  * when the SDK offers no such adapter or cannot parse the row: without it no proof can be bound to the hashed row.
@@ -813,23 +813,23 @@ async function tileCaptionLanguages(s) {
 /**
  * The edits that give each tile this write creates its caption in every provisioned language, on `art` as the SDK holds
  * it once the tiles are added (`sent`: that artifact as the SDK serializes and reads it back), or [] when there is no
- * language besides the SDK's own — a single-language organization's send is the SDK's own, byte for byte.
+ * language besides the SDK's own - a single-language organization's send is the SDK's own, byte for byte.
  *
  * Why: the SDK writes ONE caption on a new tile's cell, in its own language, and the platform then adds, in each other
- * provisioned language the cell does not carry, a caption with text of ITS OWN — live-measured in an organization of
+ * provisioned language the cell does not carry, a caption with text of ITS OWN - live-measured in an organization of
  * 1033 and 3082, the saved row read straight after the create:
- *   sent   <cell …><labels><label description="By Priority" languagecode="1033" /></labels><control …
- *   saved  <cell …><labels><label description="By Priority" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels><control …
+ *   sent   <cell ...><labels><label description="By Priority" languagecode="1033" /></labels><control ...
+ *   saved  <cell ...><labels><label description="By Priority" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels><control ...
  * Its text is not predictable from what was sent, so no rule can tell it from a caption a maker types onto the new tile
  * before the proof, and the proof sets none aside. Instead the write leaves the platform nothing to add: each new tile's
  * cell is sent with a caption in every provisioned language, each with the declared caption text (the text the SDK
- * writes in its own language), after the SDK's own one, and the proof compares exactly what was sent — save a sent
+ * writes in its own language), after the SDK's own one, and the proof compares exactly what was sent - save a sent
  * caption the platform DROPS, which the proof puts back as sent before it compares (withDroppedTileCaptions).
  *
  * The SDK has no input for a new cell's other labels (it builds the cell itself, with its one label), so the captioned
  * cells go in through the root bag: the edits replace `/bag` with the serialized layout carrying the extra labels, and
  * move each new tile's component to the position its cell has there. The SDK then finds every tile's cell in place and
- * writes only what differs from it — nothing — so what is sent is that bag. intendedDashboard models the same edits
+ * writes only what differs from it - nothing - so what is sent is that bag. intendedDashboard models the same edits
  * on the same artifact, and the stored row is proved against that model. Existing tiles and foreign content are not
  * touched: they are compared in every language as before.
  */
@@ -890,7 +890,7 @@ function setAtPointer(obj, pointer, value) {
 }
 
 /**
- * The dashboard the planned send stores, as the SDK will read it back — modelled BEFORE the send with the SDK's own
+ * The dashboard the planned send stores, as the SDK will read it back - modelled BEFORE the send with the SDK's own
  * dashboard adapter, so what the proof holds the stored row to is what this build's write makes of it, cell by cell,
  * attribute by attribute: the same edits on the same artifact as applyDashboard (its seed for a create, re-keyed to the
  * catalog ids; the SDK's read of the live row otherwise), then the adapter's own serializer (fromArtifact: the formxml
@@ -995,8 +995,8 @@ function requireOriginalDeclaration(key, { committed, pending }) {
  * workspace, proved or sent; it reads nothing from the service and writes nothing. Refuses by throwing:
  *   - a committed group or an attempt without its original declaration (requireOriginalDeclaration);
  *   - a retained creation record of this dashboard (`dashboard-creation-record-unsettled`): runManagedFeature
- *     quarantines every id it knows by then — the retained ids, the pin, the name lookup, the catalog id and the
- *     committed and pending roots — so neither a dashboard publish nor an app publish ships any of them;
+ *     quarantines every id it knows by then - the retained ids, the pin, the name lookup, the catalog id and the
+ *     committed and pending roots - so neither a dashboard publish nor an app publish ships any of them;
  *   - a workspace copy with edits the server has not seen, of ANY id this dashboard may be read under: the committed
  *     root, the pending root, the pin, the name lookup and the catalog id. Every read here fetches with overwrite, so
  *     such a copy is checked before the first one. `create-completion-required`, category `workspace-copy-unsent-edits`:
@@ -1229,7 +1229,7 @@ async function resolveDashboard(s, committed, pending) {
 /**
  * A resolution with its modelled result (`intended`, intendedDashboard) when it sends anything, after the pre-send
  * gates (unpreservableSend): a send whose result could not be proved, or that would change what the spec does not own,
- * is refused with `dashboard-layout-unsupported` for every tile it would add or edit — nothing sent. When it creates a
+ * is refused with `dashboard-layout-unsupported` for every tile it would add or edit - nothing sent. When it creates a
  * tile, the organization's languages are read first (tileCaptionLanguages; unreadable: `dashboard-languages-unreadable`,
  * nothing sent), and the resolution carries them (`tileLanguages`) and the caption edits the send makes (`captionEdits`).
  */
@@ -1444,7 +1444,7 @@ async function createReceipted(s, r, { token, sendEpoch }, wire) {
  *   - this run's own send: those applyDashboard answers it added (`applied.createdTiles`);
  *   - a recovered create (no base observation): every expected tile, all created with the root;
  *   - a recovered append: the tiles of the attempt's own declaration that no componentId pins and no record of the
- *     committed group binds — exactly the ones resolveDashboard appends.
+ *     committed group binds - exactly the ones resolveDashboard appends.
  */
 function createdTileIds(s, expected, applied, { recovering, created, declaration, committed }) {
   let keys;
@@ -1463,11 +1463,11 @@ function createdTileIds(s, expected, applied, { recovering, created, declaration
 /**
  * The preservation hash of the stored row with the captions the platform dropped from the cells of the tiles this
  * attempt created (`ids`, createdTileIds) put back as they were sent (withDroppedTileCaptions), for the proof to match
- * with the expected model; null when no tile was created or a created cell is no candidate for that — the restored
+ * with the expected model; null when no tile was created or a created cell is no candidate for that - the restored
  * layout is then not accepted, so a dropped caption is refused, never accepted on a guess. The proof commits the row
  * as read either way. The languages are the organization's (tileCaptionLanguages: this settle's read, re-read on a
  * recovery); called only when the row as read does not already match. When they cannot be read, the proof cannot be
- * made either way: that is `dashboard-languages-unreadable`, a read to retry — nothing about the row is known to be
+ * made either way: that is `dashboard-languages-unreadable`, a read to retry - nothing about the row is known to be
  * wrong, so it is not reported as a content mismatch. A wrong tile or language set can only refuse: it puts back a
  * label the expected model does not hold.
  */
@@ -1687,9 +1687,9 @@ function createDashboardReconcile(ports) {
    *   retainedCreationIds  the ids the dashboard creation record still retains for this dashboard's name: the build's
    *                        openDashboardCreations(...).idsOf(dashboard.name) (dashboard-creation-records.js), [] when it
    *                        answers none. Any of them stops it with `dashboard-creation-record-unsettled`;
-   *   resolvedId           for a dashboard no committed group binds, the one id the build's name lookup singled out —
+   *   resolvedId           for a dashboard no committed group binds, the one id the build's name lookup singled out -
    *                        findDashboardsByName(sdk, dashboard.name) in sdk-build.js, narrowed to this app's solution when
-   *                        it answers several — or none. It is where the dashboard is looked for, never consent to manage it;
+   *                        it answers several - or none. It is where the dashboard is looked for, never consent to manage it;
    *   approvals            { adopt, overwrite, destructive }: the --authorize sets, keyed `dashboard:<key>` (and
    *                        `dashboard:<key>/<tile>` for a tile's overwrite). `adopt` holding `dashboard:<key>` is the
    *                        ONLY consent to manage a dashboard this build did not create (a pin is not);
@@ -1845,8 +1845,8 @@ function createDashboardReconcile(ports) {
   }
 
   /**
-   * THE one path a declared dashboard's publication takes: publishManagedScope with exactly one scope — this
-   * dashboard's own id — and one group, published by the SDK's `<dashboard>` envelope:
+   * THE one path a declared dashboard's publication takes: publishManagedScope with exactly one scope - this
+   * dashboard's own id - and one group, published by the SDK's `<dashboard>` envelope:
    *   POST PublishXml {"ParameterXml":"<importexportxml><dashboards><dashboard>ID</dashboard></dashboards></importexportxml>"}
    * The pre-send check reads every committed group on the scope with its family's shared reader
    * (engine/managed/layer-readers.js; a dashboard is a systemform row, read by readSystemFormRootLayers) over the SDK's
@@ -1866,7 +1866,7 @@ function createDashboardReconcile(ports) {
    *     it is never confirmed, never recorded as not started, and never resent; a later read of a changed layer
    *     confirms it;
    *   - every other error (pending, unconfirmed, create-completion-required on a drifted saved layer, and
-   *     `managed-publication-reader-missing` — a covered family with no shared reader, a defect no rerun in the run heals)
+   *     `managed-publication-reader-missing` - a covered family with no shared reader, a defect no rerun in the run heals)
    *     is rethrown, the scope blocked for the run.
    * Every managed dashboard publish goes through here, so a change of the publication contract touches one place.
    * `publication`, when the build's lease hands one, is the producer half for the scope's workspace selection; the publish runs under its permit, on the facet it hands.

@@ -40,7 +40,7 @@ function isBenignAssociationError(err, mode) {
     if (status === 412 || status === 409 || /version_conflict/i.test(code) || /version conflict/.test(msg)) return true;
     return /duplicate|already exists?/.test(msg) || /0x80060891|0x80040237/.test(dvCode) || /duplicate/.test(dvCode);
   }
-  // dissociate: a link that is already gone is a 404 / "does not exist" — the desired end state.
+  // dissociate: a link that is already gone is a 404 / "does not exist" - the desired end state.
   if (status === 404) return true;
   // Only a 400 or a status-less SDK error may be read by its words (Dataverse answers some missing-link
   // dissociates with a 400 carrying 0x80040217): a refusal (401/403), a conflict or throttle (409/412/429)

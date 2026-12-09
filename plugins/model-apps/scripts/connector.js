@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// connector: what a connector offers, so a generative page can be bound to it — the operations of a REST/action connector, the
+// connector: what a connector offers, so a generative page can be bound to it - the operations of a REST/action connector, the
 // parameters and response of one operation, and the columns of a tabular connector's table. Replaces the three `pac model genpage`
 // commands the connector agent used to run (`list-connector-operations`, `get-connector-schema --operation`, `get-connector-schema
 // --dataset --table`), with the same flags and the same JSON.
@@ -65,7 +65,7 @@ const USAGE = [
 const FLAGS = ['env', 'connector-id', 'connection-id', 'operation', 'dataset', 'table'];
 
 /**
- * The request an argv asks for, or `{ error }` naming what is wrong with it — before any process is started or request sent.
+ * The request an argv asks for, or `{ error }` naming what is wrong with it - before any process is started or request sent.
  * `form` is which of the three questions it is: 'operations', 'operation' (one operation's schema) or 'table' (a tabular connector's columns).
  */
 function readRequest(argv) {

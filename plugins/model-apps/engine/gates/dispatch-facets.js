@@ -527,10 +527,10 @@ function createDispatchFacets({ dispatch = null, owner, currentAttempt, viewLine
         }));
       },
       /**
-       * Run `fn(child)` — the one push of a new dashboard's create — in a create receipt's scope opened from `from` (a view of this run), as
+       * Run `fn(child)` - the one push of a new dashboard's create - in a create receipt's scope opened from `from` (a view of this run), as
        * withDashboardCreateReceipt runs it: the exact create (a direct POST to systemforms whose body names `rootId` and hashes to `bodySha256`, the gate's
        * ownsReceipt) records its dispatch before it leaves and its acknowledgement before its answer is delivered. `role`: the connection of the run it is issued
-       * for — the same create sent through another connection (another audience) is refused, nothing sent, nothing noted. A store error met there is kept and
+       * for - the same create sent through another connection (another audience) is refused, nothing sent, nothing noted. A store error met there is kept and
        * thrown once `fn` settled, in preference to `fn`'s own. Answers what `fn` answers. `view: true`: a view create's refusal witness (view-create-refusal.js)
        * instead, noting only a 429 to that exact create as not started, on its own window.
        */
@@ -558,7 +558,7 @@ function createDispatchFacets({ dispatch = null, owner, currentAttempt, viewLine
        * Run `fn(child)` with a send permit for one managed publication (withSendPermit, with its arguments and checks),
        * opened from `from` (a view of this run): the one publish request of `scope` inside it is screened past the
        * permit's own hold only, sent at most once, and `onDispatch()` is its mark. `role`: the connection of the run it is
-       * issued for — a publish of its scope through another connection is refused. Answers what `fn` answers.
+       * issued for - a publish of its scope through another connection is refused. Answers what `fn` answers.
        */
       runPublishPermit(from, { token, scope, onDispatch, onWithheld, onRefused, role } = {}, fn) {
         if (!token || !scope || typeof onDispatch !== 'function' || typeof role !== 'string' || !role || typeof fn !== 'function') throw new TypeError('runPublishPermit: a token, a scope, onDispatch, the connection and the publish to run are required');
@@ -574,7 +574,7 @@ function createDispatchFacets({ dispatch = null, owner, currentAttempt, viewLine
       },
       /**
        * Bind the run's publication barrier (host/publication-barrier.js: publishScreen's screen, and pinScreen/pinCreate for
-       * the create pins, bound with it): once — the same barrier again is a no-op, another one a wiring fault. From then on its
+       * the create pins, bound with it): once - the same barrier again is a no-op, another one a wiring fault. From then on its
        * screen is asked at every handoff of the run. The screen is obtained and checked before anything is bound, and the
        * binding asked again after the barrier's code ran.
        */

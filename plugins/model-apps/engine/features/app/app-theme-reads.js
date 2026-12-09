@@ -260,7 +260,7 @@ function openThemeScope(token, descriptor) {
 
 /**
  * The explicit form of withThemeReadScope: a fresh theme read scope of `sdk`'s guard (`scope`, the object withThemeReadScope
- * hands its work) and the `facets` a run builds its view with — `maker.withTransport((t) => scopedClient(t, facets))` — so
+ * hands its work) and the `facets` a run builds its view with - `maker.withTransport((t) => scopedClient(t, facets))` - so
  * every request sent through that view, the SDK's own included, is judged and counted on `scope`, and nothing else is.
  */
 function themeReadFacets(sdk, descriptor) {
@@ -280,7 +280,7 @@ function themeReadFacets(sdk, descriptor) {
  */
 function themeReadView(sdk, descriptor) {
   // Asked again on a run's own view (a nested step of the same operation), it borrows that view's scope as withThemeReadScope
-  // does: one scope per operation, ended by the operation that made it — never a second lifetime that would outlive it.
+  // does: one scope per operation, ended by the operation that made it - never a second lifetime that would outlive it.
   const own = ViewMark.read(sdk);
   if (own !== undefined) {
     if (Lifetime.ended(own)) throw coded('RUN_SCOPE_ENDED', 'app.theme: nothing was sent: the theme read scope of this view has ended');
@@ -294,8 +294,8 @@ function themeReadView(sdk, descriptor) {
 }
 
 /**
- * The theme reads port of engine/features/app/app-theme.js over the command line route: `guarded(sdk)` — the SDK was made over a
- * guarded client; `open(sdk, descriptor, work)` — run `work(scope, view)` with `view` the SDK's theme read view (themeReadView):
+ * The theme reads port of engine/features/app/app-theme.js over the command line route: `guarded(sdk)` - the SDK was made over a
+ * guarded client; `open(sdk, descriptor, work)` - run `work(scope, view)` with `view` the SDK's theme read view (themeReadView):
  * every request the work sends through it is judged and counted on `scope`, and once the work settles the scope ends, so a
  * request sent later through the view is refused unsent. On a run's own view (a nested step) it is that view and its scope.
  */

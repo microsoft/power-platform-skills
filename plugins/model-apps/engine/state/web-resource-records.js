@@ -134,11 +134,11 @@ function createWebResourceRecords(ports) {
   /**
    * The record for one run of the build: read once, then each change made to the file as it is then, under the record's writer lease. `idOf(name)`
    * is the id an earlier run recorded for the name (what this run read, with its own changes); `note(name, id)` records one, under a revision minted
-   * for that note, and answers whether that is now on disk; `clear(name)` removes the entry this run knows — the same id and revision — and leaves
+   * for that note, and answers whether that is now on disk; `clear(name)` removes the entry this run knows - the same id and revision - and leaves
    * one another build has noted since, the same id included. `note` does not replace an entry another build recorded since this run read the record,
    * under another id: that is said once, and it answers false. None of them throws: a workspace that cannot be written, or a lease another build holds
    * past the bounded wait, is said once on `warn`, and a run without a workspace or an environment (a caller that gives neither; the CLI always gives
-   * both) records nothing — `note` then answers false. `lease` is for tests: the host/record-lease.js seams.
+   * both) records nothing - `note` then answers false. `lease` is for tests: the host/record-lease.js seams.
    */
   function openUnconfirmedWebResources({ workspaceDir, environment, warn, lease } = {}) {
     const usable = Boolean(workspaceDir) && Boolean(environment);

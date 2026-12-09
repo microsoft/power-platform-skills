@@ -167,7 +167,7 @@ const leaves = (rel) => rel === '' || rel === '..' || rel.startsWith(`..${path.s
 
 /**
  * The one gate for the entry and for every dependency. A file is admitted when it is lexically inside the root, not under
- * tests/, reached through no link (a symlink or a junction, checked with lstat segment by segment — a link could lead out of
+ * tests/, reached through no link (a symlink or a junction, checked with lstat segment by segment - a link could lead out of
  * the folder, into tests/, or give one file two spellings and so two module records), spelled segment by segment as the
  * disk spells it (a case-insensitive file system would load `./Errors.js` for errors.js here and the same source would
  * fail on Linux), a .js or .json file, and canonically (realpath) inside the root too.
@@ -288,7 +288,7 @@ const LOADER = [
 /**
  * @param {{ root?: string, entry?: string, entries?: Record<string, string> }} [options]  `root`: the engine folder (default
  *   engine/); `entry`: a path inside it; `entries`: instead of `entry`, several paths inside it by name, bundled as ONE module
- *   graph whose completion value is `{ <name>: <that entry's exports>, … }` — so a module two of them require is one copy, as
+ *   graph whose completion value is `{ <name>: <that entry's exports>, ... }` - so a module two of them require is one copy, as
  *   under Node (a module that keeps per-copy identity, such as context/request-scope.js's private marks, needs that)
  * @returns {{ code: string, sha256: string, modules: { id: number, path: string, bytes: number, line: number, requires: string[] }[] }}
  *   `line` is the bundle line where the module's own first line sits, so a bundle line maps back to `path:line`.

@@ -169,7 +169,7 @@ function makeStandaloneFence(host) {
 
   /**
    * Discover the managed debt of one app's workspace into a publication barrier.
-   * opts: { environment, appDir?, workspaceDir?, spec?, barrier?, appUniqueName? } — `spec` names the app and solution (else the
+   * opts: { environment, appDir?, workspaceDir?, spec?, barrier?, appUniqueName? } - `spec` names the app and solution (else the
    * app folder's app-spec.json); `appUniqueName` is the app's name as the service gives it (the pages lease is keyed by it,
    * host/standalone-page-lease.js), discovered beside the spec's own name when the two differ; `barrier` is filled (a new one
    * when omitted). Answers { barrier, absent, debt }. Throws `managed-binding-store-unreadable` for a store it cannot trust or
@@ -220,7 +220,7 @@ function makeStandaloneFence(host) {
    *   - `underLease({ appUniqueName })`, inside the app's build and pages leases (host/standalone-page-lease.js) and before the
    *     edit's first read or write: the store is discovered again into `barrier`, by the spec's app name and by the name the
    *     leases are keyed by, and the app write is refused if anything is withheld. A build holds the build lease for its whole
-   *     apply, so debt it left after the first read — while this entry read the app's name, before it took the leases — is
+   *     apply, so debt it left after the first read - while this entry read the app's name, before it took the leases - is
    *     seen here; once the leases are held no build of this workspace can add more.
    * `barrier` is what the backend's transport is gated by. It exists whenever the environment can hold a store, even with no
    * store yet: one may appear before the lease is taken, and the transport must screen by what the leased read discovers. An
@@ -245,7 +245,7 @@ function makeStandaloneFence(host) {
    * The read of the managed debt that decides, made under the app's build lease before the first publish the root could send
    * (teardown-model-app.js runTeardownApp). The entry's first read (runEntry) only gates the transport from its first request: a build
    * of this app could record a hold after it and let its lease go before the teardown took the lease. Once the lease is held no build
-   * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to — the second
+   * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to - the second
    * read a standalone page write makes under its leases (openStandaloneAppWriteFence). A store that cannot be read now widens
    * that barrier to withhold every table and dashboard (the transport cannot be handed another), and the failure is named on the
    * answer so the resets' publish is withheld with it (host/sdk-teardown.js).

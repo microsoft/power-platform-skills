@@ -11,11 +11,11 @@
  * upstream change to that set is both silent and corrupting (see that file's header).
  *
  * esbuild is pinned to an EXACT version in package.json (no `^`) on purpose. The stub plugin below
- * depends on esbuild's *internal* import-interop codegen (`__toESM` / `__copyProps`) — an
+ * depends on esbuild's *internal* import-interop codegen (`__toESM` / `__copyProps`) - an
  * implementation detail with no compatibility guarantee, not a public API. That codegen does change
  * across releases: 0.24.2 -> 0.28.1 rewrote the CJS module wrapper to re-throw init errors on every
  * require. Because this build's output is a COMMITTED artifact (the SDK files under ../vendor), a
- * caret range would let the same SDK source produce a different bundle on someone else's machine —
+ * caret range would let the same SDK source produce a different bundle on someone else's machine -
  * and caret drift is not hypothetical here: the previous `^0.24.0` was already resolving to 0.24.2.
  * Bump deliberately, then re-run the vendored-SDK contract tests (scripts/tests/
  * {sdk-surface-contract,hardening2-real-bundle,vendor-sdk-smoke}.test.js) against the new bundle. */

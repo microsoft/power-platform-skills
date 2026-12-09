@@ -67,7 +67,7 @@ const [TAG, NAME, REST, SLASH, SPACE, CLOSE] = [0, 1, 2, 3, 4, 5];
  * `xml` with every empty element removed until none is left (`<entities></entities>`, `<nodes/>`, then what held only
  * those): what the barrier and the trim answered by replacing
  *   /<([A-Za-z_][\w.-]*)(\s[^<>]*)?>\s*<\/\1>|<[A-Za-z_][\w.-]*(\s[^<>]*)?\/>/g
- * with '' until the text stopped changing — one pass a level of nesting, so quadratic in a deep ParameterXml. The same
+ * with '' until the text stopped changing - one pass a level of nesting, so quadratic in a deep ParameterXml. The same
  * answer for every text, malformed too, read in work linear in it: a match starts only at a `<`, holds no other `<` that
  * can start one, and depends only on the text up to where it is decided, so a pass's matches are every `<` that matches
  * on its own, and a `<` that did not can match in a later pass only when the `<` that stopped it was removed (the text

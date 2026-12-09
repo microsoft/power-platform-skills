@@ -161,8 +161,8 @@ function refuseWhatTheBuildWillCall(spec, opts, engineRoute, ports, defaults, { 
 /**
  * The engine entry's check at the start of an invocation (engine/build/entry-pair.js check; engine/build/apply-run.js calls it before
  * the sign-in check, the first read or request, the journal and the snapshot's invalidation): the writer's ports whole, the default
- * makers every build calls, and each member the build will call by what the spec and the options say then — the solution's
- * provisioning for an apply with the solution phase, a settlement for the parts the spec declares — refused by name if the host left it
+ * makers every build calls, and each member the build will call by what the spec and the options say then - the solution's
+ * provisioning for an apply with the solution phase, a settlement for the parts the spec declares - refused by name if the host left it
  * out. What only the root hands later (the SDK, the page backend, the store's groups) is not known yet: the body's own check, before its
  * lease, still refuses what it shows, and the store's opener its members. An earlier refusal, not one that says nothing changed.
  */

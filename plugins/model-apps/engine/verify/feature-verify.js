@@ -264,7 +264,7 @@ async function verifyFeatures(sdk, { commands = [], dashboards = [] } = {}) {
   };
 }
 
-/** One line per check that did not pass — what verify prints. */
+/** One line per check that did not pass - what verify prints. */
 function describeFeatureCheck(check) {
   const where = check.kind === 'command' ? `command '${check.key}' on ${check.entity}` : `dashboard '${check.key}'`;
   const text = {

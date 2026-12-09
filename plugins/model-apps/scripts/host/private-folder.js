@@ -1,7 +1,7 @@
 'use strict';
 // A folder, and a file in it, that only the current user can use.
 //
-// Why: the copy of the settings file that `pac solution import` is given (solution-settings.js importThroughPac) holds the values the maker filled in — a secret among them — and it is made in the temporary
+// Why: the copy of the settings file that `pac solution import` is given (solution-settings.js importThroughPac) holds the values the maker filled in - a secret among them - and it is made in the temporary
 // folder, which is the least private place there is: what the folder grants other accounts is INHERITED by everything made inside it, and a shared temporary folder (C:\Windows\Temp, a CI machine's, a
 // remote desktop host's) grants a good deal. The file's own mode does not help on Windows, where Node reads 0o600 as "not read-only" and nothing else. A data fix keeps its plan, its review and its
 // results — business data — in a folder made the same way.
@@ -21,7 +21,7 @@
 // list before. What is looked at before a change is also whether the name is a plain folder: a link there is refused, and no call follows one, so no other folder's rules can be changed by putting a
 // link in this one's place. And nothing is written into the folder before it is private.
 //
-// Windows: ONE RULE — NOTHING HERE READS A LIST. EQUALITY CERTIFIES; EVERYTHING ELSE IS REPLACED.
+// Windows: ONE RULE - NOTHING HERE READS A LIST. EQUALITY CERTIFIES; EVERYTHING ELSE IS REPLACED.
 //   E    D:PAI(A;OICI;FA;;;<the user>)    the one text that means "this folder is the user's alone": protected (P: it takes nothing from its parent), one entry, allow (A), handed to the files
 //                                         and folders made inside (OICI), full control (FA), the user. (AI is a marker the system keeps.)
 //   Ef   D:AI(A;ID;FA;;;<the user>)       what a file made in such a folder has: that one entry, handed down (ID).
@@ -99,7 +99,7 @@
 //     is already E is found private there as anywhere (what a folder made here needs is said below). REFUSED there, where the releases before this made the folder private in three steps: a folder that was there
 //     already and is not E, a folder made here that the one call of icacls does not leave certified as E (below), a path `cacls` cannot take, and a user the machine writes by a two-letter name. And a folder asked for in another letter case than it is stored in: `cacls` prints the stored spelling, so it is read by its literal name, which is the helper's.
 //     WHEN THE PLUGIN'S OWN FOLDERS NEED IT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder, makePrivateTempFolder). THE
-//     RULE: after the one call of icacls, the folder is read back. Where that read certifies it as exactly E, it needs NO REPLACEMENT — even where certifying it asked the helper how the machine
+//     RULE: after the one call of icacls, the folder is read back. Where that read certifies it as exactly E, it needs NO REPLACEMENT - even where certifying it asked the helper how the machine
 //     writes a user the table has a two-letter name for (the machine's own Administrator, `LA`: whoami, icacls, cacls, helper.spell, cacls), or read through the helper a path `cacls` cannot take.
 //     Where the read finds a list that is not E, or finds NO list (`cacls` exits with a failure, or the helper reads nothing), the list is replaced whole through the helper and read back again,
 //     and a folder that then reads back E is private. Where any step fails — the helper gives no usable answer to how the user is written, prints more than an answer can be, or does
@@ -125,7 +125,7 @@ const { spawnResultSync, envValue } = require('./process-runner.js');
 // How long a tool may take. `whoami`, `cacls` and `icacls` answer in milliseconds; this is the bound of a machine that is not answering, not an expected wait. (The helper has its own bounds.)
 const TOOL_TIMEOUT_MS = 20 * 1000;
 
-/** An error whose `reason` is the plugin's own words — a tool, a step, a number — so that it can be shown as it is. */
+/** An error whose `reason` is the plugin's own words - a tool, a step, a number - so that it can be shown as it is. */
 function privateError(reason) {
   const error = new Error(`could not make a private folder: ${reason}`);
   error.code = 'PRIVATE_FOLDER';
@@ -134,10 +134,10 @@ function privateError(reason) {
 }
 
 /**
- * The SID in the output of `whoami /user /fo csv /nh` — one CSV line, the account's name and its SID, whatever the account (a domain's, a local one, an Azure AD one):
+ * The SID in the output of `whoami /user /fo csv /nh` - one CSV line, the account's name and its SID, whatever the account (a domain's, a local one, an Azure AD one):
  *   "contoso\maker","S-1-12-1-1111111111-2222222222-3333333333-4444444444"
  *   "DESKTOP-ABC123\maker","S-1-5-21-1111111111-2222222222-3333333333-1001"
- * A quote inside the name is doubled (CSV). Anything but exactly that one line is not read — two lines, a header, a third column, text around it — so that nothing but a SID is ever given to icacls. Else null.
+ * A quote inside the name is doubled (CSV). Anything but exactly that one line is not read - two lines, a header, a third column, text around it - so that nothing but a SID is ever given to icacls. Else null.
  */
 function parseUserSid(output) {
   if (typeof output !== 'string') return null;
@@ -457,7 +457,7 @@ function lockDownPosix(dir, deps, made = null) {
 // ---- the two entry points ---------------------------------------------------------------------------------------------------------------------------
 
 /**
- * Makes `dir` — a folder that is there — the current user's alone, and checks that it is. Returns what is needed to check a file made in it (`verifyFile`) and the name the folder goes by
+ * Makes `dir` - a folder that is there - the current user's alone, and checks that it is. Returns what is needed to check a file made in it (`verifyFile`) and the name the folder goes by
  * (`dir`). Throws an error with `code` 'PRIVATE_FOLDER' and a `reason` when it cannot be done.
  * @param {string} dir
  * @param {object} [deps] - test seams: `platform`, `run` (the process runner's spawnResultSync), `helper` (host/windows-access-helper.js: read, replace, spell), `env`, `fs`, `getuid`
@@ -487,7 +487,7 @@ function lockDownMade(fsx, named, deps, windows, creation = { identity: null }) 
 }
 
 /**
- * MAKES the folder `dir` — its parent is there, and nothing is at the name: the make is exclusive and not recursive, and its failure is the system's own error (EEXIST, ENOENT) — and makes it the
+ * MAKES the folder `dir` - its parent is there, and nothing is at the name: the make is exclusive and not recursive, and its failure is the system's own error (EEXIST, ENOENT) - and makes it the
  * current user's alone. A caller that needs a new private folder makes it HERE: on Windows a folder this has just made is the one that can be locked down by a single call (see the top of this
  * file); one that was made elsewhere is taken for a folder that may hold anything. Returns what lockDownFolder returns.
  * @param {string} dir
@@ -501,7 +501,7 @@ function makePrivateFolder(dir, deps = {}) {
   return { ...lockDownMade(fsx, named, deps, windows), dir: named };
 }
 
-// Windows: `C:\work\plan\` and `C:\work\plan/` → `C:\work\plan` (both characters separate names there). Elsewhere only `/` does: `/tmp/plan//` → `/tmp/plan`, and `/tmp/plan\` is left as it
+// Windows: `C:\work\plan\` and `C:\work\plan/` -> `C:\work\plan` (both characters separate names there). Elsewhere only `/` does: `/tmp/plan//` -> `/tmp/plan`, and `/tmp/plan\` is left as it
 // is — a backslash is a character of a name, and `plan\` is another folder than `plan`. A root (`/`, `C:\`) is left as it is: without its separator it is another path, or none.
 function withoutTrailingSeparators(dir, windows) {
   const bare = String(dir).replace(windows ? /[\\/]+$/ : /\/+$/, '');
@@ -525,7 +525,7 @@ function folderAt(fsx, dir) {
 }
 
 /**
- * What `fs.mkdtempSync(start)` does — a new folder named `start` and six random characters, and its path — made HERE and made private before it is handed out. It is made 0700, as mkdtemp
+ * What `fs.mkdtempSync(start)` does - a new folder named `start` and six random characters, and its path - made HERE and made private before it is handed out. It is made 0700, as mkdtemp
  * makes a folder: on POSIX it is the user's alone from its first instant, whatever the umask, and a stop before its permissions are set and read back leaves nothing wider. On Windows it is "a
  * folder the lock-down has itself just made" and can take the one call of icacls if it can be looked at and named to that tool. A name that is there already is not used: another is drawn, at most
  * TEMP_NAME_TRIES times. A folder that could not be made private is removed only if its identity was read and still matches, and never after the lock-down reported identity loss.
@@ -575,8 +575,8 @@ function writeExclusive(fsx, folder, file, bytes) {
 }
 
 /**
- * Writes `bytes` to `<dir>/<name>`, a file nobody but the current user can read: the folder is locked down and read back first, the file is created EXCLUSIVELY (`wx`: a name that is already there — a file, a
- * link — is never written through) and EMPTY, its permissions or access list are read back, and only then are the bytes written. So no value is ever in a place others can read, and a failure at any step leaves
+ * Writes `bytes` to `<dir>/<name>`, a file nobody but the current user can read: the folder is locked down and read back first, the file is created EXCLUSIVELY (`wx`: a name that is already there - a file, a
+ * link - is never written through) and EMPTY, its permissions or access list are read back, and only then are the bytes written. So no value is ever in a place others can read, and a failure at any step leaves
  * no byte behind. Returns the file's path. The caller removes the folder, however this ends.
  * @param {string} dir - a folder that is there
  * @param {string} name - a plain file name

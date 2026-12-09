@@ -389,7 +389,7 @@ function readOnlyWorkspaceStorage(storage) {
 }
 
 // The preview's question about the app folder, asked by a probe SDK made here over a read-only view of `storage` and disposed when
-// done: the SDK's authoring session holds the store it is given until disposed. Advisory only, like workspaceBindingNote — a probe
+// done: the SDK's authoring session holds the store it is given until disposed. Advisory only, like workspaceBindingNote - a probe
 // that cannot even be made gives no note, because nothing here may stop a preview.
 async function probeWorkspaceBindingNote(createMakerSdk, storage, { env, workspaceDir, httpClient }) {
   let probe;

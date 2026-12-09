@@ -133,7 +133,7 @@ function createDashboardCreateAnswers(host) {
   // Did the service answer the create as made? The raw transport's answer (makeRequest: { statusCode, headers, body }, with
   // `error` / `incompleteResponse` on a cut-off one): 200, 201 or 204, complete; an empty body, or a JSON object with no
   // `error` whose `formid`, if any, is the root; an `OData-EntityId` header, if any, naming the root, e.g.
-  //   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(0b7c…)
+  //   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(0b7c...)
   // Anything else — a 202, a duplicate key, a timeout, another row's id — acknowledges nothing.
   function createAnswered(res, rootId) {
     if (!res || res.error || res.incompleteResponse || ![200, 201, 204].includes(res.statusCode)) return false;

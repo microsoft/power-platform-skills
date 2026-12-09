@@ -72,7 +72,7 @@ const isPacHeaderLine = (line) => PAC_HEADER_LINES.some((pattern) => pattern.tes
 /**
  * What pac said about a failure, without its header. The header names the signed-in account, the CLI version and links: noise in an error, and the user's identity in a
  * message that is copied into reports. The leading header lines and blank lines are dropped; then, when there is an `Error:` line, the text starts at the first one (pac's own
- * words for what failed, and any lines that continue them — not the progress it printed before), else it is what pac printed after its header.
+ * words for what failed, and any lines that continue them - not the progress it printed before), else it is what pac printed after its header.
  */
 function pacErrorText(text) {
   const lines = String(text == null ? '' : text).split(LINE_BREAK);
@@ -169,7 +169,7 @@ async function runPac(args, { label, kind = 'read', redact = (text) => text, spa
 }
 
 /**
- * The JSON object a pac command prints after its banner — the form `pac model genpage list-connector-operations` and
+ * The JSON object a pac command prints after its banner - the form `pac model genpage list-connector-operations` and
  * `get-connector-schema` answer in:
  *   Connected as maker@contoso.onmicrosoft.com
  *   {"operations":[{"name":"GetItems","summary":"Get items"}]}

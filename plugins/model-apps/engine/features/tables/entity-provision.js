@@ -934,7 +934,7 @@ function lagCodeOf(err) {
 //   {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}\r\n--changesetresponse_1--\r\n--batchresponse_1--
 // The change set's boundary is the one its part declares; its FIRST part is split off at that boundary, its MIME headers and then the headers of
 // the HTTP response inside it are skipped (each ends at a blank line), and the body left is parsed as JSON. Only the `error.code` of that JSON
-// counts: an answer that is not in this shape, a part that is not a response, or a body that does not parse is no lag refusal — and neither is
+// counts: an answer that is not in this shape, a part that is not a response, or a body that does not parse is no lag refusal - and neither is
 // an error with no body at all (the SDK's word that a change set was rolled back). The message is never searched for a code.
 function batchLagCodeOf(err) {
   if (!err || err.code !== 'CONNECTION_ERROR' || err.statusCode !== 400 || typeof err.cause !== 'string') return null;
@@ -1300,7 +1300,7 @@ const ALREADY_EXISTS_CODES = Object.freeze({
   alternateKey: Object.freeze(new Set(['0x80060893'])),
   // POST RelationshipDefinitions of a 1:N. Live-captured, the create of a 1:N that exists (names replaced):
   //   HTTP 400 {"error":{"code":"0x80072551","message":"NavigationPropertyName contoso_project_contoso_task is not unique within an entity"}}
-  // NavigationPropertyAlreadyExists: the navigation property the create names after the relationship's schema name is already on the table —
+  // NavigationPropertyAlreadyExists: the navigation property the create names after the relationship's schema name is already on the table -
   // the declared relationship's, or another relationship's. None of the English words matched it, so such a relationship stopped the build in
   // every language. Also the reference's EntityRelationshipSchemaNameNotUnique, 0x8004432b, "A relationship with the specified name already
   // exists. Please specify a unique name." (not what the create of an existing 1:N was answered live), and the column codes above, for the
@@ -2215,7 +2215,7 @@ async function alternateKeyAheadOfLength({ runner, sdk, provision, entity, logic
     await alternateKeyStep({ runner, sdk, provision, entity, logical, key, languageCode });
   } catch (err) {
     // A key refused because another key of the table is over its columns (KEY_OVER_SAME_COLUMNS) was refused for its columns, not for its
-    // size: the stop says what to do about that, and the advice below — about the length of the name column — does not apply to it.
+    // size: the stop says what to do about that, and the advice below - about the length of the name column - does not apply to it.
     const refusedForItsColumns = causeChain(err).some((e) => serviceCodeOf(e) === KEY_OVER_SAME_COLUMNS);
     if (typeof warn === 'function' && !refusedForItsColumns) {
       const column = String(entity.primaryAttribute.schemaName).toLowerCase();
@@ -3408,7 +3408,7 @@ async function provisionSampleData(options) {
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
       keyFold = keyFoldOf(group, Object.keys(spec.sampleData).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName);
       const logical = e.schemaName.toLowerCase();
-      // #544: seed in waves when rows reference their OWN entity. `waves` is [[0,1,2,...]] — one
+      // #544: seed in waves when rows reference their OWN entity. `waves` is [[0,1,2,...]] - one
       // wave holding every row in order — unless a self-reference exists, so the common path below
       // is exactly the single call it has always been.
       const waves = selfReferenceWaves(logical, group.records, (i) => {

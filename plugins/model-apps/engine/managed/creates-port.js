@@ -266,7 +266,7 @@ function createCreatesPorts(host) {
   // (host/creates-port.js does).
   const take = portsOnUse('createCreatesPorts', host, HOST);
 
-  // mode: 'passthrough' — every kind is the plain pass-through (the build without createIdentity and without new feature declarations);
+  // mode: 'passthrough' - every kind is the plain pass-through (the build without createIdentity and without new feature declarations);
   //       'stable'      — the kinds in `protectedKinds` are allocated from `intents`; any other kind is the plain pass-through.
   function createCreatesPort({ mode = 'passthrough', protectedKinds = [], intents = [], newId } = {}) {
     const passthrough = take('createPassthroughCreates').createPassthroughCreates(newId === undefined ? {} : { newId });
@@ -379,8 +379,8 @@ function createCreatesPorts(host) {
   /**
    * The port for a plan's declared creates. Same call shape as every port:
    *   await creates.run({ kind, key, childKeys?, children?, actualRootId? }, async ({ id, childIds }) => checked)
-   * A request the catalog declares (routeIntent 'composite') is sent with its stable ids; any other request — a legacy sibling of a
-   * declared kind, a configuration or command create, an app theme — is the plain pass-through, exactly as without this port.
+   * A request the catalog declares (routeIntent 'composite') is sent with its stable ids; any other request - a legacy sibling of a
+   * declared kind, a configuration or command create, an app theme - is the plain pass-through, exactly as without this port.
    *
    * For a declared create the port:
    *   - reserves the root id (actualRootId wins over the derived id) and every child in `children` (creates-catalog.js
@@ -390,7 +390,7 @@ function createCreatesPorts(host) {
    *     send) first; a failure there sends nothing;
    *   - throws every stop it makes before execute (the reservation, a child it does not reserve, onAttempt) with `preSend: true`:
    *     the one certificate that nothing was sent. A throw from execute never carries it;
-   *   - calls `execute` exactly once — no retry, no read, no adoption;
+   *   - calls `execute` exactly once - no retry, no read, no adoption;
    *   - answers interpretCompositePush(checked); a throw is rethrown as the same object, annotated with `createAttempt`.
    * It protects a (kind, key) only, never a whole kind: `protects(kind)` without a key is false.
    */

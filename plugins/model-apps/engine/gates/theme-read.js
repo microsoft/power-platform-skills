@@ -121,7 +121,7 @@ function noteFailedRead(state, read, handed = {}) {
 }
 
 /**
- * The failed read of `state` — `{ operation, failure, count }`, plain data, or null. Only a required read that settled failed
+ * The failed read of `state` - `{ operation, failure, count }`, plain data, or null. Only a required read that settled failed
  * latches: a scope closed before its verdict (the run cancelled it, or its attempt is over) is not one by itself. A read it
  * refused at the view once closed settled failed there and was noted (refusedAtView); one it never made is no read at all.
  */
@@ -143,8 +143,8 @@ function incompleteRead(state, shape, reason, makeError) {
 }
 
 /**
- * A URL's parts the policy reads — `{ origin, root, path, select, filter }`, or null for a URL that is not under a Web API
- * root — from its origin, its path (percent-decoded here) and its `$select` and `$filter` (decoded by the caller's
+ * A URL's parts the policy reads - `{ origin, root, path, select, filter }`, or null for a URL that is not under a Web API
+ * root - from its origin, its path (percent-decoded here) and its `$select` and `$filter` (decoded by the caller's
  * parser). Each route parses with its host's URL parser (the ambient one with Node's URL; the explicit one through the
  * client's url port), and both end here.
  */
@@ -171,7 +171,7 @@ function formDecode(text) {
 }
 
 /**
- * The value of the first `name` parameter of `search` (a URL's query, `?` and all, or ''), or null — what
+ * The value of the first `name` parameter of `search` (a URL's query, `?` and all, or ''), or null - what
  * `new URL(url).searchParams.get(name)` answers, without the host's URL: the query split on `&`, an empty piece skipped,
  * each split at its first `=`, both sides decoded (formDecode) and UTF-8 read with each ill-formed sequence replaced.
  * https://url.spec.whatwg.org/#concept-urlencoded-parser
@@ -367,7 +367,7 @@ function judgeSetting(body, path) {
 
 /**
  * The answer the SDK is handed for a GET of `url` that `response` answered, judged for the operation `state`: a read the
- * policy does not judge (not one of its shapes, or not a 2xx answer — a status the SDK reports stays the SDK's) is
+ * policy does not judge (not one of its shapes, or not a 2xx answer - a status the SDK reports stays the SDK's) is
  * `response` itself; a judged collection is read to its end through `nextPage(link)` and answered as ONE page with every
  * row and no continuation; a read that cannot be placed throws `incompleteRead`. `partsOf(url)` splits a URL (apiParts).
  * The steps, and the order of the checks, are the ambient guard's `get` (scripts/host/app-theme-reads.js), with one

@@ -15,9 +15,9 @@ const {
 } = require('./genpage-plan-semantics.js');
 const { PLAN_PROVENANCE_PORTS } = require('../../contract/plan-provenance-ports.js');
 // What a plan document targets.
-//   create:  the Pages table's File column — `## Pages` in the written plan, `### Pages (N total)`
+//   create:  the Pages table's File column - `## Pages` in the written plan, `### Pages (N total)`
 //            in the preview.
-//   edit:    the page id — `- **Page ID:** <guid>` in the written edit plan, and
+//   edit:    the page id - `- **Page ID:** <guid>` in the written edit plan, and
 //            `- **File:** <guid>/page.tsx` in the preview's `### Current State`.
 // Returns { kind, targets } or null when the document names neither.
 //

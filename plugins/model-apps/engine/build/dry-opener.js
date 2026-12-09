@@ -114,9 +114,9 @@ function createDryOpener({ env, closed, task, store, capture } = {}) {
    * The root's pin of a view or chart create to the draft it made, over the run's one bound barrier (gate-run.js
    * `materialisedHook`; the write root bound that barrier once when it was made, and nothing here binds another). The answer,
    * `(child, { kind, id, artifact })`, is for the root's own view and chart creation port: `child` is the create child it opened
-   * for the reserved row, never one a family names. Each call checks, before the hook is entered, the lease, then the store —
+   * for the reserved row, never one a family names. Each call checks, before the hook is entered, the lease, then the store -
    * none latched refuses protected-store-missing, whatever the build's eligibility, because the run's hook pins nothing and answers
-   * nothing without one — then the kind and the row. The hook's evidence (`prepare`) reads the local draft first, over the child's
+   * nothing without one - then the kind and the row. The hook's evidence (`prepare`) reads the local draft first, over the child's
    * own provision workspace fixed to that kind and row (`localDraft`, the `readers` part's: true only for the pending draft this
    * build made, hashed as `artifact` is), and only then works out the body the push must carry (the dry create over the same
    * artifact); a draft that is not that one is refused create-local-draft-changed before anything is worked out, pinned or sent.

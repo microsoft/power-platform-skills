@@ -11,7 +11,7 @@
 // The set is Griffel's own UNSUPPORTED_CSS_PROPERTIES (packages/core/src/constants.ts in https://github.com/microsoft/griffel, read from @griffel/core 1.19 and
 // 1.20): exactly these ten. Griffel's guide describes the limit for three of them, `borderColor`, `borderStyle` and `borderWidth`, and suggests its `shorthands.*`
 // helpers (https://griffel.js.org/react/guides/limitations, "Some of CSS shorthands are not supported"); the page its runtime message points to is
-// https://aka.ms/griffel-css-shorthands. Every other shorthand (`padding`, `margin`, `border`, `gap`, `borderRadius`, `outline`, …) IS supported
+// https://aka.ms/griffel-css-shorthands. Every other shorthand (`padding`, `margin`, `border`, `gap`, `borderRadius`, `outline`, ...) IS supported
 // and is not reported. The check is deliberately this narrow: a key Griffel accepts must never be refused.
 //
 // WHAT IS CHECKED, and what is not:
@@ -355,7 +355,7 @@ function declaresFunction(mask, at) {
 // inline object that is its first argument — -1 where that is not an object literal, and `close` is -1 where the call is never closed; [argFrom, argTo) is the first
 // argument, whatever it is. A name is read whole
 // (`notmakeStyles` is another name) and as a member only of a Griffel namespace import (`this.makeStyles(…)` is not Griffel's). TypeScript type arguments are
-// skipped: `makeStyles<'root'>({ … })`. A call with no argument reads nothing and is left out.
+// skipped: `makeStyles<'root'>({ ... })`. A call with no argument reads nothing and is left out.
 function styleFunctionCalls(mask, src, match, angles) {
   const { local, namespaces } = styleFunctionBindings(mask, src);
   const calls = [];
@@ -400,7 +400,7 @@ function styleFunctionCalls(mask, src, match, angles) {
 // block, a class, an argument, an array or an object, where the same name can be a different hook in each — every function may have its own `useStyles`):
 //   const usePanel = makeStyles({ … })           export const usePanel = …        let and var; parentheses around the call are allowed
 //   const usePanel: Hook = makeStyles({ … })     a type annotation is read through, whatever is in it: its name is the type's, not the hook's (`Hook`)
-//   usePanel = makeStyles(…)                     an assignment
+//   usePanel = makeStyles(...)                     an assignment
 //   hooks.panel = makeStyles(…)                  a property of a name, written out: `hooks.panel`
 // Anything else is not proved: a default export, an argument, an object member, a function that returns the call, a computed or compound target (`hooks[x] =`, `||=`), a local of a function, a block or a class, a
 // declaration list the lexer cannot read — and a name that two calls of the page share (griffelStyleProblems). The order of a call among the others is no proof either: with the hooks reordered the same
@@ -1275,20 +1275,20 @@ function unreadMessage(kind, name, value) {
  * @returns {{ calls: number, frontier: null | { line: number, column: number, kind: string },
  *             problems: Array<{ code: string, property?: string, line: number, column: number, longhands?: string[], within?: string[], value?: string, message: string }> }}
  *   `calls` is how many makeStyles calls with an inline object were read. A problem is
- *     `unsupported-shorthand` — a key Griffel drops, with the line and column of the key, the longhands to write, `within`: the slot, selectors and at-rules the key sits under
+ *     `unsupported-shorthand` - a key Griffel drops, with the line and column of the key, the longhands to write, `within`: the slot, selectors and at-rules the key sits under
  *                               (`["root", ":hover"]`), and `value`: what the key is set to, as written (`"red"` for either quoting of the string red, `tokens.colorBrandStroke1` for an
- *                               expression — nothing is evaluated), `owner`: the makeStyles call the key is in (`usePanel`: the name its hook is bound to at the top of the page, read through a type
- *                               annotation, or `hooks.panel` for a property — or null for a call the page does not prove a name for: in a function, an argument, a default export, or a name two calls share),
- *                               `branch`: which of that call's style objects, where a condition chooses between two (`dark ? { … } : { … }`; 0 for the first, and for a call with one), and `arms`: which
- *                               of the objects written in each value below it the key is in, level by level (`dark ? { … } : { … }` in a slot, a selector's value or a spread; a spread or a computed key
+ *                               expression - nothing is evaluated), `owner`: the makeStyles call the key is in (`usePanel`: the name its hook is bound to at the top of the page, read through a type
+ *                               annotation, or `hooks.panel` for a property - or null for a call the page does not prove a name for: in a function, an argument, a default export, or a name two calls share),
+ *                               `branch`: which of that call's style objects, where a condition chooses between two (`dark ? { ... } : { ... }`; 0 for the first, and for a call with one), and `arms`: which
+ *                               of the objects written in each value below it the key is in, level by level (`dark ? { ... } : { ... }` in a slot, a selector's value or a spread; a spread or a computed key
  *                               is told by its order among those of its object: `["0", "s1:0"]` is the first object of the second spread in the first object of the slot's value). Together they tell the same
  *                               key, still there and set to the same, from a new or a changed one when a page is compared with an earlier version of itself;
- *     `unread-style-object`     — a style object the checker cannot see, so it cannot say what keys it holds: the call's own (`makeStyles(styles)`), a slot's or a selector's that is
+ *     `unread-style-object`     - a style object the checker cannot see, so it cannot say what keys it holds: the call's own (`makeStyles(styles)`), a slot's or a selector's that is
  *                               not written inline (a getter's included), or a spread of anything but an inline object or a trusted Griffel helper; a getter that runs, whatever
  *                               key it defines (its code may change what Griffel reads); or a computed key it
  *                               cannot read, which may be one of the ten (see the header); with `within` where it is;
- *     `unverifiable-style-call` — the lexer guessed what a `/` or `<` was before the call or inside it, so a key in it cannot be said to be there or not (see the header);
- *     `unbalanced-style-call`   — the call's brackets do not balance, as in a page that is cut off.
+ *     `unverifiable-style-call` - the lexer guessed what a `/` or `<` was before the call or inside it, so a key in it cannot be said to be there or not (see the header);
+ *     `unbalanced-style-call`   - the call's brackets do not balance, as in a page that is cut off.
  *   `frontier` is where the lexer first guessed, or null for a page it read without one.
  */
 function griffelStyleProblems(source) {
@@ -1390,17 +1390,17 @@ const isShorthandProblem = (problem) => problem.code === 'unsupported-shorthand'
 /**
  * Which of `problems` the page's deployed version already had. `deployed` is that version's problems (griffelStyleProblems of the source that was deployed). A key counts as already
  * there only when the deployed page has the same key set to the same value in the same place: the slot, selectors and at-rules it sits under (`within`), of the same makeStyles call (`owner`),
- * the same branch of its style object (`branch`) and the same arm of every condition below it (`arms`). Every call has a `root` slot, and a condition can choose between two objects that both have one — at
- * the call, in a slot, under a selector, in a spread — so a place told by `within` alone would take a key removed from one call or arm and set to the same value in another for the one the page already had;
- * the call and the arms say it is a new one. The call is told by the name its hook is bound to at the top of the page — through a type annotation, or a property it is assigned to — so hooks that swap
+ * the same branch of its style object (`branch`) and the same arm of every condition below it (`arms`). Every call has a `root` slot, and a condition can choose between two objects that both have one - at
+ * the call, in a slot, under a selector, in a spread - so a place told by `within` alone would take a key removed from one call or arm and set to the same value in another for the one the page already had;
+ * the call and the arms say it is a new one. The call is told by the name its hook is bound to at the top of the page - through a type annotation, or a property it is assigned to - so hooks that swap
  * places in the file keep their keys; a call the page does not prove a name for (in a function, an argument, a default export, or a name two calls share) is nobody's: it has no earlier self to be matched with,
- * and its keys are new. Where the correspondence cannot be shown — another name, another arm — the key is new, never inherited. A key set in another place is a
- * new one even when the deployed page held the same value somewhere else — an edit that removes a key in one place and sets it to the same value in another has added a key where there was
+ * and its keys are new. Where the correspondence cannot be shown - another name, another arm - the key is new, never inherited. A key set in another place is a
+ * new one even when the deployed page held the same value somewhere else - an edit that removes a key in one place and sets it to the same value in another has added a key where there was
  * none: Griffel drops it just the same, so the page would show none of what the edit meant, which is what this check exists to stop. (A slot that was renamed, or a rule that was moved under
  * another selector, is that too: the source cannot say a rename from a removal and an addition, and the cost of the wrong guess is a key that ships without its style. The way on is the same
- * as for any new key — delete it, or write the longhands.) A key given ANOTHER value in the same place is a new one for the same reason (a value is compared as written — `value` of the problem
- * — and nothing is evaluated). Each key of the deployed page is spent once, so a second `borderColor` where there was one is new. A problem that is not a shorthand — a call the checker cannot
- * read — is never "already there": what it hides cannot be compared with anything.
+ * as for any new key - delete it, or write the longhands.) A key given ANOTHER value in the same place is a new one for the same reason (a value is compared as written - `value` of the problem
+ * - and nothing is evaluated). Each key of the deployed page is spent once, so a second `borderColor` where there was one is new. A problem that is not a shorthand - a call the checker cannot
+ * read - is never "already there": what it hides cannot be compared with anything.
  * @returns {{ added: object[], inherited: object[] }} the problems the deployed page did not have, and those it did, each in source order
  */
 function griffelProblemsNotIn(problems, deployed) {
@@ -1446,7 +1446,7 @@ const SURFACES = {
  * @param {string} o.subject   what the sentence starts with: `page "Detail"`, or the path of the file
  * @param {string} o.command   the checker command that lists every problem, with its path quoted as a shell needs it
  * @param {string} [o.note]    one more sentence before the way on, such as why this page is held to the check
- * A key Griffel drops is worded as such, with both ways out (SHORTHAND_REMEDIES). A call the checker could not read is NOT said to write CSS Griffel drops — it may not — but to be one
+ * A key Griffel drops is worded as such, with both ways out (SHORTHAND_REMEDIES). A call the checker could not read is NOT said to write CSS Griffel drops - it may not - but to be one
  * the check could not read, with what to change in the code; where a page has both, the keys come first.
  */
 function describeGriffelRefusal(problems, file, { surface, subject, command, note = '' }) {
@@ -1490,8 +1490,8 @@ const STANDING = {
 };
 
 /**
- * The text of a warning: `problems` of one page that the run goes on with, because it ships nothing new (see above). Same arguments as describeGriffelRefusal, with `standing` — one
- * of STANDING's keys — in place of `note`. It says that the page renders without the key today, both ways out, and that the check still stops a change that adds one.
+ * The text of a warning: `problems` of one page that the run goes on with, because it ships nothing new (see above). Same arguments as describeGriffelRefusal, with `standing` - one
+ * of STANDING's keys - in place of `note`. It says that the page renders without the key today, both ways out, and that the check still stops a change that adds one.
  */
 function describeGriffelWarning(problems, file, { surface, subject, standing, command }) {
   const words = SURFACES[surface];

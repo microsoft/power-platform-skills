@@ -64,9 +64,9 @@ function urlIdentity(url) {
  * The comparable identity of a subarea's navigation TARGET, or undefined when it has none.
  *
  * Like the SDK's own `subAreaTargetKey` (its duplicate check): `(type, target)`, GUIDs normalized,
- * logical names case-folded — except a URL, which keeps the case of its path and query (urlIdentity).
+ * logical names case-folded - except a URL, which keeps the case of its path and query (urlIdentity).
  * Neither the SubArea `Id` nor its title says where an entry navigates, so neither can identify it
- * across a download → edit → build round trip.
+ * across a download -> edit -> build round trip.
  */
 function subAreaTargetKey(sub) {
   if (!sub || typeof sub !== 'object') return undefined;
@@ -97,17 +97,17 @@ const rawAttr = (node, key) => {
 
 /**
  * Make an ADOPTED node's bag carry the title the spec asks for at the SDK's language, which the SDK
- * will not do on its own for a node that has a bag. Its rebuild patches the `<Title LCID="…">` inside
+ * will not do on its own for a node that has a bag. Its rebuild patches the `<Title LCID="...">` inside
  * an EXISTING `<Titles>` (adding the entry when missing), but it only synthesizes the wrapper for a
  * from-scratch node, and it reads an empty typed title as "no edit". So:
  *   - a title where the live node has no `<Titles>` at all: an empty wrapper is added first in the
  *     node (where the SDK puts a synthesized one) for the SDK to fill;
  *   - no title where the live node has one at this language: that `<Title>` is dropped, and the other
- *     languages' titles are kept — the bag-less write this replaces dropped every language. Only an
+ *     languages' titles are kept - the bag-less write this replaces dropped every language. Only an
  *     entry whose title the spec's baseline shows the author took out ever reaches this: a node the
  *     spec merely says nothing about keeps its title (adoptLiveSitemap).
  * Bag children are `{ i, node }` with absolute child indices (modeled children fill the gaps), so an
- * insertion shifts every index after it up, and a removal shifts every index after it down — or a
+ * insertion shifts every index after it up, and a removal shifts every index after it down - or a
  * modeled child would fill the vacated slot ahead of the kept ones, e.g. a `<SubArea>` written before
  * the group's `<Descriptions>`, which the sitemap schema does not allow.
  */
@@ -149,7 +149,7 @@ const isPlatformDefault = (specEntry, field, liveValue) => specEntry.type === 'G
 /**
  * Whether a rebuild KEEPS a live nav entry's `field` rather than writing the spec's value: the spec
  * still has the value its baseline (`base`, from chromeByTargetKey) recorded for the entry and the
- * environment no longer does — so the change was made there, after the baseline, and the spec is
+ * environment no longer does - so the change was made there, after the baseline, and the spec is
  * stale for that field rather than asking for it. (The spec and live values then differ, too.) The one
  * rule both the build and `--verify` apply, so verify accepts exactly what the build kept.
  */
@@ -166,12 +166,12 @@ function keepsLiveValue(field, specValue, liveValue, base) {
  * carries the live `id` and `bag`; the rest are new and keep appDef's ids, renamed only where one
  * would collide with an adopted id. `notes` lists what happened to existing nodes, for the build to
  * report (`node` is 'area' | 'group' | 'subArea'):
- *   { kind: 'kept', node, target, field, live, spec }    — see `baseChrome`
- *   { kind: 'kept', node, target, field: 'title', live, spec: '', unspecified: true } — the spec gives
+ *   { kind: 'kept', node, target, field, live, spec }    - see `baseChrome`
+ *   { kind: 'kept', node, target, field: 'title', live, spec: '', unspecified: true } - the spec gives
  *                                                          the node no title, so the live one stays
- *   { kind: 'changed', node, target, field, live, spec, intended? } — the build changes this value;
+ *   { kind: 'changed', node, target, field, live, spec, intended? } - the build changes this value;
  *                                                          `intended` when the baseline shows the spec did
- *   { kind: 'replaced', node, target, live, unlabelled, empty } — an area or group with no entries whose title
+ *   { kind: 'replaced', node, target, live, unlabelled, empty } - an area or group with no entries whose title
  *                                                          the rebuild does not keep: the spec's `unlabelled` empty
  *                                                          nodes could not be matched one to one to the environment's
  *                                                          `empty` ones, and is written as new (see the passes below)
@@ -179,12 +179,12 @@ function keepsLiveValue(field, specValue, liveValue, base) {
  * A node's title the spec does not state is KEPT, never cleared. An empty label or title says nothing:
  * the download of an environment whose base language is not 1033 once wrote every one empty, and an
  * author who leaves a title out has not asked for the title to go either. The exception is an ENTRY
- * (subarea) whose title the spec's baseline shows the spec used to state — the author took it out, an
+ * (subarea) whose title the spec's baseline shows the spec used to state - the author took it out, an
  * edit like any other, so it is applied. Areas and groups have no target to find a baseline by, so
  * theirs are always kept; state a title to change one.
  *
  * `opts.baseChrome` (optional) maps a subarea target key to `{ title, icon, vectorIcon }` as the spec
- * last applied to — or downloaded from — this environment described it. With it, a value the spec
+ * last applied to - or downloaded from - this environment described it. With it, a value the spec
  * has NOT changed since then but the environment HAS (a rename in the designer after the download)
  * is kept, not silently reverted: the spec is stale for that field, not asking for a change. Without
  * a baseline there is no telling the two apart, so the spec wins and the change is reported.
@@ -465,7 +465,7 @@ function specSubAreas(spec) {
 
 /**
  * The target key (see subAreaTargetKey) an App Spec subarea navigates to in one environment. A table
- * or URL target is in the spec itself; a dashboard (named) or a page (by key — schemaVersion 2, which
+ * or URL target is in the spec itself; a dashboard (named) or a page (by key - schemaVersion 2, which
  * every loaded spec and every baseline is migrated to) takes its id from `ids`:
  * `{ dashboards: { <name>: id }, pages: { <key>: id } }`. Undefined without a target or an id.
  */
@@ -480,10 +480,10 @@ function specSubAreaTargetKey(s, ids = {}) {
 
 /**
  * The chrome (`title`, `icon`, `vectorIcon`) a BASELINE spec gives each nav entry, keyed by the target
- * key the entry has in this environment — the key `adoptLiveSitemap` matches live entries by.
+ * key the entry has in this environment - the key `adoptLiveSitemap` matches live entries by.
  *
  * A dashboard or page takes its id from the ids the baseline RECORDED for this environment
- * (`__deployedIds`, written with it — see deployed-baseline.js) before `ids`, the ids this build (its
+ * (`__deployedIds`, written with it - see deployed-baseline.js) before `ids`, the ids this build (its
  * `result.created`) or verify resolved: after the author renames a dashboard in the spec, as the
  * build's warning asks, the baseline still names it by the old name, and only the recorded id still
  * connects it to the live entry. The spec's own `dashboardId` / `pageId` are never read: a spec

@@ -135,29 +135,29 @@ function position(xml, at) {
 }
 
 /**
- * Reads `xml` as one XML document and answers with the elements whose names `wanted` accepts — all of them, or none.
+ * Reads `xml` as one XML document and answers with the elements whose names `wanted` accepts - all of them, or none.
  *
- *   readXmlElements('<SiteMap><Area><Group><SubArea GenPageId="…"/></Group></Area></SiteMap>', (name) => name === 'SubArea')
- *     → { ok: true, elements: [ { name: 'SubArea', path: 'SiteMap/Area/Group', attrs: { GenPageId: '…' } } ] }
+ *   readXmlElements('<SiteMap><Area><Group><SubArea GenPageId="..."/></Group></Area></SiteMap>', (name) => name === 'SubArea')
+ *     -> { ok: true, elements: [ { name: 'SubArea', path: 'SiteMap/Area/Group', attrs: { GenPageId: '...' } } ] }
  *   readXmlElements('<SiteMap/><SiteMap/>', () => true)
- *     → { ok: false, detail: 'a second root element (a document has exactly one), at line 1, column 11' }
+ *     -> { ok: false, detail: 'a second root element (a document has exactly one), at line 1, column 11' }
  *
  * `path` is the names of the element's ancestors, outermost first, joined with "/" ('' for the root element); no name has a "/", so it says where the element
  * is without ambiguity. The paths are built after the document has been read to its end, so a document that is refused costs time in proportion to its length. `attrs` has no prototype and holds each attribute's value as an XML parser gives it: references decoded, and a tab, a line end or a
- * carriage return in the text of the value (not one written as `&#9;`) a space (https://www.w3.org/TR/xml/#AVNormalize). Names are exact — XML is case-sensitive —
+ * carriage return in the text of the value (not one written as `&#9;`) a space (https://www.w3.org/TR/xml/#AVNormalize). Names are exact - XML is case-sensitive -
  * and a namespace prefix is part of the name.
  *
  * With `{ spans: true }` each element also says where it is in `xml`: `start` is the index of its "<", and `end` the index just past the end of its empty-element
- * tag ("/>") or of its end tag (">"), so `xml.slice(start, end)` is the element, its content included — for a caller that takes elements out of the text (a "<" in
+ * tag ("/>") or of its end tag (">"), so `xml.slice(start, end)` is the element, its content included - for a caller that takes elements out of the text (a "<" in
  * a comment, a CDATA section, a processing instruction is never one, and an attribute value holds none). Without it, an element has those three keys and no other.
  *
  *   readXmlElements('<labels><label languagecode="3082" /></labels>', (name) => name === 'label', { spans: true })
- *     → { ok: true, elements: [ { name: 'label', path: 'labels', attrs: { languagecode: '3082' }, start: 8, end: 37 } ] }
+ *     -> { ok: true, elements: [ { name: 'label', path: 'labels', attrs: { languagecode: '3082' }, start: 8, end: 37 } ] }
  *
  * Two more options are for a caller that reads a document it does not trust to be the shape it expects (engine/verify/translation-labels.js reads a translation export
  * with them); without them nothing changes:
  *   - `maxDepth`: the deepest an element may be (the root is at depth 1). Each element answered carries its `path`, the names of its ancestors, so a document
- *     nested deep and asked for at every level costs the SQUARE of its depth: some 140 KB of `<a><a>…` exhaust the heap of the process that reads them. A
+ *     nested deep and asked for at every level costs the SQUARE of its depth: some 140 KB of `<a><a>...` exhaust the heap of the process that reads them. A
  *     document nested deeper is refused at the start tag of the first element that goes over, before that element is read.
  *   - `elementOnly`: a function of an element's name that says the element holds elements and white space only (a spreadsheet's Table, Row and Cell). Text, a
  *     reference, a CDATA section, a comment or a processing instruction directly inside such an element is refused: what a caller that reads elements skips
@@ -167,7 +167,7 @@ function position(xml, at) {
  * @param {(name: string) => boolean} wanted decides which elements are answered, by their names as written
  * @param {{ spans?: boolean, maxDepth?: number, elementOnly?: (name: string) => boolean }} [options]
  * @returns {{ ok: true, elements: { name: string, path: string, attrs: Object<string, string>, start?: number, end?: number }[] } | { ok: false, detail: string }}
- * @throws {TypeError} when `maxDepth` is given and is not a whole number of at least 1, or `elementOnly` is given and is not a function — a mistake of the
+ * @throws {TypeError} when `maxDepth` is given and is not a whole number of at least 1, or `elementOnly` is given and is not a function - a mistake of the
  *   caller, which must not read as "no bound"
  */
 function readXmlElements(xml, wanted, options) {

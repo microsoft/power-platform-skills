@@ -179,7 +179,7 @@ const startsDiffer = (read, recorded) => !!read && isStartToken(read.token) && i
  * Whether the process that made `stamp` is gone, judged on this machine and by this process.
  * @returns {{ state: 'gone' | 'alive' | 'unknown', reason: string }}
  *   gone     provably not running: the pid is free, or Linux shows another process (or a zombie) in it
- *   alive    a process runs under the pid and nothing says it is not the maker — including this process itself
+ *   alive    a process runs under the pid and nothing says it is not the maker - including this process itself
  *   unknown  not decidable here (another machine or platform, a pid namespace that is not the same or that either side cannot name; a stamp that is missing, damaged or
  *            not understood)
  */

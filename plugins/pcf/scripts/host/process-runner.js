@@ -201,7 +201,7 @@ function invocation(name, args = [], { platform = process.platform, env = proces
   }
   // The command line is written out in full, and `windowsVerbatimArguments` stops libuv from quoting
   // it a second time. This is the shape Node's own `shell: true` produces — `/d /s /c "<line>"`, where
-  // /s strips exactly the outer pair of quotes — with the difference that the shim is quoted by
+  // /s strips exactly the outer pair of quotes - with the difference that the shim is quoted by
   // absolute path and every argument has already been checked. /d skips AutoRun commands; /v:off
   // keeps `!` literal even where delayed expansion is on by default.
   // See: https://learn.microsoft.com/windows-server/administration/windows-commands/cmd
@@ -294,20 +294,20 @@ function runTreeSync(name, args, options, deps) {
 const TREE_CLOSE_GRACE_MS = 5000;
 
 /**
- * spawnResultSync's asynchronous twin, for a call that may have to be ENDED: the same result — `{ status, signal, stdout, stderr, error? }`, never rejecting, a launch
- * failure through `error` — and the options `encoding`, `maxBuffer` and `timeout` of spawnSync, but a call that outlasts its `timeout` has its WHOLE process tree ended
+ * spawnResultSync's asynchronous twin, for a call that may have to be ENDED: the same result - `{ status, signal, stdout, stderr, error? }`, never rejecting, a launch
+ * failure through `error` - and the options `encoding`, `maxBuffer` and `timeout` of spawnSync, but a call that outlasts its `timeout` has its WHOLE process tree ended
  * (killProcessTree) before the call settles. spawnSync cannot do that: it ends only the process it started, and on Windows that is cmd.exe running a batch launcher
- * (`pac.cmd`), whose child — the program that is actually working, and may be importing a solution — goes on running after the call has reported that it timed out.
+ * (`pac.cmd`), whose child - the program that is actually working, and may be importing a solution - goes on running after the call has reported that it timed out.
  * The result of a call that was ended has `error.code` `ETIMEDOUT`; one that wrote past `maxBuffer` was ended too, with `ENOBUFS`.
  *
  * What such an error says about the process is `error.containment`, and a caller must not claim more than it says. `'confirmed'`: the pipes closed after the kill, so nothing that was holding them
- * is left — the call's process and every process that held its output were stopped. That is ALL it proves: a process the call started that never held the pipes (detached, with streams of its
+ * is left - the call's process and every process that held its output were stopped. That is ALL it proves: a process the call started that never held the pipes (detached, with streams of its
  * own) is not covered, and can outlive the kill unnoticed, so a message says "pac and every process that held its output were stopped" (host/pac-fallback.js stopClaim) and not that the tree is gone.
  * `'unconfirmed'`: the wait for the pipes (TREE_CLOSE_GRACE_MS) ran out first, so a process the call started still holds them and may
- * still be running — the case killProcessTree cannot reach, because it will not end a tree by the pid of a launcher that has already exited (the number may be another process's
+ * still be running - the case killProcessTree cannot reach, because it will not end a tree by the pid of a launcher that has already exited (the number may be another process's
  * by then) and what that launcher started has been re-parented, out of every tree that can be walked from a live pid. `error.pid` is the process the call started, when it has one:
  * for an unconfirmed ending that process is usually gone, and the survivor's own id is not known.
- * `deps.signal` (an AbortSignal) ends the call the same way when it aborts — the tree first, then the same bounded wait for the pipes — with `error.code` `ABORT_ERR`; an
+ * `deps.signal` (an AbortSignal) ends the call the same way when it aborts - the tree first, then the same bounded wait for the pipes - with `error.code` `ABORT_ERR`; an
  * aborted signal starts nothing. It is not handed to Node's spawn, whose own abort would end only the launcher, as its `timeout` would.
  * `deps` are the seams of `invocation`, plus `killTree` and `clock` ({ setTimeout, clearTimeout }) for a test.
  */

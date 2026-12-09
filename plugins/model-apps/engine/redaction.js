@@ -478,12 +478,12 @@ function openReading({ redactor, full, onWarning, scope: given }) {
 }
 
 /**
- * The envelope run() returns, handed over: ONE hand-over of all its pieces (see the head of this file), read by `scope` — the
+ * The envelope run() returns, handed over: ONE hand-over of all its pieces (see the head of this file), read by `scope` - the
  * run's, or one opened for a refusal made before the request was admitted, read with no token by the same three steps. `ownOp`
  * says the envelope's `op` is a registered operation's id; in a refusal made before the request was admitted it is the caller's
  * text, said back, and is read. The cause is a piece once the run has obtained a token (left out when it cannot be made plain);
  * before that the engine does not look into it, and hands over in its place the failure's code when it is one of the engine's
- * listed codes (support/refusal.js listedCode: one look at an own data member) — read like any text, as a piece.
+ * listed codes (support/refusal.js listedCode: one look at an own data member) - read like any text, as a piece.
  */
 function deliverAnswer(envelope, scope, ownOp, answers = null) {
   const pieces = [];
@@ -517,7 +517,7 @@ function deliverAnswer(envelope, scope, ownOp, answers = null) {
 }
 
 /**
- * What run() rejects with, under full diagnostics: an error made here, now — never the one that was thrown: neutral words with
+ * What run() rejects with, under full diagnostics: an error made here, now - never the one that was thrown: neutral words with
  * `label` (the thrown failure's listed code, when `finish` read it unchanged). What was thrown is not looked into, nor recognised by
  * what it is (an error the engine made, from this run or another, too): the engine cannot tell a host's function that threw from a
  * defect of its own without reading it, and what the run latched is known by where it happened (see A FAILURE).
@@ -526,14 +526,14 @@ const rejection = (label) => (label === undefined ? fixed('RUN_FAILED') : fixed(
 
 /**
  * The fixed envelope a failed safe run answers (safe-envelope.js fallbackEnvelope, with what its publication is known to have
- * done): constants and the engine's own facts, read by the rule alone — the redactor is not asked, and may be what failed.
+ * done): constants and the engine's own facts, read by the rule alone - the redactor is not asked, and may be what failed.
  */
 const fixedAnswer = (envelope, scope) => ({ ...envelope, error: scope.own({ ...envelope.error }, 'text') });
 
 /**
- * THE ONE FINAL HAND-OVER of an embedding run (create-with-profile.js run): every answer passes it — an operation's, a refusal
- * made before admission, a full rejection and a safe fallback. It reads everything that could call back into the engine first —
- * the outcome, a thrown failure's label, the answer a refused value makes — then decides ONCE (`decide`): the reading's failure,
+ * THE ONE FINAL HAND-OVER of an embedding run (create-with-profile.js run): every answer passes it - an operation's, a refusal
+ * made before admission, a full rejection and a safe fallback. It reads everything that could call back into the engine first -
+ * the outcome, a thrown failure's label, the answer a refused value makes - then decides ONCE (`decide`): the reading's failure,
  * else that refusal, else what was read or thrown. Nothing after that decision calls the host or awaits (see A FAILURE).
  * @param {object | null} outcome the envelope the run settled, or null when it threw
  * @param {unknown} thrown what was thrown when it threw

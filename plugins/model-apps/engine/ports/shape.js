@@ -301,7 +301,7 @@ function ownArray(value, at, problems, { max = DEFAULT_MAX_ITEMS } = {}) {
 }
 
 /**
- * A deep, frozen copy of a JSON-like plain value — null, a boolean, a string, a finite number, a plain object or a list of them —
+ * A deep, frozen copy of a JSON-like plain value - null, a boolean, a string, a finite number, a plain object or a list of them -
  * no deeper than `depth` and with at most DEFAULT_MAX_ITEMS values in all, or undefined when it is anything else (a function, a
  * symbol, an accessor, a class instance, a cycle). Used for the engine's own descriptions handed to a host (a claim's target and
  * principal), so what was checked is exactly what is sent. Adds no problem itself: the caller names the field.

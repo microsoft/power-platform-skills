@@ -101,7 +101,7 @@ const guards = (scope) => (scope ? { look: scope.look, unread: scope.unread } : 
 
 /**
  * The safe answer to a throw from `op`'s implementation: the code, what is known about the target, and a message that names only
- * the operation — or, when the host handed in the maker SDK and the throw is one of its errors, the SDK's code and the message the
+ * the operation - or, when the host handed in the maker SDK and the throw is one of its errors, the SDK's code and the message the
  * engine pins for it (sdk-safe-codes.json, generated from the SDK's own table and checked against it in the tests). Nothing is read
  * from the thrown value except through the SDK's projection, of which only own data properties of the documented primitive types are
  * read, and every step that could throw (an instanceof on a Proxy, a getter, a projection that fails) falls back to the generic

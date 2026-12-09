@@ -118,7 +118,7 @@ function pinPorts(ports, op, input, checkMembers = false, touch = () => {}) {
 }
 
 /**
- * The run's facts (services.js, snapshot.js runFacts) with each function among them — the host's URL parser, its decoder — counted as
+ * The run's facts (services.js, snapshot.js runFacts) with each function among them - the host's URL parser, its decoder - counted as
  * contact (`touch`) when called, as a port's are: the values are the host's, so calling one runs code the engine does not own.
  */
 function countedFacts(facts, touch) {
@@ -132,16 +132,16 @@ function countedFacts(facts, touch) {
 /**
  * Whether this run of `op` does credential work: the operation declares that its tokens go to one capability's port (`op.tokens`),
  * and this input needs that port. Only such a run reads the token source, snapshots the identity, or reads the host's redactor; any
- * other run — every inline author's — never touches them, so a broken credential setup cannot fail work that sends nothing.
+ * other run - every inline author's - never touches them, so a broken credential setup cannot fail work that sends nothing.
  */
 const usesTokens = (op, input) => typeof op.tokens === 'string' && requiredCapabilities(op, input).includes(op.tokens);
 
 /**
- * The context an operation's run() is handed: frozen, and holding only what its descriptor declares — so no operation can reach a
+ * The context an operation's run() is handed: frozen, and holding only what its descriptor declares - so no operation can reach a
  * view (the services' facts, the run's tokens, the warning sink) it did not say it needs, and the crossings ratchet sees each one.
- *   input, copy — always;  ports — when it declares a capability or legacy members;  facts — when it declares a service;
- *   tokens      — when this run does credential work (usesTokens) and the host gave a token source;
- *   warn, failure (with CODES), safe — when listed in `uses`.
+ *   input, copy - always;  ports - when it declares a capability or legacy members;  facts - when it declares a service;
+ *   tokens      - when this run does credential work (usesTokens) and the host gave a token source;
+ *   warn, failure (with CODES), safe - when listed in `uses`.
  */
 function operationContext(op, views) {
   const uses = op.uses || [];

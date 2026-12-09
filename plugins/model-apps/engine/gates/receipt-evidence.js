@@ -33,7 +33,7 @@ const DATAVERSE_ERROR_CODE = /^0x[0-9a-f]{8}$/i;
 const FORM_CREATE = [/^\/api\/data\/v9\.[02]\/systemforms$/i, /\/systemforms\/?$/i, 'formid'];
 const VIEW_CREATE = [/^\/api\/data\/v9\.[02]\/savedqueries$/i, /\/savedqueries\/?$/i, 'savedqueryid'];
 // An `OData-EntityId` naming a systemforms row, e.g.
-//   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(0b7c…)
+//   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(0b7c...)
 const ENTITY_ID = /\/systemforms\((\{?[0-9a-f-]{36}\}?)\)\/?$/i;
 
 // A header of a request or a reply by its name in any case, read from own enumerable names only; undefined when absent.
@@ -59,10 +59,10 @@ function objectOf(body) {
  * allowed), whose body (text, or bytes read as UTF-8) is a JSON object naming `spec.rootId` in its id column (`formid`,
  * `savedqueryid`) and hashing, as canonical JSON, to `spec.bodySha256`, e.g.
  *   POST https://contoso.crm.dynamics.com/api/data/v9.2/systemforms?$select=formid
- *   {"formid":"0b7c…","name":"Declared Dashboard","type":0,"objecttypecode":"none","formxml":"<form …>",…}
+ *   {"formid":"0b7c...","name":"Declared Dashboard","type":0,"objecttypecode":"none","formxml":"<form ...>",...}
  * Answers true, false, or null when the gate cannot tell, so the caller refuses it rather than send it unrecorded: a POST
  * whose path it cannot read as one (a percent escape, a dot segment), or the receipt's own body through a path that only
- * ends in the collection (`…/solutions(<id>)/systemforms`, `/x/api/data/v9.2/systemforms`, a slash after it) — the
+ * ends in the collection (`.../solutions(<id>)/systemforms`, `/x/api/data/v9.2/systemforms`, a slash after it) - the
  * ambient reader owns those by their ending; the service may make the row there too.
  */
 function ownsReceipt(spec, method, o) {
@@ -79,7 +79,7 @@ function ownsReceipt(spec, method, o) {
 
 /**
  * Does `res` acknowledge the create of `rootId` as made? A complete 200, 201 or 204 that NAMES the root: a JSON object body
- * with no `error` whose `formid` is the root, or an `OData-EntityId` that is text naming the root's systemforms row — and
+ * with no `error` whose `formid` is the root, or an `OData-EntityId` that is text naming the root's systemforms row - and
  * nothing in it naming another row. A reply that names another row, or no row at all (a 200 or 201 answering `{}`, or
  * nothing, without the header), a cut-off or failed reply, and any other status acknowledge nothing: the absence of a
  * contradiction is not evidence that this root was made. The one exception is the ambient reader's own case, kept so the
@@ -125,7 +125,7 @@ function notStartedEvidence(o, res, spec = null) {
 
 /**
  * What the owner of a dashboard create that LEFT is told when its reply came once the run no longer held it (final-leave.js
- * `still` refused it then, `lost`): the request was sent and its outcome is unknown — never the hand-off's pre-send words
+ * `still` refused it then, `lost`): the request was sent and its outcome is unknown - never the hand-off's pre-send words
  * ("not handed off"), which are false here and would invite sending the create again, making the dashboard twice. The
  * reason names what ended first, in `still`'s order: a new attempt of the run (`rolled`), its scope (`live` false), or
  * another of the run's checks (kept as the cause). The code is the refusal's own, so a rule keyed on it is unchanged.

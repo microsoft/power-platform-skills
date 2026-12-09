@@ -99,7 +99,7 @@ async function runApplyCommand(input, ports) {
   // journal or any shortcut: a dirty, malformed or orphaned pair stops an apply with WORKSPACE_LEGACY_CONFIGURATION_COPY (nothing sent,
   // the files kept as they are); a proven-clean pair changes nothing.
   await files.assertLegacyConfigurationCopiesClean(workspaceDir);
-  // #2 (content-aware diff): resolve a page codeFile / web-resource contentPath the SAME way the build engine does — relative to the
+  // #2 (content-aware diff): resolve a page codeFile / web-resource contentPath the SAME way the build engine does - relative to the
   // app folder (opts.appDir) — confined to it.
   const appDirAbs = files.resolvePath(() => opts.appDir || '.');
   const readContent = files.confinedReader(appDirAbs);

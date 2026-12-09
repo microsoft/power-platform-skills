@@ -26,7 +26,7 @@ const WRITE_METHODS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
  * refuses every other method before sending it.
  *
  * `stats.gets` counts forwarded GET calls and `stats.refusedWrites` the refused attempts, with `stats.refused` naming the
- * method and the path (no query string — a filter can hold a record value) of each. A GET counts once however many
+ * method and the path (no query string - a filter can hold a record value) of each. A GET counts once however many
  * times the wrapped client's transport retries it (a 429 or 5xx retry happens below this wrapper, out of its sight), so
  * `gets` is the number of reads asked for, a lower bound on the HTTP requests sent.
  *
@@ -100,8 +100,8 @@ function wordsForStatus(status) {
 }
 
 /**
- * An error whose message is the plugin's own words — written here from the maker's input or the code's own state, never
- * from a service's answer — and so may be printed as it is: findingOf passes `publicMessage` through.
+ * An error whose message is the plugin's own words - written here from the maker's input or the code's own state, never
+ * from a service's answer - and so may be printed as it is: findingOf passes `publicMessage` through.
  * @param {string} code
  * @param {string} message
  */
@@ -113,7 +113,7 @@ function publicError(code, message) {
  * The public projection of a caught error: `{ code, statusCode?, message }`. `code` is the error's own code when it is
  * a code (CODE_RE), else `fallback`; `statusCode` is the HTTP status found on it or its causes; `message` is the
  * error's `publicMessage` when the plugin wrote one, else fixed words chosen by the status. An error's own `message` is
- * never used: a service's error text — and so the SDK's, which wraps it — can quote a record value, a filter or a row
+ * never used: a service's error text - and so the SDK's, which wraps it - can quote a record value, a filter or a row
  * name, and no scrubbing of free text can be trusted to take every value out.
  * @param {unknown} err
  * @param {string} [fallback]

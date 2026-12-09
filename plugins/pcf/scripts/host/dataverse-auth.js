@@ -156,7 +156,7 @@ function tokenFailureKind(envUrl) {
 
 /**
  * The message to throw when no token could be had for `envUrl`: a slow or missing Azure CLI said as
- * such, and anything else as `fallback` — the sign-in advice each caller already gives.
+ * such, and anything else as `fallback` - the sign-in advice each caller already gives.
  */
 function tokenFailureMessage(envUrl, fallback) {
   const origin = dataverseOrigin(envUrl) || String(envUrl);
@@ -167,7 +167,7 @@ function tokenFailureMessage(envUrl, fallback) {
 }
 
 /**
- * Reads the Azure CLI identity that will supply the Dataverse token. Best-effort and never throws —
+ * Reads the Azure CLI identity that will supply the Dataverse token. Best-effort and never throws -
  * it exists to make a failure explicable, so it must not become a failure of its own.
  * @returns {{user: string, tenantId: string}|null}
  */
@@ -186,7 +186,7 @@ function azIdentity(deps = {}) {
 }
 
 /**
- * AB#6686427 — prove, before any real work, that the ambient Azure CLI context can actually talk to
+ * AB#6686427 - prove, before any real work, that the ambient Azure CLI context can actually talk to
  * the requested org.
  *
  * The skill flow selects a PAC profile, but every script here authenticates through the
@@ -196,17 +196,17 @@ function azIdentity(deps = {}) {
  * security roles and PAC profiles instead of at `az account show`.
  *
  * `WhoAmI` is the probe because it is the cheapest authenticated call and needs no privilege beyond
- * being a valid user of the org — so a 401 here is about IDENTITY, not about what that identity may
+ * being a valid user of the org - so a 401 here is about IDENTITY, not about what that identity may
  * do. That distinction is the whole value: a 403 or a 5xx is deliberately NOT blamed on the tenant,
  * because misattributing those would send the user down exactly the wrong path, which is the bug
  * this fixes, mirrored.
  *
  * `deps.transport` is the caller's socket (`{ request }`, host/node-transport.js), handed to the WhoAmI request.
  * Dependencies are injected for tests. Returns `{ ok: true, identity }` or `{ ok: false, error }`
- * and never throws — it is a diagnostic.
+ * and never throws - it is a diagnostic.
  *
  * `deps.identityOnSuccess: false` drops `identity` from a SUCCESSFUL result. Reading it costs an
- * `az account show` — a cold Azure CLI start, seconds on Windows — and build and download paid that on
+ * `az account show` - a cold Azure CLI start, seconds on Windows - and build and download paid that on
  * every run for a value they then discarded. A 401 still reads it: naming the rejected identity is the
  * whole point of that message.
  * WhoAmI: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/whoami
@@ -398,14 +398,14 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
  * @param {string} envUrl - Dataverse environment URL (no trailing slash needed)
  * @param {string} method - GET, POST, PATCH, DELETE
  * @param {string} apiPath - Path after /api/data/v9.2/ (e.g. "EntityDefinitions")
- * @param {object|string|null} [body=null] - Request body (object → JSON.stringify)
+ * @param {object|string|null} [body=null] - Request body (object -> JSON.stringify)
  * @param {object} [opts={}]
  * @param {boolean} [opts.includeHeaders=false] - Include response headers in result
  * @param {object} [opts.extraHeaders={}] - Extra request headers (e.g. Prefer)
  * @param {number} [opts.timeout=60000]
  * @param {boolean} [opts.refreshOn401=true] - On a 401, replace the token (`getAuthToken(.., { fresh: true })` is a
- *   SYNCHRONOUS Azure CLI call: seconds on a cold Windows process, with the whole event loop — every other probe's
- *   timers included — frozen) and send again. `false` hands the 401 back as it is, for a caller that is running
+ *   SYNCHRONOUS Azure CLI call: seconds on a cold Windows process, with the whole event loop - every other probe's
+ *   timers included - frozen) and send again. `false` hands the 401 back as it is, for a caller that is running
  *   other work alongside and will decide where to retry (check-auth's early WhoAmI).
  * @returns {Promise<{status: number, data: any, headers?: object}>}
  */
@@ -497,10 +497,10 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
  * Throws if the response is not 2xx. Returns the response untouched on success.
  * Pulls Dataverse's structured error message out of `data.error.message` when present.
  *
- * AB#6686424 — a surviving 401 names the identity whose token was refused. Both auth paths already
+ * AB#6686424 - a surviving 401 names the identity whose token was refused. Both auth paths already
  * retry a 401 once, and that retry is NOT the gap: measured, `az account get-access-token` serves
  * from the MSAL cache, so an immediate re-call returns a byte-identical token. A retry therefore
- * cannot fix a token rejected for WHO it belongs to — only one that expired in a narrow window. The
+ * cannot fix a token rejected for WHO it belongs to - only one that expired in a narrow window. The
  * reporter's own workaround was `az login`, i.e. AB#6686427's cause. So what a terminal 401 needs is
  * not another attempt but an explanation, or the reader goes looking at Dataverse security roles.
  *
@@ -563,7 +563,7 @@ function parseArgs(argv) {
  *
  * WHY this is shared rather than per-CLI: parseArgs accepts ANY `--name`, and an unrecognised flag
  * both (a) disappears silently and (b) swallows the following token. On a phase-selecting build
- * that combination is dangerous rather than merely untidy — measured on build-model-app.js,
+ * that combination is dangerous rather than merely untidy - measured on build-model-app.js,
  * `--stage ui` plans 3 steps while the one-letter typo `--stagee ui` plans all 9 and still exits 0,
  * so a caller who believed they had scoped an apply to the UI phases gets a full data-model apply
  * against a live environment with no diagnostic. Every CLI in this directory had that hole; only
@@ -574,7 +574,7 @@ function parseArgs(argv) {
  * @param {Iterable<string>} contract.known      every flag this CLI accepts, without the leading --
  * @param {Iterable<string>} contract.needValue  the subset that must carry a value
  * @param {Object<string,string>} [contract.hints]  per-flag text appended to a missing-value error,
- *        for flags whose accepted values are a closed set worth naming ("one of: design, plan, …").
+ *        for flags whose accepted values are a closed set worth naming ("one of: design, plan, ...").
  *        A generic "requires a value" is correct but strictly less useful than one that says what
  *        the value may be, and that detail should not be lost when a CLI adopts this helper.
  * @returns {string|null}
@@ -629,7 +629,7 @@ function validateFlags(argv, { known, needValue = [], hints = {} } = {}) {
  * Read a flag that has both kebab-case and camelCase spellings, rejecting a conflicting pair.
  *
  * `flags[kebab] ?? flags[camel]` silently prefers one and discards the other, which is the wrong
- * answer when the two disagree — the user passed both and believes one is in effect, so guessing
+ * answer when the two disagree - the user passed both and believes one is in effect, so guessing
  * either way produces a build they did not ask for with no indication why.
  *
  * Comparison is on the TRIMMED string. Surrounding whitespace in a shell argument is never
@@ -637,8 +637,8 @@ function validateFlags(argv, { known, needValue = [], hints = {} } = {}) {
  * treating it as a conflict would reject a pair the user got right.
  *
  * Value-domain equivalence is deliberately NOT collapsed: `1031` and `01031` stay a conflict even
- * though both normalize to the same LCID downstream. This helper is domain-agnostic — it has no way
- * to know whether a caller's flag is a number, a name, or an id where `007` differs from `7` — and
+ * though both normalize to the same LCID downstream. This helper is domain-agnostic - it has no way
+ * to know whether a caller's flag is a number, a name, or an id where `007` differs from `7` - and
  * the two outcomes are not symmetric. A false conflict is a loud error the user fixes in seconds; a
  * wrong guess is a silent, wrong build. So it errs toward the loud one.
  */
@@ -665,11 +665,11 @@ function readJsonArg(raw) {
 
 /**
  * Writes a result to stdout and exits.
- *   ok=true → JSON payload to stdout, exit 0
- *   ok=false + Error → JSON `{ ok:false, error }` to stdout plus message to stderr, exit 1
- *   ok=false + object → JSON payload to stdout (caller can parse partial-failure
+ *   ok=true -> JSON payload to stdout, exit 0
+ *   ok=false + Error -> JSON `{ ok:false, error }` to stdout plus message to stderr, exit 1
+ *   ok=false + object -> JSON payload to stdout (caller can parse partial-failure
  *                       details like `errors: [...]`), short note to stderr, exit 1
- *   ok=false + string → string to stderr, exit 1
+ *   ok=false + string -> string to stderr, exit 1
  * Both streams are made blocking before the first write (makeWritesBlocking, host/output-redaction.js): the process exits right after the writes, and on Linux and macOS a pipe's
  * writes are otherwise queued, so `process.exit` cut a large result short. It still never returns: the exit follows the writes at once.
  * A payload is printed as the tool prints a result it composed (composedJson) and a failure's text as composedText: no token SHAPE either (a diagnostic can repeat a

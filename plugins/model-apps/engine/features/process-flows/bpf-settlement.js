@@ -81,12 +81,12 @@ const stepLocator = (sk, k) => `step:${sk}/${k}`;
 
 /*
  * The vendored SDK keeps a fetched flow's XAML as a parsed tree on `art.bag.xaml`: the document element's attributes
- * and children, `{ a: [[name, value], …], c: [child, …] }`, where a child is an element `{ n, a, c }` (or `{ i, node }`
- * around one) and text is `{ n: '#text', … }`. A linear flow the SDK writes (and a maker's linear flow) is, with text
+ * and children, `{ a: [[name, value], ...], c: [child, ...] }`, where a child is an element `{ n, a, c }` (or `{ i, node }`
+ * around one) and text is `{ n: '#text', ... }`. A linear flow the SDK writes (and a maker's linear flow) is, with text
  * omitted:
  *   x:Members > x:Property*                       this:XrmWorkflow<id>.InputEntities|CreatedEntities > InArgument
  *   mva:VisualBasic.Settings                      mxswa:Workflow > one EntityComposite:
- *   mxswa:ActivityReference AssemblyQualifiedName="Microsoft.Crm.Workflow.Activities.EntityComposite, …"
+ *   mxswa:ActivityReference AssemblyQualifiedName="Microsoft.Crm.Workflow.Activities.EntityComposite, ..."
  *     mxswa:ActivityReference.Properties
  *       sco:Collection x:Key=Variables (empty)    sco:Collection x:Key=Activities > StageComposite*
  *       x:Null|x:String x:Key=RelationshipName, AttributeName      x:Boolean x:Key=IsClosedLoop
@@ -95,8 +95,8 @@ const stepLocator = (sk, k) => `step:${sk}/${k}`;
  *   StepComposite  > Properties: Variables (empty), Activities > Sequence > mcwb:Control*,
  *                                StepLabels > mcwo:StepLabel*, ProcessStepId, IsProcessRequired
  *   mcwb:Control   > mcwb:Control.<property> > InArgument > Literal | x:Null
- * Anything else — another activity in any Activities collection, a stage action, a condition, a Variables entry, an
- * unknown property — is a shape this module does not manage. The check is an allowlist: what it does not name refuses.
+ * Anything else - another activity in any Activities collection, a stage action, a condition, a Variables entry, an
+ * unknown property - is a shape this module does not manage. The check is an allowlist: what it does not name refuses.
  *
  * A control step is recognised by its structure (a `Sequence` whose only children are `mcwb:Control` activities), not
  * by its DisplayName: the SDK and the designer write "ControlStep4", but the name is presentation only and a maker may
@@ -155,7 +155,7 @@ const isPlainArgText = (v) => v === '{x:Null}' || !/^\s*[[{]/.test(v);
  * Why a control's argument is not a supported form; null when it is. The supported forms are:
  *   <mcwb:Control.P />                                                       no value
  *   <mcwb:Control.P><InArgument x:TypeArguments="T" /></mcwb:Control.P>      an empty argument
- *   <mcwb:Control.P><InArgument x:TypeArguments="T"><Literal x:TypeArguments="T" Value="…" /></InArgument></…>
+ *   <mcwb:Control.P><InArgument x:TypeArguments="T"><Literal x:TypeArguments="T" Value="..." /></InArgument></...>
  *   <mcwb:Control.P><InArgument x:TypeArguments="T"><x:Null /></InArgument></mcwb:Control.P>
  * Text in the argument (an expression), any other value activity, a second value or argument, or an attribute outside
  * these is not a form this module manages.
@@ -674,7 +674,7 @@ async function settleBpf(hands, input, runFeature = null) {
 
   /**
    * Prove this attempt's own create by reading (never by sending it again), then complete its own activation. The
-   * activation needs no edit switch — the row is the one this exact attempt created — and is held to the version of the
+   * activation needs no edit switch - the row is the one this exact attempt created - and is held to the version of the
    * read that proved it (activateOwnCreate: If-Match; a maker's change in between is never undone or activated). A
    * create no answer acknowledged is not known to be this build's: it is neither activated nor bound without the flow's
    * typed adoption approval (`managed-adoption-required`, the attempt kept).
@@ -1070,7 +1070,7 @@ async function settleBpf(hands, input, runFeature = null) {
   /**
    * Recovery of an attempt with no committed group: a create, or a read-only adoption. Only the attempt's own CREATE
    * may continue as a create, and only by proving it (resumeCreate is what sends a create again, when the row is
-   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof — what
+   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof - what
    * expectedOf records for a create and never for an adoption. Neither "not committed" nor "the row is absent" is
    * creation authority: an adoption whose row is gone stops, nothing created.
    */

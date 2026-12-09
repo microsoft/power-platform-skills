@@ -42,7 +42,7 @@ function specAppUnique(spec) {
  *   appUnique  the spec's own derivation, when the answer names that app; otherwise ''
  *   reason     a fixed sentence: the read's own reason is a reader's or a service's text
  *   roles      each row's roleId and name only when the spec itself states that id (a roleGrants[] roleId) or that name (a persona, a
- *              roleGrants[] role) — in the spec's spelling — and fixed words otherwise; `managed` as a Boolean. A row that is not an
+ *              roleGrants[] role) - in the spec's spelling - and fixed words otherwise; `managed` as a Boolean. A row that is not an
  *              object or names no role is passed on empty, so the document says the answer named no role, as it would have.
  */
 function safeAppAccess(spec, evidence) {
@@ -79,8 +79,8 @@ function safeAppAccess(spec, evidence) {
 }
 
 /**
- * The design document of a migrated spec and the gaps it calls out; with `envUrl`, labelled with it and saying what `read` — the
- * environment's answer of which roles the app has there — holds, projected first under safe diagnostics. spec.writeDoc draws the
+ * The design document of a migrated spec and the gaps it calls out; with `envUrl`, labelled with it and saying what `read` - the
+ * environment's answer of which roles the app has there - holds, projected first under safe diagnostics. spec.writeDoc draws the
  * same document, so both say the same of the same spec and the same answer.
  */
 function renderDoc(spec, envUrl, read, safe) {

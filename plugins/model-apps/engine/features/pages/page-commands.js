@@ -147,7 +147,7 @@ async function addToApp({ appId, pageId, title, publish }, ports) {
     ...(added ? { title: entryTitle } : {}),
     appEdited: placed.appEdited === true,
     // A published placement is proven or it fails (a publish that failed is a failure, above), so an edit or a proof means published. A draft published
-    // nothing: what it saved and what runs are said apart, as the backend observed them — never inferred from `appEdited`. (`published` is the negated switch, not a
+    // nothing: what it saved and what runs are said apart, as the backend observed them - never inferred from `appEdited`. (`published` is the negated switch, not a
     // literal: a literal false there is how a script that creates a draft APP reads to sdk-opt-ins.test.js, and this creates none.)
     ...(draft
       ? { published: !draft, pendingPublish: placed.pendingPublish === undefined ? null : placed.pendingPublish, placementState: placed.placementState }

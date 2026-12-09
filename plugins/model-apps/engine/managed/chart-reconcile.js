@@ -20,7 +20,7 @@
 // series or categories, or a measure on a joined table, was shaped outside that model; rewriting it
 // would invent semantics, so it is refused, not reduced.
 //
-// Identity: an existing managed binding is the authority — a bound chart is edited by its bound id
+// Identity: an existing managed binding is the authority - a bound chart is edited by its bound id
 // only, and a bound chart that is gone is refused (never re-resolved by name to a same-name
 // replacement). Unbound, the exact name on the table (the SDK refuses an ambiguous name).
 //

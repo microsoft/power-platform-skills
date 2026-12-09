@@ -53,7 +53,7 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 // The family is part of the key because ids collide across families: a view and a chart may share <table>/<name>, and a view
 // may be named "quickFind". Each approval is stored under its family-typed id (reconcile-common.js approvalKey, the flag minus
 // its verb) and each guard asks only for its own family, so consent to one artifact never reaches another. The untyped form
-// adopt:<table>/<name> / overwrite:<table>/<name> is still read when it names exactly one declared artifact — a view, a chart, or
+// adopt:<table>/<name> / overwrite:<table>/<name> is still read when it names exactly one declared artifact - a view, a chart, or
 // (overwrite:<table>/quickFind) a table's Quick Find view; one that could mean several, such as a view and a chart of one name or a
 // view named "quickFind" on a table that declares quickFind, is refused, before any write, with the typed keys it could mean. Every refusal prints its artifact's typed key.
 // The two approvals are separate Sets (opts.authorizedAdoption, opts.authorizedOverwrite), so consent to one is never consent to the
@@ -218,7 +218,7 @@ function authorizationKeys(argv, spec) {
     form: { verbs: ['adopt', 'overwrite'], id: (text) => (/^[A-Za-z0-9_]+\/[A-Za-z]+\/.+$/.test(text) ? lower(text) : null), needs: 'a form with reconcile: "declared"' },
   };
   const approve = (verb, family, id) => (verb === 'adopt' ? adopt : overwrite).add(approvalKey(family, id));
-  // publication-risk:table:<table>/<dispatch> | publication-risk:dashboard:<id>/<dispatch> — the maker accepts the risk of the managed publish whose
+  // publication-risk:table:<table>/<dispatch> | publication-risk:dashboard:<id>/<dispatch> - the maker accepts the risk of the managed publish whose
   // answer was lost and that no fresh read can settle (managed-bindings.js acceptUncertainPublication). Kept in a Set of its
   // own, in the store's spelling (publicationRiskApproval), and never implied by any other key: the build accepts only the
   // approval an unconfirmed publication the store holds as the run starts carries, with its own scope and dispatch token
@@ -236,7 +236,7 @@ function authorizationKeys(argv, spec) {
       else problems.push(`'${key}' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)`);
       continue;
     }
-    // adopt:webresource:new_/scripts/case.js | overwrite:webresource:new_casebanner — a declared web resource, by its whole name (any case).
+    // adopt:webresource:new_/scripts/case.js | overwrite:webresource:new_casebanner - a declared web resource, by its whole name (any case).
     const resource = /^(adopt|overwrite):webresource:(.+)$/.exec(String(key));
     if (resource) {
       const named = declaredWebResources.get(lower(resource[2])) || 0;
@@ -248,7 +248,7 @@ function authorizationKeys(argv, spec) {
     const spelled = /^(adopt|overwrite):(.+)$/.exec(String(key));
     if (spelled && declaredWebResources.has(lower(spelled[2]))) webResourceHints.push({ key: String(key), hint: `use ${spelled[1]}:webresource:${spelled[2]} for the declared web resource of that name` });
     const text = String(key);
-    // adopt:dashboard:operations | overwrite:dashboard:operations | overwrite:dashboard:operations/open-orders — a declared
+    // adopt:dashboard:operations | overwrite:dashboard:operations | overwrite:dashboard:operations/open-orders - a declared
     // dashboard by its key, or one of its tiles by `<key>/<tile key>`, in any case. Only the dashboard takes adopt: the
     // dashboard is bound whole, so a tile has nothing to adopt on its own.
     const typedDashboard = /^(adopt|overwrite):dashboard:(.+)$/.exec(text);
@@ -261,7 +261,7 @@ function authorizationKeys(argv, spec) {
       else approve(verb, 'dashboard', targets[0].id);
       continue;
     }
-    // adopt:rule:account/Require Email | adopt:bpf:account/Onboarding — a declared business rule or process flow by its table and
+    // adopt:rule:account/Require Email | adopt:bpf:account/Onboarding - a declared business rule or process flow by its table and
     // name, in any case.
     const typedWorkflow = /^(adopt|overwrite):(rule|bpf):(.+)$/.exec(text);
     if (typedWorkflow) {

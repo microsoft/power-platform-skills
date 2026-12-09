@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// list-tables: the tables of an environment, optionally the ones named by a search — through the vendored SDK. It does what
+// list-tables: the tables of an environment, optionally the ones named by a search - through the vendored SDK. It does what
 // `pac model list-tables [--search <terms>]` does — the generative-page planner and `/app-builder` use that to find out which tables exist —
 // without the Power Platform CLI.
 //

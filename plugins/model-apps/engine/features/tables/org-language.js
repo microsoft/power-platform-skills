@@ -12,8 +12,8 @@ const ORG_LANGUAGE_QUERY = 'organizations?$select=languagecode&$top=1';
 /**
  * The organization's base language (LCID) from `request()`, which answers `{ status, data }` for every HTTP response; null when
  * it could not be determined. Fail-soft: a thrown request, a non-2xx (an error envelope would otherwise read as "no rows"), or an
- * answer with no valid LCID is null. `failed(why)`, when given, is told why no row could be read — the transport's error,
- * `HTTP <status>`, or a 2xx that is not the organization rows — so its caller can say the environment was not reached or did not
+ * answer with no valid LCID is null. `failed(why)`, when given, is told why no row could be read - the transport's error,
+ * `HTTP <status>`, or a 2xx that is not the organization rows - so its caller can say the environment was not reached or did not
  * answer, rather than that it names no language. A row that was read, whatever it holds, is no failed read and is not reported.
  */
 async function orgLanguageCode(request, { strict = false, failed } = {}) {

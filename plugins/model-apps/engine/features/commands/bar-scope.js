@@ -53,7 +53,7 @@ const sameRow = (a, b) => idOf(a._parentappactionid_value) === idOf(b._parentapp
 // The scope of a command bar delete, or why there is none. Input:
 //   { entity, metadataId, ownsTable,        the table now: its logical name and EntityMetadataId, and whether the spec creates it
 //     contextRows, barRows,                 the two reads' rows (by name, by table id)
-//     complete: { byName, byTableId },      true only when that read was followed to its last page — a capped or failed read is not "all"
+//     complete: { byName, byTableId },      true only when that read was followed to its last page - a capped or failed read is not "all"
 //     preview: { entity, metadataId, rows: [{ id, version }], complete } }   the snapshot the dry run showed the maker
 // Findings: 'bad-input', 'not-owned' (FOREIGN_BAR_REASON: an existing table's bar is never deleted), 'incomplete' (a read not to its last
 // page), 'unreviewed' (no complete snapshot), 'table-changed' (another table, or one whose identity is unknown, than the one reviewed),

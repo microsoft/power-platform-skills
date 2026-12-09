@@ -3,7 +3,7 @@
 /**
  * PreToolUse guardrail for Write / Edit / MultiEdit.
  *
- * Path safety — reject writes whose absolute path escapes the current working
+ * Path safety - reject writes whose absolute path escapes the current working
  * directory. Stops a runaway sub-agent (e.g. a parallel genpage or app-builder
  * page-builder) from clobbering ~/.bashrc, /etc/*, sibling repos, etc. Both
  * authoring skills always work inside a working directory created under the cwd
@@ -12,7 +12,7 @@
  *
  * SCOPING (global-install safety): this plugin's hooks are installed globally, so
  * this guard must NOT constrain writes in unrelated projects. It therefore only
- * enforces during an active model-apps authoring session — detected by a session
+ * enforces during an active model-apps authoring session - detected by a session
  * marker (`genpage-plan.md`, or app-builder's `app-spec.json` / `model-app-plan.md`)
  * at or one level under the cwd. With no marker present the hook is a clean no-op
  * (exit 0), so a globally-installed model-apps plugin never blocks ordinary
@@ -25,7 +25,7 @@
  * NON-BLOCKING by design = exit 1 (Claude Code shows the stderr message to the
  * USER and lets the write proceed; only exit 2 would block). We deliberately do
  * NOT hard-block: the skill may legitimately run from an unusual cwd or a temp
- * dir, so a false positive must never stop the user's write — it only flags a
+ * dir, so a false positive must never stop the user's write - it only flags a
  * possibly-runaway out-of-cwd write for the user to notice.
  *
  * Silence: set MODEL_APPS_SKIP_WRITE_GUARD=1 (this guard) or
@@ -64,7 +64,7 @@ function warn(userMsg) {
 /**
  * The cwd is the project root for any skill invocation. Any Write/Edit must stay
  * under it. Exceptions: $TMPDIR scratch and the host's own ~/.claude/ state dir
- * (EnterPlanMode persists plan files there before the orchestrator sees them —
+ * (EnterPlanMode persists plan files there before the orchestrator sees them -
  * blocking those would break plan-mode UX).
  */
 function isWithin(child, parent) {
@@ -101,11 +101,11 @@ function isPathSafe(targetPath, cwd) {
  * working dir) or `<cwd>/<workdir>/<marker>` (host started at the project root):
  *   - genpage      -> genpage-plan.md            (skills/genpage/SKILL.md Phase 0)
  *   - app-builder  -> app-spec.json / model-app-plan.md (skills/app-builder/SKILL.md
- *                     Phase 0 — the working dir holds both)
+ *                     Phase 0 - the working dir holds both)
  * app-builder matters here for the same reason genpage does: its generate-pages phase
  * dispatches PARALLEL page-builder workers that write page `.tsx` files, which is
  * exactly the runaway-sub-agent write this guard flags. Shallow, bounded, and
- * fail-open: any error → false (treat as "not a model-apps session" and do NOT warn),
+ * fail-open: any error -> false (treat as "not a model-apps session" and do NOT warn),
  * because a hook must never interfere with unrelated work.
  */
 const SESSION_MARKERS = ['genpage-plan.md', 'app-spec.json', 'model-app-plan.md'];

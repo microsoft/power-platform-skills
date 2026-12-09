@@ -256,7 +256,7 @@ function newFieldCell(name, template) {
  *                may drop or recycle; every other spacer is an obstacle
  *   append       start packing after the last obstacle instead of at the top (adding fields to a section
  *                whose existing cells all stay)
- * Answers { rows } — new cells carry `__fresh` child keys, carried ones `__track` — or { refused: code }.
+ * Answers { rows } - new cells carry `__fresh` child keys, carried ones `__track` - or { refused: code }.
  */
 function packDeclaredLayout({ rows = [], width, oldWidth, fields = [], owned = new Set(), carried = {}, templates = {}, sectionKey = '', ownedSpacers = new Set(), append = false }) {
   const w = clampWidth(width);
@@ -487,7 +487,7 @@ function freshKeys(tabs) {
 /**
  * The planned tree with ids set: each `__fresh` object takes its id from `childIds` (the creation catalog's
  * reservation), markers are stripped. Answers { tabs, ids, freshIds, fresh } where `ids` maps every child locator
- * the write relies on — fresh objects and tracked existing ones (`__track`) — to its id, and `fresh` is the set of
+ * the write relies on - fresh objects and tracked existing ones (`__track`) - to its id, and `fresh` is the set of
  * locators this write adds.
  */
 function materialize(planned, childIds = {}) {
@@ -934,7 +934,7 @@ function validateDesired(liveTabs, planned, { formType, declaredHome = {}, mobil
 
 /**
  * Plan the declared layout of an EXISTING form. Reads the form; writes nothing.
- *   form        the RAW spec form (its `reconcile`, flags and spans are read from it — a compiled def carries
+ *   form        the RAW spec form (its `reconcile`, flags and spans are read from it - a compiled def carries
  *               none of them, so passing one plans nothing)
  *   spec        the app spec (wantsTimeline)
  *   formId      the id the coordinator resolved by table, type and name, or undefined
@@ -955,7 +955,7 @@ function validateDesired(liveTabs, planned, { formType, declaredHome = {}, mobil
  *
  * What this build recorded is authoritative: a form of another type or table under the resolved id, or a
  * recorded tab, section, field cell or control, timeline or host that is gone or was replaced by another
- * object, refuses before anything is written — it is never re-found by name and silently re-bound.
+ * object, refuses before anything is written - it is never re-found by name and silently re-bound.
  */
 function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, events }, ctx = {}) {
   const key = formLayoutKey(form);
@@ -1306,7 +1306,7 @@ const variantHashes = (variants) => (variants || []).map((v) => intentSha256(v))
 // Every handler node of the root bag's <events> region, canonical and sorted (a multiset): the per-handler
 // `handlerUniqueId` the store mints is left out and attributes are compared as a set. Shape, as the SDK holds it:
 //   { n: 'event', a: [['name','onload'], ['application','false'], ['active','false']], c: [ { n: 'Handlers',
-//     c: [ { n: 'Handler', a: [['functionName','app.onLoad'], ['libraryName','new_/app.js'], ['handlerUniqueId','{…}'],
+//     c: [ { n: 'Handler', a: [['functionName','app.onLoad'], ['libraryName','new_/app.js'], ['handlerUniqueId','{...}'],
 //     ['enabled','true'], ['passExecutionContext','true'], ['parameters','']] } ] } ] }
 function handlerNodesOf(bag) {
   const norm = (node) => {
@@ -1688,7 +1688,7 @@ function stillProven(children, lastChildren, tabs) {
  * sent again as the same create when its root reads absent in both layers (resumeCreate), and otherwise proved by its
  * stored expected proof and committed, never sent again. Each resend rebuilds exactly the plan the attempt recorded
  * (same ids, expected proof, declaration and publication) or stops. Never publishes: the committed group records the
- * publication it owes, and the caller pays it per table with publishDeclaredFormTable — after a no-op too.
+ * publication it owes, and the caller pays it per table with publishDeclaredFormTable - after a no-op too.
  *   input  { form (RAW spec form), spec, def (compileFormIntent's), sdk, hosts (declaredHostsOf), events,
  *            beforePush(id) (optional local edits of a new row that travel in its push),
  *            resolveExisting() (only for a form the store does not hold: '<id>' | { id } of the one form of this
@@ -2054,7 +2054,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
  * and throws only when the transport failed. A 2xx answer is returned UNCHANGED, for the shared publication to judge
  * (publishAnswerFailure) and confirm by a fresh read. Anything else is a failure this callback knows of, and is thrown
  * with the answer and the platform's or SDK's own error kept as the cause:
- *   { status: 503, body: { error: { code: '0x80040216', message: '…' } } }        an HTTP refusal or lost run
+ *   { status: 503, body: { error: { code: '0x80040216', message: '...' } } }        an HTTP refusal or lost run
  *   { shipped: false, publish: { kind: 'failed', error: { code: 'CONNECTION_ERROR' } } }   the SDK's failed answer
  *   a thrown transport error                                                         an answer that never came
  * None of them is a definite no-start: the request passed the permit and was sent, and a refused or lost publish may
@@ -2080,7 +2080,7 @@ async function publishTableOnce(dataverse, table) {
 
 /**
  * Pay the publication the committed declared forms of ONE table owe, at most once, through the shared managed
- * publication (the handed-in contract's publishManagedScope) — the only way this helper publishes. Call it once
+ * publication (the handed-in contract's publishManagedScope) - the only way this helper publishes. Call it once
  * per table after its forms settled, a no-op included (a retry that changes nothing still owes what an earlier run
  * saved and did not publish).
  *   { store, barrier, sdk, table, keys }  keys: the form keys this run settled on the table; every committed form
@@ -2126,7 +2126,7 @@ async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [],
  *   input  { form, spec, intentTabs, hosts, events, liveForm, group }
  *          group  optional: this form's committed managed group (store.readGroup('form', key).committed, or the
  *                 `group` of a snapshot unit). With it the stored form must also be that id (form-identity) and
- *                 hold every child of the group's last proof as what and where it was proved — a sub-grid or
+ *                 hold every child of the group's last proof as what and where it was proved - a sub-grid or
  *                 quick view still showing its target, a field cell in its section and slot (form-managed-child).
  * Each host is matched exactly, a sub-grid by its relationship, child table and view id: a caller that cannot resolve
  * the view the build embeds leaves the host out (and says so), never passes a wildcard.
@@ -2222,7 +2222,7 @@ function managedChildProblems(group, tabs) {
 /**
  * Explicit download (hydrate-spec): the declared form a committed managed group restores for the downloaded form,
  * only when the group is this form's (same id, type and table), every child of its last proof is still what and where
- * it was proved, and the form still shows exactly what that proof saw — its layout, every handler, every sub-grid and
+ * it was proved, and the form still shows exactly what that proof saw - its layout, every handler, every sub-grid and
  * quick view target and its timeline (the semantic hash). Answers { form } (the declared raw form to put in the spec,
  * `fieldOptions` included as written) or { stale: reason } (hydrate the form as today and report it unverified).
  *   group  store.readGroup('form', key).committed, or the `group` of a snapshot unit
@@ -2252,7 +2252,7 @@ function hydrateDeclaredForm(group, { formId, liveForm } = {}) {
  * The settlement of declared forms over a managed feature contract the host hands in (engine/managed/managed-feature-contract.js
  * createManagedFeatureContract's runManagedFeature and publishManagedScope). The contract is not made here: its instance holds
  * what one process remembers across settlements (a halt that stops every later one, an attempt already sent in this process), so
- * the host hands in the ONE instance it runs everything else on — the Node library hands in its own. Both ports are read once,
+ * the host hands in the ONE instance it runs everything else on - the Node library hands in its own. Both ports are read once,
  * here, and a missing one is refused (PORT_MISSING) before anything is read or written.
  *   reconcileDeclaredForm(input, ctx = {}, runFeature)   runFeature defaults to the handed-in runManagedFeature; the engine route
  *                                                       passes its bound runner (engine/managed/bound-runner.js)

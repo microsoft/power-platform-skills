@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// write-app-spec-doc: render `model-app-plan.md` — the readable design document — from an App Spec.
+// write-app-spec-doc: render `model-app-plan.md` - the readable design document - from an App Spec.
 //
 // /app-builder Phase 1 used to write this document freehand from a prose checklist, which produced an
 // abbreviated counts summary that drifted from the spec. Rendering it deterministically means the

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// genpage: the generative-page operations the skills ran through `pac model genpage` — list, download, generate-types, add, and removing or deleting a
+// genpage: the generative-page operations the skills ran through `pac model genpage` - list, download, generate-types, add, and removing or deleting a
 // page — through the bundled SDK, with the Azure CLI token every other script reads with. Writing a page (create and update) is genpage-upload.js's; pulling
 // a whole app into an editable spec is download-model-app.js's; this is for one page, or the pages of one app, at a time.
 //

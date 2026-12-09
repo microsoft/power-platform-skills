@@ -182,7 +182,7 @@ const checkStagingSession = (session) => takeStagingSession(session).problems;
 /**
  * Take what `commit()` resolved with (see the header for each kind). Calls nothing. With `due` (stagingDue of what was staged), an
  * `uncertain` answer is held to the steps really due: `confirmed` is 'checks' or a due step, and `unknown` the first due step after
- * it — an answer naming a step that had nothing to do, or skipping one, is malformed.
+ * it - an answer naming a step that had nothing to do, or skipping one, is malformed.
  * @param {unknown} value
  * @param {ReadonlyArray<'fragments' | 'tree' | 'spec'>} [due]
  * @returns {Readonly<{ problems: ReadonlyArray<object>, value: Readonly<StagingCommit> | null }>}

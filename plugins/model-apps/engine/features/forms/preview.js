@@ -96,7 +96,7 @@ function stateTag(cell) {
 // State is placed BEFORE the widget deliberately, and `avail` (the cell's rendered width) lets this
 // protect the state further. Cells are clipped to the column width and `clip()` truncates the END,
 // so an annotation appended after the widget is exactly what gets cut. Ordering alone is still not
-// enough: with a long display name the annotation itself is what gets cut, producing "(read-o…" — a
+// enough: with a long display name the annotation itself is what gets cut, producing "(read-o..." - a
 // half-printed state flag, which is the silent-state failure this annotation exists to prevent. A
 // truncated LABEL stays recognisable; a truncated state does not. So the decorative widget hint is
 // surrendered first, the name is truncated after that, and the state is never truncated.

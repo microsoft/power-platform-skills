@@ -349,7 +349,7 @@ function publicProjectionFromObserved(kind, observed) {
  *   deriveConfigurationCreateIds(spec, { kind, key, bindings?, solution?, rootId?, boundIdOf?, intentFor? })
  * `rootId` is the id of a root that already exists (found under a stable or an older random id): it keeps that id and its
  * children derive under it. `boundIdOf(kind, portKey)` does the same for other roots (a data-source variable's parent).
- * `solution` is the run's solution, else the spec's, else Default — the same scope the protected plan derives from.
+ * `solution` is the run's solution, else the spec's, else Default - the same scope the protected plan derives from.
  * Answers { kind: <root tag>, key: <port key>, id, childIds: { <slot>: <id> }, parentDefinitionId }.
  */
 function deriveConfigurationCreateIds(spec, { kind, key, bindings, solution, rootId, boundIdOf, intentFor = defaultIntentFor } = {}) {
@@ -392,7 +392,7 @@ function deriveConfigurationCreateIds(spec, { kind, key, bindings, solution, roo
  * public }] } or { ok: false, code, reason }: the root read absent is configuration-create-row-missing; a failed or
  * incomplete page, a row without an id or under another parent, an id listed twice, a missing column, an unknown option
  * value or a column holding public state the projection cannot represent (a hint, a non-default prompting behavior) is
- * configuration-create-graph-unreadable — never an empty collection, never a baseline without it. A private column is not
+ * configuration-create-graph-unreadable - never an empty collection, never a baseline without it. A private column is not
  * selected.
  */
 async function captureConfigurationBaseline(dataverse, { kind, rootId } = {}, { readRow = B.readDefaultConfigurationRow, readAllPages = B.readAllPages } = {}) {

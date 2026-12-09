@@ -30,7 +30,7 @@ const REFUSED_MEMBERS = Object.freeze(['post', 'patch', 'delete', 'put', 'postRa
  * The GET-only Power Apps client of one lease, over the root's compat connection.
  *
  * NOT frozen, on purpose: the SDK's shim wraps the client it is handed in a Proxy (engine/transport/sdk-session.js `guarded`),
- * and a Proxy's `get` trap may not answer a non-configurable, non-writable property with another value — so a frozen client
+ * and a Proxy's `get` trap may not answer a non-configurable, non-writable property with another value - so a frozen client
  * constructs and then fails the SDK's first read with a TypeError (the root's own compat connection is frozen, which is why it is
  * never handed to the SDK as it is). Its members are configurable and its revocation lives in this closure, so a caller that
  * rewrites its own copy changes only that copy: what reaches the compat connection is still decided here.
@@ -101,7 +101,7 @@ function fallbackUnlessCancelled(cancelled, fromPac) {
 //   withAttempt   idle, finished-ok: opens (from finished-ok after a NEW attempt of the run)   opening, ready, finishing: lease-busy
 //                 failed-open, finished-failed: lease-failed                                    ended: WRITE_ROOT_CLOSED
 //   a member call ready: through   finishing: lease-finishing   finished (or a later lease is current): lease-finished
-//                 ended: WRITE_ROOT_CLOSED — each refused unsent, before its arguments are read
+//                 ended: WRITE_ROOT_CLOSED - each refused unsent, before its arguments are read
 //   task()        as a member call; a task's own calls are refused task-settled once THAT task settles, whatever else lives on
 //   cancel()      opening: the open fails (failed-open)   ready: finishing starts now   otherwise: nothing
 //

@@ -27,7 +27,7 @@ function registerPages(ctx) {
   // (NOT "every page missing" — without an id correlation we cannot tell what is there vs. absent).
   const implementedPages = (spec.pages || []).filter((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
   const hasNavPages = implementedPages.some((p) => (p.navigatesTo || []).length > 0);
-  // Reader-incapacity: required methods absent → cannot run, distinct from pages being absent in live.
+  // Reader-incapacity: required methods absent -> cannot run, distinct from pages being absent in live.
   let unableToRun = !!(implementedPages.length && (
     typeof read.sitemapPageIds !== 'function' ||
     typeof read.existenceIds !== 'function' ||
@@ -41,7 +41,7 @@ function registerPages(ctx) {
         .filter((p) => p && p.key && p.pageId)
         .map((p) => [p.key, p.pageId]),
     );
-    // idOf: spec pageId first (highest authority), then manifest key→id.
+    // idOf: spec pageId first (highest authority), then manifest key->id.
     return (p) => p.pageId || idByKey.get(p.key || p.name);
   };
   // The page checks' slow reads, made in the order the checks have always made them: the three authorities
@@ -211,7 +211,7 @@ function registerPages(ctx) {
             add('page-nav', `${p.name} -> ${edge.targetKey}`, !!targetId && navLiteralIds.has(String(targetId).toLowerCase()));
           }
         }
-        // Set-equality: a live sitemap page not mapped by any spec page's id → page-extra.
+        // Set-equality: a live sitemap page not mapped by any spec page's id -> page-extra.
         // The deployed app has a page the spec doesn't declare — surface it rather than silently ignore.
         for (const liveId of sitemapIds) {
           if (!specIds.has(liveId)) add('page-extra', liveId, false, 'a sitemap page not declared in the spec');

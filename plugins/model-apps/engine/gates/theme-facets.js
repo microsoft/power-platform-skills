@@ -119,7 +119,7 @@ function createThemeFacets({ owner, admissions, connections, track, currentAttem
     /** Whether `lineage` is in a theme read scope: its latch keeps every failed read of it (gates/session-fault.js). */
     owns: (lineage) => stateOf(lineage) !== undefined,
     /**
-     * A write under a theme scope is counted there at its first handoff — the first moment it may have left — and once (its
+     * A write under a theme scope is counted there at its first handoff - the first moment it may have left - and once (its
      * re-sends are the same write), whichever of the run's clients sent it: the scope's views carry every client of the run,
      * so a write by one that does not judge theme reads (a write root's command-state client, say) is still a write the
      * scope made, and a count of 0 must mean nothing was written. A write refused before this point (the token, a screen,

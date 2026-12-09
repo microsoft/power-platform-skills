@@ -54,7 +54,7 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const TRIM_BODY_LIMIT = PUBLISH_TEXT_BUDGET;
 
 /**
- * `req` read once into a plain object: each own enumerable property read exactly once, its headers (readOnce) too — so a
+ * `req` read once into a plain object: each own enumerable property read exactly once, its headers (readOnce) too - so a
  * getter or a Proxy answers one value, the one that is checked and the one that leaves. Null for a non-object.
  */
 function readRequest(req) {
@@ -107,7 +107,7 @@ function applyTrim(master, cut) {
 
 /**
  * What `now` (the barrier's answer, read once by readRequest) cut from `shown` (the frozen request the barrier was shown),
- * as { tables, dashboards } — when `now` is exactly applyTrim(shown, that cut) and the cut is not empty; otherwise null.
+ * as { tables, dashboards } - when `now` is exactly applyTrim(shown, that cut) and the cut is not empty; otherwise null.
  * See the head of this module for the rule.
  */
 function trimCut(shown, now) {

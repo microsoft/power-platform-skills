@@ -491,7 +491,7 @@ async function pagesPhase(callInputs, attemptState) {
           const full = appDef(spec, result.created, { mainFormsByTable });
           await assertAuthorizedSitemapRewrite(provision, result.created.app, full.siteMap, opts.authorizedSitemapRemovals, 'pages');
           await provision.updateElement('app', result.created.app, '/siteMap', await siteMapOverLive(provision, result.created.app, full.siteMap, opts, result.created));
-          // #583: the header — its routing description, and the app's name and description — rides THIS push whenever the pages
+          // #583: the header - its routing description, and the app's name and description - rides THIS push whenever the pages
           // phase runs (the app-shell branch defers it here). An app this run created already carries its name and description from
           // that create, so only the routing description is looked at there, as before.
           const header = await applyAppHeader(provision, spec, result.created.app, { text: attemptState.appWasExisting, warn: opts.warn });

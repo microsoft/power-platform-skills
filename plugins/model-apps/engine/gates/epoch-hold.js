@@ -12,7 +12,7 @@
  * Run `fn()` inside the hold of every fence `{ store, token, epoch, grant? }` (one per store, attempt and grant: a granted
  * fence never stands in for an ungranted one, so each must pass), in order, nothing awaited. A store that refuses, cannot
  * hold, answers without running the hand-off or runs it twice refuses the request (`refuse(why)`): nothing is booked or
- * sent. What `fn` throws is thrown as it is. Answers what `fn` answered — never what a store answered, so no store can
+ * sent. What `fn` throws is thrown as it is. Answers what `fn` answered - never what a store answered, so no store can
  * stand in for the port's reply; and a store's hand-off answers it nothing, so no store sees the reply either.
  * The hand-off a store is given is valid only while its `holdEpoch` runs: once the store answered or threw, a call of it
  * (one the store queued) is refused and does nothing. What the hand-off did is kept apart from what the store did with it,

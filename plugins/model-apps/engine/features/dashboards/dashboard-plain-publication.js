@@ -23,7 +23,7 @@
 // Every write and every publish happens inside the app's build lease, which a second build or a decision of the same app in the same workspace
 // cannot take while this one holds it. This does not lock Dataverse, another copy of the workspace, or a file changed by hand.
 //
-// Limits: PublishXml takes no precondition — a save landing between the read and the publish is published with it (the window is kept small by
+// Limits: PublishXml takes no precondition - a save landing between the read and the publish is published with it (the window is kept small by
 // publishing straight after the read); a row deleted and re-created by someone else under the same id with identical content cannot be told
 // apart; the proof and the add are not atomic.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml

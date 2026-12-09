@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// solution-settings: the deployment settings of a solution — the file that says which connection each connection reference binds to and
+// solution-settings: the deployment settings of a solution - the file that says which connection each connection reference binds to and
 // which value each environment variable takes in the environment a solution is imported into — and the import that applies it. Replaces
 // `pac solution create-settings` and `pac solution import --settings-file` (skills/genpage/SKILL.md, Phase 6.7: the deployer supplies each
 // ConnectionId at import).
@@ -147,7 +147,7 @@ const FLAG_OF = { env: 'env', solution: 'solution', packagePath: 'package', outP
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * The request an argv asks for, or `{ error }` naming what is wrong with it — before any file is written, process started or request sent.
+ * The request an argv asks for, or `{ error }` naming what is wrong with it - before any file is written, process started or request sent.
  */
 function readRequest(argv) {
   const [command, ...rest] = argv;
@@ -196,12 +196,12 @@ function readRequest(argv) {
 /**
  * One run of `command` through the engine (engine/operations/solution-settings.js), over this run's ports (host/solution-settings-node.js
  * settingsPorts, from the run's `given` seams). Under 'full' diagnostics a throw is kept as the envelope's `cause` (the thrown value
- * itself), so what the run threw is what this throws — its message, code, status, import job and warnings as they were — and this host
+ * itself), so what the run threw is what this throws - its message, code, status, import job and warnings as they were - and this host
  * gives the engine no token source, so no redaction scope rewrites a result (engine-node-core.js); the answer is the run's own.
  * The engine is loaded here, at the first run: `--help` and a usage error never load it.
  *
  * The request is a caller's plain object as the CommonJS functions always took it: only the keys `command` reads are copied
- * (COMMAND_INPUTS), each read once — a property the command never used is never touched, a getter included — and one that is null
+ * (COMMAND_INPUTS), each read once - a property the command never used is never touched, a getter included - and one that is null
  * or undefined is absent, as the run's own truthiness tests read it; `force` is a yes or no, as `!request.force` read it. The seams
  * in `given` are read when the run first needs them (settingsPorts), after the file preflights, as they were.
  *
@@ -236,8 +236,8 @@ async function runThroughEngine(command, request, given) {
 const PREFLIGHT_KEYS = Object.freeze({ template: Object.freeze(['outPath', 'force']), import: Object.freeze(['settingsPath']) });
 
 /**
- * The command's first file check, run now; and the `files` port the run is then handed, whose first call of that check — the run's
- * own, with the same arguments — answers what this one found instead of checking again. A value that is not a path the run takes (none,
+ * The command's first file check, run now; and the `files` port the run is then handed, whose first call of that check - the run's
+ * own, with the same arguments - answers what this one found instead of checking again. A value that is not a path the run takes (none,
  * blank, not a string) is not checked here: the operation refuses the request (INVALID_INPUT) before any port is called.
  */
 async function preflightedFiles(command, input, files) {

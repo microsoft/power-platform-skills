@@ -263,7 +263,7 @@ function parseCustomApiChangeset({ url, body, headers } = {}, config, { limit = 
  * Why a driver's descriptor of one constituent does not describe it (null when it does). A constituent's descriptor
  * is the gate's `rows` descriptor for exactly one row of the constituent's own table, plus what this boundary checks
  * the constituent against: { type: 'rows', token, expectTable, expectKey, rows: [{ kind, key, id, parentId, sentFields,
- * sentSha256 }], prepared, ifMatch? } — `prepared` the exact JSON object the driver prepared for it (compared with what
+ * sentSha256 }], prepared, ifMatch? } - `prepared` the exact JSON object the driver prepared for it (compared with what
  * the request carries, key for key and value for value), and `ifMatch` the version token the driver holds for the bound
  * API (the root PATCH only).
  */
@@ -463,8 +463,8 @@ function createManagedCreateBatch(host) {
   const take = portsOnUse('createManagedCreateBatch', host, HOST);
 
   /**
-   * The batch option of a create set: { apiBase, solution }. `apiBase` is the SDK's configured API root — the origin and
-   * `/api/data/v<major>.<minor>` exactly as the SDK prefixes every URL (the bundle uses v9.0) — and `solution` the unique
+   * The batch option of a create set: { apiBase, solution }. `apiBase` is the SDK's configured API root - the origin and
+   * `/api/data/v<major>.<minor>` exactly as the SDK prefixes every URL (the bundle uses v9.0) - and `solution` the unique
    * name the SDK context sends as MSCRM.SolutionUniqueName, or null when it sends none. Both are required: a constituent
    * must carry exactly the solution header the prepared SDK context emits, never one added or stripped.
    */

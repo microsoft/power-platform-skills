@@ -60,7 +60,7 @@ function mute(value) {
 const plainProto = (proto) => proto === null || Object.getPrototypeOf(proto) === null;
 
 /**
- * `value` as plain data: a fresh frozen object with its own string-keyed properties, each read from its descriptor once —
+ * `value` as plain data: a fresh frozen object with its own string-keyed properties, each read from its descriptor once -
  * or a TypeError, `what` named, saying why it is not (a primitive, an array, a promise or other class instance, a
  * thenable, a symbol key, an accessor, a property that is not enumerable). Values are copied from the descriptors, never
  * read through a getter, so what was checked is what is copied, even of a Proxy.
@@ -130,13 +130,13 @@ function policyAnswered(answer, at) {
 
 /**
  * The one `admitScope` a client is given when several checks judge its requests: `policies` (each `(scope, request)`,
- * answering nothing to admit and throwing to refuse — engine/transport/read-policy.js `admitCall`), then `admission`
+ * answering nothing to admit and throwing to refuse - engine/transport/read-policy.js `admitCall`), then `admission`
  * (the gate run's, engine/gates/gate-run.js: it spends the request's ticket and answers the headers it is sent with).
  * The order is fixed here, not by the caller: every policy judges a request before the admission spends a ticket for it,
  * so a request a policy refuses is never admitted, spends no ticket and is counted in no scope. The request's facts are
  * read once into one frozen request whose headers are plain data (`plainData`: a header object with an accessor, a symbol
  * or a hidden property is refused before any check is asked, so every check judges, and the request carries, the same
- * values — a policy's descriptor checks are not hidden by a normalized copy). A policy's answer is checked
+ * values - a policy's descriptor checks are not hidden by a normalized copy). A policy's answer is checked
  * (`policyAnswered`), and so is the admission's (`plainData`). Made at construction from a frozen copy of `policies`:
  * the caller's list changed later changes nothing; an empty list is the admission alone; a missing admission, a policy
  * that is not a function, or one function given twice (a stateful check run twice would act twice) is a TypeError.

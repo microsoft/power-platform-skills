@@ -14,7 +14,7 @@ function setupWritesInPlace(pagesRun) {
       //     final (skip). Every UPDATE asserts the returned id matches the requested id. Persist the
       //     manifest immediately after each create.
       //
-      // #changed-only selectedKeysOnly: on a pages-only fast apply, upload ONLY the changed page keys — the
+      // #changed-only selectedKeysOnly: on a pages-only fast apply, upload ONLY the changed page keys - the
       // whole-app scan/reconcile/removal/shared checks above still run over ALL pages (safety), but
       // re-uploading an UNCHANGED page would clobber an out-of-band Maker edit to it (data loss).
       // keyToId already holds every existing page's live id (reconciled from the manifest/enumerate), so a

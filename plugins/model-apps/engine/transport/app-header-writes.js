@@ -253,14 +253,14 @@ const JUDGES = Object.freeze({ patch: judgePatch, patchRaw: judgeRawPatch, post:
 const GUARDED = Symbol.for('model-apps.app-header-guard');
 
 /**
- * `client` with one addition: a PATCH of an app module row whose body carries a `name` or `description` that is not a string — however it is sent: `patch`, `patchRaw`, or a change set through `postRaw`
- * or `post` — is refused. It rejects with `makeError(APP_HEADER_NOT_PLAIN_TEXT, message)`, marked never to be run again on its own (`transient: false`), and the client is never asked. Every other
+ * `client` with one addition: a PATCH of an app module row whose body carries a `name` or `description` that is not a string - however it is sent: `patch`, `patchRaw`, or a change set through `postRaw`
+ * or `post` - is refused. It rejects with `makeError(APP_HEADER_NOT_PLAIN_TEXT, message)`, marked never to be run again on its own (`transient: false`), and the client is never asked. Every other
  * request, and every answer, is the client's own, untouched: the very arguments, and the client's own answer back.
  *
- * It is a delegating Proxy, and every member it does not judge is the client's own AT THE MOMENT it is read — a method the client gains or is given later is seen (a test that wraps one after the SDK is
- * made, a member the SDK's HttpClient grows — it already has `postRaw` and `patchRaw`, which a client may lack, and the SDK reads their absence), with no list of names here — and runs with the CLIENT as its
+ * It is a delegating Proxy, and every member it does not judge is the client's own AT THE MOMENT it is read - a method the client gains or is given later is seen (a test that wraps one after the SDK is
+ * made, a member the SDK's HttpClient grows - it already has `postRaw` and `patchRaw`, which a client may lack, and the SDK reads their absence), with no list of names here - and runs with the CLIENT as its
  * receiver, an accessor included. `Object.create(client)` would run them with the guard as `this`, which breaks a client whose methods keep private state (a class with `#fields`: its methods throw "Receiver
- * must be an instance of class …" on anything else). The Proxy's own target is empty, so that no property of the client constrains it — a frozen client is guarded as well. A client with no `patch`, or
+ * must be an instance of class ..." on anything else). The Proxy's own target is empty, so that no property of the client constrains it - a frozen client is guarded as well. A client with no `patch`, or
  * one that is guarded already, is returned as it is.
  * @param {object} client - the SDK's HttpClient
  * @param {(code: string, message: string) => Error} [makeError] - the error to refuse with; host/maker-sdk.js passes the SDK's own SdkError

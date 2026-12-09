@@ -52,7 +52,7 @@ function parsePageTree(pagesRoot, outDir, nameById, unreadable, unkeptModels, un
     // bindings and never recorded as unreadable, so it slipped past the --allow-lossy-download gate
     // this very function exists to feed.
     try {
-      // MEASURED: the config.json an earlier release's `pac model genpage download` wrote starts `ef bb bf` (this release's downloads write none — the SDK keeps the stored
+      // MEASURED: the config.json an earlier release's `pac model genpage download` wrote starts `ef bb bf` (this release's downloads write none - the SDK keeps the stored
       // text — but a folder downloaded then is still read). Node's
       // 'utf8' decode keeps that BOM as U+FEFF, and JSON.parse REJECTS a leading U+FEFF — so a
       // perfectly valid downloaded config threw, the old catch substituted `{}`, and the page's

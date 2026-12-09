@@ -20,7 +20,7 @@
 //     and a `noChange` artifact is still written by an actual push (the SDK supports a no-edit push). It is neither an
 //     approval nor a lock.
 //
-// Transport: every SDK this module makes is given engine/support/readonly-operations.js's read-only client, so a write attempt —
+// Transport: every SDK this module makes is given engine/support/readonly-operations.js's read-only client, so a write attempt -
 // a defect of the SDK or of this module — is refused before it is sent and shows up as `writeAttempts > 0`.
 //
 // Cost: GETs proportional to the prepared artifacts, their dependencies and (with `layers`) one layer read per written
@@ -236,8 +236,8 @@ async function applyEdit(sdk, type, id, edit) {
 
 /**
  * Previews the prepared set. `mode: 'each'` (default) previews every prepared artifact, `noChange` ones included;
- * `mode: 'batch'` runs `previewPushAll` — only the dirty ones, with the batch's page-dependency judgment; every prepared
- * artifact it gave no answer for is returned in `notEvaluated` as `notInBatch` — and is
+ * `mode: 'batch'` runs `previewPushAll` - only the dirty ones, with the batch's page-dependency judgment; every prepared
+ * artifact it gave no answer for is returned in `notEvaluated` as `notInBatch` - and is
  * refused when the isolated workspace's dirty list holds anything this module did not prepare (it never may: that
  * would be a preview of the shared workspace, which this module never makes).
  * @param {object} handle - from preparePushPreview
@@ -340,7 +340,7 @@ function summarizePreview({ previews, notPrepared, requiresSchema, notEvaluated 
 
 /**
  * Prepare, preview and dispose in one call. `ok` is false when any write was attempted (a defect: the result must not
- * be read as a preview) — never because an item was refused or unknown, which are the answers a preview exists to give.
+ * be read as a preview) - never because an item was refused or unknown, which are the answers a preview exists to give.
  * `allEvaluated` is true only when every item was answered: none is `notEvaluated` (no typed target, a live state
  * the dry run could not read, or a prepared artifact a batch preview did not answer), none `notPrepared`, no preview
  * `unknown`, and nothing was written. A schema step keeps
@@ -374,13 +374,13 @@ async function runPushPreview(ports, options) {
 
 /**
  * Maps dry-run plan items (host/sdk-build.js annotateLivePlan output: `{ key: { kind, ... }, state }`) to preview items.
- * `resolve(item)` is the caller's — the build knows the artifact ids and the definitions it would send — and returns
+ * `resolve(item)` is the caller's - the build knows the artifact ids and the definitions it would send - and returns
  * `{ type, id, edits }`, `{ type, id, liveEdits }`, `{ type, create }`, or null when it has no typed artifact to name
  * WITH the change it would make (never an unedited live artifact for one it may edit). Every item whose live
- * state the dry run could not read (or did not read) — a schema item included — becomes
+ * state the dry run could not read (or did not read) - a schema item included - becomes
  * `{ key, notEvaluated: 'livePlanUnknown' }` and is not resolved. Of the rest, schema kinds become `requiresSchema` on
  * a create without asking `resolve` (a KNOWN schema reuse has nothing to preview: the one item left out), and one
- * `resolve` returns null for — or a plan entry with no kind — becomes `{ key, notEvaluated: 'noTypedTarget' }`, so the
+ * `resolve` returns null for - or a plan entry with no kind - becomes `{ key, notEvaluated: 'noTypedTarget' }`, so the
  * preview reports it as not evaluated instead of reading as if it covered it. A command bar's `id` is its table's
  * logical name.
  */

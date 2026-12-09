@@ -1,7 +1,7 @@
 'use strict';
 // The app a native read is bound to: the host's selection, beside the ports in its invocation (native-views.js), never request data.
 //
-//   app: { uniqueName, appId? }   uniqueName  the app the host opened its staging for — the deployed baseline it writes names it
+//   app: { uniqueName, appId? }   uniqueName  the app the host opened its staging for - the deployed baseline it writes names it
 //                                             (engine/ports/staging.js: "the app the host was opened for");
 //                                 appId       optional, the app's id (a GUID) when the host knows it.
 //

@@ -191,7 +191,7 @@ async function pageDeletionReferences(client, pageIds, budget = {}) {
 const formText = (f) => `${f.name ? `${JSON.stringify(f.name)} ` : ''}(form ${f.formid || '?'} of table ${f.table || '?'}, ${f.layer} layer)`;
 
 /**
- * Refuses, before anything is deleted, a delete of `pageIds` that would leave a form embedding one of them — or that cannot be proven not to.
+ * Refuses, before anything is deleted, a delete of `pageIds` that would leave a form embedding one of them - or that cannot be proven not to.
  * @returns {Promise<{ reads: number, formsScanned: number }>} when no form embeds any of the pages
  * @throws GENPAGE_EMBEDDED_IN_FORM (with `references`: [{ pageId, forms }]) or GENPAGE_FORM_REFERENCES_UNREADABLE (with `unknown`)
  */

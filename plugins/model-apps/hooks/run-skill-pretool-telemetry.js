@@ -6,14 +6,14 @@
  *
  * Emits a `skill_started` usage event when a tracked model-apps skill is
  * invoked via the Skill tool. Uses the shared 1DS library copied into this plugin
- * at scripts/lib/telemetry/lib. Mirrors the power-pages pretool hook — the only
+ * at scripts/lib/telemetry/lib. Mirrors the power-pages pretool hook - the only
  * plugin-specific bits are the pluginName ("model-apps"), the hook-utils import,
  * and this plugin's own ikey.json.
  *
  * Posture: this plugin's committed ikey.json ships live (`disabled: false`) with a
  * per-region key map; the resolver.js beside it picks the key + collector for the
  * signed-in org's cloud and data boundary. `disabled: true` (or an unreadable
- * config) is the hard-off gate — the hook then short-circuits before any work and
+ * config) is the hard-off gate - the hook then short-circuits before any work and
  * emits nothing (no local log, no POST). The resolver's isProvisioned() check is
  * the secondary gate, so a placeholder key can never emit. Every branch is
  * fail-closed: a missing lib, unreadable config, thrown resolver, or bad stdin all

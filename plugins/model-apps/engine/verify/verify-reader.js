@@ -509,7 +509,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       }
     })()));
 
-    // IDENTITY: the durable page manifest web resource. Returns null when absent OR corrupt — verifySpec
+    // IDENTITY: the durable page manifest web resource. Returns null when absent OR corrupt - verifySpec
     // treats null as unableToRun (page-identity) on a page-bearing spec. Memoized (one read).
     base.manifest = () => (manifestP || (manifestP = (async () => {
       const name = _manifestResourceName(appUnique);

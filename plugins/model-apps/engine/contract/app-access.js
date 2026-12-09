@@ -31,11 +31,11 @@ function list(items) {
 }
 
 /**
- * What the spec carries that a download writes, and a spec for a new app does not: the app's own unique name (`app.uniqueName` — "download-emitted" in
+ * What the spec carries that a download writes, and a spec for a new app does not: the app's own unique name (`app.uniqueName` - "download-emitted" in
  * references/app-spec-schema.md; an authored create-fresh spec omits it), and the ids of its pages and dashboards (`pages[].pageId`, `dashboards[].dashboardId`:
  * an edit-snapshot's). Each is named once, in this order. They say the spec was DOWNLOADED from an app, which is why callers say "most likely": a copy of
- * a downloaded spec can be built into an environment that does not have the app. An EMPTY list does not mean the app is new either — a hand-written spec for an
- * app that exists carries none of them — so a caller words what it says without them as a condition.
+ * a downloaded spec can be built into an environment that does not have the app. An EMPTY list does not mean the app is new either - a hand-written spec for an
+ * app that exists carries none of them - so a caller words what it says without them as a condition.
  * @returns {string[]}
  */
 function existingAppMarkers(spec) {
@@ -54,9 +54,9 @@ function introducedTables(spec) {
 
 /**
  * Every privilege the spec declares on a table, by the table's logical name (lower case):
- *   Map { 'contoso_baseline' → [ { via: 'persona' | 'roleGrant', role, access, scope } ] }
+ *   Map { 'contoso_baseline' -> [ { via: 'persona' | 'roleGrant', role, access, scope } ] }
  * from personas[].jobs[].privileges, personas[].additionalPrivileges and roleGrants[].privileges, personas first. `role` is the persona's name, or the
- * grant's role name (its id when it names the role by id). A privilege that grants nothing — no table, no access — is not a source. `scope` defaults to
+ * grant's role name (its id when it names the role by id). A privilege that grants nothing - no table, no access - is not a source. `scope` defaults to
  * `user`, as it does in the spec.
  * @returns {Map<string, { via: string, role: string, access: string[], scope: string }[]>}
  */
@@ -101,10 +101,10 @@ function uncoveredTables(spec) {
 }
 
 /**
- * The roleGrants[] entries the build refuses because they do not name exactly one role — `role` and `roleId` both, neither, or one of them
- * malformed — each with the gate's own messages (app-spec.js roleGrantIdentityErrors, which validateRoleGrants reports and lint-app-spec.js
+ * The roleGrants[] entries the build refuses because they do not name exactly one role - `role` and `roleId` both, neither, or one of them
+ * malformed - each with the gate's own messages (app-spec.js roleGrantIdentityErrors, which validateRoleGrants reports and lint-app-spec.js
  * prints as `schema:` errors), labelled by the entry's index as written:
- *   [ { index, messages: ["roleGrants[1] (role \"Viewer\"): set either 'role' … or 'roleId' …, not both — …"] } ]
+ *   [ { index, messages: ["roleGrants[1] (role \"Viewer\"): set either 'role' ... or 'roleId' ..., not both - ..."] } ]
  * The document shows these instead of the entry's privileges, and does not match them against the roles of the app.
  * @returns {{ index: number, messages: string[] }[]}
  */
@@ -122,7 +122,7 @@ function roleGrantRefusals(spec) {
 
 /**
  * Which personas get the app and which opt out, by the names their roles are made with (the canonical, trimmed ones: once each, in any letter case, in spec
- * order). The build associates a persona's role with the app unless `appAccess` is `false`, and REMOVES the association of a role whose persona opts out — sdk-build.js,
+ * order). The build associates a persona's role with the app unless `appAccess` is `false`, and REMOVES the association of a role whose persona opts out - sdk-build.js,
  * the security phase: `persona.appAccess !== false`, else the dissociate. So "this spec authors roles" is not "this spec gives the app to roles": every sentence about
  * what a build associates follows this, not whether there are personas.
  * @returns {{ gets: string[], optedOut: string[] }}
@@ -150,8 +150,8 @@ function rolesOfPersonas(names) {
 
 /**
  * Who can open the app, as far as the SPEC can say: first what a build does for the personas (their roles get the app, or lose it), then what it leaves to the
- * environment — the sentence the lint (a spec with no personas) and the document (an answer from the environment that is missing or unreadable) share. With a mark
- * of an existing app it says the spec most likely edits one, whose other roles a build leaves alone; without one it is a condition — nothing in a spec proves the app
+ * environment - the sentence the lint (a spec with no personas) and the document (an answer from the environment that is missing or unreadable) share. With a mark
+ * of an existing app it says the spec most likely edits one, whose other roles a build leaves alone; without one it is a condition - nothing in a spec proves the app
  * is new.
  */
 function appAccessCondition(spec) {
@@ -209,23 +209,23 @@ function uncoveredTablesCallout(names) {
 // --- what the environment says ----------------------------------------------------------------------------------------------------------------
 
 /**
- * What a read of the environment (features/app/app-roles.js `appRolesOf`) means for this spec — ONE model, from which the document and its warnings take every sentence, so
+ * What a read of the environment (features/app/app-roles.js `appRolesOf`) means for this spec - ONE model, from which the document and its warnings take every sentence, so
  * that what they say of who gets the app, of which role is which and of whether the app is administrator-only cannot differ.
  *   { state: 'unread', personas }                          the environment was not asked (no --env), or the answer is not one this knows
  *   { state: 'absent', appUnique, personas }               neither layer has the app: a build creates it
- *   { state: 'unreadable', appUnique, reason, personas }   nothing is known of its roles — a refusal, an answer that holds no list, a row that names no role
+ *   { state: 'unreadable', appUnique, reason, personas }   nothing is known of its roles - a refusal, an answer that holds no list, a row that names no role
  *   { state: 'read', appUnique, personas, roles, grants }  what the app has
  * `personas` is personaAppAccess(spec): the personas that get the app and those that opt out.
  * `roles`: { roleId, name, managed, sources }, one per associated role, in the order of the answer. `sources` says what in the spec may be that role:
  *     { kind: 'roleGrant', label, by: 'id', certain: true }      a roleGrants[] entry that names this role's id: the one case it IS the role the grant extends
- *     { kind: 'roleGrant', label, by: 'name', certain: false }   an entry that names only a name — a role is one of (name, business unit), the answer carries no business
+ *     { kind: 'roleGrant', label, by: 'name', certain: false }   an entry that names only a name - a role is one of (name, business unit), the answer carries no business
  *                                                                unit, and the build resolves the grant's role by name AND business unit, so any role of that name may be it
  *     { kind: 'persona', label, getsApp, certain: false }        a persona of that name: its role is made in the persona's business unit, so it too is matched by name only
  *   `getsApp` is what the persona asks of the app; the build keeps the association of one that gets it and removes that of one that opts out.
  * `grants`: one per roleGrants[] entry that names a role, { label, by: 'id' | 'name', status, candidates: [{ roleId, name }] }. `status`:
- *     'associated'      named by id, and that role is associated with the app — certain
+ *     'associated'      named by id, and that role is associated with the app - certain
  *     'maybe'           named by name, and every candidate has that name: which of them (if any) is the grant's role the answer cannot say
- *     'not-associated'  no associated role has that id (or that name) — certain: such a grant gives its role the table, not the app
+ *     'not-associated'  no associated role has that id (or that name) - certain: such a grant gives its role the table, not the app
  * A role is never claimed as a grant's or a persona's by a match of names alone. A match by id is exact, and a grant that gives an id is matched by it alone.
  */
 function appAccessModel(spec, appAccess) {

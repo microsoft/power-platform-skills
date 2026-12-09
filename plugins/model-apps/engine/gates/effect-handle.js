@@ -98,15 +98,15 @@ function toldLeave(admission, before, leave) {
 
 /**
  * `leave()`, a physical hand-off of `admission`'s request (the fence's socket, or a decision's prepared send). For an
- * admission an effect handle was made for, the reply of the attempt that left is settled here — before any layer above the
- * fence is handed it — into a frozen record on the admission (`admission.reply`, settlementOf): the caller is handed a
+ * admission an effect handle was made for, the reply of the attempt that left is settled here - before any layer above the
+ * fence is handed it - into a frozen record on the admission (`admission.reply`, settlementOf): the caller is handed a
  * promise that settles as the reply finally did, only once the record was made. The reply is ADOPTED once, through to its
  * final fulfilment or rejection: a thenable's `then` is read once and called once at each step, and a value it resolves with
  * that is itself a thenable is followed in turn (a promise that carries a 412 and fulfils with a 204 is a 204; one that
  * rejects is a rejection). A `then` that throws, or whose read throws, and a thenable resolving to one already followed, are
- * the attempt's rejection — never a throw after the request has left. Kept only when the attempt left (the books counted
+ * the attempt's rejection - never a throw after the request has left. Kept only when the attempt left (the books counted
  * it); a hand-off refused or stopped before the books leaves the record as it was. Any other admission's reply is handed
- * back as it came, untouched — as it always was.
+ * back as it came, untouched - as it always was.
  */
 function attemptReply(admission, leave) {
   const before = admission.sends;

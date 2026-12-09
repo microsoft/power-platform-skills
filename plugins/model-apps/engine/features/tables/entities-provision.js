@@ -198,8 +198,8 @@ function assembleResult(spec, dataModel, sampleResult) {
 /**
  * The run over the operation's ports, each method read once here (takePorts).
  * @param {object} ports - { environment } (engine/contract/entities-provision-ports.js)
- * @returns {{ provision(request: object): Promise<object> }} provision({ document, sampleData, languageCode }) — `document` a
- *   checked document the run may hand on (its own copy) — answers the assembled result
+ * @returns {{ provision(request: object): Promise<object> }} provision({ document, sampleData, languageCode }) - `document` a
+ *   checked document the run may hand on (its own copy) - answers the assembled result
  */
 function entitiesProvisionRun(ports) {
   const { environment } = takePorts('entitiesProvisionRun', ports, ENTITIES_PROVISION_PORTS);

@@ -90,7 +90,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
    * Publish `tables` (those of them that are routed) through the managed coverage protocol, one at a time and one
    * publish each. Answers { published: [table], withheld: [table] }; throws the halt for a refusal. Serialized: two
    * flushes never interleave, so a table is never published twice in parallel.
-   * `onHalt(partial)`, optional: told, just before a table's halt is thrown, what this flush settled before it —
+   * `onHalt(partial)`, optional: told, just before a table's halt is thrown, what this flush settled before it -
    * { published, withheld, failed } where `failed` names that table when its publish was handed to the transport (an
    * observer must not report it as never sent). It is only told: what it does or throws never changes the halt.
    * `sayRefusal(outcome)`, optional: words a refused or unanswered PublishXml (publishTablesXml's `{ ok: false, facts }`, asked for its

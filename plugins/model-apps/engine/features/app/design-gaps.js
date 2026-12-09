@@ -46,7 +46,7 @@ function designGaps(spec, opts = {}) {
   for (const { messages } of roleGrantRefusals(s)) out.push(...messages);
 
   // What the environment said (--env), from the same model the document is written from. The administrator-only conclusion is drawn here, and only here, on that
-  // evidence: the app has no role (or does not exist yet) AND no persona of this spec gets it — a persona that opts out (`appAccess: false`) is a role the build
+  // evidence: the app has no role (or does not exist yet) AND no persona of this spec gets it - a persona that opts out (`appAccess: false`) is a role the build
   // does not associate.
   const model = appAccessModel(s, opts && opts.appAccess);
   const where = opts && typeof opts.envUrl === 'string' && opts.envUrl.trim() ? opts.envUrl.trim() : 'the environment';

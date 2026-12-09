@@ -449,7 +449,7 @@ async function deploy(context) {
     // (the publish failed, or the published navigation does not show the page), and the marker is cleared only after it returns.
     const finishingPlacement = !!(completing && completing.unfinished === 'place' && addToSitemap && flags['app-id']);
     // A run that resumes a create under a turn with NO completion marker for its page cannot tell from the marker whether an earlier run left the placement saved and
-    // unpublished: the marker's write may have failed, it may be gone or malformed — and it is just as absent when the earlier run never reached the placement (its whole
+    // unpublished: the marker's write may have failed, it may be gone or malformed - and it is just as absent when the earlier run never reached the placement (its whole
     // answer was lost). An ordinary placement would find the page in the saved navigation, write nothing, publish nothing and report it placed. So this run asks the APP,
     // as `add-to-app` does (`finishIfUnpublished`): the app is published, and proven, unless its published navigation already shows the page. The turn record only says
     // which page; what is published is this request's own placement (its envelope binds the app, title, tables and publication), so the record grants nothing more.

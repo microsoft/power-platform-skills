@@ -7,7 +7,7 @@
 // a host supplies its own port with those two methods. A host that supplies none is refused CAPABILITY_UNAVAILABLE, naming the
 // port, before any request.
 //
-// Refusals: an invalid unique name (INVALID_INPUT, at admission — admit, below — before any port is read), and no publisher to make
+// Refusals: an invalid unique name (INVALID_INPUT, at admission - admit, below - before any port is read), and no publisher to make
 // it under (INVALID_INPUT, after the reads only), each naming its input field as a finding — what the safe envelope keeps of an
 // INVALID_INPUT, whose text it drops.
 // A failed request is the thrown error, which the dispatcher reports as OPERATION_FAILED with its text.

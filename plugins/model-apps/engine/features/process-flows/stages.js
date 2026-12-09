@@ -73,7 +73,7 @@ function matchSteps(deployedSteps, desiredSteps) {
 }
 
 // Compare the deployed stages (deployedBpfStages) with the desired ones (desiredBpfStages) and say what a rebuild does.
-//   verdict: 'same'    — nothing to change;
+//   verdict: 'same'    - nothing to change;
 //            'edit'    — `target` is what to apply: one entry per desired stage, in order —
 //                        { name, isNew, stageId, renamedFrom, steps: [{ name, field, required, stepId, renamedFrom }], stepsChanged };
 //            'refused' — `refusals` says why, and no stage or step edit is applied: [{ code, ... }] with `code` one of

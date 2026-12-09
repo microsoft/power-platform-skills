@@ -18,7 +18,7 @@ const { genpageError } = require('../../engine/features/pages/content.js');
 
 const GENPAGE_APP_LEASE_UNRESOLVED = 'GENPAGE_APP_LEASE_UNRESOLVED';
 
-// opts: { genpage, appId, appDir?, workspaceDir?, warn?, acquire? } — `acquire` is a test seam for acquireAppPagesLease. `fn({ appUniqueName })` runs
+// opts: { genpage, appId, appDir?, workspaceDir?, warn?, acquire? } - `acquire` is a test seam for acquireAppPagesLease. `fn({ appUniqueName })` runs
 // while the leases are held, given the name they are keyed by, and the leases are let go however it ends.
 async function withStandalonePagesLease(opts, fn) {
   const { genpage, appId, warn } = opts;

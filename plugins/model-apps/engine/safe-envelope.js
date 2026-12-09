@@ -88,8 +88,8 @@ function size(v, unread) {
 }
 
 /**
- * `operations` is what the profile can call: a list of descriptors, or — what an engine hands, so that making a projector loads no
- * operation's file — `{ ids, find(id) }`, the ids in catalogue order and the descriptor of one of them, loaded when it is asked for.
+ * `operations` is what the profile can call: a list of descriptors, or - what an engine hands, so that making a projector loads no
+ * operation's file - `{ ids, find(id) }`, the ids in catalogue order and the descriptor of one of them, loaded when it is asked for.
  * `tokens` is every callable operation's input names (operations/index.js PATH_TOKENS, generated): with it, rebuilding a refusal
  * loads no descriptor, so one operation's refusal cannot fail on another operation's file. Without it they are read off the descriptors.
  * @param {{ profile: object, capabilities: readonly string[], services: readonly string[],

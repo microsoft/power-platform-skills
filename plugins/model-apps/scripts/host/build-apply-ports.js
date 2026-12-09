@@ -86,7 +86,7 @@ const ENVIRONMENT_CALLS = Object.freeze([
 
 /**
  * The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host the caller chose.
- *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(…)` read
+ *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(...)` read
  *   them before it evaluated its argument; resolvePath reads path.resolve before the folder.
  * @param {() => object} capture answers the bindings FILES_CALLS and ENVIRONMENT_CALLS name, and createEngineEntry, nodeTransport,
  *   probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,

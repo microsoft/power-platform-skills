@@ -5,7 +5,7 @@
 //
 //   written plan (genpage-plan.md)                     approval preview (the body the maker approved)
 //   ## Assumptions                                     ### Assumptions            (first, before ### Pages)
-//   ### A1 — Opportunity relationship                  #### A1 — Opportunity relationship
+//   ### A1 - Opportunity relationship                  #### A1 - Opportunity relationship
 //   - Decision: …                                      - Decision: …
 //   ## Per-Page Specifications                         ### Data Semantics
 //   ### <Page Name>          (its - **File:** names    #### <page file>
@@ -96,7 +96,7 @@ function pageFileKey(text) {
   return bare ? normalizePath(bare) : '';
 }
 
-const quoteless = (text) => text.replace(/^(["'“‘])(.*)(["'”’])$/u, (all, open, inner, close) => (
+const quoteless = (text) => text.replace(/^(["'\u201c\u2018])(.*)(["'\u201d\u2019])$/u, (all, open, inner, close) => (
   (open === '"' && close === '"') || (open === "'" && close === "'") || (open === '“' && close === '”') || (open === '‘' && close === '’') ? inner : all));
 
 // The assumption entries of a section body (written: level 3 under `## Assumptions`; preview: level 4 under `### Assumptions`):
@@ -117,7 +117,7 @@ function readAssumptions(body, level, where, problems) {
   }
   if (leadText.length) fail(`${where} has text before its first entry: "${leadText[0].slice(0, 80)}"`);
   for (const block of blocks) {
-    const title = /^(A[1-9][0-9]*)(?:[ \t]+[—–-][ \t]+(\S.*))?$/.exec(block.title.trim());
+    const title = /^(A[1-9][0-9]*)(?:[ \t]+[\u2014\u2013-][ \t]+(\S.*))?$/.exec(block.title.trim());
     if (!title) { fail(`${where}: "${'#'.repeat(level)} ${block.title}" is not an assumption id (A1, A2, …)`); continue; }
     const id = title[1];
     const label = `${where} ${id}`;
@@ -360,7 +360,7 @@ function crossCheck(read, requirements, problems) {
 }
 
 // The written plan's semantic records: { problems, assumptions: null | { sentinel, entries }, pages: Map(file → { page,
-// semantics: null | …, lookups: null | … }), requirements }. null means "not recorded" — an older plan — never "none".
+// semantics: null | ..., lookups: null | ... }), requirements }. null means "not recorded" - an older plan - never "none".
 // Pages are keyed by their `- **File:** <file>` bullet, the name the approval preview groups them by.
 function readWrittenSemantics(plan) {
   const lines = String(plan ?? '').replace(/\r\n?/g, '\n').split('\n');

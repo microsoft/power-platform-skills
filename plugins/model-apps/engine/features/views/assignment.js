@@ -24,7 +24,7 @@ const lc = (s) => String(s == null ? '' : s).toLowerCase();
  *   [{ ordinal, declared, table, name, key }]   (`key` the effective declared key: the authored one, else `<table>/<name>`)
  * Answers a Map from each member's ordinal to its group { table, name, members } (members in spec order). Left out, so they keep
  * the route they always had: a name only one declared view uses (legacy views beside it are not declared artifacts and never join),
- * and any group holding a key that two declared views share anywhere in the spec — such a spec is only verified under a
+ * and any group holding a key that two declared views share anywhere in the spec - such a spec is only verified under a
  * compatibility warning, and which occurrence a key means cannot be told.
  */
 function declaredViewGroups(entries) {
@@ -116,10 +116,10 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 /**
  * The candidate rows of one name on one table, from a paginated savedquery read, e.g.
- *   [{ savedqueryid: '{6F9619FF-…}', returnedtypecode: 'contoso_item', name: 'Twin', layoutxml: '<grid …', fetchxml: '<fetch …' }, …]
+ *   [{ savedqueryid: '{6F9619FF-...}', returnedtypecode: 'contoso_item', name: 'Twin', layoutxml: '<grid ...', fetchxml: '<fetch ...' }, ...]
  * `hasMore` is the SDK's non-enumerable report (query-completeness.js hasMoreOf), read by the caller from the array the SDK
  * returned, before any copy: `true` a continuation was named, `false` the read was complete, `undefined` the reader does not say
- * (then the array is taken as it is — the convention every other verify read keeps — and `reported` is false).
+ * (then the array is taken as it is - the convention every other verify read keeps - and `reported` is false).
  *
  * One physical row is one candidate, however many times and in whatever GUID spelling it was answered (a paginating server can
  * repeat a row on a later page). A row whose id is missing or malformed is no candidate. A row is a candidate only when its own
@@ -164,17 +164,17 @@ function viewCandidates(answer, { table, name, hasMore }) {
 }
 
 /**
- * A maximum one-to-one matching of `left` declarations (0..leftCount-1) onto right rows, by augmenting paths (Kuhn), O(V·E):
+ * A maximum one-to-one matching of `left` declarations (0..leftCount-1) onto right rows, by augmenting paths (Kuhn), O(V*E):
  * deterministic, declarations in order and each one's rows in ascending order. `edges[l]` lists the rows declaration `l` may use.
  * `fixed[l]`, when a number, is a row declaration `l` already holds and keeps: it must be one of its edges and no other fixed
  * declaration's row, and it is no one else's to take.
  *
  * Answers { covered, size, witness, deficient }:
  *   covered    every declaration has a row of its own;
- *   witness    witness[l] the row matched to `l`, or -1 — proof that a cover exists or how far it gets, NOT an assignment of rows to
+ *   witness    witness[l] the row matched to `l`, or -1 - proof that a cover exists or how far it gets, NOT an assignment of rows to
  *              declarations (any other maximum matching proves the same);
  *   deficient  when not covered: { left, right }, a set of declarations and every row any of them may use, with fewer rows than
- *              declarations (Hall's condition fails for exactly this set) — the group a failure names, rather than one declaration
+ *              declarations (Hall's condition fails for exactly this set) - the group a failure names, rather than one declaration
  *              picked arbitrarily as the loser. Found by alternating reachability from the unmatched declarations.
  */
 function matchDistinctRows(leftCount, edges, { fixed = [] } = {}) {

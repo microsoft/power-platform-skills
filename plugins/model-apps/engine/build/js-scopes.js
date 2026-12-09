@@ -52,7 +52,7 @@ function isReference(ts, node) {
 
 /**
  * @param {object} ts  the TypeScript namespace
- * @param {object} sf  a SourceFile parsed with parent pointers (`createSourceFile(…, true, …)`)
+ * @param {object} sf  a SourceFile parsed with parent pointers (`createSourceFile(..., true, ...)`)
  * @returns {{
  *   root: { names: Set<string> },
  *   scopes: Map<object, { parent: object|null, names: Set<string>, node: object }>,

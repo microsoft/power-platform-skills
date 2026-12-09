@@ -48,7 +48,7 @@ const LIMITS = Object.freeze(['inputNodes', 'inputDepth']);
 
 /**
  * Fails, naming every gap, when the profile is not exactly the one schema: a cell for every known operation id and App Spec
- * feature, a switch for every rule, a reason for each cell that is not 'on' and each rule that is on, and nothing else — so adding
+ * feature, a switch for every rule, a reason for each cell that is not 'on' and each rule that is on, and nothing else - so adding
  * an operation, a feature or a rule without deciding it for every mode breaks the build instead of shipping unclassified.
  * @param {Profile} profile
  * @param {{ operations: string[], features: string[], rules: string[] }} known
@@ -132,17 +132,17 @@ const findingText = (f) => `${f.code} at ${f.path.length ? f.path.join('/') : 't
 /**
  * The one admission path, after the input's snapshot, the operation cell and the input's shape: the profile's operation and variant
  * cells, its rules, each used feature's cell and rollout flag (one decision of contract/request-policy.js), then capabilities. Pure:
- * it reads the snapshot, the profile, the flags and the host's capability metadata — never a port — so a refusal is decided before
+ * it reads the snapshot, the profile, the flags and the host's capability metadata - never a port - so a refusal is decided before
  * any port is touched.
  *
  * The decision's codes map onto the engine's like this, so a caller sees one set of codes whatever the profile:
- *   NOT_ENABLED_IN_PROFILE, FEATURE_DISABLED → the same code, message and details;
- *   SPEC_NOT_OBJECT, SPEC_MALFORMED, REQUEST_MALFORMED → INVALID_INPUT (the spec's shape, and the per-call facts', are the input's),
+ *   NOT_ENABLED_IN_PROFILE, FEATURE_DISABLED -> the same code, message and details;
+ *   SPEC_NOT_OBJECT, SPEC_MALFORMED, REQUEST_MALFORMED -> INVALID_INPUT (the spec's shape, and the per-call facts', are the input's),
  *                                              with the findings as text under details.problems and as structured findings for
  *                                              a safe answer;
- *   HOSTED_* (a rule, or the kinds a server enabled) → POLICY_REFUSED, with every refusal under details.refusals as
- *                                              { rule, code, message, details } — `code` is the hosted builder's own;
- *   UNKNOWN_OPERATION                        → cannot happen: only a registered operation gets here, and every registered
+ *   HOSTED_* (a rule, or the kinds a server enabled) -> POLICY_REFUSED, with every refusal under details.refusals as
+ *                                              { rule, code, message, details } - `code` is the hosted builder's own;
+ *   UNKNOWN_OPERATION                        -> cannot happen: only a registered operation gets here, and every registered
  *                                              operation is a known one (create-with-profile.js checks it when it loads).
  * Validating, linting and rendering a spec are decided on their operation cell alone: an author is never refused on a section.
  *

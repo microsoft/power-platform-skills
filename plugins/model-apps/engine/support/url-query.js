@@ -4,10 +4,10 @@
 // rule and its sinks; engine/support/err-msg.js reads an error's text through it.
 
 /**
- * `url` without its query string — from `?` up to a fragment, which stays when it names a place (`#permissions`) and goes when it carries parameters (`#access_token=…`). For a URL the tool HOLDS and
+ * `url` without its query string - from `?` up to a fragment, which stays when it names a place (`#permissions`) and goes when it carries parameters (`#access_token=...`). For a URL the tool HOLDS and
  * is about to quote in a diagnostic: the query (a SAS signature, a token, a filter naming a record) says nothing more about why the request failed. The very string
  * when it has no query, and anything that is not a text as it is.
- *   https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name#x   → https://contoso.crm.dynamics.com/api/data/v9.2/appmodules#x
+ *   https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name#x   -> https://contoso.crm.dynamics.com/api/data/v9.2/appmodules#x
  * @template T
  * @param {T} url
  * @returns {T}
@@ -140,9 +140,9 @@ function isParameterFragment(text, at, end) {
 }
 
 /**
- * `text` with the query string of every http(s) URL in it taken out — the fragment and everything after the URL kept: the backstop for the text of an ERROR the tool
+ * `text` with the query string of every http(s) URL in it taken out - the fragment and everything after the URL kept: the backstop for the text of an ERROR the tool
  * did not compose (see above). The very string when no URL in it has a query, and anything that is not a text as it is.
- *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name: not found   → HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules: not found
+ *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name: not found   -> HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules: not found
  * @template T
  * @param {T} text
  * @returns {T}
@@ -247,11 +247,11 @@ function withoutQueryStrings(text) {
 
 /**
  * The message of an error as a diagnostic quotes it, with the query of a request URL taken out. The SDK's ConnectionError composes its message from the request it
- * sent — its own `statusCode` and `url`, then the service's words:
+ * sent - its own `statusCode` and `url`, then the service's words:
  *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$filter=name eq 'a: b': Not found
  *   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch?x=1: read ECONNRESET
- * so its lead is REBUILT from those fields with the URL's query removed (urlWithoutQuery) when the message really begins with it — never found by reading the
- * sentence, where `: ` inside a filter is not the end of the URL — and the service's words after it are read apart, by the backstop (withoutQueryStrings). Any other
+ * so its lead is REBUILT from those fields with the URL's query removed (urlWithoutQuery) when the message really begins with it - never found by reading the
+ * sentence, where `: ` inside a filter is not the end of the URL - and the service's words after it are read apart, by the backstop (withoutQueryStrings). Any other
  * message is read whole by the backstop. A thrown string is read the same way; anything else is `String(error)`.
  * @param {unknown} error
  * @returns {string}

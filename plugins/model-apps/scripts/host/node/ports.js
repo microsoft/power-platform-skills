@@ -40,7 +40,7 @@ const GIVEN = Object.freeze({
 /**
  * @param {{ fs?: object | null, leaseHelpersNow?: boolean, languageReads?: { load: Function, request: Function } }} [options] `fs`: a caller's own fs-shaped object for the `files` port
  *   (tests); taken whenever it is given, `null` included (state-files.js). `leaseHelpersNow`: the `locks` port takes the lease helpers
- *   in this call rather than at their first use — for a module that took them when it loaded, so the release in a lease's `finally`
+ *   in this call rather than at their first use - for a module that took them when it loaded, so the release in a lease's `finally`
  *   runs the helper taken then even if the store module's export is replaced afterwards (state-locks.js). `languageReads`: see GIVEN
  */
 function nodePorts({ fs, leaseHelpersNow = false, languageReads } = {}) {

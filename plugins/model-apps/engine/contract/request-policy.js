@@ -140,7 +140,7 @@ function sampleKey(spec, entity, rows) {
 
 /**
  * The parts of a spec the rules traverse, checked for the shape they are read in, in spec order. Each finding is
- * { code: 'section-malformed' | 'entry-malformed' | 'wrong-type' | 'unencodable', path } — the section's own type comes from the
+ * { code: 'section-malformed' | 'entry-malformed' | 'wrong-type' | 'unencodable', path } - the section's own type comes from the
  * detector (spec-features.js), the entries' here.
  */
 function specFindings(spec, malformedSections, rules) {
@@ -417,8 +417,8 @@ function decideVariants(profile, operation, variants) {
  * @param {object} profile a mode profile (engine/profiles/*.json), in the one schema engine/policy.js checks
  * @param {{operation: string, spec?: unknown, variants?: string[], rollout?: Record<string, boolean>, enabledKinds?: string[]}} request
  *   variants are the operation variants this request takes (OPERATION_VARIANTS); enabledKinds is checked only when a server supplies
- *   it. The features a request uses are always what the one detector (spec-features.js detectFeatures) finds in the spec — the same
- *   call run() makes — so no caller can narrow them (there is no parameter for it: a list passed beside the spec is not read).
+ *   it. The features a request uses are always what the one detector (spec-features.js detectFeatures) finds in the spec - the same
+ *   call run() makes - so no caller can narrow them (there is no parameter for it: a list passed beside the spec is not read).
  * @returns {{allowed: true, notices: object[], warnings: string[]}
  *   | {allowed: false, code: string, message: string, refusals: object[], notices: object[], warnings: string[]}}
  *

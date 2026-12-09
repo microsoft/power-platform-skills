@@ -87,8 +87,8 @@ function differentlySpelledOnDisk(root, segments, listings) {
  * directory exists, or a synthetic eval plan, still gets every lexical check).
  *
  * `built` lists pages ALREADY built, which no worker writes (/app-builder's implemented pages). They are
- * checked first, by the lexical safety rules and for collisions — a new page is never written over one,
- * and two of them colliding is still reported — but not by the write-target rules (the `.tsx` extension,
+ * checked first, by the lexical safety rules and for collisions - a new page is never written over one,
+ * and two of them colliding is still reported - but not by the write-target rules (the `.tsx` extension,
  * links, the existing-file listing), which guard a file about to be written: HEAD built a plan for an
  * implemented `codeFile` the spec gate accepts, such as `pages/home.jsx`.
  * @param {string[]} files
@@ -221,8 +221,8 @@ function pageFileProblems(files, opts = {}) {
  *   |------|------|---------|----------|
  *   | Overview | overview.tsx | Summary cards | account |
  * and the preview the planner hands back for approval has the same table under `### Pages (N total)`, so
- * both headings are read. Returns null when the plan has no Pages table with a File column — a
- * malformed plan, which the caller must refuse, not read as "no pages" — more than one, or rows in a Pages
+ * both headings are read. Returns null when the plan has no Pages table with a File column - a
+ * malformed plan, which the caller must refuse, not read as "no pages" - more than one, or rows in a Pages
  * section that are not its File table's rows (see pagesTables).
  * @param {string} plan
  * @param {{ heading?: RegExp }} [opts]
@@ -236,12 +236,12 @@ function pageFilesFromPlan(plan, opts = {}) {
 /**
  * Every Pages TABLE of a plan. Under each `##` or `###` heading that begins with the word Pages (or the line
  * `opts.heading` matches), up to the next heading of any level, every header row followed by its delimiter
- * row starts a table, whose rows run to the next such header or the end of the section — a blank line inside
+ * row starts a table, whose rows run to the next such header or the end of the section - a blank line inside
  * one does not end it. Returns { tables, unreadable }: the File column of every table that has one, in order,
  * and whether a section that names files also holds a `|` row that is not one of its File tables' rows, whose
  * files therefore cannot be read: that plan is unreadable, refused rather than the row dropped. Such a row is
  *   - one ahead of the section's first header;
- *   - a row of a table with no File column beside the File table — a page row turns into a "header" when a
+ *   - a row of a table with no File column beside the File table - a page row turns into a "header" when a
  *     delimiter row follows it, and its page vanished from both gates:
  *       | Page | File | Purpose |
  *       |---|---|---|
@@ -250,7 +250,7 @@ function pageFilesFromPlan(plan, opts = {}) {
  *       |---|---|---|
  *   - a delimiter row among a table's own rows (a second one under its header).
  * A table with more than one File column is unreadable too: which one names the page is a guess. A row is any
- * line with an unescaped `|` — Markdown makes a table's outer pipes optional, and a row written without its
+ * line with an unescaped `|` - Markdown makes a table's outer pipes optional, and a row written without its
  * leading one (`B | ../outside.tsx | Details |`) is still a row to a reader, so it is read or refused like any
  * other. An escaped pipe (`\|`) inside a cell is not a column boundary.
  *
@@ -259,15 +259,15 @@ function pageFilesFromPlan(plan, opts = {}) {
  *
  * Two tables with a File column are AMBIGUOUS, and pageFilesFromPlan refuses them rather than read the
  * first: the plan's `## User Requirements` is the maker's text, verbatim, ahead of `## Pages`, so a Pages
- * table quoted there — under either heading, since a preview can be quoted as easily as a plan — decided the
+ * table quoted there - under either heading, since a preview can be quoted as easily as a plan - decided the
  * files the gate checked while the workers wrote the real table's. Choosing
- * one by its place in the plan would not help — the orchestrator reading the plan is an AI, and could take
- * the other — so only a plan with one such table says which files the pages are. A heading and its rows count
+ * one by its place in the plan would not help - the orchestrator reading the plan is an AI, and could take
+ * the other - so only a plan with one such table says which files the pages are. A heading and its rows count
  * however they are marked: inside a code fence (skipping fenced lines let a fence left open swallow the real
- * section, and the example stand in for it), quoted with `>` or indented — `> ## Pages` over an unquoted table
+ * section, and the example stand in for it), quoted with `>` or indented - `> ## Pages` over an unquoted table
  * was invisible to both gates, and a reader could still take that table for the plan's. Counting one too many
- * can only refuse a plan, never pick a wrong table. A section with no File column — a maker's own `## Pages`
- * list of what they want, prose, a per-page `### Pages …` specification — names no file, so it is no table.
+ * can only refuse a plan, never pick a wrong table. A section with no File column - a maker's own `## Pages`
+ * list of what they want, prose, a per-page `### Pages ...` specification - names no file, so it is no table.
  * @param {string} plan
  * @param {{ heading?: RegExp }} [opts]
  * @returns {{ tables: string[][], unreadable: boolean }}

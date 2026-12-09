@@ -34,7 +34,7 @@ function createRecordLease(ports) {
   /**
    * Runs `change()` while holding the lease of the record file named `file` in the workspace folder `root` (one that exists and that
    * page-ownership-records.js workspaceRoot has checked). Answers { ok: true, value } with what `change` answered, or { ok: false, reason } when
-   * the lease was not taken — `reason` names the lock, for a warning. What `change` throws is thrown, after the lease is released.
+   * the lease was not taken - `reason` names the lock, for a warning. What `change` throws is thrown, after the lease is released.
    * `deps`, for tests: `attempts`, `sleep(ms)`, and `owner` (the host/process-owner.js seams).
    */
   function withRecordLease(root, file, change, deps = {}) {

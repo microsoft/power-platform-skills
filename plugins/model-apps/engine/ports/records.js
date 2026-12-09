@@ -33,7 +33,7 @@
 //   { kind: 'uncertain' }      it MAY have committed: the acknowledgment was lost after a possible commit. Never retried implicitly —
 //                  the caller reads before it acts.
 // A call that fails before any effect — an I/O error of the store, not one of the answers above — REJECTS, and changed nothing.
-// Leases: withLease(name, { family, borrow? }, async (lease) => …) lends an OPAQUE active handle and awaits the callback before it
+// Leases: withLease(name, { family, borrow? }, async (lease) => ...) lends an OPAQUE active handle and awaits the callback before it
 // releases; it resolves { kind: 'held', value } (the callback's value), or { kind: 'busy' } / { kind: 'unreadable' } when the lease
 // was not taken (busy: another holder has it; unreadable: its token cannot be judged); a lock file that cannot be created for a
 // reason other than contention — a persistent I/O error of the folder — REJECTS withLease, and nothing is held. (On Windows a
@@ -266,7 +266,7 @@ const LEASE_TABLE = freezeAll({
 });
 
 /**
- * Whether a lease of `family` named `leaseName` permits `action` on the record `record` — the namespace, and nothing else.
+ * Whether a lease of `family` named `leaseName` permits `action` on the record `record` - the namespace, and nothing else.
  * @param {'record' | 'app' | 'pages' | 'snapshot'} family TRUSTED
  * @param {string} leaseName TRUSTED
  * @param {string} record TRUSTED
@@ -314,7 +314,7 @@ function lockNames(family, name) {
 }
 
 /**
- * Take a `records` port: the read and lease methods, the declarations, the write methods of the advertised capability — and no
+ * Take a `records` port: the read and lease methods, the declarations, the write methods of the advertised capability - and no
  * write method of the other one, so a method that merely exists is never taken for a capability. Each method is read once and
  * bound; the declarations are copied. Calls nothing.
  * @param {unknown} port
@@ -494,7 +494,7 @@ function takeRecordPublish(value, options = {}) {
  * @param {{ max?: number, bounds?: ReadonlyArray<string> }} [options] TRUSTED: `max`, the most entries a listing may hold (a
  *   non-negative safe integer; anything else throws); `bounds`, given only by a caller that reports WHICH bound a listing met, the
  *   names an overflow may carry as `bound` (`{ overflow: true, bound }`). Without it an overflow is the bare `{ overflow: true }`,
- *   exactly as before — a host or a caller that never heard of `bound` sees no change.
+ *   exactly as before - a host or a caller that never heard of `bound` sees no change.
  * @returns {Readonly<{ problems: ReadonlyArray<object>, value: Readonly<RecordList> | null }>}
  */
 function takeRecordList(value, options = {}) {

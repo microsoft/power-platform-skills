@@ -39,7 +39,7 @@ function createDeclaredFormIo(ports) {
    *     publisher's own unmanaged script, declared `external`), all or none; and
    *   - the downloaded spec still validates with it (`validate`, the download's own validator): a declaration naming a table, column
    *     or sub-grid child the download did not carry would make the whole spec unwritable, so that one form is left out instead.
-   * Every other group — unread, stale, not valid here, or still pending or unusable in the store — is answered in `stale` with its
+   * Every other group - unread, stale, not valid here, or still pending or unusable in the store - is answered in `stale` with its
    * reason, never silently dropped. Answers { restored: [key], stale: [{ key, reason }], libraries?: [{ name, forms: [key] }] }
    * (`libraries` only when one was downloaded); a store file that cannot be used throws. `publisher` is the download's
    * { prefix, resolved } (readModelApp); without it no library is downloaded.
@@ -129,8 +129,8 @@ function eventOf(form, library) {
  *     a build creates a missing web resource under the spec's publisher, and a name under another prefix stops that build.
  * The read, as the platform answers it:
  *   GET /webresourceset?$select=webresourceid,name,displayname,webresourcetype,content,ismanaged&$filter=name eq 'contoso_/scripts/item.js'&$top=2
- *   { "value": [ { "webresourceid": "…", "name": "contoso_/scripts/item.js", "displayname": "Item script", "webresourcetype": 3,
- *                  "content": "dmFyIEl0ZW0g…", "ismanaged": false } ] }
+ *   { "value": [ { "webresourceid": "...", "name": "contoso_/scripts/item.js", "displayname": "Item script", "webresourcetype": 3,
+ *                  "content": "dmFyIEl0ZW0g...", "ismanaged": false } ] }
  * `reads` caches each name's answer for the run, so two forms naming one library read it once.
  */
 async function libraryEntry(sdk, publisher, name, reads) {

@@ -93,8 +93,8 @@ function bytesView(value, what = 'the value') {
 const UNREACHABLE_BYTES = Object.freeze({ invalid: true });
 
 /**
- * This realm's own plain Uint8Array over the bytes of any value that holds them, from any realm — a typed array of any element
- * type (Buffer included), a DataView or an ArrayBuffer — how many there are, read from the internal slots as bytesView reads them,
+ * This realm's own plain Uint8Array over the bytes of any value that holds them, from any realm - a typed array of any element
+ * type (Buffer included), a DataView or an ArrayBuffer - how many there are, read from the internal slots as bytesView reads them,
  * and whether they are shared memory (a view of a SharedArrayBuffer, which another thread may write while they are read);
  * `{ invalid: true }` for a value that holds bytes which cannot be reached (a detached buffer, a view past the end of a resized one);
  * null for any other value. Nothing of `value` is looked up: no property, method, getter or iterator of it runs, so a plain object,

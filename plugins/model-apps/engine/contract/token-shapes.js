@@ -18,7 +18,7 @@ const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../s
 //         eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXYxMjM0.Y2lwaGVy.dGFnMTIz           → <token>
 //   - an Authorization header (https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2): the scheme and whatever credentials follow it, of any length — the
 //     header says what they are. A JSON or quoted spelling of the header is read too; an expression that BUILDS one (`'Bearer ' + token`, `${token}`) is not:
-//         Authorization: Bearer abc123                    → Authorization: Bearer <token>
+//         Authorization: Bearer abc123                    -> Authorization: Bearer <token>
 //         {"Authorization":"Basic dXNlcjpwYXNz"}          → {"Authorization":"Basic <token>"}
 //   - `Bearer` in prose, with no header around it: a b64token (https://www.rfc-editor.org/rfc/rfc6750#section-2.1) of MIN_TOKEN_LENGTH characters or more on the
 //     same line, holding a digit and a letter — `the bearer authentication-header` and `Bearer token required` are prose. A sentence's final dots stay outside:
@@ -29,12 +29,12 @@ const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../s
 //     or when it is the first field and another `Key=` follows it. AccountKey, SharedAccessKey and SharedAccessSignature (Azure Storage and Service Bus:
 //     https://learn.microsoft.com/azure/storage/common/storage-configure-connection-string) name nothing but a credential, so one of them alone is read as well,
 //     when its value is a base64 run of 8 characters or more that is not followed by a call or a member (`AccountKey=readKey()` is code):
-//         Server=tcp:x;User ID=maker;Password="a;b""c";Encrypt=true     → Server=tcp:x;User ID=maker;Password="<token>";Encrypt=true
-//         AccountName=contoso;AccountKey=c2VjcmV0a2V5;EndpointSuffix=x  → AccountName=contoso;AccountKey=<token>;EndpointSuffix=x
+//         Server=tcp:x;User ID=maker;Password="a;b""c";Encrypt=true     -> Server=tcp:x;User ID=maker;Password="<token>";Encrypt=true
+//         AccountName=contoso;AccountKey=c2VjcmV0a2V5;EndpointSuffix=x  -> AccountName=contoso;AccountKey=<token>;EndpointSuffix=x
 //   - a form body's or a URL's secret parameter, by its exact name (https://www.rfc-editor.org/rfc/rfc6749#section-4.4, a SAS `sig`:
 //     https://learn.microsoft.com/rest/api/storageservices/create-service-sas): after `?`, `#` or one `&` (never `&&`), or first, with `&name=` after it:
-//         https://x.blob.core.windows.net/p?sv=2024&sig=abc%2Bdef      → https://x.blob.core.windows.net/p?sv=2024&sig=<token>
-//         grant_type=client_credentials&client_secret=abc&scope=x       → grant_type=client_credentials&client_secret=<token>&scope=x
+//         https://x.blob.core.windows.net/p?sv=2024&sig=abc%2Bdef      -> https://x.blob.core.windows.net/p?sv=2024&sig=<token>
+//         grant_type=client_credentials&client_secret=abc&scope=x       -> grant_type=client_credentials&client_secret=<token>&scope=x
 //   - a JSON member that names a secret, by the same names: {"access_token": "abc"} → {"access_token": "<token>"}
 // Only the value becomes TOKEN_MARKER: the scheme, the key, the quotes and the white space stay, so a reader still sees what stood there. A value that begins with `<`
 // (a marker, `<token>`, or a placeholder another scrubber put there) is not read, so a text read twice is changed once. A JWT, a Bearer and an Authorization value may
@@ -103,7 +103,7 @@ const VALUE_GROUPS = ['jwt', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq'
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
 /**
- * Where `text` holds a token shape: for each, the span of its VALUE, `[from, to)` — the scheme, key or quotes around a value are not in it — in the order they
+ * Where `text` holds a token shape: for each, the span of its VALUE, `[from, to)` - the scheme, key or quotes around a value are not in it - in the order they
  * occur, none overlapping. An empty array for a text that holds none, and for anything that is not a text. `form` is the grammar's form (FORMS): `text`, `data`
  * or `stream`.
  * @param {string} text
@@ -160,10 +160,10 @@ const carries = (value) => (typeof value === 'string' && value !== '') || typeof
 
 /**
  * A JSON.stringify replacer for a structure the TOOL composes about its own work, all of it (a journal line, a receipt, a diagnostic): a member whose NAME is a
- * credential's (SECRET_MEMBER: `access_token`, `password`, … exactly) becomes TOKEN_MARKER, whole, whatever its value is and looks like — a number, an object, an
- * array as much as a string (carries) — an opaque value has no shape to be known by, but its name says what it is. A member that only DESCRIBES one
+ * credential's (SECRET_MEMBER: `access_token`, `password`, ... exactly) becomes TOKEN_MARKER, whole, whatever its value is and looks like - a number, an object, an
+ * array as much as a string (carries) - an opaque value has no shape to be known by, but its name says what it is. A member that only DESCRIBES one
  * (`format: "password"`) is not named as one. Every other string value is serialised with its token shapes taken out (redactShapes): scrubbed value by value
- * BEFORE it is serialised, never as the serialised text — there a line break before `Bearer` is the two characters `\n`, and a quote inside a value is `\"`.
+ * BEFORE it is serialised, never as the serialised text - there a line break before `Bearer` is the two characters `\n`, and a quote inside a value is `\"`.
  * Never for the data a caller asked for: resultReplacer.
  * @param {string} key
  * @param {unknown} value
@@ -177,13 +177,13 @@ function shapeReplacer(key, value) {
 /**
  * A JSON.stringify replacer for a RESULT the tool prints (host/output-redaction.js composedJson), which is two things: the tool's own account of its work, and the
  * data a caller asked for. A fresh one per result: it tells them apart as JSON.stringify walks the result from the top, by the holder each member is in (`this`).
- *   the tool's own   the result's own members (`ok`, `code`, a count) and everything inside a member named in `diagnostics` (`error`, `errors`, `warnings`, …):
- *                    read as shapeReplacer reads them — a credential-named member masked whatever its value;
- *   data             everything else inside the result — the rows of a read, the answer of a request, a spec, a listing (a result that is itself an array is
- *                    all data): no member is read by its NAME — a query may alias a column `sig`, and `columns: { password: {…} }` describes a column — and a
+ *   the tool's own   the result's own members (`ok`, `code`, a count) and everything inside a member named in `diagnostics` (`error`, `errors`, `warnings`, ...):
+ *                    read as shapeReplacer reads them - a credential-named member masked whatever its value;
+ *   data             everything else inside the result - the rows of a read, the answer of a request, a spec, a listing (a result that is itself an array is
+ *                    all data): no member is read by its NAME - a query may alias a column `sig`, and `columns: { password: {...} }` describes a column - and a
  *                    string value only by the grammar's `data` form (a JWT, a header, a connection string's secret field, a URL's `sig=`).
- *   { "ok": false, "access_token": 7, "error": { "message": "…", "password": 4242 }, "data": { "value": [{ "sig": "approved" }] } }
- *   → { "ok": false, "access_token": "<token>", "error": { "message": "…", "password": "<token>" }, "data": { "value": [{ "sig": "approved" }] } }
+ *   { "ok": false, "access_token": 7, "error": { "message": "...", "password": 4242 }, "data": { "value": [{ "sig": "approved" }] } }
+ *   -> { "ok": false, "access_token": "<token>", "error": { "message": "...", "password": "<token>" }, "data": { "value": [{ "sig": "approved" }] } }
  * @param {Iterable<string>} diagnostics
  * @returns {(this: object, key: string, value: unknown) => unknown}
  */

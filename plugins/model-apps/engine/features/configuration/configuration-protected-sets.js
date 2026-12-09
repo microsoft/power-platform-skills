@@ -138,8 +138,8 @@ function sealLeasePorts(hookup, make) {
 }
 
 /**
- * The port one build lease selects (a build root's create drivers only): what `hookup.port(args)` makes — the same
- * store, context, solution reader and preflight provenance — with the lease's own `bindings`
+ * The port one build lease selects (a build root's create drivers only): what `hookup.port(args)` makes - the same
+ * store, context, solution reader and preflight provenance - with the lease's own `bindings`
  * ({ configurationPort: { claimValue, valueWrite }, managedPort: { set } }) taken at construction: the port's value
  * claim and write, its ordinary sets and its seam use them, never `ctx.configurationPort` / `ctx.managedPort`, and
  * nothing is written onto the shared context, so two leases' ports never see each other's. `bindings` undefined: the

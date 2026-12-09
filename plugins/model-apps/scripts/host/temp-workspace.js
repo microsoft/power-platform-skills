@@ -202,7 +202,7 @@ function workspaceParent(deps = {}) {
 const privacyVerdicts = new Map();
 // The identity is read from a `bigint` stat (lstatExact), because a number cannot hold a file id. Node gives `ino` as a JavaScript number unless asked
 // for `bigint` (https://nodejs.org/api/fs.html#class-fsbigintstats), and a number is exact only up to 2^53. On a Windows Dev Drive (ReFS,
-// https://learn.microsoft.com/windows/dev-drive/) file ids are sequential 64-bit values above that — two folders made one after the other were
+// https://learn.microsoft.com/windows/dev-drive/) file ids are sequential 64-bit values above that - two folders made one after the other were
 //   5764607523034381261 and 5764607523034381262
 // which as numbers are both 5764607523034381000. Nor does the creation time tell them apart: Windows gives a name that is made again within seconds the
 // creation time of the one that was removed or renamed away ("file tunneling",
@@ -352,7 +352,7 @@ function removeUnprotectedParent(parent, made, deps) {
     } catch (e) {
       refusal = e;
     }
-    // ENOTEMPTY: something is in it. EPERM, EACCES or EBUSY (Windows): a hold that is being made or removed at that moment — a file whose removal is pending keeps its folder from going, and is not listed.
+    // ENOTEMPTY: something is in it. EPERM, EACCES or EBUSY (Windows): a hold that is being made or removed at that moment - a file whose removal is pending keeps its folder from going, and is not listed.
     if (!(refusal && (refusal.code === 'ENOTEMPTY' || windowsRefusesForAMoment(refusal, deps)))) return;
     let onlyHolds = false;
     try { onlyHolds = fsx.readdirSync(parent, { withFileTypes: true }).every((entry) => entry.isFile() && isHoldName(entry.name)); } catch (e) { onlyHolds = windowsRefusesForAMoment(e, deps); }
@@ -576,10 +576,10 @@ function windowOf(listing, parent, maxExamined, deps) {
 }
 
 /**
- * Removes the workspaces in the plugin's folder whose owner is provably gone — and, for one that was lent to another program, only when it is old as well (LENT_KEEP_MS) — and finishes the
+ * Removes the workspaces in the plugin's folder whose owner is provably gone - and, for one that was lent to another program, only when it is old as well (LENT_KEEP_MS) - and finishes the
  * removals that an earlier sweep began and was killed in, and removes the holds of runs that are gone (Windows: A RUN HOLDS THE FOLDER, at the top of this file). Looks at no more than `maxExamined` entries and removes no more than `maxRemoved` workspaces, and the entries it looks at move on from one sweep to the next
  * (windowOf), so that none is out of reach for good. Never throws; never touches anything it cannot prove dead.
- * @param {object} [deps] `strict` (take STRICT ALLOCATION's own leftovers too — below — which a default sweep leaves), and test seams: fs, os, uid, owner (the process-owner.js seams: hostname, platform, pid, probe, now, …), limits ({ maxExamined, maxRemoved })
+ * @param {object} [deps] `strict` (take STRICT ALLOCATION's own leftovers too - below - which a default sweep leaves), and test seams: fs, os, uid, owner (the process-owner.js seams: hostname, platform, pid, probe, now, ...), limits ({ maxExamined, maxRemoved })
  * @returns {{ parent: string, removed: Array<{ name: string, stamp: object }>, failed: Array<{ name: string, stamp: object, error: string }>, kept: number }}
  */
 function sweepDeadWorkspaces(deps = {}) {
@@ -833,13 +833,13 @@ function allocateRecorded(start, stamp, deps) {
 }
 
 /**
- * A new, empty, private workspace folder, to be used and removed as `fs.mkdtempSync(path.join(os.tmpdir(), prefix))` is — and removed when the process ends, if the caller never got to it (a workspace that is not lent: see THE END OF A RUN).
+ * A new, empty, private workspace folder, to be used and removed as `fs.mkdtempSync(path.join(os.tmpdir(), prefix))` is - and removed when the process ends, if the caller never got to it (a workspace that is not lent: see THE END OF A RUN).
  *
- * `lent: true` is for a folder one of whose paths is to be GIVEN to another program — pac, writing its settings file in it: say so here, when the folder is made, and not later (see the top of
+ * `lent: true` is for a folder one of whose paths is to be GIVEN to another program - pac, writing its settings file in it: say so here, when the folder is made, and not later (see the top of
  * this file). The record is then written once with that word in it, and a sweep never takes the folder because this run is gone: only when it is old as well (LENT_KEEP_MS); and the end of this process does not take it either.
- * `strict: true` (not with `lent`) is STRICT ALLOCATION (above): the folder is made in the plugin's folder, recorded before it exists, or not made — it throws instead of falling back to the plain temp folder.
+ * `strict: true` (not with `lent`) is STRICT ALLOCATION (above): the folder is made in the plugin's folder, recorded before it exists, or not made - it throws instead of falling back to the plain temp folder.
  * @param {string} prefix what the folder's name starts with (a name, not a path), so a folder left behind says whose it was: `<prefix><pid>-<random>`, with a hyphen put before the pid when the prefix does not end in one
- * @param {object} [deps] `lent` and `strict` (see above), and test seams: fs, os, uid, mkdtempSync (what makes the folder, given the path to start its name with — the importer gives the maker of a folder that is private from its first moment, host/private-folder.js makePrivateTempFolder; not used by `strict`), warn, owner, pause (sleeps, given milliseconds), folderPrivacy (the Windows access-list reader), folderProtect (the Windows maker of an access list)
+ * @param {object} [deps] `lent` and `strict` (see above), and test seams: fs, os, uid, mkdtempSync (what makes the folder, given the path to start its name with - the importer gives the maker of a folder that is private from its first moment, host/private-folder.js makePrivateTempFolder; not used by `strict`), warn, owner, pause (sleeps, given milliseconds), folderPrivacy (the Windows access-list reader), folderProtect (the Windows maker of an access list)
  * @returns {string} the folder
  */
 function makeTempWorkspace(prefix, deps = {}) {
@@ -970,7 +970,7 @@ function removePartialWorkspace(partial, deps = {}) {
 
 /**
  * The removal of an entry's own workspace folder(s) and of the SDK instances made over them. An instance claims its storage and its
- * subscription to the connection's writes until it is disposed (engine/transport/sdk-lifetime.js), so every held instance is ended — once — BEFORE
+ * subscription to the connection's writes until it is disposed (engine/transport/sdk-lifetime.js), so every held instance is ended - once - BEFORE
  * the folders go. `cleanup()` fails as the plain `rmSync` it replaces did; `cleanup({ quietly: true })` never throws, for a cleanup that runs
  * after the work and must neither hide the run's own failure nor turn a finished run into one (Windows can keep a transient handle open).
  * @param {string|string[]} dirs the folder(s), removed in order

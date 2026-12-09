@@ -30,7 +30,7 @@ function registerAi(ctx) {
   // false-PASS in ADO 6603383, so this proves the override in `appsettings` instead — the same
   // authoritative signal the SDK's own `setAppAiFeatures` uses to decide its `applied` bucket.
   //
-  // CRITICAL: the set checked here is `resolveAiFlags(spec)`, the EXACT set the build writes — not
+  // CRITICAL: the set checked here is `resolveAiFlags(spec)`, the EXACT set the build writes - not
   // `spec.ai.appFeatures`. The build seeds a default for every feature whenever `spec.ai` exists, so
   // reconciling only what a spec DECLARED left a spec with `ai.summaries` and no `ai.appFeatures`
   // with three features written and ZERO verified: a clean PASS for features the platform may never

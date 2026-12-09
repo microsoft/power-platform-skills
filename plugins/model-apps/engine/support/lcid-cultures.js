@@ -147,8 +147,8 @@ function describeLanguage(lcid, names) {
 }
 
 /**
- * The line the plan's Localization section carries for a language: `<LCID> <Code> — RTL: Yes|No`, the columns PAC
- * printed. An LCID without a culture reads `<LCID> unknown — RTL: unknown`.
+ * The line the plan's Localization section carries for a language: `<LCID> <Code> - RTL: Yes|No`, the columns PAC
+ * printed. An LCID without a culture reads `<LCID> unknown - RTL: unknown`.
  */
 function languageLine(language) {
   const direction = language.rtl === null ? 'unknown' : language.rtl ? 'Yes' : 'No';

@@ -197,7 +197,7 @@ function takePlan(record) {
 
 /**
  * The data fix over its ports. `files`: join, resolve, basename, dirname, readText, readdir, mkdirp. `clock`: now (ms). `operations`:
- * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text — or, for a result, its parts),
+ * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text - or, for a result, its parts),
  * acquireLease(root, { file }) and releaseLease(lease) (the apply-snapshot store's), withAppBuildLease(args, operation) and
  * applyWorkspaceOf(args) (the app's build lease), platform(). A port that is absent is refused (PORT_MISSING) before anything is done.
  * Each port and method is read once, here (takePorts), so the lease released in a `finally` is the one checked.
@@ -458,7 +458,7 @@ function createDataFixRunner(ports) {
   }
 
   /**
-   * Continues an applied plan with the last result's `remaining` — its notAttempted rows only (the same tokens the plan
+   * Continues an applied plan with the last result's `remaining` - its notAttempted rows only (the same tokens the plan
    * read, so a row another writer changed meanwhile is a conflict, never overwritten). An `unknown` row is never sent
    * again, and it stays in the operation's outcome: a clean resume after it is still not a repaired operation. Refused
    * once a revert of the plan was sent (DATA_FIX_REVERTED). Needs the plan digest again.
@@ -533,7 +533,7 @@ function createDataFixRunner(ports) {
    * Reverts what this plan's applies wrote, from their own revert plans. Without `approve` it records a private review
    * and returns the revert digest; with `approve` equal to that digest it sends the revert plans, each row conditional
    * on the token our write produced (a row changed since is a conflict, never overwritten). A revert the SDK stopped
-   * before every row was attempted is continued the same way — review (a new digest, covering only the rows still
+   * before every row was attempted is continued the same way - review (a new digest, covering only the rows still
    * pending), then approve.
    */
   async function revertApplied({ origin, httpClient, makeSdk, appDir, appUniqueName, workspaceDir, planId, approve, options }) {

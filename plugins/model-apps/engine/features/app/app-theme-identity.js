@@ -70,7 +70,7 @@ async function readCollection(client, path, makeError, what) {
  * GETs, judged by the policy when run inside a scope). An OBSERVATION for a membership check or a re-read, never a record
  * of what anyone created: the id names whichever row holds the app's theme at this moment.
  *   { definitionId, state: 'absent'|'draft'|'published'|'publishedWithDraft'|'removalPending', settingId, latestValue,
- *     matches }   `matches` — the latest value is `expectedVersionName` (always true when none is expected)
+ *     matches }   `matches` - the latest value is `expectedVersionName` (always true when none is expected)
  */
 async function readThemeSettingIdentity(client, appId, expectedVersionName, makeError = defaultError) {
   if (!isGuid(appId)) throw makeError(READ_INCOMPLETE, 'app.theme: the app id is not a GUID; nothing is concluded.');

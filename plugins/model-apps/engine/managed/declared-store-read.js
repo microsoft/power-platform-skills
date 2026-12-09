@@ -74,7 +74,7 @@ function createDeclaredStoreRead(ports) {
 
   /**
    * What verify reads for one workspace: managedManifestView of the store found there, with each committed FORM or DASHBOARD
-   * group also carrying its `consumerState` and `publication` — read from the SAME discovery, so the view and the group state
+   * group also carrying its `consumerState` and `publication` - read from the SAME discovery, so the view and the group state
    * are one revision. A declared dashboard's oracle (engine/features/dashboards/dashboard-reconcile.js committedProjectionInput) reads
    * its managed tiles and catalog seed from the consumer state, as the form's reads its children. Like readManagedManifest: no store,
    * or a target no store can be kept for, is an empty view, and a store that cannot be trusted is one invalid entry
@@ -122,7 +122,7 @@ function createDeclaredStoreRead(ports) {
    * THIS environment, app and solution: its name is derived from
    * the three (managed-bindings storeFileName) and its envelope names them (parseEnvelope refuses another's). A copy of
    * another app's store, a manifest view saved to a file, or any other JSON is refused, so the flag can never lend one app's
-   * declarations to another — and reading it creates no authority: the download writes no store and binds nothing.
+   * declarations to another - and reading it creates no authority: the download writes no store and binds nothing.
    * Answers { groups: Map<key, group>, pending: [{key, code}], invalid: [{key, reason}] }; throws `managed-manifest-unusable`.
    */
   function readManagedFormFile({ file, environment, appUniqueName, solutionUniqueName }, family = FORM) {

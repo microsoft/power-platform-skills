@@ -24,7 +24,7 @@ const { refusal } = require('../../support/refusal.js');
 //   2. the rows the SDK itself would match (equal lower-cased) — so a row the base matched is still the row matched;
 //   3. the rows equal under the fold.
 // A tier that finds one distinct row (by id — the same row answered on two pages is one) decides; one that finds two or more is
-// AMBIGUOUS: the step is refused, naming the candidates, with nothing created — never decided by order, never a create. (The base
+// AMBIGUOUS: the step is refused, naming the candidates, with nothing created - never decided by order, never a create. (The base
 // took the last of two exact matches; two rows a key is meant to keep unique cannot be told apart by anything but order.)
 //
 // The lookup is the 2xx answer of a GET whose query filters on the key column (`$filter=<column> eq '…`), and the pages its

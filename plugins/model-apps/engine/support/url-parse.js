@@ -527,7 +527,7 @@ const createEngineUrl = () => Object.freeze({ parse: (text, base) => parseUrl(te
 /**
  * The tally of parsing `text` against `base` (parseTallied): `visits`, counted in its input-sized scanner loops as they turn;
  * `charged`, the lengths handed to selected built-in passes; and `steps`, their sum. Counts, not times, so a test can hold them to a
- * bound in the input's length on any machine — a regression signal, not a complete count of the parse's work.
+ * bound in the input's length on any machine - a regression signal, not a complete count of the parse's work.
  * @param {string} text
  * @param {string} [base]
  * @returns {{ steps: number, visits: number, charged: number } & ({ answer: object | null } | { refused: string })}

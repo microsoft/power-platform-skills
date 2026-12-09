@@ -86,7 +86,7 @@ function takeOwnerVerdict(value) {
 
 /**
  * Takes what uniqueName(kind) answered: a name of exactly the record kind `kind` (TRUSTED, the kind the caller asked for) and,
- * where that kind binds an id to its name, the id the name spells — never a name of another kind, nor one of no known kind.
+ * where that kind binds an id to its name, the id the name spells - never a name of another kind, nor one of no known kind.
  */
 function takeOwnerName(value, kind) {
   trusted(nonEmptyText(kind), 'takeOwnerName: (value, kind)');

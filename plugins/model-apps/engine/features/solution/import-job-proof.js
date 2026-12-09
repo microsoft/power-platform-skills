@@ -86,7 +86,7 @@ function otherError(errorcode) {
 }
 
 /**
- * Whether the row of a refused send's job — `GET importjobs(<id>)?$select=importjobid,completedon,data`, as the client parsed it — proves that the import applied nothing (THE RULE, above).
+ * Whether the row of a refused send's job - `GET importjobs(<id>)?$select=importjobid,completedon,data`, as the client parsed it - proves that the import applied nothing (THE RULE, above).
  * `{ proven: true }`, or `{ proven: false, why, reason }`: `why` is a key (`REASONS`, `other-error`), `reason` the words that say it. Never throws, whatever it is given.
  */
 function refusedBeforeAnyComponent(row) {
@@ -124,7 +124,7 @@ function refusedBeforeAnyComponent(row) {
 }
 
 /**
- * What the answer to the read of a refused send's job proves: `{ proven: true, proof }` — PROOF_ABSENT for a 404, PROOF_LOG for a 200 whose row proves it (refusedBeforeAnyComponent) — or `{ proven: false, why, reason }`.
+ * What the answer to the read of a refused send's job proves: `{ proven: true, proof }` - PROOF_ABSENT for a 404, PROOF_LOG for a 200 whose row proves it (refusedBeforeAnyComponent) - or `{ proven: false, why, reason }`.
  * `answer` is `{ status, body }` as the client gives it, or null when the read got no answer. A 404 is proof whatever its body says: the job does not exist, so nothing was done under it; any other status
  * than 200 (the job's row), a 401, a 403, a throttle, a 5xx, is no proof, because it says nothing of the job.
  */

@@ -138,7 +138,7 @@ const COPY_REMEDY = 'Put any change you want to keep into the spec, then delete 
 /**
  * The clean-continuation check of the local SDK copy (engine/support/unsynced-edits.js hasUnsyncedEdits: the SDK's own diff of
  * the copy against the snapshot of what the server last returned). Run before any fetch with overwrite, reseed,
- * delete or restage of a row's copy, on every path — a no-op and a recovery included: an edit an earlier run did not
+ * delete or restage of a row's copy, on every path - a no-op and a recovery included: an edit an earlier run did not
  * send, or one made by hand, is not this build's to throw away, and an attempt that names the same id is no
  * permission to. A copy that differs, cannot be compared, or was created and never synced stops the build untouched
  * (`create-completion-required`, category `workspace-copy-unsent-edits`). A copy is checked once per process; after
@@ -246,8 +246,8 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
   /**
    * Does `proposed` (a workflow effect of the attempt `proposed.attemptToken`) need the conditional-edit switch? The
    * shared rule (managed-feature-contract.js editSwitchRequired: a create never; a body write always; a state write
-   * needs it unless it is the attempt's own activation of a row it has positive evidence of having created — a
-   * confirmed own create effect, or an answer that acknowledged the create — AND `observedState` is 'Draft' from a
+   * needs it unless it is the attempt's own activation of a row it has positive evidence of having created - a
+   * confirmed own create effect, or an answer that acknowledged the create - AND `observedState` is 'Draft' from a
    * read this run made after that create and before this dispatch). The narrowing below is the design's: these
    * families never send their own new row back to Draft, so any state write but an activation needs it.
    */
@@ -437,7 +437,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
    *
    * A fulfilled (or confirmed) activation is never proposed or sent again by this attempt, through any failure or
    * restart before its commit: if the row is no longer Active when a later run reads it (a maker deactivated it after it
-   * was found or made Active), that is the maker's change, and it is never undone — the run stops
+   * was found or made Active), that is the maker's change, and it is never undone - the run stops
    * `create-completion-required`, nothing sent, the attempt kept. The maker's way out: activate the row again if it is
    * as declared, then rerun (the run proves it by reading, and the activation is not sent again).
    * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
@@ -485,7 +485,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
    * The row is Active and the caller proved its body (`live`, the read that found it so). An activation this attempt
    * may have sent (dispatching, unconfirmed) is proved by that read. One it never sent, or never proposed, was met
    * without this write: that is kept as a durable `fulfilled` fact with the state and row version the read answered,
-   * never deleted, so no later run of the attempt proposes it again — whatever the row has become since. Recording
+   * never deleted, so no later run of the attempt proposes it again - whatever the row has become since. Recording
    * none (the effect deleted, or never written) would let a later run, after a failure before the commit and a maker's
    * deactivation, read a Draft with no activation on record and activate it again, undoing the maker's change.
    *

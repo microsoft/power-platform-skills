@@ -241,7 +241,7 @@ function assemble(schema, value, ctx, where = '', parent) {
 }
 
 /**
- * The paths in `value` that `schema` does not declare — what a safe answer would leave out. A completeness check for tests and for
+ * The paths in `value` that `schema` does not declare - what a safe answer would leave out. A completeness check for tests and for
  * the producers' fixtures: an operation whose real answer has a field its schema does not name has a schema that is out of date.
  */
 function undeclared(schema, value, where = 'result') {

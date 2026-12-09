@@ -64,7 +64,7 @@ function physicalOf(name) {
 }
 
 /**
- * The logical name a file name in the folder spells, or null when it spells none — a file of another program, or a spelling
+ * The logical name a file name in the folder spells, or null when it spells none - a file of another program, or a spelling
  * physicalOf would not give (an alias the adapter never writes is never read as a record).
  * @param {string} physical
  * @returns {string | null}
@@ -88,7 +88,7 @@ function logicalOf(physical) {
   return physicalOf(name) === physical ? name : null;
 }
 
-/** Whether a file name in the folder is a lock, a reclaim claim or a staging file — never a record, and never listed. */
+/** Whether a file name in the folder is a lock, a reclaim claim or a staging file - never a record, and never listed. */
 const isStaged = (physical) => STAGED.test(physical);
 
 // What one folder entry `raw` (its name as text) is to a listing of `prefix`: { physical, name } a record under the prefix,
@@ -119,8 +119,8 @@ const entryClassifier = (receiptsOnly) => (raw, prefix) => (receiptsOnly || pref
 
 /**
  * Whether a file name that is NOT a physical name (logicalOf answers null) may still be the file of a record under the logical
- * `prefix` on a volume that folds names — another program's 'Receipt~A' is the file 'receipt~a' on NTFS. Compared upper-cased,
- * as NTFS compares (JavaScript's upper case folds a little more, 'ſ' to 'S', which errs toward reporting); a final '/' of the
+ * `prefix` on a volume that folds names - another program's 'Receipt~A' is the file 'receipt~a' on NTFS. Compared upper-cased,
+ * as NTFS compares (JavaScript's upper case folds a little more, '\u017f' to 'S', which errs toward reporting); a final '/' of the
  * prefix may be spelled '~' or '%2F', since what follows it decides.
  * @param {string} raw the entry's name as text
  * @param {string} prefix

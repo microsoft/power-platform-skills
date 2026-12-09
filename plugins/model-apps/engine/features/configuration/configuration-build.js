@@ -150,8 +150,8 @@ const RETIRED_WHY = {
  * The binding store's own configuration debt (host/configuration-protected.js pendingSweep, answered by the build's hookup
  * `opts.protectedConfiguration.sweep`), read before the build's first service change: an attempt an earlier build left
  * unfinished for an item this App Spec no longer declares stops the build here, with nothing sent. It runs whatever the
- * App Spec declares — sdk-build.js calls it directly for an App Spec that uses no configuration kind, and the runtime's
- * preflight calls it first otherwise — so omitting a declaration never bypasses its debt. An attempt the store let go there
+ * App Spec declares - sdk-build.js calls it directly for an App Spec that uses no configuration kind, and the runtime's
+ * preflight calls it first otherwise - so omitting a declaration never bypasses its debt. An attempt the store let go there
  * (proved never sent, or under the maker's `retire:` approval) does not stop the build; `opts.warn` names it. No hookup,
  * nothing to read.
  */

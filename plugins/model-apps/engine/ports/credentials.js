@@ -1,5 +1,5 @@
 'use strict';
-// Credentials: who signs a send, and for whom. The invocation pins a credential BINDING per audience —
+// Credentials: who signs a send, and for whom. The invocation pins a credential BINDING per audience -
 // { tenant, subject, generation }, where `generation` names the sign-in, not a token renewal — and every send is made for that
 // binding only, never for whoever happens to be signed in when the request leaves.
 //
@@ -56,7 +56,7 @@ function takeTokens(port, at = 'tokens') {
 const checkTokens = (port, at = 'tokens') => takeTokens(port, at).problems;
 
 /**
- * The token source engine/tokens.js consumes, composed EXPLICITLY from the taken `tokens` port and the invocation's clock — the
+ * The token source engine/tokens.js consumes, composed EXPLICITLY from the taken `tokens` port and the invocation's clock - the
  * token cache judges expiry by `now()`, so the clock it reads is named here, never found on the tokens object. Throws TypeError
  * when either input is not usable: composing is wiring done by the engine, not a judgment of a host answer.
  * @param {{ tokens: unknown, clock: unknown }} parts

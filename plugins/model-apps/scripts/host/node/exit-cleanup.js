@@ -142,7 +142,7 @@ function install(proc) {
 }
 
 /**
- * Registers `cleanup` — a synchronous function — to run if the process ends while it is registered. Returns `release()`, which takes it off again (safe to call twice, and after the cleanup ran): call it
+ * Registers `cleanup` - a synchronous function - to run if the process ends while it is registered. Returns `release()`, which takes it off again (safe to call twice, and after the cleanup ran): call it
  * when the work the cleanup is for is done and has cleaned up after itself.
  * @param {() => void} cleanup
  * @param {{ process?: object }} [deps] - test seam: a stand-in for `process` (`platform`, `pid`, `on`, `prependListener`, `removeListener`, `listenerCount`, `rawListeners`, `kill`, `exit`)

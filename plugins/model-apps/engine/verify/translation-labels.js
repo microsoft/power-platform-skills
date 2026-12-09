@@ -232,8 +232,8 @@ function languagesOf(cells) {
  * Reads the text of a CrmTranslations.xml and answers where the caption of a tab or a section is, by the table and the id the element has in its form's FormXML.
  *
  *   parseTranslationWorkbook(xml)
- *     → { ok: true, languages: [1033, 3082], lookup(entity, id) }
- *     → { ok: false, detail }                 the workbook is not one this reads with certainty — nothing is answered from it
+ *     -> { ok: true, languages: [1033, 3082], lookup(entity, id) }
+ *     -> { ok: false, detail }                 the workbook is not one this reads with certainty - nothing is answered from it
  *
  * `lookup` answers `{ found: false }` (no caption row for that table and id), `{ found: true, ambiguous: true }` (more than one: the export cannot say which is the
  * form's) or `{ found: true, ambiguous: false, texts: Map<lcid, text> }`, a text for every language column, `''` where the cell is empty.
@@ -342,7 +342,7 @@ function parseTranslationWorkbook(xml) {
 }
 
 /**
- * Whether one caption — `text`, in `lcid`, of the tab or section `id` of a form of `entity` — is what the export holds.
+ * Whether one caption - `text`, in `lcid`, of the tab or section `id` of a form of `entity` - is what the export holds.
  *
  *   { state: 'same' }                                        the export has this text
  *   { state: 'different', have, others: [{ lcid, text }] }   it has `have` (an empty string: no caption in that language), and these in other languages
@@ -367,11 +367,11 @@ function settleCaption(exported, { entity, id, lcid, text, what = 'the tab or se
 const said = (err) => diagnosticText((err && err.message) || err).slice(0, 300);
 
 /**
- * Asks the platform for the translation export of a solution and reads the workbook out of it. Never throws: whatever goes wrong — no client, a request that fails, an
- * answer that is an error or not an export, an archive or a workbook that is not read with certainty — is `{ ok: false, reason }`, which `--verify` reports as the reason
+ * Asks the platform for the translation export of a solution and reads the workbook out of it. Never throws: whatever goes wrong - no client, a request that fails, an
+ * answer that is an error or not an export, an archive or a workbook that is not read with certainty - is `{ ok: false, reason }`, which `--verify` reports as the reason
  * a caption stays unverified.
  *
- *   readTranslationLabels(sdk.dataverse, 'Contoso_Tickets') → { ok: true, languages, lookup } | { ok: false, reason }
+ *   readTranslationLabels(sdk.dataverse, 'Contoso_Tickets') -> { ok: true, languages, lookup } | { ok: false, reason }
  *
  * @param {{ codec: { inflateRaw: Function }, utf8: { decodeFatal: Function } }} ports the host's raw-DEFLATE codec and UTF-8 decoder (see createTranslationLabels)
  * @param {{ post: Function }} client the SDK's Dataverse client: `post(path, body)` resolves `{ status, headers, body }` and does not throw on a non-2xx
@@ -418,7 +418,7 @@ async function readTranslationLabels({ codec, utf8 }, client, solutionUniqueName
 }
 
 /**
- * Whether a request is the ExportTranslation of a solution — `sendOnce` for the plugin's HTTP client (host/sdk-http-client.js), which otherwise sends a request again on a
+ * Whether a request is the ExportTranslation of a solution - `sendOnce` for the plugin's HTTP client (host/sdk-http-client.js), which otherwise sends a request again on a
  * throttled or unavailable answer and on a timeout. That is right for most requests and wrong for this one: it is a long action (the export of a large solution outlives the
  * client's five-minute wait, and a re-send then starts a SECOND export of the same solution beside the first, which is still running), and the answer to a failure is
  * `--verify` leaving the captions unverified, which costs nothing to repeat by running it again.
@@ -439,11 +439,11 @@ function isTranslationExport(urls, method, url) {
  * The two functions of this module that reach past their arguments, bound to the host's ports: `url` (engine/ports/url.js: `parse(text)`
  * answers the URL's facts, or null where the URL Standard says parsing fails) for `isTranslationExport`, and `codec` (engine/codec/zip-read.js:
  * `inflateRaw(bytes, { maxOutput })`, zlib on Node, the engine's own inflate where there is none) and `utf8` (`decodeFatal(bytes)`: the text,
- * one leading byte order mark dropped, or null for bytes that are not UTF-8 — Node's TextDecoder in one native call, engine/support/utf8.js
+ * one leading byte order mark dropped, or null for bytes that are not UTF-8 - Node's TextDecoder in one native call, engine/support/utf8.js
  * decodeUtf8Fatal where there is none) for `readTranslationLabels`. All are refused by name, before anything is asked, when absent, and
  * each is read once, here (engine/support/required-ports.js takePorts).
  *
- *   createTranslationLabels({ url, codec, utf8 }) → { readTranslationLabels(client, solutionUniqueName), isTranslationExport(method, url) }
+ *   createTranslationLabels({ url, codec, utf8 }) -> { readTranslationLabels(client, solutionUniqueName), isTranslationExport(method, url) }
  */
 function createTranslationLabels(ports) {
   const { url: urls, codec, utf8 } = takePorts('createTranslationLabels', ports, { url: ['parse'], codec: ['inflateRaw'], utf8: ['decodeFatal'] });

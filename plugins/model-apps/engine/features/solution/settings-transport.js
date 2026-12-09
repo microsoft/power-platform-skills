@@ -72,8 +72,8 @@ const FEATURE_INSTANCE_PROBLEM = "is pac's connection-instance feature, which th
 const featureSentence = (where, problem) => `importSolution: deploymentSettings is not a deployment-settings file this SDK applies — deploymentSettings.${where} ${problem}. Nothing was imported.`;
 
 /**
- * The sentences the SDK refuses `settings` with, one for each feature of pac's that the FILE holds — a non-empty list under `Workflows`, `CanvasApps` or
- * `CopilotAgents`, or a `ConnectionInstance` in a connection reference — and none for any other fault of a file. Built here, from the file and the SDK's own
+ * The sentences the SDK refuses `settings` with, one for each feature of pac's that the FILE holds - a non-empty list under `Workflows`, `CanvasApps` or
+ * `CopilotAgents`, or a `ConnectionInstance` in a connection reference - and none for any other fault of a file. Built here, from the file and the SDK's own
  * wording, so that what decides whether pac is asked is the file's content, and an error is taken for this refusal only when it IS this sentence: input can put a
  * phrase into a message (a settings key or a name the SDK quotes in another complaint) but cannot make that complaint read as this one.
  */
@@ -128,7 +128,7 @@ const CONCURRENCY_REFUSAL_CODE = '0x80071151';
 const CANNOT_START = /^\s*Cannot start\b/i;
 
 /**
- * The Dataverse error of a raw transport answer that is an HTTP 429 — `{ "error": { "code": "0x80071151", "message": "…" } }` — as `{ code, message }`, each the text the body gives or null when it gives
+ * The Dataverse error of a raw transport answer that is an HTTP 429 - `{ "error": { "code": "0x80071151", "message": "..." } }` - as `{ code, message }`, each the text the body gives or null when it gives
  * none; null for any other answer (another status, a body that is not JSON, a transport failure).
  */
 function errorOf429(res) {
@@ -144,9 +144,9 @@ function errorOf429(res) {
 }
 
 /**
- * The platform's refusal to START an import, from a raw transport answer: `{ status: 429, code }` — the code spelled as the error reference spells it — when the answer is HTTP 429 and its Dataverse
- * error body (`{ "error": { "code": "0x8004F064", "message": "…" } }`) carries one of LOCK_REFUSAL_CODES, in either case of its hex digits; else null. Anything that does not say so — another status,
- * another code, a body that is not JSON or has no `error.code` text, the lock's English words under another code — is not a refusal to start, and the import is not sent again.
+ * The platform's refusal to START an import, from a raw transport answer: `{ status: 429, code }` - the code spelled as the error reference spells it - when the answer is HTTP 429 and its Dataverse
+ * error body (`{ "error": { "code": "0x8004F064", "message": "..." } }`) carries one of LOCK_REFUSAL_CODES, in either case of its hex digits; else null. Anything that does not say so - another status,
+ * another code, a body that is not JSON or has no `error.code` text, the lock's English words under another code - is not a refusal to start, and the import is not sent again.
  */
 function lockRefusalOf(res) {
   const error = errorOf429(res);
@@ -157,7 +157,7 @@ function lockRefusalOf(res) {
 /**
  * The other refusal that can be a refusal to start: `{ status: 429, code: '0x80071151' }` when the answer is HTTP 429, the code is SolutionConcurrencyFailure (in either case of its hex digits) AND the message
  * begins "Cannot start". The code alone says only that an installation or removal FAILED because another ran at the same time, which an operation that had started can say too, so the platform's own
- * words are required as well — but they are not what proves anything: the refused send's job does (readRefusedImportJob, engine/features/solution/import-job-proof.js), and an answer whose words are another language's, or
+ * words are required as well - but they are not what proves anything: the refused send's job does (readRefusedImportJob, engine/features/solution/import-job-proof.js), and an answer whose words are another language's, or
  * whose message is missing, is sent once as every answer to an import was.
  */
 function concurrencyRefusalOf(res) {
@@ -194,7 +194,7 @@ async function importJobIsAbsent(readJob, importJobId) {
 }
 
 /**
- * What the job of a send refused with SolutionConcurrencyFailure proves — `{ proven: true, proof }` or `{ proven: false, why, reason }` (engine/features/solution/import-job-proof.js has the rule, with what it rests on). One read, `sendOnce`,
+ * What the job of a send refused with SolutionConcurrencyFailure proves - `{ proven: true, proof }` or `{ proven: false, why, reason }` (engine/features/solution/import-job-proof.js has the rule, with what it rests on). One read, `sendOnce`,
  * of the three columns the rule looks at and no others: `progress` is the same for a running import and a refused one, and `solutionid` names a solution that was never made. A read that fails, answers
  * anything that is neither the job nor a 404, or gets no answer (a transport failure, no token) proves nothing: `answer` is then null.
  */
@@ -209,24 +209,24 @@ async function readRefusedImportJob(readJob, importJobId) {
 }
 
 /**
- * Sends one ImportSolution request — and sends it AGAIN, under a NEW import job id, only while the platform's answer PROVES the import did not apply anything. An import the platform may have accepted is
+ * Sends one ImportSolution request - and sends it AGAIN, under a NEW import job id, only while the platform's answer PROVES the import did not apply anything. An import the platform may have accepted is
  * never sent twice (a gateway answers 502, 504 or 401 for an import it accepted and is running: the rule of solutionHttpClient); what is sent again is an answer that says the platform refused to
  * start it because another operation holds the environment's customization lock, in one of two forms:
- *   - one of LOCK_REFUSAL_CODES (lockRefusalOf — the status and the Dataverse error code, not words), together with the import job the refused send carried not existing (importJobIsAbsent), read AFTER the wait, so
+ *   - one of LOCK_REFUSAL_CODES (lockRefusalOf - the status and the Dataverse error code, not words), together with the import job the refused send carried not existing (importJobIsAbsent), read AFTER the wait, so
  *     that it is the latest evidence before a second copy leaves;
- *   - SolutionConcurrencyFailure with "Cannot start …" words (concurrencyRefusalOf), which is what the platform was measured to answer an import that meets another import or a publish. Its job is read ONCE and AT
- *     ONCE (readRefusedImportJob) — the row of a refused send is final when the answer is in hand — and the rule of engine/features/solution/import-job-proof.js decides: the job does not exist, or it is finished and its log says
+ *   - SolutionConcurrencyFailure with "Cannot start ..." words (concurrencyRefusalOf), which is what the platform was measured to answer an import that meets another import or a publish. Its job is read ONCE and AT
+ *     ONCE (readRefusedImportJob) - the row of a refused send is final when the answer is in hand - and the rule of engine/features/solution/import-job-proof.js decides: the job does not exist, or it is finished and its log says
  *     the import failed with that error before it processed the solution or any component. A job that proves nothing ends the retry there (`onUnproven`), without a wait: the platform's refusal is the failure.
  * Then, for at most IMPORT_MAX_SENDS sends and inside IMPORT_RETRY_BUDGET_MS of elapsed time from the first refusal (the read of the job counts in it):
- *   [read the job — SolutionConcurrencyFailure]  →  wait the step of IMPORT_RESEND_WAITS_MS, or the platform's `Retry-After` when that asks for longer — WHOLE, uncapped  →  [read the job — a lock code]  →
- *   tell the listener  →  send again with a job id that was never used.
- * A wait that does not fit in what is left of the budget ends the retry BEFORE it is waited; one that ENDS past the budget — a timer resumes later than it was asked to, on a busy machine or a laptop that was
- * suspended — ends it after the wait, before the send, for either refusal, and so does a read of the job that leaves nothing of it. The refusal that was last answered is returned as it came and the import is not
- * sent again — never early, to make it fit. `onStopped({ importJobId, waitMs, spentMs })` says so (`waitMs` is the wait that did not fit, or null when the budget ran out during the wait or the read after it).
+ *   [read the job - SolutionConcurrencyFailure]  ->  wait the step of IMPORT_RESEND_WAITS_MS, or the platform's `Retry-After` when that asks for longer - WHOLE, uncapped  ->  [read the job - a lock code]  ->
+ *   tell the listener  ->  send again with a job id that was never used.
+ * A wait that does not fit in what is left of the budget ends the retry BEFORE it is waited; one that ENDS past the budget - a timer resumes later than it was asked to, on a busy machine or a laptop that was
+ * suspended - ends it after the wait, before the send, for either refusal, and so does a read of the job that leaves nothing of it. The refusal that was last answered is returned as it came and the import is not
+ * sent again - never early, to make it fit. `onStopped({ importJobId, waitMs, spentMs })` says so (`waitMs` is the wait that did not fit, or null when the budget ran out during the wait or the read after it).
  * `onUnproven({ importJobId, status, code, why, reason })` says that the job of a refusal with SolutionConcurrencyFailure proves nothing, and in what words. The refusal of the LAST send (the fifth) is not looked into: it is
- * the sends running out, and `onExhausted({ importJobId, status, code })` says which refusal that was — of either kind — so that the failure can end with the advice that fits it (exhaustedSentence): for
+ * the sends running out, and `onExhausted({ importJobId, status, code })` says which refusal that was - of either kind - so that the failure can end with the advice that fits it (exhaustedSentence): for
  * SolutionConcurrencyFailure nothing proves that this send applied nothing, whatever the four before it proved of their own jobs.
- * Whatever else answers — any other status, a 429 of another kind, a gateway's 5xx, no answer, a job that exists or cannot be read — is returned as it came, and the send is the last.
+ * Whatever else answers - any other status, a 429 of another kind, a gateway's 5xx, no answer, a job that exists or cannot be read - is returned as it came, and the send is the last.
  * Returns `{ res, sent }`: the last answer, and the request that got it, whose job id is the one to look up.
  * The host's: `now()` (ms), `parseDate(text)` (Date.parse), `sleep(ms)`, `newId()` (a random UUID) and `readJob(id, select)` (importJobIsAbsent).
  */
@@ -286,23 +286,23 @@ async function sendImport(send, options, { now, parseDate, sleep, newId, readJob
 }
 
 /**
- * The az-token client of `env`, with the three solution actions given an hour to answer and sent EXACTLY ONCE — but for the one answer that proves an import did not start (below).
+ * The az-token client of `env`, with the three solution actions given an hour to answer and sent EXACTLY ONCE - but for the one answer that proves an import did not start (below).
  * The plain client re-sends a POST that got no answer after five minutes, and one whose answer was a 401 or a transient status (429, 500, 502, 503, 504).
  * For these actions every one of those is wrong (see ACTION_TIMEOUT_MS): a gateway answers 504 or 502 for an import the platform has accepted and is still
  * running, and a second send is a second import of the same job, a second staging copy left behind, or a refusal that hides what the first one did. So the
- * policy sits where the client decides to send again (`sendOnce`): the first answer is the SDK's — its status and its code survive — and an import whose
+ * policy sits where the client decides to send again (`sendOnce`): the first answer is the SDK's - its status and its code survive - and an import whose
  * outcome is unknown is looked up, not repeated. A request that never got an answer is thrown here, naming the import job when there is one.
  * `observe.onStageReply(body)` is told the raw text of a StageSolution answer that arrived, before the SDK reads it: the package's own definitions (what type each environment
- * variable is) are in it, and an import needs them to know what is a secret (secrecyOf). It only listens — the answer goes on to the SDK untouched.
+ * variable is) are in it, and an import needs them to know what is a secret (secrecyOf). It only listens - the answer goes on to the SDK untouched.
  * `observe.sanitize(text, what)` is given the transport's own words in the error of a request that got no answer ("Request timed out", a socket error): they are another party's text, so they are
  * looked at where they are read, and the sentence the plugin puts around them is its own and is marked as composed (COMPOSED_MESSAGE) so that it is not looked at again.
  * `observe.onImportRefused({ importJobId, status, code, waitedMs, nextImportJobId[, proof] })` is what turns the one exception on, and the only caller that gives it is the import, which reports what it hears:
- * an ImportSolution the platform REFUSED TO START — HTTP 429 with a lock code (LOCK_REFUSAL_CODES), or with SolutionConcurrencyFailure and "Cannot start …" words — is sent again when the import job its refused
- * send carried proves that nothing was applied (sendImport), and the listener is told of each such send before it is made — with `proof` (engine/features/solution/import-job-proof.js: PROOF_ABSENT or PROOF_LOG) for the refusals
+ * an ImportSolution the platform REFUSED TO START - HTTP 429 with a lock code (LOCK_REFUSAL_CODES), or with SolutionConcurrencyFailure and "Cannot start ..." words - is sent again when the import job its refused
+ * send carried proves that nothing was applied (sendImport), and the listener is told of each such send before it is made - with `proof` (engine/features/solution/import-job-proof.js: PROOF_ABSENT or PROOF_LOG) for the refusals
  * that were proven by the read of the job at once. Every other answer to ImportSolution, and every answer to the other two actions, is the first and the last send.
  * `observe.onImportRetryStopped({ importJobId, waitMs, spentMs })` is told when that retry ends for want of time, with the refusal it ends on (IMPORT_RETRY_BUDGET_MS, see sendImport).
  * `observe.onImportRetryUnproven({ importJobId, status, code, why, reason })` is told when it ends because the job of a refusal with SolutionConcurrencyFailure does not prove that nothing was applied.
- * `observe.onImportRetryExhausted({ importJobId, status, code })` is told when the sends run out on a refusal — the fifth send's, of either kind — whose job is not read: the failure then ends with the advice for that
+ * `observe.onImportRetryExhausted({ importJobId, status, code })` is told when the sends run out on a refusal - the fifth send's, of either kind - whose job is not read: the failure then ends with the advice for that
  * kind (exhaustedSentence; for SolutionConcurrencyFailure, what the job must show before the import is run again).
  * This is the policy alone: `{ sendOnce, request }`, the two members the host's client takes them as (scripts/host/solution-settings-node.js
  * solutionHttpClient lays them over its az-token client). `host` is what it reads the world through: `send(options)` the transport,

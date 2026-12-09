@@ -220,7 +220,7 @@ function problemAgainst(use, options) {
 // free number — and every number the spec has is where it was. Holding that against the spec would stop a build the
 // numbers still serve (2.13.0 built it right) whenever a maker both added an option and renamed another. The price is a
 // column made elsewhere, in another order and with options the spec lacks, whose rename of the filtered option hides the
-// mismatch: nothing contradicts the number, so it is used as 2.13.0 used it, and the warning — which names the option
+// mismatch: nothing contradicts the number, so it is used as 2.13.0 used it, and the warning - which names the option
 // the number landed on — is the trace.
 //
 // Labels are compared without regard to case HERE and nowhere else (a label still resolves by its exact text): an

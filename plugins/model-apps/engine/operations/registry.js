@@ -64,10 +64,10 @@ const { DESCRIPTORS, IMPLEMENTATIONS, PATH_TOKENS, DECLARABLE } = require('./ind
 const OPERATION_IDS = Object.freeze(Object.keys(DESCRIPTORS));
 
 // The declarations of a property's type that the engine's input check implements (engine/input-shape.js inputIssues), and no other:
-//   type: 'any'                      any value; nothing else is looked at, so an `enum` beside it would never be applied — refused here
-//   type: T  or  [T, …] (not empty)  a value typeOf answers one of them for: 'string', 'boolean', 'number', 'object', 'array', 'null'
+//   type: 'any'                      any value; nothing else is looked at, so an `enum` beside it would never be applied - refused here
+//   type: T  or  [T, ...] (not empty)  a value typeOf answers one of them for: 'string', 'boolean', 'number', 'object', 'array', 'null'
 //                                    ('any' in a list is compared as a name no value has — refused here)
-//   enum: [ … ]                      with a type other than 'any': the value is one of the list. Every slot holds a value the
+//   enum: [ ... ]                      with a type other than 'any': the value is one of the list. Every slot holds a value the
 //                                    check both compares and prints: a string, a finite number or a Boolean
 // engine/tests/input-declarations.test.js walks every form through this check and through inputIssues and holds them to agree.
 //
@@ -369,7 +369,7 @@ function findOperation(id) {
 
 /**
  * Every registered operation's descriptor, in catalogue order: loads (and checks) them all, so it is for a catalogue, a check or a
- * test — engine code that runs with a command asks for OPERATION_IDS and findOperation.
+ * test - engine code that runs with a command asks for OPERATION_IDS and findOperation.
  */
 function allOperations() {
   return Object.freeze(OPERATION_IDS.map(findOperation));

@@ -60,7 +60,7 @@ const follow = (promise, record, field) => promise.then(() => { record[field] = 
  * @param {object} parts
  * @param {(code: string, message: string) => Error} parts.refusal - the authority's coded refusal
  * @param {(what: string) => Error} parts.refused - the authority's `continuation-refused` refusal
- * @param {WeakMap<object, object>} parts.grants - the authority's grant → set table (a set carries its `grant`)
+ * @param {WeakMap<object, object>} parts.grants - the authority's grant -> set table (a set carries its `grant`)
  * @param {string} parts.leaseCode - the code a call on a lease that is not ready is refused with
  * @param {string} parts.composeCode - the code a call on a lease that lacks a member its route calls is refused with
  * @param {(lease: {ready: Function}) => object} parts.leaseParent - mints a parent token of a lease (build-operations.js)

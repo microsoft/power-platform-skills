@@ -17,7 +17,7 @@ const SCOPED_NAME = /^(@[a-z0-9][a-z0-9._~-]*)\/([a-z0-9][a-z0-9._~-]*)$/;
 
 /**
  * The SDK package of a checkout, as its own package.json names it:
- *   { "name": "@scope/name", "version": "…", … }
+ *   { "name": "@scope/name", "version": "...", ... }
  * A package with no scoped name is refused rather than given a scope: every stubbed and redirected sibling is matched under that
  * scope, so a guessed one would bundle the real packages without a word.
  * @param {string} sdkRoot the checkout's root folder
@@ -108,7 +108,7 @@ function checkStubRules(scope, projectNames) {
 }
 
 /**
- * Matches an import of a stubbed package or of a path under one, and nothing else: `<name>` or `<name>/…`, never `<name>-more`.
+ * Matches an import of a stubbed package or of a path under one, and nothing else: `<name>` or `<name>/...`, never `<name>-more`.
  * @param {string} scope the SDK package's scope, with its '@'
  * @returns {RegExp}
  */

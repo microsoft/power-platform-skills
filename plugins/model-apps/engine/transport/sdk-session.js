@@ -185,11 +185,11 @@ function settledPush(settle, adapter, live, args) {
  * `dispose` ends it.
  *
  * @param {object} core     the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
- * @param {object} deps     `{ parseUrl(text), pushResults, host }` — the host's WHATWG URL parser, which decides whether a next-page link is
+ * @param {object} deps     `{ parseUrl(text), pushResults, host }` - the host's WHATWG URL parser, which decides whether a next-page link is
  *                          same-origin; the reader of push results (push-result.js createPushResultAdapter, one of its own by default);
  *                          and, optionally, the SDK's host functions (transport/sdk-host.js sdkHostFunctions), handed to every connection
  *                          the session makes
- * @param {object} options  the retired SDK's options (instanceUrl, httpClient, solutionUniqueName, readConcurrency, workspaceStorage, …)
+ * @param {object} options  the retired SDK's options (instanceUrl, httpClient, solutionUniqueName, readConcurrency, workspaceStorage, ...)
  * @returns {object} the session's view: `settings` (the view's own copy), `dataverse`, `members` (each placed member as it is called),
  *   `withTransport(wrap)`, another view of the same session; `dispose()` on the session itself only; and, non-enumerable, the request
  *   port under REQUEST_PORT and the session's connection under CONNECTION

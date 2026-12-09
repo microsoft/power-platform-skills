@@ -54,8 +54,8 @@ function pathOfAnswer(answer) {
 
 /**
  * The reader of an address as a pin screens it (see PIN_RESOLVE_AGAINST), over a `url` port whose `parse` is checked and read
- * once, here, as the factories read theirs. An address whose conversion to text throws, or that the parser answers null for — where
- * `new URL` threw — is unreadable (undefined), as before the parser was taken from the caller. A parser that throws, or answers
+ * once, here, as the factories read theirs. An address whose conversion to text throws, or that the parser answers null for - where
+ * `new URL` threw - is unreadable (undefined), as before the parser was taken from the caller. A parser that throws, or answers
  * anything but url-facts with a text pathname, has not classified the address: a typed halt (gate-scope-refused, its error the
  * cause), never an address read as some other. Node's does neither.
  * @param {{ parse(text: string, base?: string): object | null }} url

@@ -107,8 +107,8 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 /**
  * @param {{ root: string, clock: { now: () => number, sleep: Function }, limits?: object, warn?: (message: string) => void,
  *   unguarded?: object, overflowBounds?: boolean, receiptNames?: boolean }} options `unguarded`: a narrower grant than every action
- *   the namespace names (copied when made); `overflowBounds: true`: an overflowing listing names its bound, `{ overflow: true, bound }` — 'matches'
- *   (`listMax`), 'scanned' (`maxScan`) or 'bytes' (`maxListBytes`) — for a caller that takes it (engine/ports/records.js `bounds`);
+ *   the namespace names (copied when made); `overflowBounds: true`: an overflowing listing names its bound, `{ overflow: true, bound }` - 'matches'
+ *   (`listMax`), 'scanned' (`maxScan`) or 'bytes' (`maxListBytes`) - for a caller that takes it (engine/ports/records.js `bounds`);
  *   `receiptNames: true`: EVERY listing classifies names as the receipts' one classifier does (./records-names.js entryClassifier)
  */
 function createNodeRecords(options) {

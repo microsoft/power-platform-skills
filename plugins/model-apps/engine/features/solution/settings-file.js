@@ -93,7 +93,7 @@ function settingsOf(read, settingsPath) {
   return { settings: parseSettings(text, `--settings ${settingsPath}`), bytes };
 }
 
-/** The names of the entries a settings object FILLS in — a value or a connection id that is not empty — never what they are filled with. */
+/** The names of the entries a settings object FILLS in - a value or a connection id that is not empty - never what they are filled with. */
 function filledNames(settings) {
   const names = (list, nameKey, valueKey) => (settings[list] || []).filter((entry) => entry[valueKey] !== '').map((entry) => entry[nameKey]);
   return {
@@ -117,10 +117,10 @@ function typeIdOf(value) {
 }
 
 /**
- * What is KNOWN of whether a filled variable holds a secret — `'secret'`, `'plain'` or `'unknown'` — and so how a text that quotes its value is treated (sanitizer). The PACKAGE's own definition is the
+ * What is KNOWN of whether a filled variable holds a secret - `'secret'`, `'plain'` or `'unknown'` - and so how a text that quotes its value is treated (sanitizer). The PACKAGE's own definition is the
  * evidence: the `type` it has in the StageSolution reply the SDK reads (`packageType`, recorded by recordStagedTypes). The file's `TypeId` is only informational: the SDK accepts it and ignores it
- * (VARIABLE_KEYS in the vendored SDK bundle), a file may leave it out, and nothing checks it, so a value that is a secret must not depend on it. The file can therefore only ADD secrecy — a `TypeId` of Secret
- * where the package says another type, or says nothing — and never take it away; evidence only ever raises it.
+ * (VARIABLE_KEYS in the vendored SDK bundle), a file may leave it out, and nothing checks it, so a value that is a secret must not depend on it. The file can therefore only ADD secrecy - a `TypeId` of Secret
+ * where the package says another type, or says nothing - and never take it away; evidence only ever raises it.
  *   'secret'   the package's definition says Secret, or the file's `TypeId` does.
  *   'plain'    the package's definition says another type, and the file does not say Secret.
  *   'unknown'  no definition was read for it: the pac fallback (pac reads the package itself and tells the plugin nothing of its types), a staging reply the plugin could not read, a name the package does
@@ -247,7 +247,7 @@ const collapseWhite = (text) => text.replace(/\s+/g, ' ');
 
 // The characters of a WORD: letters, digits, combining marks and connector punctuation (so `_` is part of one) — the Unicode general categories L, N, M and Pc, which is what `\w` and `\b` are for a
 // pattern that knows more than ASCII. A mark counts so that `e` is not found in `é` written as `e` and a combining accent.
-// See: https://www.unicode.org/reports/tr44/#General_Category_Values and https://tc39.es/ecma262/#sec-runtime-semantics-unicodematchproperty-p (the `\p{…}` escapes)
+// See: https://www.unicode.org/reports/tr44/#General_Category_Values and https://tc39.es/ecma262/#sec-runtime-semantics-unicodematchproperty-p (the `\p{...}` escapes)
 const WORD_CLASS = '\\p{L}\\p{N}\\p{M}\\p{Pc}';
 const WORD_CHARACTER = new RegExp(`^[${WORD_CLASS}]$`, 'u');
 
@@ -319,23 +319,23 @@ function filledValues(settings, definitions) {
 
 /**
  * A function that takes what the settings file holds out of a text before anything shows it. The file may hold a secret (an environment variable of a secret type carries its secret as
- * its value), and every text a run prints that another party wrote comes from the SDK, the platform, pac or a job's log, which can quote what they were given — in the shape they were given it or in
+ * its value), and every text a run prints that another party wrote comes from the SDK, the platform, pac or a job's log, which can quote what they were given - in the shape they were given it or in
  * another (see "Decoded views"). So nothing they say is shown without this, and the WHOLE text is read: no part of it is taken to be trusted because of how it looks. A text that begins like
- * the SDK's own "HTTP 400 from <url>:" has said nothing about where it came from, so the one piece of text kept in front of a withheld one — the SDK's status line — is the caller's
+ * the SDK's own "HTTP 400 from <url>:" has said nothing about where it came from, so the one piece of text kept in front of a withheld one - the SDK's status line - is the caller's
  * `lead`, built from the SDK error's own fields (see sdkLead), and is used only when the text really begins with it. What is done depends on what is KNOWN of each variable (secrecyOf):
- *   - a text that quotes a SECRET value, in any decoded view and in any case, is not shown at all — what takes its place says it was withheld. Complete scrubbing of another party's text cannot be
+ *   - a text that quotes a SECRET value, in any decoded view and in any case, is not shown at all - what takes its place says it was withheld. Complete scrubbing of another party's text cannot be
  *     guaranteed, and what such a text is evidence of is that the service quotes its input, so the rest of it is not trusted either. The status and the code of a failure are separate
  *     fields and stay. The same for a variable whose type is NOT known (the pac fallback, a reply that could not be read, a name the package does not define) from MIN_HIDDEN_LENGTH characters on;
  *   - a value of that kind SHORTER than that is looked for as a whole word only (filledValues): "x" is withheld from `'x'` and from `a x b` and not from `new_Text`, so a one-letter value does
  *     not withhold every message with that letter in it, and a message that says which entry is wrong stays readable;
  *   - a connection id and a variable that is known not to be a secret are replaced by `<redacted>` where the text spells them as it is (in any case); one found only in a decoded view cannot be taken
- *     out of the text it was decoded from, so that text is withheld as well. (A value of that kind shorter than MIN_HIDDEN_LENGTH is left alone — see there.)
+ *     out of the text it was decoded from, so that text is withheld as well. (A value of that kind shorter than MIN_HIDDEN_LENGTH is left alone - see there.)
  * What this leaves, stated: a value shorter than MIN_HIDDEN_LENGTH whose type is not known is printed when a text quotes it glued to word characters (`ValuePIN42was`, `key_PIN42`) or inside an escape the decoders
- * do not read (`\042PIN42\042`, `%u0022PIN42%u0022`, `&#x22PIN42&#x22` with no `;`) — a Secret-type value is long, so this is a gap for a value that is not known to be a secret, not for one that is — and
+ * do not read (`\042PIN42\042`, `%u0022PIN42%u0022`, `&#x22PIN42&#x22` with no `;`) - a Secret-type value is long, so this is a gap for a value that is not known to be a secret, not for one that is - and
  * a value that is known not to be a secret and is shorter than MIN_HIDDEN_LENGTH is printed wherever a text quotes it. What the whole-word rule costs: a value shorter than MIN_HIDDEN_LENGTH whose type is not
- * known that is itself a whole word of the SDK's own sentence about an entry (`none`, `is`, `the`) still withholds that sentence — it is a word as much as a value — while the status and the code stay.
+ * known that is itself a whole word of the SDK's own sentence about an entry (`none`, `is`, `the`) still withholds that sentence - it is a word as much as a value - while the status and the code stay.
  * Which variables are secrets is decided by `definitions`: a Map of lower-cased schema name to the type of the package's own definition, which the import fills in as the SDK reads it
- * (recordStagedTypes) — looked at on every call, so a text sanitized after the package was read is judged by it. `what` names the text in the sentence that takes its place.
+ * (recordStagedTypes) - looked at on every call, so a text sanitized after the package was read is judged by it. `what` names the text in the sentence that takes its place.
  * A sanitizer is for text ANOTHER PARTY wrote. A sentence the plugin builds itself from parts that were already looked at (pac's label and exit status around its redacted text; the "got no answer"
  * sentence around the transport's cleaned words) or from the file's keys (the feature sentence that sends a file to pac) holds no value and is not given to it: looking at a plugin's own words
  * again would withhold "(exit 1)" for a value of `1`.

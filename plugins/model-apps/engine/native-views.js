@@ -203,8 +203,8 @@ function admitNative(op, invocation, profile) {
 }
 
 /**
- * The run's views over an admitted composition (see the header). Throws when the composition cannot be made into a run — the host
- * signs its own requests, the target is not a Dataverse environment — before anything is sent.
+ * The run's views over an admitted composition (see the header). Throws when the composition cannot be made into a run - the host
+ * signs its own requests, the target is not a Dataverse environment - before anything is sent.
  * @param {{ op: { id: string }, native: object, input: object, scope: object, parseUrl: Function, warn: Function, sdkHost?: Function | null }} parts - `sdkHost`, the maker of the SDK's host functions, comes only from an embedding host (engine/index.js); without it the command line's SDK keeps its own
  * @returns {{ ports: object, tokens: object | null, published: () => object | null }}
  */

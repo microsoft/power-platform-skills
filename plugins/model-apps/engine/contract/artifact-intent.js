@@ -296,9 +296,9 @@ function sectionGridWidth(section, formType) {
 //   auto     — primary attribute + every scalar column (SDK_COLUMN_TYPE truthy) +
 //              1:N parent lookups; laid into one "General" section.
 //
-// @param {object} spec     Full App Spec (entities[], relationships[], …)
-// @param {object} formSpec One entry from spec.forms[] (entity, name, formType, …)
-// @param {object} [opts]   { notesClassId: string } — the SDK constant for the timeline
+// @param {object} spec     Full App Spec (entities[], relationships[], ...)
+// @param {object} formSpec One entry from spec.forms[] (entity, name, formType, ...)
+// @param {object} [opts]   { notesClassId: string } - the SDK constant for the timeline
 //                          control. Passed at call time by the engine. If undefined at
 //                          compile time, notesCellIntent(undefined) is still emitted so
 //                          the notes section is present in the intent tree; the engine

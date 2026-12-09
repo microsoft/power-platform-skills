@@ -142,7 +142,7 @@ function retryAfterMs(headers, now, cap = RETRY_AFTER_CAP_MS, parseDate) {
 /**
  * The wait before send number `attempt` + 1 of a throttled request, in milliseconds: capped exponential backoff with jitter. Metadata customizations serialize on a per-entity lock; when several
  * artifacts (forms/views/charts) for the same table retry concurrently, a fixed schedule wakes them in lockstep so they re-collide forever. Jitter de-syncs them.
- * The BASE is capped at 8000 ms (1 s, 2 s, 4 s, 8 s, 8 s); the returned delay then adds up to +25% jitter on top, so the actual sleep can exceed 8000 ms (e.g. ~9000 ms). The cap is on the base, not the final sleep —
+ * The BASE is capped at 8000 ms (1 s, 2 s, 4 s, 8 s, 8 s); the returned delay then adds up to +25% jitter on top, so the actual sleep can exceed 8000 ms (e.g. ~9000 ms). The cap is on the base, not the final sleep -
  * jitter is intentionally allowed to push past it to de-sync lockstep collisions.
  * It is exported because the page backend waits out a throttled page write on this same schedule (scripts/host/genpage-sdk.js): a page's change set is not re-sent by this client (see `call`), so the wait is the backend's,
  * and it is the one every other throttled request gets. `random` is the caller's source of numbers in [0, 1) (on the command line Math.random).
@@ -159,9 +159,9 @@ function isSqlDeadlockVictim(res) {
 }
 
 /**
- * True when a DELETE's answer says SQL rolled it back as a deadlock victim — the platform's own 500 (isSqlDeadlockVictim), or a 400
+ * True when a DELETE's answer says SQL rolled it back as a deadlock victim - the platform's own 500 (isSqlDeadlockVictim), or a 400
  * that a plugin on the row wrapped it in. Measured live on an `aiskillconfigs` delete of a row-summary removal:
- *   HTTP 400  Exception output:: System.Data.SqlClient.SqlException … was deadlocked on lock resources with another process and has
+ *   HTTP 400  Exception output:: System.Data.SqlClient.SqlException ... was deadlocked on lock resources with another process and has
  *             been chosen as the deadlock victim. Rerun the transaction.
  * An answer that gives a SQL number is judged by its LAST one, as a 500 is (SQL_DEADLOCK_VICTIM); only an answer with none is read
  * for SQL Server's own words. The SDK's row-summary delete judges it the same way, so the layers agree on what one is.
@@ -175,7 +175,7 @@ function isDeleteDeadlockVictim(res) {
 
 /**
  * The operations a `$batch` REQUEST carries, as `{ method, url, ifMatch }` in the order sent, read from the request lines
- * (`<METHOD> <url> HTTP/1.1`) the SDK renders — see isConditionalDeleteBatch and isColumnCreateBatch for the shapes. `ifMatch` is the
+ * (`<METHOD> <url> HTTP/1.1`) the SDK renders - see isConditionalDeleteBatch and isColumnCreateBatch for the shapes. `ifMatch` is the
  * operation's own `If-Match` header when it has one. A body that is not text carries none.
  */
 function batchOperations(body) {
@@ -243,7 +243,7 @@ const COLUMN_COLLECTION_URL = /\/EntityDefinitions\([^)]*\)\/Attributes$/;
  *   {"@odata.type":"Microsoft.Dynamics.CRM.StringAttributeMetadata",...}
  *   --changeset_<id>--
  *   --batch_<id>--
- * It carries no delete and no write conditioned on a row version, so — unlike every other batch — a second send after an answer that
+ * It carries no delete and no write conditioned on a row version, so - unlike every other batch - a second send after an answer that
  * proves nothing in it committed (HTTP 429, see isBatchThrottled; a change set is atomic) cannot remove or overwrite anything. The worst a second send can meet is
  * a column that is already there, which the platform refuses whole ("already exists", 0x80060304); the caller falls back to one
  * request per column, where an existing column is skipped. Sent once after any other answer, as before: a change set can commit
@@ -317,7 +317,7 @@ function textOf(doc, from, to) {
 }
 
 /**
- * The parts of a multipart body — the lines `from` up to `to` — as `[start, end)` ranges of lines, or null when the body is not what its `boundary` says. A part is what lies between two delimiters:
+ * The parts of a multipart body - the lines `from` up to `to` - as `[start, end)` ranges of lines, or null when the body is not what its `boundary` says. A part is what lies between two delimiters:
  *   <blank lines>
  *   --<boundary>            opens the first part; nothing but blank lines may come before it
  *   <part>
@@ -325,7 +325,7 @@ function textOf(doc, from, to) {
  *   <part>
  *   --<boundary>--          ends the last part and the body; nothing but blank lines may come after it
  * A body that is never opened, never closed, closed before it is opened, or has text outside its delimiters is null: a part with a delimiter missing on either side was not delivered whole. A delimiter is its whole line, but for the
- * white space that may pad it (RFC 2046, 5.1.1). A body whose opening delimiter is followed at once by its closing one holds one part with no line in it — what an operation that nobody answered looks like.
+ * white space that may pad it (RFC 2046, 5.1.1). A body whose opening delimiter is followed at once by its closing one holds one part with no line in it - what an operation that nobody answered looks like.
  */
 function partsOf(doc, from, to, boundary) {
   const open = `--${boundary}`;
@@ -347,7 +347,7 @@ function partsOf(doc, from, to, boundary) {
 }
 
 /**
- * The MIME headers a part starts with, and where the rest of it begins (`bodyFrom`, the line after the last header): the media type of its first `Content-Type`, lowercased, and that header's `boundary` parameter — each null when
+ * The MIME headers a part starts with, and where the rest of it begins (`bodyFrom`, the line after the last header): the media type of its first `Content-Type`, lowercased, and that header's `boundary` parameter - each null when
  * the part does not say. A header can be folded onto the lines after it:
  *   Content-Type: multipart/mixed;
  *    boundary="changesetresponse_<id>"
@@ -376,7 +376,7 @@ function headersOf(doc, from, to) {
 }
 
 /**
- * Reads the response an operation's part holds — the lines `bodyFrom` (after the part's own MIME headers) up to `to` — and adds it to `results`, with `text` the part's lines from `from`. False unless the part holds exactly one
+ * Reads the response an operation's part holds - the lines `bodyFrom` (after the part's own MIME headers) up to `to` - and adds it to `results`, with `text` the part's lines from `from`. False unless the part holds exactly one
  * COMPLETE response (abridged, with the part's MIME headers above the blank line):
  *   Content-Type: application/http
  *   Content-ID: 1
@@ -387,13 +387,13 @@ function headersOf(doc, from, to) {
  *
  *   {"error":{"message":"No."}}
  * A response is complete when:
- *   - It has a status line, `HTTP/1.1 <3 digits>`, as its first line after the blank ones. A part with none — blank, only headers, or cut off in the status line (`HTTP/1.1 20`) — is an operation that nobody answered; the
+ *   - It has a status line, `HTTP/1.1 <3 digits>`, as its first line after the blank ones. A part with none - blank, only headers, or cut off in the status line (`HTTP/1.1 20`) - is an operation that nobody answered; the
  *     refusal in the part beside it says nothing about that one.
  *   - It is ONE response. A line that looks like a delimiter (`--changesetresponse_<id>`, or half of one) or a second status line, after the first, is the next part swallowed into this one's body by a delimiter that was damaged: no
  *     ordinary body has one (it is JSON). Without this a damaged delimiter between two operations left the first part to speak for both.
  *   - Its body is as long as it says. `Content-Length: <n>` (more than one, only when they agree) counts the bytes after the blank line that ends the headers: fewer bytes are a body cut off, and more than blank ones are
  *     not the body that was counted. A response with no such blank line (its headers are its last lines) has no body, and a response that does not count its body is not held to a length.
- *   - Its body has no transfer coding. `Transfer-Encoding: chunked` (or any other) frames a body in a way the delimiters around the part say nothing about — whether the chunk stream is whole (a terminal `0` chunk, each chunk the size it
+ *   - Its body has no transfer coding. `Transfer-Encoding: chunked` (or any other) frames a body in a way the delimiters around the part say nothing about - whether the chunk stream is whole (a terminal `0` chunk, each chunk the size it
  *     announces, a trailer that ends) is not something this reader checks, and a stream cut off inside a part whose boundaries all close would be taken for a complete response (abridged; no terminal chunk follows the `{}`):
  *       HTTP/1.1 429 Too Many Requests
  *       Retry-After: 7
@@ -439,11 +439,11 @@ function readResponse(doc, from, bodyFrom, to, results) {
 }
 
 /**
- * Reads one part of an answer — the lines `from` up to `to` — and adds the operation it holds to `results`. True when the part is a change set whose every part reads, or one COMPLETE operation; false for anything else.
+ * Reads one part of an answer - the lines `from` up to `to` - and adds the operation it holds to `results`. True when the part is a change set whose every part reads, or one COMPLETE operation; false for anything else.
  *   - A change set is a part that declares a multipart body (`Content-Type: multipart/mixed; boundary=<change set>`) and then HAS one: it opens with `--<change set>` and closes with `--<change set>--`, and nothing but blank lines
  *     lies outside those two delimiters (partsOf). It must say its boundary, or the delimiters inside it cannot be told from text; one that is declared and never opened, opened and never closed, delimited by another boundary, or found
  *     inside another change set (`depth`) is not one the answer contains.
- *   - An operation is a part of `Content-Type: application/http` — or of no type — that holds one complete response (readResponse).
+ *   - An operation is a part of `Content-Type: application/http` - or of no type - that holds one complete response (readResponse).
  *   - Nothing else is a part: another type, or no line at all, is not an operation that was answered.
  */
 function readPart(doc, from, to, depth, results) {
@@ -459,7 +459,7 @@ function readPart(doc, from, to, depth, results) {
 
 /**
  * The operations a complete, well-formed multipart `$batch` answer reports, as `{ status, text }` per operation (`text` is every line of its part, headers included), or null when the answer is anything else. Every
- * operation is a part of a change set, which is itself a part of the answer — the shape the service answers with (abridged; the live capture quoted at isBatchDeadlockVictim is of the same shape):
+ * operation is a part of a change set, which is itself a part of the answer - the shape the service answers with (abridged; the live capture quoted at isBatchDeadlockVictim is of the same shape):
  *   --batchresponse_<id>
  *   Content-Type: multipart/mixed; boundary=changesetresponse_<id>
  *
@@ -473,15 +473,15 @@ function readPart(doc, from, to, depth, results) {
  *
  *   --changesetresponse_<id>--
  *   --batchresponse_<id>--
- * The callers prove something about EVERY operation from this — that a change set was refused, or rolled back as a deadlock victim, as a whole (isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus) — so the answer
+ * The callers prove something about EVERY operation from this - that a change set was refused, or rolled back as a deadlock victim, as a whole (isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus) - so the answer
  * is read only when ALL of it holds, what its parts hold as well as how they are delimited:
  *   - it is the multipart body of the boundary on its first line (partsOf): that outer delimiter `--<boundary>` opens it, the closing `--<boundary>--` ends it, and nothing but blank lines lies outside them;
  *   - a part that declares a multipart body is a change set (readPart): it names its boundary, and opens and closes exactly that boundary before the outer boundary goes on or closes. A change set the answer declares and never
  *     contains, one it opens and never closes, one whose delimiters are another boundary's, and one inside another change set are all out;
  *   - every other part is ONE COMPLETE operation (readResponse): a response that starts with a status line, whose body is as long as its `Content-Length` says and has no transfer coding (a part that declares a `Transfer-Encoding`, whole
  *     stream or not, is not read: whether a chunk stream is finished is not what the delimiters around it say). A part with no response in it is an operation nobody answered.
- * Anything missing or malformed — a change set left open or declared and absent, a part with no response at all, one with no status line or one cut off (`HTTP/1.1 20`), a body shorter than its `Content-Length`, a part that declares a
- * transfer coding, a part of another kind, text after a closing delimiter — makes the WHOLE answer null: a part that cannot be read is not one that can be left out, it may be the operation that succeeded. (Parts without a status line
+ * Anything missing or malformed - a change set left open or declared and absent, a part with no response at all, one with no status line or one cut off (`HTTP/1.1 20`), a body shorter than its `Content-Length`, a part that declares a
+ * transfer coding, a part of another kind, text after a closing delimiter - makes the WHOLE answer null: a part that cannot be read is not one that can be left out, it may be the operation that succeeded. (Parts without a status line
  * used to be dropped, so an answer that closed its OUTER boundary proved the one part in it that happened to read; and a part with no response in it, or a change set declared and never opened, was let through the same way.)
  * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api (the format is the OData batch's, 11.7 of
  * http://docs.oasis-open.org/odata/odata/v4.0/errata03/os/complete/part1-protocol/odata-v4.0-errata03-os-part1-protocol-complete.html)
@@ -502,7 +502,7 @@ function batchResults(res) {
  * was even read; in a change set, which is atomic, an operation refused with a 429 takes the operations before it with it.
  * Two shapes qualify:
  *   - the whole request refused before any operation was read: a plain error answer with status 429, not
- *     a multipart one — service protection limits answer this way, e.g.
+ *     a multipart one - service protection limits answer this way, e.g.
  *       HTTP 429  {"error":{"code":"0x80072322","message":"Number of requests exceeded the limit of 6000 over time window of 300 seconds."}}
  *   - a complete, well-formed multipart answer (batchResults) in which EVERY operation it answers is a 429 (read part by part, as
  *     isBatchDeadlockVictim reads a deadlock).
@@ -541,7 +541,7 @@ function batchRetryAfterMs(res, now, cap = RETRY_AFTER_CAP_MS, parseDate) {
 }
 
 /**
- * The one HTTP status a COMPLETE multipart `$batch` answer reports for every operation it answers — 0 when the answer is not a complete, well-formed envelope (read as isBatchThrottled reads one, by batchResults: closed at its outer
+ * The one HTTP status a COMPLETE multipart `$batch` answer reports for every operation it answers - 0 when the answer is not a complete, well-formed envelope (read as isBatchThrottled reads one, by batchResults: closed at its outer
  * boundary, every change set in it declared, opened and closed, every part a complete response with a status line and no transfer coding), has no operation, or its operations do not all say the same. A change set the service refuses AS A WHOLE is answered HTTP 200 with
  * the single part that failed (abridged):
  *   --batchresponse_<id>
@@ -555,7 +555,7 @@ function batchRetryAfterMs(res, now, cap = RETRY_AFTER_CAP_MS, parseDate) {
  *   Content-Type: application/json; odata.metadata=minimal
  *   --changesetresponse_<id>--
  *   --batchresponse_<id>--
- * so what the SDK sees — one result for twelve operations — is an answer it cannot account for, and the status the part carries is what says why. Which statuses a caller is looking for is its own business:
+ * so what the SDK sees - one result for twelve operations - is an answer it cannot account for, and the status the part carries is what says why. Which statuses a caller is looking for is its own business:
  * a change set that succeeded is uniform too (every part 204).
  */
 function completeBatchStatus(res) {
@@ -588,7 +588,7 @@ const CERTIFICATE_FAILURE = new RegExp([
   'self[- ]signed certificate', // DEPTH_ZERO_SELF_SIGNED_CERT, SELF_SIGNED_CERT_IN_CHAIN
   'certificate (?:has expired|is not yet valid|revoked|not trusted|rejected|signature failure|chain too long|verify failed)', // CERT_HAS_EXPIRED, CERT_NOT_YET_VALID, CERT_REVOKED, CERT_UNTRUSTED, CERT_REJECTED, … and OpenSSL 3's own
   'invalid CA certificate', // INVALID_CA
-  "does not match certificate's altnames", // ERR_TLS_CERT_ALTNAME_INVALID: "Hostname/IP does not match certificate's altnames: Host: <host>. is not in the cert's altnames: DNS:<name>, …"
+  "does not match certificate's altnames", // ERR_TLS_CERT_ALTNAME_INVALID: "Hostname/IP does not match certificate's altnames: Host: <host>. is not in the cert's altnames: DNS:<name>, ..."
 ].join('|'), 'i');
 function isTransientTransportFailure(error, code) {
   if (typeof code === 'string' && code) return TRANSIENT_TRANSPORT_CODES.has(code);
@@ -623,15 +623,15 @@ const REQUIRED_HOST = Object.freeze(['request', 'getToken', 'now', 'random', 'sl
  *   `dataverseOrigin(text)` -> the canonical origin of a Dataverse environment URL, or null (host/dataverse-origin.js).
  *   Optional: `tokenFailureMessage(origin, fallback)` -> the words of a failed token request (the fallback when absent); `noteToken(token)`, told
  *   every token the client sends, for a host that keeps them out of everything it writes (host/output-redaction.js); `toHostBytes(bytes)`, the host's
- *   own form of bytes the client hands out — a request body of bytes and an answer whose bytes it rewrote (identity when absent).
+ *   own form of bytes the client hands out - a request body of bytes and an answer whose bytes it rewrote (identity when absent).
  *   And what a caller may set: the hooks of engine/transport/send-hooks.js (`sendOnce`, `workflowEffectGate`, `admitScope` and, beside it, `noteIssued`), each
- *   asked as that module says — a client given none sends exactly as it always did — and
+ *   asked as that module says - a client given none sends exactly as it always did - and
  *   `throttle`, the budget a run allows itself for waiting out a throttled service (engine/transport/throttle-budget.js: `fits`, `spend`, `announce`, `decline`, `note`), which every wait this client takes for a throttled answer (HTTP 429) is
- *   then drawn from — see `waitOutThrottle`. A client given none waits exactly as it always did, and the pcf plugin, which has none, never passes one.
+ *   then drawn from - see `waitOutThrottle`. A client given none waits exactly as it always did, and the pcf plugin, which has none, never passes one.
  * @param {{ resendSafeReads: boolean, noteParsed?: (value: unknown) => void }} [options] - what only the run transport passes, and only for a gated session whose read policy
  *   admits nothing but bodyless GETs (run-transport.js `openSession`): `resendSafeReads`, re-send such a GET the port failed after
  *   dispatch was possible, by its words (answer-evidence.js mayResendSafeRead), as the command line's socket did. It is kept apart
- *   from `deps` so that a client made without it looks up exactly what it always did on the host's object — an ungated caller's
+ *   from `deps` so that a client made without it looks up exactly what it always did on the host's object - an ungated caller's
  *   dependencies are never asked a new question. `noteParsed(value)`, read once and only as an own property: told each success body the language's own JSON.parse made here, before it is returned (a read session marks them, support/clone.js `markParsed`).
  * @returns {{get,post,patch,delete,put,postRaw,patchRaw}}
  */
@@ -807,7 +807,7 @@ function createHttpClient(orgUrl, deps, options) {
   /**
    * @param {object} [ctl] - transport controls, independent of the OData semantics:
    *   `rawBody` returns the response body as the decoded string it arrived as, skipping parseBody;
-   *   `bytes` returns the response body as the bytes it arrived as — never decoded — and sends a Uint8Array request body
+   *   `bytes` returns the response body as the bytes it arrived as - never decoded - and sends a Uint8Array request body
    *   verbatim, with its Content-Length and the caller's Content-Type (a file's content, which is bytes, not JSON or text); `entered` the call's token (send-hooks.js `enter`) when its method asked for it before reading the URL.
    */
   async function call(method, url, body, options, ctl = {}) {

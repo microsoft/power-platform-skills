@@ -23,7 +23,7 @@
 //   genpage.discardWorkspaces({ waitMs })   the same for the workspaces made so far, leaving the backend open for the next operation
 //
 // The SDK is made through host/maker-sdk.js — which carries the vendored page compiler — on a THROWAWAY workspace folder that dispose()
-// removes: a page is read from the server at the start of every operation (`fetchArtifact(…, { overwrite: true })`), so nothing in
+// removes: a page is read from the server at the start of every operation (`fetchArtifact(..., { overwrite: true })`), so nothing in
 // a workspace could answer it, and a copy left holding an unpushed edit by an operation that failed could only get in the way of the
 // next. `deps.sdk` is a seam: a caller that already holds an SDK on its own throwaway workspace (verify, download) lends it, and
 // dispose() then removes nothing; tests lend a fake.
@@ -1350,7 +1350,7 @@ function createGenpageBackend(host) {
       // Place pages into an app that exists, as the app designer does: each page becomes a sub-area of the app's navigation (the shape
       // genPageSubArea gives it), and the default public view of every table in `dataSources` joins the app's components so the
       // maker's "/" picker lists the table — pac's upload pinned those views, and the SDK's page write does not.
-      //   options: { pages: [{ pageId, title }], dataSources: [table…], languageCode, finish, finishIfUnpublished, beforeAppWrite }
+      //   options: { pages: [{ pageId, title }], dataSources: [table...], languageCode, finish, finishIfUnpublished, beforeAppWrite }
       // One app edit at most: the app is read, the navigation and the components are edited, then it is pushed and published. A page the
       // navigation already names, and a view the app already holds, are left alone; when nothing is missing nothing is written.
       // The push changes the sitemap and adds the views pinned here — NOTHING else of the app's components. The SDK's own push would also add every
@@ -1593,7 +1593,7 @@ function createGenpageBackend(host) {
         // ever placed as a draft never showed in it, and "it still shows until the app is published" would be false. When the published navigation names the page it keeps showing until the
         // app is published, and — because the platform keeps an app's reference to a page until a sitemap without it is published — the page cannot be deleted before then (`delete` reads the
         // published navigation and refuses). A navigation that cannot be read is said to be not known. The page itself is never touched here.
-        //   liveState: 'shown' | 'not-shown' | 'never-published' | 'unknown' — what the published navigation says of the page, as read by this call
+        //   liveState: 'shown' | 'not-shown' | 'never-published' | 'unknown' - what the published navigation says of the page, as read by this call
         if (draft) {
           for (const { a, g, kept } of edits) await sdk.updateElement('app', app, `/siteMap/areas/${a}/groups/${g}/subAreas`, kept);
           if (edits.length) await pushApp(sdk, app, warnings, appScope, { views: [] });
@@ -1889,9 +1889,9 @@ function createGenpageBackend(host) {
       },
 
       // What the PUBLISHED copy of a page differs from `args` in: the content a caller that keeps a record of what it published (the build: host/page-publish-records.js) needs to see held before it records a publish.
-      //   args: what `update` takes — only the content fields count (the source, and the name, data sources, model and bindings given); an omitted one is the page's own and cannot differ. `specBindings: true`
+      //   args: what `update` takes - only the content fields count (the source, and the name, data sources, model and bindings given); an omitted one is the page's own and cannot differ. `specBindings: true`
       //   reads the binding lists as an App Spec's, as `update` does, so the published copy of a page that holds more than a spec states is not reported as differing from it
-      //   expected: `{ runtimeSha256 }` — the hash of the compiled output the DRAFT held when it was published (what `create` and `update` answer with `runtimeEvidence: true`); the published copy's compiled output must hash to it
+      //   expected: `{ runtimeSha256 }` - the hash of the compiled output the DRAFT held when it was published (what `create` and `update` answer with `runtimeEvidence: true`); the published copy's compiled output must hash to it
       //   -> { ok: true, differing: [key…], fingerprint, runtimeSha256? } | { ok: false, error }
       // `differing` names the fields whose published value is not the one asked for, in `planEdits`' own words — the one definition of "holds that content", made on the published layer where `update` makes it on the
       // draft — and, given `expected.runtimeSha256`, `compiled output` when the published copy's compiled bytes are not those (or it has none): the runtime is what a record certifies, and the source does not say what

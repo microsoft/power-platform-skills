@@ -36,7 +36,7 @@
 /**
  * @param {{ sealed?: () => boolean }} [options] `sealed()` true once the invocation was cancelled: a refusal raised after that is
  *   the cancel's own consequence (the cancel revoked every session and scope, so what is still asked is refused), never the first
- *   fault — a cancelled run with no earlier fault stays cancelled. A fault raised before the cancel is kept, and wins over it. A
+ *   fault - a cancelled run with no earlier fault stays cancelled. A fault raised before the cancel is kept, and wins over it. A
  *   `sealed` that throws seals nothing: the refusal is kept, so the run fails rather than passing as cancelled.
  * @returns {{ raise(error: Error): Error, stop(error: Error): Error, fault(): (Error|null), fence(admit: Function, refusal: () => Error): Function }}
  *   `raise` keeps `error` when it is the first, and answers it (so a refusal is raised and rejected in one expression); `stop` raises

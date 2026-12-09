@@ -6,9 +6,9 @@ const { createNodeStateLocks, createRefusedStateLocks, loadLeaseHelpers } = requ
 
 /**
  * @param {{ fs?: object | null, leaseHelpersNow?: boolean, leaseHelpers?: object }} [options] `fs` and `leaseHelpersNow` as
- *   nodePorts takes them: with `leaseHelpersNow` the lease helpers are taken in this call — for a module that took them when it
+ *   nodePorts takes them: with `leaseHelpersNow` the lease helpers are taken in this call - for a module that took them when it
  *   loaded, so the release in a lease's `finally` runs the helper taken then even if the store module's export is replaced
- *   afterwards — and without it at the port's first use. `leaseHelpers`: helpers taken already, which ports.js hands in because
+ *   afterwards - and without it at the port's first use. `leaseHelpers`: helpers taken already, which ports.js hands in because
  *   it makes this port on the key's first read, later than its own call.
  */
 function locksPort({ fs, leaseHelpersNow: now = false, leaseHelpers } = {}) {

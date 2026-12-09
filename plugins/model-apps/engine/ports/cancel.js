@@ -79,7 +79,7 @@ const checkUnsubscribe = (value) => takeUnsubscribe(value).problems;
 
 /**
  * A cancellation source in plain JavaScript (no timers, no host API): `signal` is the port, `cancel()` cancels it. Every
- * subscriber is called once, in the order it subscribed; one that throws does not keep the others from being told — the errors
+ * subscriber is called once, in the order it subscribed; one that throws does not keep the others from being told - the errors
  * are thrown together, as an AggregateError, after all of them ran.
  * @returns {{ signal: { isCancelled(): boolean, subscribe(fn: () => void): () => void }, cancel(): void }}
  */

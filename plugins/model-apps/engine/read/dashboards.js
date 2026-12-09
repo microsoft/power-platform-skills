@@ -79,7 +79,7 @@ async function readDashboards(sdk, app, warn) {
         // parameters. EVERY one of these ids is load-bearing: a chart renders a visualization OVER a
         // view, so it needs both ids, and `entity` is required by both spec gates for either shape.
         // Emitting a tile missing any of them hands back a spec that fails its own lint — the exact
-        // #572 defect class — so name the missing parameter and omit the tile rather than shipping
+        // #572 defect class - so name the missing parameter and omit the tile rather than shipping
         // one a rebuild cannot honour.
         //
         // Collected as a LIST rather than reported one-at-a-time so a component missing several

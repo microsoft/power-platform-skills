@@ -235,7 +235,7 @@ function findFieldCellLocation(formJson, logical) {
 }
 
 // The location (as findFieldCellLocation gives it) of EVERY cell hosting the bound field `logical`, in form
-// order: tabs → columns → sections → rows → cells. A deployed form can hold a field more than once — a maker can
+// order: tabs -> columns -> sections -> rows -> cells. A deployed form can hold a field more than once - a maker can
 // place it in a second section — and each placement is a cell of its own, with its own label and control.
 function findFieldCellLocations(formJson, logical) {
   const lg = String(logical || '').toLowerCase();

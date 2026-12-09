@@ -312,7 +312,7 @@ function readOffers(offers) {
 
 /**
  * Whether `offer` meets every qualifier of `need`. A records need's `reads` is informational: every records offer reads every
- * name. A staging offer's bounds are not judged here — the size of what is staged is known only while it is consumed, and the
+ * name. A staging offer's bounds are not judged here - the size of what is staged is known only while it is consumed, and the
  * engine checks it then against the bounds the port declared (staging.js stagingOverLimit).
  * @param {object} offer
  * @param {object} need

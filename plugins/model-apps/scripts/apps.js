@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// apps: the model-driven apps of an environment, and a new app that opens on generative pages — through the vendored SDK.
+// apps: the model-driven apps of an environment, and a new app that opens on generative pages - through the vendored SDK.
 // It does what `pac model list` and `pac model create` do, without the Power Platform CLI.
 //
 //   list    every app, drafts included: { id, name, uniqueName, description, published, unpublishedChanges }.
@@ -146,7 +146,7 @@
 //             wrote both rows, and a row that a read found before a later read failed is there, so "written" is true then, with "left" saying what
 //             is known and null for the rest; "written" is null only when nothing is known to exist, and then "left" is absent (nothing was read)
 //             or has a false and a null. `inSolution` is each of "app", "sitemap" and "pages" as it joined, in that order ("pages" once every page
-//             has: a failure among the pages has ["app", "sitemap"], and adding them again is safe — a component the solution holds already is
+//             has: a failure among the pages has ["app", "sitemap"], and adding them again is safe - a component the solution holds already is
 //             accepted); `addedToSolution` is true only when all three did, `systemSolution` is as for a success, and the SDK's `warnings`, if it gave any, are
 //             also written to stderr.
 //   a failure before the push (in the workspace only this run sees): the same as a refusal, "written": false
@@ -202,7 +202,7 @@ function pageIdArguments(argv) {
 
 /**
  * The unique name `pac model create` derived: the display name lower-cased, every run of characters other than a-z and 0-9 an
- * underscore, then `_` and 8 hex digits — "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
+ * underscore, then `_` and 8 hex digits - "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
  * survives (all punctuation, or another script) is `app_<hex>` (engine/features/app/app-create.js uniqueNameOf).
  * @param {string} name - the display name
  * @param {() => string} [randomHex] - 8 hex digits; a test seam
@@ -215,7 +215,7 @@ function deriveUniqueName(name, randomHex = () => randomBytes(4).toString('hex')
 
 /**
  * `list`: runs the engine operation app.list (engine/operations/app-list.js; the reads are engine/features/app/app-list.js) through
- * the engine's one pipeline — the command line's `local` profile, full diagnostics — with the throwaway SDK's request client as
+ * the engine's one pipeline - the command line's `local` profile, full diagnostics - with the throwaway SDK's request client as
  * its environment port. Answers as this script always has: { ok: true, search?, count, apps }.
  *
  * Why what it prints cannot change: under 'full' a thrown read error is the envelope's `cause`, the very error the reads threw, and
@@ -245,8 +245,8 @@ async function listApps(env, args = {}, httpClient) {
 
 /**
  * Creates the app: runs the engine operation app.create (engine/operations/app-create.js; the checks, reads and writes are
- * engine/features/app/app-create.js) through the engine's one pipeline — the command line's `local` profile, full diagnostics — with
- * scripts/host/app-create-node.js as its environment port. Resolves with what the CLI prints — a refusal and a failed read or write
+ * engine/features/app/app-create.js) through the engine's one pipeline - the command line's `local` profile, full diagnostics - with
+ * scripts/host/app-create-node.js as its environment port. Resolves with what the CLI prints - a refusal and a failed read or write
  * included. It rejects only when the run cannot begin at all (no throwaway folder, no SDK module), which main() prints in the same shape.
  *
  * Why what it prints cannot change: a refused check or a failed run is the operation's failure carrying the printed outcome as its

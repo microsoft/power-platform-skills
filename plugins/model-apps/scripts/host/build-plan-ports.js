@@ -26,7 +26,7 @@ const { lazyFunctions } = require('../../engine/support/lazy-functions.js');
 const PLAN_REQUESTS = Object.freeze(['./host/maker-sdk.js', './host/workspace-configuration-memory.js']);
 
 /**
- * A loader over a table of literal requires (request string → thunk), naming exactly PLAN_REQUESTS: checked when the loader is made,
+ * A loader over a table of literal requires (request string -> thunk), naming exactly PLAN_REQUESTS: checked when the loader is made,
  * so an entry's table that drifted from this list fails as its module loads, not in the middle of a plan.
  * @param {Record<string, () => object>} table
  */

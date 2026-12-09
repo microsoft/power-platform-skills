@@ -401,8 +401,8 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
 
   /**
    * An `enrichDefaultViews` answer, read by the call that made it: with `{ publish: false }` the deferred record, mapped; otherwise
-   * the publishing form `{ updated }`, as an owned copy. A record that is neither is refused, carrying any results it did hold —
-   * raw as `partialResults`, mapped as `legacyResults` — so a save the server acknowledged is never lost with it.
+   * the publishing form `{ updated }`, as an owned copy. A record that is neither is refused, carrying any results it did hold -
+   * raw as `partialResults`, mapped as `legacyResults` - so a save the server acknowledged is never lost with it.
    */
   function enrichment(answer, args = []) {
     const options = args[2];
@@ -455,7 +455,7 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
 
   /**
    * An error `enrichDefaultViews` threw: its partial-enrichment receipt mapped and carried again, and the stop read by the result
-   * it came from — a lost answer is PUSH_OUTCOME_UNKNOWN, a save the workspace did not record is PUSH_SAVED_NOT_RECORDED, both
+   * it came from - a lost answer is PUSH_OUTCOME_UNKNOWN, a save the workspace did not record is PUSH_SAVED_NOT_RECORDED, both
    * final; any other stop is the SDK's error, wrapped with its result's facts. A receipt that is not a record is refused, its
    * results carried as a refused record's are.
    */
@@ -484,8 +484,8 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   }
 
   /**
-   * An error a batch threw. WORKSPACE_MANIFEST_NOT_RECORDED is answered with a NEW error this file owns — the SDK's own is never
-   * written to, and a frozen one could not be — of the same class, code and fields where the bundle exports the class, carrying
+   * An error a batch threw. WORKSPACE_MANIFEST_NOT_RECORDED is answered with a NEW error this file owns - the SDK's own is never
+   * written to, and a frozen one could not be - of the same class, code and fields where the bundle exports the class, carrying
    * the SDK's error as its `cause`, the batch's `partialResults` as the SDK made them and their legacy rows (non-enumerable) as
    * `legacyResults`, read slot by slot so one malformed item never takes the others' receipts. It is `transient:false`: the batch
    * wrote, so running it again would send its saves twice.

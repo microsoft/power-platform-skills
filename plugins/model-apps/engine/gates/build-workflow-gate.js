@@ -29,13 +29,13 @@ function refusal(code, message) {
  * The build's workflow effect gate: ONE gate, handed to every Dataverse connection of the build's run.
  *
  * States: `off` passes every request, as a build with no gate does today; `unbound` passes every request but a mutation
- * inside an explicit workflow effect (refused, nothing read of any store — an effect runs only against a bound gate); `bound`
+ * inside an explicit workflow effect (refused, nothing read of any store - an effect runs only against a bound gate); `bound`
  * is exactly the store's gate, made once by `makeGate(store)`. A request admitted while unbound and handed off after the bind
  * is held again to the bound gate's universal rule, so a write of a row whose earlier change may have been sent leaves nothing.
  *
  * The latch is the owner's, never a producer's: `mode` once, before any request; `latch(groups)` once, with the build's
  * binding groups (its store); `bind()` binds to the latched store (true), or answers false when the mode is off. A bind with no
- * latched store is refused — a store the build opened outside the owner (sdk-build.js's own open) is never bound by a producer.
+ * latched store is refused - a store the build opened outside the owner (sdk-build.js's own open) is never bound by a producer.
  *
  * @param {{ makeGate: (store: {snapshot: Function}) => {screen: Function, recheck: Function, effectRecord: Function} }} deps
  * @returns {Readonly<{ gate: Readonly<{screen: Function, recheck: Function, effectRecord: Function}>,

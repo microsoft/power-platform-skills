@@ -67,8 +67,8 @@ function joined(settled, before, after) {
 
 /**
  * The root's one end. `settle(outcome, before)` is the command's: `before` is the certification read, run in a post lease of its own
- * while the root is still whole. An uncaught failure of `before` fails the build's end — the build is then reported failed with its
- * result kept — so a command whose read is only advisory must catch that failure inside `before` and word it itself.
+ * while the root is still whole. An uncaught failure of `before` fails the build's end - the build is then reported failed with its
+ * result kept - so a command whose read is only advisory must catch that failure inside `before` and word it itself.
  * `settleOuter(outcome)` is the outer net's, run on every exit after the command's body returned: it joins the end the settle began
  * and hands back the outcome with the end's answer. Neither may be called from inside `before`: that call is refused
  * `settle-reentrant` at once, because the end it would join awaits `before`, and the end already begun completes once `before`

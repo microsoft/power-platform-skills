@@ -48,7 +48,7 @@ function findPublisher(sdk, publisherUniqueName) {
  * method up at call time, as the script's own calls did: an invalid name is refused before the SDK is touched, and an SDK without
  * a method fails at that call with the same TypeError.
  * @param {object} args - { envUrl, uniqueName, friendlyName, description?, version?, publisherUniqueName? }
- * @param {object} deps - { sdk } — the maker SDK client (or a test's stand-in with queryRecords and createSolution)
+ * @param {object} deps - { sdk } - the maker SDK client (or a test's stand-in with queryRecords and createSolution)
  */
 async function runProvisionSolution(args, deps) {
   // A null optional field is absent: the released script read each with `||`, so null took its default, and the engine's input

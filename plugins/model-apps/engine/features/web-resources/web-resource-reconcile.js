@@ -128,18 +128,18 @@ function readError(code, message) {
 
 /**
  * The reads planning needs, over the SDK's Dataverse client (`provision.dataverse`: `get` answers a non-2xx as a response).
- *   saved(id)     — the row's SAVED layer by id, without content (RetrieveUnpublished: a created row that was never
+ *   saved(id)     - the row's SAVED layer by id, without content (RetrieveUnpublished: a created row that was never
  *                   published is there too): { state: 'present', id, name, type, etag } | { state: 'absent' } | { state: 'unreadable' }
- *   plain(id)     — the row's PUBLISHED layer by id, without content (a plain read): the same shape. A row with no published
+ *   plain(id)     - the row's PUBLISHED layer by id, without content (a plain read): the same shape. A row with no published
  *                   layer answers the documented 404 here.
- *   published(id) — the row's PUBLISHED content by id (a plain read): { state: 'present', content } | absent | unreadable.
- *   byName(name)  — every row of that name, read completely (paged): { state: 'ok', rows: [{ id, name, type, etag }] } | unreadable.
+ *   published(id) - the row's PUBLISHED content by id (a plain read): { state: 'present', content } | absent | unreadable.
+ *   byName(name)  - every row of that name, read completely (paged): { state: 'ok', rows: [{ id, name, type, etag }] } | unreadable.
  * Only the documented "Does Not Exist" 404 (0x80040217) proves a row absent; every other non-2xx proves nothing. `etag` is the
  * row's `@odata.etag` as returned: the version token of the layer that was read (the name lookup reads the published layer):
  *   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype
- *   { "@odata.etag": "W/\"5198\"", "webresourceid": "…", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
+ *   { "@odata.etag": "W/\"5198\"", "webresourceid": "...", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
  *   GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype
- *   { "@odata.etag": "W/\"5197\"", "webresourceid": "…", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
+ *   { "@odata.etag": "W/\"5197\"", "webresourceid": "...", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
  */
 function webResourceReads(client) {
   const answerOf = async (path) => {
@@ -202,10 +202,10 @@ function webResourceReads(client) {
 /**
  * The platform-reported DIRECT dependents of a web resource, read completely:
  *   GET /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=<guid>&@p2=61
- *   { "value": [ { "dependentcomponenttype": 60, "dependentcomponentobjectid": "<guid>", … } ], "@odata.nextLink"?: "<same-origin URL>" }
+ *   { "value": [ { "dependentcomponenttype": 60, "dependentcomponentobjectid": "<guid>", ... } ], "@odata.nextLink"?: "<same-origin URL>" }
  * Every continuation is followed (collectionRows; an absolute link goes through the client's same-origin `getAbsolute`). A
  * refusal, a missing `value`, a malformed continuation or an entry without a numeric type and a GUID throws
- * WEB_RESOURCE_DEPENDENTS_UNREADABLE — never a shorter list. Entries are deduplicated by (type, id).
+ * WEB_RESOURCE_DEPENDENTS_UNREADABLE - never a shorter list. Entries are deduplicated by (type, id).
  * These are only the dependencies the platform tracks: a script that loads another by a computed or relative path is not one.
  */
 function readWebResourceDependents(client) {
@@ -247,7 +247,7 @@ const isEtag = (t) => typeof t === 'string' && ETAG.test(t);
 
 /**
  * Compare the token already read (`sampled`: { side: 'saved' | 'plain', etag, type }) with the other layer's, read now by id.
- * null — equal; { pending: true } — they differ: a saved change is not published; { unchecked: why } — no answer that can be
+ * null - equal; { pending: true } - they differ: a saved change is not published; { unchecked: why } - no answer that can be
  * compared (a missing or malformed token, a failed read, another row, or the row not found on the second read).
  */
 async function savedChangeStop(reads, id, key, sampled) {
@@ -276,8 +276,8 @@ function disclosure(list) {
  * @param {{ webResource: object, options: object|null, reads: ReturnType<typeof webResourceReads>,
  *           readDependents?: (id: string) => Promise<Array<{componentType: number, objectId: string}>>,
  *           recordedId?: string }} input
- *   options    — webResourceOpts(wr, appDir), or null when the spec's source could not be read;
- *   recordedId — the id this build's receipt store holds for the name (unconfirmed publication), if any.
+ *   options    - webResourceOpts(wr, appDir), or null when the spec's source could not be read;
+ *   recordedId - the id this build's receipt store holds for the name (unconfirmed publication), if any.
  */
 async function planWebResourceUpdate({ webResource, options, reads, readDependents, recordedId }, ctx = {}) {
   const key = lc(webResource && webResource.name);
@@ -426,7 +426,7 @@ function unconfirmedOutcome(result, ctx, plan, id) {
  *   - the read-back answered 200 with other bytes: no cause.
  * The last two are reached only after the SDK's own publish answered success, so no cause is the positive evidence that the
  * publication completed (host/retry-policy.js reads the same distinction). A refused publish proves nothing about the saved
- * layer — the SDK documents a 204 content PATCH whose write was lost when the publish after it was refused under the lock —
+ * layer - the SDK documents a 204 content PATCH whose write was lost when the publish after it was refused under the lock -
  * so it is never confirmed here, however the published layer reads: an unchanged published copy that happens to equal the
  * spec would hide an older saved layer a later publish exposes. Anything that carries a cause, or is not that code, is false.
  */
@@ -441,7 +441,7 @@ function publicationCompleted(err) {
  * ends: the platform answers the emptied row with `content: null`, and the SDK accepts only a string.
  * webResourceReads().published reads null as zero bytes, so one more read settles that case. A publish that completed after
  * this write published whatever the saved layer held, so a published layer that holds exactly the sent bytes leaves nothing
- * pending: the write is confirmed. Anything else — absent, unreadable, other bytes, no reader — is false, and the caller
+ * pending: the write is confirmed. Anything else - absent, unreadable, other bytes, no reader - is false, and the caller
  * keeps the unconfirmed outcome and its receipt exactly as before. A reader that throws is false too: confirmation never
  * turns a write into a failure.
  */

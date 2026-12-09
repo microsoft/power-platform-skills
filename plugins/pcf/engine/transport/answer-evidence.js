@@ -68,7 +68,7 @@ function mayResend(answer) {
  * Whether a failed SAFE read may be sent again: a bodyless GET, whose repeat cannot apply anything (RFC 9110 section 9.2.1,
  * https://www.rfc-editor.org/rfc/rfc9110#section-9.2.1; an OData function has no side effects either, OData 4.01 Part 1 section
  * 11.5.1). Whether it was dispatched does not matter then, so a failure the port decided alone after dispatch was possible is
- * judged by its words, as the older socket's always were — but a failure that ended the invocation itself (cancelled, or past its
+ * judged by its words, as the older socket's always were - but a failure that ended the invocation itself (cancelled, or past its
  * one deadline) is still not sent again: every later send would end the same way.
  */
 function mayResendSafeRead(answer) {
@@ -126,7 +126,7 @@ function isBulkCreate(method, pathname) {
 }
 
 /**
- * Whether a failed ROW CREATE may be sent again: only when the port's own evidence proves nothing was dispatched (not-sent — a
+ * Whether a failed ROW CREATE may be sent again: only when the port's own evidence proves nothing was dispatched (not-sent - a
  * name that did not resolve, a connection never opened; Node's words for it change nothing), and not because the invocation itself
  * ended (cancelled, or past its one deadline). Stricter than mayResend: a failure with no evidence (the older socket's reset, which
  * cannot say whether the request left) and a no-answer whose words are Node's (`diagnosed`) are not proof that the service never

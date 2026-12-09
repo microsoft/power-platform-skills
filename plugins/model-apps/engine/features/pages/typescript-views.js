@@ -39,14 +39,14 @@ const CACHE_LIMIT = 8;
 const NO_VIEWS = Object.freeze({ views: null, tooDeep: false });
 
 /**
- * The page readers over one set of caches: one cache per compiler or loader, keyed by its identity — the views of a text are a function of the text and of the
+ * The page readers over one set of caches: one cache per compiler or loader, keyed by its identity - the views of a text are a function of the text and of the
  * parser that read it, so a cache shared across compilers could answer for a parse that compiler never made. A WeakMap, so a caller's compiler is not kept alive
  * by having been asked once.
  * @param {{ defaultLoader?: () => object, parserCheck?: () => boolean }} [options] `defaultLoader`: the loader used where a call names neither `ts` nor
- *   `loadParser` (none: such a call has no parser, PAGE_PARSER_UNAVAILABLE); `parserCheck`: asked before each parse that names no `ts` — false, and the page
+ *   `loadParser` (none: such a call has no parser, PAGE_PARSER_UNAVAILABLE); `parserCheck`: asked before each parse that names no `ts` - false, and the page
  *   has no views and nothing is kept (the host's lexer-alone switch); always on when omitted
  * @returns {{ parseViews: Function, typescriptViews: Function, guessedPageViews: Function, parser: boolean }} `parser`: whether the set has a loader of its own
- *   (`defaultLoader`), so a call that names neither `ts` nor `loadParser` can parse — a plain value, so a host can say what its readers can do without
+ *   (`defaultLoader`), so a call that names neither `ts` nor `loadParser` can parse - a plain value, so a host can say what its readers can do without
  *   asking them to read a page (false: a page that needs the parser is refused with PAGE_PARSER_UNAVAILABLE)
  */
 function createPageViews({ defaultLoader = noParser, parserCheck = () => true } = {}) {
@@ -92,18 +92,18 @@ function createPageViews({ defaultLoader = noParser, parserCheck = () => true } 
   /**
    * The lexer's two views of `src`, built from TypeScript's parse of it as a `.tsx` file, or null where TypeScript reports a parse diagnostic or cannot be loaded.
    * @param {string} src
-   * @param {{ ts?: object, loadParser?: () => object }} [options] `ts`: a TypeScript namespace to parse with (a caller's compiler — prepare-genpage.js — or a
+   * @param {{ ts?: object, loadParser?: () => object }} [options] `ts`: a TypeScript namespace to parse with (a caller's compiler - prepare-genpage.js - or a
    *   test's); `loadParser`: a function that answers one, called only when a parse is needed (parseViews); `defaultLoader` otherwise
    * @returns {null | { literal: string, keep: string, comments: Array<{ start: number, end: number, text: string }>, regexEnds: Set<number>, jsxTagEnds: Set<number> }}
    */
   const typescriptViews = (src, options) => parseViews(src, options).views;
 
   /**
-   * The lexer's executable view of `src` and its first guess (`onAmbiguity`: { at, kind }, or null), and — where it guessed — the parser's views of the page
+   * The lexer's executable view of `src` and its first guess (`onAmbiguity`: { at, kind }, or null), and - where it guessed - the parser's views of the page
    * (typescriptViews), which settle the guess: null where the lexer did not guess, where it guessed a JSX attribute string after trivia (no parser settles that
    * one), and where typescriptViews has none. The one place the navigation oracle (pageref-resolver.js) and the structure gate (page-structure.js) decide which
    * reading stands, so the two never decide it differently. `tooDeep` is true where that parse ran out of stack space (page-nesting.js): the page is valid, and
-   * the lexer's view of it, which stands, is the wrong one — the gates say the page nests too deeply, not that it is cut off.
+   * the lexer's view of it, which stands, is the wrong one - the gates say the page nests too deeply, not that it is cut off.
    * @param {string} src
    * @param {{ ts?: object, loadParser?: () => object }} [options] `ts`, or `loadParser`: the compiler to settle a guess with (parseViews); `defaultLoader` otherwise
    * @returns {{ keep: string, frontier: null | { at: number, kind: string }, views: null | object, tooDeep: boolean }}

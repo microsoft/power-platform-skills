@@ -103,7 +103,7 @@ const RESERVED_SOURCE_FOLDERS = Object.freeze(['.maker-workspace/']);
 
 /**
  * Whether `path` is a canonical logical path: '/'-separated, relative, every segment non-empty and neither '.' nor '..', no
- * backslash and no NUL. A lexical test only — it says nothing about what the path names on a disk.
+ * backslash and no NUL. A lexical test only - it says nothing about what the path names on a disk.
  * @param {unknown} path
  * @returns {boolean}
  */

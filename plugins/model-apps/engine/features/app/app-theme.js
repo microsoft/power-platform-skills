@@ -465,10 +465,10 @@ async function verifyAppTheme(spec, ctx = {}) {
  *                                                             and the environment's theme is never copied into the app
  *   { status: 'captured', theme: null, pendingPublish: true } the row's removal is saved and pending its app publish
  *   { status: 'captured', theme, pendingPublish }             the row's theme, read back exactly
- *   { status: 'refused', code }                               APP_THEME_UNREPRESENTABLE — the row holds the "no theme"
+ *   { status: 'refused', code }                               APP_THEME_UNREPRESENTABLE - the row holds the "no theme"
  *                                                             sentinel (it keeps the environment's theme out; null would
  *                                                             remove the row instead) or a theme the spec cannot state;
- *                                                             APP_THEME_READ_INCOMPLETE — it could not be read exactly
+ *                                                             APP_THEME_READ_INCOMPLETE - it could not be read exactly
  */
 function captureAppTheme(info) {
   if (!isObject(info) || !isObject(info.row)) return { status: 'refused', code: READ_INCOMPLETE };

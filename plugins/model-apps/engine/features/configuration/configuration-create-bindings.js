@@ -434,7 +434,7 @@ const authored = (from, field) => isPlain(from) && has(from, field) && from[fiel
 
 /**
  * What a row the plan UPDATES must read back as: the row's own fields from its fresh exact read (`base`), with only what
- * the App Spec authors laid over them — the same overlay the existing typed planner compares by
+ * the App Spec authors laid over them - the same overlay the existing typed planner compares by
  * (configuration-artifacts.js variablePlan, referencePlan, customApiPlan / compareChildren, duplicateRulePlan /
  * overlayCondition). `created` is what a CREATE of the same declaration reads back as (expectedOf): an authored field
  * takes its value from there, so a create and an update of one declaration say the same thing about it. An omitted
@@ -597,7 +597,7 @@ function pinApiLabels(artifact, rootMode, slotModes, bases) {
  * store prepares the attempt only while the group is still at it. `childIdOf` ({ <slot>: <id> }, a bound root only) places
  * an existing child at an id the plugin did not derive (one adopted under its `@<id>` approval). `asIs: true` plans the
  * same existing rows read-only: no create row, and each row expected exactly as its base read holds it.
- * Answers a frozen planned object { kind, key, solution, plan, rows } — `plan` is buildRowPlan's input (with the root's
+ * Answers a frozen planned object { kind, key, solution, plan, rows } - `plan` is buildRowPlan's input (with the root's
  * `baseObservation` when it is an update read fresh); `rows` are its rows with what each must read back as
  * (`expected`), for a child its slot, and for a PATCHed row its held row version (`ifMatch`). No private input is in
  * either.
@@ -737,7 +737,7 @@ function planOf(spec, options = {}) {
  * The declaration digest of a plan of `kind` `key` (planOf's plan.declarationSha256): today's declaration of the item,
  * the solution, the plan rows ({ kind, key, id, parentId, mode, expectedSha256, sensitiveInput }; any other field is
  * ignored) and the rule state. Given a pending attempt's OWN persisted rows and rule state, it is the digest that attempt
- * was prepared with exactly when today's declaration is the one it was prepared for — so recovery judges the attempt by
+ * was prepared with exactly when today's declaration is the one it was prepared for - so recovery judges the attempt by
  * its original expectation, never by rows re-derived from today's reads.
  */
 function declarationSha256Of(spec, { kind, key, solution, rows, ruleState = null }) {
@@ -830,7 +830,7 @@ const NOT_FOUND = '0x80040217';
  * Answers { state: 'present', kind, id, parentId, rowVersion, decoded } | { state: 'absent' } | { state: 'unknown', reason }.
  * Present only when the answer names this id and carries every selected column (Dataverse answers `null` for an empty
  * one) but the private one, whose absence is a masked value, not an unreadable row. `rowVersion` is the answer's
- * `@odata.etag` when it is a row version (W/"<n>"), else null — a plan cannot update the row from such a read (planOf).
+ * `@odata.etag` when it is a row version (W/"<n>"), else null - a plan cannot update the row from such a read (planOf).
  */
 async function readConfigurationRow(dataverse, kind, id) {
   return readSelectedRow(dataverse, kind, id, PROTECTED_READ_COLUMNS[kind], 'readConfigurationRow');
@@ -892,7 +892,7 @@ async function readDefaultConfigurationRow(dataverse, kind, id) {
  *   { "value": [ ... ], "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.2/customapis?$select=...&$skiptoken=..." }
  * and may flag `"@Microsoft.Dynamics.CRM.morerecords": true`. A later page is read through the SDK's same-origin
  * absolute reader (getAbsolute); a failed page, a page without a `value` list, a link that is not an absolute URL or
- * repeats one already followed, and a "more records" flag without a link leave the read INCOMPLETE — and an
+ * repeats one already followed, and a "more records" flag without a link leave the read INCOMPLETE - and an
  * incomplete namesake query proves no absence, even when every page it did read was empty.
  * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/page-results
  */
@@ -1000,7 +1000,7 @@ async function readRowConflicts(dataverse, row) {
 }
 
 /**
- * The namesake queries a protected create must run, complete, before it sends anything — one per planned CREATE row,
+ * The namesake queries a protected create must run, complete, before it sends anything - one per planned CREATE row,
  * every page followed (readAllPages). Run after the exact reads found those rows absent. Answers
  *   { state: 'clear' | 'conflict' | 'unknown', code: null | create-identity-conflict | create-identity-unverified, rows }
  * with `rows` [{ kind, key, state, ids?, reason? }]. Any unknown query answers unknown (nothing is created on a read
@@ -1115,9 +1115,9 @@ async function readChildGraph(dataverse, planned, exact) {
  * One exact-id read per planned row (readConfigurationRow), the root's complete child graph (readChildGraph), the
  * solution's members (readMembers) and the rule's state from its own read. The graph is judged on the root row, the one
  * row the lifecycle compares for the whole artifact: a child the plan does not hold makes the root's projection differ
- * (a conflict: it is neither deleted nor adopted), and a graph that cannot be read completely makes the root unknown —
- * so no completion is proven from a partial graph. An absent rule is reported unpublished — there is no rule to be
- * published — so its absence is judged as the missing row it is; an unreadable or publishing rule leaves the state unknown.
+ * (a conflict: it is neither deleted nor adopted), and a graph that cannot be read completely makes the root unknown -
+ * so no completion is proven from a partial graph. An absent rule is reported unpublished - there is no rule to be
+ * published - so its absence is judged as the missing row it is; an unreadable or publishing rule leaves the state unknown.
  */
 async function observe(dataverse, planned) {
   take('parseUrl');
@@ -1154,13 +1154,13 @@ async function observe(dataverse, planned) {
 }
 
 /**
- * What a bound plan would change, read fresh and sent nowhere — the build's read-only preflight decides from it whether
+ * What a bound plan would change, read fresh and sent nowhere - the build's read-only preflight decides from it whether
  * the change is one the protected path can make:
  *   { state: 'complete', rootChanged, creates: [kind], labelEdits: [kind], fixedEdits: [kind], removals: ['<kind>:<id>'],
  *     missing: [{ kind, key, id }], ruleStateChanged }   or   { state: 'unknown' }
  * One exact-id read per planned row and the root's complete child graph (readChildGraph), as observe reads them. A bound
  * row that differs from its expectation is an edit: of the root, of a child's labels only (`labelEdits`: name, display
- * name, description — what the SDK PATCHes in place), or of anything else (`fixedEdits`). A planned create the read finds
+ * name, description - what the SDK PATCHes in place), or of anything else (`fixedEdits`). A planned create the read finds
  * present, an unreadable row or a graph that cannot be read completely is unknown: nothing is judged from a partial read.
  * A child under the root the plan does not hold is a removal (`removals`); a bound row read absent is `missing`.
  */
@@ -1290,7 +1290,7 @@ function privateMismatch(row) {
 /**
  * One planned row as a request carries it, or null. `raw` is the row's own object (a deep-insert child's array item);
  * `how` is 'create' (a POST, nested or not) or 'patch'. The body must decode through the kind's closed map with no
- * unmodelled column and none it preserves, sit under the planned parent (a nested child binds none — its parent is the root it is inside;
+ * unmodelled column and none it preserves, sit under the planned parent (a nested child binds none - its parent is the root it is inside;
  * any other child binds exactly its planned parent; a root binds none), and say exactly what the plan expects: every
  * semantic field equal and nothing more (a Custom API's labels included: the plan pins them). A private input other than the planned one
  * throws (PRIVATE_MISMATCH) rather than answer null, so the run reports it as the local failure it is. The sealed
@@ -1475,7 +1475,7 @@ function classifyWith(byId, req, constituent) {
  * The gate's classifier (runWithManagedCreateSet `classify`) for the planned objects of one create set:
  *   createClassifier([{ token, planned }, ...]) -> ({ method, url, body, headers }) -> descriptor | null
  * A descriptor names the attempt (`token`) and the planned rows a request carries, with their sealed non-private
- * projection — or the membership / rule-state effect it is. Null for everything else: a row not planned, planned as
+ * projection - or the membership / rule-state effect it is. Null for everything else: a row not planned, planned as
  * an update but POSTed (or the reverse), a column outside the closed maps, a value other than the planned one, a
  * namesake id, a second solution, a query beyond the id, a PATCH without exactly the row version the plan holds
  * (If-Match), a Custom API child PATCH of more than its labels, a publish of a rule the set did not create, a direct

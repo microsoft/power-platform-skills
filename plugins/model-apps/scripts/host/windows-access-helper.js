@@ -157,7 +157,7 @@ function start(env) {
 }
 
 /**
- * One request and its answer: the values it answered (`count` of them), or null when it has no answer — the helper cannot be started, the request could not be done, the time is up, or the
+ * One request and its answer: the values it answered (`count` of them), or null when it has no answer - the helper cannot be started, the request could not be done, the time is up, or the
  * answer is not exactly an answer to this request.
  */
 function ask(verb, values, count, env = process.env) {
@@ -180,7 +180,7 @@ function ask(verb, values, count, env = process.env) {
   return answer;
 }
 
-/** The name Windows PowerShell took `literal` for and the access section of its descriptor, as `{ name, access }` — or null. */
+/** The name Windows PowerShell took `literal` for and the access section of its descriptor, as `{ name, access }` - or null. */
 function read(literal, env) {
   const answer = ask('read', [literal], 2, env);
   return answer && { name: answer[0], access: answer[1] };
@@ -192,7 +192,7 @@ function replace(literal, list, env) {
   return answer !== null && answer[0] === literal;
 }
 
-/** The access list `list` as this machine writes it — or null. */
+/** The access list `list` as this machine writes it - or null. */
 function spell(list, env) {
   const answer = ask('spell', [list], 1, env);
   return answer && answer[0];

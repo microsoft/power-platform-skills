@@ -33,7 +33,7 @@ function writeParts(fsx, fd, parts) {
 }
 
 // What giving a file a second name answers where it cannot be done at all: a file system with no hard links (FAT, exFAT, some network shares), or two names that are not on one volume.
-// https://man7.org/linux/man-pages/man2/link.2.html · https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createhardlinka
+// https://man7.org/linux/man-pages/man2/link.2.html - https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createhardlinka
 const NO_SECOND_NAME = new Set(['EPERM', 'ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EMLINK']);
 
 /**
@@ -41,11 +41,11 @@ const NO_SECOND_NAME = new Set(['EPERM', 'ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EXD
  * its plan. Returns the file's path. The file's bytes are those of the text the parts join to.
  *
  * The parts go to an UNFINISHED file, `<name>.<12 random hex digits>.partial`, created exclusively and checked like any private file before its first byte. Once every part is written and on the disk
- * (fsync) the file is given its name by a LINK — a second name for the same file — and the unfinished name is removed. A link never replaces: a file that is at the name by then, whoever made it and
+ * (fsync) the file is given its name by a LINK - a second name for the same file - and the unfinished name is removed. A link never replaces: a file that is at the name by then, whoever made it and
  * whenever, is refused with the code an exclusive create answers (EEXIST), as it was when the file was created under its name. So a file with that name is always the whole content, and never somebody
- * else's overwritten. A process stopped part-way leaves the unfinished file, which nothing reads and whose name no later attempt uses; an attempt that fails — parts that throw, a publication the file
- * system refuses — removes its own. Where the file system cannot give a file a second name (NO_SECOND_NAME), the file is made as createPrivateFile makes it: created exclusively under its name and
- * written in one go, from the unfinished file — whole content in memory once, as before there were parts, and a file of that name only while it is being written, as before.
+ * else's overwritten. A process stopped part-way leaves the unfinished file, which nothing reads and whose name no later attempt uses; an attempt that fails - parts that throw, a publication the file
+ * system refuses - removes its own. Where the file system cannot give a file a second name (NO_SECOND_NAME), the file is made as createPrivateFile makes it: created exclusively under its name and
+ * written in one go, from the unfinished file - whole content in memory once, as before there were parts, and a file of that name only while it is being written, as before.
  * @param {string} dir - a folder the caller has just made
  * @param {string} name - a plain file name
  * @param {Iterable<string|Buffer>} parts

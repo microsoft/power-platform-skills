@@ -123,7 +123,7 @@ function createDeclaredDashboardIo(ports) {
    *   - that read certifies the group's last proof (dashboardProofIssues answers none),
    *   - its declaration takes the certified ids without overwriting an authored one (withCertifiedIds), and
    *   - the downloaded spec still validates with it (`validate`, the download's own validator).
-   * Every other group — unread, changed since, not valid here, or still pending or unusable in the store — is answered in `stale`
+   * Every other group - unread, changed since, not valid here, or still pending or unusable in the store - is answered in `stale`
    * with its reason, never silently dropped, and its dashboard stays as the plain download reconstructed it.
    * Answers { restored: [key], stale: [{ key, reason }] }; a store file that cannot be used throws `managed-manifest-unusable`.
    */

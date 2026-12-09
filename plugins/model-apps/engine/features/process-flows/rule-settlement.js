@@ -479,7 +479,7 @@ function isConfirmedBusinessRuleRefusal(err, url) {
   return Boolean(history) && history.earlierAmbiguous === false;
 }
 
-/** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 — never on a typed final error (isTypedFinal: the rule may stand). */
+/** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 - never on a typed final error (isTypedFinal: the rule may stand). */
 function isRefusedAvailability(err, url) {
   const chain = causeChain(err);
   if (chain.some((e) => e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED') || isTypedFinal(chain)) return false;
@@ -630,7 +630,7 @@ async function settleRule(hands, input, runFeature = null) {
 
   /**
    * Prove this attempt's own create by reading (never by sending it again), then complete its own activation. The
-   * activation needs no edit switch — the row is the one this exact attempt created — and is held to the version of the
+   * activation needs no edit switch - the row is the one this exact attempt created - and is held to the version of the
    * read that proved it (activateOwnCreate: If-Match; a maker's change in between is never undone or activated). A
    * create no answer acknowledged is not known to be this build's: it is neither activated nor bound without the rule's
    * typed adoption approval (`managed-adoption-required`, the attempt kept).
@@ -971,7 +971,7 @@ async function settleRule(hands, input, runFeature = null) {
   /**
    * Recovery of an attempt with no committed group: a create, or a read-only adoption. Only the attempt's own CREATE
    * may continue as a create, and only by proving it (resumeCreate is what sends a create again, when the row is
-   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof — what
+   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof - what
    * expectedOf records for a create and never for an adoption. Neither "not committed" nor "the row is absent" is
    * creation authority: an adoption whose row is gone stops, nothing created.
    */

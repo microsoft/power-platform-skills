@@ -55,7 +55,7 @@ function parseDiagnostics(ts, fileName, text, kind) {
 }
 
 /**
- * createPrepareGenpage({ pageStructure, loadVendoredTypeScript }) → { prepareGenpage }, over the host's two hand-ins (THE HOST'S PART, above).
+ * createPrepareGenpage({ pageStructure, loadVendoredTypeScript }) -> { prepareGenpage }, over the host's two hand-ins (THE HOST'S PART, above).
  * @param {{ pageStructure: (code: string, options: { ts?: object }) => { code?: string, problems: string[] }, loadVendoredTypeScript: () => object }} host
  */
 function createPrepareGenpage(host) {
@@ -71,10 +71,10 @@ function createPrepareGenpage(host) {
    * @param {{ source: string|Uint8Array, name?: string, config?: { dataSources?: string|string[], model?: string },
    *   bindings?: { connectorBindings?: object[], actionBindings?: object[] }, navigation?: object|object[], runtimeTypes?: string }} input
    * @param {{ typescript?: object|Function, hash?: (text: string) => string }} [deps] `typescript`: the compiler to check with, in the SDK's shape (engine/features/pages/typescript-provider.js); the vendored one otherwise.
-   *   `hash`: the SHA-256 of a text as lower-case hex (its UTF-8 bytes) — a host's own where it has no Node crypto (engine/support/sha256.js, loaded in that host); the engine's otherwise. The hashes
+   *   `hash`: the SHA-256 of a text as lower-case hex (its UTF-8 bytes) - a host's own where it has no Node crypto (engine/support/sha256.js, loaded in that host); the engine's otherwise. The hashes
    *   are the same function either way, so an answer made in one host is compared with one made in the other.
    *
-   * THE PORTS. With both given, nothing here reaches past the language: no file system, no `crypto`, no `process`, no TextDecoder — what a bare V8 isolate has.
+   * THE PORTS. With both given, nothing here reaches past the language: no file system, no `crypto`, no `process`, no TextDecoder - what a bare V8 isolate has.
    * @returns {Readonly<{ ok: boolean, version: string, compiler: { source: 'injected'|'vendored', version: string|null },
    *   hashes: { source: string|null, content: string|null, config: string|null, bindings: string|null, navigation: string|null, runtimeTypes: string|null },
    *   runtimeTypes: { state: 'supplied'|'not-supplied' }, diagnostics: Array<{ severity: 'error'|'warning', code: string, message: string }>, writes: 0 }>}

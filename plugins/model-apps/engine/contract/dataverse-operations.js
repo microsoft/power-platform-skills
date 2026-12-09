@@ -103,7 +103,7 @@ function authoringError(code) {
 const isPlainEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * The frozen descriptor of a reviewed operation, for an EXACT name only — no case, prefix, namespace or display-name folding — or null.
+ * The frozen descriptor of a reviewed operation, for an EXACT name only - no case, prefix, namespace or display-name folding - or null.
  * @param {unknown} name
  * @returns {object|null}
  */
@@ -121,7 +121,7 @@ function getDataverseOperationCatalogue() {
 
 /**
  * The `actionBindings` wire entry of a reviewed operation: a fresh object of exactly four keys, built from the catalogue. It accepts only a
- * descriptor structurally equal to the current canonical one — an altered descriptor is refused, not repaired — and throws an Error with a
+ * descriptor structurally equal to the current canonical one - an altered descriptor is refused, not repaired - and throws an Error with a
  * fixed `code` and message otherwise. It checks no gate and no selection: its caller must already hold an enabled gate and the maker's
  * affirmative selection of this operation. Discovery never calls it.
  */
@@ -135,7 +135,7 @@ function toActionBinding(descriptor) {
 
 /**
  * Whether `entry` is a NEWLY AUTHORED wire row of a reviewed operation: exactly the four keys toActionBinding gives it, with the catalogue's
- * values — `isFunction: true`, no bound target, no inputs, no other property. { ok: true } or { ok: false, code, message }. It is not used to
+ * values - `isFunction: true`, no bound target, no inputs, no other property. { ok: true } or { ok: false, code, message }. It is not used to
  * judge or repair a binding a page already holds: a preserved or downloaded entry stays as it is.
  */
 function validateReviewedDataverseBinding(entry) {

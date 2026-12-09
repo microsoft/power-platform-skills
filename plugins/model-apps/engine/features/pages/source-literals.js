@@ -141,7 +141,7 @@ function prevSignificant(src, i) {
 //                       break, and in a type context (a type alias, an annotated declaration with no initializer, an overload signature) it did,
 //                       so a regex or an element begins the next one
 //                         type Value = number
-//                         /navigateTo({…})/.exec(text)                  let x: void       void
+//                         /navigateTo({...})/.exec(text)                let x: void       void
 //                                                                         <T extends X>(y: T): T => y;  <T extends X>(y: T): T</T>;
 //   jsx-type-arguments  a JSX element whose type arguments hold a string, template, object or function type: TypeScript's rules apply there,
 //                       and the tag is scanned by a JSX attribute's (type arguments of names only — `<DataGridRow<Row>` — are certain)
@@ -241,7 +241,7 @@ function readPosition(src, i, ends = null) {
   // `<` cannot, so a regex or an element begins the next statement, where in an expression the same words divide or compare. Which context
   // this is needs a parser, so a position read as an operand across a line break is a guess (`newline`), whatever the operand was:
   //   type Value = number
-  //   /navigateTo({…})/.exec(text)
+  //   /navigateTo({...})/.exec(text)
   // A position that is an expression start already (an operator, a bracket, a keyword) is that either way, and one with a guess of its own
   // keeps that kind. An operand that is a regex literal or an element is no type, and ASI inserts nothing before a `/` or `<` that continues an expression, so it is a division
   // or a comparison on any line: `const n = /x/` LF `/ 2;` and `const n = <b/>` LF `/ 2;` are divisions.
@@ -418,7 +418,7 @@ const OPERAND_WORDS = new Set(['this', 'null', 'true', 'false']);
 //   x as A<B> / 2                one cast, a division
 //   x ⏎ as A<B> / 2             `as` starts a statement: a name, and `as A` is two names side by side
 //   a.as ⏎ A<B> / 2            a property `as`, and `A<B>` begins a statement
-//   y = as ⏎ A<B> / 2          a name after an operator
+//   y = as <NL> A<B> / 2       a name after an operator
 // The operand before it must end for certain (the position it is read at is no guess, and no line break stands before the keyword), the word is not a property, an escape or a letter beyond
 // ASCII does not cut it, and what stands before it is no reserved word but `this`, `null`, `true` and `false` — `break as ⏎ A<B>` is a label, then a statement. Then the type that follows is a
 // type to every parse of the page, and where its `>` stands a `/` divides and a `<` compares, whatever else is true of the page. A mapped type's `as` — `{ [K in keyof T as Foo<K>]: V }` — passes
@@ -1026,7 +1026,7 @@ function lineBreakBetween(src, from, to) {
 //
 // The token is the LAST operator of the run of sign characters that ends at the `<`, cut as TypeScript's scanner cuts one: left to right, the longest operator
 // first, and a `>` always on its own — the parser puts `>>`, `>=` and the rest together only where an operator is expected (`reScanGreaterToken`, in
-// https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/scanner.ts). So `a!== <T…>` is `!==`, `x! = <T,>…` is a non-null assertion and then `=`, and a `>`
+// https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/scanner.ts). So `a!== <T...>` is `!==`, `x! = <T,>...` is a non-null assertion and then `=`, and a `>`
 // that closes type arguments or a tag leaves the operator after it a token of its own (`x as A<B>== <T…>`). A run that ends in `=` after one or more `>` is the one cut
 // this lexer cannot make: the parser puts those `>` together with the `=` where it expects an operator, and takes the first of them for the end of type arguments where it does not
 // (`x as A<B>>= y` is `x as A<B>`, then `>=`), and a closer that is read with certainty — a cast's, an instantiation's — leaves no trace here. So every count of `>` before the
@@ -1056,7 +1056,7 @@ const ANGLE_CLASS_AFTER_LINE_BREAK = new Map(Object.entries(ANGLE_AFTER_LINE_BRE
 const NO_MEMBER_BEFORE = new Set(['=', '+=', '-=', '*=', '**=', '/=', '%=', '<<=', '&=', '|=', '^=', '&&=', '||=', '??=', '=>', '(', '[', ':']);
 
 // The characters of an operator, and the operators a run of them is cut into — longest first; a `>` is read on its own. A run longer than RUN_LIMIT is read from its
-// end: every operator is shorter than that, and a scan that went back over the whole of a long `=====…` — or of `<></>=<></>=…`, where every character is one of
+// end: every operator is shorter than that, and a scan that went back over the whole of a long `=====...` - or of `<></>=<></>=...`, where every character is one of
 // them — before each `<` would be quadratic.
 const SIGN_CHARS = '=!<>+-*%&|^?~/';
 const OPERATORS = ['<<=', '===', '!==', '**=', '&&=', '||=', '??=', '<<', '<=', '==', '=>', '!=', '**', '&&', '||', '??', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=',
@@ -1117,7 +1117,7 @@ function angleBefore(src, i) {
   // A `>` that is not the end of `=>` may end type arguments, a tag or a cast, or be a comparison, and a lexer with no types cannot tell which: a guess (`angle`). readPosition
   // reports it too, and is asked first, but it does not where an `=` stands before the `>` that the cut gave to another operator (`<=>`), and a claim that "it was reported
   // before" is the one that a producer of an unreported `>` breaks. So the token's own class reports it, wherever the `>` came from. The `<` is read as it always was, by the
-  // rule: a `>` that is a comparison is followed by a unary operand, which is an element, and the rule may read that element as code — which is what the guess is for.
+  // rule: a `>` that is a comparison is followed by a unary operand, which is an element, and the rule may read that element as code - which is what the guess is for.
   if (token.endsWith('>') && token !== '=>') return { read: 'rule', report: 'angle' };
   // A `*` is a multiplication, whose operand is an element, except in two places where TypeScript reads something else after it (parser.ts,
   // https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts):
@@ -1500,9 +1500,9 @@ function wordMayEndMember(out, { token, index }, depth) {
 // The `>` is an instantiation expression, which the parser takes for one when a binary operator follows it — a generator's `*`, the name `instanceof`, a field named `in` — or a line break does (canFollowTypeArgumentsInExpression,
 // https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts): `@dec<T> *delete<U>() {}`, `@dec<T> instanceof<U>() {}`. The `>` of an arrow ends none, and a `>` that no `<` at the same level opens (a comparison's) is read back like the rest: what
 // is on the way makes it no decorator's. That is read back from `index`, and what else is on the way means that the token ends no decorator, and a member does not begin after it:
-//   @decorate(void <span>…</span>) m() {}         the `(` that the argument list opened and nothing closed
-//   @decorate element = void <span>…</span>;      an initializer's `=`
-//   @decorate m() { const e = void <span>…        the `{` of the method's body
+//   @decorate(void <span>...</span>) m() {}         the `(` that the argument list opened and nothing closed
+//   @decorate element = void <span>...</span>;      an initializer's `=`
+//   @decorate m() { const e = void <span>...        the `{` of the method's body
 // (No program has an `@` in code but a decorator's, and a string, a comment or a template that holds one is blank in `out`.) Brackets that hold more than the window reads are not decided: a member may begin after the decorator.
 function decoratorBefore(out, index) {
   const last = out[index] || '';
@@ -3282,7 +3282,7 @@ function objectTypeFails(src, open) {
 }
 
 // Whether the character at `k`, in a parameter list read as a type, may start an expression or a statement there. TypeScript's parser does so from a type only at these places (parser.ts,
-// https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts): an initializer's `=` (any `=` that is not the `=>` of a function type — `a: A<B>= /re/` is an initializer
+// https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts): an initializer's `=` (any `=` that is not the `=>` of a function type - `a: A<B>= /re/` is an initializer
 // after type arguments), a computed name's `[` (any `[` but the `[]` of an array type, which this does not tell from a tuple, an index signature or an indexed access), a decorator's `@`,
 // an import type's attributes (`import("m", { with: { k: v } })`), an accessor's body in a type literal (`{ get x() { return 1 / 2 } }`: parseAccessorDeclaration parses a block, and only the
 // checker objects), and a type parameter's constraint, which is read as an expression where its first token starts no type (`<U extends /x/>`: parseTypeParameter). So `import` counts
@@ -3757,7 +3757,7 @@ function lexInto(src, out, start, { onComment = null, onRegexEnd = null, onAmbig
 
     if (fr.mode === 'code') {
       // A hashbang. TypeScript's scanner skips a `#!` at the very start of the file, to the end of its line, as trivia (scanner.ts, scan(): `pos === 0` and isShebangTrivia, whose
-      // /^#!.*/ stops at a line terminator, https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/scanner.ts); anywhere else — after a byte order mark, a space or a line break —
+      // /^#!.*/ stops at a line terminator, https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/scanner.ts); anywhere else - after a byte order mark, a space or a line break -
       // a `#!` is an error. So it is a comment in effect, and is blanked and heard as one: what stands in it is text, where read as code `#!navigateTo({ … });` was a call.
       if (i === 0 && c === '#' && n === '!') {
         const end = lineTerminatorStart(src, i);
@@ -4021,7 +4021,7 @@ function lexInto(src, out, start, { onComment = null, onRegexEnd = null, onAmbig
       continue;
     }
 
-    // mode === 'jsxText' — everything here is prose until a tag or an expression starts.
+    // mode === 'jsxText' - everything here is prose until a tag or an expression starts.
     if (c === '{') { enterJsxExpr(fr, 'jsxText'); i += 1; continue; }
     if (c === '<' && n === '/') {                   // closing tag
       const tag = readClosingTag(src, i);
@@ -4076,11 +4076,11 @@ function scanTemplateExpressionEnd(src, start, scratch, onComment) {
  * navigation oracle needs a different view: template text is still data, but `${...}` is live code.
  * Both views come out of ONE lexing pass (lexInto's `keep` buffer), so every position judgment is the
  * one `blankLiterals` makes. Overlaying each body with a fresh lex of its own slice, recursively,
- * re-lexed a template nested n deep n times over — cubic: a valid 2.5 KB page of nested templates
+ * re-lexed a template nested n deep n times over - cubic: a valid 2.5 KB page of nested templates
  * took seconds.
  *
- * `opts.onComment(start, end)`, when given, hears every comment the pass meets — in code, in a JSX tag, and in a
- * template's `${…}` bodies — so a caller that needs to know where comments are does not lex the source a second
+ * `opts.onComment(start, end)`, when given, hears every comment the pass meets - in code, in a JSX tag, and in a
+ * template's `${...}` bodies - so a caller that needs to know where comments are does not lex the source a second
  * time. The navigation rules make no use of it: no comment is exempt from them, and a PAGEREF_ token in one is a stray.
  *
  * `opts.onAmbiguity(at, kind)`, when given, hears every place the lexer decided by heuristic what a `/` or `<` is, or how a construct is
@@ -4099,7 +4099,7 @@ function blankNonCodePreservingTemplateExpressions(code, opts) {
 /**
  * True when `code` really exports a default binding.
  *
- * Two conditions, both required. (1) The match is in code, not in a string/comment/JSX text — that
+ * Two conditions, both required. (1) The match is in code, not in a string/comment/JSX text - that
  * is what blankLiterals gives us. (2) `export` begins a STATEMENT: at the start of a line, or right
  * after `;` or `}`. Without (2), ordinary prose in a failed worker response is accepted:
  *   "The worker says export default GeneratedComponent is required."
@@ -4108,7 +4108,7 @@ function blankNonCodePreservingTemplateExpressions(code, opts) {
  * Both spellings count:
  *   export default <expr|function|class|async function>
  *   export { P as default }   /   export { default } from './x'
- * and the expression may be a generic arrow, `export default <T,>(props: P<T>) => …` (genericArrowIsComplete).
+ * and the expression may be a generic arrow, `export default <T,>(props: P<T>) => ...` (genericArrowIsComplete).
  */
 // Identifiers may be non-ASCII (`Página`), so every name below is matched by Unicode property. White space is TypeScript's (WS, WS_SINGLE_LINE: see isTrivia), as everywhere in this file.
 const DEFAULT_EXPORT = new RegExp(String.raw`(?:^${WS_SINGLE_LINE}*|[;}]${WS_SINGLE_LINE}*)export${WS_SINGLE_LINE}+default${WS}+[\p{ID_Continue}$({[*<]`, 'gmu');
@@ -4410,7 +4410,7 @@ function returnTypeEnd(src, from, options = {}) {
     }
     return type(k, false);
   };
-  // parseType: a function or constructor type, or a union and, on its line, `extends` and the rest of a conditional type — where conditional types are allowed: not in the
+  // parseType: a function or constructor type, or a union and, on its line, `extends` and the rest of a conditional type - where conditional types are allowed: not in the
   // `extends` clause of one (`noConditional`).
   const type = (k, noConditional) => nested(() => {
     if (startsFunctionType(k)) return strictly ? -1 : functionType(k);
@@ -4682,7 +4682,7 @@ function returnTypeEnd(src, from, options = {}) {
     const constraint = type(ext.end, true);
     return constraint !== -1 && (noConditional || at(constraint).kind !== '?') ? constraint : name.end;
   });
-  // parsePostfixTypeOrHigher: on the type's line, `[…]` (an array or an indexed access) and the JSDoc `!` and `?` — a `?` before what can start a type is a conditional's,
+  // parsePostfixTypeOrHigher: on the type's line, `[...]` (an array or an indexed access) and the JSDoc `!` and `?` - a `?` before what can start a type is a conditional's,
   // and ends the type.
   const postfix = (k) => {
     let end = nonArray(k);
@@ -4744,7 +4744,7 @@ function returnTypeEnd(src, from, options = {}) {
     if (word === 'typeof') return isWord(at(token.end), 'import') ? importType(token.end) : typeQuery(token.end);
     if (word === 'import') return importType(k);
     if (word === 'function') {
-      // parseJSDocFunctionType: `function(…)` and maybe `: type`; `function` alone is a name.
+      // parseJSDocFunctionType: `function(...)` and maybe `: type`; `function` alone is a name.
       const open = at(token.end);
       if (open.kind !== '(') return token.end;
       if (strictly) return -1;
@@ -4762,7 +4762,7 @@ function returnTypeEnd(src, from, options = {}) {
     }
     return typeReference(k);
   };
-  // parseTypeReference: a name — any word, dotted (parseEntityName) — and type arguments on its line.
+  // parseTypeReference: a name - any word, dotted (parseEntityName) - and type arguments on its line.
   const typeReference = (k) => {
     const end = entityName(k);
     return end === -1 ? -1 : typeArgumentsOnLine(end, true);
@@ -5002,7 +5002,7 @@ function hasDeclarationBody(rest, from) {
 }
 
 /**
- * True when the brackets in `code` are unbalanced — the signature of a truncated write. Counted only
+ * True when the brackets in `code` are unbalanced - the signature of a truncated write. Counted only
  * over code (blankLiterals removes strings, comments, regex literals and JSX text, so `1) Review`
  * and `/\(/` do not count). `<` / `>` are never counted: JSX and TypeScript generics make them
  * legitimately unbalanced.
@@ -5059,8 +5059,8 @@ function hasDanglingFinalOperator(out, regexEnds, jsxTagEnds) {
 }
 
 /**
- * The comments in TSX source, found by the same lexer as blankLiterals — so a `//` inside a string,
- * template or JSX text ("https://…", "a // b") is never taken for one.
+ * The comments in TSX source, found by the same lexer as blankLiterals - so a `//` inside a string,
+ * template or JSX text ("https://...", "a // b") is never taken for one.
  * @param {string} code
  * @returns {{ start: number, end: number, text: string }[]}
  */
@@ -5075,20 +5075,20 @@ function commentRanges(code) {
 const COMMENT_LEADING_STAR = new RegExp(String.raw`^${WS_SINGLE_LINE}*\*+`, 'gm');
 const TODO_OPENING_COLON = new RegExp(String.raw`^todo${WS}*:`, 'i');
 const TODO_COLON = new RegExp(String.raw`\bTODO${WS}*:`);
-const BARE_ELLIPSIS_LINE = new RegExp(String.raw`^${WS_SINGLE_LINE}*(\.\.\.|…)${WS_SINGLE_LINE}*$`, 'm');
+const BARE_ELLIPSIS_LINE = new RegExp(String.raw`^${WS_SINGLE_LINE}*(\.\.\.|${'\u2026'})${WS_SINGLE_LINE}*$`, 'm');
 
 /**
  * The first marker showing a generator ELIDED or DEFERRED code instead of writing it, or null. One rule
- * for every gate that asks "is this page complete?" — the genpage evals and the worker-output check
- * before a parallel page is accepted — so they cannot disagree about the same file.
+ * for every gate that asks "is this page complete?" - the genpage evals and the worker-output check
+ * before a parallel page is accepted - so they cannot disagree about the same file.
  *
  * Raw shapes, each matched only where it can mean elision:
  *   // TODO: wire the save handler         a TODO/FIXME comment
  *   // ... rest of the component            a comment that opens with an ellipsis
  *   /* ... *\/                              the same, as a block comment
  *   ...                                     a bare line standing in for code
- * The same words in a string or JSX text are UI copy, never elision: "Loading…" and "Search
- * documents…" appear in committed samples and in real captured pages, and 'TODO' is an ordinary
+ * The same words in a string or JSX text are UI copy, never elision: "Loading..." and "Search
+ * documents..." appear in committed samples and in real captured pages, and 'TODO' is an ordinary
  * status value on a task board.
  * @param {string} code
  * @returns {string|null}
@@ -5111,7 +5111,7 @@ function findElisionMarker(code, views = null) {
     if (/\bfixme\b/i.test(body) || /^TODO\b/.test(body) || TODO_OPENING_COLON.test(body) || TODO_COLON.test(body)) {
       return 'a TODO/FIXME comment';
     }
-    if (/^(\.\.\.|…)/.test(body)) return 'a comment that elides code (`// ...`)';
+    if (/^(\.\.\.|\u2026)/.test(body)) return 'a comment that elides code (`// ...`)';
     // The one phrasing that only ever stands in for code. "The rest of the file/code" is not on this
     // list: "upload the rest of the file in 4 MB chunks" is how a file-handling page describes itself.
     if (/\bomitted for brevity\b/i.test(body)) return 'a comment that elides code ("omitted for brevity")';

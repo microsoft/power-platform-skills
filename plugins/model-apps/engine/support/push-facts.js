@@ -118,8 +118,8 @@ const codeText = (error) => {
  * What a push that may have written proved and left open, for the answer and the stop that report it; null without facts (the
  * vendored bundle) or for a push that settled (saved and recorded, adopted, unchanged, or refused with nothing written):
  *   { proved:    the committed effects, each { phase?, operation?, targetId? } (the ids the server is known to hold),
- *     unknown:   { type, id } — the artifact whose state on the server is not known,
- *     recording: the workspace's record of it — 'notRecorded', or null when the workspace said nothing against it,
+ *     unknown:   { type, id } - the artifact whose state on the server is not known,
+ *     recording: the workspace's record of it - 'notRecorded', or null when the workspace said nothing against it,
  *     causes:    { remote: the code of the answer that failed (null: none), local: the code of the recording's failure (null: none) } }
  * e.g. a bar whose first new button was created and whose second POST was refused (403), the recording timing out:
  *   { proved: [{ phase: 'children', operation: 'create', targetId: '<button id>' }], unknown: { type: 'command', id: '<bar id>' },
@@ -138,7 +138,7 @@ function writeReceiptOf(value) {
   };
 }
 
-/** A receipt (writeReceiptOf) in words, for a stop: "written for certain: <ids>; not known: <type> <id>; the server's answer: <code>; …". */
+/** A receipt (writeReceiptOf) in words, for a stop: "written for certain: <ids>; not known: <type> <id>; the server's answer: <code>; ...". */
 function writeReceiptWords(receipt) {
   if (!receipt) return '';
   const ids = receipt.proved.map((e) => e.targetId).filter(Boolean);

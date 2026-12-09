@@ -36,14 +36,14 @@ const { REQUEST_PORT } = require('./request-port.js');
 /**
  * `createMakerSdk` with the retired SDK's call shape, over the SDK bundle.
  *
- * Every behaviour the SDK is given on top of the bundle — the raw `dataverse` client, the worded transport, the lifetime, each member as it
+ * Every behaviour the SDK is given on top of the bundle - the raw `dataverse` client, the worded transport, the lifetime, each member as it
  * is called (its label language, its push result read back into the shape the plugin's callers know, the one synchronous member), the
- * settings, the request port, the transport views — is the SDK session's (engine/transport/sdk-session.js openSdkSession). This lays a view
+ * settings, the request port, the transport views - is the SDK session's (engine/transport/sdk-session.js openSdkSession). This lays a view
  * of the session out as the retired SDK's one object: its settings, the `dataverse` client, the request port, each bound member under its
  * retired name, and the source connection a compat SDK carries for `planPromotion`.
  *
  * @param {object} core   the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
- * @param {object} deps   `{ parseUrl(text), host }` — the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a
+ * @param {object} deps   `{ parseUrl(text), host }` - the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a
  *   next-page link is same-origin; and, optionally, the SDK's host functions (transport/sdk-host.js sdkHostFunctions), which every
  *   connection a session of this factory makes is given
  * @returns {(options: object) => object} the factory of that call shape

@@ -46,7 +46,7 @@ function takeUuid(value) {
 const checkUuid = (value) => takeUuid(value).problems;
 
 /**
- * Take what `bytes(n)` answered: exactly `n` readable bytes, copied. `n` is the engine's own request — trusted, and a wrong one
+ * Take what `bytes(n)` answered: exactly `n` readable bytes, copied. `n` is the engine's own request - trusted, and a wrong one
  * (not a non-negative safe integer) throws TypeError.
  * @returns {Readonly<{ problems: ReadonlyArray<object>, value: Uint8Array | null }>}
  */
@@ -65,7 +65,7 @@ function takeEntropyBytes(value, n) {
 const checkEntropyBytes = (value, n) => takeEntropyBytes(value, n).problems;
 
 /**
- * A version-4 UUID from 16 random bytes (RFC 9562 §5.4): the version and variant bits are set, the rest is the bytes. For a host
+ * A version-4 UUID from 16 random bytes (RFC 9562 section 5.4): the version and variant bits are set, the rest is the bytes. For a host
  * that draws its own bytes (a seeded test host, a pool) and must answer uuid() from them.
  * @param {Uint8Array} random sixteen bytes
  * @returns {string}

@@ -264,7 +264,7 @@ function pinMessage(message, out) {
 // withheldAnswer), read closed: exactly its status, its one JSON content type and a body of exactly that error with
 // `code`; answers its message, or null.
 //   { statusCode: 409, headers: { 'content-type': 'application/json; charset=utf-8' },
-//     body: '{"error":{"code":"publication-withheld","message":"a publish of every table was not sent: …"}}' }
+//     body: '{"error":{"code":"publication-withheld","message":"a publish of every table was not sent: ..."}}' }
 function errorMessageOf(v, code) {
   const r = closedRecord(v, ['statusCode', 'headers', 'body']);
   if (!r || r.statusCode !== 409 || typeof r.body !== 'string' || r.body.length > MAX_BODY) return null;
@@ -380,7 +380,7 @@ function createDecisions() {
 
   /**
    * A create-pin screen's answer `v` for `out` read closed: the gate's own 409 for the pin's refusal, or null when it is
-   * not one — not the pin's 409 shape, a reason not of the pin's closed list for this request, or an answer read before.
+   * not one - not the pin's 409 shape, a reason not of the pin's closed list for this request, or an answer read before.
    */
   function pinAnswerOf(v, out) {
     if (!fresh(v)) return null;
@@ -397,7 +397,7 @@ function createDecisions() {
 
 /**
  * Join the marks one pass prepared (mark-join.js), up to the first that awaits: that one is joined, and the marks after it
- * are not started — they were prepared on the gate's state before the wait, and the next pass prepares them again on the
+ * are not started - they were prepared on the gate's state before the wait, and the next pass prepares them again on the
  * state as it is then (a hold placed meanwhile withholds the request, a window ended meanwhile is owed nothing). Answers
  * undefined when every mark answered at once, otherwise a promise that settles with the one that awaited. Whether one
  * awaited is the join's own single read of its answer (mark-join.js untilSuspended), never a second read here.

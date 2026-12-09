@@ -145,7 +145,7 @@ function xmlAttributes(tagText) {
 }
 /**
  * One line, cut to what a message can carry: a job's log is written for a table, and its text can hold line breaks and run long. This is the LAST thing done to a text that
- * has been through the sanitizer, never the first: collapsing white space changes what a value that holds white space looks like, and a cut can fall inside a value — either
+ * has been through the sanitizer, never the first: collapsing white space changes what a value that holds white space looks like, and a cut can fall inside a value - either
  * would let a secret past a search that ran on what was left.
  */
 function oneLine(text, max = 600) {
@@ -155,11 +155,11 @@ function oneLine(text, max = 600) {
 
 /**
  * What an import job's log says went wrong: the COMPLETE text of the FIRST failing result's `errortext` (its character references decoded), else `its status is <the status of
- * the document's root>`, else null. Nothing is collapsed or cut here — the caller sanitizes this whole text first and only then makes it one line (importFailure, oneLine).
+ * the document's root>`, else null. Nothing is collapsed or cut here - the caller sanitizes this whole text first and only then makes it one line (importFailure, oneLine).
  * The log is the XML of the `data` column of the job (`importjobs(<id>)?$select=data`); a failed import's holds, abridged:
- *   <importexportxml start="…" stop="…" progress="…" processed="true" succeeded="failure" status="…">
- *     <solutionManifests><solutionManifest> … <result result="failure" errorcode="0x80048d19" errortext="Could not find connection '…' for API 'shared_sharepointonline'" /> …
- *     </solutionManifest></solutionManifests> …
+ *   <importexportxml start="..." stop="..." progress="..." processed="true" succeeded="failure" status="...">
+ *     <solutionManifests><solutionManifest> ... <result result="failure" errorcode="0x80048d19" errortext="Could not find connection '...' for API 'shared_sharepointonline'" /> ...
+ *     </solutionManifest></solutionManifests> ...
  *   </importexportxml>
  * The log is read as text, not parsed as a document: its shape varies by component, and all that is looked for is the attribute a failure's words sit in. A root that
  * says the job succeeded is not a failure's status (the log is only read for an import that failed, but it must never be quoted against what it says itself).
@@ -190,13 +190,13 @@ function isComposed(error) {
 }
 
 /**
- * The error an import leaves this module with: a NEW error whose every text another party wrote has been through `sanitize` — the message, the reason pac was asked, the SDK's cleanup
- * warnings, the job log's words — so nothing the SDK, the platform or pac said reaches an output with a filled value, or an access token the run sent, in it. (The SDK's own error is not passed on: its `cause`
- * holds the raw answer of the service and its attached warnings are unfiltered.) It keeps the code, the status and the reason pac was asked, and — for a failure of the SDK path —
+ * The error an import leaves this module with: a NEW error whose every text another party wrote has been through `sanitize` - the message, the reason pac was asked, the SDK's cleanup
+ * warnings, the job log's words - so nothing the SDK, the platform or pac said reaches an output with a filled value, or an access token the run sent, in it. (The SDK's own error is not passed on: its `cause`
+ * holds the raw answer of the service and its attached warnings are unfiltered.) It keeps the code, the status and the reason pac was asked, and - for a failure of the SDK path -
  * names the import job. For a request that was SENT, the job's log is read once for the real reason (the platform's own answer is often only "An unexpected error
  * occurred"), and an outcome that is not known (see outcomeUnknown) says that the request was not repeated and where to look.
  * Every text is sanitized WHOLE, ONCE, and only text that another party wrote. The one thing kept in front of a text that is withheld is the SDK's own status line, built from the SDK error's
- * `statusCode` and `url` (sdkLead) — never found by looking at how a text begins, because the text of a job log, a warning or pac can begin with anything. What the plugin composed itself is not looked
+ * `statusCode` and `url` (sdkLead) - never found by looking at how a text begins, because the text of a job log, a warning or pac can begin with anything. What the plugin composed itself is not looked
  * at again: a pac failure's message (the command and exit status around pac's text, which runPac redacted where it read it; COMPOSED_MESSAGE), the sentence for a feature of pac's (shownRefusal) and the
  * "got no answer" sentence of the action client (solutionHttpClient), whose transport words were cleaned where they were read.
  * What this function sanitizes: the SDK's own message (it quotes names, and can quote what the platform said), the SDK's staging-reply reason, its cleanup warnings, and a job log's reason (which is
@@ -271,7 +271,7 @@ const unprovenSentence = ({ importJobId, code, reason }) => `ImportSolution was 
 // before it are of other jobs. It depends on what the code says of that send:
 //   - a lock code: the documented text of those codes says the operation could not be STARTED, and this is the advice a retry that ran out of sends has always ended with;
 //   - SolutionConcurrencyFailure: its documented text says an installation FAILED, and only the job of the send could say that nothing was applied. Nothing looked at it, so the failure never says "run the import again"
-//     outright: it says what to look up, and by what rule — the one that decided every earlier send (engine/features/solution/import-job-proof.js: the job does not exist, or it is finished and its log says the import failed with this error
+//     outright: it says what to look up, and by what rule - the one that decided every earlier send (engine/features/solution/import-job-proof.js: the job does not exist, or it is finished and its log says the import failed with this error
 //     before it processed the solution or any component) — and that anything else means the import may be running or may have applied the package, which a second copy would repeat.
 // A fifth answer of any other kind (another 429, the code with other words) is not a refusal the retry knows: it is told of nothing and is judged like a first send, with the platform's own words and no advice.
 const exhaustedSentence = ({ importJobId, code }) => (code === CONCURRENCY_REFUSAL_CODE
@@ -381,12 +381,12 @@ function describeFailure(error, readWarnings = () => undefined) {
 
 /**
  * The run's deps once its file preflights are done: the two ports' methods side by side, the host's live set of the tokens the run
- * has sent (`environment.tokens()`, asked once, here — the host adds to the same set as its clients are given tokens — and asked only
+ * has sent (`environment.tokens()`, asked once, here - the host adds to the same set as its clients are given tokens - and asked only
  * now, after the preflights, as the command line read its seams), and `leaving`, the one function that takes them out of what the run
  * writes. A tokens() that answers anything but a Set is refused here, typed (PORT_REFUSED: CAPABILITY_UNAVAILABLE), before the
  * environment is asked anything or a file written: met later, it would fail as "not iterable" after an import was sent, or replace the
- * failure the run had. The Set is checked by USE — the one Set operation the run needs (values), called as the intrinsic on what
- * was answered, which reads the Set's own internal slot — so a Set of a host's realm is one, and a proxy around a Set or an object
+ * failure the run had. The Set is checked by USE - the one Set operation the run needs (values), called as the intrinsic on what
+ * was answered, which reads the Set's own internal slot - so a Set of a host's realm is one, and a proxy around a Set or an object
  * that only carries the Set tag is not. The run then reads the tokens through that same intrinsic, never through what the answer
  * says its iterator is, so what was checked is what is used.
  */

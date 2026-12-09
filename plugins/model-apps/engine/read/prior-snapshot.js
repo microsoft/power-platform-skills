@@ -21,7 +21,7 @@
 // readers read nothing through it: they keep no page key (the same WARNING, its reason the host's kind), pin no languageCode and
 // preserve no floor — the download goes on exactly as for an output folder with no earlier spec, an org language read included.
 // Instead the first point that consults the spec reports ONE structured fact, right after the page-keys warning when the app has
-// pages: { code: 'PRIOR_SPEC_UNSAFE_NOT_PRESERVED', notPreserved: ['languageCode', 'minimumPluginVersion'] } — no path, so a safe
+// pages: { code: 'PRIOR_SPEC_UNSAFE_NOT_PRESERVED', notPreserved: ['languageCode', 'minimumPluginVersion'] } - no path, so a safe
 // outcome may carry it; a command-line shim words it with the file's name. The final write's own replaceability check is not
 // changed by this: it decides, as before, whether a linked spec may be replaced at all. Negative control: an ordinary earlier spec
 // (one name, a regular file) preserves both values exactly as the command line's readers do, and reports no fact.

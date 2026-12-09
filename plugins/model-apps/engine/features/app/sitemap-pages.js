@@ -291,7 +291,7 @@ function currentSitemapRows(rows) {
 // ONLY inside the sitemap XML (`GenPageId="…"`), with NO direct genpage→apps join. The ONLY way to find a
 // page shared across apps is to scan every OTHER app's sitemap XML for the id.
 //
-// Cost: O(number of apps) — one appmodule list + one PUBLISHED sitemap read per OTHER app, plus ONE read of every sitemap's SAVED layer (below), plus ONE
+// Cost: O(number of apps) - one appmodule list + one PUBLISHED sitemap read per OTHER app, plus ONE read of every sitemap's SAVED layer (below), plus ONE
 // request for the apps that were never published and one component read for each of those (further below; its saved sitemap rides the one saved-layer read).
 // `excludeAppUnique` skips the app being built (self can't share with itself), so a SINGLE-APP environment reads ZERO other sitemaps: it costs the one small
 // list of apps that were never published, and nothing more when there are none (with a never-published app whose layer has no sitemap component, one saved-layer read as well).
@@ -346,7 +346,7 @@ async function fetchAppsForPages(sdk, pageIds, opts) {
       paginate: true,
     });
   } catch (e) {
-    // Fail-closed: cannot enumerate apps (a query error OR a pagination abort) → cannot verify safety
+    // Fail-closed: cannot enumerate apps (a query error OR a pagination abort) -> cannot verify safety
     // → report failure to caller. `cause` is the failure itself, for a caller that decides from its structure (retry-policy.js) and not from its text.
     return withCause({ ok: false, error: String((e && e.message) || e) }, e);
   }
@@ -506,7 +506,7 @@ async function rescanWhileUnreadable(sdk, pageIds, opts, { waits = UNREADABLE_RE
 //   { "value": [ { "appmoduleid": "…", "appmoduleidunique": "…", "uniquename": "contoso_draft", "componentstate": 1 }, … ] }
 // An app that has a published row — matched by `appmoduleid`, which a pending edit leaves alone, unlike the layer key `appmoduleidunique` — is read through its published layer and skipped
 // here, as is `self`. What is left exists only as a draft, and its one current layer (the only row, or the authored one: currentLayerRows) carries the layer key its components hang off.
-// FAIL-CLOSED: a list that cannot be read, or a row with no id, is { ok:false } — what the rows leave out cannot be known; a draft app whose layer cannot be told is named in `unreadable`.
+// FAIL-CLOSED: a list that cannot be read, or a row with no id, is { ok:false } - what the rows leave out cannot be known; a draft app whose layer cannot be told is named in `unreadable`.
 //   -> { ok:true, apps:[{ name, layerKey, appId }], unreadable:[name] } | { ok:false, reason, cause? }
 async function draftOnlyApps(sdk, published, self) {
   if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };

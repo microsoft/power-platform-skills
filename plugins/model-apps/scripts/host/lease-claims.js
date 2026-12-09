@@ -6,7 +6,7 @@
 // holds the claim and the lock still holds exactly what was judged stale. Only the writer that made a claim removes it.
 //
 // WHY A LINE OF THEM. A writer stopped between making its claim and removing it — a kill, a crash, a process that ran out of memory — leaves the claim behind. It cannot simply be removed by the next
-// writer: removing it is a read and then a delete, and nothing in the file system makes "delete it only while it is still that one" a single step — so two writers could both judge it abandoned, the
+// writer: removing it is a read and then a delete, and nothing in the file system makes "delete it only while it is still that one" a single step - so two writers could both judge it abandoned, the
 // second delete it, make its own claim and pause before it writes the lock, and the first's delete would then take the SECOND writer's live claim; the first would claim again, and both would hold the
 // lock. So an abandoned claim used to stay, naming itself as the file to delete, and every later writer was refused until a person deleted it.
 //
@@ -37,12 +37,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // What giving a file a second name answers where it cannot be done at all: a file system with no hard links (FAT, exFAT, some network shares).
-// https://man7.org/linux/man-pages/man2/link.2.html · https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createhardlinka
+// https://man7.org/linux/man-pages/man2/link.2.html - https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createhardlinka
 const NO_SECOND_NAME = new Set(['EPERM', 'ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EMLINK']);
 
 /**
- * Makes the lock or claim `file` WHOLE: holding `text` from the moment it has its name. An exclusive create makes the file first and writes it after, so a writer stopped between the two — or
- * only paused there — leaves a lock that names nobody: one that could be judged by its age alone, and was taken from under a creator that was still running. Here the text is written under a staged
+ * Makes the lock or claim `file` WHOLE: holding `text` from the moment it has its name. An exclusive create makes the file first and writes it after, so a writer stopped between the two - or
+ * only paused there - leaves a lock that names nobody: one that could be judged by its age alone, and was taken from under a creator that was still running. Here the text is written under a staged
  * name of this call's own (`<file>.<12 random hex digits>.tmp`) and the file is given its name by a LINK, which is refused when the name is taken (EEXIST, as the exclusive create is) and otherwise
  * makes the name appear with the text in it. The staged name is removed either way; a writer stopped between the link and that removal leaves the staged file, which nothing reads.
  * @returns {boolean} false where the file system cannot give a file a second name (NO_SECOND_NAME): nothing was made, and the caller creates the file as it always did
@@ -116,7 +116,7 @@ function takeClaim(claim, token, { createExclusive, isAlive, staleMs, isStale, p
 }
 
 /**
- * Removes the dead writers' claims a take went past (takeClaim's `passed`). Called by the writer that holds the last claim in the line, once the lock holds its token — never before: see the top of this
+ * Removes the dead writers' claims a take went past (takeClaim's `passed`). Called by the writer that holds the last claim in the line, once the lock holds its token - never before: see the top of this
  * file. Each is removed only while it still holds exactly what was judged; one that cannot be removed stays, and the next writer to find the lock stale goes past it again.
  * They go from the LAST in line down, after the writer's own claim (which the caller removes first): a writer stopped part-way then leaves a line that still starts at the first name, which the
  * next writer goes past. Removed from the first name up, a stop would leave the higher ones behind a free first name, where no later writer looks.
@@ -131,7 +131,7 @@ function removePassedClaims(passed) {
 
 /**
  * The token a take-over gives a stale lock, written under a staged name of this call's own, for the caller to RENAME over the lock: a rename puts the whole file in the lock's place in one step, so
- * the lock holds the old owner record or the new one and never less. Written into the lock in place — truncate, then write — it was empty in between, and a writer stopped there left a lock that
+ * the lock holds the old owner record or the new one and never less. Written into the lock in place - truncate, then write - it was empty in between, and a writer stopped there left a lock that
  * names nobody, which only its age could release. Answers the staged file's path; the caller removes it when the rename fails.
  */
 function stageToken(lock, token) {

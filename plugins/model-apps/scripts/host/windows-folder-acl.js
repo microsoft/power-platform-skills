@@ -18,9 +18,9 @@
 // everything else — Everyone, Users, another user, CREATOR OWNER — is a writer that is not trusted. And the folder must BELONG to the user (or to the administrators, whom the list trusts anyway
 // — a folder made by a process that runs elevated is theirs by default): whoever owns a folder can rewrite its list whatever it says now, so a list that names only the user does not
 // make a folder the user's if somebody else owns it.
-// https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format · https://learn.microsoft.com/windows/win32/secauthz/ace-strings ·
-// https://learn.microsoft.com/windows/win32/secauthz/sid-strings · https://learn.microsoft.com/windows-server/administration/windows-commands/icacls ·
-// https://learn.microsoft.com/windows/win32/secauthz/ace-inheritance-rules · https://learn.microsoft.com/windows/win32/fileio/file-security-and-access-rights
+// https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format - https://learn.microsoft.com/windows/win32/secauthz/ace-strings -
+// https://learn.microsoft.com/windows/win32/secauthz/sid-strings - https://learn.microsoft.com/windows-server/administration/windows-commands/icacls -
+// https://learn.microsoft.com/windows/win32/secauthz/ace-inheritance-rules - https://learn.microsoft.com/windows/win32/fileio/file-security-and-access-rights
 //
 // THE OWNER is read only once the list has passed, and with PowerShell: `icacls /save` stores the access list and nothing else (the saved file holds the `D:` line, no owner), `icacls` has no
 // way to PRINT an owner, and `dir /q` prints a name in the language of the machine. A PowerShell start costs half a second or more, which is why it is the last thing asked, why the answer is
@@ -136,9 +136,9 @@ function readSection(sddl, start, parseEntry) {
 }
 
 /**
- * The access list in SDDL — `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)` — as its entries, and whether it is protected (`P`: it takes nothing from the folder above it). Strict: text that has
+ * The access list in SDDL - `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)` - as its entries, and whether it is protected (`P`: it takes nothing from the folder above it). Strict: text that has
  * anything but a list in it, an entry cut short or one that is not understood, a list with no access control at all (`D:NO_ACCESS_CONTROL`, which gives everyone everything) are all
- * null, and null means "cannot tell". A list that Windows' own folders carry after it — an audit list, `S:AINO_ACCESS_CONTROL`, `S:PAI(ML;OINPIO;NW;;;HI)` — is read for its shape and
+ * null, and null means "cannot tell". A list that Windows' own folders carry after it - an audit list, `S:AINO_ACCESS_CONTROL`, `S:PAI(ML;OINPIO;NW;;;HI)` - is read for its shape and
  * ignored: it grants no access to anyone.
  * @returns {{ aces: Array<{ type: string, flags: string, mask: number, trustee: string }>, protected: boolean } | null}
  */
@@ -166,7 +166,7 @@ function trustedTrustees(userSid) {
 
 /**
  * Who, besides the user, the system and the administrators, an access list lets add to a folder, remove from it, delete it, write its attributes, or change who may or
- * who owns it. EVERY entry that grants one of those counts — an inherit-only one too: it does not apply to the folder itself, but it is what each workspace and each owner record made in the
+ * who owns it. EVERY entry that grants one of those counts - an inherit-only one too: it does not apply to the folder itself, but it is what each workspace and each owner record made in the
  * folder is given, and so it decides who can change the records the sweep believes. Entries that grant nothing (denials, audits) are not looked at.
  * @returns {string[]} the trustees, as SIDs where they have one, each once
  */
@@ -315,7 +315,7 @@ function protect(folder, deps) {
 /**
  * Whether only this user, the system and the administrators can change `folder`, and it belongs to this user or the administrators. Never throws: whatever cannot be read, run or understood is
  * `{ ok: false }`. `unreadable: true` marks the one kind of "no" that may not stay one: the list could not be got at all (the folder is being removed, most likely), which says nothing about
- * the folder. `inherited: true` marks a "no" about a list that is still only what the folder took from the one above — what a folder has until the run that made it gives it a list of its own.
+ * the folder. `inherited: true` marks a "no" about a list that is still only what the folder took from the one above - what a folder has until the run that made it gives it a list of its own.
  * @param {string} folder
  * @param {object} [deps] test seams: run (the process runner's spawnResultSync), env, saveIn (the folder the saved list goes in: the folder's own parent)
  * @returns {{ ok: boolean, reason: string, unreadable?: boolean, inherited?: boolean, owner?: string }} `owner` is the SID of the folder's owner, when it was read
@@ -329,8 +329,8 @@ function windowsFolderIsPrivate(folder, deps = {}) {
 }
 
 /**
- * Gives a folder this process has just made an access list of its own — protected, and with only this user, the system and the administrators on it, each with full control that the
- * files and folders made inside inherit — and reads it back to be sure. Call it before anything is put in the folder. Never throws; `{ ok: false }` (with `unreadable: true` for a folder that
+ * Gives a folder this process has just made an access list of its own - protected, and with only this user, the system and the administrators on it, each with full control that the
+ * files and folders made inside inherit - and reads it back to be sure. Call it before anything is put in the folder. Never throws; `{ ok: false }` (with `unreadable: true` for a folder that
  * icacls could not open, which a caller that can wait for it to go may ask again) means the folder is not to be used. It does not look at the owner: the folder is the caller's, made a
  * moment ago, and whoever made it is its owner.
  * @param {string} folder

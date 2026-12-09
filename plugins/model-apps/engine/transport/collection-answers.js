@@ -11,7 +11,7 @@
 //
 //   const client = requireCollectionAnswers(httpClient, {
 //     reads: (url) => /\/EntityDefinitions\?/.test(url),            // the reads whose answer must be a collection (the SDK passes the full URL)
-//     unreadable: ({ status, shape }) => new Error(`…HTTP ${status} with ${shape}…`),   // the failure to report, with the script's own code and words
+//     unreadable: ({ status, shape }) => new Error(`...HTTP ${status} with ${shape}...`),   // the failure to report, with the script's own code and words
 //   });
 //
 // Only a 2xx answer is judged: any other status is the SDK's to report, with the platform's own words (a 403's message, a 400's error), and stays so.
@@ -43,7 +43,7 @@ function describeAnswer(body) {
 
 /**
  * `client` with one addition: a 2xx answer to a `get` that `reads(url)` selects must be a collection, or `get` throws what `unreadable({ status, shape, url })` returns.
- * Everything else — every other method, every other read, every other status, the answers themselves — is the client's own, untouched. A client with no `get` is returned as it is.
+ * Everything else - every other method, every other read, every other status, the answers themselves - is the client's own, untouched. A client with no `get` is returned as it is.
  * @param {object} client - the SDK's HttpClient
  * @param {{ reads: (url: string) => boolean, unreadable: (answer: { status: number, shape: string, url: string }) => Error, mark?: symbol }} policy - `mark` reads true on the wrapper
  */
@@ -94,8 +94,8 @@ const tablesUnreadableMessage = ({ status, shape }) => `The environment's tables
   + 'If a sign-in or proxy page stands in front of the API, sign in again with the Azure CLI as the identity that owns the environment; then retry.';
 
 /**
- * `client` with its table-list reads held to being a list (requireCollectionAnswers); a failure is `makeError(TABLES_UNREADABLE, message)`. The SDK factory makes it an SdkError, which the bundle rethrows as it is — any other
- * error a client throws, it wraps in a ConnectionError ("Transport failure reaching …") — so a caller reads `error.code`. A client that is already guarded is returned as it is.
+ * `client` with its table-list reads held to being a list (requireCollectionAnswers); a failure is `makeError(TABLES_UNREADABLE, message)`. The SDK factory makes it an SdkError, which the bundle rethrows as it is - any other
+ * error a client throws, it wraps in a ConnectionError ("Transport failure reaching ...") - so a caller reads `error.code`. A client that is already guarded is returned as it is.
  */
 function guardTableLists(client, makeError = (code, message) => Object.assign(new Error(message), { code })) {
   if (!client || client[TABLE_LISTS_GUARDED]) return client;

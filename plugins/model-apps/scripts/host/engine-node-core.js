@@ -39,7 +39,7 @@ const NODE_CAPABILITIES = Object.freeze({
 //
 // verify-model-app.js hands its check to ownVerifyCheck once, while Node is still evaluating it as the process's main module, and
 // keeps what it gets back in a binding of its own, which it hands to createNodeVerifyEngine. ownVerifyCheck wraps the check only
-// then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading — so it is the real
+// then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading - so it is the real
 // command, `node verify-model-app.js`, and nothing but that module's own first evaluation (and what it requires as it does) can
 // be running. The wrapper holds the check it was handed and calls only that: nothing here reads the module's public export
 // `verifyDeployment`, to recognise the check or to call it, so what the export holds later — another function, a non-function,
@@ -67,7 +67,7 @@ const NO_VERIFY_CHECK = () => { throw new Error('the command line\'s own deploym
 
 // The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
 // identity with the fixed wrappers above, which this module alone makes (the command's check only through ownVerifyCheck). Nothing this module exports adds to
-// them: a function a caller hands in — whatever it is called, whatever it wraps — is never one of them, so it is handed a copy of
+// them: a function a caller hands in - whatever it is called, whatever it wraps - is never one of them, so it is handed a copy of
 // its own, as it always was. scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs, and pins that
 // a caller's writing delegate is handed a writable copy however it is passed in; the recorders run the command line's lint and
 // verify through both with the engine's frozen snapshot.
@@ -85,7 +85,7 @@ const hostPluginVersion = () => require('./plugin-version.js').pluginVersionOnce
 
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
- * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/contract/spec-features.js uses.
+ * feature switches (declared-features.js), the latter under `declared:<name>` - the names engine/contract/spec-features.js uses.
  * @param {Record<string, string | undefined>} env
  */
 function rolloutFlags(env) {
@@ -294,7 +294,7 @@ function encodeRequest(request) {
  * @param {object} [options.journal] methods of the journal port (app.teardown's lease, fence and workspace evidence)
  * @param {object} [options.tokens] a token source for the engine (engine/tokens.js); with one, each run's own tokens are scrubbed from
  *   its envelope
- * @param {string} [options.profile] 'local', the default and the only one — this host is the command line
+ * @param {string} [options.profile] 'local', the default and the only one - this host is the command line
  * @param {string[]} [options.capabilities] which capabilities to supply (default: all a Node host has)
  * @param {string} [options.pluginVersion] the version the engine's 'facts' service is given in place of this plugin's own
  * @param {boolean} [options.defaults] fill the ports the caller did not give from `fill` (only host/engine-node-host.js passes one)
@@ -322,7 +322,7 @@ function createNodeVerifyEngine(options, check) {
  * Only for build-model-app.js's dry run (planThroughEngine), over the ports it assembles itself: createNodeEngine's engine, which also
  * tells app.plan that the spec copy it validates is reached by no caller's port, reader, plan host or delegate, so validation may build
  * each sample table's choice index once per traversal (engine/contract/app-spec.js validateStockBuildCliPlanCopyInternal). Any other
- * engine — createNodeEngine's, the dispatcher's, an embedding host's through the public entry — validates every spec as it always did.
+ * engine - createNodeEngine's, the dispatcher's, an embedding host's through the public entry - validates every spec as it always did.
  * @param {object} options as createNodeEngine's
  */
 function createStockBuildCliPlanEngineInternal(options) {

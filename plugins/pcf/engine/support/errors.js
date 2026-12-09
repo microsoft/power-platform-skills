@@ -16,7 +16,7 @@ const SUPPORT_CODES = Object.freeze({
   BAD_OPTION: 'SUPPORT_BAD_OPTION',
   // logical-path: a name the POSIX or the portable confinement check refuses (details.reason says which rule).
   BAD_LOGICAL_PATH: 'SUPPORT_BAD_LOGICAL_PATH',
-  // clone: a value that is not plain data (a function, a symbol, undefined, a class instance, an accessor, a hole …).
+  // clone: a value that is not plain data (a function, a symbol, undefined, a class instance, an accessor, a hole ...).
   NOT_PLAIN_DATA: 'SUPPORT_NOT_PLAIN_DATA',
   // clone: a value that contains itself.
   CYCLE: 'SUPPORT_CYCLE',

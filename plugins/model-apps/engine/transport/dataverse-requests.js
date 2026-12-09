@@ -44,8 +44,8 @@ function requestClientOf(holder) {
 
 /**
  * The request client of `holder` when it holds its OWN request port as a data property (every facade and view the compat factory
- * makes), else undefined. For a reader that takes what it is handed as own data only — a read-only session's facade, a port set
- * read once (read/lookup-metadata.js) — and falls back to the holder's own raw client itself: no getter and no inherited value is
+ * makes), else undefined. For a reader that takes what it is handed as own data only - a read-only session's facade, a port set
+ * read once (read/lookup-metadata.js) - and falls back to the holder's own raw client itself: no getter and no inherited value is
  * read here. A read-only session binds its reader's `get`, `getAbsolute` and `apiUrl` from it: `get` sends a GET whichever way it
  * goes (the request call, or the raw client's `get` for a request that call refuses), `getAbsolute` is the raw client's own.
  */

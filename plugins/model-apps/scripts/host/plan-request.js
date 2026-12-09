@@ -65,7 +65,7 @@ const kindOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof
 // `opts` (the command-state planner reads opts.env for the environment's origin), so the two must always be the one answer.
 const COMMON_KEYS = ['env', 'workspaceDir', 'languageCode'];
 
-/** `input` (the --input file's values, the --spec spec already in it) → the app.plan input, layered as the header says. */
+/** `input` (the --input file's values, the --spec spec already in it) -> the app.plan input, layered as the header says. */
 function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError }) {
   // A malformed options is refused here, before it is merged: spread into an object, `[]` would become `{}` — a LIVE plan — and the
   // engine would never see what the file said. The message is the engine's own, as an unmerged input got it before.

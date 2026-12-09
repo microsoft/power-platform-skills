@@ -51,7 +51,7 @@ function createChangeTally() {
 
 /**
  * Add `label` to the entry `map` keeps for `key`, making it with `make()` when there is none (a block, a route, a blocked
- * dashboard: { blockedBy: [label], … }). Answers whether anything was added.
+ * dashboard: { blockedBy: [label], ... }). Answers whether anything was added.
  */
 function addLabelled(map, key, make, label) {
   let entry = map.get(key);
@@ -77,11 +77,11 @@ function addScopes(entry, tables, dashboards) {
 
 /**
  * The cuts one explicit port (publishScreen()) decided, kept by the barrier and keyed by the very request it was shown.
- * `evidenced(screened, req)` is the port's form of a screen answer: the 204 of a publish of nothing names its `cut` — the
- * names withheld from that publish, read from the barrier's own state — and `of`, the request; every other answer is
+ * `evidenced(screened, req)` is the port's form of a screen answer: the 204 of a publish of nothing names its `cut` - the
+ * names withheld from that publish, read from the barrier's own state - and `of`, the request; every other answer is
  * returned as it is. That envelope is ordinary data, and a screen wrapping this one can write it whole, so it is not the
- * evidence: the barrier also RECORDS the cut here, privately, and `cutFor(req)` — the port member a gate keeps when it
- * binds, never read from an answer — hands that record over once (a second read answers null). A gate renders the 204 only
+ * evidence: the barrier also RECORDS the cut here, privately, and `cutFor(req)` - the port member a gate keeps when it
+ * binds, never read from an answer - hands that record over once (a second read answers null). A gate renders the 204 only
  * when the record for its own copy is that copy's whole target set (engine/gates/leave-loop.js): a cut the barrier never
  * decided for that request has no record, and is refused. The ambient route never sees this form: gateRequest and
  * permitted hand on `answer` alone, and record nothing.

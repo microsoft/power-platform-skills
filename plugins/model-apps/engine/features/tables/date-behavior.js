@@ -103,7 +103,7 @@ async function readExistingDateBehaviors(provision, table, { cache } = {}) {
 //
 // `missing` lists the null-behaviour columns no planned repair covers: each one blocks a column write on the table.
 // `known` (lowercased names) are the columns the caller already knows the table has. One of them the typed read does not list is
-// unknown: it is not a Date and Time column there, or the answer left it out — either way it will not be created with its behaviour.
+// unknown: it is not a Date and Time column there, or the answer left it out - either way it will not be created with its behaviour.
 function planDateBehaviorRepairs(entity, evidence, { authorizedDestructive, known } = {}) {
   const operations = [];
   const unknown = [];

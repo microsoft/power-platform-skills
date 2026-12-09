@@ -25,7 +25,7 @@ const SERVICES = Object.freeze(['url', 'facts']);
 
 /**
  * Read the `services` option once: the parser through the port taker, which keeps the one `parse` it checked, and the version as the
- * string it is — so a host that changes its objects afterwards changes nothing this engine answers. A service that is given but
+ * string it is - so a host that changes its objects afterwards changes nothing this engine answers. A service that is given but
  * misshapen is the host's programming error, thrown here (as a bad option is) rather than found on a run. A version of null or
  * undefined is a version the host could not read: the `facts` service is then absent, never a version the contract compares.
  * @returns {Readonly<{ available: ReadonlyArray<string>, facts: Readonly<{ pluginVersion: string|null, parseUrl?: Function }> }>}
@@ -74,7 +74,7 @@ const serviceMessage = (opId, service) => `operation '${opId}' needs the '${serv
 
 /**
  * For describe(): whether the operation is offered at all (its own services are given), and the input-dependent services it lacks,
- * listed only when one is missing — so a host with every service is described as before services were declared.
+ * listed only when one is missing - so a host with every service is described as before services were declared.
  */
 function describeServices(op, available) {
   if (!op.services.every((name) => available.includes(name))) return null;

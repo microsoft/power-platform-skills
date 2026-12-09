@@ -298,7 +298,7 @@ async function importThroughPac({ env, packagePath, settingsBytes }, redact, ref
 
 
 /**
- * The reason a failed import's job log gives — read once, never retried, and never a failure of its own: the log only explains a failure that is already known,
+ * The reason a failed import's job log gives - read once, never retried, and never a failure of its own: the log only explains a failure that is already known,
  * so a log that cannot be read (the job does not exist, the answer is not what it should be, the environment is slow) is null and the failure stands as it was.
  * `deps.readJobLog(env, id)` stands in for the read in a test; `deps.http` is the client's own seam; `deps.jobLogTimeoutMs` shortens the wait.
  */
@@ -348,7 +348,7 @@ function withLeaving(deps) {
 /**
  * The operation's two ports for one run, over the run's `given` seams (the script's `deps`): engine/contract/solution-settings-ports.js
  * says what each method is. Each is an arrow that reads the seam when it is called, as the script's own calls did. `given` itself is
- * read (withLeaving) when an environment method is first called — the run asks for its tokens after its file preflights — so a
+ * read (withLeaving) when an environment method is first called - the run asks for its tokens after its file preflights - so a
  * missing out folder or an unreadable settings file is refused before any seam, `given.tokens` included, is read, as it was.
  */
 function settingsPorts(given = {}) {
@@ -392,7 +392,7 @@ function chunkWithout(chunk, leaving) {
 }
 
 /**
- * Takes the access tokens in `tokens` out of everything written to stdout and stderr from now on — as it is written, so it covers what `emitResult` prints, the usage error, and whatever code the script does not own writes with
+ * Takes the access tokens in `tokens` out of everything written to stdout and stderr from now on - as it is written, so it covers what `emitResult` prints, the usage error, and whatever code the script does not own writes with
  * `console.error` or `process.stderr.write` (the SDK's XML parser reports with `console.warn` and `console.error`). The tokens are looked up when each chunk is written, so one a run is given later is taken out too, and a
  * run that has been given none writes every chunk as it is. A token is also taken out of a chunk that holds it only in part (scrub: each part of 24 characters or more); a token split across two writes is not seen, and the
  * script writes its result in one.

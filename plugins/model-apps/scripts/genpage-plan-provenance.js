@@ -17,9 +17,9 @@
 //
 // Why not a hash of the whole approved body: the planner hands back a PREVIEW for approval and then
 // writes a DIFFERENT document. The preview is
-//   ## Genpage Plan / ### Pages (N total) / ### Data Strategy …   (full prefixed names)
+//   ## Genpage Plan / ### Pages (N total) / ### Data Strategy ...   (full prefixed names)
 // and the written plan is
-//   # Genpage Plan / ## User Requirements / … / ## Pages / … / ## Per-Page Specifications   (suffixes)
+//   # Genpage Plan / ## User Requirements / ... / ## Pages / ... / ## Per-Page Specifications   (suffixes)
 // (agents/genpage-planner.md Steps 5 and 6; the edit planner likewise, Steps 3 and 4). No two such
 // documents hash equal, so a hash gate halted every approved run. What both documents DO state is
 // what the run will touch — the page files of a create, the page id and proposed changes of an edit.

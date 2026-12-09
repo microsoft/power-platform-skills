@@ -9,7 +9,7 @@
 const GATE_VIEW = Symbol.for('power-platform-skills.model-apps.gate-view');
 
 /**
- * `member` (a view's own, fresh, member) with each promise it answers marked as a gate run's view's — when the run `typed` its
+ * `member` (a view's own, fresh, member) with each promise it answers marked as a gate run's view's - when the run `typed` its
  * refusals (a build write root's run, gates/refusal-count.js); any other view's member is answered as it is, unmarked, so the
  * compat SDK hands its answer back untouched, in its own turn.
  */

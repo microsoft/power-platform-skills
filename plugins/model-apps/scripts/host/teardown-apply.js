@@ -41,7 +41,7 @@ const UNSIGNED = Object.freeze({ identity: () => null, read: () => ({ token: nul
 /**
  * The barrier a teardown's apply sends behind on the engine route.
  * @param {{ publicationBarrier: object } | { managedFenceError: unknown }} managed what the entry read of the workspace's managed
- *   debt: the fence's barrier, or the failure that kept it from being read — one of them, as an own property
+ *   debt: the fence's barrier, or the failure that kept it from being read - one of them, as an own property
  */
 function teardownBarrier(managed) {
   const own = (key) => managed !== null && typeof managed === 'object' && Object.hasOwn(managed, key);
