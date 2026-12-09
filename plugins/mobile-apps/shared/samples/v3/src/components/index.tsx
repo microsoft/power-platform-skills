@@ -598,11 +598,14 @@ export function FloatingActionButton({
   iconName = 'add',
   onPress,
   extended = false,
+  includeSafeArea = false,
 }: {
   label: string;
   iconName?: IoniconName;
   onPress: () => void;
   extended?: boolean;
+  /** Set true only on non-tab screens that do not already apply bottom SafeAreaView insets. */
+  includeSafeArea?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -610,7 +613,7 @@ export function FloatingActionButton({
     <Button
       position="absolute"
       r={20}
-      b={insets.bottom + 20}
+      b={includeSafeArea ? insets.bottom + 16 : 16}
       width={extended ? undefined : 56}
       height={56}
       px={extended ? '4' : 0}

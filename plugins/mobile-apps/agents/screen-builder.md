@@ -958,7 +958,7 @@ Before finishing the screen, mentally verify:
 35. **Color tokens are explicit** — grep your TSX before returning DONE: `grep -E '(color|bg|borderColor)="\$[a-z]+"' <file>` and verify EVERY match resolves to a token you saw in `tamagui.config.ts` at Step 2c. Any `$color` / `$bg` / `$primary` / `$text` (un-suffixed shorthand or stock guess) is an automatic fail — fix to a numbered (`$color12`) or brand-aliased (`$brandText`) token before returning. **This is the #1 silent-render bug in the plugin's history.**
 36. **Button themes are not semantic shortcuts.** Grep your TSX for `theme="active"`, `theme="primary"`, and similar generic theme names. If the theme name was not present in `tamagui.config.ts`, replace it with explicit tokens (`bg`, `color`, `borderColor`) or a shared component. Primary CTAs must never look disabled because a guessed theme fell back to a neutral surface.
 37. **No raw hex outside `brand/tokens.ts`** — grep `grep -E '#[0-9a-fA-F]{3,8}' <file>` should return zero matches in your screen file. If you find one: replace with the corresponding `$token` for Tamagui primitives, or with `theme.<tokenName>` for raw RN elements.
-38. **Mobile chrome from screenshots** — headers/titles never clip under the status area; use `SafeAreaView` or `pt={insets.top}` in every loading/error/populated branch. FABs, snackbars, and sticky CTAs use `b={insets.bottom + 16}` or `b={tabBarHeight + insets.bottom + 16}` rather than a bare `b={16}`. If a screen has `BottomActionBar`, sticky form actions, or a FAB, `SafeAreaView` includes `edges={['top', 'bottom']}`.
+38. **Mobile chrome from screenshots** — headers/titles never clip under the status area; use `SafeAreaView` or `pt={insets.top}` in every loading/error/populated branch. Inside bottom `<Tabs>` navigators, use `<SafeAreaView edges={['top']}>` (the tab bar already consumes the bottom home-indicator inset); use `edges={['top', 'bottom']}` only on standalone non-tab `Stack` / modal screens. Keep `BottomActionBar` and `FloatingActionButton` compact (`pb={12}` / `b={16}`) without double-counting `insets.bottom`.
 39. **Status cues are not doubled** — list rows use either a left status stripe with text OR a status pill, not both. Detail screens with Fail/Error states use a compact status band or tinted summary area; avoid a huge red hero that makes the record look like an app error unless the spec explicitly asks for emergency-mode field visibility.
 40. **Input ergonomics** — Tamagui inputs use web-standard props (`inputMode`, `type`, `enterKeyHint`, `autoComplete`, `onChange`, `onKeyDown`, `readOnly`). React Native inputs keep native props. Prefer native or bounded controls over free text when the data permits.
 41. **Progress preservation** — validation errors, failed saves, and refetches never clear user-entered values. Short forms guard dirty cancel/back; long or multi-step forms autosave a local draft and show a resume/discard prompt instead of starting over.
@@ -971,7 +971,7 @@ Before finishing the screen, mentally verify:
 Apply these to every generated screen unless the per-screen spec explicitly overrides them. These rules prevent screens from looking technically correct but operationally weak.
 
 43. **Primary action placement is consistent.** The workflow's main action lives in `BottomActionBar` or a bottom-reachable card CTA. Do not put the primary submit/start/sign-off action as plain header text. Header actions are for Back/Cancel, lightweight secondary actions, or native navigation affordances.
-44. **Bottom actions clear the tab bar and home indicator.** Use shared `BottomActionBar` for sticky form/review/sign-off actions. If custom bottom UI is required, use `pb={insets.bottom + 20}` or `b={insets.bottom + 20}` and keep at least `$4` visual breathing room above tab/native chrome.
+44. **Bottom actions sit cleanly above the tab bar or home indicator (never double-padded).** Use shared `BottomActionBar` for sticky form/review/sign-off actions (`includeSafeArea` only on standalone non-tab screens that omit bottom `SafeAreaView` insets). On scrollable Detail screens inside `<Tabs>`, prefer compact `BottomActionBar` (default `pb={12}`) or an in-scroll CTA so you do not waste viewport height or block scrolling.
 45. **Disabled actions explain why.** If a primary action is disabled, render one short reason near the action using readable `$color10` or stronger text. Examples: `Select a flight to continue`, `Complete all zones before sign-off`, `Resolve or override critical defects first`. Never leave a disabled button as the only feedback.
 46. **Create actions use the right label shape.** On Home/dashboard/workflow screens, visible primary CTAs are labeled (`New inspection`, `Start walkaround`) and may include a leading `add` icon. Do not use an icon-only `+` as the only Home CTA. On a List/queue screen, an icon-only `FloatingActionButton` is acceptable only when it is the single obvious create action; it MUST still pass `label="New <entity>"` so the component can expose an `aria-label`. If there are multiple create-like actions or the entity is not obvious, use `extended` so the visible button reads `+ New <entity>`.
 47. **Filter chips are compact and horizontal.** For 4+ filters, use shared `FilterChipRow` or a horizontal `ScrollView` chip row. Chips are controls, not cards: height 32-40pt, modest horizontal padding, no equal-width expansion, no wrapping into multiple rows unless this is a dedicated filter panel. Include counts when available (`Submitted 3`).
@@ -1030,22 +1030,11 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
 
 ### Native polish rules (safe-area)
 
-37. **`SafeAreaView` MUST include the bottom edge whenever the screen has any bottom-anchored UI.** Use `edges={['top', 'bottom']}` for: forms with action rows at the bottom of a `ScrollView`, lists where the last row should clear the home indicator, dashboards/detail with a primary CTA bar. Use `edges={['top']}` ONLY when an embedded tab bar (in `(app)/_layout.tsx`) already eats the bottom inset for you — and even then, prefer `['top', 'bottom']` and let the tab bar reserve its own space. The default (`edges` omitted = all four) is also acceptable.
-
-  For full-screen capture/scanner modals, the header row (`Cancel`, title, close icon) MUST be inside the same safe-area wrapper as the preview/content. Never render modal header chrome above/outside `SafeAreaView`.
-
-    For absolute-positioned floating elements (FAB, snackbar, sticky CTA), do NOT rely on `SafeAreaView` — read the inset directly so you can offset above the home indicator:
-
-    ```tsx
-    import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-    const insets = useSafeAreaInsets();
-    <YStack position="absolute" r={16} b={insets.bottom + 16}>
-      <Button circular size="$5" icon={<Ionicons name="add" size={24} />} />
-    </YStack>
-    ```
-
-    Without this, FABs and bottom CTAs sit under the iPhone home indicator (34pt area) and become un-tappable on Face-ID devices. Ship-blocker on iOS.
+37. **`SafeAreaView` edges match the navigator — never double-count the bottom inset.**
+    - Inside a bottom `<Tabs>` navigator (`app/(app)/_layout.tsx` renders `<Tabs>`), use `<SafeAreaView edges={['top']}>` — the tab bar already absorbs the iPhone home-indicator inset, and adding `'bottom'` creates a 34pt dead band above the tabs.
+    - On standalone non-tab screens (`/login`, full-screen modals, `Stack`-only apps), use `<SafeAreaView edges={['top', 'bottom']}>`.
+    - For full-screen capture/scanner modals, keep the header row (`Cancel`, title, close icon) inside the same safe-area wrapper as the preview/content.
+    - For absolute-positioned floating elements (`FloatingActionButton`, snackbar) on non-tab screens without bottom `SafeAreaView`, pass `includeSafeArea` (or `b={insets.bottom + 16}`); inside tabbed screens, use a compact `b={16}` so the FAB sits cleanly above the tab bar.
 
 38. **Submit button MUST disable + indicate progress while the mutation is in flight.** Every primary action button on a `Form` (or `Detail`-with-edits) screen that triggers an async write MUST:
 

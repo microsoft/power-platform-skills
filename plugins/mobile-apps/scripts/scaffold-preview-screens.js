@@ -271,14 +271,15 @@ function markedHome(body) {
   return `${PLACEHOLDER_MARKER} ${createHash('sha256').update(body).digest('hex')}\n${body}`;
 }
 
-function placeholder(screen) {
+function placeholder(screen, navigation = 'Stack') {
+  const edges = navigation === 'Stack' ? "['top', 'bottom']" : "['top']";
   const body = `import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, View } from '@tamagui/tailwind';
 import { Spinner } from 'tamagui';
 
 export default function ${pascalCase(screen.name)}Placeholder() {
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+    <SafeAreaView edges={${edges}} style={{ flex: 1 }}>
       <View className="flex-1 items-center justify-center gap-3 px-6 bg-surface0">
         <Spinner size="large" />
         <Text className="text-7 font-bold text-text0 text-center">
@@ -358,7 +359,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   if (stylingProblem) throw new Blocked(stylingProblem);
   // Preflight Home replacement before writing layouts so a deleted/changed approved Home blocks cleanly with zero partial writes.
   if (!entryScreen.kept) {
-    canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen));
+    canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen, navigation));
   }
 
   const folders = folderTree(screens);
@@ -410,7 +411,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   const placeholders = [];
   for (const screen of screens) {
     if (screen.kept) continue;
-    const content = placeholder(screen);
+    const content = placeholder(screen, navigation);
     const canReplace = screen.file === ENTRY_FILE
       ? canReplaceHome(root, replaceHomeIfSha256, content)
       : owned(root, screen.file, PLACEHOLDER_MARKER);

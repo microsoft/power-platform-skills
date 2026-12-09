@@ -306,16 +306,6 @@ function findSafeAreaProblems(content) {
     });
   }
 
-  const bottomActionBar = /<BottomActionBar\b/.test(content);
-  const safeAreaTopOnly = /<SafeAreaView\b[^>]*edges=\{\s*\[\s*['"]top['"]\s*\]\s*\}/.test(content);
-  if (bottomActionBar && safeAreaTopOnly) {
-    violations.push({
-      rule: 'bottom-ui-safe-area-top-only',
-      match: '<SafeAreaView edges={[\'top\']}> ... <BottomActionBar>',
-      fix: 'Use edges={[\'top\', \'bottom\']} whenever the screen has BottomActionBar, sticky form actions, or other bottom-anchored UI.',
-    });
-  }
-
   // Branch parity guard: if the populated branch has SafeAreaView but loading/error
   // branches early-return shared states above it, headers can clip under the status bar or Dynamic Island.
   const hasSafeAreaView = /<SafeAreaView\b/.test(content);
@@ -509,7 +499,6 @@ function buildBlockMessage(filePath, violations) {
     'empty-state-branched-above-flatlist': 'EmptyState branched above FlatList (breaks pull-to-refresh on empty list)',
     'missing-safe-area-chrome': 'Screen content can clip under the status/header area',
     'absolute-bottom-without-inset': 'Bottom-anchored controls can collide with tab bar/home indicator',
-    'bottom-ui-safe-area-top-only': 'Bottom UI requires bottom safe-area handling',
     'loading-branch-missing-safe-area': 'Loading branch can bypass safe-area wrapper',
     'error-branch-missing-safe-area': 'Error branch can bypass safe-area wrapper',
     'scanner-loader-outside-overlay': 'Scanner loader must be overlayed in camera preview',
@@ -577,7 +566,6 @@ function isAutoFixable(violation) {
     'custom-pressable-missing-role',
     'nested-touch-targets',
     'dynamic-type-disabled',
-    'bottom-ui-safe-area-top-only',
   ].includes(violation.rule);
 }
 
