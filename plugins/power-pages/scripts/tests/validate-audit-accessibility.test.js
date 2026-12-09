@@ -164,8 +164,8 @@ test('blocks a completed audit whose summary has no blocking count', () => {
 
 test('blocks a marker written by another tool or schema version', () => {
   for (const [overrides, pattern] of [
-    [{ schemaVersion: 2 }, /schemaVersion must be 1/],
-    [{ schemaVersion: undefined }, /schemaVersion must be 1/],
+    [{ schemaVersion: 3 }, /schemaVersion must be 1 or 2/],
+    [{ schemaVersion: undefined }, /schemaVersion must be 1 or 2/],
     [{ skill: 'test-site' }, /skill must be "audit-accessibility"/],
     [{ skill: undefined }, /skill must be "audit-accessibility"/],
   ]) {
@@ -176,6 +176,40 @@ test('blocks a marker written by another tool or schema version', () => {
     assert.equal(result.code, 2, JSON.stringify(overrides));
     assert.match(result.stderr, pattern);
   }
+});
+
+test('schema 2 requires the WCAG 2.2 quick reference in the marker and the report', () => {
+  const QR = 'https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa';
+  const v2 = (o = {}) => validMarker({ schemaVersion: 2, wcagReference: QR, ...o });
+
+  // Markdown cites the URL raw; an HTML report escapes & as &amp; in href.
+  for (const body of [`**Standard:** [WCAG 2.2 Level A and AA](${QR})\n`, `<a href="${QR.replace(/&/g, '&amp;')}">WCAG 2.2</a>`]) {
+    const dir = makeProject();
+    writeReport(dir, body);
+    writeMarker(dir, v2());
+    const result = runValidator(dir);
+    assert.equal(result.code, 0, result.stderr);
+  }
+
+  for (const [overrides, report, pattern] of [
+    [{}, '# Accessibility audit\n\nNo links.\n', /doesn't link to the WCAG 2\.2 quick reference/],
+    [{ wcagReference: undefined }, `[WCAG](${QR})`, /wcagReference must be/],
+    // Another quickref view (here, including AAA) cites a different standard.
+    [{ wcagReference: 'https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2' }, `[WCAG](${QR})`, /wcagReference must be/],
+  ]) {
+    const dir = makeProject();
+    writeReport(dir, report);
+    writeMarker(dir, v2(overrides));
+    const result = runValidator(dir);
+    assert.equal(result.code, 2, JSON.stringify(overrides));
+    assert.match(result.stderr, pattern);
+  }
+
+  // Schema 1 markers predate the rule and keep passing, so existing projects aren't blocked.
+  const dir = makeProject();
+  writeReport(dir);
+  writeMarker(dir, validMarker());
+  assert.equal(runValidator(dir).code, 0);
 });
 
 test('blocks non-boolean signedIn or sessionRemoved', () => {

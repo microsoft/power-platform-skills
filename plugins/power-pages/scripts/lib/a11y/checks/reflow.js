@@ -29,7 +29,7 @@ const REFLOW_VIEWPORT = Object.freeze({ width: 320, height: 256 });
 //     sits inside, such content. Telling that apart from ordinary text is a judgment
 //     call, so a non-exempt container is a heuristic finding for review rather than a
 //     blocking failure.
-// https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
+// https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa#reflow
 function findOverflowInPage() {
   const h = window.__ppA11y;
   const doc = document.documentElement;
@@ -164,7 +164,6 @@ function analyzeReflow(result) {
       impact: 'serious',
       wcag: ['1.4.10'],
       description: 'Page scrolls horizontally at 320px wide (equivalent to 400% zoom). Use responsive widths (max-width: 100%, flex-wrap, min-width: 0) so content reflows.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/reflow.html',
       nodes,
     }));
   }
@@ -176,7 +175,6 @@ function analyzeReflow(result) {
       wcag: ['1.4.10'],
       heuristic: true,
       description: 'Content inside this container scrolls horizontally at 320px wide. Unless it needs a two-dimensional layout (a data table, image, map, or code), make it wrap so users don\'t scroll in two directions.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/reflow.html',
       nodes: containers.map((c) => ({ target: c.target, html: c.html, summary: `Content is ${c.scrollWidth}px wide in a ${c.clientWidth}px scroll area` })),
     }));
   }

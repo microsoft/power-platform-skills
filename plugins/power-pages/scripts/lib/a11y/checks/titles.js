@@ -10,8 +10,9 @@
 // over all pages instead of an in-page check.
 
 const { makeFinding } = require('../report');
+const { criterionRef } = require('../wcag-quickref');
 
-const HELP_URL = 'https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html';
+const HELP_URL = criterionRef('2.4.2').url;
 
 // pages: [{ route, title }] — one entry per audited route (desktop pass only, since
 // the title does not depend on viewport).

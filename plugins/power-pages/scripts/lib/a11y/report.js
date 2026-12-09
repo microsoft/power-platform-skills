@@ -9,22 +9,34 @@
 // The report groups by rule id and then by node (selector + markup + summary) so a
 // header defect repeated on 25 pages appears once with 25 occurrences instead of 25
 // separate findings.
+//
+// `wcag` only ever holds criteria listed in the W3C WCAG 2.2 A/AA quick reference
+// (wcag-quickref.js). build() adds `wcagRefs` (number, name, level, quickref link) to
+// every finding and `wcagReference` to the report, so every artifact derived from
+// the JSON can cite that page.
 
 const { EXIT } = require('./args');
+const { QUICKREF, criteriaRefs, criterionRef, inScopeCriteria } = require('./wcag-quickref');
 
 const IMPACT_ORDER = Object.freeze(['critical', 'serious', 'moderate', 'minor']);
 
-function makeFinding({ id, impact, wcag = [], heuristic = false, bestPractice, description, helpUrl = null, nodes = [], kind = 'violation' }) {
+// A criterion outside the quickref's WCAG 2.2 A/AA view (AAA, or 4.1.1, which 2.2 made
+// obsolete) is not a conformance failure for this audit, so it is dropped here; a
+// finding left with no criterion is best practice. Guidance links default to the
+// quickref entry for the first criterion.
+function makeFinding({ id, impact, wcag = [], heuristic = false, bestPractice, description, helpUrl, nodes = [], kind = 'violation' }) {
+  const criteria = inScopeCriteria(wcag);
+  const first = criterionRef(criteria[0]);
   return {
     id,
     source: 'extended',
     kind,
     impact,
-    wcag,
-    bestPractice: bestPractice === undefined ? wcag.length === 0 : bestPractice,
+    wcag: criteria,
+    bestPractice: bestPractice === undefined ? criteria.length === 0 : bestPractice,
     heuristic,
     description,
-    helpUrl,
+    helpUrl: helpUrl === undefined ? (first ? first.url : null) : helpUrl,
     nodes,
   };
 }
@@ -107,7 +119,7 @@ class ReportBuilder {
 
   build({ crawl = null, extra = {} } = {}) {
     const findings = [...this.rules.values()]
-      .map((r) => ({ ...r, nodes: [...r.nodes.values()] }))
+      .map((r) => ({ ...r, wcagRefs: criteriaRefs(r.wcag), nodes: [...r.nodes.values()] }))
       .sort((a, b) => (IMPACT_ORDER.indexOf(a.impact) - IMPACT_ORDER.indexOf(b.impact)) || a.id.localeCompare(b.id));
 
     const violations = findings.filter((f) => f.kind === 'violation');
@@ -129,6 +141,7 @@ class ReportBuilder {
     return {
       ...this.meta,
       ...extra,
+      wcagReference: { ...QUICKREF, levels: [...QUICKREF.levels] },
       finishedAt: new Date().toISOString(),
       summary: {
         pagesAudited: new Set(okPageKeys).size,

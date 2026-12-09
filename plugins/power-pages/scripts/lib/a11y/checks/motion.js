@@ -57,9 +57,9 @@ async function findMotionInPage({ longMs, sampleMs }) {
 
 // Each criterion has its own time allowance, so a video can fail one and not the other:
 //   1.4.2 Audio Control: audio that plays automatically for more than 3 seconds
-//         https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html
+//         https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa#audio-control
 //   2.2.2 Pause, Stop, Hide: motion that starts automatically and lasts more than 5 seconds
-//         https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html
+//         https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa#pause-stop-hide
 // A looping video, or one whose length is unknown, is treated as long.
 const AUDIO_ALLOWANCE_S = 3;
 const MOTION_ALLOWANCE_S = LONG_ANIMATION_MS / 1000;
@@ -88,7 +88,6 @@ function analyzeMotion({ running, videos: rawVideos }) {
       wcag: ['2.2.2'],
       heuristic: true,
       description: 'Animation keeps running when the user prefers reduced motion. Wrap it in @media (prefers-reduced-motion: no-preference) or provide a pause control.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html',
       nodes: running.map((r) => ({ target: r.target, html: r.html, summary: `${r.infinite ? 'Infinite' : 'Long'} animation${r.name ? ` "${r.name}"` : ''} is running with reduced motion enabled` })),
     }));
   }
@@ -108,7 +107,6 @@ function analyzeMotion({ running, videos: rawVideos }) {
       wcag,
       heuristic: true,
       description: 'Video plays automatically without native controls. Unless the page provides its own visible pause or stop button, users cannot pause it. Add the controls attribute or a pause button.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html',
       nodes: playing.map((v) => ({ target: v.target, html: v.html, summary: v.muted ? 'Muted video playing on its own without controls' : 'Video with sound playing on its own without controls' })),
     }));
   }
@@ -125,7 +123,6 @@ function analyzeMotion({ running, videos: rawVideos }) {
       wcag: unionCriteria(notObserved),
       heuristic: true,
       description: 'Video has the autoplay attribute and no controls, but it did not play during the audit. Confirm whether it plays for users; if it does, add controls or a pause button.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html',
       nodes: notObserved.map((v) => ({ target: v.target, html: v.html, summary: 'autoplay attribute set, no playback observed with reduced motion enabled' })),
     }));
   }

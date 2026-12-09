@@ -58,7 +58,6 @@ function analyzeZoom(clipped) {
     wcag: ['1.4.4'],
     heuristic: true,
     description: 'Text is cut off when text size is doubled. Avoid fixed heights with overflow: hidden on text containers; use min-height and rem units.',
-    helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html',
     nodes: clipped.map((c) => ({ target: c.target, html: c.html, summary: `Text overflows its container (${c.axis}) at 200% text size` })),
   })];
 }

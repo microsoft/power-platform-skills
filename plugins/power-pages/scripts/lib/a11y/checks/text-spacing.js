@@ -7,7 +7,7 @@
 // Unlike 200% root font-size scaling (checks/zoom.js), these overrides affect even
 // layouts sized in fixed px, catching clipped labels, fixed-height cards, and rigid
 // navigation bars that fail real users who apply dyslexia/low-vision stylesheets.
-// https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html
+// https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa#text-spacing
 
 const { makeFinding } = require('../report');
 
@@ -80,7 +80,6 @@ function analyzeTextSpacing(clipped) {
     wcag: ['1.4.12'],
     heuristic: true,
     description: 'Text is clipped when WCAG 1.4.12 text spacing (line-height 1.5, letter-spacing 0.12em, word-spacing 0.16em) is applied. Replace fixed heights/widths with min-height and allow text to wrap.',
-    helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html',
     nodes: clipped.map((c) => ({ target: c.target, html: c.html, summary: `Text overflows its container (${c.axis}) under WCAG 1.4.12 text spacing` })),
   })];
 }

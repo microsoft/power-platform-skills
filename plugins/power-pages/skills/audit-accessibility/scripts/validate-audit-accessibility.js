@@ -9,28 +9,37 @@
 //
 //   docs/accessibility/last-audit.json
 //   {
-//     "schemaVersion": 1, "skill": "audit-accessibility",
+//     "schemaVersion": 2, "skill": "audit-accessibility",
 //     "status": "Completed" | "Incomplete",
 //     "outcome": "passed" | "passed-with-warnings" | "failed",
 //     "baseUrl": "https://contoso.powerappsportals.com/",
 //     "finishedAt": "<ISO timestamp>",
+//     "wcagReference": "https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa",
 //     "signedIn": false, "sessionRemoved": true,
 //     "reportFile": "docs/accessibility/accessibility-audit.md",
 //     "summary": { "pagesAudited": 12, "violations": 9, "blocking": 3, ... }
 //   }
 //
+// Schema 2 adds the WCAG cross-reference rule: the W3C WCAG 2.2 A/AA quick reference
+// (wcag-quickref.js) is the audit's source of truth, so a Completed v2 marker must name
+// that exact URL in wcagReference and its report must link to it. Schema 1 markers,
+// written before that rule, are still accepted with the original checks so an existing
+// project isn't blocked the next time the skill is invoked.
+//
 // Accessibility violations are the skill's normal output, so this validator never
 // blocks because the site failed the audit. It blocks only when the marker or report is
 // malformed (including a wrong schemaVersion or skill, or session fields that are
 // missing from a Completed marker or aren't booleans), misreports the outcome, points at
-// a report outside the project (symbolic links included), or a signed-in session was
-// left on disk.
+// a report outside the project (symbolic links included), drops the WCAG reference, or a
+// signed-in session was left on disk.
 
 const fs = require('fs');
 const path = require('path');
 const { approve, block, runValidation, findProjectRoot } = require('../../../scripts/lib/validation-helpers');
+const { QUICKREF_URL } = require('../../../scripts/lib/a11y/wcag-quickref');
 
 const MARKER_REL = path.join('docs', 'accessibility', 'last-audit.json');
+const SCHEMA_VERSIONS = new Set([1, 2]);
 const STATUSES = new Set(['Completed', 'Incomplete']);
 const OUTCOMES = new Set(['passed', 'passed-with-warnings', 'failed']);
 
@@ -92,8 +101,8 @@ runValidation((cwd) => {
 
   // Another tool (or an older skill version) writing to the same path must not pass as
   // this skill's result.
-  if (marker.schemaVersion !== 1) {
-    errors.push(`schemaVersion must be 1 (found ${JSON.stringify(marker.schemaVersion)})`);
+  if (!SCHEMA_VERSIONS.has(marker.schemaVersion)) {
+    errors.push(`schemaVersion must be 1 or 2 (found ${JSON.stringify(marker.schemaVersion)})`);
   }
   if (marker.skill !== 'audit-accessibility') {
     errors.push(`skill must be "audit-accessibility" (found ${JSON.stringify(marker.skill)})`);
@@ -154,8 +163,15 @@ runValidation((cwd) => {
     errors.push(`${MARKER_REL} references the session file. Remove session paths from the marker.`);
   }
 
+  // Exact match: a different quickref filter (for example one that includes AAA, or
+  // WCAG 2.1) would cite a different standard than the audit checked.
+  const requireReference = marker.schemaVersion === 2 && marker.status === 'Completed';
+  if (requireReference && marker.wcagReference !== QUICKREF_URL) {
+    errors.push(`wcagReference must be ${QUICKREF_URL} (found ${JSON.stringify(marker.wcagReference)})`);
+  }
+
   if (marker.reportFile !== undefined && marker.reportFile !== null) {
-    checkReport(projectRoot, marker.reportFile, errors);
+    checkReport(projectRoot, marker.reportFile, errors, { requireReference });
   } else if (marker.status === 'Completed') {
     errors.push('Completed audit is missing reportFile');
   }
@@ -188,7 +204,7 @@ function checkBaseUrl(baseUrl, errors) {
   }
 }
 
-function checkReport(projectRoot, reportFile, errors) {
+function checkReport(projectRoot, reportFile, errors, { requireReference = false } = {}) {
   if (typeof reportFile !== 'string' || !reportFile.trim()) {
     errors.push('reportFile must be a relative path string');
     return;
@@ -242,5 +258,9 @@ function checkReport(projectRoot, reportFile, errors) {
   }
   if (SESSION_LEAK_PATTERNS.some((p) => report.includes(p))) {
     errors.push(`${reportFile} references the session file. Remove session paths from the report.`);
+  }
+  // The Markdown report cites the URL raw; an HTML report escapes & in href as &amp;.
+  if (requireReference && !report.includes(QUICKREF_URL) && !report.includes(QUICKREF_URL.replace(/&/g, '&amp;'))) {
+    errors.push(`${reportFile} doesn't link to the WCAG 2.2 quick reference (${QUICKREF_URL}). Link the Standard line and each criterion to it, as the report template shows.`);
   }
 }

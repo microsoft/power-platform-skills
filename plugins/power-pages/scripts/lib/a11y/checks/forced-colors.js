@@ -7,7 +7,7 @@
 // palette colors. Controls that rely solely on a CSS background-image for their icon
 // (without text, <img>, or <svg>) disappear completely. This is a core Microsoft
 // Accessibility Standards (MAS) check and maps to WCAG 1.4.11 Non-text Contrast.
-// https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html
+// https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa#non-text-contrast
 
 const { makeFinding } = require('../report');
 
@@ -69,7 +69,6 @@ function analyzeForcedColors(issues) {
     wcag: ['1.4.11'],
     heuristic: true,
     description: 'Control relies on a CSS background-image without visible text, <img>, or <svg> and disappears in Windows High Contrast (forced-colors) mode. Use an inline <svg> with fill="currentColor" or visible text.',
-    helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html',
     nodes: issues.map((i) => {
       const node = { target: i.target, html: i.html, summary: i.reason };
       if (i.runtimeOwned) node.runtimeOwned = true;

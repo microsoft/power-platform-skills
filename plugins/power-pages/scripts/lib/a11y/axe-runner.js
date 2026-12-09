@@ -11,6 +11,7 @@
 const crypto = require('node:crypto');
 
 const { redact, redactHtml } = require('./page-helpers');
+const { inScopeCriteria } = require('./wcag-quickref');
 
 // The pinned axe instance lives under a per-process random property name instead of
 // window.axe. A page that ships its own (possibly older or patched) axe, or any script
@@ -46,7 +47,9 @@ function criteriaFromTags(tags = []) {
 }
 
 function normalizeAxeResult(result, kind) {
-  const wcag = criteriaFromTags(result.tags);
+  // axe also tags AAA criteria and 4.1.1 (obsolete in WCAG 2.2); only criteria the
+  // WCAG 2.2 A/AA quick reference lists count, and a rule left with none is best practice.
+  const wcag = inScopeCriteria(criteriaFromTags(result.tags));
   return {
     id: result.id,
     source: 'axe',

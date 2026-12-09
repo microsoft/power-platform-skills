@@ -28,6 +28,7 @@ Find the accessibility barriers on a Power Pages site before your users do. This
 - **User-controlled sign-in**: The skill never types credentials. You sign in yourself in a browser window, and the saved session is deleted when the audit ends.
 - **Deterministic browser work**: All browser automation runs through `${PLUGIN_ROOT}/scripts/a11y-audit.js`. Don't drive the browser any other way, and don't load axe-core from a CDN.
 - **Honest coverage**: A page that didn't load wasn't audited. Report it as a gap, never as a pass. Automated checks find only part of WCAG, so every report includes the manual checks that remain.
+- **One WCAG source of truth**: Success criteria, levels, and guidance come from the W3C [How to Meet WCAG (Quick Reference), WCAG 2.2 Levels A and AA](https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa). The audit reports against the 55 criteria that view lists, so AAA criteria and 4.1.1 Parsing (obsolete in WCAG 2.2) count as best practice. Every report, fix plan, and result marker links each criterion to its entry there. Tool rule pages, such as axe's `helpUrl`, only explain how an issue was detected.
 - **Private raw data**: Raw reports and ARIA snapshots can contain page content, including personal data on signed-in pages. Keep them in the private run folder, and never copy raw HTML from signed-in pages into the project report.
 
 **Initial request:** $ARGUMENTS
@@ -362,7 +363,7 @@ Record `SESSION_REMOVED=true` when the command succeeds. The session file is gon
 
 #### 6.1 Read the report
 
-From `<RUN_DIR>/audit.json`, read `summary`, `violations`, `needsReview`, `pages`, `states`, and `crawl`. Each finding has `id`, `source`, `impact`, `wcag`, `bestPractice`, `heuristic`, `description`, `helpUrl`, and `nodes[]`. Each node has the affected element (`target`, `summary`) and every `{route, viewport, state}` where it occurs.
+From `<RUN_DIR>/audit.json`, read `summary`, `violations`, `needsReview`, `pages`, `states`, `crawl`, and `wcagReference` (the quick reference title, URL, version, and levels). Each finding has `id`, `source`, `impact`, `wcag`, `wcagRefs`, `bestPractice`, `heuristic`, `description`, `helpUrl`, and `nodes[]`. `wcagRefs` lists each criterion as `{ sc, name, level, url }`, where `url` is the criterion's entry in the quick reference. Use these values; don't type criterion names or links by hand. Each node has the affected element (`target`, `summary`) and every `{route, viewport, state}` where it occurs.
 
 #### 6.2 Triage
 
@@ -391,18 +392,26 @@ Privacy rules for the report:
 - Use CSS selectors and short summaries. Don't paste raw HTML from signed-in pages.
 - Never include the session file path, cookies, or tokens.
 
+WCAG references in the report:
+
+- Link the **Standard** line to `wcagReference.url`, the W3C quick reference for WCAG 2.2 Levels A and AA.
+- For each finding, write every `wcagRefs` entry as a link: `[1.4.3 Contrast (Minimum)](<url>)`, followed by the level. Take the number, name, level, and URL from `wcagRefs`.
+- For a best-practice finding (empty `wcagRefs`), say it isn't a WCAG 2.2 Level A or AA criterion in the quick reference.
+- Each manual check links to its criterion in the quick reference, as the template shows.
+
 #### 6.4 Write the result marker
 
 With `PROJECT_ROOT`, write `<PROJECT_ROOT>/docs/accessibility/last-audit.json`:
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "skill": "audit-accessibility",
   "status": "Completed",
   "outcome": "failed",
   "baseUrl": "https://contoso.powerappsportals.com/",
   "finishedAt": "2025-01-01T00:00:00.000Z",
+  "wcagReference": "https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa",
   "signedIn": false,
   "sessionRemoved": true,
   "reportFile": "docs/accessibility/accessibility-audit.md",
@@ -413,6 +422,7 @@ With `PROJECT_ROOT`, write `<PROJECT_ROOT>/docs/accessibility/last-audit.json`:
 - `status`: `Completed` when the audit ran; `Incomplete` when it stopped early.
 - `outcome`: `failed` when `blocking` is greater than 0; `passed-with-warnings` when there are other violations, review items, load gaps, or check errors; otherwise `passed`.
 - `baseUrl`: `SITE_URL`, which 1.3 already cleaned. The validator rejects a URL with a user name, password, query string, or fragment.
+- `wcagReference`: copy `wcagReference.url` from the audit report exactly. The validator requires this URL, and requires the report file to link to it.
 - `summary`: copy the counts from the audit report's `summary`.
 - `signedIn` and `sessionRemoved`: when a session was captured, `sessionRemoved` is `SESSION_REMOVED` from [Session cleanup](#session-cleanup). If that cleanup failed, write `false`, run the cleanup again, and then set it to `true`.
 
@@ -438,7 +448,7 @@ Skip to Phase 8 when there's no `PROJECT_ROOT`, when there are no must-fix or sh
 
 #### 7.2 Propose a fix plan
 
-For each mapped finding, propose the smallest change that fixes it by following [`references/fix-patterns.md`](references/fix-patterns.md): the file, the change, and the WCAG criterion it resolves. List shared-component fixes first, because one change fixes every page that uses the component.
+For each mapped finding, propose the smallest change that fixes it by following [`references/fix-patterns.md`](references/fix-patterns.md): the file, the change, and the WCAG criterion it resolves, linked to its entry in the quick reference (from the finding's `wcagRefs`). List shared-component fixes first, because one change fixes every page that uses the component.
 
 <!-- gate: audit-accessibility:7.fix-offer | category=plan | cancel-leaves=audit-report-and-marker -->
 

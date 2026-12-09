@@ -230,7 +230,6 @@ function analyzeFocusSequence(sequence) {
         impact: 'critical',
         wcag: ['2.1.2'],
         description: 'Keyboard focus stops moving when pressing Tab. Users who cannot use a mouse are stuck.',
-        helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html',
         nodes: [node],
       }));
     }
@@ -256,7 +255,6 @@ function analyzeFocusSequence(sequence) {
       wcag: ['2.4.7'],
       heuristic: true,
       description: 'Element shows no visible change when it receives keyboard focus. Add a :focus-visible style such as an outline.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html',
       nodes: noIndicator.map((s) => stepNode(s, `No style change on focus (${s.tag} "${s.name}")`)),
     }));
   }
@@ -281,7 +279,6 @@ function analyzeFocusSequence(sequence) {
       wcag: ['2.4.11'],
       heuristic: true,
       description: 'Focused element is completely covered by another element (such as a sticky header, cookie banner, or floating widget). Add scroll-margin-top/scroll-padding-top or move overlays out of the way.',
-      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html',
       nodes: obscured.map((s) => stepNode(s, `Covered by ${s.obscuredBy} while focused (${s.tag} "${s.name}")`)),
     }));
   }
@@ -299,7 +296,6 @@ function focusCycleFinding(sequence, cycle) {
     wcag: ['2.1.2'],
     heuristic: true,
     description: `Pressing Tab cycles through ${loop.length} control(s) and never reaches ${cycle.total} other focusable control(s) on the page. Users who can't use a mouse may be stuck in this region.`,
-    helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html',
     nodes: cycle.missed.map((m) => ({ target: m.selector, html: m.html, summary: `Never reached with Tab (${m.tag} "${m.name}")` })),
   });
 }
