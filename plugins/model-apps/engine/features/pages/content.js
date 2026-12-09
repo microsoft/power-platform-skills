@@ -2,12 +2,13 @@
 // A page's content as a page write takes it — the source as text, the table list, the bindings — normalized as the write normalizes it, and hashed as ONE value
 // (contentFingerprint); and the error every page write raises (genpageError). Moved out of host/genpage-sdk.js unchanged, so that a caller that prepares a page
 // without deploying it (engine/features/pages/prepare-genpage.js) hashes it exactly as create and update do, and without the file system genpage-sdk.js needs for its workspace:
-// this module requires nothing but the engine's UTF-8 decoder and SHA-256, and the SHA-256 only when no hash is handed in.
+// this module requires nothing but the engine's UTF-8 decoder, its byte views and SHA-256, and the SHA-256 only when no hash is handed in.
 //
 // No Node API is needed on the path a host with none takes (engine/pages: a bare V8 isolate): the bytes of a source are decoded by the engine's UTF-8 decoder, the
 // same function TextDecoder's fatal mode is, and the SHA-256 is the engine's (engine/support/sha256.js, byte for byte the function engine/support/hash.js was with Node's crypto),
 // required only where a caller hands none to contentFingerprint (`hash`).
 const { decodeUtf8Fatal } = require('../../pages/utf8.js');
+const { bytesView } = require('../../support/bytes.js');
 
 const defaultSha256 = (text) => require('../../support/sha256.js').sha256Hex(text);
 
@@ -31,7 +32,14 @@ function genpageError(message, props = {}) {
 //   - text (a string): already canonical — returned exactly as given. A second BOM at its start is page content, not an encoding
 //     marker, and the BOM-strip that ran on its bytes must not run again on it: a file that starts with two of them would lose both.
 // create() and update() take either, through this function, so a caller that hands them the bytes is normalized once there instead.
-function sourceText(source) {
+// `decodeFatal`, optional, is a host's fatal UTF-8 decoder (the writer's optional `utf8` port, engine/ports/writer.js: on Node
+// TextDecoder's fatal mode, one native call where the engine's decoder builds the text in JavaScript). It stands in only where it
+// answers what the engine's answers (hash-engine-parity.test.js, "the encoding share"): it is handed the bytes as bytes.js reads them,
+// after the same refusal of a view that is not bytes or is detached (decodeUtf8Fatal makes that read first, with the same words); a
+// text it answers is the text; anything else — null, a throw, a value that is not a string — is settled by the engine's decoder, so
+// every refusal and its error is the engine's own, as before.
+// (A default, so the function's length stays 1: scripts/host/genpage-sdk.js exports it, and its shape is pinned — old-path-esm-exports.test.js.)
+function sourceText(source, decodeFatal = undefined) {
   if (typeof source === 'string') {
     // A string with a lone surrogate cannot be encoded as UTF-8 without replacing it.
     if (typeof source.isWellFormed === 'function' && !source.isWellFormed()) {
@@ -42,13 +50,24 @@ function sourceText(source) {
   if (source instanceof Uint8Array) {
     // A refused sequence is not replaced with U+FFFD; one leading BOM is dropped — TextDecoder('utf-8', { fatal: true })'s behaviour, without needing the global
     // (engine/pages/utf8.js).
-    const text = decodeUtf8Fatal(source);
+    const text = typeof decodeFatal === 'function' ? decodedBy(decodeFatal, source) : decodeUtf8Fatal(source);
     if (text === null) {
       throw genpageError('the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again.', { code: 'GENPAGE_SOURCE_NOT_UTF8' });
     }
     return text;
   }
   throw genpageError('the page source must be text or the bytes of a file', { code: 'GENPAGE_SOURCE_INVALID' });
+}
+
+function decodedBy(decodeFatal, source) {
+  const { view } = bytesView(source, 'the bytes to decode');
+  let text;
+  try {
+    text = decodeFatal(view);
+  } catch {
+    text = undefined;
+  }
+  return typeof text === 'string' ? text : decodeUtf8Fatal(view);
 }
 
 // A provenance value the caller SUPPLIED but left blank. `undefined`/`null` mean "not supplied", and a default then applies

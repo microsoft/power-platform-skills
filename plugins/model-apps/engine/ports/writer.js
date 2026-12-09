@@ -6,6 +6,10 @@
 //   entropy      { uuid(), bytes(n) }                            engine/ports/entropy.js
 //   url          { parse(text, base?) }                          engine/ports/url.js (a relative `text` is resolved against `base`)
 //   hash         { sha256Hex(data) }
+//   utf8         { decodeFatal(bytes) }                          OPTIONAL: the host's fatal UTF-8 decoder (one leading BOM dropped, null for
+//                bytes that are not UTF-8; on Node scripts/host/node/ports/utf8.js), with which the pages phase decodes a page's bytes
+//                (engine/features/pages/content.js sourceText); taken only when whole, never refused, and the engine's decoder is used
+//                where a host hands none
 //   files        { join, resolve, readBytes, appSource, readText }   the subset of the state modules' `files` port the writer may call;
 //                readText(file) is a file's text as Node's fs.readFileSync(file, 'utf8') answers it — synchronously, its byte order mark
 //                and line ends kept, each ill-formed UTF-8 subpart one U+FFFD; a file not there fails coded ENOENT and a folder coded
@@ -96,6 +100,11 @@ const WRITER_PORTS = Object.freeze({
   'stores.refusedViewCreates': Object.freeze(['placeOf', 'readAt', 'underLease', 'fileOf']),
 });
 
+// A port a host may hand or not (takePorts' optional ports: taken only when whole, never refused).
+const WRITER_OPTIONAL_PORTS = Object.freeze({
+  utf8: Object.freeze(['decodeFatal']),
+});
+
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
 // configuration quarantine acknowledgments an attempt has already spent. Both held by identity, never serialized.
 const WRITER_INVOCATION = Object.freeze({
@@ -135,8 +144,11 @@ function takeWriterPorts(where, ports) {
   } catch {
     parser = undefined;
   }
-  if (typeof parser !== 'boolean') return taken;
-  return Object.freeze({ ...taken, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
+  // The optional decoder is read last, once, after every port above, so the host's set is read in the order it always was.
+  const { utf8 } = takePorts(where, ports, {}, WRITER_OPTIONAL_PORTS);
+  const withUtf8 = utf8 === undefined ? taken : Object.freeze({ ...taken, utf8 });
+  if (typeof parser !== 'boolean') return withUtf8;
+  return Object.freeze({ ...withUtf8, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
 }
 
 /**
@@ -345,4 +357,4 @@ function refuseUnhandedDefaults(where, taken, willCall) {
   if (names.length > 0) throw portMissing(`${where}: the host must supply ${names.join(', ')}`, names);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, WRITER_DEFAULTS_OPTIONAL, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };
+module.exports = { WRITER_PORTS, WRITER_OPTIONAL_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, WRITER_DEFAULTS_OPTIONAL, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };

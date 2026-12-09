@@ -25,6 +25,7 @@ const {
   PAGEREF_RULE,
 } = require('../../features/pages/pageref-resolver.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { isBytes, bytesView } = require('../../support/bytes.js');
 const { PAGE_VIEWS_METHODS } = require('../../ports/page-views.js');
 const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../features/pages/griffel-styles.js');
 const { createContentHash } = require('../../state/content-hash.js');
@@ -33,6 +34,9 @@ const { BuildHalt } = require('./common.js');
 const { isUnconfirmedWrite } = require('./web-resource-writes.js');
 const { persistPageManifest } = require('./app-artifacts.js');
 const { bindingCheckScope } = require('./page-checks.js');
+
+// Whether a view bytesView made begins with the UTF-8 byte order mark (EF BB BF).
+const startsWithBom = ({ view, length }) => length >= 3 && view[0] === 0xef && view[1] === 0xbb && view[2] === 0xbf;
 
 // The page readers (the writer's `pageViews` port), taken ONCE per pages phase and kept on `pagesRun`: every read of a page below asks the
 // function taken here. The port is a host's object, and read again it can answer something else — a getter that hands a reader once and null
@@ -58,7 +62,7 @@ const STAND_IN_PAGE_ID = '00000000-0000-0000-0000-000000000000';
 // to report as it always has. With a reader that has its parser (the plugin's command line), nothing here throws and nothing is sent; the
 // reader keeps what it parsed, so the scan does not parse a source twice.
 function refuseParserlessReader(pagesRun) {
-  const unread = pageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts);
+  const unread = pageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts, undefined, pagesRun.callInputs.ports.utf8);
   if (unread) throw parserlessHalt(unread, 'nothing in the pages phase was written');
 }
 
@@ -86,7 +90,7 @@ function refuseParserlessBuild(ports, spec, opts, phases) {
   const held = new Map();
   let unread;
   try {
-    unread = pageNeedingParser(ports.pageViews, ports.files, spec, opts, held);
+    unread = pageNeedingParser(ports.pageViews, ports.files, spec, opts, held, ports.utf8);
   } catch {
     return ports;
   }
@@ -113,7 +117,8 @@ function unreadableHalt({ p, file, stage, unreadable: e }) {
 // Handed `held` (the entry's check), a source that cannot be read or decoded is answered first, as { p, file, stage, unreadable }, and
 // the bytes of every source read are kept in `held` by the path the phase reads them by (`files.appSource`, as its canonicalPath);
 // without it (the phase's own check), such a source is left to the scan to report as it always has.
-function pageNeedingParser(pageViews, files, spec, opts, held) {
+// `utf8` is the host's optional decoder (engine/ports/writer.js), with which the bytes are decoded as the scan decodes them.
+function pageNeedingParser(pageViews, files, spec, opts, held, utf8) {
   const readers = { pageViews };
   const read = [];
   for (const p of spec.pages || []) {
@@ -130,7 +135,7 @@ function pageNeedingParser(pageViews, files, spec, opts, held) {
       if (held === undefined) continue;
       return { p, file: file === undefined ? src.codeFile : file, stage: 'read', unreadable: e };
     }
-    try { code = sourceText(bytes); } catch (e) {
+    try { code = sourceText(bytes, utf8 && utf8.decodeFatal); } catch (e) {
       if (held === undefined) continue;
       return { p, file, stage: 'decode', unreadable: e };
     }
@@ -165,11 +170,11 @@ function ownCopy(bytes) {
 function setupPageCreation(pagesRun) {
   const { spec, opts, provision, phases, sol, runner, unconfirmedWebResources, solutionMembers, genpage, appUnique, resumeIds, resumeSent, keyToId } = pagesRun;
   // The page creation records, the read of a page's source and its hash come from the writer's ports (engine/ports/writer.js): on Node
-  // `files.appSource` is host/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
-  // sha256, the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
+  // `files.appSource` is host/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` Node's native
+  // digest with the library sha256's answers (host/node/ports/hash.js), the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
   // The page readers are taken first (takePageReader), before the other ports are read and before any source is read or hashed.
   const readers = { pageViews: takePageReader(pagesRun) };
-  const { stores: { pageOwnership }, files, hash } = pagesRun.callInputs.ports;
+  const { stores: { pageOwnership }, files, hash, utf8 } = pagesRun.callInputs.ports;
   // Only its pure reader of the baseline's recorded hash is used; the factory checks the two ports it is handed before anything is read.
   const { recordedContentSha } = createContentHash({ sha256: hash.sha256Hex, resolveAppSource: files.appSource });
 
@@ -313,6 +318,32 @@ function setupPageCreation(pagesRun) {
       // source it was about to send "unchanged" and let a key it never checked through with a warning.
       const scannedSha = new Map();
       pagesRun.scannedSha = scannedSha;
+      // Page-source digests, memoised for this run by content (the text). Scan and deployed-record generation reuse the digest of each
+      // distinct decoded text. A create hashes its own source. BOM-prefixed file bytes are hashed separately; baseline annotation re-reads
+      // and hashes each file.
+      // The two asks: the scan reads a page's bytes, and a page's deployed text is recorded (`pageDeployedShas`, pages.js), which for a
+      // page with no navigation to rewrite is the scanned text. A create names its source in its pending record with the backend's own
+      // digest (genpage-backend.js create): no create is handed this lookup, so no caller can supply the digest recorded as sent. A file
+      // with a leading BOM is not its text's UTF-8, so the scan hashes its bytes and the text is hashed when first asked for — and those
+      // may be another file's exact bytes again (`BOM + BOM + text` decodes to the bytes of `BOM + text`). The baseline the command writes
+      // when the build has applied (state/deployed-baseline.js annotateForBaseline) reads each page file again and hashes what it read — a
+      // fresh read, through the content-hash port, outside this run.
+      // Keyed by texts the run already holds (`sourceByKey`, the rewritten navigation pages), so it
+      // keeps nothing they do not; per run, so nothing outlives the build. A text's digest is the digest of its UTF-8 bytes, so it is the digest of the file's bytes exactly
+      // when the file decoded to it with nothing dropped — no leading BOM — (a strict decode of UTF-8 and the encode are inverses), and
+      // only such a file's digest is answered from, or recorded in, the memo; any other is hashed from its bytes as it always was.
+      // The host's fatal UTF-8 decoder where it hands one (engine/ports/writer.js `utf8`, optional), the engine's otherwise (sourceText).
+      const decodeFatal = utf8 && utf8.decodeFatal;
+      const sourceDigests = new Map();
+      pagesRun.sourceDigestOf = (source) => {
+        if (typeof source !== 'string') return hash.sha256Hex(source);
+        let digest = sourceDigests.get(source);
+        if (digest === undefined) {
+          digest = hash.sha256Hex(source);
+          sourceDigests.set(source, digest);
+        }
+        return digest;
+      };
       // What every check below is made on, and what is written to the page, is the TEXT of the bytes this scan read — `sourceByKey` — never
       // a new read of the canonical file, which may have been saved again since: the checks, the hash recorded for the page and the page's
       // content are then about exactly the same text. It is the file's bytes as they are, bar one leading BOM (the maker stores none); a file
@@ -320,11 +351,20 @@ function setupPageCreation(pagesRun) {
       // byte would deploy something nobody checked.
       for (const p of implemented) {
         const bytes = files.readBytes(canonicalPath(p));
-        const sourceSha = hash.sha256Hex(bytes);
-        scannedSha.set(keyOf(p), sourceSha);
+        // Decoded before it is hashed, so a file whose bytes are exactly a decoded text already hashed this run reuses that digest; a file
+        // with a leading BOM, or one that is not UTF-8, has its bytes hashed (the latter still recorded below before the build stops on it,
+        // as it always was). The bytes are hashed as they are (no encode), and the digest is recorded for their text only where it is the text's.
         let code;
-        try { code = sourceText(bytes); } catch (e) {
-          throw new BuildHalt(`page "${p.name}" cannot be deployed: ${e.message}`, { phase: 'pages', code: 'pages-source-not-utf8', recoverable: false, retry: RETRY.NEVER });
+        let notText = null;
+        try { code = sourceText(bytes, decodeFatal); } catch (e) { notText = e; }
+        // The BOM is looked for in the bytes the decoder and the digest read, by their intrinsic length (bytes.js bytesView): a `length`
+        // property an object redefines would otherwise let a BOM file's digest be recorded for its text. Text decoded, so the bytes are readable.
+        const exact = notText === null && !(isBytes(bytes) && startsWithBom(bytesView(bytes, 'the page source')));
+        const sourceSha = exact && sourceDigests.has(code) ? sourceDigests.get(code) : hash.sha256Hex(bytes);
+        if (exact) sourceDigests.set(code, sourceSha);
+        scannedSha.set(keyOf(p), sourceSha);
+        if (notText !== null) {
+          throw new BuildHalt(`page "${p.name}" cannot be deployed: ${notText.message}`, { phase: 'pages', code: 'pages-source-not-utf8', recoverable: false, retry: RETRY.NEVER });
         }
         sourceByKey.set(keyOf(p), code);
         const malformed = navMalformedRefs(code, readers);

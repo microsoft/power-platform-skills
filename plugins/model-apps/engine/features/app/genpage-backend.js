@@ -51,7 +51,7 @@
 const { genPageSubArea, genPageSubAreaId } = require('./genpage-subarea.js');
 const { guardWorkspaceStorage } = require('../../transport/workspace-storage-guard.js');
 const { disposeSdk } = require('../../transport/sdk-lifetime.js');
-const { sha256 } = require('../../support/hash.js');
+const { sha256, checkedSha256 } = require('../../support/hash.js');
 // A page's content as the write normalizes and hashes it, and the error every page write raises: engine/features/pages/content.js, which needs no file system, so the injected
 // preparation path (prepare-genpage.js) hashes a page exactly as create and update do.
 const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf } = require('../pages/content.js');
@@ -81,7 +81,7 @@ const PORTS = Object.freeze({
 // One page backend: its operations and the state they share (the refusals that prove nothing was written, the turns a create continues).
 // The Node binding makes one when it loads, so every caller of the old path shares one, as they shared the module before.
 function createGenpageBackend(host) {
-  const { library, pageView, compiler, modules, ambient } = takePorts('createGenpageBackend', host, PORTS);
+  const { library, pageView, compiler, modules, ambient, hash } = takePorts('createGenpageBackend', host, PORTS, { hash: ['sha256Hex'] }); // `hash`, optional: see sha256Of
   const {
     makeAppComponentScope, makeTempWorkspace, withCause, mergeBindings, normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord,
     turnDifference, retiredCompilerRecord, isDeepStrictEqual,
@@ -345,7 +345,7 @@ function createGenpageBackend(host) {
     for (let leftOut = 1; leftOut < (1 << stated.length); leftOut += 1) {
       const earlier = { ...fields };
       stated.forEach((key, at) => { if (leftOut & (1 << at)) earlier[key] = undefined; });
-      hashes.push(contentFingerprint(earlier));
+      hashes.push(fingerprintOf(earlier));
     }
     return hashes;
   }
@@ -447,7 +447,7 @@ function createGenpageBackend(host) {
     if (!GUID_RE.test(fileId)) return null;
     const content = await get(`/uxagentprojectfiles(${fileId})/filecontent/$value`, 'the compiled output');
     const bytes = content.status === 404 ? null : ambient.bytesOf(content.body);
-    return bytes ? sha256(bytes) : null;
+    return bytes ? sha256Of(bytes) : null;
   }
 
   // The text of the first thing the user said in a page's conversation, or undefined: the prompt the page was created with.
@@ -1013,11 +1013,11 @@ function createGenpageBackend(host) {
         const who = JSON.stringify(name);
         const model = args.model ? String(args.model) : undefined;
         // What is sent under the id, by which a page found there is recognised (holdsWhatWasSent): this create's, and those of the creates an earlier call sent under it. An earlier create the SDK answered FINAL (`final: true`, page-ownership-records.js recordPageVerdict: not known whether it was applied, or saved and not recorded) is never sent again by whoever resumes it — only reading the page back and reviewing it settles that (a build that finds the page holding what was sent adopts it before it gets here).
-        const sentNow = { name, sourceSha256: sha256(source) };
+        const sentNow = { name, sourceSha256: sha256Of(source) };
         const sent = [sentNow, ...(given !== undefined && Array.isArray(args.sentBefore) ? args.sentBefore : [])]; if (given !== undefined && sent.some((s) => s && s.final === true)) throw genpageError(`generative page ${who}: a create an earlier build sent under id ${id} ended with an outcome the SDK will not send again, so nothing was sent this time and nothing was published. Read page ${id} back from the environment and reconcile it; once it is reviewed, remove the pending record of that create and build again.`, { code: 'GENPAGE_CREATE_FINAL', outcome: 'unknown', pageId: id });
         // The content this create asks for, in the shape an update plans against — and as one hash, for the caller that keeps what it published (contentFingerprint).
         const fields = { source, name, dataSources, model, connectorBindings, actionBindings };
-        const fingerprint = contentFingerprint(fields);
+        const fingerprint = fingerprintOf(fields);
         // The errors of the sends whose outcome is not known (see the comment above). A resumed create starts with one: the earlier call's.
         const open = given === undefined ? [] : [genpageError(`a create an earlier build sent under id ${id}, whose outcome was never learned`)];
         // A refusal BEFORE this call sent anything. For a new create that is the whole story — nothing was written. For a resumed one an earlier call's request may still
@@ -1232,7 +1232,7 @@ function createGenpageBackend(host) {
         // The lists a caller gives as an App Spec's (see planEdits) are read against the page's entries; every other caller's replace them.
         const specBindings = args.specBindings === true;
         const planFor = (page) => planEdits(fields, page, { specBindings });
-        const fingerprint = contentFingerprint(fields);
+        const fingerprint = fingerprintOf(fields);
         let edits = planFor(baseline);
         if (!edits.length) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
@@ -1916,7 +1916,7 @@ function createGenpageBackend(host) {
           const differing = planEdits(fields, page, { specBindings: args.specBindings === true }).map((edit) => edit.key);
           if (wantsRuntime && page.runtimeSha256 !== expected.runtimeSha256) differing.push('compiled output');
           // Given evidence, the answer says which compiled output it read (`runtimeSha256`, null for a copy with none), so a caller can see that the comparison was made: an answer that does not carry it was not about the runtime.
-          return { ok: true, differing, fingerprint: contentFingerprint(fields), ...(wantsRuntime ? { runtimeSha256: page.runtimeSha256 } : {}) };
+          return { ok: true, differing, fingerprint: fingerprintOf(fields), ...(wantsRuntime ? { runtimeSha256: page.runtimeSha256 } : {}) };
         } catch (error) {
           return { ok: false, error: `could not read the published copy of page ${id}: ${messageOf(error)}`, ...codeOf(error) };
         }
@@ -2114,6 +2114,22 @@ function createGenpageBackend(host) {
       const found = known.get(String(uniqueName).toLowerCase());
       return { uniqueName, savedOnly: savedOnly.has(uniqueName), ...(found ? { appId: found.appId, ...(typeof found.name === 'string' && found.name ? { name: found.name } : {}) } : {}) };
     });
+  }
+
+  // The SHA-256 a page's source, its compiled output and its content fingerprint are named with: the host's optional `hash` port where
+  // it gave one (on Node, scripts/host/node/ports/hash.js: the native digest of exactly the bytes engine/support/hash.js reads, so the
+  // same digest: over ten times faster on bytes, about twice on text, which is encoded first either way), the engine's own otherwise (a bare V8 isolate). The fingerprint keeps
+  // content.js's own default when there is no port, as it always hashed. Declared here, below the operations, so no line above moves.
+  // The port's answer is held to the check sha256With applies to a host digest (engine/support/hash.js checkedSha256): one that is not 64 lower-case hex digits, or
+  // a promise, is refused. The digests are made at the sites they always were, so at these source/fingerprint sites, a bad answer throws `SUPPORT_BAD_OPTION`; an
+  // earlier turn bind remains, and update has already read the page. No page mutation is sent by this invocation before that refusal. A well-formed digest of the
+  // wrong bytes cannot be told from here: that stays the provider's responsibility.
+  const hostSha256 = hash ? checkedSha256((data) => hash.sha256Hex(data)) : null;
+  function sha256Of(data) {
+    return hostSha256 ? hostSha256(data) : sha256(data);
+  }
+  function fingerprintOf(fields) {
+    return hostSha256 ? contentFingerprint(fields, hostSha256) : contentFingerprint(fields);
   }
 
   return { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS, draftOf, readTurnRecord, watchThrottles };

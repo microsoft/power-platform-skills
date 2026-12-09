@@ -49,6 +49,9 @@ function bytesOf(body) {
 // `fn.bind(undefined)`: that reads the function's `bind` (and a bound function its `name` and `length`), which the base never did.
 const bare = (fn) => (...args) => fn(...args);
 
+let nativeSha256Hex = null;
+const nativeSha256 = () => nativeSha256Hex || (nativeSha256Hex = require('./node/ports/hash.js').hashPort().sha256Hex);
+
 const backend = createGenpageBackend({
   library: {
     makeAppComponentScope: bare(makeAppComponentScope), makeTempWorkspace: bare(makeTempWorkspace), withCause: bare(withCause), mergeBindings: bare(mergeBindings),
@@ -102,6 +105,9 @@ const backend = createGenpageBackend({
     // `fatal`: a byte that is not UTF-8 is an error, not U+FFFD; `ignoreBOM`: a mark at the start is content, as the SDK's own read of the row keeps it.
     decodeUtf8Fatal: (bytes) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes),
   },
+  // Node's native SHA-256 with the engine's answers (scripts/host/node/ports/hash.js), for the sources, compiled outputs and content
+  // fingerprints the backend names. Required at the first hash, as content-hash.js requires it: the entries' load order is pinned.
+  hash: { sha256Hex: (data) => nativeSha256()(data) },
 });
 const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS, draftOf, readTurnRecord, watchThrottles } = backend;
 

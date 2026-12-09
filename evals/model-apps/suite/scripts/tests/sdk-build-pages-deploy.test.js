@@ -666,6 +666,161 @@ test('deploy: create-absent-first mints target ids, uploads each page ONCE, reco
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
+// The page-source digests of a run are memoised by content (engine/build/writer/pages-create.js): scan and deployed-record generation
+// reuse the digest of each distinct decoded text, and BOM-prefixed file bytes are hashed separately. A page with no navigation to
+// rewrite deploys the text its scan read: without a byte order mark its deployed digest is answered from the scan's; with one, the scan
+// hashes the file's bytes and the deployed record hashes the text. Across the scan and deployed record, an unchanged non-navigation page
+// costs one source hash without a BOM and two with one. A create hashes its own source separately. The recorded digests are those of the
+// bytes and texts as before — a file with a byte order mark records its bytes' digest as the source and its text's (the mark dropped) as
+// deployed — and the same digests with and without the memo's seeding.
+test('deploy: scan and deployed record reuse the digest of a decoded text, a BOM file\'s bytes are hashed separately, and the source and deployed digests are those of the bytes and the text', async () => {
+  const crypto = require('node:crypto');
+  const detailText = 'export default function Detail(){ return "é 😀"; }';
+  for (const bom of [false, true]) {
+    const { appDir, spec } = makeTwoPageApp();
+    const detailBytes = Buffer.concat([Buffer.from(bom ? [0xef, 0xbb, 0xbf] : []), Buffer.from(detailText, 'utf8')]);
+    fs.writeFileSync(path.join(appDir, 'detail.tsx'), detailBytes);
+    const original = crypto.createHash;
+    const hashedDetail = [];
+    crypto.createHash = function counted(...args) {
+      const h = original.apply(this, args);
+      const update = h.update;
+      h.update = function (data, ...rest) {
+        const text = typeof data === 'string' ? data : Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8');
+        if (text.includes('return "é 😀"')) hashedDetail.push(new Error().stack);
+        return update.call(this, data, ...rest);
+      };
+      return h;
+    };
+    try {
+      // Both pages live, so both are UPDATEd through the pages phase's send (a pre-minted navigation target records no deployed digest).
+      const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
+      const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }] }), 'utf8').toString('base64');
+      const { sdk } = mockSdk({ pageManifest: manifest, manifestId: 'wr-manifest', liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) });
+      const genpageCli = mockGenpageCli(live);
+      const r = await runSdkBuild(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: PHASES });
+      assert.ok(r.ok);
+      const overviewUpload = genpageCli.uploads.find((u) => u.name === 'Overview').content;
+      assert.strictEqual(genpageCli.uploads.find((u) => u.name === 'Detail').content, detailText, 'the deployed text is the file\'s, the mark dropped');
+      assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: sha256(fs.readFileSync(path.join(appDir, 'overview.tsx'))), detail: sha256(detailBytes) });
+      assert.deepStrictEqual({ ...r.created.pageDeployedShas }, { overview: sha256(overviewUpload), detail: sha256(detailText) });
+      const inPages = hashedDetail.filter((stack) => /writer[\\/]pages(-create)?\.js/.test(stack));
+      assert.strictEqual(inPages.length, bom ? 2 : 1, `the pages phase hashed the detail page ${inPages.length} times (BOM: ${bom})`);
+    } finally {
+      crypto.createHash = original;
+      fs.rmSync(appDir, { recursive: true, force: true });
+    }
+  }
+});
+
+// A first write through the REAL page backend over the fake SDK, counted by the exact bytes node:crypto is handed, not by stack frames.
+// Scan and deployed-record generation reuse the digest of each distinct decoded text. A create hashes its own source (the source digest
+// of its pending record). These files have no byte order mark, so each file's bytes are its text's: the navigation page's file is hashed
+// once, by its scan (it deploys a resolved copy); the detail page's file by its scan and by its create, which sends the scanned text;
+// the resolved copy by its create and by its deployed record. Fingerprints are other messages and are not counted. The baseline written
+// afterwards (deployed-baseline.js annotateForBaseline) re-reads and hashes each file. The same on every route a build reaches its backend
+// by: one it was handed (`opts.genpage`), the lease's face of one (engine/build/apply-lease-ports.js createPageAcquirer, its methods bound
+// onto a new object, and that face copied as the lease's dependencies copy it), and the one the pages phase makes itself (`opts.transport`).
+test('deploy: a first write through the real backend — handed, leased or made by the phase — the scan and the deployed record reuse each decoded text\'s digest, each create hashes its own source, and the baseline re-reads and hashes each file', async () => {
+  const { createPageAcquirer } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
+  const routes = {
+    handed: async (fake) => ({ genpage: makeGenpageSdk('https://x', { sdk: fake }) }),
+    leased: async (fake) => {
+      const face = await createPageAcquirer({ make: async () => makeGenpageSdk('https://x', { sdk: fake }), closed: () => null, adopt: () => {} })();
+      return { genpage: { ...face } };
+    },
+    made: async (fake) => ({ transport: { sdk: fake } }),
+  };
+  for (const [route, backendOf] of Object.entries(routes)) await firstWrite(route, backendOf);
+});
+async function firstWrite(route, backendOf) {
+  const crypto = require('node:crypto');
+  const { appDir, spec } = makeTwoPageApp();
+  const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-deploy-ws-'));
+  const original = crypto.createHash;
+  const hashed = [];
+  crypto.createHash = function counted(...args) {
+    const h = original.apply(this, args);
+    const pieces = [];
+    const update = h.update;
+    const digest = h.digest;
+    h.update = function (data, ...rest) { pieces.push(Buffer.from(typeof data === 'string' ? Buffer.from(data, rest[0] || 'utf8') : data)); return update.call(this, data, ...rest); };
+    h.digest = function (...rest) { hashed.push(Buffer.concat(pieces)); return digest.apply(this, rest); };
+    return h;
+  };
+  const times = (bytes) => hashed.filter((b) => b.equals(bytes)).length;
+  try {
+    const fake = new FakeSdk();
+    const r = await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: 'https://x', appDir, ...(await backendOf(fake)), phases: PHASES });
+    assert.ok(r.ok, route);
+    assert.strictEqual(fake.count('createArtifact'), 2, `${route}: both pages were created`);
+    const overview = fs.readFileSync(path.join(appDir, 'overview.tsx'));
+    const detail = fs.readFileSync(path.join(appDir, 'detail.tsx'));
+    const resolved = Buffer.from(fake.pages.get(r.created.pages.overview).source, 'utf8');
+    assert.notDeepStrictEqual(resolved, overview, `${route}: the navigation page deployed its resolved copy`);
+    assert.deepStrictEqual([times(overview), times(detail), times(resolved)], [1, 2, 2], `${route}: in the build: the navigation file at its scan; the detail file at its scan and its create; the resolved copy at its create and its deployed record`);
+    assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: sha256(overview), detail: sha256(detail) });
+    // Detail has no deployed digest because it was pre-minted as the navigation page's target and then skipped by the deploy loop (its
+    // create was its write), not because its text matched its file; the navigation page's deployed digest is its resolved copy's.
+    assert.deepStrictEqual({ ...r.created.pageDeployedShas }, { overview: sha256(resolved) });
+    writeBaseline(workspaceDir, spec, { appDir, environment: 'https://x', appUniqueName: appUniqueName(spec), created: r.created });
+    assert.deepStrictEqual([times(overview), times(detail)], [2, 3], `${route}: the baseline read each file and hashed it once more`);
+  } finally {
+    crypto.createHash = original;
+    fs.rmSync(appDir, { recursive: true, force: true });
+    fs.rmSync(workspaceDir, { recursive: true, force: true });
+  }
+}
+
+// The same first write with two BOM-prefixed files of one text and no navigation, so both pages are created by the deploy loop: A is
+// `BOM + text`, B is `BOM + BOM + text`. The scan strips one mark, so A decodes to the text and B to `U+FEFF + text`, whose UTF-8 is A's
+// exact bytes. Neither file's bytes are its text's, so the scan hashes each file's bytes separately and records no text's digest. Each
+// create hashes its own source (the text's bytes for A; for B, bytes equal to A's), and each deployed record hashes its decoded text once
+// more, the scan having recorded none. Counted by exact bytes, before and after the baseline, which re-reads and hashes each file.
+test('deploy: two BOM-prefixed files of one text — the counts of each exact byte string hashed, before and after the baseline', async () => {
+  const crypto = require('node:crypto');
+  const { appDir, spec } = makeTwoPageApp();
+  const text = 'export default function Shared(){ return null; }';
+  const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+  const plain = Buffer.from(text, 'utf8');
+  const oneBom = Buffer.concat([bom, plain]);
+  const twoBoms = Buffer.concat([bom, bom, plain]);
+  fs.writeFileSync(path.join(appDir, 'overview.tsx'), oneBom);
+  fs.writeFileSync(path.join(appDir, 'detail.tsx'), twoBoms);
+  spec.pages[0].navigatesTo = [];
+  const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-deploy-ws-'));
+  const original = crypto.createHash;
+  const hashed = [];
+  crypto.createHash = function counted(...args) {
+    const h = original.apply(this, args);
+    const pieces = [];
+    const update = h.update;
+    const digest = h.digest;
+    h.update = function (data, ...rest) { pieces.push(Buffer.from(typeof data === 'string' ? Buffer.from(data, rest[0] || 'utf8') : data)); return update.call(this, data, ...rest); };
+    h.digest = function (...rest) { hashed.push(Buffer.concat(pieces)); return digest.apply(this, rest); };
+    return h;
+  };
+  const times = (bytes) => hashed.filter((b) => b.equals(bytes)).length;
+  try {
+    const fake = new FakeSdk();
+    const genpage = makeGenpageSdk('https://x', { sdk: fake });
+    const r = await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: 'https://x', appDir, genpage, phases: PHASES });
+    assert.ok(r.ok);
+    assert.strictEqual(fake.count('createArtifact'), 2, 'both pages were created');
+    assert.strictEqual(fake.pages.get(r.created.pages.overview).source, text, 'A deployed its text, the mark dropped');
+    assert.strictEqual(fake.pages.get(r.created.pages.detail).source, `\uFEFF${text}`, 'B deployed its text, one mark dropped');
+    assert.deepStrictEqual([times(oneBom), times(twoBoms), times(plain)], [3, 1, 2], 'in the build: A\'s bytes at its scan and as B\'s text at B\'s create and deployed record; B\'s bytes at its scan; the text at A\'s create and deployed record');
+    assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: sha256(oneBom), detail: sha256(twoBoms) });
+    assert.deepStrictEqual({ ...r.created.pageDeployedShas }, { overview: sha256(plain), detail: sha256(oneBom) });
+    writeBaseline(workspaceDir, spec, { appDir, environment: 'https://x', appUniqueName: appUniqueName(spec), created: r.created });
+    assert.deepStrictEqual([times(oneBom), times(twoBoms), times(plain)], [4, 2, 2], 'the baseline re-read each file and hashed its bytes');
+  } finally {
+    crypto.createHash = original;
+    fs.rmSync(appDir, { recursive: true, force: true });
+    fs.rmSync(workspaceDir, { recursive: true, force: true });
+  }
+});
+
 test('deploy: a rebuild re-binds ids from the live enumeration and issues only UPDATEs (no duplicate CREATE)', async () => {
   const { appDir, spec } = makeTwoPageApp();
   try {

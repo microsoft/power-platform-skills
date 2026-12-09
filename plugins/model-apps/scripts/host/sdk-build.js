@@ -204,6 +204,8 @@ function nodeWriterPorts() {
     entropy: node.entropy,
     url: node.url,
     hash: node.hash,
+    // The fatal UTF-8 decoder the pages phase decodes a page's bytes with (engine/ports/writer.js: optional; TextDecoder's fatal mode).
+    utf8: node.utf8,
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

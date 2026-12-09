@@ -809,6 +809,46 @@ test('create: beforeSend hears what is about to be sent under the id — the nam
   assert.deepStrictEqual(named, ['Generative page'], 'the name that is sent, not the one that was asked for');
 });
 
+// The digest recorded as sent is the digest of the source that is sent. A caller's arguments cannot supply it: a digest lookup among an
+// ordinary create's arguments — under a name, or under any symbol the engine exports — even one that answers a well-formed digest, of other
+// text, is not asked, and the page records the digest of its own source. No create is handed one, the build writer's included: a create
+// hashes its own source (build/writer/pages-create.js createPage).
+test('create: a digest lookup among the arguments, under a name or an exported symbol, is not asked — the digest recorded as sent is the source\'s own', async () => {
+  const exported = Object.values(require('../../../../../plugins/model-apps/engine/features/app/genpage-sdk.js')).filter((value) => typeof value === 'symbol');
+  const source = 'export default 1;';
+  for (const key of ['sourceDigestOf', ...exported]) {
+    const asked = [];
+    const heard = [];
+    const result = await backend(new FakeSdk()).create({
+      name: 'Overview', source,
+      [key]: (text) => { asked.push(text); return sha256('export default 2;'); },
+      beforeSend: async (id, sent) => { heard.push(sent); },
+    });
+    assert.deepStrictEqual(heard, [{ name: 'Overview', sourceSha256: sha256(source) }], String(key));
+    assert.deepStrictEqual(asked, [], `the argument under ${String(key)} was not asked`);
+    assert.strictEqual(result.pageId, ID);
+  }
+});
+
+// Nor is a create's argument object asked for one: a request observed through a Proxy sees no read of a digest key, named or symbol.
+// (Other internal symbols a create reads, such as a turn continuation's, are not this test's business.)
+test('create: no digest key is read from the request', async () => {
+  const reads = [];
+  const request = new Proxy({ name: 'Overview', source: 'export default 1;' }, {
+    get(target, key, receiver) {
+      if (/digest/i.test(typeof key === 'symbol' ? String(key.description) : key)) reads.push(String(key));
+      return Reflect.get(target, key, receiver);
+    },
+    has(target, key) {
+      if (/digest/i.test(typeof key === 'symbol' ? String(key.description) : key)) reads.push(`in ${String(key)}`);
+      return Reflect.has(target, key);
+    },
+  });
+  const result = await backend(new FakeSdk()).create(request);
+  assert.strictEqual(result.pageId, ID);
+  assert.deepStrictEqual(reads, []);
+});
+
 test('create (resumed): a refusal BEFORE this call sent anything is not "nothing was written" — an earlier build\'s request can still land — and it carries the id; a new create says nothing was written', async () => {
   const refusal = sdkError('VALIDATION_ERROR', 'Generative page source does not compile: 1:5 Unexpected token');
   const resumed = new FakeSdk();
@@ -1037,6 +1077,153 @@ test('update: a page that already holds the content, given the fingerprint of th
   assert.deepStrictEqual([again.unchanged, again.publish.kind, again.fingerprint, again.warnings], [true, 'skipped', first.fingerprint, []]);
   assert.strictEqual(sdk.count('publishArtifact'), 1, 'no publish was sent');
   assert.strictEqual(sdk.count('pushArtifact') + sdk.count('updateElement') + sdk.count('addElement'), 0, 'and nothing was written');
+});
+
+// The Node binding hands the backend its hash port: the fingerprint and the source's digest are Node's native SHA-256 of the bytes the
+// engine's own digest reads, so they are the digests the plain-JavaScript one names (hash-engine-parity) — and the port is what made them.
+// What node:crypto is handed is recorded, message by message (each digest's update pieces joined): a create hands it exactly the source's
+// UTF-8 and the fingerprint's message, an update the fingerprint's. So a source digest that fell back to the engine's own fails here even
+// while the fingerprint still goes through the port — counting calls to createHash would not see it.
+test('update and create: the fingerprint and the source digest come from the Node hash port, equal to the engine\'s own', async () => {
+  const crypto = require('node:crypto');
+  const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
+  const { contentFieldsOf } = require('../../../../../plugins/model-apps/engine/features/pages/content.js');
+  const original = crypto.createHash;
+  const messages = [];
+  crypto.createHash = function recorded(...args) {
+    const h = original.apply(this, args);
+    const pieces = [];
+    const { update, digest } = h;
+    h.update = function (data, ...rest) { pieces.push(Buffer.from(typeof data === 'string' ? Buffer.from(data, rest[0] || 'utf8') : data)); return update.call(this, data, ...rest); };
+    h.digest = function (...rest) { messages.push(Buffer.concat(pieces).toString('hex')); return digest.apply(this, rest); };
+    return h;
+  };
+  try {
+    const source = 'export default () => "é 漢 😀";';
+    const asked = { source, name: 'Overview', dataSources: ['account'], model: 'gpt-4.1', prompt: 'again', agentMessage: 'again' };
+    const fingerprintMessages = [];
+    contentFingerprint(contentFieldsOf(asked), (message) => { fingerprintMessages.push(Buffer.from(message, 'utf8').toString('hex')); return sha256(message); });
+    assert.strictEqual(fingerprintMessages.length, 1);
+    const [fingerprintMessage] = fingerprintMessages;
+    const sourceMessage = Buffer.from(source, 'utf8').toString('hex');
+    messages.length = 0;
+    const updated = await backend(seeded({ source: 'before' })).update(ID, asked);
+    assert.deepStrictEqual(messages, [fingerprintMessage], 'the update handed node:crypto the fingerprint\'s message, and nothing else');
+    assert.strictEqual(updated.fingerprint, contentFingerprint(contentFieldsOf(asked)));
+    const sent = [];
+    messages.length = 0;
+    const created = await backend(new FakeSdk()).create({ ...asked, beforeSend: (pageId, send) => { sent.push(send); } });
+    assert.deepStrictEqual(messages, [sourceMessage, fingerprintMessage], 'the create handed node:crypto the source\'s UTF-8, then the fingerprint\'s message');
+    assert.strictEqual(created.fingerprint, contentFingerprint(contentFieldsOf(asked)));
+    assert.deepStrictEqual(sent.map((s) => s.sourceSha256), [sha256(source)]);
+  } finally {
+    crypto.createHash = original;
+  }
+});
+
+// The backend takes its host's hash port through the check engine/support/hash.js sha256With applies to a host digest: an answer that
+// is not 64 lower-case hex digits, or that is not a string (a promise), is refused with SUPPORT_BAD_OPTION instead of being recorded as a
+// page's source digest or handed back as its fingerprint. The digests are made at the sites they always were, so at these source/fingerprint
+// sites, a bad answer throws `SUPPORT_BAD_OPTION`; an earlier turn bind remains, and update has already read the page. No page mutation is
+// sent by this invocation before that refusal. Made over the very host the Node binding hands its backend (taken by wrapping the engine's
+// factory while a fresh copy of the binding loads), with only its hash port replaced; the turn store counts its binds, and the fake SDK
+// lists every call made of it. (A well-formed but wrong digest is the port's to answer.)
+function nodeBindingHost() {
+  const engine = require('../../../../../plugins/model-apps/engine/features/app/genpage-backend.js');
+  const binding = require.resolve('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+  const real = engine.createGenpageBackend;
+  const cached = require.cache[binding];
+  let host;
+  engine.createGenpageBackend = (given) => { host = given; return real(given); };
+  delete require.cache[binding];
+  try { require(binding); } finally {
+    engine.createGenpageBackend = real;
+    require.cache[binding] = cached;
+  }
+  assert.ok(host, 'the binding made its backend over a host');
+  return { host, real };
+}
+
+test('create and update: a hash port that answers no digest is refused at the source and fingerprint sites — an earlier turn bind remains, update has already read the page, and no page mutation is sent', async () => {
+  const { host, real } = nodeBindingHost();
+  const asked = { source: 'export default () => null;', name: 'Overview', dataSources: ['account'], model: 'gpt-4.1', prompt: 'again', agentMessage: 'again' };
+  const written = (sdk) => ['createArtifact', 'updateElement', 'addElement', 'pushArtifact', 'publishArtifact'].map((name) => sdk.count(name));
+  for (const [label, sha256Hex] of [['a short answer', () => 'oops'], ['a resolved promise', () => Promise.resolve('0'.repeat(64))]]) {
+    for (const turned of [false, true]) {
+      const turn = turned ? { turnId: '6f0d9c2e-0b1a-4c5d-8e7f-1a2b3c4d5e6f' } : {};
+      const what = `${label}${turned ? ', under a fresh turn id' : ''}`;
+      const binds = [];
+      const turnBindings = { get: async () => null, bind: async (turnId, record) => { binds.push(turnId); return record; } };
+      const portBackend = (sdk) => real({ ...host, hash: { sha256Hex } }).makeGenpageSdk(ENV, { sdk, newId: () => ID.toUpperCase(), turnBindings, turnCompilerIdentity: 'test compiler' });
+      const sdk = new FakeSdk();
+      const sent = [];
+      await assert.rejects(portBackend(sdk).create({ ...asked, ...turn, beforeSend: (pageId, send) => { sent.push(send); } }), { code: 'SUPPORT_BAD_OPTION' }, `create, ${what}`);
+      assert.deepStrictEqual(sent, [], `create, ${what}: no page record was written`);
+      assert.deepStrictEqual(written(sdk), [0, 0, 0, 0, 0], `create, ${what}: nothing was sent`);
+      assert.deepStrictEqual(sdk.calls.map((c) => c.name), [], `create, ${what}: nothing was asked of the lent SDK`);
+      assert.strictEqual(binds.length, turned ? 1 : 0, `create, ${what}: the turn was bound once, before the SDK was made, as it always was`);
+      binds.length = 0;
+      const live = seeded({ source: 'before' });
+      const before = live.calls.length;
+      await assert.rejects(portBackend(live).update(ID, { ...asked, ...turn }), { code: 'SUPPORT_BAD_OPTION' }, `update, ${what}`);
+      assert.deepStrictEqual(written(live), [0, 0, 0, 0, 0], `update, ${what}: nothing was sent`);
+      assert.deepStrictEqual(live.calls.slice(before).map((c) => c.name), ['fetchArtifact'], `update, ${what}: the page was read, and nothing else asked of the SDK`);
+      assert.strictEqual(binds.length, turned ? 1 : 0, `update, ${what}: the turn was bound once, after the read, as it always was`);
+    }
+  }
+});
+
+// A binding a caller changes while the SDK is being made (a create) or while the page is being read (an update) is the binding that is
+// deployed: the content is fingerprinted where it always was, after those calls, so the fingerprint answered is the one of what was sent.
+test('create and update: bindings changed while the SDK is made, or while the page is read, are fingerprinted as deployed', async () => {
+  const asked = () => ({ source: 'export default () => null;', name: 'Overview', dataSources: ['account'], model: 'gpt-4.1', connectorBindings: [{ connector: 'asked' }] });
+  const deployedAs = () => ({ ...asked(), connectorBindings: [{ connector: 'deployed' }] });
+
+  const created = asked();
+  const sdk = new FakeSdk();
+  const result = await makeGenpageSdk(ENV, { newId: () => ID.toUpperCase(), createSdk: async () => { created.connectorBindings[0].connector = 'deployed'; return sdk; } }).create(created);
+  assert.deepStrictEqual(sdk.of('createArtifact')[0].args[1].connectorBindings, [{ connector: 'deployed' }], 'the binding the create sent');
+  const expected = await backend(new FakeSdk()).create(deployedAs());
+  assert.strictEqual(result.fingerprint, expected.fingerprint, 'create: the fingerprint of the binding deployed');
+  assert.notStrictEqual(result.fingerprint, (await backend(new FakeSdk()).create(asked())).fingerprint);
+
+  const changed = asked();
+  const live = seeded({ source: 'before' }).script('fetch', () => { changed.connectorBindings[0].connector = 'deployed'; });
+  const updated = await backend(live).update(ID, changed);
+  assert.ok(JSON.stringify(live.calls.filter((c) => c.name !== 'fetchArtifact')).includes('"deployed"'), 'the update sent the binding as changed');
+  const expectedUpdate = await backend(seeded({ source: 'before' })).update(ID, deployedAs());
+  assert.strictEqual(updated.fingerprint, expectedUpdate.fingerprint, 'update: the fingerprint of the binding deployed');
+  assert.notStrictEqual(updated.fingerprint, (await backend(seeded({ source: 'before' })).update(ID, asked())).fingerprint);
+});
+
+// The refusals that come before the fingerprint keep their precedence over it: a binding too deep to serialize (32,000 nested objects,
+// which a JSON `--connectors` file can hold) is fingerprinted only where it always was, so an update that cannot read its page says so,
+// and a resumed create whose earlier send is final says that — neither throws the serializer's RangeError first.
+test('update and create: a binding too deep to fingerprint does not overtake an unreadable page or a final earlier send', async () => {
+  let deep = 1;
+  for (let i = 0; i < 32000; i += 1) deep = { 0: deep };
+  const asked = { source: 'export default () => null;', name: 'Overview', connectorBindings: [deep] };
+  const offline = new FakeSdk().script('fetch', ...Array.from({ length: 20 }, reset));
+  await assert.rejects(backend(offline).update(ID, asked), (e) => {
+    assert.ok(!(e instanceof RangeError), `not a RangeError: ${e && e.message}`);
+    assert.strictEqual(e.code, 'GENPAGE_UNREADABLE');
+    return true;
+  });
+  assert.ok(offline.count('fetchArtifact') >= 1, 'the page was asked for');
+  const resumed = new FakeSdk();
+  await assert.rejects(backend(resumed).create({ ...asked, pageId: APP, sentBefore: [{ name: 'Overview', sourceSha256: sha256('earlier'), final: true }] }), (e) => {
+    assert.ok(!(e instanceof RangeError), `not a RangeError: ${e && e.message}`);
+    assert.strictEqual(e.code, 'GENPAGE_CREATE_FINAL');
+    return true;
+  });
+  assert.deepStrictEqual(resumed.calls.map((c) => c.name), []);
+});
+
+// A model whose coercion throws is coerced where it always was, after the SDK is made: an SDK that cannot be made is the failure a create reports.
+test('create: an SDK that cannot be made is reported before a model that cannot be coerced', async () => {
+  const model = { [Symbol.toPrimitive]() { throw new Error('the model could not be coerced'); } };
+  await assert.rejects(makeGenpageSdk(ENV, { newId: () => ID.toUpperCase(), createSdk: async () => { throw new Error('the SDK could not be made'); } }).create({ name: 'Overview', source: 'export default 1;', model }),
+    (e) => /the SDK could not be made/.test(e.message) && !/could not be coerced/.test(e.message));
 });
 
 test('update: a fingerprint of OTHER content, or one that is not a fingerprint, is "not known to be published" — the page is published', async () => {

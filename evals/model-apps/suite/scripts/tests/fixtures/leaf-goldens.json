@@ -3730,7 +3730,9 @@
   },
   "exports": {
    "hash": [
-    "sha256:function"
+    "sha256:function",
+    "sha256With:function",
+    "checkedSha256:function"
    ],
    "contentHash": [
     "annotateContentHashes:function",

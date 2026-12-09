@@ -57,11 +57,11 @@ async function pagesPhase(callInputs, attemptState) {
   // The workspace, the pages lock and the page creation records come from the writer's ports (engine/ports/writer.js): the pages lock is
   // two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot lease's
   // exclusive create-and-reclaim and reclaimed only from a build that is provably gone. The diagnostics line the cleanup reports through is read here too,
-  // and the `files` and `hash` ports: on Node `files.join` / `files.resolve` are path.join / path.resolve (which reads the process's working folder,
-  // as the halts that name the pending records always did) and `hash.sha256Hex` the library's sha256. `pageViews`, the page readers every read of a page asks, is taken first and once
+  // and the `files` port: on Node `files.join` / `files.resolve` are path.join / path.resolve (which reads the process's working folder,
+  // as the halts that name the pending records always did); a deployed page is hashed through pages-create.js's per-run memo (`sourceDigestOf`). `pageViews`, the page readers every read of a page asks, is taken first and once
   // (pages-create.js takePageReader): a port that is not a reader is refused, typed, before anything is made or read.
   const pageViews = takePageReader(pagesRun);
-  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files, hash } = callInputs.ports;
+  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files } = callInputs.ports;
   pagesRun.phases = phases;
   pagesRun.provision = provision;
   pagesRun.opts = opts;
@@ -312,7 +312,7 @@ async function pagesPhase(callInputs, attemptState) {
         }
       }
       setupPageCreation(pagesRun);
-      const { persistNow, recordCreate, keyOf, createPage, implemented, navTargets, selectedKeys, uploadedThisRun, griffelWarnings, sourceByKey, scannedSha, madeUnchecked } = pagesRun;
+      const { persistNow, recordCreate, keyOf, createPage, implemented, navTargets, selectedKeys, uploadedThisRun, griffelWarnings, sourceByKey, scannedSha, madeUnchecked, sourceDigestOf } = pagesRun;
       if (madeUnchecked.length) {
         haltOnPageBindingConflicts(await judgePageBindings(provision, madeUnchecked, bindingReadsOfAttempt), opts.warn, scheduledByConfiguration(spec, phases));
         runner.stopIfRefused('preflight');
@@ -435,7 +435,7 @@ async function pagesPhase(callInputs, attemptState) {
             // migrated KEY (:506). Keying by name left v2 key-referenced subareas unresolved.
             keyToId.set(key, up.pageId);
             result.created.pages[key] = up.pageId;
-            result.created.pageDeployedShas[key] = hash.sha256Hex(deployedBytes);
+            result.created.pageDeployedShas[key] = sourceDigestOf(deployedBytes); // was hash.sha256Hex(deployedBytes): the same call, now through the run's page-source digests (pages-create.js sourceDigestOf), which answer the same digest
             // The source this send was judged on, which is the one the baseline records for the page (see `scannedSha`).
             result.created.pageSourceShas[key] = scannedSha.get(key);
             await persistNow(); // manifest carries this id BEFORE the next create (crash-safety, design §9)
