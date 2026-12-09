@@ -26,7 +26,18 @@ test('native updates are evaluated independently of outdated-host discovery', ()
   assert.match(updates, /Equal supported targets are valid/);
   assert.match(updates, /Do not require or fabricate template advancement/);
   assert.match(updates, /even if `hostInstallRequired` is false/);
+  assert.match(updates, /normal CLI apply even with an empty plan/);
   assert.doesNotMatch(updates, /Do not run `upgrade-template`/);
+});
+
+test('metadata-current apps still rehearse Host-owned installation health checks', () => {
+  const row = updates.match(/^\| `current` \|.*$/m)?.[0];
+  assert.ok(row);
+  assert.match(row, /metadata only/);
+  assert.match(row, /Always rehearse normal CLI apply even with an empty plan/);
+  assert.match(row, /only the Host can declare installation\/validation unnecessary/);
+  assert.doesNotMatch(row, /Otherwise continue|no install\/migration is needed/);
+  assert.match(lifecycle, /always rehearse normal CLI apply/);
 });
 
 test('rehearsal, full-chain approval, drift checks and recovery are separate gates', () => {
@@ -57,6 +68,83 @@ test('upgrade failures require actionable app-owned repairs without weakening va
   assert.match(updates, /After successful recovery, diagnose and repair the failure in the test copy/);
   assert.match(updates, /Existing plugin-restart, publication, approval and recovery gates still apply/);
   assert.match(updates, /Never patch npm packages via `node_modules`, `patch-package`/);
+});
+
+test('Expo recovery follows SDK documentation without bypassing the selected Host', () => {
+  const start = updates.indexOf("### Follow Expo's upgrade and recovery steps");
+  const recovery = updates.slice(start, updates.indexOf('## Step 1:', start));
+  assert.ok(start >= 0);
+  assert.match(recovery, /https:\/\/docs\.expo\.dev\/workflow\/upgrading-expo-sdk-walkthrough\//);
+  assert.match(recovery, /changelogs for every SDK crossed/);
+  assert.match(recovery, /one SDK at a time/);
+  assert.match(recovery, /Host owns the exact Expo target/);
+  assert.match(recovery, /Keep compatible managed ranges/);
+  assert.match(recovery, /test copy's installed/);
+  assert.match(recovery, /node "<preview-expo-cli>" install --fix --npm/);
+  assert.match(recovery, /alignment is\s+covered by rehearsal approval/);
+  assert.match(recovery, /ask again only for changes outside its scope/);
+  assert.match(recovery, /Do not force offline\s+mode for repairs/);
+  assert.match(recovery, /selected Host's Expo target, managed declarations and overrides/);
+  assert.match(recovery, /restore only this repair's changes/);
+  assert.match(recovery, /config --type introspect --json/);
+  assert.match(recovery, /raw captured output private/);
+  assert.match(recovery, /Host leaves `android`\/`ios` unchanged/);
+  assert.match(recovery, /separate native\s+build workflow/);
+  assert.match(recovery, /Preserve manually maintained native projects/);
+  assert.match(recovery, /Do not substitute Expo repair for the Host transaction/);
+});
+
+test('Host owns native updates and lock resolution without additional skill gates', () => {
+  assert.match(updates, /Host owns the exact Expo target, React Native and relevant\s+`@microsoft\/power-apps-native-\*` updates/);
+  assert.match(updates, /missing or stale customer locks are not a skill-side blocker/);
+  assert.match(updates, /Do not require template-lock equality, freeze old transitives or add lock validation/);
+  assert.match(updates, /Host owns supported-input validation, npm resolution and lock updates/);
+  assert.match(updates, /allow npm lock differences within approved declarations/);
+  assert.match(updates, /Reuse successful Host Expo\/Doctor checks/);
+  assert.doesNotMatch(updates, /Keep the copied manifest and lock unchanged|--package-lock=false/);
+  const rehearsal = updates.slice(updates.indexOf('5. Apply the clean full-chain plan'),
+    updates.indexOf('7. Present the'));
+  assert.doesNotMatch(rehearsal, /app\/login\.tsx|LoginFooter/);
+  assert.doesNotMatch(rehearsal, /then runs one strict `npm install`/);
+});
+
+test('Expo recovery after rollback cannot repair the app using its old SDK', () => {
+  const start = updates.indexOf("### Follow Expo's upgrade and recovery steps");
+  const recovery = updates.slice(start, updates.indexOf('## Step 1:', start));
+  const guard = recovery.indexOf('installed Expo version matches the reviewed target');
+  const fix = recovery.indexOf('node "<preview-expo-cli>" install --fix --npm');
+  assert.ok(guard >= 0 && fix > guard);
+  assert.match(recovery, /do\s+not run target-SDK repairs against that rolled-back tree/);
+  assert.match(recovery, /acquire --destination "<repair_dir>" --host-version "<exact-host-version>"/);
+  assert.match(recovery, /probe's Expo version\s+matches the target/);
+  assert.match(recovery, /node "<probe-expo-cli>" install <affected-packages> --fix --npm/);
+  assert.match(recovery, /from the probe's directory/);
+  assert.match(recovery, /Never copy the probe's lock or\s+`node_modules` into the app/);
+  assert.match(recovery, /test copy, then retry the Host transaction/);
+  assert.match(recovery, /export --platform android/);
+  assert.match(recovery, /export --platform ios/);
+  assert.match(recovery, /separate `expo-doctor` package at\s+the Host's pinned version/);
+});
+
+test('upgrade commands are shell-portable and exclude native build tooling', () => {
+  const commands = [
+    ...shellBlocks(updates, 'text').filter(block => /^(?:node|npm) /m.test(block)),
+    ...[...updates.matchAll(/`([^`\r\n]+)`/g)]
+      .map(match => match[1]).filter(command => /^(?:node|npm|npx|copilot|claude) /.test(command)),
+  ];
+  assert.ok(commands.some(command => command.startsWith('npm outdated ')));
+  assert.ok(commands.some(command => command.includes('snapshot-native')));
+  for (const command of commands) {
+    assert.doesNotMatch(command, /\$\{|\$\(|&&|\|\||\s[<>]\s|\\\s*$/m, command);
+    assert.doesNotMatch(command, /(?:^|\s)(?:mkdir|cp|rm|sed|grep|cd|brew|pod|xcrun|xcodebuild|xattr|codesign|prebuild)(?:\s|$)/, command);
+    assert.doesNotMatch(command, /'<[^>]+>'/, command);
+    if (command.includes('.js')) assert.match(command, /^node "/);
+  }
+  assert.equal(shellBlocks(updates, 'bash').length, 0);
+  assert.match(updates, /set each\s+process's working directory explicitly/);
+  assert.match(updates, /UTF-8 output files and cleanup, not shell utilities or\s+redirection/);
+  assert.match(updates, /Do not run native\s+prebuild, CocoaPods, Xcode or platform builds in this skill/);
+  assert.match(updates, /Android\/iOS\s+JavaScript exports are portable and still required/);
 });
 
 test('local workflows carry unverified compatibility without gating installation or startup', () => {
@@ -106,13 +194,13 @@ test('individual package failures allow approved repairs or safe skipping, not i
 
 test('JavaScript updates retain approval and audit safeguards without native bumps', () => {
   assert.match(updates, /Skip package.*recommended default/);
-  assert.match(updates, /validate-mobile-files\.js --upgrade-only/);
+  assert.match(updates, /validate-mobile-files\.js" --upgrade-only/);
   assert.equal((updates.match(/npm outdated --json --depth=0/g) || []).length, 1);
   assert.doesNotMatch(updates, /Run `npm install --ignore-scripts`/);
   assert.match(updates, /installed transitive closure adds native code/);
   assert.match(updates, /isDirect: true/);
   assert.match(updates, /Ignore string-only `via` rollups/);
-  assert.match(updates, /Never run `npx expo install --fix`/);
+  assert.match(updates, /SDK\/native alignment belongs to Step 2/);
   for (const checkpoint of [
     'check_mobile_app_plugin_version', 'update_native_host_dependency',
     'update_microsoft_dependencies', 'update_remaining_npm_dependencies',
@@ -125,10 +213,10 @@ test('JavaScript package updates check installed native drift before accepting c
   const install = javascript.indexOf('Install with `--ignore-scripts`');
   const check = javascript.indexOf(' check-native ');
   assert.ok(snapshot >= 0 && snapshot < install && install < check);
-  const commands = shellBlocks(javascript);
+  const commands = shellBlocks(javascript, 'text');
   assert.equal(commands.length, 2);
-  assert.match(commands[0], /snapshot-native[\s\S]*--project-root '<working_dir>'/);
-  assert.match(commands[1], /check-native[\s\S]*--baseline '<working_dir>\/\.tmp\/dependency-maintenance\/native-before\.json'/);
+  assert.match(commands[0], /snapshot-native[\s\S]*--project-root "<working_dir>"/);
+  assert.match(commands[1], /check-native[\s\S]*--baseline "<working_dir>\/\.tmp\/dependency-maintenance\/native-before\.json"/);
   assert.match(javascript, /A failed snapshot blocks installation/);
   assert.match(javascript, /Do not recapture the\s+baseline after installation/);
   assert.match(javascript, /including `check-native`, restore that package's snapshot/);
@@ -153,8 +241,9 @@ test('shared failure guidance cannot override release-owned dependency and Babel
   const failures = shared.slice(start, end);
   assert.match(failures, /existing configured registry/);
   assert.match(failures, /Do not switch registries/);
-  assert.match(failures, /never run `expo install --fix`/);
-  assert.match(failures, /approved same-lock recovery/);
+  assert.match(failures, /Expo `install --fix` recovery in the test copy/);
+  assert.match(failures, /approved recovery/);
+  assert.match(failures, /selected Host's dependency contract/);
   assert.match(failures, /Do not append `react-native-reanimated\/plugin`/);
   assert.doesNotMatch(failures, /Run `npx --no-install expo install --fix`|Likely an internal-feed-only package/);
 
@@ -178,7 +267,7 @@ test('shared failure guidance cannot override release-owned dependency and Babel
 test('requested Metro smoke tests distinguish bundle compilation from runtime behavior', () => {
   assert.match(updates, /a responding `\/status` endpoint alone does not verify bundling/);
   assert.match(updates, /load the intended route and exercise the customer\s+workflow/);
-  assert.match(updates, /Report bundle and runtime results separately/);
+  assert.match(updates, /Report bundle and\s+runtime results separately/);
   assert.match(updates, /do not fabricate\s+environment\/auth configuration/);
 });
 

@@ -426,7 +426,8 @@ test('production workflows use published packages without advertising retired di
   assert.equal(fs.existsSync(path.join(pluginRoot, 'shared/mobile-releases.json')), false);
   const lifecycle = read('shared/references/mobile-release-lifecycle.md');
   assert.match(lifecycle, /source manifest[\s\S]{0,120}not evidence of a[\s\S]{0,10}matching binary/);
-  assert.match(lifecycle, /`--no-install` separately/);
+  assert.match(lifecycle, /Do not use `--no-install` to simulate a completed migration/);
+  assert.match(lifecycle, /repairs incomplete installations when the file plan is empty/);
   assert.doesNotMatch(lifecycle, /stage-diagnostic/);
   assert.match(lifecycle, /diagnostic artifact mode is retired/);
   assert.doesNotMatch(lifecycle, /--diagnostic-artifacts|diagnostic-57-v1/);
@@ -443,45 +444,45 @@ test('production workflows use published packages without advertising retired di
 test('upgrade rehearsals preserve source config context and require reviewed override resolutions', () => {
   const skill = read('skills/check-updates/SKILL.md');
   const lifecycle = read('shared/references/mobile-release-lifecycle.md');
-  assert.match(skill, /restore-preview --project-root '<working_dir>' --preview-root '<preview_dir>'/);
-  assert.match(skill, /Never run bare `npm ci`/);
-  assert.match(skill, /check-sdk --project-root '<preview_dir>'/);
-  assert.match(skill, /check-sdk --project-root '<working_dir>'/);
+  assert.match(skill, /restore-preview --project-root "<working_dir>" --preview-root "<preview_dir>"/);
+  assert.match(skill, /Never run bare\s+`npm ci`/);
+  assert.match(skill, /check-sdk --project-root "<preview_dir>"/);
+  assert.match(skill, /check-sdk --project-root "<working_dir>"/);
   assert.match(skill, /Expo compatibility, Expo Doctor, TypeScript and platform bundles are mandatory/);
   assert.match(skill, /any failure blocks application/);
   assert.match(skill, /Do not run strict app admission/);
   assert.doesNotMatch(skill, /resolve-mobile-release\.js[^\n]*--upgrade-only/);
   assert.doesNotMatch(skill, /`npx --no-install expo install --check`/);
-  for (const source of [skill, lifecycle]) {
-    assert.match(source, /restore-preview/);
-    assert.match(source, /EXPO_OFFLINE=1/);
-    assert.match(source, /installed SDK|frozen\s+SDK/);
-    assert.match(source, /source dependencies from its\s+copied manifest/);
-    assert.match(source, /target-reference `NODE_PATH`/);
-    assert.match(source, /source dependency context/);
-    assert.match(source, /(?:Package override conflicts are blocking|override is a blocking preview)/);
-    assert.match(source, /approve?[\s\S]{0,45}(?:exact resolution|exact override resolution)|approval for the[\s\S]{0,30}exact resolution/);
-    assert.match(source, /EOVERRIDE/);
-    assert.match(source, /[Tt]est-fixture-only/);
-  }
+  assert.match(skill, /EXPO_OFFLINE=1/);
+  assert.match(skill, /installed SDK/);
+  assert.match(skill, /source dependencies from its copied manifest/);
+  assert.match(skill, /target-reference `NODE_PATH` for the source dependency context/);
+  assert.match(skill, /override conflicts \(`EOVERRIDE`\), obtain approval for the exact\s+resolution/);
+  assert.match(lifecycle, /check-updates` Step 2/);
+  assert.match(lifecycle, /single upgrade procedure/);
+  assert.match(lifecycle, /Review customer override conflicts\s+before proceeding/);
 });
 
 test('upgrade skills reuse the verified external host CLI rather than duplicating installation', () => {
   const skill = read('skills/check-updates/SKILL.md');
   const lifecycle = read('shared/references/mobile-release-lifecycle.md');
   for (const source of [skill, lifecycle]) {
-    assert.match(source, /mobile-template-lifecycle\.js acquire/);
-    assert.match(source, /bin\["upgrade-template"\]/);
-    assert.match(source, /strict `npm install`/);
-    assert.match(source, /(?:complete manifest migration|complete configuration and manifest migration)/);
+    assert.match(source, /mobile-template-lifecycle\.js"? acquire/);
     assert.doesNotMatch(source, /guarded lock regeneration|checks retained\s+direct dependency versions/);
-    assert.match(source, /producer fix/);
-    assert.match(source, /Player.build scripts|Player-build scripts/);
   }
+  assert.match(skill, /bin\["upgrade-template"\]/);
+  assert.match(skill, /Host composes all migrations before installing the final target/);
+  assert.match(lifecycle, /installation after the complete manifest migration/);
+  assert.match(skill, /producer fix/);
+  assert.match(skill, /Player-build scripts/);
   assert.match(skill, /separate private tooling installation/);
-  assert.match(skill, /not by installing it into the old app's dependency graph/);
   assert.match(skill, /same verified reference host CLI/);
-  assert.match(skill, /never[\s\S]{0,90}delete the app's lock or `node_modules`/);
+  assert.match(skill, /Never copy a tooling\/template lock into\s+the app or implement a second installer/);
   assert.doesNotMatch(skill, /Install the \*\*exact reviewed target host\*\* only in the disposable copy/);
-  assert.match(lifecycle, /Published migrations use the host-owned strict npm installer/);
+  const admission = lifecycle.slice(lifecycle.indexOf('### Strict native admission'),
+    lifecycle.indexOf('### Host-driven upgrade rehearsal'));
+  assert.match(admission, /not the Host-owned upgrade transaction/);
+  const upgrade = lifecycle.slice(lifecycle.indexOf('### Host-driven upgrade rehearsal'));
+  assert.match(upgrade, /Do not require a current customer lock, template-lock equality or frozen registry\s+transitives/);
+  assert.match(upgrade, /helper owns tooling integrity\/lock handling, not customer lock policy/);
 });

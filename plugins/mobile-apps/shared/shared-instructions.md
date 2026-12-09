@@ -528,7 +528,7 @@ retry. For authentication failures:
 | Condition | Action |
 | --- | --- |
 | `404` for a selected Microsoft package or dependency | Verify the exact requested version and access through the app's existing configured registry. Published Microsoft packages are not necessarily private-feed-only. Do not switch registries, guess credentials, or replace the selected version. Report unavailable publication versus authentication/network failure separately. |
-| Peer-dep mismatch from Expo SDK | Diagnose the installed SDK and locked dependency graph. Preserve release pins; never run `expo install --fix` or force peer resolution. Use the owning workflow's approved same-lock recovery for a broken installation, or `/check-updates` for a coordinated release change. |
+| Peer-dep mismatch from Expo SDK | Diagnose the installed SDK and dependency graph. Use the owning workflow's approved recovery for a broken installation, or `/check-updates` for a coordinated release change and Expo `install --fix` recovery in the test copy. Respect the selected Host's dependency contract; do not force peer resolution. |
 | Reanimated or Worklets fails after installation | Inspect the installed versions and the selected release's Babel/preset contract. Do not append `react-native-reanimated/plugin`, replace Host-owned Babel configuration, or patch a package based only on the symptom. Use `/debug-app` to distinguish app configuration, installation, and package defects. |
 
 ### Native run or web run failures

@@ -160,6 +160,10 @@ Git checkout or the plugin's bundled template. Package archive inspection keeps
 the archive and extraction in one private scratch directory for Windows drive
 safety, rejects links and unsafe paths, and removes scratch on success or failure.
 
+### Strict native admission
+
+The following inventory checks apply to creation, native-feature admission and
+deployment, not the Host-owned upgrade transaction described below.
 For hosts advertising a versioned offline contract, the installed SDK's exact
 version and integrity must match the selected published template lock. Its host
 and React Native peers, runtime family, offline-contract version, Hermes/New
@@ -179,77 +183,40 @@ writes. Offline synchronization, disconnected cold launch and database upgrades
 need separate device tests. A source manifest or profile is not evidence of a
 matching binary.
 
-Use the **verified reference installation's target host CLI** for rehearsal, not
-an older app's host or an invented target. Resolve its real `package.json`
-`bin["upgrade-template"]` path. Restore the preview's source dependencies from its
-copied manifest with strict, script-disabled `npm install --no-save` and the exact
-installed source Host before reading inherited TypeScript configurations.
-Verify the restored Host version so source ranges cannot overshoot the selected
-repair. Keep the copied manifest and lock unchanged, even when stale or absent;
-the source files and dependency tree remain untouched.
-For a standalone npm app, use `mobile-template-lifecycle.js restore-preview
---project-root '<working_dir>' --preview-root '<preview_dir>'` with a snapshot
-outside the source app. It verifies disjoint canonical paths and unchanged inputs,
-preserves npm configuration, and binds `npm install` to the preview's explicit prefix.
-The final migrated install reconciles the customer lock; include that in the full diff.
-Never rely on a previous shell's `cd` or run bare installs during preview setup.
-Unsupported workspace/package-manager layouts require review, not a fallback install.
-When the selected template lock contains the exact target Host and its published
-integrity, the isolated tooling install uses that template's dependency declarations,
-overrides, and locked registry packages with `npm ci`. This freezes indirect and
-optional peer versions as well as direct dependencies. A lock mismatch or failed
-`ci` blocks that installation; it does not trigger an unlocked retry. A compatible
-template can still predate a same-runtime Host repair: in that case the helper
-uses the target Host's managed dependencies and overrides with strict `npm install`
-instead of running the older locked CLI. Both paths keep package scripts disabled.
-Run the independent Expo check with `mobile-template-lifecycle.js check-sdk
---project-root '<app_dir>'`, in both rehearsal and approved application. It runs
-the app's installed CLI in that app's directory with `EXPO_OFFLINE=1` scoped only
-to the explicit SDK version check. This still rejects incompatible dependencies
-against the installed SDK's bundled versions; it does not skip validation or
-adopt newer online recommendations. Keep npm installation, Expo Doctor,
-configuration, TypeScript and bundle checks in their normal environment.
-Do not use target-reference `NODE_PATH` instead of the source dependency context.
-Preview the complete chain with `--project '<preview_dir>' --dry-run`, then apply
-the approved clean plan with the same CLI and its normal validated installation.
-An intermediate write-only operation must use `--no-install` separately; it
-does not advance state and is not completed migration.
+### Host-driven upgrade rehearsal
 
-An incompatible retained direct-dependency override is a blocking preview, not
-permission to delete a customer pin or bypass npm `EOVERRIDE`. Review and approve
-the exact override resolution, then rerun the preview. Keep test-fixture-only
-pins distinguishable from genuine customer customizations.
-Published migrations use the host-owned strict npm installer after the complete
-manifest migration. npm reconciles the customer's lock, not a template lock.
-A broken published CLI requires a producer fix; do not locally
-rewrite first-party packages or use Player-build scripts to repair an app.
-After the transaction, recheck the final target requirements and run changed-file
-validation against the reviewed aggregate diff.
+Follow [`/check-updates` Step 2](../../skills/check-updates/SKILL.md#step-2-offer-a-coordinated-native-release-or-host-repair)
+for the single upgrade procedure: select a published Host, rehearse, validate,
+then apply the approved diff. The Host updates Expo/RN, relevant
+`@microsoft/power-apps-native-*` packages and template state together.
+Use `restore-preview` for source dependency context and
+`mobile-template-lifecycle.js acquire` for the separate target tooling installation;
+the helper owns tooling integrity/lock handling, not customer lock policy.
 
-During the Host-owned native migration/repair in `/check-updates` Step 2, do not
-run strict app-lock or installed-package/native inventory admission. The host
-CLI owns installation; re-run its published plan
-and require `current` to confirm the target host/template/runtime requirements.
-Pass `--upgrade-only` to changed-file validation to retain file/package policies
-without duplicating npm's dependency checks. Expo compatibility, Expo Doctor,
-TypeScript and platform bundles are mandatory, blocking checks. Fingerprint
-differences are warnings only; Player/Wrap compatibility remains unverified.
-Strict creation, native feature and deployment admission are unchanged.
+Do not require a current customer lock, template-lock equality or frozen registry
+transitives. The Host owns supported-input validation, final graph resolution and
+installation after the complete manifest migration; never transplant a reference
+lock or add a second resolver/admission gate. Review customer override conflicts
+before proceeding. Do not use `--no-install` to simulate a completed migration.
+Normal apply repairs incomplete installations when the file plan is empty.
+Even `kind: "current"` is metadata only; always rehearse normal CLI apply rather
+than treating it as proof of installation health.
 
-Ordinary JavaScript-only updates in Steps 3 and 4 have a separate boundary:
-run `mobile-template-lifecycle.js snapshot-native --project-root '<working_dir>' --baseline '<saved-native-before.json>'`
-before the approved installation, then `check-native --project-root '<working_dir>' --baseline '<saved-native-before.json>'`
-afterward. The comparison uses the app's own installed native package paths,
-identities, versions and manifest digests, native declarations and protected
-requirements. It does not compare the app to a reference template lock or claim
-Player compatibility. Any drift, unreadable baseline or failed check requires
-the package-scoped rollback. Store the snapshot in the app's recovery directory;
-creation refuses an existing file or a directory resolving outside the app.
-Never use `--upgrade-only` or `--requirements-only`
-alone as proof that a JavaScript update did not introduce native dependencies.
+During the Host-owned native migration/repair, use `--upgrade-only` for changed-file
+validation instead of strict app-lock/native-inventory admission. Reuse successful
+Host checks, rerunning those affected by repairs; Expo compatibility, Expo Doctor,
+TypeScript and platform bundles remain required. Confirm the final published plan
+is `current`. Fingerprints remain warnings, not binary-compatibility evidence.
 
-A failed upgrade check pauses application, not diagnosis. Follow the
-[`/check-updates` repair loop](../../skills/check-updates/SKILL.md#explain-choices-clearly-and-work-through-fixable-problems).
+Use the [Expo recovery steps](../../skills/check-updates/SKILL.md#follow-expos-upgrade-and-recovery-steps)
+for app-owned fixes, not local package patches or maintainer release scripts.
+Use target-matched Expo tooling; after rollback, obtain dependency recommendations
+in a disposable target probe, not the restored source SDK.
+Upgrade commands use Node.js/npm across Windows, Linux and macOS; native
+regeneration, CocoaPods and platform builds belong to a separate workflow.
+For individual JavaScript-only updates, follow Steps 3-4's `snapshot-native` /
+`check-native` comparison against the app's own installation, not a template lock.
+Strict creation, native-feature and deployment admission remain unchanged.
 
 Compare app requirements with the actual supported counters of a selected Player
 when available. A mismatch requires a matching binary or an approved migration,
@@ -284,9 +251,8 @@ upgrades never silently replace or delete them.
 Use `/check-updates` for the full approval/rollback workflow. Its read-only
 decision helper runs even if `npm outdated` reports no host update:
 
-```bash
-node "${PLUGIN_ROOT}/scripts/mobile-template-lifecycle.js" plan \
-  --project-root '<working_dir>' --host-version "<exact-host-version>"
+```text
+node "<PLUGIN_ROOT>/scripts/mobile-template-lifecycle.js" plan --project-root "<working_dir>" --host-version "<exact-host-version>"
 ```
 
 An equal supported target is valid. A stale template still needs migrations
