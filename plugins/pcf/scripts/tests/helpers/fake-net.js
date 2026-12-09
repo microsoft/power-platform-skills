@@ -6,10 +6,10 @@
 // request's 'error' event, which for a host that does not resolve is
 //   Error: getaddrinfo ENOTFOUND contoso.crm.dynamics.com   (code 'ENOTFOUND', syscall 'getaddrinfo')
 // The command under test runs its own code end to end — the SDK, its transport, the printer — over answers the test chose:
-//   PCF_FAKE_NET_ROUTES  JSON array of { match, status, body } (or { match, status, text }, or { match, fail: true }): the first route whose
-//                        `match` (a regular expression) is found in "<METHOD> <decoded path>" answers; `body` is sent as JSON, `text` as it is,
-//                        as text/plain (a gateway or proxy page, not a Dataverse error). Every other request,
-//                        and a route with `fail`, fails as a host that does not resolve: the network is never reached.
+//   PCF_FAKE_NET_ROUTES_FILE  path to a UTF-8 JSON array of { match, status, body } (or { match, status, text }, or { match, fail: true }).
+//                             The first route whose `match` (a regular expression) is found in "<METHOD> <decoded path>" answers;
+//                             `body` is sent as JSON, `text` as it is, as text/plain (a gateway or proxy page, not a Dataverse error).
+//                             Every other request, and a route with `fail`, fails as a host that does not resolve: the network is never reached.
 //   PCF_FAKE_NET_SUFFIX  appended to that failure's message: a test plants a value there to see what a command prints of it.
 //   PCF_FAKE_NET_LOG     a file each request is appended to, one "<METHOD> <host><path>" line, so a test can count what was sent.
 const fs = require('node:fs');
@@ -19,7 +19,7 @@ const https = require('node:https');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 
-const routes = JSON.parse(process.env.PCF_FAKE_NET_ROUTES || '[]').map((route) => ({ ...route, re: new RegExp(route.match) }));
+const routes = JSON.parse(fs.readFileSync(process.env.PCF_FAKE_NET_ROUTES_FILE, 'utf8')).map((route) => ({ ...route, re: new RegExp(route.match) }));
 
 function notFound(hostname) {
   const suffix = process.env.PCF_FAKE_NET_SUFFIX ? ` ${process.env.PCF_FAKE_NET_SUFFIX}` : '';

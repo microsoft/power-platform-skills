@@ -116,6 +116,14 @@ function resolveOnPath(env, name, platform = process.platform) {
   return null;
 }
 
+function writeFakeNetRoutes(root, routes) {
+  // FormXML can exceed the launch budget. Keep the same JSON in this run's
+  // private directory, outside the folders scanned for outputs.
+  const file = path.join(root, 'routes.json');
+  fs.writeFileSync(file, JSON.stringify(routes), 'utf8');
+  return file;
+}
+
 function spawnFakeCli(args, options) {
   // Enforce Linux's 128 KiB per-string limit even on hosts that accept larger
   // fixtures. Leave headroom for pointer overhead and the host's exec limit.
@@ -142,4 +150,4 @@ function spawnFakeCli(args, options) {
   return require('node:child_process').spawnSync(process.execPath, args, options);
 }
 
-module.exports = { fakeCliEnv, resolveOnPath, spawnFakeCli };
+module.exports = { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes };

@@ -30,7 +30,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { fakeCliEnv, resolveOnPath, spawnFakeCli } = require('./helpers/fake-cli.js');
+const { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes } = require('./helpers/fake-cli.js');
 const { composedJson } = require('../host/output-redaction.js');
 const { scrubSecrets } = require('../lib/pcf-error-text.js');
 const {
@@ -81,7 +81,7 @@ function filesUnder(dir, out = new Map(), root = dir) {
 function run(script, args, { routes = [], suffix, pac, setup, preload, token = TOKEN, toFiles = false, encoding = 'utf8' } = {}) {
   const root = makeTempDir('pcf-credential-sinks-');
   const { env, cli } = fakeCliEnv(root, {
-    PCF_FAKE_NET_ROUTES: JSON.stringify(routes),
+    PCF_FAKE_NET_ROUTES_FILE: writeFakeNetRoutes(root, routes),
     PCF_FAKE_NET_LOG: path.join(root, 'requests.log'),
     PCF_FAKE_AZ_TOKEN: token,
     ...(suffix ? { PCF_FAKE_NET_SUFFIX: suffix } : {}),

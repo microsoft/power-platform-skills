@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { fakeCliEnv, resolveOnPath, spawnFakeCli } = require('./helpers/fake-cli.js');
+const { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes } = require('./helpers/fake-cli.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const FAKE_NET = path.join(__dirname, 'helpers', 'fake-net.js');
@@ -63,7 +63,7 @@ function run(script, args, { token = false, suffix, routes = [], base, roots } =
   const log = path.join(root, 'requests.log');
   const { env, cli } = fakeCliEnv(root, {
     PCF_FAKE_NET_LOG: log,
-    PCF_FAKE_NET_ROUTES: JSON.stringify(routes),
+    PCF_FAKE_NET_ROUTES_FILE: writeFakeNetRoutes(root, routes),
     ...(token ? { PCF_FAKE_AZ_TOKEN: TOKEN } : {}),
     ...(suffix ? { PCF_FAKE_NET_SUFFIX: suffix } : {}),
   }, base);
