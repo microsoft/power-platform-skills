@@ -110,6 +110,6 @@ It names no table, column, connector, or service: the data model gate maps it to
 The graph is complete when each of these holds; the renderer checks the mechanical ones, and you check the rest:
 
 - Every brief feature is a screen, a control on one, or a contract operation a screen calls.
-- The primary entity has a list and a detail, and every operation in the contract has a screen that calls it.
+- Every primary entity has a clear workflow path (add a dedicated Detail or Form screen only when the workflow actually needs one — prefer inline actions/sheets over unnecessary CRUD screens), and every operation in the contract has a screen that calls it.
 - Every `opens` target exists, and every route declares the params its senders pass.
 - Every device action is called by the screen its line names, and that screen lists the capability.
