@@ -509,13 +509,13 @@ test('REAL BUNDLE: what a run is, read again under the pages lease, refuses it w
 // ── A turn bound while the retired v1 SDK compiled pages ──
 
 // The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded it while the
-// plugin still vendored it. History: it can never change, and it is recorded again in fixtures/sdk-v1-slice-trail.json, which is checked below.
+// plugin still vendored it. History: it can never change, and it is recorded again in fixtures/sdk-route-trail.recorded.json, which is checked below.
 const RETIRED_V1_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(VENDOR, file), 'utf8'));
 
 test('the retired v1 bundle\'s digest the engine recognises is the one recorded when that bundle was vendored', () => {
-  const recorded = require('./fixtures/sdk-v1-slice-trail.json').description.match(/bundle sha256 ([0-9a-f]{64})/);
+  const recorded = require('./fixtures/sdk-route-trail.recorded.json').description.match(/bundle sha256 ([0-9a-f]{64})/);
   assert.ok(recorded, 'the slice trail records the retired bundle\'s digest');
   assert.strictEqual(RETIRED_V1_SHA256, recorded[1]);
   const engine = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'compiler-identity.js'), 'utf8');

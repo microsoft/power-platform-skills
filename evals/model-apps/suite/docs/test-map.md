@@ -1267,7 +1267,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - golden
     - `scripts/tests/schedule-replay-host.test.js`
     - `scripts/tests/schedule-replay-pid.test.js`
-    - `scripts/tests/sdk-facade-slice.test.js`
+    - `scripts/tests/sdk-routes.test.js`
 
 ### support
 

@@ -1,5 +1,5 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
-const { PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -201,6 +201,18 @@ test('the refresh reads a job log\'s top-level test times into seconds per file,
   assert.match(readLog(log.split('\r\n').slice(0, -1).join('\n'), titlesOf).error, /has no end/);
   assert.strictEqual(readLog('✔ a one (2ms)', titlesOf).error, 'it has no "=== plugin node:test" section');
   assert.strictEqual(serialize({ seconds: { a: 1 } }), '{\n  "seconds": {\n    "a": 1\n  }\n}\n');
+});
+
+// The record and the test files are the suite's (TESTS_ROOT), not the plugin's: the refresh read both under plugins/model-apps, where
+// neither is since the suite moved out of the plugin, so a refresh and a --check stopped with ENOENT before reading any log.
+test('the refresh reads the record and each test file\'s titles from the suite, where they are', () => {
+  const { rebuild } = require('./helpers/test-durations-refresh.js');
+  const log = ['=== plugin node:test (1 files) ===', '✔ the refresh reads the record and each test file\'s titles from the suite, where they are (2000ms)', 'ℹ duration_ms 2000'].join('\n');
+  assert.deepStrictEqual(rebuild(['scripts/tests/run-tests.test.js'], [{ name: 'local.log', text: log }], {}).record.seconds, { 'scripts/tests/run-tests.test.js': 2 });
+  const check = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'test-durations-refresh.js'), '--check'], { cwd: TESTS_ROOT, encoding: 'utf8', timeout: 60000 });
+  assert.ifError(check.error);
+  assert.deepStrictEqual([check.status, check.stderr], [0, ''], check.stdout);
+  assert.match(check.stdout, /^predicted minutes of each of 4 parts on the slowest system: .*\nthe record is fresh\n$/);
 });
 
 test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {

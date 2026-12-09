@@ -48,7 +48,7 @@ const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 
 // Every option the scripts pass to createMakerSdk, and where its effect is pinned. Alphabetical, one per line.
 const SKILL_FACTORY_OPTIONS = {
-  callEntryOf: 'scripts/tests/gate-claim-ownership.test.js — the SDK of a gate run opens each of its own calls at the client\'s call entry; sdk-facade-slice.test.js — without it an ungated client is touched as before',
+  callEntryOf: 'scripts/tests/gate-claim-ownership.test.js — the SDK of a gate run opens each of its own calls at the client\'s call entry; sdk-routes.test.js — without it an ungated client is touched as before',
   createRecovery: 'form-create-recovery-real-bundle.test.js — a lost-answer Main form create is adopted with it, and halts without it',
   httpClient: 'every real-bundle test — the transport',
   instanceUrl: 'every real-bundle test — the environment the requests go to',
