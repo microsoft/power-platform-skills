@@ -66,3 +66,38 @@ test('app.plan in a bare V8 context: a plan body that reaches a Node global fail
   assert.match(JSON.stringify(there.envelope.error), /process is not defined/);
   assert.notDeepEqual(there, onNode);
 });
+
+// What app.plan validates is its own copy of the spec, as a port may have left it: a port is the host's code, and is handed that copy
+// before validation. So a public engine — either call form, even with a LocalInputs the host made, naming every port it has — checks
+// each sample row against the table's options as they are when that row is read. Here the port gives row 1 a getter that renames the
+// option 'Open' to 'New' as the row is read; row 2, written 'New', then names a declared option, and the only finding is row 0's.
+test('app.plan through a public engine reads each sample row against the options as they are then, whatever the host hands', async () => {
+  const { LocalInputs } = require('../../../../../plugins/model-apps/engine/support/local-inputs.js');
+  const { PLAN_PORTS } = require('../../../../../plugins/model-apps/engine/contract/app-plan-ports.js');
+  const spec = planSpec();
+  spec.entities[0].columns = [{ schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open'] }];
+  spec.sampleData = { contoso_Task: [null, { contoso_Name: 'A', contoso_state: 'Open' }, { contoso_Name: 'B', contoso_state: 'New' }] };
+  const files = {
+    ...planFiles({ build: () => answer() }),
+    assertConfigurationCreatesClear: (dir, { spec: own }) => {
+      Object.defineProperty(own.sampleData.contoso_Task[1], 'contoso_state', {
+        enumerable: true, configurable: true, get() { own.entities[0].columns[0].options[0] = 'New'; return 'Open'; },
+      });
+    },
+  };
+  const inputs = () => new LocalInputs({ readOnlyPorts: PLAN_PORTS.files.map((method) => `files.${method}`) });
+  const forms = {
+    'one argument': (owned) => nodeEngine.createEngine({ profile: 'local', diagnostics: 'full', url: SERVICES.url, pluginVersion: SERVICES.facts.pluginVersion, files, inputs: owned }),
+    'two arguments': (owned) => nodeEngine.createEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES, diagnostics: 'full', ownedInputs: owned }),
+  };
+  for (const [form, make] of Object.entries(forms)) {
+    const owned = inputs();
+    const input = { spec: JSON.parse(JSON.stringify(spec)), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false, nonInteractive: true } };
+    owned.add(input);
+    const envelope = await make(owned).run({ op: 'app.plan', input });
+    assert.deepEqual(envelope, {
+      ok: true, op: 'app.plan', warnings: [],
+      result: { ok: false, payload: { ok: false, errors: ["sampleData['contoso_Task'][0] must be an object mapping column names to values, got null"] } },
+    }, form);
+  }
+});

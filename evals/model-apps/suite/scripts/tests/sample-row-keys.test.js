@@ -187,6 +187,118 @@ test('the dry run (the plan) refuses each kind before it reads a token or sends 
   }
 });
 
+// ---- How often validation builds a table's choice index ----------------------------------------------------------------------------
+// The validator reads a table's sample rows twice: once to decide the key a re-run finds them by (each row resolved as the loader
+// resolves it), once to check each Choice / MultiChoice value is a declared option. Each traversal needs the table's choice-value map
+// and its set of MultiChoice columns. The command line's dry run validates app.plan's own copy of a spec it parsed from text, which no
+// caller's code can reach between the copy and the check, so there each traversal builds them once, however many rows the table has.
+// Everywhere else (a direct call of the contract, an engine a host made) they are built for each row, as they always were.
+const CHOICE_TABLE = (rows) => ({
+  schemaVersion: 2,
+  solution: { uniqueName: 'contoso', displayName: 'Contoso', publisherPrefix: 'contoso' },
+  app: { name: 'Tickets' },
+  entities: [{
+    schemaName: 'contoso_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
+    columns: [
+      { schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open', 'Closed'] },
+      { schemaName: 'contoso_tags', displayName: 'Tags', type: 'MultiChoice', options: ['Red', 'Green', 'Blue'] },
+    ],
+  }],
+  relationships: [],
+  sampleData: { contoso_ticket: rows },
+  appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_ticket', title: 'Tickets' }] }] }] },
+});
+// `count` rows, each a record with a unique name; the first one's state is not an option, so the dry run stops at validation.
+const choiceRows = (count) => Array.from({ length: count }, (_, i) => ({
+  contoso_name: `T${i}`, contoso_state: i === 0 ? 'Nope' : (i % 2 ? 'Open' : 'Closed'), contoso_tags: i % 3 ? 'Red,Blue' : 'Green',
+}));
+const COUNT_PRELOAD = path.join(__dirname, 'helpers', 'sample-index-count-preload.js');
+
+test("the command line's dry run builds each choice index once per traversal of a table's rows, with 1 row and with 1,000", () => {
+  const dir = makeTempDir('sample-index-count-');
+  for (const count of [1, 1000]) {
+    const out = path.join(dir, `counts-${count}.json`);
+    const r = runScript('build-model-app.js', ['--env', ENV, '--spec', (d) => `@${path.join(d, 'app-spec.json')}`, '--sample-data'], {
+      files: { 'app-spec.json': JSON.stringify(CHOICE_TABLE(choiceRows(count))) },
+      // Beside whatever the suite's runner already preloads (its NODE_OPTIONS), so that watch still covers this process too.
+      env: { NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require "${COUNT_PRELOAD.replace(/\\/g, '/')}"`].filter(Boolean).join(' '), SAMPLE_INDEX_COUNT_OUT: out },
+    });
+    assert.equal(r.status, 1, `${count} rows: ${r.stderr}`);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      ok: false, errors: ["sampleData['contoso_ticket']: value 'Nope' for choice column 'contoso_state' is not a declared option label"],
+    }, `${count} rows`);
+    assert.deepEqual([r.requests, r.tokenReads], [[], { dataverse: 0, powerApps: 0 }], `${count} rows: nothing was read or sent`);
+    // Two traversals (the key, the tokens), each with its own map and its own set.
+    assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')), { map: 2, set: 2 }, `${count} rows`);
+  }
+});
+
+const contract = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'app-spec.js'));
+const { facts: hostFacts } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+const VALIDATORS = [['the general validator', contract.validateAppSpec], ["the command line's plan-copy validator", contract.validateStockBuildCliPlanCopyInternal]];
+const stateTable = (columns, extra = {}) => ({
+  schemaName: 'contoso_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, ...extra, columns,
+});
+const stateSpec = (entity, rows) => ({ ...CHOICE_TABLE(rows), entities: [entity] });
+
+test('outside that route each sample row is resolved against the options as they are when it is read', () => {
+  // Row 0's state is a getter that renames the option 'Open' to 'New' as the row is read, and answers 'Open'; row 1 is written 'New'.
+  const rows = () => {
+    const state = { schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open'] };
+    const row = { contoso_name: 'A' };
+    Object.defineProperty(row, 'contoso_state', { enumerable: true, get() { state.options[0] = 'New'; return 'Open'; } });
+    return { entity: stateTable([state]), rows: [row, { contoso_name: 'B', contoso_state: 'New' }] };
+  };
+  let { entity, rows: written } = rows();
+  assert.deepEqual(contract.sampleRowsResolved(entity, written, {}).map((r) => r.contoso_state), [100000000, 100000000]);
+  // Keyed on the state, the two rows are one option twice.
+  ({ entity, rows: written } = rows());
+  entity.alternateKeys = [{ schemaName: 'contoso_statekey', displayName: 'State', columns: ['contoso_state'] }];
+  assert.equal(contract.sampleRowKeyResolved(entity, written, {}).problem.kind, 'duplicate');
+  // The batch helper resolves its rows with one index, as it always did: the loader hands it rows already read.
+  ({ entity, rows: written } = rows());
+  assert.deepEqual(contract.resolveSampleRecords(entity, written, {}).map((r) => r.contoso_state), [100000000, 'New']);
+});
+
+test('a row whose resolution fails is kept as written, and the next row resolves: in both validators', () => {
+  // The table's columns throw once, the first time a row's resolution reads them; every other read answers them.
+  const make = () => {
+    let thrown = 0;
+    const columns = [{ schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open', 'Closed'] }];
+    const entity = stateTable(undefined, { alternateKeys: [{ schemaName: 'contoso_statekey', displayName: 'State', columns: ['contoso_state'] }] });
+    Object.defineProperty(entity, 'columns', {
+      enumerable: true,
+      get() {
+        if (thrown === 0 && /\bat (?:resolveSampleRecords|sampleRecordResolver) /.test(new Error().stack)) { thrown += 1; throw new Error('not now'); }
+        return columns;
+      },
+    });
+    const spec = stateSpec(entity, [{ contoso_state: 'Closed' }, { contoso_state: 100000001 }, { contoso_state: 'Open' }, { contoso_state: 100000000 }]);
+    return { spec, thrown: () => thrown };
+  };
+  // Row 0 kept as written ('Closed', not the 100000001 of row 1); rows 1-3 resolved, so 'Open' is row 3's 100000000.
+  const finding = "sampleData['contoso_ticket']: duplicate contoso_state value '100000000' in rows 2 and 3 (the same option as 'Open'). contoso_state is an "
+    + 'alternate key, so Dataverse refuses a second row with the same value. Make contoso_state unique across the sample rows.';
+  for (const [name, validate] of VALIDATORS) {
+    const { spec, thrown } = make();
+    const r = validate(spec, {}, hostFacts);
+    assert.deepEqual([r.errors, r.warnings, thrown()], [[finding], [], 1], name);
+  }
+});
+
+test('nothing is kept between calls: a spec changed between two validations is judged as it is at the second', () => {
+  for (const [name, validate] of VALIDATORS) {
+    const spec = CHOICE_TABLE([{ contoso_name: 'A', contoso_state: 'Open', contoso_tags: 'Red' }, { contoso_name: 'B', contoso_state: 'Closed', contoso_tags: 'Blue,Green' }]);
+    assert.deepEqual(validate(spec, {}, hostFacts).errors, [], name);
+    spec.entities[0].columns[0].options = ['Opened', 'Closed'];
+    spec.entities[0].columns[1].type = 'Choice';
+    assert.deepEqual(validate(spec, {}, hostFacts).errors, [
+      "sampleData['contoso_ticket']: value 'Open' for choice column 'contoso_state' is not a declared option label",
+      "sampleData['contoso_ticket']: value 'Blue,Green' for choice column 'contoso_tags' is not a declared option label",
+    ], name);
+  }
+});
+
 // The apply through the command's real main(), its socket answered by `request`, which records every request it is handed. An apply
 // proves the sign-in (replaced here) and reads the organization's base language before it validates the spec, as it does for every
 // finding; that one read is answered, and anything else is not modelled.
