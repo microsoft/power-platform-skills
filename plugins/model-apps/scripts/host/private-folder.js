@@ -97,12 +97,25 @@
 //     And replacing a list that held an OWNER RIGHTS entry, which is how those implicit rights are taken away, gives them back. POSIX reads the owner (uid) through the handle.
 //   - Windows: WHERE WINDOWS POWERSHELL CANNOT BE USED — it cannot be started, is blocked, or is restricted in its language — there is no exact replacement and no helper. A folder that
 //     is already E is found private there as anywhere (what a folder made here needs is said below). REFUSED there, where the releases before this made the folder private in three steps: a folder that was there
-//     already and is not E, a path `cacls` cannot take, and a user the machine writes by a two-letter name. And a folder asked for in another letter case than it is stored in: `cacls` prints the stored spelling, so it is read by its literal name, which is the helper's.
-//     WHEN THE PLUGIN'S OWN FOLDERS NEED IT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder, makePrivateTempFolder). Such a
-//     folder needs NO Windows PowerShell when, after the one call of icacls, it reads back exactly the user's alone — which it does when it held only what its parent handed down, as a folder
-//     made in the plugin's own temporary folder or in an app folder does. It NEEDS Windows PowerShell when the new folder keeps entries of its own after the call — a folder made where its
-//     parent hands nothing down is given its maker's default list (SYSTEM, Administrators and the user, as entries of its own) —, when the call fails, when its path is one `cacls` cannot
-//     take or is given in another letter case than stored, when the first look returns EPERM, and for a user the machine writes by a two-letter name.
+//     already and is not E, a folder made here that the one call of icacls does not leave certified as E (below), a path `cacls` cannot take, and a user the machine writes by a two-letter name. And a folder asked for in another letter case than it is stored in: `cacls` prints the stored spelling, so it is read by its literal name, which is the helper's.
+//     WHEN THE PLUGIN'S OWN FOLDERS NEED IT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder, makePrivateTempFolder). THE
+//     RULE: after the one call of icacls, the folder is read back. Where that read certifies it as exactly E, it needs NO REPLACEMENT — even where certifying it asked the helper how the machine
+//     writes a user the table has a two-letter name for (the machine's own Administrator, `LA`: whoami, icacls, cacls, helper.spell, cacls), or read through the helper a path `cacls` cannot take.
+//     Where the read finds a list that is not E, or finds NO list (`cacls` exits with a failure, or the helper reads nothing), the list is replaced whole through the helper and read back again,
+//     and a folder that then reads back E is private. Where any step fails — the helper gives no usable answer to how the user is written, prints more than an answer can be, or does
+//     not replace (as where it cannot be started), or the read-back is not E — the folder is REFUSED, and NOTHING IS ROLLED BACK: a write that completed before the failure (the one call of
+//     icacls, the replacement) stays as it was written. (makePrivateTempFolder then removes the empty folder it made, where the name is still that folder; makePrivateFolder leaves it.)
+//     Nothing about the parent is read to decide this: only what the folder
+//     reads back. What the one call leaves depends on what the folder holds and on the file system, so the following are OBSERVATIONS, measured for the lists tested
+//     (private-folder-lockdown.test.js, helpers/windows-parent-kinds.js), and not guarantees that follow from a parent's flags alone:
+//       - under a parent whose list is auto-inherited (`D:AI(…)`, `D:PAI(…)`, as icacls, .NET and Explorer write a list — an app folder's usually is), the new folder held the entries handed
+//         down as inherited ones, the call took them all away, and the folder read back E: no helper;
+//       - under a parent whose list is NOT auto-inherited (`D:(…)`, `D:P(…)`: a user profile's own folder is written so, and with it the profile's default temporary folder,
+//         `%LOCALAPPDATA%\Temp` — a hosted Windows runner's temporary folder among them) handing down SYSTEM, Administrators and the user: on NTFS the call kept those entries, protected
+//         (never wider than the folder was made), so the folder did not read back E and was replaced whole; on ReFS the call took them away, and the folder read back E. A parent whose
+//         list is not auto-inherited and hands down another list — the user's own full grant alone, say — is not covered by these observations: what the folder reads back decides.
+//     A folder made where its parent hands nothing down holds its maker's default list as entries of its own, which the call keeps. The helper is needed too when the call fails, when the
+//     folder's path is one `cacls` cannot take or is given in another letter case than stored, when the first look returns EPERM, and for a user the machine writes by a two-letter name.
 //   - nothing here keeps out another program that runs as the same user.
 const crypto = require('node:crypto');
 const fs = require('node:fs');

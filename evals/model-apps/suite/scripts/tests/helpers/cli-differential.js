@@ -1901,6 +1901,11 @@ async function main(argv, root, write = (text) => process.stdout.write(`${text}\
       write(`SKIPPED, NOT PASSED: baseline ${name} was recorded on ${committed.platform}; this is ${process.platform}. Compare two commits with \`diff\` instead.`);
       return 2;
     }
+    // The scenarios are recorded from the tree of the baseline's commit, which a shallow clone (a CI checkout) does not have: the workflow fetches each baseline's commit, and here a clone
+    // without it is told which one to fetch and how, before anything is recorded — not left with git's own "fatal: Needed a single revision".
+    if (spawnSync('git', ['cat-file', '-e', `${committed.commit}^{commit}`], { cwd: REPO_ROOT, windowsHide: true }).status !== 0) {
+      throw new Unusable(`baseline ${name} was recorded at ${committed.commit}, which this clone does not have (a shallow checkout has only its own commit): fetch it with \`git fetch --no-tags --depth=1 origin ${committed.commit}\``);
+    }
     const tree = extractTree(committed.commit);
     const recording = await record(tree.plugin, { scenarios: SCENARIOS.filter((s) => s.id in committed.scenarios), jobs, root, onScenario: progress(name) });
     const problems = problemsOf(recording);

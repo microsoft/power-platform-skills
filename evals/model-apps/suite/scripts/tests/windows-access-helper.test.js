@@ -22,6 +22,48 @@ const NOT_REAL = NOT_WINDOWS || (!ASCII_TEMP && 'the temporary folder\'s path is
 const system32 = () => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const mySid = () => /"(S-1-\d+(?:-\d+)+)"/.exec(spawnSync(path.join(system32(), 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }).stdout)[1];
 const mine = () => `D:PAI(A;OICI;FA;;;${mySid()})`;
+// What a folder's list is, read WITHOUT the helper under test: `icacls <dir> /save <file> /L` writes the folder's name and its list, each on a line, in UTF-16LE with no byte-order mark:
+//   plan\r\nD:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;S-1-5-21-…-1001)\r\n
+function savedList(dir) {
+  const saved = `${dir}.acl`;
+  const done = spawnSync(path.join(system32(), 'icacls.exe'), [dir, '/save', saved, '/L'], { encoding: 'utf8', windowsHide: true });
+  assert.strictEqual(done.status, 0, `fixture: icacls saves the list: ${done.stdout}${done.stderr}`);
+  try {
+    const [name, list, rest] = fs.readFileSync(saved).toString('utf16le').split('\r\n');
+    assert.deepStrictEqual([name, rest], [path.basename(dir), ''], 'fixture: icacls saved one folder\'s list');
+    return list;
+  } finally {
+    fs.rmSync(saved);
+  }
+}
+// What a folder holds, read by .NET as the helper reads (`GetSecurityDescriptorSddlForm` of the access section) but in a Windows PowerShell of its own, started for this read alone — not
+// through the helper under test. icacls is not the reader for this: in a list NOT marked auto-inherited (`D:(…)`) it prints the entries a folder holds from its parent WITHOUT the inherited mark
+// on NTFS and with it on ReFS, where .NET marks them on both — `(A;OICI;FA;;;SY)` against `(A;OICIID;FA;;;SY)` — so the two readers could only be compared by dropping the mark, which would also
+// hide one entry read wrongly. The path is handed over in the environment, so that no name is quoted into the command.
+function dotNetList(dir) {
+  const read = '[IO.Directory]::GetAccessControl($env:ACCESS_HELPER_TEST_DIR,[Security.AccessControl.AccessControlSections]::Access).GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::Access)';
+  const done = spawnSync(path.join(system32(), 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', read],
+    { encoding: 'utf8', windowsHide: true, env: { ...process.env, ACCESS_HELPER_TEST_DIR: dir } });
+  assert.strictEqual(done.status, 0, `fixture: .NET reads the list: ${done.stdout}${done.stderr}`);
+  return done.stdout.trim();
+}
+// Whether what the helper read for a folder just made is what its parent hands down, as read for a folder made beside it: EXACTLY — every entry, in order, with its inherited mark.
+const asHanded = (read, handed) => read === handed;
+// How this machine writes a folder that is the current user's alone, read without the helper: a folder of `root` given the user's grant alone by icacls, and read by icacls — the SID in full, or
+// the two-letter name the system gives a few accounts (the machine's own Administrator, `LA`).
+function spelledHere(root) {
+  const dir = path.join(root, 'spelling');
+  fs.mkdirSync(dir);
+  for (const step of [['/reset'], ['/inheritance:r'], ['/grant:r', `*${mySid()}:(OI)(CI)F`]]) {
+    const done = spawnSync(path.join(system32(), 'icacls.exe'), [dir, ...step, '/L'], { encoding: 'utf8', windowsHide: true });
+    assert.strictEqual(done.status, 0, `fixture: icacls ${step[0]}: ${done.stdout}${done.stderr}`);
+  }
+  const spelled = savedList(dir);
+  const names = { 'S-1-5-18': 'SY', 'S-1-5-19': 'LS', 'S-1-5-20': 'NS' };
+  const named = names[mySid()] || { 500: 'LA', 501: 'LG' }[/^S-1-5-21-\d+-\d+-\d+-(\d+)$/.exec(mySid())?.[1]];
+  assert.ok(spelled === mine() || (named && spelled === `D:PAI(A;OICI;FA;;;${named})`), `fixture: the user's grant alone, as this machine writes it: ${spelled}`);
+  return spelled;
+}
 const real = { ...helper.limits };
 // More output than a helper has is an ERROR of the request, which whoever asked cannot take for "no answer".
 const overflowed = (error) => error.code === 'HELPER_OVERFLOW';
@@ -34,7 +76,16 @@ test.afterEach(() => { Object.assign(helper.limits, real); helper.end(); });
 test('the helper reads a path\'s access section by its literal name, replaces a folder\'s list in one write, and says how the machine writes an account — one program for all of it, and nothing kept about a path', { skip: NOT_WINDOWS }, () => {
   // Under each kind of parent: one whose list is auto-inherited, and one whose list is not (helpers/windows-parent-kinds.js).
   const roots = PARENT_KINDS.map(([kind, makeParent]) => [kind, makeParent('access-helper-')]);
+  let spelled = null;
   for (const [kind, root] of roots) {
+    // What a folder made in this parent holds, read without the helper: a folder made beside each named one, read by `dotNetList` (in a parent whose list is auto-inherited, `D:AI(…)`; in one
+    // whose list is not, `D:(…)`). Either parent hands entries down, so the list holds inherited ones, and a read that drops one entry's mark is not it (the control below).
+    const sibling = path.join(root, 'sibling');
+    fs.mkdirSync(sibling);
+    const handed = dotNetList(sibling);
+    assert.match(handed, /^D:(?:AI)?(?:\([A-Z]+;[A-Z]*ID;[^)]*\))+$/, `${kind}: a folder made here holds only entries handed down to it: ${handed}`);
+    const alone = spelledHere(root);
+    spelled = spelled || alone;
     // A name outside ASCII, and one Win32 would spell another way: each comes back as it went in.
     for (const name of ['plan', 'caf\u00e9', '\u8cc7\u6599', 'plan.']) {
       const dir = path.join(root, name);
@@ -42,12 +93,12 @@ test('the helper reads a path\'s access section by its literal name, replaces a 
       fs.mkdirSync(dir);
       const before = helper.read(literal(dir));
       assert.strictEqual(before.name, literal(dir), what);
-      assert.match(before.access, /^D:AI\(/, `${what}: what its parent hands down`);
+      assert.ok(asHanded(before.access, handed), `${what}: what its parent hands down, as read for a folder made beside it: ${before.access} against ${handed}`);
       assert.strictEqual(helper.replace(literal(dir), mine()), true, what);
       const after = helper.read(literal(dir));
       assert.strictEqual(after.name, literal(dir), what);
       assert.notStrictEqual(after.access, before.access, `${what}: read again, not remembered`);
-      assert.match(after.access, /^D:PAI\(A;OICI;FA;;;[^();]+\)$/, what);
+      assert.strictEqual(after.access, alone, `${what}: the user's alone, EXACTLY as icacls reads a folder given the user's grant alone`);
     }
   }
   const root = roots[0][1];
@@ -65,8 +116,18 @@ test('the helper reads a path\'s access section by its literal name, replaces a 
   fs.symlinkSync(path.join(root, 'caf\u00e9'), path.join(root, 'link'), 'junction');
   assert.strictEqual(helper.replace(literal(path.join(root, 'link')), 'D:PAI(A;OICI;FA;;;WD)'), false, 'and a link is left alone');
   assert.deepStrictEqual(helper.read(literal(file)), fileBefore);
-  assert.match(helper.read(literal(path.join(root, 'caf\u00e9'))).access, /^D:PAI\(A;OICI;FA;;;[^();]+\)$/, 'as is what it points at');
+  assert.strictEqual(helper.read(literal(path.join(root, 'caf\u00e9'))).access, spelled, 'as is what it points at');
   assert.strictEqual(helper.pid(), pid, 'the same program answered every request');
+});
+
+// The initial comparison is exact about which entries are inherited: one entry read WITHOUT the inherited mark (`ID`) is not what the parent hands down, whichever kind of list it is in.
+test('a read that is what a parent hands down but for ONE entry\'s inherited mark is not what that parent hands down', () => {
+  const sid = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
+  for (const head of ['D:', 'D:AI']) {
+    const handed = `${head}(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;${sid})`;
+    assert.ok(asHanded(handed, handed), `${head}: the same list, as it is`);
+    assert.ok(!asHanded(handed.replace('(A;OICIID;FA;;;BA)', '(A;OICI;FA;;;BA)'), handed), `${head}: Administrators' entry read as the folder's own`);
+  }
 });
 
 // A program in the helper's place, for the bounds. It writes its process id to a file first, so that the test can see that process go.

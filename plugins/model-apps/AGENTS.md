@@ -7104,10 +7104,22 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     The work folder of an import is MADE by the lock-down (`makePrivateTempFolder`, in place of the `mkdtemp` the
     workspace's maker would call: the same name, and private before it is handed out), as a data fix's plan folder is
     (`makePrivateFolder`): when a new folder's identity can be read and those tools can name it, it takes ONE call,
-    `icacls <dir> /inheritance:r /grant:r *<SID>:(OI)(CI)F /L`, and needs no Windows PowerShell when it then reads back
-    exactly the user's alone (it held only what its parent handed down, as in the plugin's own temporary folder); a
-    new folder that keeps entries of its own after the call (its maker's default list, where the parent hands nothing
-    down) is replaced whole like any other. If the first look returns `EPERM`, the parent listing must show the name
+    `icacls <dir> /inheritance:r /grant:r *<SID>:(OI)(CI)F /L`, and is then read back. The rule: where that read
+    certifies the folder as exactly the user's alone, it needs no replacement — even where certifying it asked the
+    helper how the machine writes the user (the built-in Administrator is written `LA`) or read through the helper a
+    path `cacls` cannot take; where the read finds a list that is not the user's alone, or finds no list (`cacls`
+    fails, or the helper reads nothing), the list is replaced whole through the helper and read back again; and where
+    any step fails — the helper gives no usable answer to how the user is written, prints more than an answer
+    can be, or does not replace, or the read-back is not the user's alone — the folder is refused WITHOUT rolling back
+    a write that completed before the failure (the one call of icacls, or the replacement). Nothing about the parent
+    decides it — only what the folder reads back. Observed for the lists tested
+    (OBSERVATIONS, not guarantees that follow from a parent's flags): under a parent whose list is auto-inherited
+    (`D:AI(…)` / `D:PAI(…)`) the folder held inherited entries, which the call took away, and it read back the user's
+    alone; under a parent whose list is NOT auto-inherited (`D:(…)` / `D:P(…)`: a user profile's own folders, the
+    profile's default temporary folder `%LOCALAPPDATA%\Temp` among them, as on a hosted Windows runner) handing down
+    SYSTEM, Administrators and the user, the call kept those entries, only protected, on NTFS — so the folder was
+    replaced whole — and took them away on ReFS. A folder made where the parent hands nothing down keeps its maker's
+    default list after the call, and is replaced whole. If the first look returns `EPERM`, the parent listing must show the name
     as a plain directory, not a link, both times before the exact replacement; the first successful look after replacement
     supplies the identity used for verification and cleanup. Any other folder — one
     that was there, or whose name those programs cannot take — is given exactly that list whole, in one write that is

@@ -159,6 +159,14 @@ jobs:
                   (cd "$RUNNER_TEMP/model-apps-downgrade" && tar -xf ../model-apps-downgrade.tar)
                   echo "MODEL_APPS_DOWNGRADE_SCRIPTS=$RUNNER_TEMP/model-apps-downgrade/plugins/model-apps/scripts" >> "$GITHUB_ENV"
 
+            # The commits the committed command-line baselines were recorded at (evals/model-apps/suite/scripts/tests/fixtures/cli-baselines/*.json), for the
+            # differential's `check` (scripts/tests/cli-differential.test.js), which records the scenarios from that commit's tree. The checkout is shallow, so they
+            # are fetched by their hashes; run-tests.test.js checks this list against the baselines, so a baseline recorded again fails until it is named here.
+            # In CI the tests FAIL without them rather than skip.
+            - name: fetch-cli-baseline-commits
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 8bbba80a64e16e2fbe3e2fe56ec9ef22c6c7a170 91e5124e714a784608f0589fa61571df224e3bcb
+
             # run-tests.js is the plugin's own regression gate: it runs every
             # scripts/tests/*.test.js and exits non-zero on any failure. Invoking it
             # (rather than a bare `node --test`) keeps CI and the documented local
