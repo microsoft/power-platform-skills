@@ -7660,6 +7660,97 @@ a shorter name — the digest cut to 12 characters — and its test writes it un
 `scripts/tests/helpers/digest-fixture-names.js` (`copyFixture`, `storedName`, `storedPath`); the real names come from the
 fixture's provenance or the test. The bytes stay the fixture's.
 
+### ASCII-only sources
+
+V8 keeps a script's source as a one-byte string only when every character is Latin-1, and Node reads a module as UTF-8, so a
+single em dash in a comment makes V8 hold that whole source as a two-byte string for as long as its functions live. Every
+shipped `.js` / `.cjs` / `.mjs` file under `plugins/model-apps/engine`, `scripts` and `hooks`, and every file pcf copies from
+them, is therefore ASCII: `evals/model-apps/suite/scripts/tests/ascii-sources.test.js` (area `architecture`) fails on a
+non-ASCII byte. `evals/model-apps/suite/scripts/tests/helpers/ascii-sources.js` (the tool) makes most of that change, inside
+this boundary:
+
+> Automatically escape ordinary literals; replay only explicitly reviewed prose edits; refuse everything whose meaning depends
+> on identifying a consumer, tag or tooling directive.
+
+**Guaranteed:** On the recorded input, accepted automatic edits preserve ordinary string and untagged-template cooked values,
+directives, token order and line terminators. Comment edits reproduce explicitly reviewed bytes. Verification checks the
+complete planned output.
+
+**Refused:** Non-ASCII regexp literals, tagged-template quasis, protected or unapproved comments, and any input or output the
+planner cannot account for exactly.
+
+**Not promised:** Identical source files, bundle or per-module byte counts, source hashes, function text, or stack columns.
+Token equality does not prove what arbitrary code or external tools do with source text. A new **in-repository** consumer is a
+review obligation, not covered by that disclaimer.
+
+**What the tool writes.** A character in a string or an untagged template becomes an escape of the same character (`\u2014`,
+`\u{1f600}`), so its cooked value is the same. A character in a comment becomes the ASCII spelling in the tool's table
+(`COMMENT_SPELLING`: `-` for a dash, `...` for an ellipsis, `->` for an arrow, plain quotes; an escape where the comment is
+about the character itself), but only when the manifest `evals/model-apps/suite/scripts/tests/helpers/ascii-sources-approved.txt`
+holds the line `<sha256 of the input blob> <sha256 of the output> <path>` for exactly that file and that rewrite. The digests are
+of canonical Git blob bytes. `--write` never adds a line: a line is added in a reviewed input commit, from what
+`--propose <path>...` (or `--propose --all`) prints - each comment before and after, then the manifest lines. `--propose`
+writes nothing.
+
+**What it refuses**, naming the line; a refusal anywhere means `--write` writes nothing:
+
+- a non-ASCII character in a regular expression literal, or in the text of any tagged template, `String.raw` included - with no
+  analysis of what reads it; write such a literal in ASCII by hand in the input commit, with a test of its matches or its result;
+- a non-ASCII character in a JSDoc block (`/** ... */`), in a known directive (a shebang, `//#` / `//@` pragmas, `/*!` and
+  license or copyright headers, triple-slash directives, `@ts-`, lint, coverage and formatter directives, bundler annotations,
+  `@flow` / `@jsx`-style pragmas, anything shaped like an `-ignore` / `-disable` directive), or in a comment the directive
+  screen catches: any logical line that, after the delimiter, the indentation and an optional `*`, starts with `@`, `#`, `!`,
+  `/`, or an ASCII identifier-like word followed by `:` or `=`. The whole comment is refused; write it in ASCII by hand in the
+  input commit, keeping every type, tag, pragma argument and legal text byte-identical;
+- a comment rewrite the manifest does not approve for this path, these input bytes and this output;
+- a character in an identifier or between tokens, right after a backslash, U+2028 / U+2029 anywhere, a comment character the
+  table does not list, a byte-order mark, a file it cannot parse, a file that is not valid UTF-8, a byte copy of a file outside
+  its scope;
+- anything the planner cannot account for exactly (below).
+
+**The planner.** `--write`, `--check` and `--verify <input commit>` share one planner. It reads the complete scope of the input
+commit (every in-scope path of its tree, the pcf copies named by that commit's `scripts/validate-plugin-copies.js`), plans each
+file's output from its canonical blob bytes, and compares every path - unchanged files and exceptions too - with the working
+tree in checkout form (the blob, or the blob with LF written CRLF, as Git checks it out here; any other filter is refused), byte
+for byte, so a line-ending change Git would not show is found. It refuses a missing or added path, an untracked file, a change
+outside the scope, an index entry that is neither the input's blob nor the planned one, a pcf verbatim copy that is not a byte
+copy of its source (in the input and in the plan), and a subset-copy drift (the repository's own subset check, run on the
+planned tree). Every file is planned and checked before anything is written; a tree that already holds the planned output is a
+zero-write rerun. `--verify` also requires every in-scope path to hold its planned bytes exactly, and loads every module of
+both trees to compare what each exports.
+
+**Source-text observers.** The tool changes source text, and these read it. The 152 scenarios produced no differential findings; the accepted source-representation changes are listed below.
+
+| Producer | Consumers | Accepted output |
+| --- | --- | --- |
+| `scripts/host/bundle-engine.js`: the bundle's bytes, its SHA-256 and the byte count it prints | its stdout and `--out` file; `evals/model-apps/engine/lib/parity.js` (compares behaviour, not bytes); the suite's hosted-realm helper, which passes the hash along | other bytes, size and hash; the module count and every line number are unchanged |
+| `bundleEngine()`'s per-module `modules[].bytes` | the bundle's module table and anything that reports it | other byte counts for each changed module |
+| `Function.prototype.toString()` of a shipped function | `engine/support/clone.js` calls `Function.prototype.toString` on candidate constructors (it matches only a built-in's `[native code]` text, which a source edit cannot produce); no shipped code reads an engine function's text | the function's text with the escapes and spellings |
+| an error stack's column numbers | none in the shipped code (`bundle-engine.js` reads only the line number) | other columns on a line that held a multi-byte character; lines unchanged |
+
+The regular expressions and tagged templates that held a non-ASCII character were written in ASCII by hand, each with a test of
+its matches or its result; the tool never rewrites one.
+
+**Making the mechanical commit** (also on a newer tip, and for any later change that adds a non-ASCII character). The output is
+a commit of its own, holding only what the tool wrote, so it can be made again:
+
+1. Start from a clean tree, untracked files included (`git status --porcelain=v1 --untracked-files=all` prints nothing).
+2. From the repository root, with `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT=1` and
+   `POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT=1` set, run `node evals/model-apps/suite/scripts/tests/helpers/ascii-sources.js
+   --check`. For each refusal, edit the input by hand (a regular expression, a tagged template, a protected comment), or run
+   `--propose <path>...`, review each comment it prints, and add its manifest lines. Commit these edits as the input, and note
+   that commit: it is the input commit.
+3. `--write`, then `--check`, then `--verify <input commit>`, then
+   `node --test evals/model-apps/suite/scripts/tests/ascii-sources.test.js` and `node scripts/validate-plugin-copies.js`.
+4. `git add -u -- plugins`, and look at the staged paths: each is a file in scope or a pcf copy of one.
+5. Run `--write` again: it must write 0 files.
+6. Commit the staged output alone, with a message that gives the command of step 3.
+7. Run the CLI differential: `node evals/model-apps/suite/scripts/tests/helpers/cli-differential.js diff --base <input commit>
+   --head <output commit>`.
+
+The vendored SDK files and the telemetry library and region-router copies are listed exceptions (`EXCEPTIONS` in the tool, each
+with why): they change only through the vendor build, `shared/telemetry` and power-pages' router.
+
 ### The lazy operation index: what it keeps equal
 
 The engine loads an operation's file when that operation is first asked for (`engine/operations/registry.js`), not

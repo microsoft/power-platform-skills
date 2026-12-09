@@ -182,14 +182,17 @@ test('build.js refuses, before it bundles anything, a checkout where a stub rule
 });
 
 // build.js carried the banner of the single-file v1 bundle too; it builds only through build-sdk.js now that bundle is not vendored,
-// so the one banner left is build-sdk.js's (and build.js has none to check).
+// so the one banner left is build-sdk.js's (and build.js has none to check). The banner is read from build-sdk.js's source, where
+// the shipped sources are ASCII (ascii-sources.test.js): its dash is written `\u2014` there, and it is that escape's character,
+// the one the build writes into the bundle, that is checked.
 test('the banners the build writes into a bundle say what the file is, with no package name', () => {
+  const cooked = (s) => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
   assert.equal(/Copyright \(C\) Microsoft Corporation/.test(fs.readFileSync(path.join(BUILD_DIR, 'build.js'), 'utf8')), false, 'build.js writes no bundle of its own');
   for (const file of ['build-sdk.js']) {
     const text = fs.readFileSync(path.join(BUILD_DIR, file), 'utf8');
     const banners = [...text.matchAll(/\/\*!\r?\n \* Copyright \(C\) Microsoft Corporation\. All rights reserved\.\r?\n \* (.*)\r?\n \* (.*)\r?\n \*\//g)];
     assert.equal(banners.length, 1, `${file} has one banner`);
-    assert.match(banners[0][1], /^Vendored(, headless)? build of the Maker SDK( \(v2\))?\. Generated — do not edit by hand;$/, file);
+    assert.match(cooked(banners[0][1]), /^Vendored(, headless)? build of the Maker SDK( \(v2\))?\. Generated — do not edit by hand;$/, file);
     assert.match(banners[0][2], /^rebuild via scripts\/_vendor-build\/build\.js( --v2)?\.$/, file);
   }
 });

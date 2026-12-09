@@ -1,0 +1,8 @@
+# Reviewed comment rewrites of helpers/ascii-sources.js (plugins/model-apps/AGENTS.md, "ASCII-only sources").
+#
+# One line per approved file:   <sha256 of the input blob> <sha256 of the output> <repository-relative path>
+# The digests are of canonical Git blob bytes (what `git cat-file blob` prints), so a line means the same on every checkout.
+# A line approves exactly one rewrite of exactly one input: when the file or the tool's spelling changes, the tool refuses the
+# file until the line is reviewed again. `--write` never adds a line. A line is added in a reviewed input commit, from what
+# `node evals/model-apps/suite/scripts/tests/helpers/ascii-sources.js --propose <path>...` prints (each comment before and
+# after, then its manifest line), after a person has read every rewritten comment. Lines that start with '#' are notes.
