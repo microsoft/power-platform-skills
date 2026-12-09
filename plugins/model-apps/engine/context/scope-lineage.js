@@ -53,7 +53,7 @@ const SCOPE_REFUSED = 'gate-scope-refused';
 const refused = (message) => Object.assign(new Error(message), { code: SCOPE_REFUSED });
 // The key a view carries its call entry under (bindView), and a front (frontClient, read-only-session.js): a client of a run
 // that the compat SDK made over it asks for its entry through `callEntryOf`, which only the run's composition hands that SDK
-// (engine/transport/sdk-facade.js), so an ordinary client is never asked for this key. Registered (Symbol.for), as before, so
+// (engine/transport/sdk-session.js), so an ordinary client is never asked for this key. Registered (Symbol.for), as before, so
 // separately bundled copies of this module (one per bundled entry) name the same key.
 const CALL_ENTRY = Symbol.for('power-platform-skills.model-apps.call-entry');
 /** The call entry `client` carries, or undefined: the reader a gate run's composition hands the compat SDK as `callEntryOf`. */

@@ -369,13 +369,14 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // the writer both ask it), and engine/features/tables/sample-key-answers.js, which reads the rows' lookup answers under that key's fold —
 // no stable-identity module. 745 with scripts/host/lease-claims.js, the claim a writer makes before it takes a stale lock over and the line of
 // claims past a dead writer's (apply-snapshot-store.js loads it when a stale lock is taken over, which this static walk reaches) — no
-// stable-identity module.
+// stable-identity module. 746 with engine/transport/dataverse-shim.js, the SDK session's raw `dataverse` client and worded transport, cut
+// out of engine/transport/sdk-session.js when the session took the facade's behaviours — no stable-identity module.
 // no stable-identity module.
 // 745 with scripts/host/command-line-redaction.js, the command line's own reading of what a run hands back, and
 // engine/capability-object.js, through which the command line's host hands its capability object to the engine's internal factory —
 // in place of the public entry, engine/index.js, which the route no longer loads — no stable-identity module.
 // The combined route keeps both sets of changes.
-const TODAYS_ROUTE = { modules: 746, sha256: 'deb5cd4c5a8f341c3e4fad487a8f8484110c2c50c7668d27d3c1b4edb9b09e86' };
+const TODAYS_ROUTE = { modules: 747, sha256: '16df96222be13b7f6921c4215216e0ca52d037a224b023b353e26eddfa1b7fc3' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

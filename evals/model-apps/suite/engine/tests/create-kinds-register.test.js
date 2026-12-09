@@ -103,7 +103,8 @@ test('the scan bites: a planted creating call with no register entry fails, by n
 });
 
 test('every SDK method the plugin calls, and every one its compatibility entry exposes, is classified as creating or not', () => {
-  const src = fs.readFileSync(path.join(PLUGIN, 'engine', 'transport', 'sdk-facade.js'), 'utf8');
+  // The table of the members it exposes is the session's, written in the raw client's module (engine/transport/dataverse-shim.js PLACEMENT).
+  const src = fs.readFileSync(path.join(PLUGIN, 'engine', 'transport', 'dataverse-shim.js'), 'utf8');
   const placement = src.slice(src.indexOf('const PLACEMENT = {'), src.indexOf('};', src.indexOf('const PLACEMENT = {')));
   const exposed = [...placement.matchAll(/'(\w+)'/g)].map((m) => m[1]);
   assert.ok(exposed.length > 80, 'the compatibility entry\'s methods were read');

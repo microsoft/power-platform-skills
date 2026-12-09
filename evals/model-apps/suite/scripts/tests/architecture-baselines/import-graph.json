@@ -658,6 +658,7 @@
       "engine/transport/collection-answers.js": 0,
       "engine/transport/continuation-chain.js": 0,
       "engine/transport/dataverse-requests.js": 0,
+      "engine/transport/dataverse-shim.js": 0,
       "engine/transport/gate-binding.js": 0,
       "engine/transport/halt.js": 0,
       "engine/transport/http-client.js": 0,

@@ -548,3 +548,27 @@ test('both entries read the default makers once, and hand every attempt the same
   assert.ok(seen[0] === seen[1] && seen[2] === seen[3] && seen[0] !== seen[2], 'one copy per entry');
   assert.ok(seen.every((given) => Object.isFrozen(given) && given !== defaults));
 });
+
+// The build's load order (fixtures/entry-load-order.json) covers the build command only. The AI preflight loads the SDK's compatibility
+// entry before its host (scripts/ai-preflight.js, then scripts/host/maker-sdk.js), and the entry's transport modules come in the order they
+// always did there too: the request scope, the push results, the request port and the write outcome, all before the host's TypeScript
+// compiler. Each module is named by its path from the plugin root; the order is read in a process of its own, so nothing this file
+// loaded first can hide a change.
+test('the AI preflight loads the SDK entry\'s transport modules before the host\'s TypeScript compiler, in the order it always did', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const plugin = path.resolve(__dirname, '../../../../../plugins/model-apps');
+  const probe = [
+    'const path = require("node:path");',
+    'const root = process.argv[1];',
+    'require(path.join(root, "scripts", "ai-preflight.js"));',
+    'require(path.join(root, "scripts", "host", "maker-sdk.js"));',
+    'process.stdout.write(JSON.stringify(Object.keys(require.cache).map((file) => path.relative(root, file).split(path.sep).join("/"))));',
+  ].join('\n');
+  const run = spawnSync(process.execPath, ['-e', probe, plugin], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const loaded = JSON.parse(run.stdout);
+  const order = ['engine/context/request-scope.js', 'engine/transport/push-result.js', 'engine/transport/request-port.js',
+    'engine/transport/write-outcome.js', 'scripts/host/typescript-compiler.js'];
+  assert.deepEqual(loaded.filter((name) => order.includes(name)), order);
+});

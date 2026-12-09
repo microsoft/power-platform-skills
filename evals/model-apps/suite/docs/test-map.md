@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1204 stamped files.
+1205 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 283 | 62 | 8 | 34 | 0 | 387 |
 | cli | 39 | 16 | 6 | 8 | 0 | 69 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 103 | 11 | 7 | 5 | 0 | 126 |
+| engine-core | 104 | 11 | 7 | 5 | 0 | 127 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
@@ -701,6 +701,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/refusal-before-send.test.js`
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
+    - `engine/tests/sdk-session-behaviours.test.js`
     - `engine/tests/solution-provision.test.js`
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`

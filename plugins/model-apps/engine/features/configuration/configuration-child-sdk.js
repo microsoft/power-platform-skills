@@ -7,7 +7,7 @@
 // from THAT view's scope and retries a lost mutation (gate-run.js `sendOnce`). Every configuration write must be sent once,
 // so the write leaves through the child's raw client instead, whose scope is the configuration write's. The host's view cannot
 // hand the child's own SDK (it is private to the host), so this re-bases the build's SDK on the child's client with
-// `sdk.withTransport(wrap)` (engine/transport/sdk-facade.js `transportView`).
+// `sdk.withTransport(wrap)` (engine/transport/sdk-session.js `transportView`).
 //
 // `wrap` is called once per piece — the Dataverse client, each connectivity client, the session and every family — and each is
 // answered with the child's Dataverse client, as the host binds every piece of a lease's SDK to its view's `dataverse` role

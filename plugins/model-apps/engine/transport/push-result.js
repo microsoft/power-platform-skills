@@ -82,9 +82,17 @@ const {
 } = require('./push-result-reading.js');
 
 // The refusals the host's own client makes of a write before it hands it to the transport, so they never leave the process:
-// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (transport/sdk-facade.js gateRefusal), and
+// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (transport/dataverse-shim.js gateRefusal), and
 // APP_HEADER_NOT_PLAIN_TEXT, the app header guard's refusal of a text that is not plain (engine/transport/app-header-writes.js).
 const REFUSED_BEFORE_SEND = new Set(['GATE_SCOPE_REFUSED', 'APP_HEADER_NOT_PLAIN_TEXT']);
+
+// NOT CLIENT_VERB_MISSING, the engine's refusal of a request whose required HTTP verb the host's client lacks (transport/request-port.js
+// verbRefusal). It is made before the request leaves, but it says only that the ENGINE sent nothing for that one request, not that
+// the push sent nothing: a transport view above the engine (a `withTransport` wrap) can send the request on its own and re-throw the
+// refusal, a client's own method can reject with a copy of it or with the very object after sending, and an app push makes two
+// POSTs. The SDK's `unknown` result names no dispatch that would tell these apart, so a push that ends in it is PUSH_OUTCOME_UNKNOWN,
+// with the refusal as its cause (outcomeUnknown below).
+const { dispatchVerb, declinable } = require('./request-port.js'); // the send-once transport's verbs decline as the worded transport's do
 
 // The newer SDK, by the one export that only it has (see WHICH SDK above).
 const answersTypedOutcomes = (core) => (isObject(core) || typeof core === 'function') && typeof core.WorkspaceManifestNotRecordedError === 'function';
@@ -116,10 +124,17 @@ function sendsWritesOnce(client, typed) {
   if (typed !== true || !client || typeof client !== 'object') return client;
   const marking = {};
   // Looked up on each read, as the facade's wordedClient reads a verb, so a verb the host's client gains or drops later is seen as it is.
+  // Each verb is declinable (transport/request-port.js dispatchVerb): called with the refusal of a required verb's dispatch, its own
+  // read of the client's verb declines too — read where it always was, before a write's options are marked, which can fail first.
   for (const verb of ['get', ...WRITE_VERBS]) {
     const at = verb === 'delete' ? 0 : 1;
-    const send = verb === 'get' ? (...args) => client.get(...args)
-      : (url, ...given) => client[verb](url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) }));
+    const marked = (url, given) => [url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) })];
+    const send = verb === 'get'
+      ? declinable((...args) => client.get(...args), (decline, ...args) => dispatchVerb(client, 'get', () => args, decline))
+      : declinable(
+        (url, ...given) => client[verb](url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) })),
+        (decline, url, ...given) => dispatchVerb(client, verb, () => marked(url, given), decline),
+      );
     Object.defineProperty(marking, verb, { get: () => (typeof client[verb] === 'function' ? send : undefined), enumerable: true });
   }
   return marking;
@@ -230,6 +245,8 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   // rather than a lost answer that never happened. The compat facade's GATE_SCOPE_REFUSED keeps the gate run's marker, which the
   // configuration classifier (host/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its
   // scope was handed off, and `unknown` otherwise (an unmarked one included) — so it claims nothing the SDK's `unknown` did not.
+  // The engine's CLIENT_VERB_MISSING is not among them (see REFUSED_BEFORE_SEND): it is the cause of the PUSH_OUTCOME_UNKNOWN, and a
+  // write the push made before it stays named by the push facts (`knownEffects`), as on every result.
   function outcomeUnknown(result) {
     if (typeof core.SdkError === 'function' && result.error instanceof core.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });
     const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the ${result.type} and reconcile it before the next push.`);

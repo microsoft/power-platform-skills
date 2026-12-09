@@ -29,7 +29,7 @@ const REFUSED_MEMBERS = Object.freeze(['post', 'patch', 'delete', 'put', 'postRa
 /**
  * The GET-only Power Apps client of one lease, over the root's compat connection.
  *
- * NOT frozen, on purpose: the SDK's shim wraps the client it is handed in a Proxy (engine/transport/sdk-facade.js `guarded`),
+ * NOT frozen, on purpose: the SDK's shim wraps the client it is handed in a Proxy (engine/transport/sdk-session.js `guarded`),
  * and a Proxy's `get` trap may not answer a non-configurable, non-writable property with another value — so a frozen client
  * constructs and then fails the SDK's first read with a TypeError (the root's own compat connection is frozen, which is why it is
  * never handed to the SDK as it is). Its members are configurable and its revocation lives in this closure, so a caller that

@@ -146,7 +146,9 @@ async function todays() {
 // Modules 20ad33d763a8f40c since the rule for a sample row's key (engine/contract/sample-row-key.js) and the sample-data step's reading of
 // its lookup of existing rows under the key's fold (engine/features/tables/sample-key-answers.js) joined the loaded set; reads, turns
 // and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '20ad33d763a8f40c' });
+// Modules 975f9dcb8b57aac8 since the SDK session's raw `dataverse` client and worded transport (engine/transport/dataverse-shim.js),
+// cut out of the session when it took the facade's behaviours, joined the loaded set; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '975f9dcb8b57aac8' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

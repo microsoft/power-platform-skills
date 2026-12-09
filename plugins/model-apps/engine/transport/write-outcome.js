@@ -7,7 +7,7 @@
 //     status: 0, retryable: false }
 // The thrown error itself stays the transport's ConnectionError (code CONNECTION_ERROR, status 0), so a decision that reads only
 // the error's own code sees a transport blip. The engine does not load the bundle, so the SDK facade, which holds it, binds the
-// readers to the error it makes (sdk-facade.js transportFailure) and this module answers what they say. The binding is a private
+// readers to the error it makes (dataverse-shim.js transportFailure) and this module answers what they say. The binding is a private
 // field: the error prints, serializes and compares exactly as before, and nothing outside the facade can forge it.
 // Engine rules: no Node API and no module state.
 const { writeAnswerLost } = require('./answer-evidence.js');

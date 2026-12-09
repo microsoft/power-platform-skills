@@ -14,7 +14,7 @@
 // A refusal whose scope the run cannot name is marked with an unknown count (null), never zero.
 //
 // The mark is a record under a registered symbol, not a word of the message: the compatibility layer requires nothing of the
-// engine (it re-types a marked refusal as the SDK's GATE_SCOPE_REFUSED and carries the record on; transport/sdk-facade.js),
+// engine (it re-types a marked refusal as the SDK's GATE_SCOPE_REFUSED and carries the record on; transport/dataverse-shim.js),
 // and the configuration classifier (scripts/host/configuration-artifacts.js) reads the same key to class a write as one that
 // sent nothing only when the count is zero. It is defined, non-enumerable, on the refusal where it is made, before the
 // refusal is told to anyone; a refusal already marked keeps its first mark through every later exit.

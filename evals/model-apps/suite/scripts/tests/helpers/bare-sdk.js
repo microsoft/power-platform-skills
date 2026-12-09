@@ -37,6 +37,13 @@ const REQUEST_PORT = 'engine/transport/request-port.js';
 // And the write-outcome reader it binds to each failure it raises (the SDK's typed outcome), with the lost-answer mark it reads.
 const WRITE_OUTCOME = 'engine/transport/write-outcome.js';
 const ANSWER_EVIDENCE = 'engine/transport/answer-evidence.js';
+// And the SDK session (the raw client, the worded transport, the lifetime and the views it lays out), which it requires at the first SDK
+// made, with every module the session requires: the decorations it also holds, and theirs.
+const SESSION = [
+  'engine/transport/sdk-session.js', 'engine/transport/dataverse-shim.js', 'engine/support/page-nesting.js', 'engine/transport/collection-answers.js', 'engine/transport/app-header-writes.js',
+  'engine/transport/stored-text-scrub.js', 'engine/transport/sensitive-configuration.js', 'engine/support/errors.js', 'engine/support/bytes.js',
+  'engine/support/utf8.js', 'engine/codec/batch.js',
+];
 // What host/sdk-bundle.js does in Node, written for the realm: the retired SDK's call shape over the SDK core, with the realm's URL (handed in
 // below: the SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
@@ -114,6 +121,7 @@ function bareSdkRealm() {
       [REQUEST_PORT]: fs.readFileSync(path.join(PLUGIN, REQUEST_PORT), 'utf8'),
       [WRITE_OUTCOME]: fs.readFileSync(path.join(PLUGIN, WRITE_OUTCOME), 'utf8'),
       [ANSWER_EVIDENCE]: fs.readFileSync(path.join(PLUGIN, ANSWER_EVIDENCE), 'utf8'),
+      ...Object.fromEntries(SESSION.map((file) => [file, fs.readFileSync(path.join(PLUGIN, file), 'utf8')])),
       'memory-storage.js': MEMORY_STORAGE,
       [SHAPED]: SHAPED_SDK,
     },

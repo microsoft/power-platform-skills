@@ -1,5 +1,5 @@
 'use strict';
-// THE REQUEST PORT OF THE SDK FACADE (engine/transport/sdk-facade.js), and the pieces of the raw `dataverse`
+// THE REQUEST PORT OF THE SDK SESSION (engine/transport/sdk-session.js), and the pieces of the raw `dataverse`
 // client it shares with it: the URL builder, the same-origin check of a next-page link and the refusal of a missing verb.
 // Engine rules: no Node API and no module state; the SDK bundle, the URL parser and the transport wording are injected.
 const { transferRequestScope } = require('../context/request-scope.js');
@@ -26,6 +26,59 @@ function sameOriginCheck(core, parseUrl, instanceUrl) {
   };
 }
 const missingVerb = (core) => (method, why) => new core.InvalidArgumentError(`The injected HttpClient does not implement ${method}(), required ${why}`);
+
+// THE REFUSAL OF A MISSING REQUIRED VERB, AT EVERY READ OF IT. A request on its way to the host's client reads the client's verb
+// a fixed number of times, as it always did: the worded transport (engine/transport/dataverse-shim.js wordedClient) checks it, then
+// calls it; and a transport between the worded one and the host's client — the send-once transport of a typed SDK
+// (push-result.js sendsWritesOnce), a call entry's gated transport (gatedTransport below) — reads it once more, to call it. A
+// required verb that is not callable at any of those reads is the typed refusal CLIENT_VERB_MISSING instead of the TypeError the
+// call made: only WHAT fails changes, never WHEN anything runs.
+//
+// A transport's declinable verb is told by a private field on the function, set by a base-class constructor that returns its
+// target (as write-outcome.js Stamp): `#field in value` asks a Proxy nothing and reads no property, so it adds no read a host's
+// client could see, and no code outside this module can set or copy it.
+class Stamp {
+  constructor(target) {
+    return target;
+  }
+}
+// A transport's verb that can decline its call: given `decline`, the function that makes the refusal of the dispatch it serves, it
+// reads the host's verb where its public form reads it and throws that refusal when the verb is not callable there. Its public form
+// is unchanged, for a caller that has no refusal to give (an optional verb, the SDK's own reads of the transport).
+class Declinable extends Stamp {
+  #send;
+  constructor(publicSend, sendWithDecline) {
+    super(publicSend);
+    this.#send = sendWithDecline;
+  }
+  static sendOf(fn) {
+    return typeof fn === 'function' && #send in fn ? fn.#send : null;
+  }
+}
+const declinable = (publicSend, sendWithDecline) => new Declinable(publicSend, sendWithDecline);
+// `client[verb](...args())`, as JavaScript evaluates it — the method is read, then the arguments are made (they can throw first),
+// then a method that is not a function fails, and one that is is called on `client` — except that the failure is `decline()`, and a
+// declinable verb is handed `decline` so that its own read of the verb beneath it declines too.
+function dispatchVerb(client, verb, args, decline) {
+  const fn = client[verb];
+  const made = args();
+  if (typeof fn !== 'function') throw decline();
+  const declining = Declinable.sendOf(fn);
+  if (declining !== null) return declining(decline, ...made);
+  return Reflect.apply(fn, client, made);
+}
+// The refusal itself: a fresh SdkError for each declined dispatch. It says what the engine did with ONE request — it sent nothing for
+// it — and no more: a transport view above the engine (a `withTransport` wrap) may have sent that request on its own and re-thrown
+// the refusal, a client's own method can reject with a copy of it or with the very object, and a push that ends in it may have made
+// other requests first (an app push makes two POSTs). So nothing reads it to decide whether a push sent a write: when the SDK
+// reports `unknown` with CLIENT_VERB_MISSING as its error, the push adapter returns PUSH_OUTCOME_UNKNOWN with that refusal as its
+// cause (push-result.js outcomeUnknown).
+function verbRefusal(core, verb) {
+  return Object.assign(
+    new core.SdkError('CLIENT_VERB_MISSING', `The HTTP client has no '${verb}' method, so the ${verb.toUpperCase()} was not sent.`),
+    { outcome: 'nothing' },
+  );
+}
 const rawApiUrl = (instanceUrl) => (relativePath) => `${instanceUrl.replace(/\/+$/, '')}/${API_PATH}${relativePath.startsWith('/') ? relativePath : `/${relativePath}`}`;
 
 // THE REQUEST PORT: what the engine's request seam (engine/transport/dataverse-requests.js) sends the raw client's requests through
@@ -158,12 +211,13 @@ function carrying(transport, options) {
   return out;
 }
 
-// The host client's verbs, each opened at a call entry (see gatedMembers in engine/transport/sdk-facade.js for the door's contract). An optional verb the client
-// lacks stays absent, read when the SDK reads it.
+// The host client's verbs, each opened at a call entry (see gatedMembers in engine/transport/dataverse-shim.js for the door's contract). An optional verb the client
+// lacks stays absent, read when the SDK reads it. Each verb is declinable: called with the refusal of a required verb's dispatch (by
+// the worded transport above it, dispatchVerb), its own read of the client's verb, inside the door's send, declines too.
 function gatedTransport(entry, httpClient) {
   const gated = {};
   for (const verb of HTTP_VERBS) {
-    const through = (url, ...rest) => {
+    const through = (decline, url, rest) => {
       const door = entry !== null && typeof entry === 'object' && typeof entry.open === 'function' ? entry.open(verb) : null;
       if (!door || typeof door.send !== 'function' || typeof door.close !== 'function') {
         return door && typeof door.refuse === 'function'
@@ -171,14 +225,18 @@ function gatedTransport(entry, httpClient) {
           : Promise.reject(Object.assign(new Error(`a ${verb.toUpperCase()} was not sent: its client's call entry opened no call`), { code: 'gate-scope-refused' }));
       }
       try {
-        return door.send(() => httpClient[verb](url, ...rest));
+        return door.send(() => (decline === null ? httpClient[verb](url, ...rest) : dispatchVerb(httpClient, verb, () => [url, ...rest], decline)));
       } finally {
         door.close();
       }
     };
-    Object.defineProperty(gated, verb, { get: () => (typeof httpClient[verb] === 'function' ? through : undefined), enumerable: true });
+    const send = declinable((url, ...rest) => through(null, url, rest), (decline, url, ...rest) => through(decline, url, rest));
+    Object.defineProperty(gated, verb, { get: () => (typeof httpClient[verb] === 'function' ? send : undefined), enumerable: true });
   }
   return gated;
 }
 
-module.exports = { REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS };
+module.exports = {
+  REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS,
+  declinable, dispatchVerb, verbRefusal,
+};
