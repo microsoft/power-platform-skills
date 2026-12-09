@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { untilPidGone } = require('./helpers/pid-gone.js');
+const { PARENT_KINDS, whatOneCallLeaves } = require('./helpers/windows-parent-kinds.js');
 
 const PRIVATE_FOLDER = path.join(PLUGIN_ROOT, 'scripts', 'host', 'private-folder.js');
 const { createPrivateFile, lockDownFolder, makePrivateFolder, makePrivateTempFolder } = require(PRIVATE_FOLDER);
@@ -411,13 +412,13 @@ test('Windows, identity first: a file\'s list is read between two looks at the f
 // --- Windows: a folder that cannot be looked at ----------------------------------------------------------------------------------------------------------------
 
 // The real file system, for a folder whose list lets the user in nowhere as Node 20 finds it: the folder cannot be looked at (EPERM) until it has the user's list. `listing` is what the
-// folder's PARENT lists, when the test says so: entries as a listing with file types gives them.
+// folder's PARENT lists, when the test says so: entries as a listing with file types gives them. `open` is the list that lets the user look at it: the user's alone, as the machine writes the user.
 const CLOSED = 'D:PAI';
 const entry = (name, kind) => ({ name, isDirectory: () => kind === 'dir', isSymbolicLink: () => kind === 'link', isFile: () => kind === 'file' });
-function closedFs(m, dir, { listing, code = 'EPERM' } = {}) {
+function closedFs(m, dir, { listing, code = 'EPERM', open = E() } = {}) {
   const asked = { listings: 0 };
   const lstatSync = (target, options) => {
-    if (m.state.get(dir) !== E()) throw Object.assign(new Error(`${code}: operation not permitted, lstat`), { code });
+    if (m.state.get(dir) !== open) throw Object.assign(new Error(`${code}: operation not permitted, lstat`), { code });
     return fs.lstatSync(target, options);
   };
   const readdirSync = (target, options) => {
@@ -729,6 +730,69 @@ test('Windows: a caller that gives its own programs and no helper is given none 
   assert.strictEqual(require(HELPER).pid(), null, 'no helper was started');
 });
 
+// --- Windows: the calls the real-tools tests expect, for every kind of account and parent ------------------------------------------------------------------
+
+// The real-tools tests below run as whatever account the machine runs them as, in whatever temporary folder it has, and two things about those change the calls a lock-down makes — not where it
+// ends, which is the user's alone, EXACTLY, everywhere:
+//   - the ACCOUNT (`byName`): the machine's own Administrator (RID 500 — the account a hosted Windows runner runs as) is one the machine writes by a two-letter name, `LA`. The first check of a
+//     folder that a set of tools makes is then made twice: by the SID in full, which is not what is there; the machine is asked how it writes the user (`helper.spell`); and by that name. From
+//     then on the name is tried first (host/private-folder.js userAlone). An ordinary user, a member of Administrators, elevated or not, is written by the SID in full, and checked once.
+//   - the PARENT (`oneCall`): a folder made where the parent's list is auto-inherited holds only entries marked inherited, which the one call of icacls takes away: it is the user's alone after
+//     that call. Made where the parent's list is NOT auto-inherited, it holds the same entries in a list not marked auto-inherited, which the call keeps on NTFS (a hosted runner's temporary
+//     folder): it is then given the user's list whole. On ReFS the call takes them away there too (helpers/windows-parent-kinds.js), so a real-tools test asks what the call leaves on a folder made
+//     beside its own (whatOneCallLeaves) rather than reading it off the parent's list.
+// `first` is the read of the first check (`cacls`; `cacls` and then the helper, for a reply that does not name the path as it was asked; the helper alone, for a path `cacls` cannot take), and
+// `again` the read of the same check by the name (the helper alone, once `cacls` could not be started).
+const firstCheck = (kind, first) => first;
+// A folder made: the one call of icacls, and its check.
+const madeCalls = (kind, read = ['cacls']) => ['icacls', ...read];
+// Each kind as the stand-in plays it: how the machine writes the user, and what the one call of icacls leaves.
+const KINDS = [
+  { what: 'an ordinary user, under a parent whose list is auto-inherited', sid: SID, byName: false, oneCall: true },
+  { what: 'an ordinary user, under a parent whose list is not auto-inherited, on NTFS', sid: SID, byName: false, oneCall: false },
+  { what: 'the machine\'s own Administrator, under a parent whose list is auto-inherited', sid: `${MACHINE}-500`, byName: true, oneCall: true },
+  { what: 'the machine\'s own Administrator, under a parent whose list is not auto-inherited, on NTFS', sid: `${MACHINE}-500`, byName: true, oneCall: false },
+];
+function kindMachine(kind, options = {}) {
+  const name = kind.byName ? 'LA' : kind.sid;
+  const icaclsLeaves = kind.oneCall ? undefined : () => `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${name})`;
+  return { m: machine({ sid: kind.sid, writes: () => name, icaclsLeaves, ...options }), mine: E(name) };
+}
+const callNames = (m) => m.calls.map((call) => call[0]);
+
+test('Windows: the calls the real-tools tests expect of each kind of account and parent are the lock-down\'s own — the machine\'s own Administrator checks a folder by the SID in full, asks, and checks it by `LA`; a folder made under a parent whose list is not auto-inherited is given the user\'s list after the one call of icacls — and every folder ends the user\'s alone', { skip: NEEDS_ASCII }, () => {
+  for (const kind of KINDS) {
+    const { what } = kind;
+    const made = path.join(makeTempDir('private-lockdown-'), 'plan');
+    let { m, mine } = kindMachine(kind);
+    makePrivateFolder(made, m.deps());
+    createPrivateFile(made, 'plan.json', BYTES, m.deps());
+    assert.deepStrictEqual(callNames(m), ['whoami', ...madeCalls(kind), 'whoami', 'cacls', 'cacls'], `${what}: a folder made, and a file in it`);
+    assert.strictEqual(m.state.get(made), mine, what);
+
+    const ends = (dir, lists, act, expected, options = {}) => {
+      ({ m, mine } = kindMachine(kind, options));
+      m.state.set(dir, lists === 'mine' ? mine : lists);
+      act(dir, m);
+      const names = callNames(m);
+      assert.deepStrictEqual(options.prefix ? names.slice(0, expected.length) : names, expected, `${what}: ${options.prefix ? 'starts' : 'calls'}`);
+      assert.strictEqual(m.state.get(dir), mine, `${what}: ends the user's alone`);
+    };
+    const file = (dir, ma) => createPrivateFile(dir, 'plan.json', BYTES, ma.deps());
+    ends(there(), 'mine', file, ['whoami', ...firstCheck(kind, ['cacls']), 'cacls']);
+    ends(there(), FROM_PARENT, file, ['whoami', ...firstCheck(kind, ['cacls']), 'helper.replace', 'cacls', 'cacls']);
+    ends(there(), FROM_PARENT, file, ['whoami', ...firstCheck(kind, ['cacls', 'helper.read'], ['helper.read']), 'helper.replace', 'helper.read', 'helper.read'], { fail: (name) => (name === 'cacls' ? notStarted('cacls') : undefined) });
+    ends(there('plan.'), FROM_PARENT, file, ['whoami', ...firstCheck(kind, ['helper.read']), 'helper.replace', 'helper.read', 'helper.read']);
+    ends(there('review'), 'mine', (dir, ma) => createPrivateFile(dir, 'review.', BYTES, ma.deps()), ['whoami', ...firstCheck(kind, ['cacls']), 'helper.read']);
+    // Asked for in another letter case than it is stored in: `cacls` prints the stored spelling.
+    const upper = there('REVIEW');
+    const stored = path.join(path.dirname(upper), 'Review');
+    ends(upper, FROM_PARENT, file, ['whoami', ...firstCheck(kind, ['cacls', 'helper.read']), 'helper.replace'], { prefix: true, prints: (asked) => (asked.startsWith(upper) ? stored + asked.slice(upper.length) : asked) });
+    // A folder that cannot be looked at until it has the user's list (Node 20): given it first, and only then checked.
+    ends(there(), CLOSED, (dir, ma) => createPrivateFile(dir, 'plan.json', BYTES, ma.deps({ fs: closedFs(ma, dir, { open: mine }).fsx })), ['whoami', 'helper.replace', ...firstCheck(kind, ['cacls']), 'cacls']);
+  }
+});
+
 // --- Windows, the real tools ---------------------------------------------------------------------------------------------------------------------------
 
 const NOT_WINDOWS = !WINDOWS && 'icacls, cacls and whoami are Windows programs';
@@ -766,6 +830,9 @@ function privateList() {
 const isMineAlone = (line) => line === privateList();
 // And the list of a file made in such a folder: that one entry, marked inherited, and nothing else.
 const isMyFile = (line) => line === privateList().replace('D:PAI(A;OICI;', 'D:AI(A;ID;');
+// The kind of account and parent a test meets here (see "the calls the real-tools tests expect", above): whether the machine writes the user by a two-letter name — its list of a folder that is
+// the user's alone is then not the one made from the SID in full — and whether the one call of icacls leaves a folder made in `parent` the user's alone.
+const kindOf = (parent) => ({ byName: privateList() !== `D:PAI(A;OICI;FA;;;${mySid()})`, oneCall: whatOneCallLeaves(parent) === privateList() });
 // The access list of the folder or file that is LITERALLY named `target` — a name Win32 would spell another way included — read by .NET through the `\\?\` form of the path, which nothing re-spells.
 function literalListOf(target) {
   const asked = powershell("$p = $env:LITERAL; if (Test-Path -LiteralPath $p -PathType Container) { [IO.Directory]::GetAccessControl($p, 'Access').GetSecurityDescriptorSddlForm('Access') } else { [IO.File]::GetAccessControl($p, 'Access').GetSecurityDescriptorSddlForm('Access') }", { LITERAL: `\\\\?\\${target}` });
@@ -799,26 +866,29 @@ test('Windows, the real tools, pinned: what the three calls of the releases befo
   if (!/^S-1-5-(?:18|19|20|21-\d+-\d+-\d+-50[01])$/.test(sid)) assert.strictEqual(privateList(), `D:PAI(A;OICI;FA;;;${sid})`);
   const real = noting();
   const file = createPrivateFile(dir, 'plan.json', BYTES, real.deps);
-  assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'cacls'], 'the folder read, and the file read: nothing was changed');
+  assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kindOf(path.dirname(dir)), ['cacls']), 'cacls'], 'the folder read, and the file read: nothing was changed');
   assert.strictEqual(cacls(dir, '/S', '/L').stdout, printed.stdout);
   assert.ok(isMyFile(listOf(file)));
 });
 
-test('Windows, the real tools: a folder made by makePrivateFolder is the user\'s alone after ONE call of icacls, and each file made in it has the one entry it hands down', { skip: NOT_REAL }, () => {
-  const dir = path.join(makeTempDir('private-lockdown-'), 'plan');
-  const real = noting();
-  makePrivateFolder(dir, real.deps);
-  assert.deepStrictEqual(real.names, ['whoami', 'icacls', 'cacls']);
-  assert.strictEqual(listOf(dir), privateList());
-  for (const name of ['plan.json', 'review.txt']) {
-    real.names.length = 0;
-    const file = createPrivateFile(dir, name, BYTES, real.deps);
-    assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'cacls'], name);
-    assert.ok(isMyFile(listOf(file)), name);
-    assert.ok(fs.readFileSync(file).equals(BYTES));
-  }
-  assert.strictEqual(listOf(dir), privateList(), 'still, after the files');
-});
+for (const [parentKind, makeParent] of PARENT_KINDS) {
+  test(`Windows, the real tools, under ${parentKind}: a folder made by makePrivateFolder is the user's alone after ONE call of icacls where its parent's list is auto-inherited, and after the user's list is given whole where it is not; each file made in it has the one entry it hands down`, { skip: NOT_REAL }, () => {
+    const dir = path.join(makeParent('private-lockdown-'), 'plan');
+    const kind = kindOf(path.dirname(dir));
+    const real = noting();
+    makePrivateFolder(dir, real.deps);
+    assert.deepStrictEqual(real.names, ['whoami', ...madeCalls(kind)]);
+    assert.strictEqual(listOf(dir), privateList());
+    for (const name of ['plan.json', 'review.txt']) {
+      real.names.length = 0;
+      const file = createPrivateFile(dir, name, BYTES, real.deps);
+      assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'cacls'], name);
+      assert.ok(isMyFile(listOf(file)), name);
+      assert.ok(fs.readFileSync(file).equals(BYTES));
+    }
+    assert.strictEqual(listOf(dir), privateList(), 'still, after the files');
+  });
+}
 
 test('Windows, the real tools: where the helper\'s answer is longer than a line may be, the lock-down is refused — the folder keeps its list, no file is made, and no second helper is started to change it', { skip: NOT_WINDOWS }, () => {
   const helper = require(HELPER);
@@ -865,7 +935,7 @@ test('Windows, the real tools: a folder that was there ends the user\'s alone, E
     assert.notStrictEqual(listOf(dir), privateList(), `fixture, ${what}: the folder does not start private`);
     const real = noting();
     const file = createPrivateFile(dir, 'plan.json', BYTES, real.deps);
-    assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'helper.replace', 'cacls', 'cacls'], what);
+    assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kindOf(path.dirname(dir)), ['cacls']), 'helper.replace', 'cacls', 'cacls'], what);
     assert.strictEqual(listOf(dir), privateList(), what);
     assert.ok(isMyFile(listOf(file)), what);
     assert.ok(fs.readFileSync(file).equals(BYTES), what);
@@ -880,10 +950,11 @@ test('Windows, the real tools: a folder left with an empty list by an interrupte
   for (const step of [['/reset'], ['/inheritance:r']]) assert.strictEqual(icacls(dir, ...step).status, 0, step[0]);
   assert.strictEqual(listOf(dir), 'D:PAI', 'fixture: protected, and no entry');
   const looked = looksAt(dir);
+  const kind = kindOf(path.dirname(dir));
   const real = noting();
   try {
     const file = createPrivateFile(dir, 'plan.json', BYTES, real.deps);
-    assert.deepStrictEqual(real.names, looked ? ['whoami', 'cacls', 'helper.replace', 'cacls', 'cacls'] : ['whoami', 'helper.replace', 'cacls', 'cacls'], looked ? 'looked at, read, replaced' : 'looked at through its parent, replaced, and then looked at and read');
+    assert.deepStrictEqual(real.names, looked ? ['whoami', ...firstCheck(kind, ['cacls']), 'helper.replace', 'cacls', 'cacls'] : ['whoami', 'helper.replace', ...firstCheck(kind, ['cacls']), 'cacls'], looked ? 'looked at, read, replaced' : 'looked at through its parent, replaced, and then looked at and read');
     assert.strictEqual(listOf(dir), privateList());
     assert.ok(isMyFile(listOf(file)));
     assert.ok(fs.readFileSync(file).equals(BYTES));
@@ -927,14 +998,18 @@ test('Windows, the real tools: a junction or a symbolic link whose OWN list lets
   }
 });
 
-test('Windows, the real tools: a temporary folder made by the lock-down is the user\'s alone after ONE call of icacls — no Windows PowerShell is started for it, nor for the file made in it', { skip: NOT_REAL }, () => {
-  const real = noting();
-  const dir = makePrivateTempFolder(path.join(makeTempDir('private-lockdown-'), 'solution-settings-4242-'), real.deps);
-  const file = createPrivateFile(dir, 'settings.json', BYTES, real.deps);
-  assert.deepStrictEqual(real.names, ['whoami', 'icacls', 'cacls', 'whoami', 'cacls', 'cacls']);
-  assert.strictEqual(listOf(dir), privateList());
-  assert.ok(isMyFile(listOf(file)));
-});
+for (const [parentKind, makeParent] of PARENT_KINDS) {
+  test(`Windows, the real tools, under ${parentKind}: a temporary folder made by the lock-down is the user's alone after ONE call of icacls where its parent's list is auto-inherited, and after the user's list is given whole where it is not; no Windows PowerShell is started for the file made in it`, { skip: NOT_REAL }, () => {
+    const parent = makeParent('private-lockdown-');
+    const kind = kindOf(parent);
+    const real = noting();
+    const dir = makePrivateTempFolder(path.join(parent, 'solution-settings-4242-'), real.deps);
+    const file = createPrivateFile(dir, 'settings.json', BYTES, real.deps);
+    assert.deepStrictEqual(real.names, ['whoami', ...madeCalls(kind), 'whoami', 'cacls', 'cacls']);
+    assert.strictEqual(listOf(dir), privateList());
+    assert.ok(isMyFile(listOf(file)));
+  });
+}
 
 test('Windows, the real tools: a junction in the folder\'s place is refused, and the folder it points at keeps its list', { skip: NOT_REAL }, () => {
   const root = makeTempDir('private-lockdown-');
@@ -967,9 +1042,9 @@ const deps = { run: (...args) => step(spawnResultSync(...args)), helper: { read:
 (make === 'make' ? makePrivateFolder : lockDownFolder)(dir, deps);
 process.stdout.write('done after ' + steps);
 `;
-// One lock-down per number of steps, each stopped after that many, until one runs to its end. Answers what the folder was after each stop, and the helpers the stopped runs had.
-function stoppedAfterEveryStep(prepare, describe, make = '') {
-  const root = makeTempDir('private-lockdown-');
+// One lock-down per number of steps, each stopped after that many, until one runs to its end, each in a folder of `root`. Answers what the folder was after each stop, and the helpers the stopped
+// runs had. `describe(after, made)` names a list that is neither as made nor the user's alone.
+function stoppedAfterEveryStep(prepare, describe, make = '', root = makeTempDir('private-lockdown-')) {
   const seen = [];
   const helpers = [];
   for (let stopAfter = 1; ; stopAfter += 1) {
@@ -979,7 +1054,7 @@ function stoppedAfterEveryStep(prepare, describe, make = '') {
     const helper = /^helper (\d+)$/m.exec(child.stdout);
     if (helper) helpers.push(Number(helper[1]));
     const after = fs.existsSync(dir) ? listOf(dir) : 'not made';
-    const state = after === made ? 'as made' : isMineAlone(after) ? 'private' : describe(after);
+    const state = after === made ? 'as made' : isMineAlone(after) ? 'private' : describe(after, made);
     seen.push(state);
     // A folder left between the two would have a list nobody can use, the test's own clean-up included: its owner can still give it back the list its parent hands down.
     if (state !== 'as made' && state !== 'private') icacls(dir, '/reset');
@@ -1004,20 +1079,22 @@ test('Windows, the real tools: a lock-down stopped after any of its steps leaves
   for (const pid of helpers) await untilPidGone(pid);
 });
 
-test('Windows, the real tools: a folder being made that is stopped after any of its steps is as it was made — holding what its parent hands down, and nothing yet — or the user\'s alone', { skip: NOT_REAL }, () => {
-  let inherited = null;
-  const { seen } = stoppedAfterEveryStep((dir) => {
-    // What a folder made beside it holds: what this one holds between its make and its one call.
-    if (inherited === null) {
-      const sibling = path.join(path.dirname(dir), 'sibling');
-      fs.mkdirSync(sibling);
-      inherited = listOf(sibling);
-    }
-    return inherited;
-  }, () => 'between', 'make');
-  assert.deepStrictEqual(seen.filter((state) => state !== 'as made' && state !== 'private'), [], `the folder after each stop: ${seen.join(', ')}`);
-  assert.ok(seen.includes('as made') && seen.includes('private'), `fixture: the stops fell on both sides of the change: ${seen.join(', ')}`);
-});
+for (const [parentKind, makeParent] of PARENT_KINDS) {
+  test(`Windows, the real tools, under ${parentKind}: a folder being made that is stopped after any of its steps is as it was made — holding what its parent hands down, and nothing yet — or the user's alone`, { skip: NOT_REAL }, () => {
+    let inherited = null;
+    const { seen } = stoppedAfterEveryStep((dir) => {
+      // What a folder made beside it holds: what this one holds between its make and its one call.
+      if (inherited === null) {
+        const sibling = path.join(path.dirname(dir), 'sibling');
+        fs.mkdirSync(sibling);
+        inherited = listOf(sibling);
+      }
+      return inherited;
+    }, () => 'between', 'make', makeParent('private-lockdown-'));
+    assert.deepStrictEqual(seen.filter((state) => state !== 'as made' && state !== 'private'), [], `the folder after each stop: ${seen.join(', ')}`);
+    assert.ok(seen.includes('as made') && seen.includes('private'), `fixture: the stops fell on both sides of the change: ${seen.join(', ')}`);
+  });
+}
 
 // A reader that polls the folder's list as fast as it can, in a process of its own, while the folder is given entries and locked down, over and over. It says `ready` when it starts to poll, and every
 // list it saw is kept WITH THE PHASE it saw it in: the test says what it is doing by the NAME of a file in a folder of its own (`phase(name)`; no file: nothing that counts), the reader lists that
@@ -1124,7 +1201,7 @@ test('Windows, the real tools: with `cacls` out of reach the lists are read thro
   // A runner of its own: that `cacls` cannot be started is remembered for the runner that found it so.
   const real = noting((name) => (name === 'cacls' ? notStarted('cacls') : undefined));
   const file = createPrivateFile(dir, 'plan.json', BYTES, real.deps);
-  assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'helper.read', 'helper.replace', 'helper.read', 'helper.read'], 'the folder read, replaced and read back, and the file read');
+  assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kindOf(path.dirname(dir)), ['cacls', 'helper.read'], ['helper.read']), 'helper.replace', 'helper.read', 'helper.read'], 'the folder read, replaced and read back, and the file read');
   assert.strictEqual(listOf(dir), privateList());
   assert.ok(isMyFile(listOf(file)));
   assert.ok(fs.readFileSync(file).equals(BYTES));
@@ -1134,6 +1211,7 @@ test('Windows, the real tools: with `cacls` out of reach the lists are read thro
 
 test('Windows, the real tools: a folder named by a RELATIVE path, and one named in ANOTHER LETTER CASE than it is stored in, end the user\'s alone as they did before — and the caller is handed back the path it gave', { skip: NOT_REAL }, () => {
   const root = makeTempDir('private-lockdown-');
+  const kind = kindOf(root);
   const from = process.cwd();
   process.chdir(root);
   try {
@@ -1141,7 +1219,7 @@ test('Windows, the real tools: a folder named by a RELATIVE path, and one named 
     assert.strictEqual(icacls(path.join(root, 'plan'), '/grant', '*S-1-5-4:(OI)(CI)RX').status, 0);
     const real = noting();
     const file = createPrivateFile('plan', 'plan.json', BYTES, real.deps);
-    assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'helper.replace', 'cacls', 'cacls'], 'named to cacls in its absolute form, which is what cacls prints');
+    assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kind, ['cacls']), 'helper.replace', 'cacls', 'cacls'], 'named to cacls in its absolute form, which is what cacls prints');
     assert.strictEqual(file, path.join('plan', 'plan.json'));
     assert.strictEqual(listOf(path.join(root, 'plan')), privateList());
     assert.ok(isMyFile(listOf(path.join(root, 'plan', 'plan.json'))));
@@ -1157,7 +1235,8 @@ test('Windows, the real tools: a folder named by a RELATIVE path, and one named 
   assert.match(cacls(asked, '/S', '/L').stdout, /\\Review "/, 'fixture: asked for REVIEW, cacls prints the stored spelling');
   const real = noting();
   const file = createPrivateFile(asked, 'review.txt', BYTES, real.deps);
-  assert.deepStrictEqual(real.names.slice(0, 4), ['whoami', 'cacls', 'helper.read', 'helper.replace'], 'the reply names the stored spelling, so the list is read by the literal name — and replaced');
+  const replaced = ['whoami', ...firstCheck(kind, ['cacls', 'helper.read']), 'helper.replace'];
+  assert.deepStrictEqual(real.names.slice(0, replaced.length), replaced, 'the reply names the stored spelling, so the list is read by the literal name — and replaced');
   assert.ok(!real.names.includes('icacls'));
   assert.strictEqual(file, path.join(asked, 'review.txt'));
   assert.strictEqual(listOf(stored), privateList());
@@ -1177,7 +1256,7 @@ test('Windows, the real tools: of two folders named `plan` and `plan.` — which
   assert.strictEqual(listOf(dotted), before, 'fixture: asked about `plan.`, cacls prints the list of `plan`');
   const real = noting();
   const first = createPrivateFile(dotted, 'plan.json', BYTES, real.deps);
-  assert.deepStrictEqual(real.names, ['whoami', 'helper.read', 'helper.replace', 'helper.read', 'helper.read'], 'neither cacls nor icacls is named the folder');
+  assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kindOf(root), ['helper.read']), 'helper.replace', 'helper.read', 'helper.read'], 'neither cacls nor icacls is named the folder');
   const second = createPrivateFile(`\\\\?\\${dotted}`, 'review.txt', BYTES);
   assert.deepStrictEqual(fs.readdirSync(dotted).sort(), ['plan.json', 'review.txt'], 'both files are in the folder that was named');
   assert.deepStrictEqual(fs.readdirSync(sibling), [], 'and none in its sibling');
@@ -1191,13 +1270,14 @@ test('Windows, the real tools: of two folders named `plan` and `plan.` — which
 
 test('Windows, the real tools: a folder named outside ASCII — `caf\u00e9`, and one outside the Latin range —, made here or there already, is made private and written in by its literal path: `cacls` and `icacls`, whose replies cannot name it, are not started', { skip: NOT_WINDOWS }, () => {
   const root = makeTempDir('private-lockdown-');
+  const kind = kindOf(root);
   for (const name of ['caf\u00e9', '\u8cc7\u6599']) {
     const dir = path.join(root, name);
     fs.mkdirSync(dir);
     assert.strictEqual(icacls(dir, '/grant', '*S-1-5-4:(OI)(CI)RX').status, 0);
     const real = noting();
     const file = createPrivateFile(dir, 'plan.json', BYTES, real.deps);
-    assert.deepStrictEqual(real.names, ['whoami', 'helper.read', 'helper.replace', 'helper.read', 'helper.read'], `${JSON.stringify(name)}: the folder read, replaced and read back, and the file read`);
+    assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kind, ['helper.read']), 'helper.replace', 'helper.read', 'helper.read'], `${JSON.stringify(name)}: the folder read, replaced and read back, and the file read`);
     assert.ok(isMineAlone(literalListOf(dir)), `${JSON.stringify(name)}: the folder is the user's alone`);
     assert.ok(isMyFile(literalListOf(file)), `${JSON.stringify(name)}: and the file has the one entry it hands down`);
     assert.ok(fs.readFileSync(file).equals(BYTES));
@@ -1225,7 +1305,7 @@ test('Windows, the real tools: of two files named `review` and `review.` in an o
   const before = listOf(path.join(dir, 'review'));
   const real = noting();
   const file = createPrivateFile(dir, 'review.', BYTES, real.deps);
-  assert.deepStrictEqual(real.names, ['whoami', 'cacls', 'helper.read'], 'the folder, the user\'s alone already, is read by cacls; the file, whose name cacls would take for its sibling\'s, by the literal path');
+  assert.deepStrictEqual(real.names, ['whoami', ...firstCheck(kindOf(path.dirname(dir)), ['cacls']), 'helper.read'], 'the folder, the user\'s alone already, is read by cacls; the file, whose name cacls would take for its sibling\'s, by the literal path');
   assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['review', 'review.'], 'both files are there');
   assert.ok(fs.readFileSync(file).equals(BYTES), 'the one that was named holds the bytes');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'review'), 'utf8'), 'the sibling', 'and its sibling holds what it held');

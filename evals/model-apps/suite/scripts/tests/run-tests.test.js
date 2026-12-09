@@ -810,6 +810,28 @@ test('the model-apps CI workflow gives every suite run the release before this o
   }
 });
 
+// The command-line differential's `check` (cli-differential.test.js) records the scenarios from the tree of the commit each committed
+// baseline was recorded at, which a shallow checkout does not have, and FAILS in CI without it: the job that runs the suite fetches
+// exactly the commits the baselines name. They are read from the baseline files, never written again here, so a baseline recorded again
+// at another commit fails this test until the workflow fetches that one (and a commit no baseline names any more is not fetched for nothing).
+test('the model-apps CI workflow gives every suite run the commit each committed command-line baseline was recorded at', () => {
+  const baselines = path.join(__dirname, 'fixtures', 'cli-baselines');
+  const commits = [...new Set(fs.readdirSync(baselines).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(fs.readFileSync(path.join(baselines, name), 'utf8')).commit))].sort();
+  assert.ok(commits.length > 0 && commits.every((commit) => /^[0-9a-f]{40}$/.test(commit)), `every baseline names its commit in full: ${commits}`);
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  for (const id of ['test-model-apps-scripts']) {
+    const job = workflowJob(wf, id);
+    // The step, as written:
+    //   - name: fetch-cli-baseline-commits
+    //     shell: bash
+    //     run: git fetch --no-tags --depth=1 origin <sha> <sha>
+    const step = /^ {12}- name: fetch-cli-baseline-commits\n {14}shell: bash\n {14}run: git fetch --no-tags --depth=1 origin((?: [0-9a-f]{40})+)[ \t]*$/m.exec(job);
+    assert.ok(step, `${id} has a step fetch-cli-baseline-commits that fetches the baselines' commits by their hashes`);
+    assert.deepEqual(step[1].trim().split(' ').sort(), commits, `${id} fetches exactly the commits the committed baselines were recorded at`);
+    assert.ok(step.index < job.search(SUITE_RUN), `${id} fetches them before the suite runs`);
+  }
+});
+
 // The eval tests and runners read committed fixtures, which a Windows checkout gives CRLF line ends, and the routing runner starts agent CLIs as
 // child processes (.cmd shims on Windows), so the eval job runs on every system and Node version the suite job runs on; the lexer's oracle
 // sweeps compare it with parsers whose identifier tables are not those of the Node version's engine, so they run on both Node versions. Text

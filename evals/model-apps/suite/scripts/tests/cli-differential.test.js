@@ -805,26 +805,48 @@ test('a scenario that makes a private folder is recorded only under a work folde
 });
 
 // A baseline is the durable half of the differential: `check` records and compares the scenarios it holds a digest for, so a scenario
-// with no digest would never be compared, and a baseline that passed would say nothing about it.
-test('every scenario has a digest in each committed baseline, and check fails on a baseline that lacks one', () => {
-  const dir = path.join(__dirname, 'fixtures', 'cli-baselines');
+// with no digest would never be compared, and a baseline that passed would say nothing about it. Read from the baselines alone: no
+// commit, no recording, on every platform.
+const BASELINES = path.join(__dirname, 'fixtures', 'cli-baselines');
+test('every scenario has a digest in each committed baseline', () => {
   const ids = differential.SCENARIOS.map((s) => s.id);
-  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-    const baseline = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+  for (const name of fs.readdirSync(BASELINES).filter((f) => f.endsWith('.json'))) {
+    const baseline = JSON.parse(fs.readFileSync(path.join(BASELINES, name), 'utf8'));
     assert.deepEqual(ids.filter((id) => !(id in baseline.scenarios)), [], `${name} holds no digest for these: record ${String(baseline.commit).slice(0, 9)} with --digest again`);
   }
+});
+
+// `check` in a folder of this test's own, under the temporary folder, so that nothing is left in the suite's.
+const check = (baseline) => spawnSync(process.execPath, [CLI, 'check', '--baseline', baseline], { encoding: 'utf8', cwd: path.join(__dirname, '..', '..'), env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root } });
+
+// `check` records the scenarios from the tree of the commit the baseline was recorded at, so on the baseline's platform it needs that
+// commit: a CI checkout is shallow, and the workflow fetches each baseline's commit (run-tests.test.js holds it to the baselines). A
+// clone without it is no reason to skip — the baselines are of one platform, so the test would then run nowhere — and `check` fails, naming
+// the commit to fetch (the test below).
+test('check fails on a baseline that lacks a digest for a scenario', () => {
   // check, on a baseline cut down to one scenario, records that one, finds it as it was, and fails on every other.
-  const engine = JSON.parse(fs.readFileSync(path.join(dir, 'engine.json'), 'utf8'));
+  const engine = JSON.parse(fs.readFileSync(path.join(BASELINES, 'engine.json'), 'utf8'));
   const cut = path.join(root, 'one-scenario.json');
   fs.writeFileSync(cut, JSON.stringify({ ...engine, scenarios: { 'help-modelapps': engine.scenarios['help-modelapps'] } }));
-  // The command keeps its working folder under the temporary folder: this test's own, so that nothing is left in the suite's.
-  const run = spawnSync(process.execPath, [CLI, 'check', '--baseline', cut], { encoding: 'utf8', cwd: path.join(__dirname, '..', '..'), env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root } });
+  const run = check(cut);
   if (engine.platform !== process.platform) {
-    assert.equal(run.status, 2, 'a baseline of another platform is skipped, not passed');
+    assert.equal(run.status, 2, run.stdout + run.stderr);
+    assert.match(run.stdout, /^SKIPPED, NOT PASSED: /m, 'a baseline of another platform is skipped, not passed');
     return;
   }
   assert.equal(run.status, 1, run.stdout + run.stderr);
   assert.match(run.stdout, /NO DIGEST bearer-echo-download-retry: /);
   assert.match(run.stdout, /1 scenarios, 0 differ, \d+ without a digest/);
   assert.match(run.stdout, /RESULT: FAIL/);
+});
+
+test('check on a baseline whose commit this clone does not have — a shallow checkout — fails before it records anything, and says which commit to fetch and how', () => {
+  const engine = JSON.parse(fs.readFileSync(path.join(BASELINES, 'engine.json'), 'utf8'));
+  const absent = '0123456789abcdef0123456789abcdef01234567';
+  const cut = path.join(root, 'absent-commit.json');
+  fs.writeFileSync(cut, JSON.stringify({ ...engine, commit: absent, platform: process.platform, scenarios: { 'help-modelapps': engine.scenarios['help-modelapps'] } }));
+  const run = check(cut);
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(run.stderr, new RegExp(`^cli-differential: baseline .+ was recorded at ${absent}, which this clone does not have \\(a shallow checkout has only its own commit\\): fetch it with \`git fetch --no-tags --depth=1 origin ${absent}\`$`, 'm'));
+  assert.doesNotMatch(run.stdout, /RESULT:/, 'nothing was recorded or compared');
 });

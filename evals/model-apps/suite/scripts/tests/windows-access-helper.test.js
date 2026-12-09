@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { untilPidGone } = require('./helpers/pid-gone.js');
+const { PARENT_KINDS } = require('./helpers/windows-parent-kinds.js');
 
 const HELPER = path.join(PLUGIN_ROOT, 'scripts', 'host', 'windows-access-helper.js');
 const helper = require(HELPER);
@@ -31,20 +32,25 @@ test.after(() => assert.deepStrictEqual(warnings.filter((name) => name === 'MaxL
 test.afterEach(() => { Object.assign(helper.limits, real); helper.end(); });
 
 test('the helper reads a path\'s access section by its literal name, replaces a folder\'s list in one write, and says how the machine writes an account — one program for all of it, and nothing kept about a path', { skip: NOT_WINDOWS }, () => {
-  const root = makeTempDir('access-helper-');
-  // A name outside ASCII, and one Win32 would spell another way: each comes back as it went in.
-  for (const name of ['plan', 'caf\u00e9', '\u8cc7\u6599', 'plan.']) {
-    const dir = path.join(root, name);
-    fs.mkdirSync(dir);
-    const before = helper.read(literal(dir));
-    assert.strictEqual(before.name, literal(dir), JSON.stringify(name));
-    assert.match(before.access, /^D:AI\(/, 'what its parent hands down');
-    assert.strictEqual(helper.replace(literal(dir), mine()), true, JSON.stringify(name));
-    const after = helper.read(literal(dir));
-    assert.strictEqual(after.name, literal(dir));
-    assert.notStrictEqual(after.access, before.access, 'read again, not remembered');
-    assert.match(after.access, /^D:PAI\(A;OICI;FA;;;[^();]+\)$/);
+  // Under each kind of parent: one whose list is auto-inherited, and one whose list is not (helpers/windows-parent-kinds.js).
+  const roots = PARENT_KINDS.map(([kind, makeParent]) => [kind, makeParent('access-helper-')]);
+  for (const [kind, root] of roots) {
+    // A name outside ASCII, and one Win32 would spell another way: each comes back as it went in.
+    for (const name of ['plan', 'caf\u00e9', '\u8cc7\u6599', 'plan.']) {
+      const dir = path.join(root, name);
+      const what = `${kind}, ${JSON.stringify(name)}`;
+      fs.mkdirSync(dir);
+      const before = helper.read(literal(dir));
+      assert.strictEqual(before.name, literal(dir), what);
+      assert.match(before.access, /^D:AI\(/, `${what}: what its parent hands down`);
+      assert.strictEqual(helper.replace(literal(dir), mine()), true, what);
+      const after = helper.read(literal(dir));
+      assert.strictEqual(after.name, literal(dir), what);
+      assert.notStrictEqual(after.access, before.access, `${what}: read again, not remembered`);
+      assert.match(after.access, /^D:PAI\(A;OICI;FA;;;[^();]+\)$/, what);
+    }
   }
+  const root = roots[0][1];
   const pid = helper.pid();
   assert.ok(Number.isInteger(pid), 'one program, started by the first request');
   assert.strictEqual(helper.spell('D:PAI(A;OICI;FA;;;S-1-5-18)'), 'D:PAI(A;OICI;FA;;;SY)', 'the system writes its own account by a two-letter name');
