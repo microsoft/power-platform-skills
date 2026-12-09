@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1212 stamped files.
+1216 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,12 +19,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 283 | 62 | 8 | 37 | 0 | 390 |
 | cli | 39 | 16 | 7 | 8 | 0 | 70 |
 | download | 49 | 8 | 1 | 5 | 0 | 63 |
-| engine-core | 104 | 11 | 8 | 5 | 0 | 128 |
+| engine-core | 105 | 11 | 8 | 5 | 0 | 129 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
-| hosts | 121 | 4 | 7 | 8 | 0 | 140 |
-| support | 48 | 4 | 4 | 1 | 0 | 57 |
+| hosts | 123 | 4 | 7 | 8 | 0 | 142 |
+| support | 49 | 4 | 4 | 1 | 0 | 58 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
 ## By area
@@ -707,6 +707,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/refusal-before-send.test.js`
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
+    - `engine/tests/sdk-host.test.js`
     - `engine/tests/sdk-session-behaviours.test.js`
     - `engine/tests/solution-provision.test.js`
     - `engine/tests/solution-settings-bare-v8.test.js`
@@ -1208,6 +1209,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/power-apps-service-client.test.js`
 - root
   - behaviour
+    - `engine/tests/hosted-engine-url-bare-v8.test.js`
     - `engine/tests/session-root-continuations.test.js`
     - `engine/tests/session-root.test.js`
     - `engine/tests/strict-sdk.test.js`
@@ -1271,6 +1273,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/safe-fs.test.js`
 - recorded
   - behaviour
+    - `scripts/tests/cli-sdk-defaults.test.js`
     - `scripts/tests/run-transport-node-parity.test.js`
   - golden
     - `scripts/tests/schedule-replay-host.test.js`
@@ -1296,6 +1299,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-time.test.js`
     - `engine/tests/support-utf8.test.js`
     - `engine/tests/teardown.test.js`
+    - `engine/tests/url-parse.test.js`
     - `scripts/tests/build-failure-diagnostics.test.js`
     - `scripts/tests/check-playwright-mcp-update.test.js`
     - `scripts/tests/console-event.test.js`

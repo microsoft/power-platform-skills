@@ -51,9 +51,10 @@ test('the registered app.read in the strict realm sends the command line\'s requ
   assert.equal(answering.sentCount(), sent.length, 'every request the command line sent, and no other');
   assert.ok(answering.auth.every(Boolean), 'every request carries a bearer token');
   assert.deepEqual(verdict.problems, []);
-  // What the core asked of its host on this read: the bootstrap's clock and URL, and `globalThis` for the XML library's globals; the
-  // reads it found absent (Buffer, TextEncoder, atob, btoa) it falls back from, as on a bare host.
-  assert.deepEqual(verdict.coreTouches, ['clock new Date()', 'installed Function', 'installed URL', 'installed globalThis', 'read Buffer', 'read DOMParser', 'read Node', 'read TextEncoder', 'read XMLSerializer', 'read atob', 'read btoa', 'write DOMParser', 'write Node', 'write XMLSerializer']);
+  // What the core asked of its host on this read: `globalThis` for the XML library's globals; the reads it found absent (Buffer,
+  // TextEncoder, atob, btoa) it falls back from, as on a bare host. No clock and no URL: the engine hands the SDK its time and its URL
+  // parser as host functions made from the host's ports (engine/transport/sdk-host.js), so the SDK reads neither global.
+  assert.deepEqual(verdict.coreTouches, ['installed Function', 'installed globalThis', 'read Buffer', 'read DOMParser', 'read Node', 'read TextEncoder', 'read XMLSerializer', 'read atob', 'read btoa', 'write DOMParser', 'write Node', 'write XMLSerializer']);
   answering.host.assertDone();
   assert.equal(loads(), 1, 'the parser is loaded once, through the compiler port, for the page the lexer guessed on');
 

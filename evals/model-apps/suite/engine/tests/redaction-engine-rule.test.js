@@ -788,10 +788,11 @@ test('the public entry offers no way out of the rule: an option or a member a ho
   }
   const one = createEngine({ profile: 'local', diagnostics: 'full', files: {}, environment: {}, url: SERVICES.url, pluginVersion: '2.25.0', redaction: none, internal: { redaction: none } });
   assert.equal((await withVerifyRun(async () => ({ at: shaped }), () => one.run(verify))).result.at, 'refused <token> for this call');
-  // The entry's members: the engine, its constants, and the confirmation a batch preflight asks for (checkedOperation: `true` once
-  // one descriptor loaded and passed the full check, no registry object returned) — no reading of the engine's own. This pins the
-  // SET only; what checkedOperation returns is pinned in scripts/tests/engine-lazy-operations.test.js.
-  assert.equal(createEngine.length <= 2 && Object.keys(require('../../../../../plugins/model-apps/engine/index.js')).sort().join(), 'CAPABILITIES,CODES,PROFILES,checkedOperation,createEngine');
+  // The entry's members: the engine, its constants, the confirmation a batch preflight asks for (checkedOperation: `true` once one
+  // descriptor loaded and passed the full check, no registry object returned), and the engine's own URL parser as a `url` port
+  // (createEngineUrl) — neither is a reading of the engine's own. This pins the SET only; what checkedOperation returns is pinned in
+  // scripts/tests/engine-lazy-operations.test.js.
+  assert.equal(createEngine.length <= 2 && Object.keys(require('../../../../../plugins/model-apps/engine/index.js')).sort().join(), 'CAPABILITIES,CODES,PROFILES,checkedOperation,createEngine,createEngineUrl');
 });
 
 // A run is settled from what its admission captured: the id the request was looked up by (the registry checked that the descriptor

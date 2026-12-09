@@ -41,8 +41,9 @@ for (const name of ['pages', 'malformed-receipt', 'teardown-receipt', 'pending',
     assert.equal(answering.sentCount(), rec.sent.length, 'every request the command line sent, and no other');
     assert.ok(answering.auth.every(Boolean), 'every request carries a bearer token');
     assert.deepEqual(verdict.problems, []);
-    // What the core asked of its host: the bootstrap's clock and URL, and nothing else — no XML library, no `globalThis`, no bytes.
-    assert.deepEqual(verdict.coreTouches, ['clock new Date()', 'installed URL']);
+    // What the core asked of its host: nothing — no XML library, no `globalThis`, no bytes, and no clock or URL, which the engine hands
+    // the SDK as host functions made from the host's ports (engine/transport/sdk-host.js).
+    assert.deepEqual(verdict.coreTouches, []);
     answering.host.assertDone();
     const inNode = (await runPlanInNode(hostAnswering(rec.sent), rec)).answer;
     assert.deepEqual(answer, inNode, 'the same answer in Node');

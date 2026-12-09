@@ -269,6 +269,9 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'scripts/host/contract-host.js': ['host'],
   'engine/managed/managed-bindings.js': ['expect'],
   'scripts/host/process-owner.js': ['host'],
+  'engine/support/url-parse.js': ['host', 'host', 'host', 'host'], // a parsed URL's own `host` field, never a request header
+  'engine/transport/sdk-host.js': ['host'], // the `{ protocol, host, origin }` URL facts the SDK's parseUrl answers
+  'engine/native-views.js': ['host'], // the SDK's host functions handed to the facade (`host: sdkHostFunctions(…)`)
 });
 
 test('no source writes a request header the port refuses but the pinned sites, and each Authorization it writes is one bearer value', () => {

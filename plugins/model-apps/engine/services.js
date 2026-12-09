@@ -1,7 +1,8 @@
 'use strict';
 // The engine services: what an operation may need beyond its input and its ports, given ONCE by the host, at construction
 // (createEngine's `services` option), and shared by every run of the instance. They carry no caller's state:
-//   url   — the host's synchronous WHATWG URL parser (ports/url.js), for the App Spec contract's URL rules;
+//   url   — the host's synchronous WHATWG URL parser (ports/url.js), for the App Spec contract's URL rules; a host with none of its own
+//           hands the engine's (index.js createEngineUrl, support/url-parse.js);
 //   facts — facts about the running plugin: `pluginVersion`, which a spec's `minimumPluginVersion` is judged against.
 //
 // An operation DECLARES the services it needs (`services`), and those an input adds (`conditionalServices`: spec.render's form view

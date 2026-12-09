@@ -185,8 +185,10 @@ function settledPush(settle, adapter, live, args) {
  * `dispose` ends it.
  *
  * @param {object} core     the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
- * @param {object} deps     `{ parseUrl(text), pushResults }` — the host's WHATWG URL parser, which decides whether a next-page link is
- *                          same-origin; and the reader of push results (push-result.js createPushResultAdapter, one of its own by default)
+ * @param {object} deps     `{ parseUrl(text), pushResults, host }` — the host's WHATWG URL parser, which decides whether a next-page link is
+ *                          same-origin; the reader of push results (push-result.js createPushResultAdapter, one of its own by default);
+ *                          and, optionally, the SDK's host functions (transport/sdk-host.js sdkHostFunctions), handed to every connection
+ *                          the session makes
  * @param {object} options  the retired SDK's options (instanceUrl, httpClient, solutionUniqueName, readConcurrency, workspaceStorage, …)
  * @returns {object} the session's view: `settings` (the view's own copy), `dataverse`, `members` (each placed member as it is called),
  *   `withTransport(wrap)`, another view of the same session; `dispose()` on the session itself only; and, non-enumerable, the request
@@ -199,13 +201,14 @@ function openSdkSession(core, deps = {}, options) {
   const parseUrl = deps.parseUrl;
   assertSessionDeps(core, parseUrl);
   const pushResults = deps.pushResults;
-  return openCheckedSession(core, { parseUrl, pushResults }, options);
+  const host = deps.host;
+  return openCheckedSession(core, { parseUrl, pushResults, host }, options);
 }
 
 // openSdkSession without its check, for the facade's factory only (engine/transport/sdk-facade.js), which checked the same bundle and
 // parser once, when it was made, as it always did: checking again on each session would read the bundle's constructors again, before
 // the caller's options, which a factory never did.
-function openCheckedSession(core, { parseUrl, pushResults } = {}, options) {
+function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options) {
   const adapter = pushResults === undefined ? createPushResultAdapter(core) : pushResults;
   const { typed } = adapter;
   const {
@@ -273,7 +276,10 @@ function openCheckedSession(core, { parseUrl, pushResults } = {}, options) {
   // client that sends each write once (push-result.js sendsWritesOnce); on any other the client is the same object.
   // `deadlockResend: false`: the host's transport is the one layer that re-sends a SQL deadlock victim (engine/transport/http-client.js), so
   // the SDK sends each request once and hands the answer back; with both on, a deadlock that never clears cost their product.
-  const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}) });
+  // `host`: the SDK's host functions (transport/sdk-host.js sdkHostFunctions), so the SDK reads no global for a URL, an id, the time or a
+  // wait. They are an embedding host's (engine/index.js); a session opened without them — the command line's, its build and its native
+  // runs alike (scripts/host/sdk-bundle.js says why), and a test's — leaves the SDK on its own defaults, the globals.
+  const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}), ...(host !== undefined ? { host } : {}) });
   const connection = solutionUniqueName ? core.withSolution(base, solutionUniqueName) : base;
   const session = core.createAuthoringSession(connection, defined({
     workspaceStorage, languageCode, cacheStalenessMs, createRecovery, genPageIteration, typescript, collectionLimits,
@@ -318,7 +324,7 @@ function openCheckedSession(core, { parseUrl, pushResults } = {}, options) {
       members: {},
       withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap),
     };
-    Object.defineProperty(sessionView, REQUEST_PORT, { value: createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, kept: dataverse, worded: (transport) => wordedClient(core, transport) }) });
+    Object.defineProperty(sessionView, REQUEST_PORT, { value: createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, host, kept: dataverse, worded: (transport) => wordedClient(core, transport) }) });
     for (const [family, members] of Object.entries(PLACEMENT)) {
       const api = families[family];
       for (const member of members) {

@@ -190,18 +190,18 @@ function createEngineWithProfile(ports, profile, options, internal) {
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
   const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
   const full = diagnostics === 'full';
-  // How a run's answers are read (redaction.js openReading). `internal` is this factory's alone: index.js never passes it, so no
-  // option or member a host hands the public entry reaches it; the command line's host passes its own (scripts/host).
+  // How a run's answers are read (redaction.js openReading), and the maker of the SDK's host functions (transport/sdk-host.js), which only
+  // index.js passes. `internal` is this factory's alone: no option or member a host hands the public entry reaches it (scripts/host).
   const embedding = !(internal && typeof internal.redaction === 'function');
+  const sdkHost = internal && typeof internal.sdkHost === 'function' ? internal.sdkHost : null;
   const redaction = embedding ? openReading : internal.redaction;
   // An embedding host's redactor is the one its ports hold NOW: no run reads the ports for it, so admission touches no port, and a
   // host that changes its policy makes a new engine. It must be without effects: its calls are not contact ("What a failure says it changed").
   const redactorOf = embedding ? ((taken) => () => taken)(ports.redact) : () => ports.redact;
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
-  // What this profile can call: the registry less the names it decides as policy only (request-policy.js policyOnlyIn) — under it,
-  // what such an operation was before it was registered: not described, refused as not callable, not among the names known.
-  // The ids alone: a descriptor is loaded (and checked) by the registry when a run, a description or an answer first asks for it, so
-  // construction, a refusal of an unknown name and a run of one operation load no other operation's file.
+  // What this profile can call: the registry less its policy-only names (request-policy.js policyOnlyIn), each as if never registered: not
+  // described, refused as not callable, not a known name. Ids alone: the registry loads and checks a descriptor on the first run, description
+  // or answer that asks for it, so construction, refusing an unknown name or running one operation loads no other operation's file.
   const policyOnly = policyOnlyIn(profile.name);
   const callable = Object.freeze(OPERATION_IDS.filter((id) => !policyOnly.includes(id)));
   const projector = createSafeProjector({
@@ -495,7 +495,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     if (native) {
       touch();
       try {
-        const opened = openNative({ op, native, input: admitted.input, scope, parseUrl: services.facts.parseUrl, warn });
+        const opened = openNative({ op, native, input: admitted.input, scope, parseUrl: services.facts.parseUrl, warn, sdkHost });
         nativePorts = opened.ports;
         tokens = opened.tokens;
         evidence.published = opened.published;

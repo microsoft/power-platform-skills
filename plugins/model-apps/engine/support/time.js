@@ -195,4 +195,4 @@ function parseHttpDate(text, options) {
   return unreadable('not-an-http-date');
 }
 
-module.exports = { isoUtcFromMs, parseHttpDate };
+module.exports = { isoUtcFromMs, parseHttpDate, MAX_TIME };

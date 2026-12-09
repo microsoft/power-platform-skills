@@ -105,7 +105,8 @@ const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-requ
 // port's own transport (`noting`, below) marks the call that is open while it is handed one. A call that returns unmarked was
 // refused before sending and can never send later; a marked one has reached the transport, and whatever it answers — a failure
 // included — is its answer, never sent again. So a request is sent once: by the request call, or else by the raw client.
-function createRequestPort(core, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, callEntryOf, kept, worded }) {
+// `host` is the session's SDK host functions (transport/sdk-host.js), given to this connection as to the session's, when there are any.
+function createRequestPort(core, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, callEntryOf, host, kept, worded }) {
   let base;
   let solutionView;
   let remembered;
@@ -115,7 +116,7 @@ function createRequestPort(core, { instanceUrl, httpClient, solutionUniqueName, 
     if (base === undefined) {
       const entry = callEntryOf ? callEntryOf(httpClient) : undefined;
       const transport = worded(entry !== undefined ? gatedTransport(entry, httpClient) : httpClient);
-      base = core.createDataverseConnection({ instanceUrl, httpClient: noting(transport, () => { if (open !== null) open.reached = true; }), deadlockResend: false, readConcurrency });
+      base = core.createDataverseConnection({ instanceUrl, httpClient: noting(transport, () => { if (open !== null) open.reached = true; }), deadlockResend: false, readConcurrency, ...(host !== undefined ? { host } : {}) });
     }
     return base;
   };

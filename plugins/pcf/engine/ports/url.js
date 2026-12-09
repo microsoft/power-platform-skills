@@ -1,8 +1,8 @@
 'use strict';
-// The `url` port: the host's URL parser, as a service. The engine has none of its own (it may not use the URL global), and it does
-// not hand-roll one. `parse(text, base?)` is SYNCHRONOUS and answers the facts engine/support/url-facts.js defines, or null where
-// the URL Standard says parsing fails. Conformance is engine/support/url-facts.corpus.json; this module checks the port's shape and
-// holds one answer to the facts contract.
+// The `url` port: the host's URL parser, as a service. The engine may not use the URL global; a host hands it a parser, its own or
+// the engine's (support/url-parse.js, for a host with none). `parse(text, base?)` is SYNCHRONOUS and answers the facts
+// engine/support/url-facts.js defines, or null where the URL Standard says parsing fails. Conformance is
+// engine/support/url-facts.corpus.json; this module checks the port's shape and holds one answer to the facts contract.
 
 const { PORT_PROBLEMS, problem, portObject, takeMethod, attempt, taking, takingPort } = require('./shape.js');
 const { checkUrlFacts } = require('../support/url-facts.js');

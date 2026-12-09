@@ -205,10 +205,10 @@ function admitNative(op, invocation, profile) {
 /**
  * The run's views over an admitted composition (see the header). Throws when the composition cannot be made into a run — the host
  * signs its own requests, the target is not a Dataverse environment — before anything is sent.
- * @param {{ op: { id: string }, native: object, input: object, scope: object, parseUrl: Function, warn: Function }} parts
+ * @param {{ op: { id: string }, native: object, input: object, scope: object, parseUrl: Function, warn: Function, sdkHost?: Function | null }} parts - `sdkHost`, the maker of the SDK's host functions, comes only from an embedding host (engine/index.js); without it the command line's SDK keeps its own
  * @returns {{ ports: object, tokens: object | null, published: () => object | null }}
  */
-function openNative({ op, native, input, scope, parseUrl, warn }) {
+function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }) {
   const { invocation, composed, facts, selection } = native;
   const row = nativeRun(op.id);
   if (native.operation !== op.id) throw new TypeError(`openNative: the composition was admitted for ${native.operation}, not ${op.id}`);
@@ -246,7 +246,7 @@ function openNative({ op, native, input, scope, parseUrl, warn }) {
     listLegacyCopies: () => [],
     warn,
   });
-  const factory = decorator.decorate(createMakerSdkFactory(core, { parseUrl }));
+  const factory = decorator.decorate(createMakerSdkFactory(core, { parseUrl, ...(sdkHost ? { host: sdkHost({ url: views.url, clock: views.clock, entropy: views.entropy }) } : {}) }));
   // What a session's user is told of the SDK it reads with, beside the sessions: whether its remote deletes are guarded — the very
   // reading the compat SDK marks itself with (transport/push-result.js guardedDeletesOf, set when the bundle answers typed outcomes),
   // which a read-only facade does not carry. app.teardown.plan judges its plan by it, as the command line's dry run does.

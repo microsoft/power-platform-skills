@@ -55,8 +55,14 @@
 // The URL verdict is the same on every host except where conformant parsers legitimately differ. The engine settles one such class
 // itself (an ACE `xn--` label that does not decode is refused, engine/contract/punycode-label.js), but not whether a label that
 // decodes is valid IDNA: that depends on the parser's Unicode tables, so for local runs the verdict is Node's, as it always was. A host
-// with another parser must reproduce engine/support/url-facts.corpus.json, or the engine must bring its own parser, before any
-// operation that judges URLs is routed to it.
+// with another parser must reproduce engine/support/url-facts.corpus.json. A host with NO parser (a bare V8 isolate has no URL global)
+// hands the engine's own: `createEngineUrl()` answers a url port over support/url-parse.js, which answers http and https URLs as
+// Node does and refuses (SUPPORT_URL_OUTSIDE_GRAMMAR) the classes on which conformant parsers differ — IDNA, IPv6, other schemes.
+// It is loaded only when asked for, so a host that brings its own parser (the command line brings Node's) never loads it.
+// A native run's SDK connection is handed the SDK's four host functions made from this host's ports (transport/sdk-host.js: the URL
+// parser, randomUUID, now and sleep), so the SDK reads no global for them; they are loaded when a native run opens, through EMBEDDING
+// below. The command line does not come through this entry (scripts/host/engine-node-core.js makes its engine with the internal
+// factory) and keeps the SDK's own functions: its recorded runs hold the GUIDs the SDK's own randomUUID draws.
 //
 // `profile` is the NAME of a registered profile (engine/profiles/index.js: `local` or `hosting`), and nothing else: a profile is
 // the policy of an execution and state-trust boundary, so a host chooses which boundary it is, and cannot hand in cells of its
@@ -66,6 +72,10 @@ const { createEngineWithProfile, CAPABILITIES, checkedOperation: checkedDescript
 const { CODES } = require('./errors.js');
 const PROFILES = require('./profiles/index.js');
 const { takeCapabilities, profileNamed } = require('./capability-object.js');
+
+// What this entry hands the internal factory beside a host's capability object (create-with-profile.js `internal`): the SDK host
+// adapter, loaded only once a native run opens. No `redaction`: an embedding host's runs are read by the engine's own rule.
+const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views) });
 
 /**
  * @param {object} host - the capability object (above); in the two-argument form, the ports
@@ -77,11 +87,20 @@ function createEngine(host, legacyOptions) {
   // The form is the number of arguments given, never a value: a call with a second argument, even `undefined`, is the earlier pair.
   if (arguments.length < 2) {
     const taken = takeCapabilities(host);
-    return createEngineWithProfile(taken.ports, taken.profile, taken.options);
+    return createEngineWithProfile(taken.ports, taken.profile, taken.options, EMBEDDING);
   }
   const profile = profileNamed(legacyOptions && legacyOptions.profile);
   const { profile: named, ...rest } = legacyOptions;
-  return createEngineWithProfile(host, profile, rest);
+  return createEngineWithProfile(host, profile, rest, EMBEDDING);
+}
+
+/**
+ * The engine's own URL parser as a `url` port ({ parse(text, base?) }, engine/ports/url.js), for a host with none of its own.
+ * @returns {Readonly<{ parse(text: string, base?: string): object | null }>}
+ */
+function createEngineUrl() {
+  // Required here, not at the top: a host that brings its own parser never loads this one.
+  return require('./support/url-parse.js').createEngineUrl();
 }
 
 /**
@@ -99,4 +118,4 @@ function checkedOperation(id) {
   return checkedDescriptor(id) ? true : undefined;
 }
 
-module.exports = { createEngine, CAPABILITIES, CODES, PROFILES, checkedOperation };
+module.exports = { createEngine, createEngineUrl, CAPABILITIES, CODES, PROFILES, checkedOperation };

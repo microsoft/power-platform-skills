@@ -1,10 +1,11 @@
 'use strict';
-// The contract of the URL capability a host gives the engine, which has no URL parser and is not to have one. A host's parse takes a
-// text and an optional base and answers the facts of the WHATWG URL (https://url.spec.whatwg.org/) it names, or null where the URL
-// Standard says parsing fails (where Node's `new URL(text, base)` throws). What each fact must be, for each kind of input that matters
-// — network-path references, backslashes, credentials, encoded separators, ports, IDN and IP hosts, relative input, whitespace and
-// control characters, non-special schemes — is engine/support/url-facts.corpus.json, recorded from Node's URL; a host's parse is
-// conformant when it answers every case there (and, for a case under `unsettled`, one of the answers listed).
+// The contract of the URL capability a host gives the engine. A host's parse takes a text and an optional base and answers the facts of
+// the WHATWG URL (https://url.spec.whatwg.org/) it names, or null where the URL Standard says parsing fails (where Node's
+// `new URL(text, base)` throws); a host with no parser of its own hands the engine's (url-parse.js), which answers the same or refuses.
+// What each fact must be, for each kind of input that matters — network-path references, backslashes, credentials, encoded
+// separators, ports, IDN and IP hosts, relative input, whitespace and control characters, non-special schemes — is
+// engine/support/url-facts.corpus.json, recorded from Node's URL; a host's parse is conformant when it answers every case there
+// (and, for a case under `unsettled`, one of the answers listed).
 //
 // This module checks the shape of an answer, not its truth: the eleven facts are strings, and they agree with one another as every
 // URL record serialised by the URL Standard does —

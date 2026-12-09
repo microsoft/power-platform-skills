@@ -378,6 +378,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // The combined route keeps both sets of changes.
 // 750 with the three files of engine/operations/shared/ (plan-options.js, web-api-answer.js, doc-view.js): what two operations
 // share, moved out of the operations' own files so that no operation's file requires another's — no stable-identity module.
+// engine/transport/sdk-host.js, the SDK's host functions made from engine ports, and engine/support/url-parse.js, the engine's own
+// URL parser, are NOT on it: only the public entry (engine/index.js, which this route does not load) names them, so the command line
+// can neither load them nor hand the SDK host functions (cli-sdk-defaults.test.js) — the route is the 750 modules it was before
+// either module existed.
 const TODAYS_ROUTE = { modules: 750, sha256: '0cb694a355fb9b317567bcf44eadd13b3a426c5576263b2cf233c8344e9c55f7' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

@@ -43,10 +43,12 @@ const { REQUEST_PORT } = require('./request-port.js');
  * retired name, and the source connection a compat SDK carries for `planPromotion`.
  *
  * @param {object} core   the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
- * @param {object} deps   `{ parseUrl(text) }` — the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a next-page link is same-origin
+ * @param {object} deps   `{ parseUrl(text), host }` — the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a
+ *   next-page link is same-origin; and, optionally, the SDK's host functions (transport/sdk-host.js sdkHostFunctions), which every
+ *   connection a session of this factory makes is given
  * @returns {(options: object) => object} the factory of that call shape
  */
-function createMakerSdkFactory(core, { parseUrl } = {}) {
+function createMakerSdkFactory(core, { parseUrl, host } = {}) {
   assertSessionDeps(core, parseUrl);
   // One reader of push results per factory, as there always was; every session this factory opens reads its pushes through it.
   const pushResults = createPushResultAdapter(core);
@@ -69,7 +71,7 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
     // load them earlier than a command always loaded them. By the first SDK the session's module is loaded already.
     // The session is opened without a second check of the bundle and the parser: this factory checked them once, when it was made.
     const { openCheckedSession, CONNECTION } = require('./sdk-session.js');
-    const opened = openCheckedSession(core, { parseUrl, pushResults }, options);
+    const opened = openCheckedSession(core, { parseUrl, pushResults, host }, options);
     const root = flat(opened, CONNECTION);
     // The root's `dispose` is the session's, set last as it always was: a view has none, and shares the lifetime of the SDK it came from.
     root.dispose = opened.dispose;
