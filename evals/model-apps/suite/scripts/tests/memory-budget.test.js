@@ -7,7 +7,8 @@
 //     output and requests and leave no scratch or lock behind — so a path that again needs a larger limit than its own fails here,
 //     on whatever Node runs it, without a fixed heap number that sits at the path's own boundary;
 //   - with the young generation held to 1 MiB (--min/--max-semi-space-size) and --trace-gc, where its young-generation collections
-//     are counted against the reference's: a measure of the bytes allocated that hardly moves between Node versions and platforms.
+//     are counted against the reference's (the live plan's against a fixed total: see CASES): a measure of the bytes allocated that
+//     hardly moves between Node versions and platforms.
 // Measured on Windows (count relative to the reference, and the limit each needs; the reference's default peak is 19 MiB for the
 // preview, 42 for the live plan, 44 for the download, and its count 25, 54 and 68):
 //   preview r128   1.0x (the branch before the preview dropped the sample rows it never draws: 18x); completes at 48 MiB
@@ -113,12 +114,18 @@ const warmApplyHoldsOneSpec = async () => {
 };
 
 const YOUNG_1MIB = ['--max-semi-space-size=1', '--min-semi-space-size=1'];
-// margin: MiB over the reference's peak for the bounded run; countTimes: young collections at most this many times the reference's.
+// margin: MiB over the reference's peak for the bounded run; countTimes: young collections at most this many times the reference's;
+// totalCount, in its place: young collections at most this many in all.
 const CASES = [
   // A preview renders the spec alone: no request.
   { command: 'preview', input: 'r128', margin: 48, countTimes: 3 },
   // A live plan of 128,000 sample rows reads the environment before it plans.
-  { command: 'live', input: 'r128', margin: 64, countTimes: 25 },
+  // Budget the whole live plan for 128,000 sample rows. The small plan has no sample rows:
+  // cheaper module loading there must not lower this plan's allowance. With 1 MiB
+  // semi-spaces, 1048 is midway between the highest measured fixed count (954) and the
+  // lowest measured unfixed count (1142). Report small and r128-small for diagnosis;
+  // only r128 decides the collection check. The peak-heap check still uses small.
+  { command: 'live', input: 'r128', margin: 64, totalCount: 1048 },
   // A download over an earlier spec that holds a 48 MiB (or, with MEMORY_BUDGET_ALL=1, a 31 MiB) inline web resource reads that file
   // back. The 31 MiB case reads the same path as the 48 MiB one, which fails wherever it does, so by default it is left out.
   ...(process.env.MEMORY_BUDGET_ALL === '1' ? [{ command: 'download', input: 'w31', margin: 64, countTimes: 3 }] : []),
@@ -158,8 +165,9 @@ test('command lines', { concurrency: true }, async (t) => {
     }),
     ...CASES.map(largeSpec),
   ]);
-  function largeSpec({ command, input, margin, countTimes }) {
-    return t.test(`${command} of ${input}: completes within the small reference's peak + ${margin} MiB, at most ${countTimes}x its young collections`, { timeout: 90000 }, async () => {
+  function largeSpec({ command, input, margin, countTimes, totalCount }) {
+    const counts = totalCount ? ` and makes at most ${totalCount} young collections in total` : `, at most ${countTimes}x its young collections`;
+    return t.test(`${command} of ${input}: completes within the small reference's peak + ${margin} MiB${counts}`, { timeout: 90000 }, async (st) => {
       // Only the bounded run needs the reference's peak, so the other two start beside the reference.
       const unbounded = Promise.all([measure({ command, input, traceGc: false }), measure({ command, input, nodeFlags: YOUNG_1MIB })]);
       unbounded.catch(() => {}); // awaited below; a failed reference must not leave its rejection unhandled
@@ -174,6 +182,14 @@ test('command lines', { concurrency: true }, async (t) => {
         assert.equal(run.requests, free.requests);
         assert.deepEqual(run.foreign, []);
         assert.deepEqual(run.leftovers, { temp: [], locks: [] });
+      }
+      if (totalCount) {
+        // Both counts and their difference are printed on a passing run too, so each platform's figures can be read off any run.
+        const figures = `${command} ${input} young collections (${process.platform}, Node ${process.versions.node.split('.')[0]}): ${input}=${counted.youngCollections}, `
+          + `small=${reference.youngCollections}, ${input}-small=${counted.youngCollections - reference.youngCollections}`;
+        st.diagnostic(figures);
+        assert.ok(counted.youngCollections <= totalCount, `${figures}; total limit=${totalCount}, exceeded by ${counted.youngCollections - totalCount}`);
+        return;
       }
       const limit = countTimes * reference.youngCollections;
       assert.ok(counted.youngCollections <= limit, `${counted.youngCollections} young-generation collections (at most ${countTimes} x the reference's ${reference.youngCollections} = ${limit})`);
