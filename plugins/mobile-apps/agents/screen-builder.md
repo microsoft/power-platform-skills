@@ -52,7 +52,11 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   one row), concise 1-word tab labels (≤ 10 chars) with
   `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }`, `text-left`
   on Tailwind `<Text>` inside `<Pressable>`, WAI-ARIA props on Tamagui v3
-  elements, and explicit `"px"` / `leading-[Npx]` line heights.
+  elements,   and explicit `"px"` / `leading-[Npx]` line heights. Inside bottom `<Tabs>`
+  navigators, use `<SafeAreaView edges={['top']}>` (never `edges={['top', 'bottom']}`
+  — the tab bar already absorbs the home-indicator inset) and keep
+  `BottomActionBar` compact (only pass `includeSafeArea` on non-tab screens
+  without bottom safe-area padding).
 - **App-matched release context.** Read
   [release lifecycle](../shared/references/mobile-release-lifecycle.md) and use
   the orchestrator's sanitized resolved context, not the newest bundled

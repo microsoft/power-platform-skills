@@ -567,13 +567,20 @@ export function EmptyState({
 
 // ─── BottomActionBar ─────────────────────────────────────────────────────────
 
-export function BottomActionBar({ children }: { children: React.ReactNode }) {
+export function BottomActionBar({
+  children,
+  includeSafeArea = false,
+}: {
+  children: React.ReactNode;
+  /** Set true only on non-tab screens that do not already apply bottom SafeAreaView insets. */
+  includeSafeArea?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <YStack
       px="4"
       pt="3"
-      pb={insets.bottom > 0 ? insets.bottom + 20 : 20}
+      pb={includeSafeArea && insets.bottom > 0 ? insets.bottom + 12 : 12}
       bg="surface1"
       borderTopWidth={1}
       borderTopColor="border-color"

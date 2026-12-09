@@ -121,7 +121,7 @@ First-run or empty-account state. Elements: illustration, 1-sentence value prop,
 
 ## Universal checklist (every screen)
 
-- [ ] Wrapped in `SafeAreaView` from `react-native-safe-area-context`
+- [ ] Wrapped in `SafeAreaView` from `react-native-safe-area-context` (`edges={['top']}` inside bottom `<Tabs>` navigators so the tab bar's safe-area inset is not double-counted; `edges={['top', 'bottom']}` on standalone non-tab screens)
 - [ ] Layout matches the app's Tamagui major: `View`/`Text` from `@tamagui/tailwind` with `className` for v3/Tailwind apps (`text-left` on `<Text>` inside `<Pressable>` on web), or Tamagui `YStack`/`XStack` for v2 apps
 - [ ] Spacing and colors use verified theme tokens (bare names or Tailwind utilities such as `p-4 bg-surface0 text-text0` in v3/Tailwind; `$1`-`$10` and `$background`/`$color12` in v2), never raw hex
 - [ ] Pixel `lineHeight` on Tamagui v3 text uses explicit `"px"` strings or `leading-[Npx]` (never bare numbers `>= 4`, which multiply font size on Android/iOS)
