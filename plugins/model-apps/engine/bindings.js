@@ -145,7 +145,9 @@ const usesTokens = (op, input) => typeof op.tokens === 'string' && requiredCapab
  */
 function operationContext(op, views) {
   const uses = op.uses || [];
-  const context = { input: views.input, copy: views.copy };
+  // Only app.plan, and only on the stock build CLI's own engine (create-with-profile.js), is told its spec copy is the command line's own.
+  // It always holds its own boolean, false included, so its run never reads one a prototype supplies.
+  const context = { input: views.input, copy: views.copy, ...(op.id === 'app.plan' ? { stockBuildCliPlan: views.stockBuildCliPlan === true } : {}) };
   // A native operation is handed the views over its invocation ports (native-views.js) in their place.
   if (op.native || op.legacy || op.capabilities.length || op.conditionalCapabilities.length) context.ports = views.ports;
   if (declaresServices(op)) context.facts = views.facts;
@@ -156,8 +158,6 @@ function operationContext(op, views) {
   // An operation that changes no environment but writes a file says so here once it asked for a write it cannot show was refused
   // before writing: a failure after that, an identity change included, says what changed is not known (create-with-profile.js).
   if (uses.includes('wrote')) context.wrote = views.wrote;
-  // Only app.plan, and only on the stock build CLI's own engine (create-with-profile.js), is told its spec copy is the command line's own.
-  if (views.stockBuildCliPlan === true) context.stockBuildCliPlan = true;
   return Object.freeze(context);
 }
 

@@ -194,7 +194,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
   // engine-node-core.js; for app.plan only). `internal` is this factory's alone: no option or member a host hands the public entry reaches it (scripts/host).
   const embedding = !(internal && typeof internal.redaction === 'function');
   const sdkHost = internal && typeof internal.sdkHost === 'function' ? internal.sdkHost : null;
-  const stockBuildCliPlan = !!internal && internal.stockBuildCliPlan === true;
+  const stockBuildCliPlan = !!internal && Object.getOwnPropertyDescriptor(internal, 'stockBuildCliPlan')?.value === true;
   const redaction = embedding ? openReading : internal.redaction;
   // An embedding host's redactor is the one its ports hold NOW: admission touches no port, and a host that changes its policy makes a new engine. It must be without effects: its calls are not contact ("What a failure says it changed").
   const redactorOf = embedding ? ((taken) => () => taken)(ports.redact) : () => ports.redact;
