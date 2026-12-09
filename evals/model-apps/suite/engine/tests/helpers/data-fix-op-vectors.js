@@ -9,6 +9,18 @@
 // taken or any request sent.
 
 const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
+// The engine these vectors run through: the public entry's, unless a caller hands another for the length of its call (a test of what
+// the command line is answered hands the command line's: helpers/command-line-engine.js). One call at a time.
+let makeEngine = createEngine;
+async function withEngine(given, body) {
+  const before = makeEngine;
+  makeEngine = given || createEngine;
+  try {
+    return await body();
+  } finally {
+    makeEngine = before;
+  }
+}
 const { createDataFixRunner, canonical } = require('../../../../../../plugins/model-apps/engine/data/fix-runner.js');
 const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/hash.js');
 const { dataFixSteps, memoryPorts, standInSdk, plan, APP, ORIGIN, USER, ORG, PLAN } = require('./data-fix-port-vectors.js');
@@ -34,7 +46,7 @@ function rethrown(envelope) {
 
 function opRunner(ports, session) {
   const request = { current: undefined };
-  const engine = createEngine(enginePorts(ports, session, request), { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
+  const engine = makeEngine(enginePorts(ports, session, request), { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
   const verb = (name) => async (args) => {
     const input = { verb: name, appDir: args.appDir };
     request.current = args.request;
@@ -55,12 +67,13 @@ async function missingPort(port, method) {
     given[port] = { ...given[port] };
     delete given[port][method];
   }
-  const engine = createEngine(given, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
+  const engine = makeEngine(given, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
   const envelope = await engine.run({ op: 'data.fix', input: { verb: 'plan', appDir: APP } });
   return { ok: envelope.ok, code: envelope.ok ? null : envelope.error.code, message: envelope.ok ? null : String(envelope.error.message), log };
 }
 
-async function dataFixOpVectors() {
+const dataFixOpVectors = ({ createEngine: given } = {}) => withEngine(given, allVectors);
+async function allVectors() {
   const steps = await dataFixSteps(opRunner);
   const refusals = {
     'no withSession on the environment port': await missingPort('environment', 'withSession'),

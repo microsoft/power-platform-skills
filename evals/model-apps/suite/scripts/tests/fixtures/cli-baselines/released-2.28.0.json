@@ -5,22 +5,22 @@
   "volatileHits": {
     "duration": 9,
     "encoded-content": 3,
-    "host": 122,
-    "id": 2102,
+    "host": 132,
+    "id": 2278,
     "id-keyed-order": 10,
-    "machine-hash": 94,
+    "machine-hash": 104,
     "mkdtemp": 30,
     "node": 9,
     "node-internal-frame": 2,
     "node-version": 11,
     "os-release": 9,
     "ownership-record-name": 36,
-    "pid": 1201,
+    "pid": 1280,
     "plugin": 11,
-    "run": 2253,
+    "run": 2323,
     "sdk-derived-id": 192,
-    "token": 1091,
-    "user-sid": 46
+    "token": 1295,
+    "user-sid": 51
   },
   "scenarios": {
     "entry-add-page-to-solution": {
@@ -2835,6 +2835,106 @@
         "stdout": "0ebeed50e9e738c2",
         "stderr": "3df7c6557b059ea0",
         "fileOps": "335518942fdb8597",
+        "files": "3b74f1ca88970e11"
+      }
+    },
+    "bearer-echo-download-warning": {
+      "exit": 0,
+      "requests": 65,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 64,
+      "files": 3,
+      "digest": {
+        "requests": "fc5fe4a5e685c4e5",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "033fdbf26b659453",
+        "spawns": "579438c949189654",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "341e17cd36a230fe",
+        "stderr": "62dd8b0888d132b6",
+        "fileOps": "d83f243477f410ab",
+        "files": "2db77547adc3cbd9"
+      }
+    },
+    "bearer-echo-download-spelled": {
+      "exit": 0,
+      "requests": 65,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 64,
+      "files": 3,
+      "digest": {
+        "requests": "fc5fe4a5e685c4e5",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "033fdbf26b659453",
+        "spawns": "60b7706797e617d8",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "341e17cd36a230fe",
+        "stderr": "62dd8b0888d132b6",
+        "fileOps": "6b1330e608936ed8",
+        "files": "2db77547adc3cbd9"
+      }
+    },
+    "bearer-echo-download-error": {
+      "exit": 1,
+      "requests": 5,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 43,
+      "files": 0,
+      "digest": {
+        "requests": "17f61cb618a72151",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "66ac121ee26785c1",
+        "spawns": "91d80a87d606d7a4",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "a19e74afb14918ea",
+        "stderr": "c0d5cae14fcd67d0",
+        "fileOps": "61598436e9ab3c47",
+        "files": "44136fa355b3678a"
+      }
+    },
+    "bearer-echo-teardown-plan": {
+      "exit": 0,
+      "requests": 3,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 43,
+      "files": 5,
+      "digest": {
+        "requests": "803028984c508552",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "0f86a39acb4ca995",
+        "spawns": "57539098f4a4b910",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "2cfb35762055ec1c",
+        "stderr": "63cbed117b0a83b1",
+        "fileOps": "1135f61b35ded520",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "bearer-echo-download-retry": {
+      "exit": 0,
+      "requests": 66,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 64,
+      "files": 3,
+      "digest": {
+        "requests": "ce2d9e8c40e51b86",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "66ac121ee26785c1",
+        "spawns": "486857c645e33adf",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "0ebeed50e9e738c2",
+        "stderr": "2be86e426ea341bd",
+        "fileOps": "531e9ca9758e79b6",
         "files": "3b74f1ca88970e11"
       }
     },

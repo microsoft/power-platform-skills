@@ -349,8 +349,15 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   // The engine is handed ONE capability object (engine/index.js): the ports bound above are its members, so which capabilities this
   // host has is read off the bindings themselves (one source: the names and the ports cannot disagree), and the engine takes each
   // member once, here. A run still checks, once a request is admitted, that each method it needs is bound.
-  const engine = require('../../engine/index.js').createEngine({
+  // The capability object is taken as the public entry takes it (engine/capability-object.js), and the engine is made by the internal
+  // factory, because this host hands one thing the public entry does not accept: the command line's own reading of what a run hands
+  // back (command-line-redaction.js says why it is not the reading an embedding host gets). This module is the only one outside the
+  // engine that requires the factory, and the only one that hands a reading (scripts/tests/architecture-engine-layers.test.js).
+  const taken = require('../../engine/capability-object.js').takeCapabilities({
     profile, diagnostics: 'full', rollout: rolloutFlags(env), url, pluginVersion: version, ...ports, inputs: ownedInputs,
+  });
+  const engine = require('../../engine/create-with-profile.js').createEngineWithProfile(taken.ports, taken.profile, taken.options, {
+    redaction: require('./command-line-redaction.js').openCommandLineReading,
   });
   const run = (request, hooks) => {
     const { value, owned } = encode(request);

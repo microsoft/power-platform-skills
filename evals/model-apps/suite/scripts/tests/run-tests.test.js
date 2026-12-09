@@ -498,7 +498,10 @@ test('summarize fails the run when the suite left something in its temporary fol
 // the suite goes through runPluginSuite and what it left decides a result of its own.
 test('the regression gate runs the plugin suite through runPluginSuite and fails on what it left behind, in its temporary folder and in the plugin\'s own', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'run-tests.js'), 'utf8');
-  assert.match(source, /const plugin = runPluginSuite\(files, \{ cwd: testsRoot, watch: \[pluginRoot\] \}\);/);
+  // (runWatchedSuite is runPluginSuite with the watch of port roles around it: tests/helpers/port-roles-watch.js.)
+  assert.match(source, /const plugin = runWatchedSuite\(files, \{ cwd: testsRoot, watch: \[pluginRoot\] \}\);/);
+  assert.match(source, /const run = runPluginSuite\(files, \{ \.\.\.options, env: roles\.env\(env\) \}\);/);
+  assert.match(source, /results\.push\(\{ name: 'no function and no argument position handed to a host that the inventory of port roles does not list', ok: plugin\.unlisted\.length === 0 \}\);/);
   assert.match(source, /const statusBefore = pluginStatus\(pluginRoot\);\r?\n.*\r?\n {2}const changed = statusAdded\(statusBefore, pluginStatus\(pluginRoot\)\);/);
   assert.match(source, /results\.push\(changed \? \{ name: statusCheck, ok: changed\.length === 0 \} :/);
   assert.match(source, /results\.push\(\{ name: 'nothing left in the temporary folder', ok: plugin\.left\.length === 0 \}\);/);

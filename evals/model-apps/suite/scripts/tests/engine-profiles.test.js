@@ -268,8 +268,9 @@ test('a profile that classifies an item nothing registers, or carries anything o
 // Ports whose every property read throws, the outer object included: a refusal is decided from the capability metadata the host
 // passes beside them, before any port — or the object that holds them — is read.
 // (The spec.* operations judge or draw any spec, so they check no App Spec feature; the operations that act on an app do.)
+// The one member an engine reads as it is made is the host's redactor (none here): no run, and no refusal, reads the ports for it.
 function untouchablePorts() {
-  return new Proxy({}, { get(_, prop) { throw new Error(`port touched: ${String(prop)}`); } });
+  return new Proxy({}, { get(_, prop) { if (prop === 'redact') return undefined; throw new Error(`port touched: ${String(prop)}`); } });
 }
 
 const sample = () => JSON.parse(fs.readFileSync(path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json'), 'utf8'));
@@ -455,7 +456,7 @@ test('a name the policy decides but the engine cannot run is listed apart, expla
     }
   }
   // Refused before any port is read: the hosted engine's ports throw on the first read.
-  const untouched = createEngine(new Proxy({}, { get(_, key) { throw new Error(`port ${String(key)} read`); } }), every({ profile: 'hosting', rollout: rolloutFlags({}) }));
+  const untouched = createEngine(untouchablePorts(), every({ profile: 'hosting', rollout: rolloutFlags({}) }));
   const refused = await untouched.run({ op: 'app.build', input: { spec: sample(), env: 'https://contoso.crm.dynamics.com', workspaceDir: '/w', options: { apply: true } } });
   assert.strictEqual(refused.error.code, CODES.OPERATION_NOT_CALLABLE);
   // A profile with such a name on and no reason saying it is policy only is incomplete: the cell alone would read as callable.

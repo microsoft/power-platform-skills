@@ -122,11 +122,20 @@ module.exports = {
     return findings;
   },
   // A plan that refused the spec answers { ok: false, payload: { errors } | { error } }: under safe diagnostics that is a
-  // PLAN_REFUSED failure rather than a successful answer carrying the build's own text (create-with-profile.js).
-  refusal(answer, { engineError, CODES }) {
-    if (!answer || answer.ok !== false) return null;
-    const payload = answer.payload;
-    const errors = payload && Array.isArray(payload.errors) ? payload.errors : payload && payload.error !== undefined ? [payload.error] : [];
+  // PLAN_REFUSED failure rather than a successful answer carrying the build's own text (create-with-profile.js). The answer is
+  // read in one `look` (an embedding run's reading marks a throw there: redaction.js A FAILURE).
+  refusal(answer, { engineError, CODES, look = (read) => read() }) {
+    // Each member is read once: a second look could answer otherwise (a list that turns into nothing is still the refusal it was).
+    const errors = look(() => {
+      if (!answer || answer.ok !== false) return null;
+      const payload = answer.payload;
+      if (!payload) return [];
+      const listed = payload.errors;
+      if (Array.isArray(listed)) return listed;
+      const single = payload.error;
+      return single !== undefined ? [single] : [];
+    });
+    if (errors === null) return null;
     return engineError(CODES.PLAN_REFUSED, 'the build refused to plan this App Spec', { outcome: 'nothing', details: { errors } });
   },
   // The answer (result-schema.js), the dry-run payload of scripts/host/sdk-build.js runSdkBuildPhases and the configuration-create

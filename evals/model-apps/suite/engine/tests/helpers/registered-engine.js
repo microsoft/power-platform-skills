@@ -25,6 +25,28 @@ const { makeTempDir } = require('../../../scripts/tests/helpers/temp-dirs.js');
 const PLUGIN_ROOT = path.resolve(MODEL_APPS_PLUGIN_ROOT);
 const ENGINE = path.join(MODEL_APPS_PLUGIN_ROOT, 'engine');
 
+// The entry of an engine folder as the COMMAND LINE's host composes its engine (scripts/host/engine-node-core.js: the internal
+// factory, handed the command line's reading of what a run hands back, scripts/host/command-line-redaction.js), for a test that pins
+// what a command line is answered: the thrown text, the very thrown value as the cause, the very result. A test asks for it BY NAME.
+// `registeredEngine().engine` is the public entry as it is, under either diagnostics level: a host that embeds the engine, read by
+// the engine's own rule (engine/redaction.js). The profile is named and checked as the entry does (capability-object.js).
+function commandLineEntry(engineDir = ENGINE) {
+  const entry = require(path.join(engineDir, 'index.js'));
+  const { openCommandLineReading } = require(path.join(MODEL_APPS_PLUGIN_ROOT, 'scripts', 'host', 'command-line-redaction.js'));
+  const { takeCapabilities, profileNamed } = require(path.join(engineDir, 'capability-object.js'));
+  const { createEngineWithProfile } = require(path.join(engineDir, 'create-with-profile.js'));
+  function createEngine(host, options) {
+    if (arguments.length < 2) {
+      const taken = takeCapabilities(host);
+      return createEngineWithProfile(taken.ports, taken.profile, taken.options, { redaction: openCommandLineReading });
+    }
+    const named = profileNamed(options && options.profile);
+    const { profile, ...rest } = options || {};
+    return createEngineWithProfile(host, named, rest, { redaction: openCommandLineReading });
+  }
+  return { ...entry, createEngine };
+}
+
 function registeredEngine({ plant = null, hostingOn = [] } = {}) {
   if (!plant && hostingOn.length === 0 && catalog.stale(PLUGIN_ROOT).length === 0) return { engineDir: ENGINE, engine: require(path.join(ENGINE, 'index.js')) };
   const root = makeTempDir('registered-engine-');
@@ -80,4 +102,4 @@ function deploymentEngine() {
   };
 }
 
-module.exports = { registeredEngine, hostingWith, DEPLOYMENT, deploymentEngine };
+module.exports = { registeredEngine, commandLineEntry, hostingWith, DEPLOYMENT, deploymentEngine };

@@ -160,8 +160,8 @@ function refuse(code, message, path) {
   return supportError(code, `${message} at ${path.length ? path.join('/') : 'the top'}`, { path: [...path] });
 }
 
-function dataDescriptor(source, key, path) {
-  const descriptor = Object.getOwnPropertyDescriptor(source, key);
+function dataDescriptor(source, key, path, look) {
+  const descriptor = look(() => Object.getOwnPropertyDescriptor(source, key));
   if (!('value' in descriptor)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an accessor property is not plain data', path);
   if (!descriptor.enumerable) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a non-enumerable property is not plain data', path);
   return descriptor.value;
@@ -169,8 +169,8 @@ function dataDescriptor(source, key, path) {
 
 // The empty copy of the object or array `value` and the keys to fill it with, once `value` is known to be plain at this level.
 // Adopted (see `adopt` below), `value` is its own copy: the same checks of its prototype and keys, then `value` itself, unfilled.
-function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere) {
-  const proto = Object.getPrototypeOf(value);
+function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, look) {
+  const proto = look(() => Object.getPrototypeOf(value));
   if (proto === null && !nullPrototype) {
     throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object with no prototype cannot be proven to be of this realm, so it is not plain data here', path);
   }
@@ -179,19 +179,20 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere) {
   }
   // An adopted array was filled index by index, 0 to its length, by its maker and has no other key: its keys are not listed, so a
   // list of n entries makes no n key strings beside it, and a hole is still refused, index by index, as it is filled.
-  const keys = adopt && Array.isArray(value) ? null : Reflect.ownKeys(value);
-  if (Array.isArray(value)) {
-    if (proto !== Array.prototype && (ownRealm || !isArrayPrototype(proto))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an Array subclass is not plain data', path);
-    const length = value.length;
+  const isArray = look(() => Array.isArray(value));
+  const keys = adopt && isArray ? null : look(() => Reflect.ownKeys(value));
+  if (isArray) {
+    if (proto !== Array.prototype && (ownRealm || !look(() => isArrayPrototype(proto)))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an Array subclass is not plain data', path);
+    const length = look(() => value.length);
     // An array's own keys are its indices then 'length'; anything more is a property a copy would drop, anything less a hole.
     if (!adopt && keys.length !== length + 1) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array with a hole or an extra property is not plain data', path);
     return { copy: adopt ? value : new Array(length), keys: length, isArray: true };
   }
   if (keys.some((key) => typeof key === 'symbol')) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a symbol key is not plain data', path);
-  if (proto !== null && !isObjectPrototype(proto)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
+  if (proto !== null && !look(() => isObjectPrototype(proto))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
   // An adopted object was made by its maker as {} or Object.create(null), and one under a frozen copy made here was made here (MADE
   // HERE above): neither has an internal slot to probe for.
-  const brand = adopt || madeHere ? undefined : exoticBrand(value);
+  const brand = adopt || madeHere ? undefined : look(() => exoticBrand(value));
   if (brand !== undefined) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, `${brand} is not plain data, whatever its prototype`, path);
   return { copy: adopt ? value : proto === null ? Object.create(null) : {}, keys, isArray: false };
 }
@@ -200,11 +201,12 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere) {
  * An owned deep copy of `value`, which must be plain data (see above).
  * @template T
  * @param {T} value
- * @param {{ maxDepth?: number, maxNodes?: number, bytes?: boolean, freeze?: boolean, adopt?: boolean, made?: WeakSet<object> }} [options] maxDepth: how deep
+ * @param {{ maxDepth?: number, maxNodes?: number, bytes?: boolean, freeze?: boolean, adopt?: boolean, made?: WeakSet<object>,
+ *   unread?: () => void }} [options] maxDepth: how deep
  *   objects and arrays may nest (at most MAX_DEPTH_LIMIT; default DEFAULT_MAX_DEPTH, or no depth bound when maxNodes is given);
  *   maxNodes: how many values the copy may hold in all; bytes: false refuses a Uint8Array; freeze: true freezes each object and array
  *   of the copy; adopt: true makes `value` its own copy (see ADOPTED below), and needs freeze: true and bytes: false;
- *   made: the caller's record of the frozen copies made with it (see MADE HERE above)
+ *   made: the caller's record of the frozen copies made with it (see MADE HERE above); unread: told when observing the value threw
  * @returns {T}
  */
 function clonePlain(value, options) {
@@ -226,6 +228,11 @@ function clonePlain(value, options) {
   if (adopt && (!freeze || bytes)) throw supportError(SUPPORT_CODES.BAD_OPTION, 'adopt needs freeze: true and bytes: false');
   const ownRealm = given('ownRealm') === true;
   const nullPrototype = given('nullPrototype') !== false;
+  const unread = given('unread');
+  if (unread !== undefined && typeof unread !== 'function') throw supportError(SUPPORT_CODES.BAD_OPTION, 'unread must be a function');
+  // Each observation of the value (its prototype, keys, a descriptor, a brand's tag: what a Proxy's trap can answer) is one `look`:
+  // a throw there is first told to `unread` (an embedding run's reading, engine/redaction.js A FAILURE), then thrown as it was.
+  const look = unread === undefined ? (observe) => observe() : (observe) => { try { return observe(); } catch (thrown) { unread(); throw thrown; } };
   const made = given('made');
   if (made !== undefined) {
     try {
@@ -253,7 +260,7 @@ function clonePlain(value, options) {
     }
     if (ancestors.has(item)) throw refuse(SUPPORT_CODES.CYCLE, 'the value contains itself', path);
     if (stack.length >= maxDepth) throw refuse(SUPPORT_CODES.TOO_DEEP, `objects and arrays nest more than ${maxDepth} deep`, path);
-    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere);
+    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere, look);
     stack.push({ source: item, copy: shell.copy, keys: shell.keys, isArray: shell.isArray, next: 0 });
     ancestors.add(item);
     return shell.copy;
@@ -277,13 +284,13 @@ function clonePlain(value, options) {
     let item;
     if (frame.isArray) {
       path.push(at);
-      if (!Object.hasOwn(frame.source, at)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array hole is not plain data', path);
-      item = enter(dataDescriptor(frame.source, String(at), path));
+      if (!look(() => Object.hasOwn(frame.source, at))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array hole is not plain data', path);
+      item = enter(dataDescriptor(frame.source, String(at), path, look));
       if (!adopt) frame.copy[at] = item;
     } else {
       const key = frame.keys[at];
       path.push(key);
-      item = enter(dataDescriptor(frame.source, key, path));
+      item = enter(dataDescriptor(frame.source, key, path, look));
       if (!adopt) Object.defineProperty(frame.copy, key, { value: item, enumerable: true, writable: true, configurable: true });
     }
     // A leaf is done at once; an object or array keeps its key on `path` until its own frame is filled.

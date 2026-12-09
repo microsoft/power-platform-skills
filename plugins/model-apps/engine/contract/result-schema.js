@@ -86,9 +86,16 @@ function checkSchema(schema, where = 'result') {
 const notPlain = (where) => Object.assign(new Error(`the operation's answer holds a value that is not plain data at result${where}`), { code: 'NOT_PLAIN_DATA' });
 // A broken result contract — an engine field outside its registry — is not an answer; the run answers the fixed failure envelope.
 const violation = (where) => Object.assign(new Error(`the operation's answer breaks its result schema at result${where}`), { code: 'RESULT_CONTRACT' });
+// An observation of the raw value that threw (a descriptor trap, a revoked Proxy) is not plain data here; for an embedding run it is
+// first its reading's failure, known by where it happened (`unread`, the run's: redaction.js A FAILURE). An accessor is not such a
+// throw: it is refused without being run.
+const unreadable = (where, unread) => {
+  if (typeof unread === 'function') unread();
+  return notPlain(where);
+};
 
 // What a raw value is, read without running anything: 'primitive', 'array', 'object' (a plain object of any realm), or not plain.
-function shapeOf(value, where) {
+function shapeOf(value, where, unread) {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return 'primitive';
   if (typeof value === 'function') throw notPlain(where);
   let proto;
@@ -96,26 +103,26 @@ function shapeOf(value, where) {
     if (Array.isArray(value)) return 'array';
     proto = Object.getPrototypeOf(value);
   } catch {
-    throw notPlain(where);
+    throw unreadable(where, unread);
   }
   if (proto === null) return 'object';
   let grand;
   try {
     grand = Object.getPrototypeOf(proto);
   } catch {
-    throw notPlain(where);
+    throw unreadable(where, unread);
   }
   if (grand === null) return 'object';
   throw notPlain(where);
 }
 
 // An own property of a raw object: { present, value } from its data descriptor. An accessor at a declared position is not plain data.
-function field(holder, key, where) {
+function field(holder, key, where, unread) {
   let descriptor;
   try {
     descriptor = Object.getOwnPropertyDescriptor(holder, key);
   } catch {
-    throw notPlain(where);
+    throw unreadable(where, unread);
   }
   if (!descriptor) return { present: false, value: undefined };
   if (!('value' in descriptor)) throw notPlain(where);
@@ -123,15 +130,15 @@ function field(holder, key, where) {
 }
 
 // An array's own length, from its descriptor.
-function lengthOf(array, where) {
-  const { value } = field(array, 'length', where);
+function lengthOf(array, where, unread) {
+  const { value } = field(array, 'length', where, unread);
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
 // A requested value as a new copy of plain JSON: strings, finite numbers, booleans and null kept, arrays and plain objects copied
 // from their own data descriptors (an own '__proto__' key defined, not assigned), anything else not plain data. Past either bound the
 // value is a broken contract, never cut short: a part of an answer would look whole.
-function requestedCopy(value, where) {
+function requestedCopy(value, where, unread) {
   let nodes = 0;
   const walk = (v, at, depth) => {
     nodes += 1;
@@ -141,13 +148,13 @@ function requestedCopy(value, where) {
       if (!Number.isFinite(v)) throw notPlain(at);
       return v;
     }
-    const shape = shapeOf(v, at);
+    const shape = shapeOf(v, at, unread);
     if (shape === 'primitive') throw notPlain(at);
     if (shape === 'array') {
       const out = [];
-      const length = lengthOf(v, at);
+      const length = lengthOf(v, at, unread);
       for (let i = 0; i < length; i += 1) {
-        const read = field(v, i, `[]`);
+        const read = field(v, i, `[]`, unread);
         out.push(read.present ? walk(read.value, `[]`, depth + 1) : null);
       }
       return out;
@@ -156,11 +163,11 @@ function requestedCopy(value, where) {
     try {
       keys = Object.keys(v);
     } catch {
-      throw notPlain(at);
+      throw unreadable(at, unread);
     }
     const out = {};
     for (const key of keys) {
-      const read = field(v, key, `.`);
+      const read = field(v, key, `.`, unread);
       if (read.present) Object.defineProperty(out, key, { value: walk(read.value, `.`, depth + 1), enumerable: true, writable: true, configurable: true });
     }
     return out;
@@ -170,48 +177,50 @@ function requestedCopy(value, where) {
 
 /**
  * The safe answer for `value` under `schema`: a new value of only the declared fields, or undefined when there is none.
- * `findings(raw, source, severity)` builds a bounded findings record (safe-envelope.js). Throws NOT_PLAIN_DATA or RESULT_CONTRACT.
+ * `findings(raw, source, severity)` builds a bounded findings record (safe-envelope.js); `unread`, an embedding run's mark of an
+ * observation that threw (above). Throws NOT_PLAIN_DATA or RESULT_CONTRACT.
  */
-function assemble(schema, value, { findings }, where = '', parent) {
+function assemble(schema, value, ctx, where = '', parent) {
+  const { findings, unread } = ctx;
   if (schema.type === 'object') {
     if (value === undefined) return undefined;
-    if (shapeOf(value, where) !== 'object') return undefined;
+    if (shapeOf(value, where, unread) !== 'object') return undefined;
     const out = {};
     for (const [name, descriptor] of Object.entries(schema.fields)) {
       const at = `${where}.${name}`;
-      const read = field(value, name, at);
+      const read = field(value, name, at, unread);
       if (!read.present) continue;
-      const projected = assemble(descriptor, read.value, { findings }, at, value);
+      const projected = assemble(descriptor, read.value, ctx, at, value);
       if (projected !== undefined) out[name] = projected;
     }
     return out;
   }
   if (schema.type === 'list' && schema.items) {
-    if (value === undefined || shapeOf(value, where) !== 'array') return undefined;
-    const shown = Math.min(lengthOf(value, where), schema.max || MAX_LIST);
+    if (value === undefined || shapeOf(value, where, unread) !== 'array') return undefined;
+    const shown = Math.min(lengthOf(value, where, unread), schema.max || MAX_LIST);
     const out = [];
     for (let i = 0; i < shown; i += 1) {
       const at = `${where}[${i}]`;
-      const read = field(value, i, at);
-      const projected = read.present ? assemble(schema.items, read.value, { findings }, at, value) : undefined;
+      const read = field(value, i, at, unread);
+      const projected = read.present ? assemble(schema.items, read.value, ctx, at, value) : undefined;
       if (projected !== undefined) out.push(projected);
     }
     return out;
   }
   if (value === undefined) return undefined;
-  if (schema.text === 'requested') return requestedCopy(value, where);
+  if (schema.text === 'requested') return requestedCopy(value, where, unread);
   if (schema.text === 'diagnostic') {
     if (schema.project === 'count' || schema.project === 'findings') {
-      if (shapeOf(value, where) !== 'array') return undefined;
-      if (schema.project === 'count') return lengthOf(value, where);
+      if (shapeOf(value, where, unread) !== 'array') return undefined;
+      if (schema.project === 'count') return lengthOf(value, where, unread);
       return findings(value, schema.source, schema.severity || 'ERROR');
     }
     if (value === null || value === false || value === '') return undefined;
     return schema.project === 'presence' ? true : schema.code;
   }
-  shapeOf(value, where);
+  shapeOf(value, where, unread);
   if (schema.withheld && parent !== undefined) {
-    const sibling = field(parent, schema.withheld.when, `${where}~${schema.withheld.when}`).value;
+    const sibling = field(parent, schema.withheld.when, `${where}~${schema.withheld.when}`, unread).value;
     if (schema.withheld.in.includes(sibling)) return schema.withheld.code;
   }
   switch (schema.type) {

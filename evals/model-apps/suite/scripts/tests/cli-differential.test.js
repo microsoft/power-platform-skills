@@ -803,3 +803,28 @@ test('a scenario that makes a private folder is recorded only under a work folde
   const scenario = differential.SCENARIOS.find((one) => one.id === 'solution-import');
   await assert.rejects(differential.recordScenario(plugin, scenario, { root: path.join(os.tmpdir(), 'caf\u00e9') }), /solution-import makes a private folder, and is recorded only under a work folder whose path is ASCII/);
 });
+
+// A baseline is the durable half of the differential: `check` records and compares the scenarios it holds a digest for, so a scenario
+// with no digest would never be compared, and a baseline that passed would say nothing about it.
+test('every scenario has a digest in each committed baseline, and check fails on a baseline that lacks one', () => {
+  const dir = path.join(__dirname, 'fixtures', 'cli-baselines');
+  const ids = differential.SCENARIOS.map((s) => s.id);
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const baseline = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    assert.deepEqual(ids.filter((id) => !(id in baseline.scenarios)), [], `${name} holds no digest for these: record ${String(baseline.commit).slice(0, 9)} with --digest again`);
+  }
+  // check, on a baseline cut down to one scenario, records that one, finds it as it was, and fails on every other.
+  const engine = JSON.parse(fs.readFileSync(path.join(dir, 'engine.json'), 'utf8'));
+  const cut = path.join(root, 'one-scenario.json');
+  fs.writeFileSync(cut, JSON.stringify({ ...engine, scenarios: { 'help-modelapps': engine.scenarios['help-modelapps'] } }));
+  // The command keeps its working folder under the temporary folder: this test's own, so that nothing is left in the suite's.
+  const run = spawnSync(process.execPath, [CLI, 'check', '--baseline', cut], { encoding: 'utf8', cwd: path.join(__dirname, '..', '..'), env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root } });
+  if (engine.platform !== process.platform) {
+    assert.equal(run.status, 2, 'a baseline of another platform is skipped, not passed');
+    return;
+  }
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /NO DIGEST bearer-echo-download-retry: /);
+  assert.match(run.stdout, /1 scenarios, 0 differ, \d+ without a digest/);
+  assert.match(run.stdout, /RESULT: FAIL/);
+});

@@ -276,6 +276,67 @@ const PRIVATE_FOLDER_FAULTS = [
   planWhen('plan-private-recovers', [icaclsFails(PLAN_FOLDER, { status: 5 })]),
 ];
 
+// A service that echoes the bearer it was sent inside a SUCCESSFUL answer, in data the command line then quotes in what it prints: the
+// credential of the request, without its scheme, so that the text holds the run's own token and nothing a shape would name.
+const bearerOf = (request) => String(request.headers.authorization).replace(/^Bearer /, '');
+// The same token as a service may spell it: folded onto lines every eight characters (the line break and space of a wrapped header),
+// with its first character as a JSON escape, and its longest dot-separated part alone.
+const SPELLINGS = [
+  (bearer) => bearer.match(/.{1,8}/g).join('\r\n '),
+  (bearer) => `\\u${bearer.charCodeAt(0).toString(16).padStart(4, '0')}${bearer.slice(1)}`,
+  (bearer) => bearer.split('.').sort((a, b) => b.length - a.length)[0],
+];
+// The fake's own rows of a collection read, each `name` followed by the bearer as `spell(bearer, index)` writes it. A download lists
+// the views it does not rebuild by these names, in its note on stderr and in its result.
+const namesWithBearer = (pathPattern, spell) => ({
+  method: 'GET', path: pathPattern, nth: 1, times: 50, min: 1,
+  transform: async (request, org) => {
+    const whole = await org.request(request);
+    const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
+    if (whole.statusCode !== 200 || !body || !Array.isArray(body.value) || !body.value.length) return undefined;
+    return { statusCode: 200, headers: json, body: { ...body, value: body.value.map((row, i) => (typeof row.name === 'string' ? { ...row, name: `${row.name} ${spell(bearerOf(request), i)}` } : row)) } };
+  },
+});
+const VIEWS = /^\/api\/data\/v9\.\d\/savedqueries\?/;
+// A download whose app is found by no unique name and by two apps of its display name, one of them with the bearer for a unique
+// name: the refusal lists both unique names.
+const APPS_BY_UNIQUE_NAME = /^\/api\/data\/v9\.\d\/appmodules\?.*uniquename%20eq/;
+const APPS_BY_DISPLAY_NAME = /^\/api\/data\/v9\.\d\/appmodules\?.*filter=name%20eq/;
+const twoAppsOfOneName = [
+  fault('GET', APPS_BY_UNIQUE_NAME, { statusCode: 200, headers: json, body: { value: [] } }),
+  { method: 'GET', path: APPS_BY_DISPLAY_NAME, nth: 1, transform: async (request) => ({ statusCode: 200, headers: json, body: { value: [
+    { appmoduleid: '11111111-1111-4111-8111-111111111111', uniquename: bearerOf(request), name: 'contoso_memoryreview' },
+    { appmoduleid: '22222222-2222-4222-8222-222222222222', uniquename: 'contoso_other', name: 'contoso_memoryreview' },
+  ] } }) },
+];
+// A download whose app is found by its display name alone, under a unique name that holds the bearer in another spelling (its
+// URL-safe base64, which reads as a name): the read is refused for the app the command opened it for and names the app it found, and
+// the command opens the read again for THAT name. Which requests the second read makes is what the scenario records: here the name
+// is USED to choose a request, not only printed, so a stand-in in it would send the command elsewhere. Each answer must be given
+// once; whether the command asks a second time is what is recorded (a tree that does not open the read again asks once: a difference
+// in its requests, not a broken schedule).
+const oneAppNamedByBearer = [
+  { ...fault('GET', APPS_BY_UNIQUE_NAME, { statusCode: 200, headers: json, body: { value: [] } }), times: 2, min: 1 },
+  { method: 'GET', path: APPS_BY_DISPLAY_NAME, nth: 1, times: 2, min: 1, transform: async (request, org) => {
+    const whole = await org.request({ ...request, url: request.url.replace('filter=name%20eq', 'filter=uniquename%20eq') });
+    const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
+    if (whole.statusCode !== 200 || !body || !Array.isArray(body.value) || body.value.length !== 1) return undefined;
+    return { statusCode: 200, headers: json, body: { value: [{ ...body.value[0], uniquename: `contoso_${Buffer.from(bearerOf(request), 'utf8').toString('base64url')}` }] } };
+  } },
+];
+// A teardown plan whose page manifest (a web resource: base64 of JSON, engine/features/pages/manifest.js) names one page, by a name
+// that holds the bearer: the plan quotes the name in the page step's line. (It quotes it in the step's error too, when the page
+// cannot be looked up; that text also quotes the URL of the failed read, so it is not a scenario here — the output rule leaves a
+// quoted URL's query out, an approved change, and the scenario could not compare equal with a tree from before it.
+// scripts/tests/bearer-echo-stand-in.test.js records that run itself.)
+const PAGE_MANIFEST = /^\/api\/data\/v9\.\d\/webresourceset\?\$select=content/;
+const manifestWithBearer = {
+  method: 'GET', path: PAGE_MANIFEST, nth: 1,
+  transform: async (request) => ({ statusCode: 200, headers: json, body: { value: [{
+    content: Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'echo', name: `Echo ${bearerOf(request)}`, pageId: '33333333-3333-4333-8333-333333333333' }] }), 'utf8').toString('base64'),
+  }] } }),
+};
+
 const ENTRY_SCENARIOS = ENTRY_SCRIPTS.flatMap((name) => [
   { id: `entry-${name}`, command: line(`entry-${name}`, name, []), input: 'small', entry: true },
   { id: `help-${name}`, command: line(`help-${name}`, name, ['--help']), input: 'small', entry: true },
@@ -331,6 +392,13 @@ const SCENARIOS = [
   { id: 'markers-error', command: RAW_READ, input: 'small', faults: [fault('GET', null, { statusCode: 400, headers: json, body: odataError('0x80040203', `Invalid argument: ${MARKERS}`) })] },
   { id: 'markers-apply-error', command: 'cold', input: 'small', faults: [fault('POST', null, { statusCode: 400, headers: json, body: odataError('0x80040203', `Invalid argument: ${MARKERS}`) })] },
   { id: 'markers-download', command: 'download', input: 'small', faults: [withMarkers(/^\/api\/data\/v9\.\d\/appmodules\?/)] },
+  // The service echoes the bearer it was sent inside a successful answer, in data a download or a teardown plan quotes: what stands in
+  // for it in a warning, a result, a refusal and a plan line is recorded — whole, and spelled another way.
+  { id: 'bearer-echo-download-warning', command: 'download', input: 'small', faults: [namesWithBearer(VIEWS, (bearer) => bearer)] },
+  { id: 'bearer-echo-download-spelled', command: 'download', input: 'small', faults: [namesWithBearer(VIEWS, (bearer, i) => SPELLINGS[i % SPELLINGS.length](bearer))] },
+  { id: 'bearer-echo-download-error', command: 'download', input: 'small', faults: twoAppsOfOneName },
+  { id: 'bearer-echo-teardown-plan', command: 'tdplan', input: 'small', faults: [manifestWithBearer] },
+  { id: 'bearer-echo-download-retry', command: 'download', input: 'small', faults: oneAppNamedByBearer },
   // The service echoes the credential it was sent in its refusal, as some proxies do: whether the command line prints it is recorded.
   { id: 'markers-auth-echo', command: RAW_READ, input: 'small', faults: [{ method: 'GET', nth: 1, token: 1, transform: async (request) => ({ statusCode: 401, headers: json, body: odataError('0x80072560', `Rejected credential: ${request.headers.authorization}`) }) }] },
 ];
@@ -1842,9 +1910,13 @@ async function main(argv, root, write = (text) => process.stdout.write(`${text}\
     if (out) fs.writeFileSync(out, `${JSON.stringify({ commit: tree.commit, ...recording }, null, 2)}\n`);
     for (const d of differing) write(`  DIFFERS ${d.scenario}: committed ${JSON.stringify(d.before)}\n            recorded  ${JSON.stringify(d.after)}`);
     for (const p of problems) write(`  PROBLEM ${p}`);
-    write(`baseline ${name} (${committed.commit}): ${Object.keys(committed.scenarios).length} scenarios, ${differing.length} differ; ${Math.round((Date.now() - started) / 1000)} s`);
-    write(problems.length ? 'RESULT: PROBLEM' : differing.length ? 'RESULT: FAIL' : 'RESULT: PASS');
-    return problems.length ? 2 : differing.length ? 1 : 0;
+    // A scenario that is defined and has no digest in the baseline was not recorded above, so nothing of it was compared: that is a
+    // baseline that no longer covers the command line, and it fails — a scenario added without its digest must not pass unseen.
+    const undigested = SCENARIOS.filter((s) => !(s.id in committed.scenarios)).map((s) => s.id);
+    for (const id of undigested) write(`  NO DIGEST ${id}: a scenario of this recorder with no digest in baseline ${name}; record ${committed.commit.slice(0, 9)} again with --digest and commit it`);
+    write(`baseline ${name} (${committed.commit}): ${Object.keys(committed.scenarios).length} scenarios, ${differing.length} differ, ${undigested.length} without a digest; ${Math.round((Date.now() - started) / 1000)} s`);
+    write(problems.length ? 'RESULT: PROBLEM' : differing.length || undigested.length ? 'RESULT: FAIL' : 'RESULT: PASS');
+    return problems.length ? 2 : differing.length || undigested.length ? 1 : 0;
   }
   if (verb === 'measure') {
     const trees = option(rest, '--trees', 'HEAD').split(',').map((c) => extractTree(c));

@@ -50,6 +50,36 @@ test('only engine code and engine/tests may require the internal factory; a requ
   ]);
 });
 
+// The command line's host is the one module outside the engine that loads the factory, because it hands the factory what the public
+// entry does not accept: the command line's own reading of what a run hands back. Every other host is read by the engine's own rule.
+test('the command line host is the only module that loads the factory from outside the engine, and the only one that hands it a reading', () => {
+  const { INTERNAL_FACTORY_HOSTS } = require('./helpers/architecture.js');
+  assert.deepEqual([...INTERNAL_FACTORY_HOSTS], ['scripts/host/engine-node-core.js']);
+  const root = tree({
+    'engine/create-with-profile.js': 'module.exports = {};',
+    'engine/index.js': "module.exports = require('./create-with-profile.js');",
+    'scripts/host/engine-node-core.js': "require('../../engine/create-with-profile.js');",
+    'scripts/host/another-host.js': "require('../../engine/create-with-profile.js');",
+  });
+  assert.deepEqual(rulesOf(root).sort(), ['scripts/host/another-host.js:1 internal-factory']);
+  // In the plugin: who names the command line's reading, and where a reading is handed to the factory at all.
+  const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+  const sources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'vendor' || entry.name === 'node_modules' ? [] : sources(full);
+    return /\.(c?js|mjs)$/.test(entry.name) ? [full] : [];
+  });
+  const named = (pattern) => ['engine', 'scripts', 'hooks'].filter((dir) => fs.existsSync(path.join(PLUGIN_ROOT, dir)))
+    .flatMap((dir) => sources(path.join(PLUGIN_ROOT, dir)))
+    .filter((file) => pattern.test(fs.readFileSync(file, 'utf8')))
+    .map((file) => path.relative(PLUGIN_ROOT, file).split(path.sep).join('/')).sort();
+  assert.deepEqual(named(/require\((['"])[^'"]*command-line-redaction(?:\.js)?\1\)/), ['scripts/host/engine-node-core.js']);
+  assert.deepEqual(named(/\bopenCommandLineReading\b/), ['scripts/host/command-line-redaction.js', 'scripts/host/engine-node-core.js'], 'the reading is made in one module and handed to the factory in one other');
+  // The engine's side: the public entry passes the factory three arguments, never a fourth.
+  const entry = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'index.js'), 'utf8');
+  assert.deepEqual(entry.match(/createEngineWithProfile\([^)]*\)/g), ['createEngineWithProfile(taken.ports, taken.profile, taken.options)', 'createEngineWithProfile(host, profile, rest)']);
+});
+
 test('the factory rule reads ES-module loads too, and a first-party consumer in a sibling plugin is reported', () => {
   const root = tree({
     'plugins/model-apps/engine/create-with-profile.js': 'module.exports = {};',

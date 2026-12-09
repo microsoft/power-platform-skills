@@ -1,0 +1,1119 @@
+{
+  "told": [
+    "environment.emit",
+    "environment.line",
+    "environment.log",
+    "environment.warn",
+    "files.report"
+  ],
+  "asked": {
+    "environment.addToSolution": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.apiUrl": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.appUniqueName": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.applyConfiguration": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.applying": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.artifacts": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.baseLanguage": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.basename": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.bindings": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.buildLockName": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.buildModelApp": {
+      "args": 3,
+      "lent": {
+        "arg2.journal.close": "lent",
+        "arg2.journal.record": "lent",
+        "arg2.log": "lent",
+        "arg2.provisionedLanguages": "lent",
+        "arg2.throttle.announce": "lent",
+        "arg2.throttle.decline": "lent",
+        "arg2.throttle.declined": "lent",
+        "arg2.throttle.fits": "lent",
+        "arg2.throttle.note": "lent",
+        "arg2.throttle.remainingMs": "lent",
+        "arg2.throttle.spend": "lent",
+        "arg2.throttle.spentMs": "lent",
+        "arg2.verify": "lent",
+        "arg2.warn": "lent"
+      }
+    },
+    "environment.checkLegacyConfigurationPair": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.checkLocalizedLabelLanguages": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.checkWorkspace": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.client": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.clientAuth": {
+      "args": 1,
+      "lent": {
+        "arg0.tokens.failure": "lent",
+        "arg0.tokens.get": "signer",
+        "arg0.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.commandStateGet": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.compareNames": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.compilerRefresh": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.configurationContext": {
+      "args": 1,
+      "lent": {
+        "arg0.sdk.initWorkspace": "lent"
+      }
+    },
+    "environment.connectionReferences": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.connections": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.connectorAnswer": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.create": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.createSolution": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.customApiQuery": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.dataverseOrigin": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.dataverseRequest": {
+      "args": 3,
+      "lent": {}
+    },
+    "environment.delete": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.describe": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.dirname": {
+      "args": 1,
+      "lent": {
+        "arg0": "lent"
+      }
+    },
+    "environment.discoverOpDiffState": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.disposeSdk": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.draftKinds": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.endFenced": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.endLeased": {
+      "args": 1,
+      "lent": {
+        "arg0": "continuation"
+      }
+    },
+    "environment.endWarned": {
+      "args": 1,
+      "lent": {
+        "arg0": "lent"
+      }
+    },
+    "environment.engineBuildDeps": {
+      "args": 3,
+      "lent": {
+        "arg0.made.cleanup": "lent",
+        "arg0.settle": "lent",
+        "arg0.settleOuter": "lent",
+        "arg1": "lent",
+        "arg2.bootstrap.provisionedLanguages": "lent",
+        "arg2.bootstrap.whoAmI": "lent",
+        "arg2.complete": "lent",
+        "arg2.discoverOpDiffState": "lent",
+        "arg2.disposed": "lent",
+        "arg2.journal.close": "lent",
+        "arg2.journal.record": "lent",
+        "arg2.verifyOver": "lent"
+      }
+    },
+    "environment.ensureOk": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.enumerateEnv": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.enumeratePages": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.environmentLanguages": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.environmentOrigin": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.exists": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.findTables": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.gates": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.get": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.getAbsolute": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.getAiReadiness": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.guardDeclarationsOf": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.halt": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.hasUnsyncedEdits": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.httpClient": {
+      "args": 2,
+      "lent": {
+        "arg1.onImportRefused": "lent",
+        "arg1.onImportRetryExhausted": "lent",
+        "arg1.onImportRetryStopped": "lent",
+        "arg1.onImportRetryUnproven": "lent",
+        "arg1.onStageReply": "lent",
+        "arg1.sanitize": "lent"
+      }
+    },
+    "environment.importThroughPac": {
+      "args": 3,
+      "lent": {
+        "arg1": "lent"
+      }
+    },
+    "environment.inlineVerifyReader": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.isLegacyCopyRefusal": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.isRestrictedSolution": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.isolatedReader": {
+      "args": 2,
+      "lent": {
+        "arg1.httpClient.auth.tokens.failure": "lent",
+        "arg1.httpClient.auth.tokens.get": "signer",
+        "arg1.httpClient.auth.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.joinPath": {
+      "args": 1,
+      "lent": {
+        "arg0": "lent"
+      }
+    },
+    "environment.kindTable": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.languageName": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.legacyConfigurationArtifacts": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.lookupMetadata": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.make": {
+      "args": 1,
+      "lent": {
+        "arg0.bootstrap.provisionedLanguages": "lent",
+        "arg0.bootstrap.whoAmI": "lent",
+        "arg0.seal": "lent",
+        "arg0.seal.prototype.constructor": "lent",
+        "arg0.throttle.announce": "lent",
+        "arg0.throttle.decline": "lent",
+        "arg0.throttle.declined": "lent",
+        "arg0.throttle.fits": "lent",
+        "arg0.throttle.note": "lent",
+        "arg0.throttle.remainingMs": "lent",
+        "arg0.throttle.spend": "lent",
+        "arg0.throttle.spentMs": "lent",
+        "arg0.tokens.failure": "lent",
+        "arg0.tokens.get": "signer"
+      }
+    },
+    "environment.makeGenpageSdk": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.makeSdk": {
+      "args": 2,
+      "lent": {
+        "arg0.delete": "lent",
+        "arg0.get": "lent",
+        "arg0.patch": "lent",
+        "arg0.post": "lent"
+      }
+    },
+    "environment.migrateAppSpec": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.newId": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.newImportJobId": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.openClient": {
+      "args": 2,
+      "lent": {
+        "arg1.tokens.failure": "lent",
+        "arg1.tokens.get": "signer",
+        "arg1.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.openEntry": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.openPageBackend": {
+      "args": 2,
+      "lent": {
+        "arg1.httpClient.auth.tokens.failure": "lent",
+        "arg1.httpClient.auth.tokens.get": "signer",
+        "arg1.httpClient.auth.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.openSession": {
+      "args": 3,
+      "lent": {
+        "arg1.auth.tokens.failure": "lent",
+        "arg1.auth.tokens.get": "signer",
+        "arg1.auth.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.origin": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.pageRead": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.pageSharedWith": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.pathname": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.placeInApp": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.plan": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.planConfiguration": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.planRequest": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.preflightAuth": {
+      "args": 3,
+      "lent": {
+        "arg1.request": "lent",
+        "arg2.tokens.failure": "lent",
+        "arg2.tokens.get": "signer"
+      }
+    },
+    "environment.probeWorkspaceBinding": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.promotionCodec": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.provisionDataModel": {
+      "args": 1,
+      "lent": {
+        "arg0.runner.Symbol(lagRefusals){}": "lent",
+        "arg0.runner.emit": "lent",
+        "arg0.runner.mapLimit": "lent",
+        "arg0.runner.run": "lent",
+        "arg0.runner.skip": "lent",
+        "arg0.runner.stopIfRefused": "lent"
+      }
+    },
+    "environment.provisionSampleData": {
+      "args": 1,
+      "lent": {
+        "arg0.runner.Symbol(lagRefusals){}": "lent",
+        "arg0.runner.emit": "lent",
+        "arg0.runner.mapLimit": "lent",
+        "arg0.runner.run": "lent",
+        "arg0.runner.skip": "lent",
+        "arg0.runner.stopIfRefused": "lent"
+      }
+    },
+    "environment.provisionSolution": {
+      "args": 1,
+      "lent": {
+        "arg0.runner.Symbol(lagRefusals){}": "lent",
+        "arg0.runner.emit": "lent",
+        "arg0.runner.mapLimit": "lent",
+        "arg0.runner.run": "lent",
+        "arg0.runner.skip": "lent",
+        "arg0.runner.stopIfRefused": "lent"
+      }
+    },
+    "environment.queryRecords": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.randomHex": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.read": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.readAppAccess": {
+      "args": 3,
+      "lent": {
+        "arg2.tokens.failure": "lent",
+        "arg2.tokens.get": "signer",
+        "arg2.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.readBaseline": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.readCleanupWarnings": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.readDeploymentBindings": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.readJobLogFailure": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.readJsonArg": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.readOnlyHttpClient": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.readOnlySdk": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.readOrgLanguageCode": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.readProvisionedLanguages": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.readText": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.readVerifyManifest": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.readViewPins": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.readdirRecursive": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.readerHost": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.receiptKindTable": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.recovery": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.refusalText": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.removeFromApp": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.request": {
+      "args": 2,
+      "lent": {
+        "arg1.tokens.failure": "lent",
+        "arg1.tokens.get": "signer",
+        "arg1.tokens.identityChanged": "lent"
+      }
+    },
+    "environment.rereadFence": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.resolveAuthoringLanguage": {
+      "args": 1,
+      "lent": {
+        "arg0.provisionedLanguages": "lent",
+        "arg0.readOrg": "lent",
+        "arg0.refusedFirst": "lent",
+        "arg0.warn": "lent"
+      }
+    },
+    "environment.resolveLiveIdentity": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.resolvePath": {
+      "args": 1,
+      "lent": {
+        "arg0": "lent"
+      }
+    },
+    "environment.runChangedOnlyApply": {
+      "args": 1,
+      "lent": {
+        "arg0.deps.buildDeps.journal.close": "lent",
+        "arg0.deps.buildDeps.journal.record": "lent",
+        "arg0.deps.buildDeps.log": "lent",
+        "arg0.deps.buildDeps.provisionedLanguages": "lent",
+        "arg0.deps.buildDeps.throttle.announce": "lent",
+        "arg0.deps.buildDeps.throttle.decline": "lent",
+        "arg0.deps.buildDeps.throttle.declined": "lent",
+        "arg0.deps.buildDeps.throttle.fits": "lent",
+        "arg0.deps.buildDeps.throttle.note": "lent",
+        "arg0.deps.buildDeps.throttle.remainingMs": "lent",
+        "arg0.deps.buildDeps.throttle.spend": "lent",
+        "arg0.deps.buildDeps.throttle.spentMs": "lent",
+        "arg0.deps.buildDeps.verify": "lent",
+        "arg0.deps.buildDeps.warn": "lent",
+        "arg0.deps.buildModelApp": "lent",
+        "arg0.deps.journal.close": "lent",
+        "arg0.deps.journal.record": "lent",
+        "arg0.deps.log": "lent",
+        "arg0.deps.provisionedLanguages": "lent",
+        "arg0.deps.readContent": "lent",
+        "arg0.deps.resolveLiveIdentity": "lent",
+        "arg0.deps.throttle.announce": "lent",
+        "arg0.deps.throttle.decline": "lent",
+        "arg0.deps.throttle.declined": "lent",
+        "arg0.deps.throttle.fits": "lent",
+        "arg0.deps.throttle.note": "lent",
+        "arg0.deps.throttle.remainingMs": "lent",
+        "arg0.deps.throttle.spend": "lent",
+        "arg0.deps.throttle.spentMs": "lent",
+        "arg0.deps.verify": "lent",
+        "arg0.deps.warn": "lent"
+      }
+    },
+    "environment.runTeardown": {
+      "args": 3,
+      "lent": {
+        "arg2.emit": "lent",
+        "arg2.warn": "lent"
+      }
+    },
+    "environment.runtimeTypes": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.sampleRows": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.sdkFirst": {
+      "args": 2,
+      "lent": {
+        "arg1.fromPac": "lent",
+        "arg1.fromSdk": "lent",
+        "arg1.httpClient": "lent",
+        "arg1.refusal": "lent",
+        "arg1.refusal.prototype.constructor": "lent"
+      }
+    },
+    "environment.sdkHttpClient": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.solutionTarget": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.specFolder": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.state": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.templateThroughPac": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.tokens": {
+      "args": 0,
+      "lent": {}
+    },
+    "environment.transport": {
+      "args": 2,
+      "lent": {
+        "arg1.tokens.failure": "lent",
+        "arg1.tokens.get": "signer"
+      }
+    },
+    "environment.underLease": {
+      "args": 2,
+      "lent": {
+        "arg1": "continuation"
+      }
+    },
+    "environment.update": {
+      "args": null,
+      "lent": {}
+    },
+    "environment.validateForBuild": {
+      "args": 2,
+      "lent": {}
+    },
+    "environment.verifySpec": {
+      "args": 3,
+      "lent": {
+        "arg1.alternateKeys": "lent",
+        "arg1.appEntityComponents": "lent",
+        "arg1.appMainForms": "lent",
+        "arg1.appRoleIds": "lent",
+        "arg1.appTheme": "lent",
+        "arg1.beginVerificationPass": "lent",
+        "arg1.choiceAttributes": "lent",
+        "arg1.columnVisualization": "lent",
+        "arg1.commandBar": "lent",
+        "arg1.configuration": "lent",
+        "arg1.dashboardComponents": "lent",
+        "arg1.dateBehaviors": "lent",
+        "arg1.declaredBpf": "lent",
+        "arg1.declaredDashboard": "lent",
+        "arg1.declaredForm": "lent",
+        "arg1.declaredRule": "lent",
+        "arg1.endPageReads": "lent",
+        "arg1.entityPrivileges": "lent",
+        "arg1.entityRelationships": "lent",
+        "arg1.existenceIds": "lent",
+        "arg1.fieldSecurity": "lent",
+        "arg1.findColumns": "lent",
+        "arg1.findTable": "lent",
+        "arg1.formDefaultState": "lent",
+        "arg1.formRow": "lent",
+        "arg1.formTopology": "lent",
+        "arg1.manifest": "lent",
+        "arg1.pageCode": "lent",
+        "arg1.pageCodes": "lent",
+        "arg1.queryRecords": "lent",
+        "arg1.relationshipHolder": "lent",
+        "arg1.retrieveSetting": "lent",
+        "arg1.rolePrivileges": "lent",
+        "arg1.servedMainForms": "lent",
+        "arg1.sitemapPageIds": "lent",
+        "arg1.sitemapXml": "lent",
+        "arg1.statusReasons": "lent",
+        "arg1.tableFlags": "lent",
+        "arg1.translationLabels": "lent",
+        "arg1.webResource": "lent"
+      }
+    },
+    "environment.withAppBuildLease": {
+      "args": 2,
+      "lent": {
+        "arg0.warn": "lent",
+        "arg1": "continuation"
+      }
+    },
+    "environment.withSampleRun": {
+      "args": 1,
+      "lent": {
+        "arg0": "continuation"
+      }
+    },
+    "environment.withSession": {
+      "args": 1,
+      "lent": {
+        "arg0": "continuation"
+      }
+    },
+    "environment.withThrowawaySdk": {
+      "args": 2,
+      "lent": {
+        "arg1": "continuation"
+      }
+    },
+    "environment.workspaceRefusal": {
+      "args": 1,
+      "lent": {}
+    },
+    "environment.workspaceStorage": {
+      "args": null,
+      "lent": {}
+    },
+    "files.acknowledgeQuarantines": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.annotateContentHashes": {
+      "args": 2,
+      "lent": {
+        "arg1": "lent"
+      }
+    },
+    "files.appLease": {
+      "args": 2,
+      "lent": {
+        "arg0.warn": "lent",
+        "arg1": "continuation"
+      }
+    },
+    "files.appSourceFileErrors": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.assertConfigurationCreatesClear": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.assertLegacyConfigurationCopiesClean": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.baselineForBuild": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.basename": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.checkOutTarget": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.compareWithMarker": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.confinedReader": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.connections": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.contentReaderFor": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.creates": {
+      "args": 0,
+      "lent": {}
+    },
+    "files.deleteMarker": {
+      "args": null,
+      "lent": {}
+    },
+    "files.deployedCopyPath": {
+      "args": null,
+      "lent": {}
+    },
+    "files.dirname": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.inspectPackage": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.invalidateSnapshot": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.isThere": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.join": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.lastApplied": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.lineDelta": {
+      "args": null,
+      "lent": {}
+    },
+    "files.linkProblem": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.lstat": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.mkdirp": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.openJournal": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.openMarker": {
+      "args": 0,
+      "lent": {}
+    },
+    "files.openPlanHost": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.outputFolder": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.pageHash": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.persistAppliedBaseline": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.plainFileTarget": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.protectedConfigurationFull": {
+      "args": null,
+      "lent": {}
+    },
+    "files.publicationBarrier": {
+      "args": 0,
+      "lent": {}
+    },
+    "files.readBaseline": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.readBytes": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.readMarker": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.readPlainText": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.readSettingsBytes": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.readText": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.readTurnRecord": {
+      "args": null,
+      "lent": {}
+    },
+    "files.readdir": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.removeFile": {
+      "args": null,
+      "lent": {}
+    },
+    "files.resolve": {
+      "args": 1,
+      "lent": {}
+    },
+    "files.resolvePath": {
+      "args": 1,
+      "lent": {
+        "arg0": "lent"
+      }
+    },
+    "files.runId": {
+      "args": 0,
+      "lent": {}
+    },
+    "files.safeDir": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.sameFile": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.writeMarker": {
+      "args": 2,
+      "lent": {}
+    },
+    "files.writeOut": {
+      "args": 3,
+      "lent": {
+        "arg2.onWarning": "lent"
+      }
+    },
+    "files.writeSafe": {
+      "args": 3,
+      "lent": {}
+    },
+    "files.writeText": {
+      "args": 2,
+      "lent": {}
+    },
+    "journal.acquireLease": {
+      "args": 2,
+      "lent": {}
+    },
+    "journal.applyWorkspaceOf": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.beat": {
+      "args": 2,
+      "lent": {}
+    },
+    "journal.createPrivate": {
+      "args": 3,
+      "lent": {}
+    },
+    "journal.exists": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.missingTop": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.mkdirNew": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.now": {
+      "args": 0,
+      "lent": {}
+    },
+    "journal.platform": {
+      "args": 0,
+      "lent": {}
+    },
+    "journal.release": {
+      "args": 3,
+      "lent": {}
+    },
+    "journal.releaseLease": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.removeCreatedDir": {
+      "args": 2,
+      "lent": {}
+    },
+    "journal.tombstone": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.unresolved": {
+      "args": 1,
+      "lent": {}
+    },
+    "journal.withAppBuildLease": {
+      "args": 2,
+      "lent": {
+        "arg1": "continuation"
+      }
+    },
+    "journal.withLease": {
+      "args": 2,
+      "lent": {
+        "arg0.warn": "lent",
+        "arg1": "continuation"
+      }
+    }
+  },
+  "invocation": {
+    "authority.claim": "work",
+    "authority.settle": "work",
+    "cancel.isCancelled": "work",
+    "cancel.subscribe": "work",
+    "clock.now": "work",
+    "clock.sleep": "work",
+    "compiler.load": "work",
+    "entropy.bytes": "work",
+    "entropy.uuid": "work",
+    "grant.rightsFor": "work",
+    "http.send": "work",
+    "http.tokens.identity": "work",
+    "http.tokens.read": "work",
+    "managed.restore": "work",
+    "opened.storage.deleteByPrefix": "work",
+    "opened.storage.deleteFile": "work",
+    "opened.storage.ensureContainer": "work",
+    "opened.storage.exists": "work",
+    "opened.storage.readText": "work",
+    "opened.storage.writeTextAtomic": "work",
+    "progress": "sink",
+    "records.createExclusive": "work",
+    "records.list": "work",
+    "records.owner.expired": "work",
+    "records.owner.judge": "work",
+    "records.owner.stamp": "work",
+    "records.owner.uniqueName": "work",
+    "records.probe": "work",
+    "records.publish": "work",
+    "records.read": "work",
+    "records.remove": "work",
+    "records.removeUnderLease": "work",
+    "records.replaceUnderLease": "work",
+    "records.retire": "work",
+    "records.withLease": "work",
+    "records.write": "work",
+    "sdk.core": "work",
+    "snapshot.list": "work",
+    "snapshot.read": "work",
+    "snapshot.release": "work",
+    "sources.snapshot": "work",
+    "staging.open": "work",
+    "staging.session.abort": "work",
+    "staging.session.commit": "work",
+    "staging.session.read": "work",
+    "staging.session.write": "work",
+    "storage.open": "work",
+    "url.parse": "work",
+    "warn": "sink"
+  }
+}

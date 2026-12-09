@@ -9,15 +9,19 @@
 // are proven by engine/tests/read-scripts-bare-v8.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registeredEngine } = require('./helpers/registered-engine.js');
+const { registeredEngine, commandLineEntry } = require('./helpers/registered-engine.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 
 // The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
 // (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
-const { engine: E } = registeredEngine({ hostingOn: ['customApi.list', 'language.list', 'table.list', 'solution.inspect', 'promotion.plan'] });
-const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
+const { engine: E, engineDir } = registeredEngine({ hostingOn: ['customApi.list', 'language.list', 'table.list', 'solution.inspect', 'promotion.plan'] });
+const engineOver = (profile, port, entry = E) => entry.createEngine(port ? { environment: port } : {}, {
   profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: SERVICES,
 });
+// What the COMMAND LINE is answered for a failure: its host reads its own engine's answers (helpers/registered-engine.js
+// commandLineEntry), so the thrown value itself is the failure's cause. The tests that pin that ask for that engine by name. A host
+// that embeds the engine (`engineOver`, the public entry) is not handed what was thrown: the last test here holds that.
+const commandLine = (port) => engineOver('local', port, commandLineEntry(engineDir));
 
 /** A port with `methods`, each recording its call and answering `answer(method, args)`; compareNames is code-unit order. */
 function memoryPort(methods, answer) {
@@ -63,7 +67,7 @@ test('a missing environment port, or one without a method the operation calls, i
 test('customApi.list: a failed read is OPERATION_FAILED carrying the thrown error, and nothing after it is asked', async () => {
   const thrown = Object.assign(new Error('List custom APIs failed: HTTP 404'), { code: 'NOT_FOUND' });
   const { port, calls } = memoryPort(['customApiQuery', 'origin'], () => { throw thrown; });
-  const answer = await engineOver('local', port).run({ op: 'customApi.list', input: {} });
+  const answer = await commandLine(port).run({ op: 'customApi.list', input: {} });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
   assert.deepEqual(calls.map((c) => c[0]), ['customApiQuery']);
@@ -73,7 +77,7 @@ test('customApi.list: a failed read is OPERATION_FAILED carrying the thrown erro
 
 test('customApi.list: metadata the listing cannot trust is refused in the command line\'s words; a safe answer only counts', async () => {
   const unread = memoryPort(['customApiQuery', 'origin'], () => ({ value: [{ uniquename: 'x', isprivate: 'no' }] }));
-  const refused = await engineOver('local', unread.port).run({ op: 'customApi.list', input: {} });
+  const refused = await commandLine(unread.port).run({ op: 'customApi.list', input: {} });
   assert.equal(refused.error.cause.message, 'Custom API privacy metadata is unreadable.');
   const listed = memoryPort(['customApiQuery', 'origin'], () => ({ value: [{ uniquename: 'contoso_A', isprivate: false, bindingtype: 0, CustomAPIRequestParameters: [], CustomAPIResponseProperties: [] }] }));
   const safe = await engineOver('hosting', listed.port).run({ op: 'customApi.list', input: { entities: ['account'] } });
@@ -84,7 +88,7 @@ test('customApi.list: metadata the listing cannot trust is refused in the comman
 
 test('language.list: an answer that is no list of languages is OPERATION_FAILED carrying the thrown error; names are asked per code', async () => {
   const bad = memoryPort(['environmentLanguages', 'languageName'], () => ({ baseLanguage: '1033' }));
-  const refused = await engineOver('local', bad.port).run({ op: 'language.list', input: {} });
+  const refused = await commandLine(bad.port).run({ op: 'language.list', input: {} });
   assert.equal(refused.error.code, 'OPERATION_FAILED');
   assert.match(refused.error.cause.message, /expects \{ baseLanguage: number, provisioned: number\[\] \}/);
   assert.deepEqual(bad.calls, [['environmentLanguages']]);
@@ -104,7 +108,7 @@ test('table.list: a type outside custom|standard|all is INVALID_INPUT before any
   assert.equal(refused.error.code, 'INVALID_INPUT');
   assert.deepEqual(port.calls, []);
   const thrown = Object.assign(new Error('the table list is unreadable'), { code: 'TABLES_UNREADABLE' });
-  const failing = await engineOver('local', { findTables: async () => { throw thrown; } }).run({ op: 'table.list', input: { terms: ['a', 'b'] } });
+  const failing = await commandLine({ findTables: async () => { throw thrown; } }).run({ op: 'table.list', input: { terms: ['a', 'b'] } });
   assert.equal(failing.error.code, 'OPERATION_FAILED');
   assert.equal(failing.error.cause, thrown);
 });
@@ -171,7 +175,7 @@ function memoryFiles(stored) {
   };
   return { files, calls };
 }
-const docEngine = (profile, ports) => E.createEngine(ports, {
+const docEngine = (profile, ports, entry = E) => entry.createEngine(ports, {
   profile, capabilities: Object.keys(ports), diagnostics: profile === 'local' ? 'full' : 'safe', services: SERVICES,
 });
 
@@ -235,7 +239,7 @@ test('spec.writeDoc: writes spec.render\'s document beside the spec (or at out),
   const linked = memoryFiles({ '/work/app/app-spec.json': '{}' });
   const thrown = new Error('refusing to write through a link');
   linked.files.writeSafe = () => { throw thrown; };
-  const failed = await docEngine('local', { files: linked.files }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
+  const failed = await docEngine('local', { files: linked.files }, commandLineEntry(engineDir)).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
   assert.equal(failed.error.code, 'OPERATION_FAILED');
   assert.equal(failed.error.cause, thrown);
 });
@@ -346,4 +350,15 @@ test('promotion.plan: an unreadable file or an input the planner refuses is INVA
   const { ports } = promotionPorts(PACKAGE);
   const bad = await docEngine('local', ports).run({ op: 'promotion.plan', input: { ...promotionInput, app: 7 } });
   assert.equal(bad.error.code, 'INVALID_INPUT', 'a typed input: the command line maps a non-string app to a missing one');
+});
+
+test('a failed read answers a host that embeds the engine in the command line\'s words, without the thrown value', async () => {
+  const failing = () => ({ findTables: async () => { throw Object.assign(new Error('the table list is unreadable'), { code: 'TABLES_UNREADABLE' }); } });
+  const request = { op: 'table.list', input: { terms: ['a', 'b'] } };
+  const embedded = await engineOver('local', failing()).run(request);
+  const printed = await commandLine(failing()).run(request);
+  assert.deepEqual(JSON.parse(JSON.stringify(embedded)), JSON.parse(JSON.stringify(printed)));
+  assert.equal(embedded.error.message, 'the table list is unreadable');
+  assert.ok(printed.error.cause instanceof Error);
+  assert.equal(Object.getOwnPropertyDescriptor(embedded.error, 'cause'), undefined);
 });

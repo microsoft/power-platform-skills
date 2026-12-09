@@ -370,7 +370,12 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // no stable-identity module. 745 with scripts/host/lease-claims.js, the claim a writer makes before it takes a stale lock over and the line of
 // claims past a dead writer's (apply-snapshot-store.js loads it when a stale lock is taken over, which this static walk reaches) — no
 // stable-identity module.
-const TODAYS_ROUTE = { modules: 745, sha256: 'a22b082cb00ad66d3c97c3ffcf4146664e6904cb6db6f7aa9af1bb75875b6ec7' };
+// no stable-identity module.
+// 745 with scripts/host/command-line-redaction.js, the command line's own reading of what a run hands back, and
+// engine/capability-object.js, through which the command line's host hands its capability object to the engine's internal factory —
+// in place of the public entry, engine/index.js, which the route no longer loads — no stable-identity module.
+// The combined route keeps both sets of changes.
+const TODAYS_ROUTE = { modules: 746, sha256: 'deb5cd4c5a8f341c3e4fad487a8f8484110c2c50c7668d27d3c1b4edb9b09e86' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

@@ -16,7 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { registeredEngine } = require('./helpers/registered-engine.js');
+const { registeredEngine, commandLineEntry } = require('./helpers/registered-engine.js');
 
 // The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
 // (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
@@ -42,7 +42,7 @@ function memoryEnvironment(publishers = [PUB], fail = {}) {
   };
   return { port, calls };
 }
-const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
+const engineOver = (profile, port, entry = E) => entry.createEngine(port ? { environment: port } : {}, {
   profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe',
 });
 
@@ -112,7 +112,12 @@ test('solution.provision: no publisher is refused after the reads; a failed crea
   assert.deepEqual(none.error.details.findings.map((f) => f.path), [['publisherUniqueName']]);
   assert.deepEqual(env.calls.map(([m]) => m), ['queryRecords']);
   const refused = memoryEnvironment([PUB], { createSolution: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: denied' });
-  const failed = await engineOver('local', refused.port).run({ op: 'solution.provision', input: INPUT });
+  // The command line's answer (its host reads its own engine's answers: helpers/registered-engine.js commandLineEntry): the thrown
+  // value is the cause. A host that embeds the engine is answered the failure's text, read, without it.
+  const failed = await engineOver('local', refused.port, commandLineEntry(engineDir)).run({ op: 'solution.provision', input: INPUT });
+  const embedded = await engineOver('local', memoryEnvironment([PUB], { createSolution: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: denied' }).port).run({ op: 'solution.provision', input: INPUT });
+  assert.equal(embedded.error.message, failed.error.message);
+  assert.equal(Object.getOwnPropertyDescriptor(embedded.error, 'cause'), undefined);
   assert.equal(failed.error.code, 'OPERATION_FAILED');
   assert.equal(failed.error.cause.message, 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: denied');
 });

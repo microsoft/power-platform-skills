@@ -14,7 +14,9 @@
 //   url, pluginVersion the engine services (below): the URL service, and the version that is the `facts` service;
 //   legacy, files, environment, external, browser, compiler, journal
 //                      the scripts-side delegates and the capabilities (CAPABILITIES): an object or a function each;
-//   tokens, redact     the token source and the token scrubber of credentialed runs;
+//   tokens, redact     the token source of credentialed runs, and the host's own redactor (a function, without effects) of what
+//                      any run hands back or tells: taken as the engine is made, asked in addition to the engine's rule, never
+//                      in its place, so a host may hand none (redaction.js);
 //   inputs             the local host's LocalInputs (engine/support/local-inputs.js).
 // The port members (legacy … redact) are taken through support/required-ports.js takePorts, each held whole: a member that is not a
 // callable function or an object other than a list (a revoked Proxy, an array, a primitive) is one PORT_MISSING TypeError, thrown
@@ -61,51 +63,9 @@
 // own. The engine itself is built in create-with-profile.js, which documents the rules engine code keeps and the run order.
 
 const { createEngineWithProfile, CAPABILITIES } = require('./create-with-profile.js');
-const { LEGACY, BY_PRESENCE } = require('./policy.js');
 const { CODES } = require('./errors.js');
 const PROFILES = require('./profiles/index.js');
-
-// The capability object's port members, in the order they are read: the delegates, the capabilities, then the credential ports.
-const PORT_MEMBERS = Object.freeze([LEGACY, ...CAPABILITIES, 'tokens', 'redact']);
-const CREDENTIALS = Object.freeze(['tokens', 'redact']);
-const absent = (value) => value === undefined || value === null;
-
-function profileNamed(requested) {
-  if (typeof requested !== 'string' || !Object.prototype.hasOwnProperty.call(PROFILES, requested)) {
-    throw new TypeError(`createEngine: unknown profile ${JSON.stringify(typeof requested === 'object' && requested !== null ? '(an object)' : requested)} — pass the name of a registered profile (known: ${Object.keys(PROFILES).join(', ')})`);
-  }
-  return PROFILES[requested];
-}
-
-// The one object, taken: every member read once, here, by name. The holder the runs read their ports from is the engine's own frozen
-// object, and the capability names are the members present — one source, so the names and the ports cannot disagree. The port
-// members go through the one port check (support/required-ports.js takePorts, each HELD whole): a revoked Proxy, a list or a
-// primitive is a PORT_MISSING naming every such member, here, rather than a failure inside a run. The check is loaded only for a
-// host that hands a port, so an engine composed for the views alone loads no more than it did.
-function takeCapabilities(host) {
-  const member = (name) => (host !== null && typeof host === 'object' ? host[name] : undefined);
-  const present = (name) => { const value = member(name); return absent(value) ? undefined : value; };
-  const profile = profileNamed(member('profile'));
-  const diagnostics = present('diagnostics');
-  const rollout = member('rollout');
-  const sdk = present('sdk');
-  const url = member('url');
-  const pluginVersion = member('pluginVersion');
-  const given = {};
-  for (const name of PORT_MEMBERS) {
-    const port = member(name);
-    if (!absent(port)) given[name] = port;
-  }
-  const names = Object.keys(given);
-  const ports = names.length === 0 ? Object.freeze({}) : (() => {
-    const { takePorts, HELD } = require('./support/required-ports.js');
-    return takePorts('createEngine', given, Object.fromEntries(names.map((name) => [name, HELD])));
-  })();
-  const ownedInputs = present('inputs');
-  const capabilities = names.filter((name) => !CREDENTIALS.includes(name));
-  const services = { ...(absent(url) ? {} : { url }), ...(pluginVersion === undefined ? {} : { facts: { pluginVersion } }) };
-  return { ports, profile, options: { diagnostics, rollout, sdk, capabilities, services, ownedInputs, [BY_PRESENCE]: true } };
-}
+const { takeCapabilities, profileNamed } = require('./capability-object.js');
 
 /**
  * @param {object} host - the capability object (above); in the two-argument form, the ports

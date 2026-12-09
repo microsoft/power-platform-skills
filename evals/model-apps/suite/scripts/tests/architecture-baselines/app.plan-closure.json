@@ -9,6 +9,7 @@
     "scripts/host/build-plan-host.js",
     "scripts/host/build-plan-ports.js",
     "scripts/host/build-root-bases.js",
+    "scripts/host/command-line-redaction.js",
     "scripts/host/configuration-create-guard.js",
     "scripts/host/content-hash.js",
     "scripts/host/contract-host.js",

@@ -567,6 +567,9 @@ const DYNAMIC_CODE_ALLOWED = new Set(['engine/pages/typescript-script.js']);
 // any other object's .require or by a loader hook, a bare package name, a symlink or junction to the file, and sources in any
 // other language. Those need a reviewer.
 const INTERNAL_FACTORY = 'engine/create-with-profile.js';
+// The one module outside the engine that loads the factory: the command line's host, which hands it the command line's own reading of
+// what a run hands back (scripts/host/command-line-redaction.js). An entry here is a host that is NOT read by the engine's own rule.
+const INTERNAL_FACTORY_HOSTS = Object.freeze(['scripts/host/engine-node-core.js']);
 const OUTSIDE_ENGINE_SKIP_DIRS = new Set(['vendor', '_vendor-build', 'node_modules']);
 
 /** Every literal module specifier in a source, CommonJS and ES module forms alike, with the line it is on. */
@@ -607,7 +610,7 @@ function factoryLoadsIn(dir, factory, skipEngine, label, caseless, extra = []) {
     if (!(caseless ? src.toLowerCase() : src).includes('create-with-profile')) continue;
     for (const { spec, line } of moduleSpecifiers(src)) {
       const target = spec.startsWith('.') || path.isAbsolute(spec) ? resolveRelative(abs, spec) : null;
-      if (same(target, factory)) {
+      if (same(target, factory) && !INTERNAL_FACTORY_HOSTS.includes(label(abs))) {
         found.push({ file: label(abs), line, rule: 'internal-factory',
           message: `loads '${spec}', the engine's internal factory; require engine/index.js and pass the name of a registered profile` });
       }
@@ -783,7 +786,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   'safe-envelope.js': { root: true, requires: ['contract', 'errors.js', 'sdk-safe-codes.json', 'tokens.js'], why: 'builds the safe answer from engine-owned parts: the result schemas and registries of the contract, the pinned SDK codes, the error types and the token shapes' },
   'snapshot.js': { root: true, requires: ['support'], why: 'the one owned copy of a request input, made by the support copy and nothing else, and the facts a run is handed from the local host set of owned inputs (support/local-inputs.js)' },
   'sdk-safe-codes.json': { root: true, requires: [], why: 'the pinned SDK error codes the safe answer may name: data, a leaf of the facade' },
-  'redaction.js': { root: true, requires: ['errors.js'], why: 'the redaction patterns over the engine error types, and nothing else' },
+  'redaction.js': { root: true, requires: ['errors.js', 'contract', 'support'], why: 'the reading of what a run hands an embedding host: the engine error types, the closed list of the codes a failure keeps (support/refusal.js), and the contract rule that reads a text for a token in each spelling it names and for a credential known by its shape, so that every answer is read by it whatever the host hands' },
+  'capability-object.js': { root: true, requires: ['create-with-profile.js', 'policy.js', 'profiles', 'support'], why: 'takes the capability object a host hands, each member once: shared by the public entry and by the command line host, which makes its engine through the internal factory' },
   'errors.js': { root: true, requires: [], why: 'the engine error types: a leaf of the facade' },
   'input-shape.js': { root: true, requires: [], why: 'the shape checks of an operation input: a leaf of the facade' },
   'tokens.js': { root: true, requires: [], why: 'the token shapes the redaction recognizes: a leaf of the facade' },
@@ -2327,6 +2331,7 @@ module.exports = {
   engineUnitAllows,
   checkHostNodeImports,
   internalFactoryRequires,
+  INTERNAL_FACTORY_HOSTS,
   suiteSources,
   SUITE_TEST_TREES,
   nodePortsFactoryShape,

@@ -74,6 +74,10 @@ function recordingError(error, who, errorLog) {
   });
 }
 
+// Every value this world hands is a callable recording, so what an operation passes on to a port here is no function it lent:
+// the suite's watch of lent functions (scripts/tests/helpers/port-roles-preload.js) is told so, for this process.
+delete process.env.MODEL_APPS_PORT_ROLES_LOG;
+
 // One invocation's world: ports, hooks, the SDK and the URL service, every member read and every call of each recorded on `log`.
 // The `throwAt`-th call throws (after recording an effect when `effect`), an error that cannot be marked when `seal` names how it is
 // closed; every other call answers undefined. With `recordErrors`, every error a host function throws (the projector's too) is a
@@ -126,7 +130,9 @@ function world({ throwAt = 0, effect = false, seal = null, projector = 'answers'
     get(_, key) {
       if (typeof key !== 'string') return undefined;
       log.push(`read ports.${key}`);
-      return key === unbound ? undefined : recorded(key);
+      // This host hands no redactor of its own: the read is recorded, as any member's is, and answers nothing. (A recorded value
+      // called answers undefined, which no redactor may: redaction-engine-rule.test.js drives a host's redactor, one that fails too.)
+      return key === unbound || key === 'redact' ? undefined : recorded(key);
     },
   });
   // The caller's hooks: a listener, no kinds, and — for a native operation — an invocation of recorded ports.

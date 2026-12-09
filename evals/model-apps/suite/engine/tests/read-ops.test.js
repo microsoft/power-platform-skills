@@ -8,20 +8,24 @@
 // page.sharedCheck's, whose scan is its port, is proven there at the port.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registeredEngine } = require('./helpers/registered-engine.js');
+const { registeredEngine, commandLineEntry } = require('./helpers/registered-engine.js');
 
 const { parseUrlFacts } = require('../../../../../plugins/model-apps/scripts/host/contract-host.js');
 
 // The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
 // (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
-const { engine: E } = registeredEngine({
+const { engine: E, engineDir } = registeredEngine({
   hostingOn: ['ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect'],
 });
 // Every engine here has the url service (Node's parser, what the command line hands), so an operation that parses a URL is refused for
 // its missing port, not for the service.
-const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
+const engineOver = (profile, port, entry = E) => entry.createEngine(port ? { environment: port } : {}, {
   profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: { url: { parse: parseUrlFacts } },
 });
+// What the COMMAND LINE is answered for a failure: its host reads its own engine's answers (helpers/registered-engine.js
+// commandLineEntry), so the thrown value itself is the failure's cause. The tests that pin that ask for that engine by name. A host
+// that embeds the engine (`engineOver`, the public entry) is not handed what was thrown: the last test here holds that.
+const commandLine = (port) => engineOver('local', port, commandLineEntry(engineDir));
 
 /** An in-memory port with exactly `methods`, each answered by `answer(method, ...args)`; every call recorded as plain data. */
 function memoryPort(methods, answer) {
@@ -120,7 +124,7 @@ test('ai.preflight names the app to the gates and, when the app cannot be resolv
 test('ai.preflight: a failed readiness read is OPERATION_FAILED carrying the thrown error whole under full diagnostics', async () => {
   const thrown = Object.assign(new Error('refused'), { code: 'CONNECTION_ERROR' });
   const { port } = memoryPort(['getAiReadiness', 'queryRecords'], () => { throw thrown; });
-  const answer = await engineOver('local', port).run({ op: 'ai.preflight', input: {} });
+  const answer = await commandLine(port).run({ op: 'ai.preflight', input: {} });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
 });
@@ -173,7 +177,7 @@ test('page.sharedCheck refuses an id that is not a GUID or an empty confirmed na
 test('page.sharedCheck: a failed scan is OPERATION_FAILED carrying the thrown error, with the apps it could not read, whole under full diagnostics', async () => {
   const thrown = Object.assign(new Error('an app could not be read'), { code: 'GENPAGE_APPS_UNREADABLE', unreadableApps: ['contoso_hr'] });
   const { port } = memoryPort(['pageSharedWith'], () => { throw thrown; });
-  const answer = await engineOver('local', port).run({ op: 'page.sharedCheck', input: { pageId: PAGE, appId: APP, confirmed: [] } });
+  const answer = await commandLine(port).run({ op: 'page.sharedCheck', input: { pageId: PAGE, appId: APP, confirmed: [] } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
 });
@@ -315,7 +319,7 @@ test('table.lookupMetadata refuses no table, or a name that is not a table logic
 test('table.lookupMetadata: a failed or incomplete read is OPERATION_FAILED carrying the thrown error and its code, whole under full diagnostics', async () => {
   const thrown = Object.assign(new Error('opportunity: the environment has no table with this logical name'), { code: 'LOOKUP_TABLE_NOT_FOUND' });
   const { port } = memoryPort(['lookupMetadata'], () => { throw thrown; });
-  const answer = await engineOver('local', port).run({ op: 'table.lookupMetadata', input: { tables: ['opportunity'] } });
+  const answer = await commandLine(port).run({ op: 'table.lookupMetadata', input: { tables: ['opportunity'] } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
 });
@@ -363,7 +367,7 @@ test('app.commandStates refuses an entity that is not a table logical name, or a
 
 test('app.commandStates: an app the environment does not have is OPERATION_FAILED carrying the reader\'s command-state error, whole under full diagnostics', async () => {
   const { port } = commandPort(createCommandStateOrg({ apps: [] }));
-  const answer = await engineOver('local', port).run({ op: 'app.commandStates', input: { app: 'contoso_Missing' } });
+  const answer = await commandLine(port).run({ op: 'app.commandStates', input: { app: 'contoso_Missing' } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.match(answer.error.cause.code, /^command-state-/);
 });
@@ -405,7 +409,7 @@ test('connector.describe refuses a question the command line would not ask, nami
 test('connector.describe: a failed read is OPERATION_FAILED carrying the thrown error, its code and fallback, whole under full diagnostics', async () => {
   const thrown = Object.assign(new Error('pac failed'), { code: 'PAC_FAILED', fallback: { code: 'CONNECTIVITY_NOT_CONFIGURED', message: 'm' } });
   const { port } = memoryPort(['connectorAnswer'], () => { throw thrown; });
-  const answer = await engineOver('local', port).run({ op: 'connector.describe', input: { form: 'operations', connector: 'shared_sql', connectionId: CONNECTION } });
+  const answer = await commandLine(port).run({ op: 'connector.describe', input: { form: 'operations', connector: 'shared_sql', connectionId: CONNECTION } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
 });
@@ -449,8 +453,18 @@ test('connection.list reads the connections then the references, bound connectio
 test('connection.list: a failed read is OPERATION_FAILED carrying the thrown error, and nothing after it is read', async () => {
   const thrown = Object.assign(new Error('pac connection list failed (exit 1)'), { fallback: { code: 'CONNECTIVITY_NOT_CONFIGURED', message: 'm' } });
   const { port, calls } = withCollation(memoryPort(['connectionReferences', 'connections'], () => { throw thrown; }));
-  const answer = await engineOver('local', port).run({ op: 'connection.list', input: {} });
+  const answer = await commandLine(port).run({ op: 'connection.list', input: {} });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
   assert.deepEqual(calls, [['connections']]);
+});
+test('a failed read answers a host that embeds the engine in the command line\'s words, without the thrown value', async () => {
+  const failing = () => memoryPort(['getAiReadiness', 'queryRecords'], () => { throw Object.assign(new Error('refused'), { code: 'CONNECTION_ERROR' }); }).port;
+  const request = { op: 'ai.preflight', input: {} };
+  const embedded = await engineOver('local', failing()).run(request);
+  const printed = await commandLine(failing()).run(request);
+  assert.deepEqual(JSON.parse(JSON.stringify(embedded)), JSON.parse(JSON.stringify(printed)));
+  assert.equal(embedded.error.message, 'refused');
+  assert.ok(printed.error.cause instanceof Error);
+  assert.equal(Object.getOwnPropertyDescriptor(embedded.error, 'cause'), undefined);
 });

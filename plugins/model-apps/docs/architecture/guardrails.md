@@ -307,7 +307,9 @@ live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
   `contract` (the typed-outcome mark), `profiles` requires nothing, and only the engine root requires either.
   Anything else is `forbidden`, as is a production module that requires `engine/tests`.
 - **Root files** are the facade: `index.js` may require everything; `render-catalog.js` (staged: only a test runs
-  it yet) requires only `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
+  it yet) requires only `index.js`; `policy.js` only `errors.js`; `redaction.js` (the reading of the diagnostic exits toward a host that embeds the engine: `hosted-operations.md`
+  says what it reads and what it does not) `errors.js`, `contract` and `support` (the closed list of the codes a failure keeps); `capability-object.js` (takes a host's capability object, for
+  the public entry and for the command line's host) `create-with-profile.js`, `policy.js`, `profiles` and `support`; `services.js` (the engine services and their refusal)
   `errors.js`, `contract` and `ports`; `bindings.js` (what an admitted operation is handed) `policy.js` and `services.js`;
   `errors.js`, `input-shape.js` and `tokens.js` nothing. No folder requires a root file (that is `upward`).
 - **Reach.** A module that gets, through a chain, to a folder its own folder could not get to through

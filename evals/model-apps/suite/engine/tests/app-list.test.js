@@ -14,11 +14,11 @@
 // bare-V8 host are proven by engine/tests/write-ops-bare-v8.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registeredEngine } = require('./helpers/registered-engine.js');
+const { registeredEngine, commandLineEntry } = require('./helpers/registered-engine.js');
 
 // The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
 // (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
-const { engine: E } = registeredEngine({ hostingOn: ['app.list'] });
+const { engine: E, engineDir } = registeredEngine({ hostingOn: ['app.list'] });
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
@@ -48,7 +48,7 @@ function memoryReader({ fail } = {}) {
   };
   return { port, calls };
 }
-const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
+const engineOver = (profile, port, entry = E) => entry.createEngine(port ? { environment: port } : {}, {
   profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe',
 });
 
@@ -98,7 +98,12 @@ test('app.list: search narrows by name or unique name, any case, and is echoed',
 });
 
 test('app.list: a failed read is the thrown error, kept whole under full; the safe answer counts the apps', async () => {
-  const failed = await engineOver('local', memoryReader({ fail: 401 }).port).run({ op: 'app.list', input: {} });
+  // The command line's answer (its host reads its own engine's answers: helpers/registered-engine.js commandLineEntry): the thrown
+  // value itself is the cause. A host that embeds the engine is answered the same words, read, without it.
+  const failed = await engineOver('local', memoryReader({ fail: 401 }).port, commandLineEntry(engineDir)).run({ op: 'app.list', input: {} });
+  const embedded = await engineOver('local', memoryReader({ fail: 401 }).port).run({ op: 'app.list', input: {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(embedded)), JSON.parse(JSON.stringify(failed)));
+  assert.equal(Object.getOwnPropertyDescriptor(embedded.error, 'cause'), undefined);
   assert.equal(failed.ok, false);
   assert.equal(failed.error.code, 'OPERATION_FAILED');
   assert.equal(failed.error.cause.code, 'CONNECTION_ERROR');

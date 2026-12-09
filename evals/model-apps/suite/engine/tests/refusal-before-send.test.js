@@ -24,8 +24,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { registeredEngine } = require('./helpers/registered-engine.js');
+const { createCommandLineEngine } = require('./helpers/command-line-engine.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
-const { createEngine, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+// `createEngine` under full diagnostics is the command line's (helpers/registered-engine.js says how and why).
+const { createEngine, CODES } = registeredEngine().engine;
 const { takePorts, requirePorts, portsOnUse, HELD } = require('../../../../../plugins/model-apps/engine/support/required-ports.js');
 const { takeWriterDefaults, refuseUnhandedDefaults } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
 const provision = require('../../../../../plugins/model-apps/engine/operations/solution-provision.js');
@@ -433,10 +435,14 @@ test('spec.writeDoc answers a write that threw in the dispatcher\'s words for an
     code: 'OPERATION_FAILED', message: 'operation \'spec.writeDoc\' failed: The app write was sent, but whether it committed is not known.', retry: false, outcome: 'unknown',
     details: { sdkCode: 'APP_UPDATE_OUTCOME_UNKNOWN', statusCode: 504, unknown: true, transient: true },
   } }));
-  const full = await createEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES, sdk, diagnostics: 'full' }).run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json' } });
+  // Under full diagnostics: the command line's engine is answered the thrown value as the cause; a host that embeds the engine,
+  // the same words and outcome without it.
+  const full = await createCommandLineEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES, sdk, diagnostics: 'full' }).run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json' } });
   assert.equal(full.error.message, 'gateway timeout');
   assert.equal(full.error.cause, thrown);
   assert.equal(full.error.outcome, 'nothing');
+  const embedded = await createEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES, sdk, diagnostics: 'full' }).run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json' } });
+  assert.deepEqual([embedded.error.message, embedded.error.outcome, Object.getOwnPropertyDescriptor(embedded.error, 'cause')], ['gateway timeout', 'nothing', undefined]);
   for (const diagnostics of ['full', undefined]) {
     const stated = docFiles(() => { throw Object.assign(new Error('refused before writing'), { outcome: 'nothing' }); });
     const answer = await createEngine({ files: stated }, { profile: 'local', capabilities: ['files'], services: SERVICES, ...(diagnostics ? { diagnostics } : {}) }).run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json' } });
@@ -444,7 +450,7 @@ test('spec.writeDoc answers a write that threw in the dispatcher\'s words for an
   }
 });
 
-test('spec.writeDoc reads nothing of a thrown write error the dispatcher does not: a frozen SdkError stating nothing, behind a Proxy revoked by a read of its outcome, is projected as it always was', async () => {
+test('spec.writeDoc reads nothing of a thrown write error the dispatcher does not, but one look at its own code under full: a frozen SdkError stating nothing, behind a Proxy revoked by a read of its outcome, is projected as it always was', async () => {
   class SdkError extends Error {}
   const sdk = { SdkError, toSafeError: () => ({ code: 'APP_UPDATE_OUTCOME_UNKNOWN', statusCode: 504, unknown: true, transient: true }) };
   for (const [diagnostics, expected] of [
@@ -470,8 +476,9 @@ test('spec.writeDoc reads nothing of a thrown write error the dispatcher does no
     const answer = await createEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES, sdk, diagnostics }).run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json' } });
     const { code, message, outcome, details } = answer.error;
     assert.deepEqual({ code, message, outcome, ...(details ? { details } : {}) }, expected, diagnostics);
-    // No descriptor of the host's error is read: the dispatcher reads of it only what it always read (its message, under full).
-    assert.deepEqual(reads.filter((r) => r.startsWith('describe')), [], diagnostics);
+    // No descriptor of the host's error is read but one: under full diagnostics, with no token obtained, the hand-over takes ONE
+    // look at its own data member `code`, for a listed code to carry in the cause's place (support/refusal.js listedCode).
+    assert.deepEqual(reads.filter((r) => r.startsWith('describe')), diagnostics === 'full' ? ['describe code'] : [], diagnostics);
   }
 });
 

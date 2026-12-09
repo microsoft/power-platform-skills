@@ -18,6 +18,7 @@ const { SERVICES } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment, untouchedVerifyEnvironment, withVerifyRun } = require('./helpers/verify-environment.js');
 const { leftOnDiskWarning } = require('../../../../../plugins/model-apps/engine/support/left-on-disk.js');
 const { projectFailure } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
+const { createCommandLineEngine } = require('./helpers/command-line-engine.js');
 
 const SDK = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
 
@@ -66,9 +67,9 @@ function assertNothingLeaks(envelope, label) {
 
 // An offline app.plan makes its plan host through ports.files.openPlanHost, whose make throws whatever the case gives it. (A plan is a read:
 // it changes nothing, so its failure says so. The authoring operations run in the engine and have no port to throw.)
-function engineThrowing(thrown, options = {}) {
+function engineThrowing(thrown, options = {}, make = createEngine) {
   const ports = { files: planFiles({ fail: thrown }) };
-  return createEngine(ports, { services: SERVICES, profile: 'local', capabilities: ['files'], ...options });
+  return make(ports, { services: SERVICES, profile: 'local', capabilities: ['files'], ...options });
 }
 const offlinePlan = { op: 'app.plan', input: { spec: planSpec(), env: 'https://fabrikam.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } };
 
@@ -130,7 +131,7 @@ test('the projection says what is known about the target: nothing changed for a 
 test("under 'full' the error is what the command line printed before: the thrown text, and the very thrown value as a non-enumerable cause", async () => {
   for (const [label, make] of THROWS.filter(([l]) => !l.includes('getters'))) {
     const thrown = make();
-    const envelope = await engineThrowing(thrown, { diagnostics: 'full' }).run(offlinePlan);
+    const envelope = await engineThrowing(thrown, { diagnostics: 'full' }, createCommandLineEngine).run(offlinePlan);
     assert.equal(envelope.error.code, CODES.OPERATION_FAILED, label);
     assert.equal(envelope.error.cause, thrown, label);
     assert.equal(Object.getOwnPropertyDescriptor(envelope.error, 'cause').enumerable, false, label);
@@ -139,9 +140,16 @@ test("under 'full' the error is what the command line printed before: the thrown
   }
   // A thrown value that cannot even be turned into text is still answered, with the projection's message and the value as the cause.
   const odd = getters();
-  const envelope = await engineThrowing(odd, { diagnostics: 'full' }).run(offlinePlan);
+  const envelope = await engineThrowing(odd, { diagnostics: 'full' }, createCommandLineEngine).run(offlinePlan);
   assert.equal(envelope.error.cause, odd);
   assert.equal(envelope.error.message, "operation 'app.plan' failed; it changed nothing");
+  // A host that embeds the engine asks for full diagnostics through the public entry: the thrown text read by the engine's rule,
+  // and what was thrown not handed back.
+  const embedded = await engineThrowing(leaky(), { diagnostics: 'full' }).run(offlinePlan);
+  assert.equal(embedded.error.code, CODES.OPERATION_FAILED);
+  assert.equal(Object.getOwnPropertyDescriptor(embedded.error, 'cause'), undefined);
+  assert.ok(embedded.error.message.startsWith(`GET ${URL_TEXT} failed with Bearer <token>`), embedded.error.message);
+  assert.ok(!JSON.stringify(embedded).includes('eyJ0eXAi'));
 });
 
 test('an unknown diagnostics level, or an SDK that is not one, is refused when the engine is made', () => {
@@ -206,7 +214,7 @@ test("under 'safe', an invalid spec's findings are bounded structured findings â
   assert.deepEqual(refused.error.details.findings[0], { code: 'SPEC_ERROR', path: ['entities', 0] });
   assert.deepEqual(refused.error.details.findings[1], { code: 'SPEC_ERROR', path: [] });
   // Under 'full' (the command line) the build's own list is handed back as it always was.
-  const fullPlan = await createEngine(planPorts, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(plan);
+  const fullPlan = await createCommandLineEngine(planPorts, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(plan);
   assert.equal(fullPlan.result.payload.errors, errors);
   // spec.render and app.verify judge the spec in the engine: the real validator's messages name the caller's tables, and under
   // 'safe' they are findings too. There is no delegate to hand them crafted text, so the caller's own values carry the private text.
@@ -430,7 +438,9 @@ test("the SDK's projection is read guarded, and only a code the SDK's own table 
   const pinned = require('../../../../../plugins/model-apps/engine/sdk-safe-codes.json');
   const cases = [
     ['a throwing message getter', () => Object.defineProperty({ code: 'AMBIGUOUS_ARTIFACT' }, 'message', { get() { throw new Error(PRIVATE); } }), 'pinned'],
-    ['a throwing trap', () => new Proxy({}, { get() { throw new Error(PRIVATE); }, getOwnPropertyDescriptor() { throw new Error(PRIVATE); } }), 'generic'],
+    // An embedding run reads the projection as it reads what it hands over: a trap that throws is its reading's failure (the fixed
+    // envelope), not the generic answer.
+    ['a throwing trap', () => new Proxy({}, { get() { throw new Error(PRIVATE); }, getOwnPropertyDescriptor() { throw new Error(PRIVATE); } }), 'fixed'],
     ['an unknown code', () => ({ code: PRIVATE, message: PRIVATE }), 'generic'],
     ['a known code with injected text', () => ({ code: 'AMBIGUOUS_ARTIFACT', message: PRIVATE, statusCode: PRIVATE, unknown: 'yes' }), 'pinned'],
     ['a number as the code', () => ({ code: 7, message: 'x' }), 'generic'],
@@ -440,13 +450,43 @@ test("the SDK's projection is read guarded, and only a code the SDK's own table 
     const envelope = await engineThrowing(new FakeSdkError(PRIVATE), { sdk }).run(offlinePlan);
     assert.equal(envelope.error.code, CODES.OPERATION_FAILED, label);
     assertNoPrivate(envelope, label);
-    if (expect === 'generic') {
+    if (expect === 'fixed') {
+      assert.deepEqual(envelope, fallbackEnvelope('app.plan'), label);
+    } else if (expect === 'generic') {
       assert.equal(envelope.error.message, "operation 'app.plan' failed; it changed nothing", label);
       assert.equal(envelope.error.details, undefined, label);
     } else {
       assert.equal(envelope.error.message, `operation 'app.plan' failed: ${pinned.AMBIGUOUS_ARTIFACT.message}`, label);
       assert.deepEqual(envelope.error.details, { sdkCode: 'AMBIGUOUS_ARTIFACT' }, label);
     }
+  }
+});
+
+// Read once: each member of the projection is looked up one time in an embedding run, so a projection whose answer changes between
+// two looks is not read as two answers. The command line's runs read it as they always did.
+test("an embedding run looks up each member of the SDK's projection once", async () => {
+  class FakeSdkError extends Error {}
+  const looked = {};
+  const projection = new Proxy({ code: 'AMBIGUOUS_ARTIFACT', statusCode: 409, transient: true, recoverable: false }, {
+    getOwnPropertyDescriptor(target, key) { looked[key] = (looked[key] || 0) + 1; return Reflect.getOwnPropertyDescriptor(target, key); },
+  });
+  const envelope = await engineThrowing(new FakeSdkError(PRIVATE), { sdk: { SdkError: FakeSdkError, toSafeError: () => projection } }).run(offlinePlan);
+  assert.deepEqual(envelope.error.details, { sdkCode: 'AMBIGUOUS_ARTIFACT', statusCode: 409, transient: true, recoverable: false });
+  assert.ok(Object.values(looked).every((count) => count === 1), JSON.stringify(looked));
+});
+
+// A plan refused with a list read once: a second look that answers otherwise does not turn the refusal into a success.
+test("under 'safe', a refused plan's errors are read once: a list that changes between two looks is still PLAN_REFUSED", async () => {
+  const op = require('../../../../../plugins/model-apps/engine/operations/app-plan.js');
+  const own = op.run;
+  let looks = 0;
+  op.run = async () => ({ ok: false, payload: { get errors() { looks += 1; return looks === 1 ? ['refused'] : null; } } });
+  try {
+    const ports = { files: planFiles({ build: () => ({ ok: true }) }), environment: {} };
+    const envelope = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(offlinePlan);
+    assert.deepEqual([envelope.ok, envelope.error && envelope.error.code, looks], [false, CODES.PLAN_REFUSED, 1], JSON.stringify(envelope));
+  } finally {
+    op.run = own;
   }
 });
 

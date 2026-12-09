@@ -28,7 +28,10 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const sdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
 const { WRITER_PORTS } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
+// The public entry: what a host that embeds the engine is answered. Where a test also pins what the COMMAND LINE is answered (the
+// refusal itself as the cause), it asks for that engine by name.
 const { createEngine } = require('../../../../../plugins/model-apps/engine/index.js');
+const { createCommandLineEngine } = require('../../engine/tests/helpers/command-line-engine.js');
 const { SERVICES } = require('../../engine/tests/helpers/node-url-facts.js');
 const { applyPorts } = require('../../engine/tests/helpers/apply-files.js');
 const { planSpec } = require('../../engine/tests/helpers/plan-files.js');
@@ -153,18 +156,23 @@ const buildRequest = (workspaceDir) => ({ op: 'app.build', input: { spec: planSp
 // The lease is a host call the engine cannot see into (the Node host makes the workspace and writes its locks inside it), so a refusal
 // made after it is not proven to have changed nothing.
 test('app.build whose entry lacks a writer port calls nothing but its lease, and answers that what changed is not known', async () => {
-  for (const diagnostics of ['full', undefined]) {
+  for (const [diagnostics, make] of [['full', createEngine], ['full', createCommandLineEngine], [undefined, createEngine]]) {
     const ports = applyPorts();
     ports.environment.openEntry = () => entriesOver(NEVER_RUNS, { portsOf: () => withoutPort('scratch', 'remove'), defaults: sdkBuild.nodeWriterDefaults, check: checkSdkBuild }).createEngineEntry();
-    const engine = createEngine({ files: ports.files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES, ...(diagnostics ? { diagnostics } : {}) });
+    const engine = make({ files: ports.files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES, ...(diagnostics ? { diagnostics } : {}) });
     const answer = await engine.run(buildRequest('w'));
     assert.deepEqual(ports.trace, [['files.appLease', 'w', 'contoso_tasks'], ['files.appLease.release']], String(diagnostics));
     assert.equal(answer.ok, false);
     assert.equal(answer.error.code, 'OPERATION_FAILED');
     assert.equal(answer.error.outcome, 'unknown', String(diagnostics));
-    if (diagnostics === 'full') {
+    if (make === createCommandLineEngine) {
       const { code, port, member, transient } = answer.error.cause;
       assert.deepEqual({ code, port, member, transient }, { code: 'PORT_MISSING', port: 'scratch', member: 'remove', transient: false });
+    } else if (diagnostics === 'full') {
+      // A host that embeds the engine: the refusal's words name the port; what was thrown is not handed back, only its code, which
+      // is one of the codes a failure keeps (engine/support/refusal.js FAILURE_CODES).
+      assert.match(answer.error.message, /scratch\.remove/);
+      assert.deepEqual(answer.error.cause, { code: 'PORT_MISSING' });
     } else {
       assert.equal(answer.error.message, 'operation \'app.build\' failed; whether it changed anything is not known');
     }
@@ -185,8 +193,14 @@ test('a changed-only apply that ends in a no-op is not refused for a writer it n
   const full = applyPorts({ workspace });
   full.environment.openEntry = incomplete;
   const refused = await engineOver(full).run(buildRequest('w'));
-  assert.equal(refused.error.cause.code, 'PORT_MISSING');
+  assert.deepEqual([refused.ok, refused.error.code], [false, 'OPERATION_FAILED']);
+  assert.match(refused.error.message, /scratch/);
   assert.deepEqual(full.trace, [['files.appLease', 'w', 'contoso_tasks'], ['files.appLease.release']]);
+  // The command line's engine is answered the refusal itself as the cause.
+  const printed = applyPorts({ workspace });
+  printed.environment.openEntry = incomplete;
+  const refusedPrinted = await createCommandLineEngine({ files: printed.files, environment: printed.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES, diagnostics: 'full' }).run(buildRequest('w'));
+  assert.equal(refusedPrinted.error.cause.code, 'PORT_MISSING');
 });
 
 // A child process with its sockets and file system recorded: `script` runs with the plugin at REFUSAL_PLUGIN and writes its answer to
@@ -324,7 +338,9 @@ const ports = { ...sdkBuild.nodeWriterPorts() };
 delete ports.scratch;
 sdkBuild.createEngineEntry = entriesOver(async () => { throw new Error('never'); }, { portsOf: () => ports, defaults: sdkBuild.nodeWriterDefaults, check: checkSdkBuild }).createEngineEntry;
 const { nodeApplyPorts } = require(path.join(root, 'scripts/host/build-apply-node.js'));
-const { createEngine } = require(path.join(root, 'engine/index.js'));
+// The engine as the command line's host makes it (engine-node-core.js), over these ports: the internal factory, with the command line's reading.
+const { createEngineWithProfile } = require(path.join(root, 'engine/create-with-profile.js'));
+const createEngine = (given, { profile, ...options }) => createEngineWithProfile(given, require(path.join(root, 'engine/profiles/index.js'))[profile], options, { redaction: require(path.join(root, 'scripts/host/command-line-redaction.js')).openCommandLineReading });
 const { SERVICES } = require(process.env.REFUSAL_FACTS);
 const { files, environment } = nodeApplyPorts();
 createEngine({ files, environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES, diagnostics: 'full' })

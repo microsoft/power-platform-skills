@@ -9,11 +9,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sampleDataOpVectors } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
+// "Through the engine" here is the command line's engine (helpers/command-line-engine.js): it is the command line that these vectors
+// hold to the runner call for call, the thrown error itself included. (In the hosted realm below the engine is the public entry's,
+// and is held to the same vectors run through that entry on Node.)
+const { createCommandLineEngine } = require('../../engine/tests/helpers/command-line-engine.js');
 
 const byName = (vectors) => Object.fromEntries(vectors.scenarios.map((s) => [s.name, s]));
 
 test('sample data through the engine: the phase\'s own steps, lines, inserts and refusals, call for call', async () => {
-  const vectors = await sampleDataOpVectors();
+  const vectors = await sampleDataOpVectors({ createEngine: createCommandLineEngine });
   for (const [name, plan] of Object.entries(vectors.plans)) assert.deepEqual(plan.viaOp, plan.direct, name);
   assert.equal(vectors.plans.secured.viaOp.steps[0].label, 'secured columns before sample data');
   assert.ok(!vectors.plans.securedWithDataModel.viaOp.steps.some((s) => s.label === 'secured columns before sample data'));
@@ -23,6 +27,8 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   }
   const s = byName(vectors);
   assert.equal(s['an insert whose answer is lost'].viaOp.failure.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN');
+  // A host that embeds the engine (the public entry) is not handed what the phase threw; it is handed that code.
+  assert.equal(byName(await sampleDataOpVectors())['an insert whose answer is lost'].viaOp.failure.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN');
   assert.deepEqual(s['an insert whose answer is lost'].viaOp.log, ['seed contoso_customer matchOn=contoso_name rows=2 inserted=2'], 'stopped: not sent again, the next table not sent');
   assert.equal(s['a re-run after a lost answer'].held.viaOp.contoso_customer.length, 2, 'the keyed rows are not inserted twice');
   assert.match(s['a re-run after a lost answer'].viaOp.log[0], /inserted=0$/);

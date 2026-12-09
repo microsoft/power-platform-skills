@@ -86,10 +86,11 @@ module.exports = {
     return copy.owned({ ...preview, lines });
   },
   // A preview with a failed step (incomplete page-ownership evidence among them) is no plan: under safe diagnostics it is refused
-  // with nothing changed, its errors counted in the details; under full the command line prints the answer, as it does today.
-  refusal(answer, { engineError, CODES }) {
-    if (!answer || answer.ok !== false) return null;
-    const errors = Array.isArray(answer.errors) ? answer.errors.length : 0;
+  // with nothing changed, its errors counted in the details; under full the command line prints the answer, as it does today. The
+  // answer is read in one `look` (an embedding run's reading marks a throw there: redaction.js A FAILURE).
+  refusal(answer, { engineError, CODES, look = (read) => read() }) {
+    const errors = look(() => (!answer || answer.ok !== false ? null : Array.isArray(answer.errors) ? answer.errors.length : 0));
+    if (errors === null) return null;
     return engineError(CODES.OPERATION_FAILED, `the teardown preview failed at ${errors} step(s), so what a teardown would remove is not known`, { outcome: 'nothing', details: { errors } });
   },
   // The answer (result-schema.js): the verdict, the plan's lines (each phase an engine value, each label the spec's names — a code),

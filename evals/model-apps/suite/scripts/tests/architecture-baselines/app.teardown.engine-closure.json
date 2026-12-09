@@ -7,6 +7,7 @@
     "scripts/host/app-spec.js",
     "scripts/host/apply-snapshot-store.js",
     "scripts/host/apply-snapshot.js",
+    "scripts/host/command-line-redaction.js",
     "scripts/host/configuration-create-guard.js",
     "scripts/host/contract-host.js",
     "scripts/host/dataverse-auth.js",

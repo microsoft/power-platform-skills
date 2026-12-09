@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1200 stamped files.
+1203 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 49 | 4 | 0 | 55 |
 | build | 283 | 62 | 8 | 34 | 0 | 387 |
-| cli | 39 | 16 | 6 | 7 | 0 | 68 |
+| cli | 39 | 16 | 6 | 8 | 0 | 69 |
 | download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 102 | 11 | 6 | 5 | 0 | 124 |
+| engine-core | 103 | 11 | 7 | 5 | 0 | 126 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
@@ -526,6 +526,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-app-spec-doc-env.test.js`
   - guard
     - `scripts/tests/cli-goldens-host-tools.test.js`
+  - pin
+    - `scripts/tests/bearer-echo-stand-in.test.js`
 - entry
   - behaviour
     - `scripts/tests/apps-real-bundle.test.js`
@@ -694,6 +696,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/read-ops.test.js`
     - `engine/tests/read-scripts-bare-v8.test.js`
     - `engine/tests/read-scripts-ops.test.js`
+    - `engine/tests/redaction-engine-rule.test.js`
     - `engine/tests/redaction-scope.test.js`
     - `engine/tests/refusal-before-send.test.js`
     - `engine/tests/result-schema.test.js`
@@ -754,6 +757,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
     - `engine/tests/no-contact-nothing.test.js`
+    - `engine/tests/port-roles.test.js`
     - `engine/tests/port-types.test.js`
     - `engine/tests/thrown-error-access.test.js`
     - `scripts/tests/engine-lazy-operations.test.js`

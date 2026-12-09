@@ -63,7 +63,8 @@ test('the refusal comes after the profile and before dispatch: a refused variant
   assert.equal(hosted.error.code, CODES.NOT_ENABLED_IN_PROFILE, 'the profile decides first');
   const local = await createEngine(ports, { profile: 'local', capabilities: ['files'] }).run({ op: 'spec.lint', input: { spec: spec(), appDir: 'app' } });
   assert.equal(local.error.code, CODES.SERVICE_UNAVAILABLE);
-  assert.deepEqual(reads, [], 'refused before any port (the files binding) is read');
+  // Each engine took the host's redactor as it was made; neither refusal read a port.
+  assert.deepEqual(reads, ['redact', 'redact'], 'refused before any port (the files binding) is read');
 });
 
 test('a view that needs no service runs without any: the app preview and the design document', async () => {

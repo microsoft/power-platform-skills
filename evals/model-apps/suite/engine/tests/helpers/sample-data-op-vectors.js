@@ -12,6 +12,18 @@
 // refused CAPABILITY_UNAVAILABLE, naming it, before any row is read or any request is sent.
 
 const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
+// The engine these vectors run through: the public entry's, unless a caller hands another for the length of its call (a test of what
+// the command line is answered hands the command line's: helpers/command-line-engine.js). One call at a time.
+let makeEngine = createEngine;
+async function withEngine(given, body) {
+  const before = makeEngine;
+  makeEngine = given || createEngine;
+  try {
+    return await body();
+  } finally {
+    makeEngine = before;
+  }
+}
 const { makeRunner } = require('../../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
 const { sampleDataPhase } = require('../../../../../../plugins/model-apps/engine/build/writer/sample-data.js');
 const { sampleSteps } = require('../../../../../../plugins/model-apps/engine/build/sample-rows.js');
@@ -126,7 +138,7 @@ function enginePorts(env, out, { rows, seeded = null, lose = null }) {
 }
 
 function engineOver(ports) {
-  return createEngine(ports, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
+  return makeEngine(ports, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
 }
 
 // The same run through the engine's data.add: the spec without its rows in the request, the rows by reference through the port.
@@ -202,7 +214,8 @@ async function sharedRecords() {
   };
 }
 
-async function sampleDataOpVectors() {
+const sampleDataOpVectors = ({ createEngine: given } = {}) => withEngine(given, allVectors);
+async function allVectors() {
   const spec = { ...SPEC, sampleData: ROWS };
   // A seeded secured column: the plan secures it first, unless the data-model phase runs in the same build (it secures it itself).
   const secured = { ...spec, entities: [{ ...SPEC.entities[0], columns: [...SPEC.entities[0].columns, { schemaName: 'contoso_limit', displayName: 'Limit', type: 'Text', maxLength: 100, isSecured: true }] }, SPEC.entities[1]],

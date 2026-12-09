@@ -3,25 +3,25 @@
   "format": 6,
   "platform": "win32",
   "volatileHits": {
-    "baseline-digest": 186,
+    "baseline-digest": 190,
     "duration": 9,
     "encoded-content": 3,
-    "host": 156,
-    "id": 2193,
+    "host": 180,
+    "id": 2320,
     "id-keyed-order": 10,
-    "machine-hash": 92,
+    "machine-hash": 102,
     "mkdtemp": 30,
-    "node": 50,
+    "node": 55,
     "node-internal-frame": 2,
     "node-version": 11,
     "os-release": 9,
     "ownership-record-name": 36,
-    "pid": 1590,
-    "plugin": 52,
-    "run": 2687,
+    "pid": 2058,
+    "plugin": 57,
+    "run": 3084,
     "sdk-derived-id": 180,
-    "token": 1052,
-    "user-sid": 45
+    "token": 1200,
+    "user-sid": 49
   },
   "scenarios": {
     "entry-add-page-to-solution": {
@@ -2922,6 +2922,106 @@
         "stderr": "3df7c6557b059ea0",
         "fileOps": "201af8f5d794d0f7",
         "files": "3b74f1ca88970e11"
+      }
+    },
+    "bearer-echo-download-warning": {
+      "exit": 0,
+      "requests": 65,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 95,
+      "files": 3,
+      "digest": {
+        "requests": "fc5fe4a5e685c4e5",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "033fdbf26b659453",
+        "spawns": "7961e411e63979af",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "c6a06fbb9cdd34ac",
+        "stderr": "f442defc4e309a10",
+        "fileOps": "ff76d3d2b352d9e8",
+        "files": "2db77547adc3cbd9"
+      }
+    },
+    "bearer-echo-download-spelled": {
+      "exit": 0,
+      "requests": 65,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 95,
+      "files": 3,
+      "digest": {
+        "requests": "fc5fe4a5e685c4e5",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "033fdbf26b659453",
+        "spawns": "e331c35dc6a65f4a",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "341e17cd36a230fe",
+        "stderr": "62dd8b0888d132b6",
+        "fileOps": "38b64c2146c4e1cf",
+        "files": "2db77547adc3cbd9"
+      }
+    },
+    "bearer-echo-download-error": {
+      "exit": 1,
+      "requests": 5,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 66,
+      "files": 0,
+      "digest": {
+        "requests": "17f61cb618a72151",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "66ac121ee26785c1",
+        "spawns": "285749fc8f268b41",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "750fbc2fb006c77f",
+        "stderr": "6dfb1bba83fd76e4",
+        "fileOps": "7684299aa95e23cc",
+        "files": "44136fa355b3678a"
+      }
+    },
+    "bearer-echo-teardown-plan": {
+      "exit": 0,
+      "requests": 3,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 0,
+      "files": 5,
+      "digest": {
+        "requests": "803028984c508552",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "0f86a39acb4ca995",
+        "spawns": "5e1019562b7fbf66",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "a66622e5809e3e9d",
+        "stderr": "748749874184b68c",
+        "fileOps": "4f53cda18c2baa0c",
+        "files": "093cbbb10fe72f19"
+      }
+    },
+    "bearer-echo-download-retry": {
+      "exit": 1,
+      "requests": 10,
+      "writes": 0,
+      "tokens": 1,
+      "fileOps": 131,
+      "files": 0,
+      "digest": {
+        "requests": "9fa71e9ed13f69d5",
+        "unmatched": "4f53cda18c2baa0c",
+        "tokens": "50bdf9c6ea763062",
+        "retries": "861c8a9b3c2b29cb",
+        "spawns": "6b7caab180b6004e",
+        "waits": "4f53cda18c2baa0c",
+        "stdout": "af4baa720b49cdbb",
+        "stderr": "52e634d651b6a2a0",
+        "fileOps": "33c7a4ff518aaddc",
+        "files": "44136fa355b3678a"
       }
     },
     "markers-auth-echo": {

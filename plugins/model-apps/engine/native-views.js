@@ -482,7 +482,8 @@ function recordsView(port, { makeError, stopIfCancelled, isCancelled, subscribe,
 // The failed answer of a run whose read session faulted, whatever the operation answered — a success included, even one whose commit
 // was acknowledged (its settlement then carries the publication's facts: withPublication): the first fault, by its code
 // (`details.faultCode`, one of the closed SESSION_FAULT_CODES, which the safe projection keeps), and under full diagnostics its words.
-function faultFailure(fault, { full, outcome }) {
+// `unread` is told when the fault cannot be read (an embedding run's reading, redaction.js A FAILURE).
+function faultFailure(fault, { full, outcome, unread }) {
   let code = null;
   let message = null;
   try {
@@ -490,6 +491,7 @@ function faultFailure(fault, { full, outcome }) {
     message = String(fault.message);
   } catch {
     // An error that cannot be read keeps the fixed code and words.
+    if (typeof unread === 'function') unread();
   }
   const faultCode = typeof code === 'string' && SESSION_FAULT_CODES.includes(code) ? code : 'SESSION_FAULTED';
   return engineError(CODES.OPERATION_FAILED, full && message ? message : `the read session refused a read (${faultCode})`, { outcome, details: { faultCode }, ...(full ? { cause: fault } : {}) });
@@ -497,10 +499,18 @@ function faultFailure(fault, { full, outcome }) {
 
 // A failed answer settled with the run's publication facts (`published()` above): a new error with every member of the given one
 // (a cause or the safe projection's hidden fields too), its outcome raised from 'nothing' to what the publication may have changed,
-// and the facts as `publication`.
-function withPublication(error, facts) {
-  const settled = Object.defineProperties({}, Object.getOwnPropertyDescriptors(error));
-  const outcome = settled.outcome === 'nothing' ? failureOutcome(facts) : settled.outcome;
+// and the facts as `publication`. Reading the given error is one look: a throw there is told to `unread`, then thrown as it was.
+function withPublication(error, facts, unread) {
+  let settled;
+  let stated;
+  try {
+    settled = Object.defineProperties({}, Object.getOwnPropertyDescriptors(error));
+    stated = settled.outcome;
+  } catch (thrown) {
+    if (typeof unread === 'function') unread();
+    throw thrown;
+  }
+  const outcome = stated === 'nothing' ? failureOutcome(facts) : stated;
   Object.defineProperty(settled, 'outcome', { value: outcome, enumerable: true, writable: true, configurable: true });
   Object.defineProperty(settled, 'publication', { value: { ...facts }, enumerable: true, writable: true, configurable: true });
   return settled;
@@ -527,10 +537,10 @@ function publicationContradicted(result, facts) {
 // delivered, so nothing read later — a getter, a Proxy's trap — can answer the delivery differently from the check. The publication
 // it names is then rebuilt from the evidence itself (exactly { state: 'none' } with none). null when the answer is not plain data or
 // names a publication the commit did not make.
-function ownedSuccess(result, facts) {
+function ownedSuccess(result, facts, unread) {
   let owned;
   try {
-    owned = clonePlain(result);
+    owned = clonePlain(result, unread ? { unread } : undefined);
   } catch {
     return null;
   }
