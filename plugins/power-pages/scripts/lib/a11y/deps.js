@@ -362,10 +362,18 @@ function runInstall({ depsDir, npmCliPath, spawnSyncFn, mkdir, copyFile, readFil
 // detectBrowser() falls back to 'chromium' when neither is found; playwright-core
 // has no bundled Chromium, so turn Playwright's long "Executable doesn't exist"
 // message into an actionable one.
-async function launchBrowser(chromium, { headless = true, detect } = {}) {
+// Signal options (handleSIGINT/handleSIGTERM/handleSIGHUP) are forwarded as given:
+// a11y-capture-auth.js turns them off so its own handler can delete the saved session
+// before exit. Dropping them leaves Playwright's default handler on, and that handler
+// calls process.exit() and can cut the cleanup short.
+async function launchBrowser(chromium, { headless = true, detect, ...signalOpts } = {}) {
   const channel = (detect || require('../detect-browser').detectBrowser)();
+  const signals = {};
+  for (const k of ['handleSIGINT', 'handleSIGTERM', 'handleSIGHUP']) {
+    if (typeof signalOpts[k] === 'boolean') signals[k] = signalOpts[k];
+  }
   try {
-    return await chromium.launch(channel === 'chromium' ? { headless } : { channel, headless });
+    return await chromium.launch(channel === 'chromium' ? { headless, ...signals } : { channel, headless, ...signals });
   } catch (err) {
     if (channel === 'chromium' || /executable doesn't exist|not found|ENOENT/i.test(err.message)) {
       throw new MissingDependencyError(`No supported browser found (tried "${channel}"). Install Microsoft Edge or Google Chrome and try again.`);

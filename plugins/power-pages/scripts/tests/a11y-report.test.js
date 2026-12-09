@@ -177,6 +177,40 @@ test('diffReports computes fixed, regressed, remaining, and unverified determini
   assert.equal(current.violations.find((v) => v.id === 'button-name').nodes[0].runtimeOwned, true);
 });
 
+test('diffReports keeps absences unverified when the re-audit could not have found them', () => {
+  // makeFinding always labels findings 'extended'; axe-runner sets source 'axe' itself.
+  const axe = (o) => ({ ...makeFinding(o), source: 'axe' });
+  const bp = (id) => axe({ id, impact: 'moderate', wcag: [], description: 'd', nodes: [{ target: `#${id}` }] });
+  const b1 = builder();
+  b1.addPage({ route: '/', viewport: 'desktop', url: 'u' });
+  b1.addFindings([
+    axe({ id: 'color-contrast', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.hero' }] }),
+    makeFinding({ id: 'pp-page-title-duplicate', impact: 'moderate', wcag: ['2.4.2'], description: 'd', nodes: [{ target: 'title' }] }),
+    bp('region'),
+  ], { route: '/', viewport: 'desktop' });
+  const baseline = b1.build();
+
+  // Re-audit runs axe only, without best-practice rules. Contrast over a background
+  // image is now indeterminate, so axe reports it as needs-review instead.
+  const b2 = new ReportBuilder({ baseUrl: 'http://localhost:5173/', viewports: ['desktop'], checks: ['axe'], bestPractice: false, tool: { name: 't' } });
+  b2.addPage({ route: '/', viewport: 'desktop', url: 'u' });
+  b2.addFindings([
+    axe({ id: 'color-contrast', kind: 'needsReview', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.hero' }] }),
+  ], { route: '/', viewport: 'desktop' });
+  const current = b2.build();
+  assert.deepEqual(current.checks, ['axe'], 'checks is a top-level report field');
+
+  const diff = diffReports(current, baseline);
+  assert.deepEqual(diff.fixed, []);
+  assert.deepEqual(diff.unverified.map((e) => e.id).sort(), ['color-contrast', 'pp-page-title-duplicate', 'region']);
+  assert.ok(diff.unverified.every((e) => !('bestPractice' in e)), 'internal fields stay out of the diff');
+
+  // The same re-audit with best practice on and the rule gone does verify the fix.
+  const b3 = builder();
+  b3.addPage({ route: '/', viewport: 'desktop', url: 'u' });
+  assert.deepEqual(diffReports(b3.build(), baseline).fixed.map((e) => e.id).sort(), ['color-contrast', 'region']);
+});
+
 test('renderHtmlReport produces self-contained accessible HTML with XSS escaping, checkErrors, and diff banner', () => {
   const b = builder();
   b.addPage({ route: '/', viewport: 'desktop', url: 'u', checkErrors: [{ check: 'keyboard', message: 'Tab limit reached' }] });

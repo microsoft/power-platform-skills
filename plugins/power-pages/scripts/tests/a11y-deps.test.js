@@ -188,6 +188,9 @@ test('launchBrowser passes the detected channel and maps missing browsers', asyn
   assert.deepEqual(opts[0], { channel: 'msedge', headless: true });
   await launchBrowser(chromium, { headless: false, detect: () => 'chromium' });
   assert.deepEqual(opts[1], { headless: false });
+  // a11y-capture-auth.js disables Playwright's signal handlers so its own cleanup runs.
+  await launchBrowser(chromium, { headless: false, detect: () => 'msedge', handleSIGINT: false, handleSIGTERM: false });
+  assert.deepEqual(opts[2], { channel: 'msedge', headless: false, handleSIGINT: false, handleSIGTERM: false });
 
   const failing = { async launch() { throw new Error("browserType.launch: Executable doesn't exist at /x"); } };
   await assert.rejects(launchBrowser(failing, { detect: () => 'chromium' }), (e) => e instanceof MissingDependencyError && /Edge or Google Chrome/.test(e.message));

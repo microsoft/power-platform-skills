@@ -189,9 +189,9 @@ function checkForFinding(finding) {
 // check; otherwise it is reported as "unverified" so partial or errored re-audits never
 // falsely claim a fix.
 function diffReports(current, baseline) {
-  const flatten = (rep) => {
+  const flatten = (rep, list = 'violations') => {
     const map = new Map();
-    for (const v of (rep && rep.violations) || []) {
+    for (const v of (rep && rep[list]) || []) {
       for (const n of v.nodes || []) {
         for (const o of n.occurrences || []) {
           const key = JSON.stringify([v.id, n.target, o.route, o.viewport, o.state || null]);
@@ -202,6 +202,7 @@ function diffReports(current, baseline) {
               impact: v.impact,
               wcag: v.wcag || [],
               blocking: isBlocking(v),
+              bestPractice: Boolean(v.bestPractice),
               target: n.target,
               route: o.route,
               viewport: o.viewport,
@@ -222,17 +223,25 @@ function diffReports(current, baseline) {
   for (const st of (current && current.states) || []) {
     curStates.set(JSON.stringify([st.route, st.viewport, st.label]), st);
   }
-  const curChecks = current && current.config && Array.isArray(current.config.checks)
-    ? new Set(current.config.checks)
-    : null;
+  // ReportBuilder writes `checks` and `bestPractice` at the report's top level. A
+  // report without `checks` (hand-built or older) is treated as having run nothing
+  // we can vouch for, so its absences stay unverified rather than "fixed".
+  const curChecks = current && Array.isArray(current.checks) ? new Set(current.checks) : null;
+  const curBestPractice = !(current && current.bestPractice === false);
+  // A baseline violation that is now an axe "needs review" item (for example,
+  // contrast over a background image became indeterminate) was not resolved.
+  const curReview = flatten(current, 'needsReview');
 
-  const isVerifiedAbsence = (item) => {
+  const isVerifiedAbsence = (item, key) => {
     const entry = item.state
       ? curStates.get(JSON.stringify([item.route, item.viewport, item.state]))
       : curPages.get(JSON.stringify([item.route, item.viewport]));
     if (!entry || entry.error) return false;
+    if (curReview.has(key)) return false;
     const check = checkForFinding(item);
-    if (curChecks && check && !curChecks.has(check)) return false;
+    if (!curChecks || (check && !curChecks.has(check))) return false;
+    // --no-best-practice drops axe's best-practice rules, so their absence proves nothing.
+    if (check === 'axe' && item.bestPractice && !curBestPractice) return false;
     const errs = entry.checkErrors || [];
     if (errs.length > 0 && (!check || errs.some((e) => e.check === check))) return false;
     return true;
@@ -246,14 +255,14 @@ function diffReports(current, baseline) {
   const unverified = [];
 
   for (const [k, item] of base.entries()) {
-    const { source: _source, ...publicItem } = item;
+    const { source: _source, bestPractice: _bp, ...publicItem } = item;
     if (cur.has(k)) remaining.push(publicItem);
-    else if (isVerifiedAbsence(item)) fixed.push(publicItem);
+    else if (isVerifiedAbsence(item, k)) fixed.push(publicItem);
     else unverified.push(publicItem);
   }
   for (const [k, item] of cur.entries()) {
     if (!base.has(k)) {
-      const { source: _source, ...publicItem } = item;
+      const { source: _source, bestPractice: _bp, ...publicItem } = item;
       regressed.push(publicItem);
     }
   }
