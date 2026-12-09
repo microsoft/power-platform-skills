@@ -272,7 +272,8 @@ function markedHome(body) {
 }
 
 function placeholder(screen, navigation = 'Stack') {
-  const edges = navigation === 'Stack' ? "['top', 'bottom']" : "['top']";
+  const usesBottomTabs = navigation === 'Tabs' || navigation === 'Tabs + Stack';
+  const edges = usesBottomTabs ? "['top']" : "['top', 'bottom']";
   const body = `import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, View } from '@tamagui/tailwind';
 import { Spinner } from 'tamagui';
@@ -328,15 +329,25 @@ function writeIfChanged(root, relative, content, written) {
   written.push(relative);
 }
 
+function hasDrawerSupport(root) {
+  if (fs.existsSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'))) {
+    return true;
+  }
+  // Expo SDK 57's expo-router bundles react-navigation/drawer internally alongside react-native-drawer-layout.
+  return (
+    fs.existsSync(path.join(root, 'node_modules', 'expo-router', 'build', 'react-navigation', 'drawer'))
+    && fs.existsSync(path.join(root, 'node_modules', 'react-native-drawer-layout'))
+  );
+}
+
 /**
  * Why `navigation` cannot be built in this app, or null when it can. Drawer navigation imports
- * `expo-router/drawer`, which needs `@react-navigation/drawer`, and the template does not install
- * it. The screen graph renderer runs this before the screen graph gate, so the user never approves
- * a graph that Step 5 then refuses; this script runs it again in case the graph changed since.
+ * `expo-router/drawer`, which is built into Expo SDK 57's expo-router (with
+ * `react-native-drawer-layout`) and requires `@react-navigation/drawer` on older templates.
  */
 function navigationProblem(root, navigation) {
-  if (navigation === 'Drawer' && !fs.existsSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'))) {
-    return 'Drawer navigation needs @react-navigation/drawer, which this template does not install. Plan Tabs + Stack or Stack navigation instead.';
+  if (navigation === 'Drawer' && !hasDrawerSupport(root)) {
+    return 'Drawer navigation needs @react-navigation/drawer (or Expo SDK 57 built-in expo-router/drawer), which is not installed in this app. Plan Tabs + Stack or Stack navigation instead.';
   }
   return null;
 }

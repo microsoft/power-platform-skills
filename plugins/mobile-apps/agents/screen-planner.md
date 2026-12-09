@@ -184,10 +184,10 @@ Pick exactly one based on screen count + user role:
 |---|---|
 | **Stack** (Expo Router default) | 1–3 screens, linear flow, or single workflow (e.g., wizard) |
 | **Tabs** | 3–5 top-level destinations all roughly equal in importance |
-| **Tabs + Stack** | Tabs at top level, push detail/form screens onto each tab's stack (for 5+ destinations, group secondary areas under one tab or a Profile/More hub rather than Drawer) |
-| **Drawer** *(only when `@react-navigation/drawer` is installed)* | Not installed in the standalone template (`scaffold-preview-screens.js` blocks Drawer unless `@react-navigation/drawer` is present). Use **Tabs + Stack** instead on new apps. |
+| **Drawer** | 5+ destinations, or admin/multi-module apps with deep navigation (supported out of the box via Expo SDK 57's built-in `expo-router/drawer`; see `shared/samples/_layout-drawer.tsx`). |
+| **Tabs + Stack** | Tabs at top level, push detail/form screens onto each tab's stack — great default for 3–5 peer areas |
 
-Default for multi-area apps: **Tabs + Stack**.
+Default for multi-area apps: **Tabs + Stack** (or **Drawer** for 5+ top-level areas).
 
 ## Step 2 — List Screens
 

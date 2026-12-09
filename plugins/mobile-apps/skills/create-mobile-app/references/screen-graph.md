@@ -78,9 +78,8 @@ quality or wiring passes without a newly approved edit.
 
 ### Routes and navigation
 
-- `navigation` is `Stack` (up to about three screens, or one main flow) or `Tabs + Stack` (three to five peer areas).
-  Do not plan `Drawer`: it needs `@react-navigation/drawer`, which the template does not install, so the renderer rejects it before the gate. For more areas than five tabs hold, group the rest under one tab or Profile.
-  With tabs, each top-level file or folder under `app/(app)/` is a tab.
+- `navigation` is `Stack` (up to about three screens, or one main flow), `Tabs + Stack` (three to five peer areas), or `Drawer` (five or more peer areas / admin hubs — supported out of the box on Expo SDK 57 via `expo-router/drawer`; older SDK templates without `@react-navigation/drawer` fall back to `Tabs + Stack`).
+  With tabs or drawer, each top-level file or folder under `app/(app)/` is a top-level destination.
 - A folder under `app/(app)/` needs an `index.tsx`. Put an entity's list at `app/(app)/<entities>/index.tsx` and its detail at `app/(app)/<entities>/[id].tsx`; a detail that owns child screens moves to `[id]/index.tsx`.
   A flat detail (`app/(app)/inspection.tsx` with an `id` param) suits a Stack with one entity.
 - `params` lists everything the route receives, typed `string`: `id: string` for a record, `editId?: string` for a create-or-edit form.
