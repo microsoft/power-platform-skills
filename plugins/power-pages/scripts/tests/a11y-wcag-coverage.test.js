@@ -82,3 +82,16 @@ test('the manual checklist covers every criterion that is not an observed failur
   assert.match(media.understandingUrl, /Understanding\/audio-only-and-video-only-prerecorded\.html$/);
   assert.match(items.find((i) => i.sc === '1.4.10').reason, /can't confirm everything/);
 });
+
+test('interaction states only count as evidence for the checks they run', () => {
+  // Every page failed, but a state loaded. States run axe and keyboard only, so the
+  // page-only checks (reflow, zoom, motion, ...) never ran.
+  const b = new ReportBuilder({ baseUrl: 'http://x/', viewports: ['desktop'], checks: ['axe', 'keyboard', 'reflow', 'zoom', 'motion'], bestPractice: true, tool: {} });
+  b.addPage({ route: '/', viewport: 'desktop', url: 'u', error: 'HTTP 500' });
+  b.addState({ label: 'Open menu', route: '/', viewport: 'desktop' });
+  const r = b.build();
+  assert.equal(status(r, '1.4.10'), 'not-tested', 'reflow');
+  assert.equal(status(r, '1.4.4'), 'no-failures', 'zoom criterion is also covered by axe, which ran on the state');
+  assert.equal(status(r, '2.1.2'), 'no-failures', 'keyboard ran on the state');
+  assert.deepEqual(r.conformance.rows.find((row) => row.sc === '1.4.4').checksRun, ['axe']);
+});

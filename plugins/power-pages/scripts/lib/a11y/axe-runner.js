@@ -10,7 +10,7 @@
 
 const crypto = require('node:crypto');
 
-const { redact, redactHtml } = require('./page-helpers');
+const { redact, redactHtml, redactSelector } = require('./page-helpers');
 const { inScopeCriteria } = require('./wcag-quickref');
 
 // The pinned axe instance lives under a per-process random property name instead of
@@ -61,7 +61,7 @@ function normalizeAxeResult(result, kind) {
     description: result.help || result.description || result.id,
     helpUrl: result.helpUrl || null,
     nodes: (result.nodes || []).map((n) => ({
-      target: Array.isArray(n.target) ? n.target.map(String).join(' ') : String(n.target || ''),
+      target: redactSelector(Array.isArray(n.target) ? n.target.map(String).join(' ') : String(n.target || '')),
       // axe's node html is the element's outerHTML, so it needs the same scrubbing
       // as the extended checks' snippets (tokens, input values, signed URLs).
       html: redactHtml(n.html, 300),

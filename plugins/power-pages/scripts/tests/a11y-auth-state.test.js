@@ -136,6 +136,9 @@ test('filterAuthStateForSite keeps only cookies and storage for the audited site
       { name: 'c', value: 'v', domain: 'login.microsoftonline.com' },
       { name: 'd', value: 'v', domain: 'evilcontoso.powerappsportals.com' },
       { name: 'e', value: 'v', domain: '' },
+      // Host-only cookies match only their exact host (RFC 6265 5.3 step 6), so a
+      // parent's host-only sign-in cookie is never sent to the portal and isn't kept.
+      { name: 'f', value: 'v', domain: 'powerappsportals.com' },
     ],
     origins: [
       { origin: 'https://contoso.powerappsportals.com', localStorage: [] },
@@ -241,41 +244,49 @@ test('a11y-capture-auth accepts cookie-free SPA sessions stored in localStorage'
   }
 });
 
-test('a11y-capture-auth deletes the partial session file on SIGINT and disables Playwright signal exit', async () => {
+test('a11y-capture-auth deletes the partial session file on SIGINT or SIGHUP and disables Playwright signal exit', async () => {
   const { EventEmitter } = require('node:events');
-  const fakeProc = new EventEmitter();
-  let launchOpts = null;
-  const removed = [];
-  await assert.rejects(
-    capture({ url: 'https://contoso.powerappsportals.com/', timeoutSec: 30 }, {
-      stderr: { write() {} },
-      proc: fakeProc,
-      loadPw: () => ({ chromium: {} }),
-      launch: async (_ch, opts) => {
-        launchOpts = opts;
-        return {
-          on: () => {},
-          newContext: async () => ({
+  // SIGHUP is a closed terminal: without our handler, Playwright's would close the
+  // browser and the capture would keep the session as if the user had finished.
+  for (const signal of ['SIGINT', 'SIGHUP']) {
+    const fakeProc = new EventEmitter();
+    let launchOpts = null;
+    const removed = [];
+    await assert.rejects(
+      capture({ url: 'https://contoso.powerappsportals.com/', timeoutSec: 30 }, {
+        stderr: { write() {} },
+        proc: fakeProc,
+        loadPw: () => ({ chromium: {} }),
+        launch: async (_ch, opts) => {
+          launchOpts = opts;
+          return {
             on: () => {},
-            newPage: async () => ({ goto: async () => {} }),
-            storageState: async () => {
-              // Simulate Ctrl+C right after the first session save.
-              setImmediate(() => fakeProc.emit('SIGINT', 'SIGINT'));
-              return { cookies: [{ name: 'sid', value: 'live', domain: 'contoso.powerappsportals.com', path: '/' }], origins: [] };
-            },
-          }),
-          close: async () => {},
-        };
-      },
-      removeState: (f) => {
-        removed.push(f);
-        removeAuthState(f);
-      },
-    }),
-    /interrupted by SIGINT/,
-  );
-  assert.equal(launchOpts.handleSIGINT, false);
-  assert.equal(launchOpts.handleSIGTERM, false);
-  assert.equal(removed.length, 1);
-  assert.equal(fs.existsSync(removed[0]), false, 'partial session file must be deleted on SIGINT');
+            newContext: async () => ({
+              on: () => {},
+              newPage: async () => ({ goto: async () => {} }),
+              storageState: async () => {
+                // Simulate the signal right after the first session save.
+                setImmediate(() => fakeProc.emit(signal, signal));
+                return { cookies: [{ name: 'sid', value: 'live', domain: 'contoso.powerappsportals.com', path: '/' }], origins: [] };
+              },
+            }),
+            close: async () => {},
+          };
+        },
+        removeState: (f) => {
+          removed.push(f);
+          removeAuthState(f);
+        },
+      }),
+      new RegExp(`interrupted by ${signal}`),
+    );
+    assert.deepEqual(
+      [launchOpts.handleSIGINT, launchOpts.handleSIGTERM, launchOpts.handleSIGHUP],
+      [false, false, false],
+      signal,
+    );
+    assert.equal(removed.length, 1, signal);
+    assert.equal(fs.existsSync(removed[0]), false, `partial session file must be deleted on ${signal}`);
+    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) assert.equal(fakeProc.listenerCount(s), 0, `${s} listener removed`);
+  }
 });

@@ -273,3 +273,15 @@ test('analyzeFocusSequence does not flag a single-control open modal dialog as a
   const findings = analyzeFocusSequence([step, step, step, step]);
   assert.equal(findings.find((f) => f.id === 'pp-keyboard-trap'), undefined);
 });
+
+test('analyzeTitles detects duplicates on the real titles but redacts the evidence', () => {
+  const results = analyzeTitles([
+    { route: '/', title: 'Welcome maker@contoso.com | Contoso' },
+    { route: '/cases', title: 'Welcome maker@contoso.com | Contoso' },
+  ]);
+  assert.equal(results.length, 2);
+  for (const { finding } of results) {
+    assert.equal(finding.id, 'pp-page-title-duplicate');
+    assert.equal(finding.nodes[0].summary, '"Welcome [redacted-email] | Contoso" is used by 2 routes');
+  }
+});

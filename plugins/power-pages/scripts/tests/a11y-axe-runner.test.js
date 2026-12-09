@@ -186,3 +186,27 @@ test('redactUrls and errorLine strip query strings, fragments, and emails from e
   assert.equal(redactUrls('see http://x.test/a#frag'), 'see http://x.test/a?[redacted]');
   assert.equal(errorLine('plain text'), 'plain text');
 });
+
+test('axe selectors in findings drop attribute values that can carry secrets or personal data', () => {
+  const { redactSelector } = require('../lib/a11y/page-helpers');
+  // axe falls back to attribute selectors when an element has no unique id or class.
+  const { findings } = normalizeAxeResults({
+    violations: [{
+      id: 'link-name', impact: 'serious', tags: ['wcag2a', 'wcag244'], help: 'Links must have text',
+      nodes: [
+        { target: ['a[href="https://contoso.powerappsportals.com/file.pdf?sig=abc&se=2030"]'], html: '<a></a>' },
+        { target: [['iframe#app'], 'input[value="maker@contoso.com"]'], html: '<input>' },
+      ],
+    }],
+    incomplete: [],
+  });
+  const targets = findings[0].nodes.map((n) => n.target);
+  assert.deepEqual(targets, ['a[href="https://contoso.powerappsportals.com/file.pdf?[redacted]"]', 'iframe#app input[value="[redacted]"]']);
+  assert.equal(redactSelector("div[data-url='/case?token=abc'] > span"), "div[data-url='/case?[redacted]'] > span");
+  assert.equal(redactSelector('[data-x="see https://a.example/c?k=v or joe@contoso.com" i]'), '[data-x="see https://a.example/c?[redacted] or [redacted-email]" i]');
+  assert.equal(redactSelector('a[href=/plain?x=1]'), 'a[href="/plain?[redacted]"]');
+  // Ordinary selectors and in-page anchors are evidence and stay as they are.
+  for (const s of ['#main > p:nth-of-type(2)', 'a[href="#main-content"]', 'button[aria-label="Close"]', 'iframe[title="Map"], .x']) {
+    assert.equal(redactSelector(s), s);
+  }
+});

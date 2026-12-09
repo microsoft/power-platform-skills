@@ -187,6 +187,32 @@ function redactUrls(text) {
   return String(text || '').replace(URL_WITH_QUERY, '$1?[redacted]').replace(EMAIL_PATTERN, '[redacted-email]');
 }
 
+// axe-core builds a selector from attribute values when an element has no unique id or
+// class, for example:
+//   a[href="https://contoso.powerappsportals.com/file.pdf?sig=abc"]
+//   input[value="maker@contoso.com"]
+//   div[data-url='/case?token=abc'] > span
+// Those values end up in committed reports, so each [name op value] is run through the
+// same rules as HTML attributes (sanitizeHtml: sensitive names, URL queries and
+// fragments), then redactUrls() catches absolute URLs and emails in any other
+// attribute. Selector syntax (CSS Selectors 4, attribute selectors):
+// https://www.w3.org/TR/selectors-4/#attribute-selectors
+const ATTR_SELECTOR = /\[\s*([^\s~|^$*!=\]]+)\s*([~|^$*]?=)\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s\]]+)(\s+[iIsS])?\s*\]/g;
+
+function redactSelector(selector, max = 500) {
+  const cleaned = String(selector || '').replace(ATTR_SELECTOR, (match, name, op, value, flag = '') => {
+    const quoted = /^["']/.test(value) ? value : `"${value}"`;
+    // sanitizeHtml expects HTML attribute syntax (" name=\"value\""); feed it one
+    // attribute and keep only the cleaned value.
+    const sanitized = sanitizeHtml(` ${name}=${quoted}`);
+    // Any attribute can carry a URL (data-url="/case?token=abc"), so a ?key=value
+    // query is dropped wherever it appears, not only in href/src.
+    const cleanedValue = sanitized.slice(sanitized.indexOf('=') + 1).replace(/\?[^"'\s]*=[^"'\s]*/, '?[redacted]');
+    return `[${name}${op}${cleanedValue}${flag}]`;
+  });
+  return redactUrls(cleaned).slice(0, max);
+}
+
 // First line of an error, with URLs and emails redacted. Used for every error string
 // the audit records (navigation, state replay, check and axe failures).
 function errorLine(err) {
@@ -199,6 +225,7 @@ module.exports = {
   installHelpersInPage,
   redact,
   redactHtml,
+  redactSelector,
   redactUrls,
   sanitizeHtml,
 };

@@ -15,6 +15,7 @@
 // every criterion that isn't an observed failure goes on the manual checklist.
 
 const AXE_RULE_CRITERIA = require('./axe-rule-criteria.json');
+const { STATE_CHECKS } = require('./args');
 const { CRITERIA, PRINCIPLES, criterionGuidance, inScopeCriteria, quickrefUrl } = require('./wcag-quickref');
 
 const EXTENDED_CHECK_CRITERIA = Object.freeze({
@@ -74,8 +75,14 @@ function coverageFor(sc) {
 // needsReview). Rows never claim conformance: see the header comment.
 function buildConformance(report) {
   const ran = new Set(Array.isArray(report.checks) ? report.checks : []);
-  const audited = [...(report.pages || []), ...(report.states || [])].filter((p) => !p.error);
-  const erroredChecks = new Set(audited.flatMap((p) => (p.checkErrors || []).map((e) => e.check)));
+  const okPages = (report.pages || []).filter((p) => !p.error);
+  const okStates = (report.states || []).filter((s) => !s.error);
+  // A check only produced evidence where it actually ran: every selected check runs on
+  // pages, but interaction states run only STATE_CHECKS (axe and keyboard). So a run
+  // where every page failed and only a state loaded has not tested reflow, zoom, or
+  // the other page-only checks.
+  const executed = (k) => ran.has(k) && (okPages.length > 0 || (STATE_CHECKS.includes(k) && okStates.length > 0));
+  const erroredChecks = new Set([...okPages, ...okStates].flatMap((p) => (p.checkErrors || []).map((e) => e.check)));
 
   const confirmed = new Map();
   const review = new Map();
@@ -92,12 +99,12 @@ function buildConformance(report) {
 
   const rows = CRITERIA.map((c) => {
     const cov = coverageFor(c.sc);
-    const ranChecks = cov.checks.filter((k) => ran.has(k));
+    const ranChecks = cov.checks.filter(executed);
     let status;
     if (confirmed.has(c.sc)) status = 'failed';
     else if (review.has(c.sc)) status = 'review';
     else if (cov.checks.length === 0) status = 'manual';
-    else if (ranChecks.length === 0 || audited.length === 0) status = 'not-tested';
+    else if (ranChecks.length === 0) status = 'not-tested';
     else if (ranChecks.some((k) => erroredChecks.has(k))) status = 'incomplete';
     else status = 'no-failures';
     const findings = [...(confirmed.get(c.sc) || []), ...(review.get(c.sc) || [])];

@@ -97,10 +97,14 @@ async function capture(opts, {
   };
   proc.on('SIGINT', onSignal);
   proc.on('SIGTERM', onSignal);
+  // Closing the terminal sends SIGHUP (POSIX; Node also emits it on Windows when the
+  // console window closes). Without this, Playwright's own SIGHUP handler closes the
+  // browser, the loop reads that as "user closed the window", and the session is kept.
+  proc.on('SIGHUP', onSignal);
   try {
-    // Disable Playwright's default signal handlers so Ctrl+C / SIGTERM flows through
-    // our finally block and deletes any partial session file before exiting.
-    browser = await launch(chromium, { headless: false, handleSIGINT: false, handleSIGTERM: false });
+    // Disable Playwright's default signal handlers so Ctrl+C, SIGTERM, and SIGHUP flow
+    // through our finally block and delete any partial session file before exiting.
+    browser = await launch(chromium, { headless: false, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
     const context = await browser.newContext({ viewport: null });
     const page = await context.newPage();
     browser.on('disconnected', () => { closed = true; });
@@ -145,6 +149,7 @@ async function capture(opts, {
   } finally {
     proc.off('SIGINT', onSignal);
     proc.off('SIGTERM', onSignal);
+    proc.off('SIGHUP', onSignal);
     // Writes are synchronous, so a failed close loses nothing; it must never skip the
     // cleanup below.
     try { fs.closeSync(fd); } catch { /* see above */ }

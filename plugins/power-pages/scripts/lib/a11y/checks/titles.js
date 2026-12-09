@@ -10,6 +10,7 @@
 // over all pages instead of an in-page check.
 
 const { makeFinding } = require('../report');
+const { redactUrls } = require('../page-helpers');
 const { criterionRef } = require('../wcag-quickref');
 
 const HELP_URL = criterionRef('2.4.2').url;
@@ -48,7 +49,9 @@ function analyzeTitles(pages, { includeMissing = true } = {}) {
     });
   }
   // A single route sharing the site name with nothing else is fine; flag only when
-  // two or more distinct routes share a title.
+  // two or more distinct routes share a title. Detection compares the real titles;
+  // only the evidence written to reports is redacted, because a signed-in site can put
+  // the user's email ("Welcome maker@contoso.com") in every title.
   for (const { title, routes } of byTitle.values()) {
     if (routes.length < 2) continue;
     for (const route of routes) {
@@ -61,7 +64,7 @@ function analyzeTitles(pages, { includeMissing = true } = {}) {
           heuristic: true,
           description: 'Several routes share the same title. Give each page a title that describes its purpose, for example "Contact us | Contoso".',
           helpUrl: HELP_URL,
-          nodes: [{ target: 'title', html: '', summary: `"${title.slice(0, 120)}" is used by ${routes.length} routes` }],
+          nodes: [{ target: 'title', html: '', summary: `"${redactUrls(title).slice(0, 120)}" is used by ${routes.length} routes` }],
         }),
       });
     }

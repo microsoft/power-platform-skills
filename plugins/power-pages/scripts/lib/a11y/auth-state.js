@@ -70,17 +70,22 @@ function writeAuthState(fd, state, { ftruncate = fs.ftruncateSync, write = fs.wr
 // login.microsoftonline.com for Microsoft Entra ID), so the raw storage state also
 // holds the user's IdP cookies, which are more powerful than the site session and
 // are never needed: a11y-audit.js treats any redirect off the site as a page error.
-// Cookies are kept when the site host domain-matches the cookie domain
-// (RFC 6265 §5.1.3: equal, or the host ends with "." + domain); Playwright reports a
-// domain cookie with a leading dot (".contoso.com") and a host-only cookie without
-// one. localStorage is kept only for the site's exact origin.
+// Cookies are kept when they would be sent to the site host (RFC 6265 §5.1.3 and
+// §5.3 step 6): a domain cookie (Playwright reports it with a leading dot,
+// ".contoso.com") matches the host and its subdomains, but a host-only cookie (no
+// leading dot, "contoso.com") matches only that exact host. Auditing
+// portal.contoso.com must not keep a host-only sign-in cookie for contoso.com, which
+// the browser would never send to the portal. localStorage is kept only for the site's
+// exact origin.
 // https://www.rfc-editor.org/rfc/rfc6265#section-5.1.3
 function filterAuthStateForSite(state, siteUrl) {
   const site = new URL(siteUrl);
   const host = site.hostname.toLowerCase();
   const matches = (domain) => {
-    const d = String(domain || '').toLowerCase().replace(/^\./, '');
-    return Boolean(d) && (host === d || host.endsWith(`.${d}`));
+    const raw = String(domain || '').toLowerCase();
+    const d = raw.replace(/^\./, '');
+    if (!d) return false;
+    return raw.startsWith('.') ? host === d || host.endsWith(`.${d}`) : host === d;
   };
   return {
     cookies: ((state && state.cookies) || []).filter((c) => matches(c.domain)),
