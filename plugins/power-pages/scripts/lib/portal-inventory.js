@@ -66,7 +66,7 @@ function hasValidIdentity(site) {
 
 // An error means the inventory is incomplete. Earlier pages are diagnostic
 // evidence only; callers must never resolve a target from a partial result.
-async function fetchPortalsPaged(context, dependencies = {}) {
+async function fetchPortalsPaged(context, dependencies = {}, { strictIdentity = true } = {}) {
   const read = dependencies.request || request;
   const portals = [];
   const identities = new Map();
@@ -90,17 +90,22 @@ async function fetchPortalsPaged(context, dependencies = {}) {
       return { portals, error: 'List portals failed: malformed response; expected a value array. Inventory is incomplete.' };
     }
     const sites = body.value.map((site) =>
-      site && typeof site === 'object' && !Array.isArray(site) && hasValidIdentity(site) ? normalize(site) : null);
+      site && typeof site === 'object' && !Array.isArray(site) &&
+        (!strictIdentity || hasValidIdentity(site)) ? normalize(site) : null);
     if (sites.some((site) => !site)) {
       return { portals, error: 'List portals failed: malformed portal record or conflicting identity aliases. Inventory is incomplete.' };
     }
-    for (const site of sites) {
-      const id = site.portalId.toLowerCase();
-      const identity = JSON.stringify([site.websiteRecordId?.toLowerCase() ?? null, canonicalWebsiteUrl(site.websiteUrl)]);
-      if (identities.has(id) && identities.get(id) !== identity) {
-        return { portals, error: 'List portals failed: conflicting records for the same runtime host. Inventory is incomplete.' };
+    // Normal activation checks historically tolerate empty or contradictory
+    // metadata on unrelated records. Governance must reject that evidence.
+    if (strictIdentity) {
+      for (const site of sites) {
+        const id = site.portalId.toLowerCase();
+        const identity = JSON.stringify([site.websiteRecordId?.toLowerCase() ?? null, canonicalWebsiteUrl(site.websiteUrl)]);
+        if (identities.has(id) && identities.get(id) !== identity) {
+          return { portals, error: 'List portals failed: conflicting records for the same runtime host. Inventory is incomplete.' };
+        }
+        identities.set(id, identity);
       }
-      identities.set(id, identity);
     }
     portals.push(...sites);
     const links = [body['@odata.nextLink'], body.nextLink].filter((value) => value != null);

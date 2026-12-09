@@ -44,7 +44,7 @@ function output(obj) {
 // Returns `{ siteName, websiteRecordId, source, usedPacList }` on success, or
 // `{ error }` when no site identity can be resolved. Dependencies are injectable so
 // the resolution (incl. the skip-exec optimization) is unit-testable without PAC CLI.
-function resolveSiteIdentity(projectRoot, deps = {}) {
+function resolveSiteIdentity(projectRoot, deps = {}, { strictIdentity = false } = {}) {
   const _findPath = deps.findPath || findPath;
   const _readWebsiteYml = deps.readWebsiteYml || readWebsiteYml;
   const _execSync = deps.execSync || execSync;
@@ -78,7 +78,9 @@ function resolveSiteIdentity(projectRoot, deps = {}) {
     return { error: 'Site name not found — looked in powerpages.config.json and .powerpages-site/website.yml' };
   }
 
-  if (source === 'config') {
+  // Governance needs corroborated local identity. Normal activation callers
+  // retain config precedence, even when downloaded metadata describes another site.
+  if (source === 'config' && strictIdentity) {
     const metadataPath = _findPath(projectRoot, path.join('.powerpages-site', 'website.yml'));
     const metadata = metadataPath ? _readWebsiteYml(metadataPath) : null;
     if (metadata?.id) {
@@ -125,7 +127,7 @@ async function getWebsites(ppApiBaseUrl, token, environmentId, dependencies = {}
   try {
     const result = await fetchPortalsPaged({
       baseUrl: `${ppApiBaseUrl}/powerpages/environments/${environmentId}`, token,
-    }, dependencies);
+    }, dependencies, { strictIdentity: false });
     if (result.error) return null;
     // Keep the existing camelCase API contract for activation/deployment callers.
     return result.portals.map(({ portalId, ...site }) => ({ id: portalId, ...site }));
@@ -177,9 +179,8 @@ async function resolveGovernanceTarget(options, dependencies = {}) {
     return unavailable('CLI authentication could not be resolved. Sign in with PAC and Azure CLI, then retry.');
   }
   const problem = contextProblem(context, envId, tenantId);
-  if (problem) {
-    return problem.code === 'AuthenticationUnavailable'
-      ? unavailable(problem.message, problem.code) : conflict(problem.message);
+  if (problem && !['AuthenticationUnavailable', 'AuthenticationTenantMismatch'].includes(problem.code)) {
+    return conflict(problem.message);
   }
   if (options.environmentUrl != null) {
     let pac;
@@ -190,7 +191,8 @@ async function resolveGovernanceTarget(options, dependencies = {}) {
       // authoritative even if the subsequent URL lookup would be unavailable.
       if (pac && (typeof pac.environmentId !== 'string' ||
           pac.environmentId.toLowerCase() !== envId.toLowerCase() ||
-          CLOUD_TO_API[pac.cloud] !== context.apiHost)) {
+          !CLOUD_TO_API[pac.cloud] ||
+          (context?.apiHost && CLOUD_TO_API[pac.cloud] !== context.apiHost))) {
         return conflict('The active PAC environment or cloud does not match the confirmed destination.');
       }
       activeUrl = (dependencies.getEnvironmentUrl || getEnvironmentUrl)();
@@ -204,7 +206,11 @@ async function resolveGovernanceTarget(options, dependencies = {}) {
       return conflict('The confirmed environment URL does not match the active PAC environment.');
     }
   }
-  const identity = (dependencies.resolveSiteIdentity || resolveSiteIdentity)(projectRoot);
+  // Verify ambient PAC destination first so an Azure tenant mismatch cannot
+  // hide a real target conflict. Both auth outcomes permit local preparation only.
+  if (problem) return unavailable(problem.message, problem.code);
+  const identity = (dependencies.resolveSiteIdentity || resolveSiteIdentity)(
+    projectRoot, {}, { strictIdentity: true });
   if (identity.error) return conflict('The local website identity could not be read. Correct the project metadata and retry.');
   // The legacy activation fallback picks a name substring from `pac pages list`;
   // even a GUID from that row is not independently confirmed project identity.

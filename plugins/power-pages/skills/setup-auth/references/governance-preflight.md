@@ -44,8 +44,14 @@ before inventory reads. It compares the confirmed environment URL with the activ
 PAC environment and rechecks its environment ID/cloud, including when no activation
 receipt exists. A mismatch returns `conflict`. Missing PAC/Azure CLI sign-in returns `unavailable` for
 both prospective scopes: offer sign-in recovery but permit local preparation
-only. Observed tenant/environment/cloud mismatches return `conflict`, never
-warning-based remote approval. Use `az login --allow-no-subscriptions` only as a
+only. Azure account/token tenant mismatch returns `unavailable` with reason
+`AuthenticationTenantMismatch`, permitting local preparation only and no inventory
+or governance requests. Environment/cloud mismatches remain `conflict`, even when
+Azure authentication also mismatches; malformed credentials remain conflicts.
+The resolver verifies the active PAC destination before returning local-only
+permission. Correct Azure sign-in and rerun before remote IdP changes or deployment;
+the direct policy checker still rejects mismatched authentication.
+Use `az login --allow-no-subscriptions` only as a
 fallback for accounts without a subscription. Never expose tokens.
 
 Workforce Entra-only setup skips this entire governance-specific prerequisite
@@ -69,8 +75,8 @@ intentional environment change. Conflicting evidence for the selected environmen
 still stops. Older receipts need no new fields:
 without `websiteHostId`, host resolution uses complete inventory automatically.
 When an aligned receipt supplies a host ID, the resolver verifies the destination
-website record without a mandatory inventory read. A portal-policy 404 still
-stops; never reinterpret a stale receipt's host as an environment target.
+website record without a mandatory inventory read. A portal-policy 404 explicitly
+reporting a missing website still stops; never reinterpret a stale receipt's host as an environment target.
 
 Inventory lives in `scripts/lib/portal-inventory.js`, with normalized
 `portals[].portalId`, `websiteRecordId`, and `websiteUrl`. It validates both
@@ -98,7 +104,8 @@ explicitly requested, rerun the resolver after it completes.
 
 The resolver returns `status: "unverified"`, `allowed: false`, `canContinue: true`,
 and `continuation: "local-only"` for `unavailable`, with a sanitized reason.
-This includes missing login in either scope, unavailable inventory, or missing
+This includes missing login or Azure account/token tenant mismatch in either
+scope, unavailable inventory, or missing
 identity evidence. It does not rewrite a checker response. Do not invoke the
 checker with missing/guessed IDs or select environment scope because discovery
 failed. The script retries only clearly transient inventory failures, at most
@@ -108,6 +115,10 @@ Permissions, malformed results, and invalid pagination are not retried.
 Show this warning once before continuing, without raw bodies or credentials:
 
 > We couldn't resolve the site's runtime host, so authentication governance could not be verified. Local IdP settings and auth-code generation will continue. Administrator policies may prevent sign-in from working. The target will be checked again before deployment.
+
+For `AuthenticationTenantMismatch`, also show the resolver's sanitized sign-in
+message so the user knows why verification was deferred. Do not switch accounts
+automatically or use the mismatched credentials for remote requests.
 
 This permits only approved local settings/code/UI generation and non-mutating
 guidance. Defer remote IdP changes, do not invent missing provider values, and
@@ -301,20 +312,24 @@ attempts**, waiting **500 ms** and **1000 ms** before the retries. This applies
 to network/timeout failures (HTTP status 0), HTTP 429, and HTTP 5xx except 501.
 Shared parent policies are still read once per batch, apart from these bounded
 retries; successful reads are not repeated. Authentication is resolved once.
-HTTP 403, 405, and 501 are not automatically retried.
+HTTP 403, 404, 405, and 501 are not automatically retried.
 
 | Result | Setup behavior |
 |---|---|
 | All requirements verified enabled | `allowed: true`, `canContinue: true`; continue through normal consent |
-| Only unavailable reads: 403, 405, 501, environment-policy 404, or exhausted transient failures | `status: "unverified"`, `allowed: false`, `canContinue: true`; show the warning and automatically continue setup |
+| Only unavailable reads: 403, 405, 501, environment-policy 404, portal-policy 404 without an explicit missing-website message, or exhausted transient failures | `status: "unverified"`, `allowed: false`, `canContinue: true`; show the warning and automatically continue setup |
 | Any verified disabled requirement, even alongside unavailable reads | `canContinue: false`; stop the entire selected batch |
-| Context/tenant/environment/cloud errors, missing ownership, 401, portal-policy 404, malformed responses, or other unclassified failures | `canContinue: false`; stop and correct the cause |
+| Checker context/tenant/environment/cloud errors, missing ownership, 401, portal-policy 404 explicitly reporting a missing website, malformed responses, or other unclassified failures | `canContinue: false`; stop and correct the cause |
 
 Unavailable-read diagnostics use `error.code: "ReadUnavailable"`. Default
 authentication options are allowed by the documented product behavior, but an
 environment-policy 404 is not a verified policy response: warn and continue
-without claiming approval. Portal-policy 404 means the website was not found,
-not that no policy was configured, and remains non-continuable.
+without claiming approval. For portal-policy 404, the message
+`Website with the given id does not exist` (ignoring case and whitespace)
+means the website was not found and remains non-continuable. Other portal-policy
+404s warn as unverified; they do not prove a policy was never configured or
+authorize environment fallback. This distinction does not assume live verification
+of an untouched portal-policy 404.
 Do not retry by switching accounts, using admin credentials, or changing
 the target. A malformed response/envelope or unclassified thrown error is not
 proof of a network outage and does not permit continuation.

@@ -440,13 +440,13 @@ test('exhausted transient reads warn and continue without claiming policy approv
   }
 });
 
-test('403 and unsupported endpoint statuses warn without retry; unexplained 404 and other failures still stop', async () => {
+test('unavailable endpoint statuses warn without retry; authentication and malformed failures still stop', async () => {
   for (const [response, canContinue] of [
     [{ ok: false, statusCode: 403 }, true],
     [{ ok: false, statusCode: 405 }, true],
     [{ ok: false, statusCode: 501 }, true],
     [{ ok: false, statusCode: 401 }, false],
-    [{ ok: false, statusCode: 404 }, false],
+    [{ ok: false, statusCode: 404 }, true],
     [{ ok: false, statusCode: 400 }, false],
     [{ ok: false, statusCode: 0, error: { code: 'ContextError' } }, false],
     [{ ok: false, statusCode: '503' }, false],
@@ -465,6 +465,38 @@ test('403 and unsupported endpoint statuses warn without retry; unexplained 404 
   }
 });
 
+test('portal 404 distinguishes an explicitly missing website from unavailable policy reads', async () => {
+  for (const [response, canContinue] of [
+    [{ ok: false, statusCode: 404, error: { message: 'Website with the given id does not exist' } }, false],
+    [{ ok: false, statusCode: 404, body: 'WEBSITE WITH THE GIVEN ID DOES NOT EXIST.' }, false],
+    [{ ok: false, statusCode: 404, body: { error: { message: 'Website with the given id does not exist.' } } }, false],
+    [{ ok: false, statusCode: 404, error: { message: 'Policy not configured PRIVATE_TEST_TOKEN' } }, true],
+    [{ ok: false, statusCode: 404 }, true],
+    [{ ok: false, statusCode: 404, error: { code: 'ContextError', message: 'PRIVATE_TEST_TOKEN' } }, false],
+  ]) {
+    const h = harness({ [FACEBOOK]: response });
+    const result = await checker.checkAuthGovernance(options, h.dependencies);
+    assert.equal(result.scope, 'portal');
+    assert.equal(result.portalId, portalId);
+    assert.equal(result.allowed, false);
+    assert.equal(result.status, 'unverified');
+    assert.equal(result.canContinue, canContinue);
+    assert.equal(result.providers[0].verificationErrors[0].error.code,
+      canContinue ? 'ReadUnavailable' : 'ReadFailed');
+    assert.equal(h.calls.length, 3, '404s must not be retried or switch to environment scope');
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE_TEST_TOKEN|setup is allowed/);
+    if (!canContinue) assert.doesNotMatch(result.message, /Continue setup|Continue with an unverified warning/);
+  }
+  const h = harness({
+    [ROOT]: { ok: true, statusCode: 200, body: false },
+    [FACEBOOK]: { ok: false, statusCode: 404 },
+  });
+  const result = await checker.checkAuthGovernance(options, h.dependencies);
+  assert.equal(result.allowed, false);
+  assert.equal(result.canContinue, false, 'a policy warning cannot override a verified restriction');
+  assert.deepEqual(result.providers[0].blockedPolicies.map((item) => item.policy), [ROOT]);
+});
+
 test('recognized thrown network errors retry but never disclose raw exception details', async () => {
   const failure = new Error('PRIVATE_TEST_TOKEN');
   failure.code = 'ETIMEDOUT';
@@ -479,7 +511,7 @@ test('recognized thrown network errors retry but never disclose raw exception de
 test('known restrictions or non-continuable errors prevent warning-based continuation across the batch', async () => {
   for (const otherResponse of [
     { ok: true, statusCode: 200, body: false },
-    { ok: false, statusCode: 404 },
+    { ok: false, statusCode: 404, error: { message: 'Website with the given id does not exist' } },
     { ok: true, statusCode: 200, body: 'not-a-boolean' },
   ]) {
     const h = harness({
@@ -803,7 +835,8 @@ test('CLI emits the complete decision and exits 0/1/2 for enabled/blocked/unveri
   for (const [response, status, exitCode, canContinue] of [
     [{ ok: true, statusCode: 200, body: true }, 'enabled', 0, true],
     [{ ok: true, statusCode: 200, body: false }, 'blocked', 1, false],
-    [{ ok: false, statusCode: 404 }, 'unverified', 2, false],
+    [{ ok: false, statusCode: 404 }, 'unverified', 2, true],
+    [{ ok: false, statusCode: 404, error: { message: 'Website with the given id does not exist' } }, 'unverified', 2, false],
     [{ ok: false, statusCode: 403 }, 'unverified', 2, true],
     [{ ok: false, statusCode: 503 }, 'unverified', 2, true],
   ]) {
@@ -972,6 +1005,9 @@ test('governed-provider target instructions use the shared resolver with explici
     assert.ok(recovery.includes(`| \`${outcome}\``));
   }
   assert.match(recovery, /Missing PAC\/Azure CLI sign-in returns `unavailable`/);
+  assert.match(recovery, /Azure account\/token tenant mismatch returns `unavailable`/);
+  assert.match(recovery, /Environment\/cloud mismatches remain `conflict`, even when\s+Azure authentication also mismatches/);
+  assert.match(recovery, /direct policy checker still rejects mismatched authentication/);
   assert.match(recovery, /Complete verified absence plus destination verification selects environment/);
   assert.match(recovery, /conflicting successful\s+activation evidence still stops/);
   assert.match(recovery, /Never switch accounts or environments automatically/);
@@ -990,6 +1026,8 @@ test('failed host discovery permits warned local preparation without weakening c
   assert.match(discovery, /Show this warning once before continuing/);
   assert.match(discovery, /only approved local settings\/code\/UI generation/);
   assert.match(discovery, /Defer remote IdP changes/);
+  assert.match(discovery, /For `AuthenticationTenantMismatch`, also show the resolver's sanitized sign-in/);
+  assert.match(skill, /PAC environment\/cloud conflicts still stop, even alongside an Azure mismatch/);
   assert.match(discovery, /never downgrade a verified restriction, target conflict, or checker's/);
   assert.match(skill, /Carry its discovery warning through\s+all local generation phases without repeatedly prompting or retrying discovery/);
   const provision = skill.slice(skill.indexOf('#### 2.1.2'), skill.indexOf('#### 2.2'));
@@ -1150,7 +1188,7 @@ for (const [id, statuses] of [[45, [401]], [46, [403]], [47, [404]], [48, [429]]
         assert.equal(result.providers[0].verificationErrors[0].error.statusCode, statusCode);
         assert.match(result.message, /could not be verified/);
         if (statusCode === 401 || statusCode === 403) assert.match(result.message, /permissions/);
-        if (statusCode === 404) assert.match(result.message, /host ID and API availability/);
+        if (statusCode === 404) assert.match(result.message, /unverified warning/);
       }
     }
   });

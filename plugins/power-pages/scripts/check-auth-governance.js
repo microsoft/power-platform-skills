@@ -218,17 +218,26 @@ async function checkAuthGovernance(options, dependencies = {}) {
         const statusCode = Number.isInteger(response?.statusCode) ? response.statusCode : 0;
         // An environment policy 404 can mean no setting has ever been applied.
         // Do not block a default environment, but retain an unverified warning:
-        // absence is not a verified All response. A portal-policy 404 means the
-        // website was not found, so it remains a hard stop, not an unset policy.
+        // absence is not a verified All response. A portal-policy 404 explicitly
+        // reporting a missing website remains a hard stop; other 404s are
+        // unavailable reads, not proof of an unset policy or an enabled default.
         // https://learn.microsoft.com/en-us/power-pages/security/external-auth-control
+        const missingWebsite = scope === 'portal' && statusCode === 404 &&
+          [response?.error?.message, typeof response?.body === 'string'
+            ? response.body : response?.body?.error?.message].some((message) =>
+            typeof message === 'string' && /website\s+with\s+the\s+given\s+id\s+does\s+not\s+exist/i.test(message));
         const unavailable = response?.ok === false && Number.isInteger(response.statusCode) &&
           (statusCode === 403 || statusCode === 405 || statusCode === 501 ||
-            (scope === 'environment' && statusCode === 404) || isTransientStatus(statusCode)) &&
+            (statusCode === 404 && !missingWebsite) || isTransientStatus(statusCode)) &&
           response.error?.code !== 'ContextError';
         const message = statusCode === 401 || statusCode === 403
           ? `Governance access was rejected (HTTP ${statusCode}). Check CLI sign-in and administrator permissions.`
           : statusCode === 404
-            ? `${scopeLabel} governance was not found (HTTP 404). ${scope === 'portal' ? 'Verify the host ID and API availability in the target environment.' : 'The policy may never have been configured. Continue with an unverified warning, not a verified default-policy approval.'}`
+            ? `${scopeLabel} governance was not found (HTTP 404). ${missingWebsite
+              ? 'The website does not exist. Verify the host ID and API availability in the target environment.'
+              : unavailable
+                ? `${scope === 'environment' ? 'The policy may never have been configured.' : 'The policy endpoint did not confirm a setting.'} Continue with an unverified warning, not a verified default-policy approval.`
+                : 'Verify the host ID, CLI context, and API availability in the target environment before retrying.'}`
             : statusCode === 405 || statusCode === 501
               ? `The ${scopeLabel.toLowerCase()} governance endpoint is unavailable (HTTP ${statusCode}). Its policies could not be verified.`
               : `${scopeLabel} governance read failed (${statusCode ? `HTTP ${statusCode}` : 'no response'}). Retry after resolving service or network errors.`;

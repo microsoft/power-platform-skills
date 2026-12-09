@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const { resolveSiteIdentity, resolveGovernanceTarget, getWebsites } = require('../check-activation-status');
 const { fetchPortalsPaged } = require('../lib/portal-inventory');
@@ -66,18 +67,24 @@ test('SPA site WITHOUT websiteRecordId: falls back to pac pages list to find the
   assert.equal(r.usedPacList, true, 'SPA site without a GUID must consult pac pages list');
 });
 
-test('SPA identity uses local website metadata before a name-based PAC fallback and rejects conflicts', (t) => {
+test('governance SPA identity uses local website metadata before a name-based PAC fallback and rejects conflicts', (t) => {
   const dir = tempDir();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, '.powerpages-site'));
   fs.writeFileSync(path.join(dir, '.powerpages-site', 'website.yml'), `id: ${GUID}\nname: Contoso\n`);
   const config = path.join(dir, 'powerpages.config.json');
   fs.writeFileSync(config, JSON.stringify({ siteName: 'Contoso' }));
-  const resolved = resolveSiteIdentity(dir, { execSync: throwExec });
+  const resolved = resolveSiteIdentity(dir, { execSync: throwExec }, { strictIdentity: true });
   assert.equal(resolved.websiteRecordId, GUID);
   assert.equal(resolved.usedPacList, false);
   fs.writeFileSync(config, JSON.stringify({ siteName: 'Contoso', websiteRecordId: '22222222-2222-4222-8222-222222222222' }));
-  assert.match(resolveSiteIdentity(dir, { execSync: throwExec }).error, /different website records/);
+  assert.match(resolveSiteIdentity(dir, { execSync: throwExec }, { strictIdentity: true }).error, /different website records/);
+  assert.equal(resolveSiteIdentity(dir, { execSync: throwExec }).websiteRecordId,
+    '22222222-2222-4222-8222-222222222222', 'normal activation keeps config precedence');
+  fs.writeFileSync(config, JSON.stringify({ siteName: 'Contoso' }));
+  const legacy = resolveSiteIdentity(dir, { execSync: () => `Contoso ${GUID}\n` });
+  assert.equal(legacy.websiteRecordId, GUID);
+  assert.equal(legacy.usedPacList, true, 'normal activation retains its PAC fallback');
 });
 
 test('neither marker present: returns a "Site name not found" error (no crash)', (t) => {
@@ -165,6 +172,83 @@ test('legacy activation inventory follows pagination and retains its camelCase o
   ]) {
     assert.equal(await getWebsites(CLOUD_TO_API.Public, 'token', envId, { request }), null);
   }
+});
+
+test('normal activation tolerates unrelated empty metadata while governance inventory remains strict', async () => {
+  for (const unrelated of [
+    { id: otherId, websiteRecordId: '' },
+    { id: otherId, websiteRecordId: otherId, websiteUrl: '' },
+    { id: hostId, websiteRecordId: otherId },
+  ]) {
+    const request = async () => ({ ok: true, body: { value: [
+      unrelated, { id: hostId, websiteRecordId: recordId, name: 'Contoso' },
+    ] } });
+    const sites = await getWebsites(CLOUD_TO_API.Public, 'token', envId, { request });
+    assert.equal(sites.find((site) => site.websiteRecordId === recordId).id, hostId);
+    assert.ok((await fetchPortalsPaged({}, { request })).error);
+  }
+  const request = async () => ({
+    ok: true, body: { value: [{ id: hostId, websiteRecordId: recordId }], nextLink: '?skip=0' },
+  });
+  assert.equal(await getWebsites(CLOUD_TO_API.Public, 'token', envId, { request }), null,
+    'tolerant records must not authorize incomplete pagination');
+});
+
+test('default activation CLI reports a live target despite unrelated empty metadata and conflicting local YAML', (t) => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, '.powerpages-site'));
+  fs.writeFileSync(path.join(dir, 'powerpages.config.json'),
+    JSON.stringify({ siteName: 'Contoso', websiteRecordId: recordId }));
+  fs.writeFileSync(path.join(dir, '.powerpages-site', 'website.yml'),
+    `id: ${otherId}\nname: Old Site\n`);
+  const preload = path.join(dir, 'preload.cjs');
+  // Stub only CLI credentials and HTTP reads; execute the real default CLI,
+  // identity resolution, pagination, matching, and JSON output without cloud calls.
+  fs.writeFileSync(preload, `
+    const Module = require('node:module');
+    const original = Module._load;
+    Module._load = function (name, ...args) {
+      const loaded = original.call(this, name, ...args);
+      if (name === './lib/validation-helpers') return {
+        ...loaded,
+        getPacAuthInfo: () => ({ environmentId: '${envId}', cloud: 'Public' }),
+        getAuthToken: () => 'OFFLINE_TEST_TOKEN',
+      };
+      if (name === './power-platform-api') return {
+        ...loaded,
+        request: async ({ query }) => ({ ok: true, body: query.skip
+          ? { value: [{ id: '${hostId}', websiteRecordId: '${recordId}',
+              name: 'Contoso', websiteUrl: 'https://contoso.powerappsportals.com/' }] }
+          : { value: [{ id: '${otherId}', websiteRecordId: '', websiteUrl: '' }],
+              nextLink: '?skip=10' } }),
+      };
+      return loaded;
+    };
+  `);
+  const child = spawnSync(process.execPath, [
+    '--require', preload, path.join(__dirname, '..', 'check-activation-status.js'),
+    '--projectRoot', dir,
+  ], { encoding: 'utf8', timeout: 15000 });
+  assert.ifError(child.error);
+  assert.equal(child.status, 0, child.stderr);
+  assert.deepEqual(JSON.parse(child.stdout), {
+    activated: true, siteName: 'Contoso', websiteRecordId: recordId,
+    websiteUrl: 'https://contoso.powerappsportals.com/', websiteHostId: hostId,
+  });
+});
+
+test('governance resolver rejects conflicting config and YAML before reading inventory', async (t) => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, '.powerpages-site'));
+  fs.writeFileSync(path.join(dir, 'powerpages.config.json'),
+    JSON.stringify({ siteName: 'Contoso', websiteRecordId: recordId }));
+  fs.writeFileSync(path.join(dir, '.powerpages-site', 'website.yml'), `id: ${otherId}\nname: Contoso\n`);
+  const h = targetHarness([], { resolveSiteIdentity });
+  const result = await resolveGovernanceTarget({ ...target, projectRoot: dir }, h.dependencies);
+  assert.equal(result.outcome, 'conflict');
+  assert.equal(h.calls.length, 0);
 });
 
 test('governance resolver finds the exact website on a later inventory page without name matching', async () => {
@@ -276,17 +360,60 @@ test('both prospective scopes remain local-only when login is missing; observed 
   }
 });
 
-test('resolver rejects account/token/cloud drift before inventory reads', async () => {
+test('resolver rejects malformed credentials and target/cloud drift before inventory reads', async () => {
   for (const change of [
-    { tenantId: otherId }, { environmentId: otherId }, { token: 'invalid' },
+    { tenantId: 'invalid' }, { environmentId: otherId }, { token: 'invalid' },
     { apiHost: 'https://wrong.example.com' }, { baseUrl: 'https://wrong.example.com' },
-    { token: `header.${Buffer.from(JSON.stringify({ tid: otherId })).toString('base64url')}.signature` },
   ]) {
     const h = targetHarness();
     Object.assign(h.context, change);
     const result = await resolveGovernanceTarget(target, h.dependencies);
     assert.equal(result.outcome, 'conflict');
     assert.equal(h.calls.length, 0);
+  }
+});
+
+test('Azure account or token tenant mismatch permits local preparation only, with no discovery reads', async () => {
+  for (const change of [
+    { tenantId: otherId },
+    { token: `header.${Buffer.from(JSON.stringify({ tid: otherId })).toString('base64url')}.signature` },
+  ]) {
+    const h = targetHarness();
+    Object.assign(h.context, change);
+    const result = await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies);
+    assert.equal(result.outcome, 'unavailable');
+    assert.equal(result.reason, 'AuthenticationTenantMismatch');
+    assert.equal(result.continuation, 'local-only');
+    assert.equal(result.allowed, false);
+    assert.equal(result.canContinue, true);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.destinations, 0);
+    assert.doesNotMatch(JSON.stringify(result), /TOKEN_CANARY|signature/);
+    const deployment = await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies);
+    assert.equal(deployment.outcome, 'unavailable', 'fresh deployment resolution cannot authorize upload');
+    Object.assign(h.context, targetHarness().context);
+    assert.equal((await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies)).outcome,
+      'environment', 'corrected authentication permits fresh destination resolution');
+  }
+});
+
+test('destination conflicts take precedence over an Azure tenant mismatch', async () => {
+  for (const changes of [
+    { context: { environmentId: otherId } },
+    { context: { apiHost: 'https://wrong.example.com' } },
+    { context: { baseUrl: 'https://wrong.example.com' } },
+    { dependencies: { getPacAuthInfo: () => ({ environmentId: otherId, cloud: 'Public' }) } },
+    { dependencies: { getPacAuthInfo: () => ({ environmentId: envId, cloud: 'UsGov' }) } },
+    { dependencies: { getEnvironmentUrl: () => 'https://other.crm.dynamics.com/' } },
+    { context: { token: 'invalid' } },
+  ]) {
+    const h = targetHarness([], changes.dependencies);
+    Object.assign(h.context, { tenantId: otherId }, changes.context);
+    const result = await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies);
+    assert.equal(result.outcome, 'conflict');
+    assert.equal(result.canContinue, false);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.destinations, 0);
   }
 });
 
