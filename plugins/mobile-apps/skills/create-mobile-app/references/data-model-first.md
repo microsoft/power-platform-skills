@@ -1241,10 +1241,10 @@ If the user picked path (c) Skip in the cost picker, the skill returns immediate
 
 #### Branch B — Skip path preview (user picked path c — no `brand/` files)
 
-The user skipped the design system but still deserves to see their screens before code is written. Render a preview with Field/Ops defaults:
+The user skipped the design system but still deserves to see their screens before code is written. Render a preview with the domain-matched default preset (`showcase` for retail/catalog/boutique, `airline` for aviation ops, or `polished-inspection` for ops/asset apps):
 
 1. **Print:**
-   > "→ Design system skipped — rendering screen preview with Field/Ops defaults so you can validate the layout before code is written."
+   > "→ Design system skipped — rendering screen preview with domain-matched defaults so you can validate the layout before code is written."
 
 2. **Render `_plan_preview.html`** — read the screen specs from `native-app-plan.md` `## Screens` section and render key screens (one List + one Form + one Detail, first match per archetype) using the `tamagui-html-mapping.md` reference and industry-inferred defaults from `## Design Direction`. Write to `<working_dir>/_plan_preview.html`.
 

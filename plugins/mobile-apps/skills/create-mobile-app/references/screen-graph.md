@@ -44,12 +44,12 @@ quality or wiring passes without a newly approved edit.
     { "name": "Today", "route": "/(app)/home", "file": "app/(app)/home.tsx", "presentation": "default",
       "source": "replace template", "archetype": "List",
       "purpose": "Today's inspections and what is left to do",
-      "layout": "Date header with a Profile link; a 'Next to complete' card; Remaining and Complete tiles; today's rows with site, title, time, and a labelled status. Bottom CTA 'Open next inspection'. Empty: 'No inspections scheduled today' with a refresh action.",
+      "layout": "Context header with site selector and Profile link; prominent primary workflow hero CTA + inline search; compact horizontal metric/filter pill strip (Remaining, Overdue, Complete); horizontal 'Needs Attention' photo spotlight carousel above the fold; today's rows below with thumbnail, site, title, time, and labelled status. Empty: 'No inspections scheduled today' with a refresh action.",
       "data": "useInspectionList(), useInspectionTodaySummary(today)", "capabilities": [], "params": [],
       "opens": [{ "to": "/(app)/inspection", "params": ["id"], "intent": "push", "from": "Inspection row" },
                 { "to": "/(app)/profile", "intent": "navigate", "from": "Profile link" }] }
   ],
-  "conventions": ["List rows: status-stripe-card with a text status label.", "Tone: professional and direct."],
+  "conventions": ["Pick row style per entity (e.g. media-showcase-card for retail/catalog/equipment spotlights, status-stripe-card for ops queues, avatar-row for people — never default every app to status-stripe-card).", "Tone: domain-matched (editorial/warm for consumer showcase, professional and direct for ops)."],
   "contract": {
     "entities": [{ "name": "Inspection", "purpose": "One scheduled site inspection.",
       "fields": ["title: string", "siteName: string", "scheduledFor: datetime", "status: 'scheduled' | 'complete'", "photo?: image"],
@@ -78,9 +78,8 @@ quality or wiring passes without a newly approved edit.
 
 ### Routes and navigation
 
-- `navigation` is `Stack` (up to about three screens, or one main flow) or `Tabs + Stack` (three to five peer areas).
-  Do not plan `Drawer`: it needs `@react-navigation/drawer`, which the template does not install, so the renderer rejects it before the gate. For more areas than five tabs hold, group the rest under one tab or Profile.
-  With tabs, each top-level file or folder under `app/(app)/` is a tab.
+- `navigation` is `Stack` (up to about three screens, or one main flow), `Tabs + Stack` (three to five peer areas), or `Drawer` (five or more peer areas / admin hubs — supported out of the box on Expo SDK 57 via `expo-router/drawer`; older SDK templates without `@react-navigation/drawer` fall back to `Tabs + Stack`).
+  With tabs or drawer, each top-level file or folder under `app/(app)/` is a top-level destination.
 - A folder under `app/(app)/` needs an `index.tsx`. Put an entity's list at `app/(app)/<entities>/index.tsx` and its detail at `app/(app)/<entities>/[id].tsx`; a detail that owns child screens moves to `[id]/index.tsx`.
   A flat detail (`app/(app)/inspection.tsx` with an `id` param) suits a Stack with one entity.
 - `params` lists everything the route receives, typed `string`: `id: string` for a record, `editId?: string` for a create-or-edit form.
@@ -110,6 +109,6 @@ It names no table, column, connector, or service: the data model gate maps it to
 The graph is complete when each of these holds; the renderer checks the mechanical ones, and you check the rest:
 
 - Every brief feature is a screen, a control on one, or a contract operation a screen calls.
-- The primary entity has a list and a detail, and every operation in the contract has a screen that calls it.
+- Every primary entity has a clear workflow path (add a dedicated Detail or Form screen only when the workflow actually needs one — prefer inline actions/sheets over unnecessary CRUD screens), and every operation in the contract has a screen that calls it.
 - Every `opens` target exists, and every route declares the params its senders pass.
 - Every device action is called by the screen its line names, and that screen lists the capability.

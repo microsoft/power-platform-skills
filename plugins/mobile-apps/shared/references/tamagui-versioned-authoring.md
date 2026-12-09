@@ -75,6 +75,12 @@ import { Button, Text, YStack } from 'tamagui';
   `text-align: center`). Always add `text-left` to `@tamagui/tailwind` `<Text>`
   elements nested inside `<Pressable>` so card titles and metadata stay
   left-aligned across web and native.
+- **Avoid `flex-1` on an inner card `<View>` nested inside a flex-column
+  `<Pressable>` or `<ScrollView>`:** on CSS/web, `flex-1` sets
+  `flex-basis: 0%` along the vertical axis, collapsing the card's border box
+  while its children overflow onto subsequent rows. Put `flex: 1` only on the
+  direct child of a `flex-row` (for example the outer `<Pressable>`), and use
+  `w-full` on the inner card `<View>`.
 - The Host selects native versus web animation drivers. For custom presets,
   use `createPowerAppsTamaguiAnimations` from the Host's `config/tamaguiConfig`
   entry when that API is present in the selected Host. Preserve the preset

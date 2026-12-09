@@ -428,7 +428,7 @@ test('screen completeness repair belongs to graph planning before approval', () 
   // Create drafts its own graph: the completeness checks run before its gate, in the reference
   // the orchestrator follows, and the renderer enforces the mechanical ones.
   const guide = fs.readFileSync(path.join(pluginRoot, 'skills', 'create-mobile-app', 'references', 'screen-graph.md'), 'utf8');
-  assert.match(guide.slice(guide.indexOf('## Before the gate')), /Every brief feature[\s\S]*list and a detail[\s\S]*`opens` target exists/);
+  assert.match(guide.slice(guide.indexOf('## Before the gate')), /Every brief feature[\s\S]*clear workflow path[\s\S]*`opens` target exists/);
 });
 
 test('missing screen graph context returns to approval instead of retrying specs', () => {

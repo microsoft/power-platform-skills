@@ -5,12 +5,12 @@
  * Usage:
  *   import { LoadingState, ErrorState, EmptyState, ScreenHeader,
  *            ModalHeader, BottomActionBar, FloatingActionButton, FilterChipRow, FormField, RowPick,
- *            StatusPill, StatTile, Hero, SectionHeader,
+ *            StatusPill, StatTile, MetricPill, MediaCard, Hero, SectionHeader,
  *            AvatarInitials, InfoRow, ActionRow, Gradient } from '@/components';
  */
 
-import React from 'react';
-import { ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { Image, ScrollView } from 'react-native';
 import { YStack, XStack, ZStack, Text, Button, useTheme } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -99,15 +99,16 @@ export function StatTile({
     <YStack
       bg="color2"
       rounded="4"
-      p="4"
+      p="3"
       gap="1"
       flex={1}
+      minW={0}
       {...shadows.sm}
       aria-label={`${label}: ${value}${trend ? ', trend ' + trend : ''}`}
     >
-      <XStack items="center" gap="2">
+      <XStack items="center" gap="1.5">
         {iconName && <Ionicons name={iconName} size={14} color={theme.color10.val} />}
-        <Text fontSize="2" color="color10" numberOfLines={1}>{label}</Text>
+        <Text fontSize="2" color="color10" flex={1} numberOfLines={2}>{label}</Text>
       </XStack>
       <Text fontSize="8" fontWeight="700" color="color12">{String(value)}</Text>
       {trend && (
@@ -119,48 +120,222 @@ export function StatTile({
   );
 }
 
+// ─── MetricPill ───────────────────────────────────────────────────────────────
+
+export type MetricPillTone = 'neutral' | 'danger' | 'info' | 'warning' | 'success';
+
+const METRIC_DOT_COLORS = {
+  neutral: 'accentBase',
+  danger: 'statusOverdue',
+  info: 'statusInProgress',
+  warning: 'statusPending',
+  success: 'statusComplete',
+} as const satisfies Record<MetricPillTone, string>;
+
+export function MetricPill({
+  count,
+  label,
+  tone = 'neutral',
+  selected = false,
+  onPress,
+}: {
+  count: number | string;
+  label: string;
+  tone?: MetricPillTone;
+  selected?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <XStack
+      items="center"
+      gap="2"
+      px="3"
+      py="2"
+      minH={38}
+      rounded="10"
+      bg={selected ? 'accentBase' : 'surface1'}
+      borderWidth={1}
+      borderColor={selected ? 'accentBase' : 'border-color'}
+      scale="press:0.97"
+      onPress={onPress}
+      role={onPress ? 'button' : undefined}
+      aria-pressed={onPress ? selected : undefined}
+      aria-label={`${count} ${label}`}
+    >
+      <YStack
+        width={7}
+        height={7}
+        rounded={4}
+        bg={selected ? 'accentOnAccent' : METRIC_DOT_COLORS[tone]}
+      />
+      <Text fontSize="3" fontWeight="700" color={selected ? 'accentOnAccent' : 'color12'}>
+        {String(count)}
+      </Text>
+      <Text fontSize="3" fontWeight="500" color={selected ? 'accentOnAccent' : 'color11'}>
+        {label}
+      </Text>
+    </XStack>
+  );
+}
+
+// ─── MediaCard ────────────────────────────────────────────────────────────────
+
+export function MediaCard({
+  imageUri,
+  fallbackIcon = 'image-outline',
+  imageHeight = 144,
+  eyebrow,
+  title,
+  subtitle,
+  topLeftBadge,
+  topRightBadge,
+  footer,
+  width,
+  onPress,
+}: {
+  imageUri?: string;
+  fallbackIcon?: IoniconName;
+  imageHeight?: number;
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  topLeftBadge?: React.ReactNode;
+  topRightBadge?: React.ReactNode;
+  footer?: React.ReactNode;
+  width?: number;
+  onPress?: () => void;
+}) {
+  const theme = useTheme();
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = Boolean(imageUri) && !imageFailed;
+
+  const headerAndBody = (
+    <YStack
+      width="100%"
+      scale={onPress ? 'press:0.98' : undefined}
+      onPress={onPress}
+      role={onPress ? 'button' : undefined}
+      aria-label={onPress ? title : undefined}
+    >
+      <YStack height={imageHeight} width="100%" bg="accentSoft" position="relative" items="center" justify="center">
+        {showImage ? (
+          <Image
+            source={{ uri: imageUri }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <Ionicons name={fallbackIcon} size={36} color={theme.accentBase.val} />
+        )}
+        {(topLeftBadge || topRightBadge) && (
+          <XStack
+            position="absolute"
+            t={10}
+            l={10}
+            r={10}
+            items="center"
+            justify="space-between"
+            gap="2"
+            pointerEvents="none"
+          >
+            <XStack>{topLeftBadge}</XStack>
+            <XStack>{topRightBadge}</XStack>
+          </XStack>
+        )}
+      </YStack>
+      <YStack px="3" pt="3" pb={footer ? '1.5' : '3'} gap="1.5">
+        {eyebrow && (
+          <Text fontSize="1" fontWeight="700" color="color10" text="left" numberOfLines={1}>
+            {eyebrow.toUpperCase()}
+          </Text>
+        )}
+        <Text fontSize="4" fontWeight="700" color="color12" text="left" numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle && (
+          <Text fontSize="2" color="color10" text="left" numberOfLines={2}>
+            {subtitle}
+          </Text>
+        )}
+      </YStack>
+    </YStack>
+  );
+
+  return (
+    <YStack
+      width={width ?? '100%'}
+      rounded="4"
+      overflow="hidden"
+      bg="surface1"
+      borderWidth={1}
+      borderColor="border-color"
+      {...shadows.sm}
+    >
+      {headerAndBody}
+      {footer && <YStack px="3" pb="3" pt="1">{footer}</YStack>}
+    </YStack>
+  );
+}
+
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
 export function Hero({
   title,
   subtitle,
   gradient = 'hero',
+  variant = 'card',
   action,
 }: {
   title: string;
   subtitle?: string;
   gradient?: GradientName;
+  variant?: 'card' | 'banner';
   action?: { label: string; iconName?: IoniconName; onPress: () => void };
 }) {
+  const theme = useTheme();
+  const content = (
+    <YStack px="4" py="4" gap="1">
+      <XStack items="center" justify="space-between" gap="3">
+        <YStack gap="1" flex={1}>
+          <Text fontSize="6" fontWeight="700" color={variant === 'card' ? 'accentOnAccent' : 'white'} text="left" numberOfLines={2}>
+            {title}
+          </Text>
+          {subtitle && (
+            <Text fontSize="3" color={variant === 'card' ? 'accentOnAccent' : 'white'} opacity={0.9} text="left" numberOfLines={2}>
+              {subtitle}
+            </Text>
+          )}
+        </YStack>
+        {action && (
+          <Button
+            size="sm"
+            height="3"
+            bg={variant === 'card' ? 'surface1' : 'transparent'}
+            borderColor={variant === 'card' ? 'surface1' : 'rgba(255,255,255,0.7)'}
+            borderWidth={1.5}
+            variant={variant === 'card' ? undefined : 'quiet'}
+            onPress={action.onPress}
+            icon={action.iconName ? <Ionicons name={action.iconName} size={16} color={variant === 'card' ? theme.accentBase.val : 'white'} /> : undefined}
+          >
+            <Button.Text color={variant === 'card' ? 'accentBase' : 'white'}>{action.label}</Button.Text>
+          </Button>
+        )}
+      </XStack>
+    </YStack>
+  );
+
+  if (variant === 'card') {
+    return (
+      <YStack rounded="4" bg="accentBase" overflow="hidden" {...shadows.sm}>
+        {content}
+      </YStack>
+    );
+  }
+
   return (
     <Gradient name={gradient} style={{ borderRadius: 0 }}>
-      <YStack px="5" pt="6" pb="5" gap="1">
-        <XStack items="center" justify="space-between">
-          <YStack gap="1" flex={1}>
-            <Text fontSize="7" fontWeight="700" color="white" numberOfLines={1}>
-              {title}
-            </Text>
-            {subtitle && (
-              <Text fontSize="3" color="white" numberOfLines={2}>
-                {subtitle}
-              </Text>
-            )}
-          </YStack>
-          {action && (
-            <Button
-              size="sm"
-              height="3"
-              borderColor="rgba(255,255,255,0.7)"
-              borderWidth={1.5}
-              variant="quiet"
-              onPress={action.onPress}
-              icon={action.iconName ? <Ionicons name={action.iconName} size={16} color="white" /> : undefined}
-            >
-              <Button.Text color="white">{action.label}</Button.Text>
-            </Button>
-          )}
-        </XStack>
-      </YStack>
+      {content}
     </Gradient>
   );
 }
@@ -392,13 +567,20 @@ export function EmptyState({
 
 // ─── BottomActionBar ─────────────────────────────────────────────────────────
 
-export function BottomActionBar({ children }: { children: React.ReactNode }) {
+export function BottomActionBar({
+  children,
+  includeSafeArea = false,
+}: {
+  children: React.ReactNode;
+  /** Set true only on non-tab screens that do not already apply bottom SafeAreaView insets. */
+  includeSafeArea?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <YStack
       px="4"
       pt="3"
-      pb={insets.bottom > 0 ? insets.bottom + 20 : 20}
+      pb={includeSafeArea && insets.bottom > 0 ? insets.bottom + 12 : 12}
       bg="surface1"
       borderTopWidth={1}
       borderTopColor="border-color"
@@ -416,11 +598,14 @@ export function FloatingActionButton({
   iconName = 'add',
   onPress,
   extended = false,
+  includeSafeArea = false,
 }: {
   label: string;
   iconName?: IoniconName;
   onPress: () => void;
   extended?: boolean;
+  /** Set true only on non-tab screens that do not already apply bottom SafeAreaView insets. */
+  includeSafeArea?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -428,7 +613,7 @@ export function FloatingActionButton({
     <Button
       position="absolute"
       r={20}
-      b={insets.bottom + 20}
+      b={includeSafeArea ? insets.bottom + 16 : 16}
       width={extended ? undefined : 56}
       height={56}
       px={extended ? '4' : 0}

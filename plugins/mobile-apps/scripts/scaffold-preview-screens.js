@@ -271,14 +271,16 @@ function markedHome(body) {
   return `${PLACEHOLDER_MARKER} ${createHash('sha256').update(body).digest('hex')}\n${body}`;
 }
 
-function placeholder(screen) {
+function placeholder(screen, navigation = 'Stack') {
+  const usesBottomTabs = navigation === 'Tabs' || navigation === 'Tabs + Stack';
+  const edges = usesBottomTabs ? "['top']" : "['top', 'bottom']";
   const body = `import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, View } from '@tamagui/tailwind';
 import { Spinner } from 'tamagui';
 
 export default function ${pascalCase(screen.name)}Placeholder() {
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+    <SafeAreaView edges={${edges}} style={{ flex: 1 }}>
       <View className="flex-1 items-center justify-center gap-3 px-6 bg-surface0">
         <Spinner size="large" />
         <Text className="text-7 font-bold text-text0 text-center">
@@ -327,15 +329,25 @@ function writeIfChanged(root, relative, content, written) {
   written.push(relative);
 }
 
+function hasDrawerSupport(root) {
+  if (fs.existsSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'))) {
+    return true;
+  }
+  // Expo SDK 57's expo-router bundles react-navigation/drawer internally alongside react-native-drawer-layout.
+  return (
+    fs.existsSync(path.join(root, 'node_modules', 'expo-router', 'build', 'react-navigation', 'drawer'))
+    && fs.existsSync(path.join(root, 'node_modules', 'react-native-drawer-layout'))
+  );
+}
+
 /**
  * Why `navigation` cannot be built in this app, or null when it can. Drawer navigation imports
- * `expo-router/drawer`, which needs `@react-navigation/drawer`, and the template does not install
- * it. The screen graph renderer runs this before the screen graph gate, so the user never approves
- * a graph that Step 5 then refuses; this script runs it again in case the graph changed since.
+ * `expo-router/drawer`, which is built into Expo SDK 57's expo-router (with
+ * `react-native-drawer-layout`) and requires `@react-navigation/drawer` on older templates.
  */
 function navigationProblem(root, navigation) {
-  if (navigation === 'Drawer' && !fs.existsSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'))) {
-    return 'Drawer navigation needs @react-navigation/drawer, which this template does not install. Plan Tabs + Stack or Stack navigation instead.';
+  if (navigation === 'Drawer' && !hasDrawerSupport(root)) {
+    return 'Drawer navigation needs @react-navigation/drawer (or Expo SDK 57 built-in expo-router/drawer), which is not installed in this app. Plan Tabs + Stack or Stack navigation instead.';
   }
   return null;
 }
@@ -358,7 +370,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   if (stylingProblem) throw new Blocked(stylingProblem);
   // Preflight Home replacement before writing layouts so a deleted/changed approved Home blocks cleanly with zero partial writes.
   if (!entryScreen.kept) {
-    canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen));
+    canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen, navigation));
   }
 
   const folders = folderTree(screens);
@@ -410,7 +422,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   const placeholders = [];
   for (const screen of screens) {
     if (screen.kept) continue;
-    const content = placeholder(screen);
+    const content = placeholder(screen, navigation);
     const canReplace = screen.file === ENTRY_FILE
       ? canReplaceHome(root, replaceHomeIfSha256, content)
       : owned(root, screen.file, PLACEHOLDER_MARKER);
